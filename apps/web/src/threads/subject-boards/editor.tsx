@@ -11,7 +11,7 @@ import type {
 import type { SubjectBoard, SubjectMap, SubjectPreview } from '@rezics/document';
 import { AtlasEdit, AtlasInsert } from '../../atlas/embed-editor';
 import { PreferredRichTextEditor } from '../../editor/preferred-rich-text-editor';
-import { TemplateLaunch } from '../../templates/insert-launch';
+import type { TemplateLaunch } from '../../templates/insert-launch';
 import { useTemplateMode } from '../../templates/api';
 import { m } from '../../paraglide/messages.js';
 import { readAtlasInput, boardInput, boardNames, mapInput, pastedSubject, readInput, subjectInput } from './model';
@@ -292,7 +292,12 @@ function EditMap({ map, controls, upload }: EditProps & { map: SubjectMap }) {
   );
 }
 
-function EditBoard({ board, controls, upload, templates }: EditProps & { board: SubjectBoard; templates: boolean }) {
+function EditBoard({
+  board,
+  controls,
+  upload,
+  Launch,
+}: EditProps & { board: SubjectBoard; Launch: typeof TemplateLaunch | undefined }) {
   const [editing, edit] = useState(false);
   const records = usePreviews(board.items.flatMap((i) => (i.subjectId ? [i.subjectId] : [])));
   return (
@@ -303,7 +308,7 @@ function EditBoard({ board, controls, upload, templates }: EditProps & { board: 
             <LayoutGrid aria-hidden />
             {m.board_preview_edit({ name: boardNames()[board.kind] })}
           </Button>
-          {templates ? <TemplateLaunch board={board} /> : null}
+          {Launch ? <Launch board={board} /> : null}
         </div>
       ) : null}
       <BoardLayout
@@ -358,37 +363,37 @@ const shortcuts = ['[[', '/subject'];
 // Template definitions also mount this editor, but only Posts support Atlas blocks.
 const postShortcuts = [...shortcuts, '/atlas'];
 const templateShortcuts = [...postShortcuts, '/template'];
-export function PostEditor({
-  templates = true,
+export function BoardEditor({
+  Launch,
   groupInserts = false,
   ...props
-}: RichTextEditorProps & { templates?: boolean; groupInserts?: boolean }) {
+}: RichTextEditorProps & { Launch?: typeof TemplateLaunch; groupInserts?: boolean }) {
   const mode = useTemplateMode();
   return (
     <PreviewScope>
       <PreferredRichTextEditor
         {...props}
-        extensionShortcuts={templates ? (mode === 'active' ? templateShortcuts : postShortcuts) : shortcuts}
+        extensionShortcuts={Launch ? (mode === 'active' ? templateShortcuts : postShortcuts) : shortcuts}
         resolveExtensionPaste={pastedSubject}
         renderExtensionTools={(tools) => {
           const inserts = (
             <>
               <Tools tools={tools} upload={props.upload} />
-              {templates ? <AtlasInsert tools={tools} /> : null}
-              {templates ? <TemplateLaunch tools={tools} /> : null}
+              {Launch ? <AtlasInsert tools={tools} /> : null}
+              {Launch ? <Launch tools={tools} /> : null}
               {props.renderExtensionTools?.(tools)}
             </>
           );
           return groupInserts ? <PostInserts>{inserts}</PostInserts> : inserts;
         }}
         renderExtension={(occurrence, controls) => {
-          const atlas = templates && readAtlasInput(occurrence);
+          const atlas = Launch && readAtlasInput(occurrence);
           if (atlas) return <AtlasEdit view={atlas} controls={controls} />;
           const data = readInput(occurrence);
           if (!data) return null;
           if ('markers' in data) return <EditMap controls={controls} upload={props.upload} map={data} />;
           return 'items' in data ? (
-            <EditBoard controls={controls} upload={props.upload} board={data} templates={templates} />
+            <EditBoard controls={controls} upload={props.upload} board={data} Launch={Launch} />
           ) : (
             <EditSubject controls={controls} upload={props.upload} entry={data} context={occurrence.context} />
           );

@@ -43,7 +43,7 @@ export type ZonePageWorkInput = {
 };
 
 function storedPosition(value: unknown): StoredPosition {
-  return Value.Decode(ZonePagePositionSchema, value);
+  return Value.Decode(ZonePagePositionSchema(), value);
 }
 
 /** Thirty-two keyed slots per Zone/viewer bound retained work independently of traversal length.

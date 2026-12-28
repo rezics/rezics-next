@@ -23,7 +23,7 @@ import {
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
 import { searchPageHref } from './search-address';
 import { useSearchComposer } from './header-search/filter-region';
-import { loadSearchResultsView } from './search-visit-code';
+import { loadSearchResultsView } from './search-results-code';
 
 const SearchPage = lazy(loadSearchResultsView);
 

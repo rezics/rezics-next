@@ -1,3 +1,4 @@
+import type { inlineProjectionSuffixSql } from '../events/log.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 
 /** Exact addresses only. Bind the complete present Global range, including
@@ -47,3 +48,41 @@ export const publicActivationSql = `SELECT digest,head FROM semantic.definition_
   WHERE route=0 AND NOT EXISTS (
     SELECT FROM semantic.context_extension_head(0,'${GLOBAL_SUBJECT_CONTEXT}'::uuid))
   ORDER BY head DESC LIMIT 1`;
+
+/** The title revision covers assertions and adoptions. Detail additionally
+ * exposes rejected alternatives, including on an otherwise empty property. */
+export function noRejectedAlternativeSql(route: string, id: string) {
+  return `NOT EXISTS (SELECT FROM semantic.acceptance_current rejected
+    WHERE (rejected.route,rejected.subject_id,rejected.context_id)=
+      (${route},${id},'${GLOBAL_SUBJECT_CONTEXT}'::uuid) AND rejected.verdict='reject')`;
+}
+
+// Keep the array lengths inside the statement. Exposing a one- or two-ID
+// call to the planner can keep the connection replanning every visit and
+// selecting a full scan of other Subjects' rejected alternatives.
+export function publicBookObservationSql(suffix?: typeof inlineProjectionSuffixSql) {
+  const includeSuffix = suffix !== undefined;
+  const selection = includeSuffix ? 'points' : 'observed';
+  const extra = includeSuffix
+    ? `), observed AS MATERIALIZED (
+  SELECT p.*, CASE WHEN p.id=(SELECT id FROM points WHERE type='schema:Book' AND NOT covered LIMIT 1)
+    THEN (${suffix('p.home', 'p.epoch', 'p.position::bigint', "'semantic_links'")})
+  END AS suffix FROM points p
+`
+    : '';
+  return `WITH roster AS MATERIALIZED (
+  SELECT $1::integer[] AS routes,$2::uuid[] AS ids
+), ${selection} AS MATERIALIZED (
+  SELECT point.*,${includeSuffix ? 'requested.route/16 AS home,' : ''}active.digest,active.head,(${publicStoreLineageSql}) AS lineage
+  FROM roster CROSS JOIN LATERAL unnest(roster.routes,roster.ids) AS requested(route,id)
+  CROSS JOIN LATERAL (${publicSubjectPointSql('requested.route', 'requested.id')}) point
+  CROSS JOIN (${publicActivationSql}) active
+  WHERE ${noRejectedAlternativeSql('requested.route', 'requested.id')}
+${extra}), finished AS MATERIALIZED (
+  SELECT count(*) AS n,transaction_timestamp()::text AS at,clock_timestamp()::text AS "checkedAt"
+  FROM observed
+)
+SELECT observed.*,finished.at,finished."checkedAt" FROM observed CROSS JOIN finished WHERE finished.n>0`;
+}
+
+export const currentPublicBookSql = publicBookObservationSql();

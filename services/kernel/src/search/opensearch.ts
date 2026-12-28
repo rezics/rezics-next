@@ -1,7 +1,7 @@
-import { SearchUnavailableError } from './operation-outcomes.ts';
+import { OpenSearchResponseTooLargeError, SearchUnavailableError } from './operation-outcomes.ts';
 import type { Span } from '@opentelemetry/api';
 import { endKernelDependency, kernelTelemetryEnabled, startKernelDependency } from '../telemetry.ts';
-export { SearchUnavailableError } from './operation-outcomes.ts';
+export { OpenSearchResponseTooLargeError, SearchUnavailableError } from './operation-outcomes.ts';
 
 // Exact physical reads only. Inventory and alias readers must retain every returned index key.
 export const INDEX_UUID_QUERY = Object.freeze({ filter_path: '*.settings.index.uuid,error,status' });
@@ -74,9 +74,6 @@ export class OpenSearchError extends Error {
     this.body = body;
   }
 }
-
-/** A successful HTTP response crossed the bounded native transport allowance. */
-export class OpenSearchResponseTooLargeError extends SearchUnavailableError {}
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;

@@ -1,13 +1,12 @@
 import { t } from 'elysia';
+import type { GeoQuery, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import {
   GEO_BATCH_LIMIT,
   GEO_INTERSECTION_VERTEX_LIMIT,
   GEO_MAX_ZOOM,
   GEO_PAGE_LIMIT,
   GEO_RADIUS_LIMIT_METERS,
-  type GeoQuery,
-  type GeoScopedClusterRequest,
-} from '@rezics/geo-contract';
+} from '@rezics/geo-contract/limits';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
 
 const closed = { additionalProperties: false };

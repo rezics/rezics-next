@@ -1,18 +1,16 @@
 import { validateFilter, type FilterDocument } from '@rezics/filter';
 import type { PublicFilterProjectionMeaning } from '../semantic/index.ts';
-import { assetKind, assetTypes, grid, triangles } from './asset-enrollment.ts';
+import {
+  assetKind,
+  assetTypes,
+  grid,
+  modelFacetProperties as model,
+  spriteFacetProperties as sprite,
+  triangles,
+} from './asset-enrollment.ts';
 import type { FacetNativePlan } from './facet-discovery-native.ts';
 import { codeFacet } from './facets.ts';
 
-const common = [
-  'schema:inLanguage',
-  assetKind,
-  'schema:encodingFormat',
-  'rezics:licenseName',
-  'rezics:assetSubtype',
-] as const;
-const model = [...common, 'rezics:skinningMethod', 'rezics:usesRig'] as const;
-const sprite = [...common, 'rezics:colorSpace', 'rezics:alphaMode'] as const;
 export type AssetFacetProperty = (typeof model)[number] | (typeof sprite)[number];
 
 function supported(property: string, kind: string | undefined): property is AssetFacetProperty {

@@ -20,7 +20,7 @@ import { DiscussionActivity, replyLabel } from '../../threads/discussion-activit
 import { subjectDiscussionSelectionFromParams, subjectReplyStatuses } from '../../threads/subject-discussion-selection';
 import { DiscussionUnread } from '../../threads/discussion-unread';
 import { DiscussionRowActions } from '../../threads/discussion-row-actions';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import { FeedActionBar } from '../feed/action-bar';
 import { FeedRows } from '../feed/feed-results';

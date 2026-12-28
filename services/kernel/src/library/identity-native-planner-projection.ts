@@ -71,12 +71,16 @@ function projectNativeSQL(sql: string, projections: readonly (readonly [string, 
 }
 
 // The native writer's immutable effect key is library-native:SHA256(operation), never user text.
-export const libraryIdentityBoundedEffectPageSQL = projectNativeSQL(libraryIdentitySQL.effectPage, [
-  [
-    'SELECT effect_key,',
-    "SELECT CASE WHEN effect_key ~ '^library-native:[0-9a-f]{64}$' THEN effect_key ELSE NULL END AS effect_key,",
-  ],
-]);
+export function libraryIdentityBoundedEffectPageSQL() {
+  return memoizedValue(libraryIdentityBoundedEffectPageSQL, () =>
+    projectNativeSQL(libraryIdentitySQL.effectPage, [
+      [
+        'SELECT effect_key,',
+        "SELECT CASE WHEN effect_key ~ '^library-native:[0-9a-f]{64}$' THEN effect_key ELSE NULL END AS effect_key,",
+      ],
+    ]),
+  );
+}
 
 // Maximum ORIGINAL JSON binds, derived from the native source/plan field widths. A control byte
 // is the largest JSON encoding of one allowed UTF8 byte. No caller can enlarge these declarations.
@@ -113,7 +117,7 @@ export function LIBRARY_IDENTITY_SELECTED_STATEMENTS() {
       job: Object.freeze({ sql: libraryIdentityBoundedJobSQL(), values: Object.freeze([4095, nativeId, decimal]) }),
       seal: Object.freeze({ sql: sealSQL, values: Object.freeze([65535, nativeId, 'f'.repeat(64)]) }),
       page: Object.freeze({
-        sql: libraryIdentityBoundedEffectPageSQL,
+        sql: libraryIdentityBoundedEffectPageSQL(),
         values: Object.freeze([65535, nativeId, 'f'.repeat(64), escaped.repeat(256), 'first-apply', 1]),
       }),
     }),

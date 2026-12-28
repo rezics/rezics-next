@@ -62,7 +62,11 @@ export function OwnVotesPageSchema() {
   );
 }
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
-export const OwnVotesPageQuerySchema = t.Object({ cursor, audience: t.Optional(VoteAudienceSchema) }, closed);
+export function OwnVotesPageQuerySchema() {
+  return memoizedValue(OwnVotesPageQuerySchema, () =>
+    t.Object({ cursor, audience: t.Optional(VoteAudienceSchema) }, closed),
+  );
+}
 export const PublicVotesPageQuerySchema = t.Object({ cursor }, closed);
 export function PublicVotesPageSchema() {
   return memoizedValue(PublicVotesPageSchema, () =>

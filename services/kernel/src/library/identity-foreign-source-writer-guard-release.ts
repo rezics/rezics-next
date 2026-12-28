@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { noEffect } from '../command/command.ts';
@@ -29,14 +30,18 @@ type Mode = 'source' | 'erasure';
 type State = 'absent' | 'waiting' | 'released';
 type Guard = { present: boolean; binding: { job?: { jobId?: unknown; epoch?: unknown } } | null };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const costs = new Map<string, readonly [number, number]>([
-  [readGuard.sql, [4, 2256]],
-  [readTerminal.sql, [6, 256]],
-  [releaseGuard.sql, [10, 256]],
-]);
+function costs() {
+  return memoizedValue(costs, () =>
+    new Map<string, readonly [number, number]>([
+      [readGuard.sql, [4, 2256]],
+      [readTerminal.sql, [6, 256]],
+      [releaseGuard.sql, [10, 256]],
+    ]),
+  );
+}
 
 function footprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = costs.get(sql);
+  const cost = costs().get(sql);
   if (!cost) return undefined;
   const [points, output] = cost;
   return {

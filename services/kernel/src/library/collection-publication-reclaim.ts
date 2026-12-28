@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { noEffect, runCommand, withSingleCommandAttempt, type CommandTransaction } from '../command/command.ts';
 import commandTime from '../command/time.sql';
@@ -33,19 +34,23 @@ const points = [
   'DELETE FROM library.collection_source_output WHERE route=$1 AND collection_id=$2 AND generation=$3',
 ] as const;
 
-const plans = new Map<string, [rows: number, points: number, statements: number]>([
-  [reclaimSQL.sql, [160, 20, 1]],
-  // Each deleted raw key pays its member/staging guards, counter update and their native FK/hold probes.
-  [pages[0], [3200, 1200, 801]],
-  [pages[1], [3200, 1200, 801]],
-  ...points.map((sql): [string, [number, number, number]] => [sql, [64, 16, 8]]),
-  [commandTime.sql, [8, 1, 1]],
-  [commandFence.sql, [40, 5, 1]],
-  [noEffectFence.sql, [8, 1, 1]],
-]);
+function plans() {
+  return memoizedValue(plans, () =>
+    new Map<string, [rows: number, points: number, statements: number]>([
+      [reclaimSQL.sql, [160, 20, 1]],
+      // Each deleted raw key pays its member/staging guards, counter update and their native FK/hold probes.
+      [pages[0], [3200, 1200, 801]],
+      [pages[1], [3200, 1200, 801]],
+      ...points.map((sql): [string, [number, number, number]] => [sql, [64, 16, 8]]),
+      [commandTime.sql, [8, 1, 1]],
+      [commandFence.sql, [40, 5, 1]],
+      [noEffectFence.sql, [8, 1, 1]],
+    ]),
+  );
+}
 
 function footprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const plan = plans.get(sql);
+  const plan = plans().get(sql);
   const control =
     sql === 'BEGIN ISOLATION LEVEL SERIALIZABLE' ||
     sql === 'COMMIT' ||

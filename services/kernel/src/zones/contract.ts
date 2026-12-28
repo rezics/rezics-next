@@ -88,12 +88,18 @@ function zoneRouteSchema() {
     t.String({ maxLength: ZONE_ROUTE_MAX_LENGTH, pattern: ZONE_ROUTE_PATTERN }),
   );
 }
-const aliasSchema = t.String({ minLength: 1, maxLength: ZONE_ROUTE_MAX_LENGTH, pattern: ZONE_ROUTE_PATTERN });
+function aliasSchema() {
+  return memoizedValue(aliasSchema, () =>
+    t.String({ minLength: 1, maxLength: ZONE_ROUTE_MAX_LENGTH, pattern: ZONE_ROUTE_PATTERN }),
+  );
+}
 const routedUuidPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\\s\\S])';
 const routedUuidSchema = t.String({ minLength: 36, maxLength: 36, pattern: routedUuidPattern });
 const visibilitySchema = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
 const revisionSchema = t.String({ pattern: '^[1-9][0-9]*(?![\\s\\S])' });
-const headerModeSchema = t.Optional(literalUnion(ZONE_HEADER_MODES));
+function headerModeSchema() {
+  return memoizedValue(headerModeSchema, () => t.Optional(literalUnion(ZONE_HEADER_MODES)));
+}
 
 function zoneImageSchema() {
   return memoizedValue(zoneImageSchema, () =>
@@ -142,7 +148,7 @@ export function ZonePublicSchema() {
         primaryLanguage: t.Optional(t.Union([ZonePrimaryLanguageSchema(), t.Null()])),
         visibility: visibilitySchema,
         appearance: appearanceSchema(),
-        headerMode: headerModeSchema,
+        headerMode: headerModeSchema(),
         avatar: t.Optional(zoneImageSchema()),
         headerArtwork: t.Optional(zoneImageSchema()),
         navigation: t.Array(navigationItemSchema(), { maxItems: MAX_ZONE_PAGES }),
@@ -180,13 +186,17 @@ const bookFilter = {
   scheme: bookId,
   concept: bookId,
 };
-const listSelection = t.Object(
-  {
-    tabs: t.Optional(t.Record(nodeKey, nodeKey, { ...closed, maxProperties: MAX_LIST_GROUPS })),
-    filters: t.Optional(t.Array(t.Object(bookFilter, closed), { maxItems: MAX_BOOK_FILTERS, uniqueItems: true })),
-  },
-  closed,
-);
+function listSelection() {
+  return memoizedValue(listSelection, () =>
+    t.Object(
+      {
+        tabs: t.Optional(t.Record(nodeKey, nodeKey, { ...closed, maxProperties: MAX_LIST_GROUPS })),
+        filters: t.Optional(t.Array(t.Object(bookFilter, closed), { maxItems: MAX_BOOK_FILTERS, uniqueItems: true })),
+      },
+      closed,
+    ),
+  );
+}
 
 export function ZonePageRequestSchema() {
   return memoizedValue(ZonePageRequestSchema, () =>
@@ -194,7 +204,7 @@ export function ZonePageRequestSchema() {
       {
         target: pageTargetSchema(),
         languages: t.Optional(pageLanguagesSchema),
-        selection: t.Optional(listSelection),
+        selection: t.Optional(listSelection()),
         geoClusters: t.Optional(geoScopedClusterRequestSchema),
       },
       {
@@ -211,7 +221,7 @@ export function ZonePageResponseSchema() {
   return memoizedValue(ZonePageResponseSchema, () =>
     extendPageResponseSchema({
       zone: ZonePublicSchema(),
-      alias: t.Optional(aliasSchema),
+      alias: t.Optional(aliasSchema()),
       classifications: t.Optional(
         t.Array(t.Object({ ...bookFilter, label: t.String({ minLength: 1 }) }, closed), {
           maxItems: BOOK_CLASSIFICATION_LIMIT,
@@ -246,7 +256,7 @@ function zoneStarterSchema() {
         {
           labels: configurationLabelsSchema(),
           primaryLanguage: t.Optional(ZonePrimaryLanguageSchema()),
-          headerMode: headerModeSchema,
+          headerMode: headerModeSchema(),
           avatarMediaId: t.Optional(routedUuidSchema),
           headerArtworkMediaId: t.Optional(routedUuidSchema),
           introductions: t.Optional(introductionsSchema()),
@@ -255,7 +265,7 @@ function zoneStarterSchema() {
               {
                 id: t.String({ pattern: ZONE_PAGE_ID_PATTERN }),
                 route: zoneRouteSchema(),
-                aliases: t.Optional(t.Array(aliasSchema, { maxItems: MAX_ZONE_PAGE_ALIASES, uniqueItems: true })),
+                aliases: t.Optional(t.Array(aliasSchema(), { maxItems: MAX_ZONE_PAGE_ALIASES, uniqueItems: true })),
                 document: compositionDocumentSchema,
               },
               closed,

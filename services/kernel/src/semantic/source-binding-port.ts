@@ -65,12 +65,11 @@ export type BookRankStableSeal = Readonly<{
     confirm(): void;
   }>;
 }>;
-/** Bounds one call to Search's native managed Book cut reader. */
-export const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;
-/** The indexed three-row candidate prefix and its immutable query definition. */
-export const DISCOVERY_BOOK_RANK_SCOPED_KEYS = 4;
-/** Native claim keys, including one strict Book cut. */
-export const DISCOVERY_BOOK_RANK_CLAIM_KEYS = 13 + DISCOVERY_BOOK_RANK_CUT_KEYS;
+export {
+  DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+  DISCOVERY_BOOK_RANK_CLAIM_KEYS,
+} from './public-filter-book-rank-claim.ts';
 /** Bounded native opening history in four authority rows and one retained definition. */
 export const DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS = 5;
 /** The exact first-page retain, including its publication lock and reference keys. */

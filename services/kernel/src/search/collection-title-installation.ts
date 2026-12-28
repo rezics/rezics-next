@@ -12,7 +12,6 @@ import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 const { version: engine, digest: base } = image;
 const analysis = subjects.settings.analysis;
 const nameSort = subjects.mappings.properties.name_sort;
-const normalizer = analysis.normalizer[NAME_KEY_NORMALIZER];
 type Release = { head: number; digest: string };
 
 function unavailable(): never {
@@ -41,7 +40,7 @@ export function collectionTitleFormat(prefix: string, release: Release): string 
     MAX_NAME_SORT_CHARACTERS,
     nameSort,
     NAME_KEY_NORMALIZER,
-    normalizer,
+    analysis.normalizer[NAME_KEY_NORMALIZER],
     analysis.char_filter,
   ]);
 }
@@ -98,7 +97,7 @@ export async function observeTitleAnalyzer(search: OpenSearch, index: string, in
     installed.uuid !== indexUuid ||
     !record(installed.analysis) ||
     !record(installed.analysis.normalizer) ||
-    !isDeepStrictEqual(installed.analysis.normalizer[NAME_KEY_NORMALIZER], normalizer) ||
+    !isDeepStrictEqual(installed.analysis.normalizer[NAME_KEY_NORMALIZER], analysis.normalizer[NAME_KEY_NORMALIZER]) ||
     !isDeepStrictEqual(installed.analysis.char_filter, analysis.char_filter) ||
     !record(properties) ||
     !isDeepStrictEqual(properties.name_sort, nameSort)

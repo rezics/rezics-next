@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Value } from 'typebox/value';
-import { WatchManagementPageSchema } from '../../src/content/schemas.ts';
+import { watchSchemas } from '../../src/content/schemas.ts';
 
 const identity = {
   id: '00000000-0000-7000-8000-000000000001',
@@ -21,6 +21,7 @@ const unavailable = { ...identity, state: 'unavailable', command };
 const page = { viewer: { state: 'current', accountId: identity.id }, actions: { remove: 'available' } };
 
 test('watch management pages stay closed, bounded, and explicit about concealed targets', () => {
+  const { WatchManagementPageSchema } = watchSchemas();
   expect(Value.Check(WatchManagementPageSchema, { ...page, items: [available, unavailable], next: null })).toBe(true);
   expect(Value.Check(WatchManagementPageSchema, { ...page, items: [], next: null })).toBe(true);
   expect(Value.Check(WatchManagementPageSchema, { items: [available, unavailable], next: null })).toBe(false);

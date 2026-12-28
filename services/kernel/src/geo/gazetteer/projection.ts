@@ -1,8 +1,7 @@
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { deadlineFor } from '../../request/deadline.ts';
-import type { PlaceSnapshot } from './contract.ts';
-import type { PlaceBoundary, PlaceBoundaryGeometry } from './boundary-contract.ts';
+import type { PlaceBoundary, PlaceBoundaryGeometry, PlaceSnapshot } from './contract.ts';
 import { selectedGeometry } from './store.ts';
 
 type GeometrySelection = {

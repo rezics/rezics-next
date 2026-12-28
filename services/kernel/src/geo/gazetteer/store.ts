@@ -1,6 +1,11 @@
-import type { PlaceBoundary } from './boundary-contract.ts';
 import type { CommandTransaction } from '../../command/command.ts';
-import { normalizePlaceKey, type PlaceAdoption, type PlaceSnapshot, type PlaceVersion } from './contract.ts';
+import {
+  normalizePlaceKey,
+  type PlaceAdoption,
+  type PlaceBoundary,
+  type PlaceSnapshot,
+  type PlaceVersion,
+} from './contract.ts';
 import type { LookupWindow, PlaceLookupPorts, TextPlaceMatch } from './lookup.ts';
 
 export type SelectedRow = {

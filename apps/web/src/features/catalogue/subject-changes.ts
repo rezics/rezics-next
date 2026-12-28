@@ -5,11 +5,17 @@ import { originalLanguage } from '../../subject/language';
 import { candidateContext } from '../../subject/candidates';
 import { subjectHref } from '../../subject/subject-href';
 import type { SubjectSummary } from '../../media/summary';
-import type { Related } from '../../subject/types';
+import type { Related } from '../../subject/read-contract';
 import { sourceFact } from './source-fields';
 import { publicSourceStatements, type SourceFact, type SourceDefinitions } from './subject-sources';
 import { matchesValueRevision } from './value-explanation';
-import { readRevisionTerms, readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
+import {
+  changesFailure,
+  problemCode,
+  readRevisionTerms,
+  readSubjectRevisionDetail,
+  type RevisionDetailPort,
+} from './subject-changes-detail';
 
 /** Metadata comes from the generated native listing, never from a second history store. */
 type NativePage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['subjects']>['revisions']['get']>>['data']>;
@@ -157,29 +163,6 @@ export function changesState(state: ChangesState, event: ChangesEvent): ChangesS
             ].slice(-100),
           }
         : page,
-  };
-}
-
-function problemCode(value: unknown): string | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const code = Reflect.get(value, 'code');
-  return typeof code === 'string' ? code : undefined;
-}
-
-export function changesFailure(status: number, error?: unknown): ChangesFailure {
-  return {
-    kind:
-      status === 404
-        ? 'missing'
-        : status === 401 || status === 403
-          ? 'denied'
-          : status === 400 || status === 422
-            ? 'invalid'
-            : status === 409
-              ? 'conflict'
-              : status === 503 && problemCode(error) === 'semantic_not_ready'
-                ? 'preparing'
-                : 'unavailable',
   };
 }
 

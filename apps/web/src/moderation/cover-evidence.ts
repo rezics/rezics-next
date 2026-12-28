@@ -2,7 +2,7 @@ import { usableCoverVariants, type CoverSummary } from '@rezics/ui/cover';
 import { coverSrc, validVariant } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import type { ReportEntry } from '../report/content-actions';
-import type { Subject } from '../subject/types';
+import type { Subject } from '../subject/read-contract';
 
 /** Bind the report to the admitted image on this Subject, even if its bytes fail to load. */
 export function catalogueCoverReport(

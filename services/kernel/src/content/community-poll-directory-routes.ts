@@ -1,4 +1,5 @@
 import { t } from 'elysia';
+import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import type { createApp } from '../http/route-metadata.ts';
@@ -14,26 +15,30 @@ const options = { additionalProperties: false };
 const id = t.String({ format: 'uuid' });
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const state = t.Union([t.Literal('open'), t.Literal('closed')]);
-const page = t.Object(
-  {
-    items: t.Array(
-      t.Object(
-        {
-          threadId: id,
-          boardId: id,
-          title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-          question: t.String({ minLength: 1, maxLength: 500 }),
-          state,
-          closesAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-        },
-        options,
-      ),
-      { maxItems: COMMUNITY_POLL_DIRECTORY_LIMIT },
+function page() {
+  return memoizedValue(page, () =>
+    t.Object(
+      {
+        items: t.Array(
+          t.Object(
+            {
+              threadId: id,
+              boardId: id,
+              title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+              question: t.String({ minLength: 1, maxLength: 500 }),
+              state,
+              closesAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+            },
+            options,
+          ),
+          { maxItems: COMMUNITY_POLL_DIRECTORY_LIMIT },
+        ),
+        next: t.Union([cursor, t.Null()]),
+      },
+      options,
     ),
-    next: t.Union([cursor, t.Null()]),
-  },
-  options,
-);
+  );
+}
 
 export function communityPollDirectoryRoutes(app: ReturnType<typeof createApp>, deps: ContentBoardDependencies) {
   return app.get(
@@ -49,7 +54,7 @@ export function communityPollDirectoryRoutes(app: ReturnType<typeof createApp>, 
         options,
       ),
       response: {
-        200: page,
+        200: page(),
         400: problemSchema('invalid_request', 'invalid_cursor'),
         401: problemSchema('authentication_required', 'invalid_credentials'),
         403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),

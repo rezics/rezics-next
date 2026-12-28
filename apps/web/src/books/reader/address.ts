@@ -4,7 +4,7 @@ import {
   MAX_LANGUAGE_PREFERENCES_LENGTH,
 } from '@rezics/definitions/language';
 import * as v from 'valibot';
-import { subjectVisitReturn } from '../../features/pages/subject-visit-return';
+import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { parseSearch } from '../../router-search';
 import { hostedId } from './native-api';

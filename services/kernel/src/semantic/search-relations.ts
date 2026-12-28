@@ -183,7 +183,7 @@ type BookKeywordOpening = {
   runtime: Prepared['runtime'];
   needsRepair: boolean;
 };
-const BOOK_KEYWORD_HEADER_PREFETCH = 2 * MAX_RELATION_FACET_PROBES;
+const bookKeywordHeaderPrefetch = () => 2 * MAX_RELATION_FACET_PROBES;
 
 function bookKeywordPhase(tx: CommandTransaction): BookKeywordSnapshot {
   return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true, keywordBases: new Map() };
@@ -402,7 +402,7 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
     const route = routeOf(id);
     return route === null ? [] : [{ id, route }];
   });
-  if (subjects.length > BOOK_KEYWORD_HEADER_PREFETCH) return;
+  if (subjects.length > bookKeywordHeaderPrefetch()) return;
   const homes = new Set(subjects.map(({ route }) => partitionOf(route)));
   if (homes.size < 2) return;
   if (closing && phase.subjects.size === 0) {
@@ -621,6 +621,7 @@ const bookKeywordProbe = (subject: string, value: string): RelationFacetProbe =>
 
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
 export function relationSource(pool: Pool, routeKey?: Uint8Array) {
+  const BOOK_KEYWORD_HEADER_PREFETCH = bookKeywordHeaderPrefetch();
   /** Independently anchored original and terminal public identities, bounded redirect traversal. */
   async function canonicalPublicSubjects(
     ids: readonly string[],

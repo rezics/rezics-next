@@ -89,14 +89,6 @@ const market = t.Object(
 
 const params = t.Object({ marketId: key }, closed);
 const query = t.Object({}, closed);
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
-};
-
 function detail(operationId: string, action: 'spot:read' | 'spot:place') {
   return {
     operationId,
@@ -155,6 +147,14 @@ export function economyPredictionRoutes(
   app: ReturnType<typeof createApp>,
   deps: { pool: Pool; prediction: PredictionParticipantPort },
 ) {
+  const failures = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
+  };
+
   return app
     .get(
       '/v1/economy/prediction/:marketId',

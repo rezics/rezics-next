@@ -27,7 +27,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from 
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Editor, type Draft } from './editor';
-import { ItemDetails } from './entries';
+import { ItemDetails } from './item-details';
 import { browse, hasCode, inFolder, location, pageFor, type Filter, type Library } from './folders';
 import { itemAddress, useItemList, useItemOrder, websiteHost } from './item-list';
 import { writable } from './model';

@@ -183,6 +183,30 @@ test("declared packages builtins relative paths tsconfig path aliases and the wo
   }
 });
 
+test('a new runtime workspace needs ownership even when all imports are declared', () => {
+  const { root, remove } = fixture();
+  try {
+    writeJson(root, 'docs/architecture/modules.json', { sourceRoots: [{ path: 'packages/geography/src' }] });
+    writeWorkspace(
+      root,
+      'packages/geo',
+      { name: '@fixture/geo' },
+      {
+        'src/contract.ts': 'export type Place = string;',
+        'src/index.ts': "export type {Place} from './contract';",
+      },
+    );
+    writeWorkspace(root, 'apps/mobile', { name: '@fixture/mobile' }, { 'scripts/release.ts': 'export {};' });
+    expect(checkWorkspaceImports(root)).toEqual([
+      'error: @fixture/geo has no source root for packages/geo/src in docs/architecture/modules.json',
+    ]);
+    writeJson(root, 'docs/architecture/modules.json', { sourceRoots: [{ path: 'packages/geo/src' }] });
+    expect(checkWorkspaceImports(root)).toEqual([]);
+  } finally {
+    remove();
+  }
+});
+
 test('generated declaration files are checked like source', () => {
   const { root, remove } = fixture();
   try {

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadManifest, MANIFEST_PATH, ownedModulesForPaths } from './architecture-map.ts';
+import { loadManifest, MANIFEST_PATH, ownedModulesForPaths, productionOwnership } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { findJourneys } from './storybook/journeys.ts';
@@ -55,12 +55,14 @@ function ownerContext(path: string, all: boolean) {
   ) {
     throw new Error('Use a repository source path, for example apps/web/src/feeds/editor.tsx.');
   }
-  const modules = ownedModulesForPaths(loadManifest(root), [file]);
+  const manifest = loadManifest(root);
   const documents = new Set<string>();
   function include(name: string) {
     if (existsSync(join(root, name))) documents.add(name);
   }
   const directory = existsSync(join(root, file)) && statSync(join(root, file)).isDirectory();
+  const production = directory ? undefined : productionOwnership(manifest, file);
+  const modules = production?.modules ?? ownedModulesForPaths(manifest, [file]);
   if (!directory && /\.[^/]+$/.test(file)) include(file.replace(/\.[^/.]+$/, '.md'));
   const parent = directory ? file : dirname(file);
   for (let folder = parent; folder !== '.'; folder = dirname(folder)) {
@@ -91,6 +93,7 @@ function ownerContext(path: string, all: boolean) {
     nearbyExamples: nearbyExamples.length ? nearbyExamples : undefined,
     productAreas: 'docs/areas/README.md',
     manifest: MANIFEST_PATH,
+    ownershipIssue: production?.issue,
     modules: modules.map(({ id, owner: engineeringOwner, publicEntries, allowedDependencies }) => {
       if (all || publicEntries.length <= 12) return { id, engineeringOwner, publicEntries, allowedDependencies };
       const nearby = publicEntries.filter((entry) => entry.startsWith(parent + '/'));

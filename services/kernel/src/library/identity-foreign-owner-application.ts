@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { currentCommand, noEffect, registerCommandCallback } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
@@ -69,17 +70,21 @@ JOIN semantic.identity_epoch_receiving_record r
   AND r.binding->'source'->'native'->'proof'->>'sourceSealDigest'=i.source_seal_digest
 RETURNING transaction_id`;
 
-const ownerApplicationStatements = new Map<string, readonly [number, number, number]>([
-  [receivingLookup.sql, [8, 8, 16384]],
-  [receivingStatements.lookupGate, [1, 1, 128]],
-  [receivingStatements.sameCommandApplied, [3, 3, 32]],
-  [receivingStatements.insertApplied, [8, 8, 32]],
-  [logicalBasis.sql, [12, 10, 256]],
-  [nativeStepSQL, [10, 8, 128]],
-]);
+function ownerApplicationStatements() {
+  return memoizedValue(ownerApplicationStatements, () =>
+    new Map<string, readonly [number, number, number]>([
+      [receivingLookup.sql, [8, 8, 16384]],
+      [receivingStatements.lookupGate, [1, 1, 128]],
+      [receivingStatements.sameCommandApplied, [3, 3, 32]],
+      [receivingStatements.insertApplied, [8, 8, 32]],
+      [logicalBasis.sql, [12, 10, 256]],
+      [nativeStepSQL, [10, 8, 128]],
+    ]),
+  );
+}
 
 function ownerApplicationFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const statement = ownerApplicationStatements.get(sql) ?? accountPlacedIdentityCandidateWork(sql);
+  const statement = ownerApplicationStatements().get(sql) ?? accountPlacedIdentityCandidateWork(sql);
   if (!statement) return nativeSourceCustodyFootprint(sql, values);
   const [nativeRows, nativePoints, resultBytes] = statement;
   return {

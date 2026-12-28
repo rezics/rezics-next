@@ -46,17 +46,6 @@ const session = {
   transactionId: uuid,
   additionalMeasures: [],
 };
-const hostedSourceBytes = size({
-  hostedSource: {
-    catalogueId: uuid,
-    publicationRevisionId: uuid,
-    occurrenceId: uuid,
-    bodyLanguage: text(MAX_LANGUAGE_KEY_LENGTH),
-    targetDocumentId: uuid, // The longer of the two exclusive source keys.
-    targetRevisionId: uuid,
-    targetSha256: 'f'.repeat(64),
-  },
-});
 const sessionBytes = size(session) + 6 * 4096;
 const responseSessionBytes = sessionBytes + size({ measures: [measure] });
 const journalBytes = size({
@@ -138,7 +127,7 @@ function pinBytes(releaseBytes: number) {
   return value;
 }
 
-function factBytes(releaseBytes: number) {
+function factBytes(releaseBytes: number, hostedSourceBytes: number) {
   return sessionBytes + size({ libraryProfilePin: null }) + pinBytes(releaseBytes) + hostedSourceBytes;
 }
 
@@ -338,7 +327,18 @@ function mappingSnapshotControls(): Bound {
 
 export function createProgressOperationBounds(catalog: ProgressOperationCatalog) {
   const releaseBytes = catalog.releaseBytes;
-  const facts = factBytes(releaseBytes);
+  const hostedSourceBytes = size({
+    hostedSource: {
+      catalogueId: uuid,
+      publicationRevisionId: uuid,
+      occurrenceId: uuid,
+      bodyLanguage: text(MAX_LANGUAGE_KEY_LENGTH),
+      targetDocumentId: uuid, // The longer of the two exclusive source keys.
+      targetRevisionId: uuid,
+      targetSha256: 'f'.repeat(64),
+    },
+  });
+  const facts = factBytes(releaseBytes, hostedSourceBytes);
   const progressRow = currentProgressBytes(releaseBytes);
 
   function sessionHeapAndIndexes() {

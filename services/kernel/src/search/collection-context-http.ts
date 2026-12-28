@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { resourceSummarySchema } from '../resource/schemas.ts';
 import { t } from 'elysia';
 const closed = { additionalProperties: false } as const;
@@ -21,48 +22,53 @@ export const CollectionCuratorSchema = t.Union([
     closed,
   ),
 ]);
-const { family, threadId } = resourceSummarySchema().properties;
-const previewResource = t.Object(
-  { family, id, threadId, title: t.Union([t.String({ maxLength: 160 }), t.Null()]) },
-  closed,
-);
-export const CollectionPreviewSchema = t.Union([
-  t.Object(
-    {
-      state: t.Literal('available'),
-      members: t.Array(
-        t.Union([
-          t.Object({ id, resource: previewResource }, closed),
-          t.Object(
-            {
-              id,
-              subject: t.Object(
+export function CollectionPreviewSchema() {
+  return memoizedValue(CollectionPreviewSchema, () => {
+    const { family, threadId } = resourceSummarySchema().properties;
+    const previewResource = t.Object(
+      { family, id, threadId, title: t.Union([t.String({ maxLength: 160 }), t.Null()]) },
+      closed,
+    );
+    return t.Union([
+      t.Object(
+        {
+          state: t.Literal('available'),
+          members: t.Array(
+            t.Union([
+              t.Object({ id, resource: previewResource }, closed),
+              t.Object(
                 {
                   id,
-                  type: t.String({ maxLength: 256 }),
-                  types: t.Array(t.String({ maxLength: 256 }), { maxItems: 32 }),
-                  label: t.Union([
-                    t.Object({ value: t.String({ maxLength: 160 }), language: t.String() }, closed),
-                    t.Null(),
-                  ]),
+                  subject: t.Object(
+                    {
+                      id,
+                      type: t.String({ maxLength: 256 }),
+                      types: t.Array(t.String({ maxLength: 256 }), { maxItems: 32 }),
+                      label: t.Union([
+                        t.Object({ value: t.String({ maxLength: 160 }), language: t.String() }, closed),
+                        t.Null(),
+                      ]),
+                    },
+                    closed,
+                  ),
                 },
                 closed,
               ),
-            },
-            closed,
+            ]),
+            { minItems: 1, maxItems: 3 },
           ),
-        ]),
-        { minItems: 1, maxItems: 3 },
+          partial: t.Boolean(),
+          truncated: t.Boolean(),
+        },
+        closed,
       ),
-      partial: t.Boolean(),
-      truncated: t.Boolean(),
-    },
-    closed,
-  ),
-  t.Object({ state: t.Literal('empty') }, closed),
-  t.Object({ state: t.Literal('withheld') }, closed),
-  t.Object({ state: t.Literal('unavailable') }, closed),
-]);
+      t.Object({ state: t.Literal('empty') }, closed),
+      t.Object({ state: t.Literal('withheld') }, closed),
+      t.Object({ state: t.Literal('unavailable') }, closed),
+    ]);
+  });
+}
+
 export const FollowDiscoverySchema = t.Union([
   t.Object({ state: t.Literal('signed-out') }, closed),
   t.Object(

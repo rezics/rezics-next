@@ -7,7 +7,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronUp, List } from 'lucide-react';
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { spoilerLevel } from '../../features/pages/shared';
-import { withSubjectVisitReturn } from '../../features/pages/subject-visit-return';
+import { withSubjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';

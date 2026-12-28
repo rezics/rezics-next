@@ -1,17 +1,15 @@
-import { withHeaders } from '@elysia/openapi';
 import { fileLimit } from '@rezics/definitions/research-table';
 import { t } from 'elysia';
-import type { TSchema } from 'typebox';
+import { memoizedValue } from '../../memoized.ts';
 import { customMethod, type createApp } from '../../http/route-metadata.ts';
 import { KNOWLEDGE_PAGE_LIMIT, type KnowledgeDependencies } from '../knowledge-model.ts';
 import {
   commandContext,
-  failures,
-  headers,
+  knowledgeHeaders,
+  knowledgeResponse as response,
   knowledgePageInput,
   operation,
   requireAccount,
-  responseHeaders,
   sessionComponent,
   writeRate,
   writeSecurity,
@@ -20,21 +18,25 @@ import { KnowledgeIdSchema as uuid, KnowledgePageQuerySchema } from '../knowledg
 import { strictContentSchema } from '../schema-validation.ts';
 import { changeResearchTable } from './commands.ts';
 import { listResearchTables, readResearchTable } from './reads.ts';
-import { receipt, summary, tableName, tableSchema } from './schemas.ts';
+import { tableSchemas } from './schemas.ts';
 
 const base = '/v1/accounts/:accountId/knowledge/tables';
 const entry = `${base}/:tableId` as const;
 const closed = { additionalProperties: false };
-const owner = t.Object({ accountId: uuid }, closed);
-const address = t.Object({ accountId: uuid, tableId: uuid }, closed);
-const page = t.Object(
-  { items: t.Array(summary, { maxItems: KNOWLEDGE_PAGE_LIMIT }), next: t.Union([t.String(), t.Null()]) },
-  closed,
-);
-const detail = t.Object({ ...summary.properties, table: tableSchema }, closed);
 
-function response<S extends TSchema>(schema: S) {
-  return { 200: withHeaders(strictContentSchema(schema), responseHeaders), ...failures() };
+function tableRouteSchemas() {
+  return memoizedValue(tableRouteSchemas, () => {
+    const { summary, receipt, tableName, tableSchema } = tableSchemas();
+    const owner = t.Object({ accountId: uuid }, closed);
+    const address = t.Object({ accountId: uuid, tableId: uuid }, closed);
+    const page = t.Object(
+      { items: t.Array(summary, { maxItems: KNOWLEDGE_PAGE_LIMIT }), next: t.Union([t.String(), t.Null()]) },
+      closed,
+    );
+    const detail = t.Object({ ...summary.properties, table: tableSchema }, closed);
+
+    return { owner, address, page, detail, receipt, tableName, tableSchema };
+  });
 }
 
 function metadata(name: string, write = false) {
@@ -56,6 +58,8 @@ function metadata(name: string, write = false) {
 }
 
 export function tableRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  const { headers } = knowledgeHeaders();
+  const { owner, address, page, detail, receipt, tableName, tableSchema } = tableRouteSchemas();
   return app
     .get(
       base,

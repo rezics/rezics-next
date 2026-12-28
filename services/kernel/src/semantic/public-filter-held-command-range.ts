@@ -5,7 +5,6 @@ import { publicFilterCreationAction } from './public-filter-creation-window.ts';
 import { maxHeldQuietPages } from './public-filter-held-quiet-range.ts';
 
 const pageHomes = 32;
-const ackSpan = pageHomes * maxHeldQuietPages;
 const positiveLimit = 96;
 const commandLimit = 64;
 type Meter = { inputKeys: number; rows: number; dependencyPoints: number };
@@ -207,6 +206,7 @@ function fundedEnd(start: number, end: number, heads: readonly Head[], probe: nu
 export async function readHeldCommandRange(db: Pool, input: Interval, deadline: number, meter: Meter, saved?: Saved) {
   const { start } = input;
   // End on a receiver tree boundary so the following verified range can form a single wide ACK.
+  const ackSpan = pageHomes * maxHeldQuietPages;
   const width = saved?.count ?? ackSpan - (start % ackSpan);
   if (
     !Number.isInteger(start) ||

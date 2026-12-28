@@ -1,3 +1,4 @@
+import { memoizedValue } from '../../memoized.ts';
 import type { Pool } from 'pg';
 import { originalControlWork } from '../../access/identity-original-admission.ts';
 import type { CommandTransaction } from '../../command/command.ts';
@@ -49,14 +50,17 @@ export async function stageSemanticLinkHistory(
 
 // One due slot, including both bounded role reads, receipt and Subject guards, invalidation
 // triggers, command controls, queue retirement/reschedule and the rollback path.
-const LINK_HISTORY_LOCAL_WORK = originalControlWork(3640, 3640, 1120, 32768, 1220);
+function linkHistoryLocalWork() {
+  return memoizedValue(linkHistoryLocalWork, () => originalControlWork(3640, 3640, 1120, 32768, 1220));
+}
 
 export async function advanceDueSemanticLinkHistory(pool: Pool, registry: HistoryRegistry): Promise<boolean> {
   const deadline = Date.now() + 5000;
+  const remaining = linkHistoryLocalWork();
   const work = new NativeCollectionWork(
-    { reservationId: 'semantic-link-history', remaining: LINK_HISTORY_LOCAL_WORK },
+    { reservationId: 'semantic-link-history', remaining },
     deadline,
-  ).reserve(LINK_HISTORY_LOCAL_WORK);
+  ).reserve(remaining);
   work.dispatch();
   try {
     return await withBoundedCommandConnection(pool, deadline, async (tx) => {

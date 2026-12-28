@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { noEffect, registerCommandCallback } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
@@ -49,15 +50,19 @@ type Prefix = {
 };
 const lock = `SELECT 1 FROM semantic.identity_epoch_job
   WHERE (partition_no,job_id,epoch)=($1,$2,$3) AND state='pending' FOR UPDATE`;
-const costs = new Map<string, readonly [number, number]>([
-  [lock, [1, 128]],
-  [positiveTicket.sql, [5, 1280]],
-  [copy.sql, [4, 256]],
-  [prefix.sql, [3, 1024]],
-  [adopt.sql, [13, 256]],
-]);
+function costs() {
+  return memoizedValue(costs, () =>
+    new Map<string, readonly [number, number]>([
+      [lock, [1, 128]],
+      [positiveTicket.sql, [5, 1280]],
+      [copy.sql, [4, 256]],
+      [prefix.sql, [3, 1024]],
+      [adopt.sql, [13, 256]],
+    ]),
+  );
+}
 export function libraryWriterCustodyFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = costs.get(sql);
+  const cost = costs().get(sql);
   if (!cost) return undefined;
   const [points, output] = cost;
   return {

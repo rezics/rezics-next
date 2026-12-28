@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { foreignIdentityGenerationHoldSQL } from './canonical-source-bounds.ts';
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 import labelOriginals from './identity-native-label-originals.sql';
@@ -52,9 +53,24 @@ const ownerOriginalSeek = `SELECT canonical,original FROM (
       ORDER BY canonical_subject_id,stored_subject_id,label_id LIMIT 1)
     ) candidates ORDER BY canonical,original LIMIT 1`;
 
+function retainedGenerationsSQL() {
+  return memoizedValue(
+    retainedGenerationsSQL,
+    () => `SELECT g.generation::text,g.state,
+      CASE WHEN g.state='working' AND g.basis ? 'identityPlan' THEN ${foreignIdentityGenerationHoldSQL}
+           ELSE false END AS foreign_held
+    FROM library.canonical_source_generation g WHERE (g.route,g.collection_id)=($1,$2)
+    ORDER BY g.generation LIMIT 2 FOR UPDATE OF g` as const,
+  );
+}
+
 export const libraryIdentitySQL = Object.freeze({
-  pendingSource: pendingSource.sql,
-  labelOriginals: labelOriginals['~standard'].query.text,
+  get pendingSource() {
+    return pendingSource.sql;
+  },
+  get labelOriginals() {
+    return labelOriginals['~standard'].query.text;
+  },
   labelReferenceEncoding: `SELECT COALESCE(basis->>'labelReferenceEncoding'='${libraryIdentityLabelReferenceEncoding}',false) AS enabled
     FROM library.canonical_source_generation WHERE (route,collection_id,generation)=($1,$2,$3)`,
   oldFacts:
@@ -65,11 +81,9 @@ export const libraryIdentitySQL = Object.freeze({
     "UPDATE library.identity_scope_plan SET state='invalidated'\n        WHERE route=$1 AND collection_id=$2 AND plan_key=$3",
   invalidateKeyInline:
     "UPDATE library.identity_scope_plan SET state='invalidated' WHERE route=$1 AND collection_id=$2 AND plan_key=$3",
-  retainedGenerations: `SELECT g.generation::text,g.state,
-      CASE WHEN g.state='working' AND g.basis ? 'identityPlan' THEN ${foreignIdentityGenerationHoldSQL}
-           ELSE false END AS foreign_held
-    FROM library.canonical_source_generation g WHERE (g.route,g.collection_id)=($1,$2)
-    ORDER BY g.generation LIMIT 2 FOR UPDATE OF g`,
+  get retainedGenerations() {
+    return retainedGenerationsSQL();
+  },
   oldHead: 'SELECT generation::text FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2 FOR UPDATE',
   oldState:
     "SELECT jsonb_build_object('readyGeneration',ready_generation,'readyBasis',ready_basis,\n        'workingGeneration',working_generation,'workingBasis',working_basis) AS basis\n       FROM library.canonical_source_state WHERE route=$1 AND collection_id=$2\n         AND (ready_generation IS NOT NULL OR working_generation IS NOT NULL) FOR UPDATE",
@@ -187,7 +201,9 @@ export const libraryIdentitySQL = Object.freeze({
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
           AND exhausted AND owner_readback=$8::jsonb RETURNING plan_key`,
   nextOwnerPublication: ownerPublicationCandidateSQL('$1', '$2', '$3'),
-  ownerPublicationCopiedTicket: ownerPublicationCopiedTicket.sql,
+  get ownerPublicationCopiedTicket() {
+    return ownerPublicationCopiedTicket.sql;
+  },
   ownerPublicationLocator: `SELECT s.registration::text,s.revision::text,a.attempt,
         r.directory_transaction::text,r.page_id,r.ordinal
       FROM semantic.identity_scope_summary s

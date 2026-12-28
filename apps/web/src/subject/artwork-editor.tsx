@@ -6,7 +6,7 @@ import { Cover, parseCoverRatio, useIncarnationState, type CoverSummary } from '
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
-import type { StatementFieldsRead, StatementInput } from '../features/catalogue/statement-editor-contract';
+import type { StatementFieldsRead, StatementInput } from '../features/catalogue/statement-edit-application';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { browserSessionOwner } from '../reader/lifetime/index';

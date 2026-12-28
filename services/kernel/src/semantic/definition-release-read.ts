@@ -27,8 +27,6 @@ import pointer from './extension-active.sql';
 import read from './extension-read.sql';
 import { currentReadSnapshot, withReadStatement, withReadTransaction, withStaticReadStatement } from './read.ts';
 
-// Pay fixed checker initialization once when loading the native reader, before opening a read transaction.
-const validateStoredRelease = storedReleaseValidator();
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 /** Immutable bodies are cheap to reuse, but the process owns only its recent working set. */
 class RecentBodies<T> {
@@ -76,7 +74,7 @@ export function verifiedBaseRelease(digest: string): Release | undefined {
   return releases.get(digest);
 }
 
-function validated(value: unknown): Release {
+function validated(value: unknown, validateStoredRelease: ReturnType<typeof storedReleaseValidator>): Release {
   const violations = validateStoredRelease(value);
   if (violations.length) throw new DefinitionInputError(violations);
   return value as Release;
@@ -124,11 +122,12 @@ export async function readReleaseLayer(
     if (found) return baseLayer(digest, cached);
     return options.composed === false ? null : readComposedLayer(db, digest, options.composed === 'global');
   }
+  const validateStoredRelease = storedReleaseValidator();
   return definitionRead(db, async (client) => {
     const row = await nativeSourceQuery(client, releaseRead, { route: 0, digest });
     if (!row)
       return options.composed === false ? null : readComposedLayer(client, digest, options.composed === 'global');
-    const release = validated(row.body);
+    const release = validated(row.body, validateStoredRelease);
     if (releaseDigest(release) !== digest) throw new Error('Stored definition release digest mismatch');
     verifyBody(release, digest);
     releases.set(digest, release);
@@ -147,6 +146,7 @@ export async function readBaseReleases(
   const result = new Map<string, Release | null>();
   if (!requested.length) return result;
   const cached = new Map(requested.map((digest) => [digest, releases.get(digest)]));
+  const validateStoredRelease = storedReleaseValidator();
   return definitionRead(db, async (client) => {
     const rows = await nativeSourceQuery(client, releaseBodies, {
       digests: requested,
@@ -157,7 +157,7 @@ export async function readBaseReleases(
       let found = cached.get(digest);
       if (!found && body !== null) {
         try {
-          const release = validated(body);
+          const release = validated(body, validateStoredRelease);
           if (releaseDigest(release) === digest) {
             verifyBody(release, digest);
             releases.set(digest, release);

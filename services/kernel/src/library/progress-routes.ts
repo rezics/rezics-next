@@ -165,7 +165,9 @@ function sessionJournalSchema() {
 function sessionJournalResponse() {
   return memoizedValue(sessionJournalResponse, () => t.Object({ journal: sessionJournalSchema() }, closed));
 }
-const sessionJournalWriteResponse = t.Object({ journal: journalWrite }, closed);
+function sessionJournalWriteResponse() {
+  return memoizedValue(sessionJournalWriteResponse, () => t.Object({ journal: journalWrite }, closed));
+}
 function sessionJournalPatchBody() {
   return memoizedValue(sessionJournalPatchBody, () =>
     t.Object(
@@ -930,7 +932,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
         headers: idempotencyHeaders(),
         body: sessionJournalPatchBody(),
         response: {
-          200: sessionJournalWriteResponse,
+          200: sessionJournalWriteResponse(),
           400: invalid(),
           401: unauthorized(),
           403: forbidden(),

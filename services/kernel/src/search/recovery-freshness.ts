@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { freshnessAt, type Freshness } from './freshness.ts';
@@ -9,10 +10,12 @@ import { discoveryIndexName, readSubjectIndexUuid, subjectGenerations, subjectIn
 
 // Keep the public observation and its evidence on the same committed SQL snapshot.
 // Each stream has at most 64 groups. Pending heads replace folded heads in the native reader.
-const native = freshness['~standard'].query;
-// Each participant proves zero lag on its own stream. A matching pair digest
-// binds *both* checkpoint vectors and the same pending and folded heads.
-const frontier = (paired: boolean) => `
+function recoveryStatements() {
+  return memoizedValue(recoveryStatements, () => {
+    const native = freshness['~standard'].query;
+    // Each participant proves zero lag on its own stream. A matching pair digest
+    // binds *both* checkpoint vectors and the same pending and folded heads.
+    const frontier = (paired: boolean) => `
   SELECT f.now, f.behind, f.oldest, CASE WHEN f.behind = 0 THEN (
     SELECT encode(sha256(convert_to(jsonb_build_array(
       ${
@@ -59,8 +62,11 @@ const frontier = (paired: boolean) => `
   ) END AS digest
   FROM (${native.text.trimEnd().replace(/;$/, '')}) f`;
 
-const statement = frontier(false);
-const pairedStatement = frontier(true);
+    const statement = frontier(false);
+    const pairedStatement = frontier(true);
+    return { native, statement, pairedStatement };
+  });
+}
 
 export async function readDiscoveryRecoveryFreshness(
   pool: Pool,
@@ -93,6 +99,7 @@ export async function readRecoveryFreshness(
   pair?: RecoveryPair,
 ): Promise<Freshness> {
   return withBoundedReadConnection(pool, deadline, async (client) => {
+    const { native, statement, pairedStatement } = recoveryStatements();
     const {
       rows: [row],
     } = await client.query<{ now: Date; behind: number; oldest: Date | null; digest: string | null }>({

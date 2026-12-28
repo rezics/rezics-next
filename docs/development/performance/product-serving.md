@@ -27,29 +27,25 @@ change can reduce sharing even with fixed aggregate limits. Keep every refusal.
 
 ## When to reopen capacity work
 
-On shared A at `82722942ca81a`, three consecutive 90-second offers at 1,010 originals/s reached
-77.96–81.89 timely creations/s. Both read floors held together twice. The deployment refused
-5,475 creations. All 21,819 physical originals reached both indexes in time, yet three of 20
-acknowledged lookup probes missed public discovery. Reserving two of the same twelve logical
-CPUs for publication reduced timely creates in every offer. These observations explain the
-decision to stop tuning this configuration. They supply no current release pass.
+At `82722942ca81a` three 90-second offers of 1,010/s on shared A delivered 77.96–81.89
+timely creations/s with 5,475 refusals. Both read floors held twice. All 21,819 births
+reached both indexes within 5.027 s. Anonymous lookup still missed three of 20 acknowledged
+probes. Reserving two of twelve CPUs for publication lowered timely creation in every offer.
 
-Reopen when a proposal addresses both of these constraints at the same read load, or when a
-changed product workload exposes another limit.
+Reopen for a changed workload or a proposal that can meet both limits at fixed read load.
 
-1. **Writer time.** Six occupied positions at 100 timely creations/s allow
-   `6 × 1,000 / 100 = 60 ms` per timely creation, charging failed work and retries too.
-   Going from the observed rates to 100/s takes 22–28% more completions.
-2. **CPU through delivery.** Let `C` be the CPU seconds used through drain per offered second,
-   `R` the cost of the same reads alone and `x` the timely creates/s. Holding reads fixed and
-   scaling the remainder linearly gives `R + (C − R) × 100 / x` cores at the target. To stay
-   within `C`, remove `10 × (C − R) × (100 / x − 1)` CPU ms per creation or show where the
-   extra service comes from. For example, `C = 9.32`, `R = 4.494` and `x = 81.89` imply
-   about 10.7 CPU ms per creation. The read price came from a separate deployment, so
-   remeasure it on the candidate before relying on that estimate.
+1. **Writer time.** Six occupied slots at 100 timely creations/s allow 60 ms per success,
+   including failures, retries and time waiting to run. Saving worker CPU alone can leave a writer blocked.
+2. **CPU through delivery.** Divide all CPU seconds through drain by offered seconds (`C`).
+   At `x` timely creates/s, hold read-only cores `R` fixed and scale the rest linearly.
+   The target `t` needs `R + (C − R) × t / x` cores. At 100/s and the earlier read controls
+   (4.208 and 4.494 cores), staying within `C` requires saving 10.67–14.28 CPU ms per creation.
+   Remeasure reads on matching state before using this estimate.
 
-These clocks overlap. A CPU saving in a worker might leave a writer blocked. An earlier
-acknowledgement might increase the oldest pending change. Measure both through recovery.
+For a PostgreSQL proposal, measure exclusive CPU across writers, readers and both receivers.
+Keep system time and unresolved samples in the denominator. If the entire targeted cost is
+below the gap, stop. Otherwise compare the same engine with one change in both orders.
+Keep durability, cold starts, disclosure and drain fixed. Measure runnable time separately.
 
 ## Which Book visits count
 
@@ -117,37 +113,36 @@ bun scripts/remote-check.ts --allowed-hosts a --slots 2 --memory-gib 8 --bind-so
   python3 -B services/kernel/test/performance/support/place.py --reserve 0
 ```
 
-For the paired A comparison use `--reserve 2`. The [launcher](../../../services/kernel/test/performance/support/place.py)
-keeps physical siblings together and uses only the assigned CPUs. On B select host `b` and
-four slots. On a matching assignment use `--primary 0-10,12-15 --publisher 0-10,12-15`
-for sharing and `--primary 0-10 --publisher 12-15` for the split. Supply these instead
-of `--reserve`. A different CPU set needs its own comparison.
+For the A pair use `--reserve 2`. The [launcher](../../../services/kernel/test/performance/support/place.py)
+keeps physical siblings together within the assignment. On B use host `b` and four slots.
+For the matching CPU set replace `--reserve` with `--primary 0-10,12-15 --publisher 0-10,12-15`
+(shared) or `--primary 0-10 --publisher 12-15` (split). Compare other sets separately.
 Keep the [actual run limit](../../../scripts/docs/hosts.md#compute-capacity) separate from
 the scheduler reservation. Record both. The ordinary
 [confirmation run](../../../scripts/performance/book-capacity.md#native-book-capacity-run) offers
 1,050/s for 60 seconds and retains its own pass conditions.
 
-Reduce each private return with Python 3.10 or newer. Each command reads the directory
-and writes aggregate rows to standard output. Use a nonidentifying series name.
+Use Python 3.10+ and a nonidentifying label for each private return. For `--budget` supply
+measured read cores, active writer slots and target creations/s. The example uses historical
+inputs. `pg_cut_min_pct` assigns all extra CPU demand to PostgreSQL, an optimistic lower
+bound on the cut required from that engine alone. An unpriced row carries its reason.
 
 ```sh
 tools=docs/development/performance/models
 python3 -B "$tools/window_service.py" series="$result"
 python3 -B "$tools/public_discovery.py" series="$result"
 python3 -B "$tools/capacity_service.py" --placement series="$result"
+python3 -B "$tools/capacity_service.py" --budget 4.494 6 100 series="$result"
 ```
 
-Match rows by series and zero-based arm in start order. Check the count and order against
-the plan first. Only finished offers have rows, so an interrupted run cannot establish
-which slots passed by ordinal alone. `http_mix` scores timely completions. `delivered_mix`
-restricts successful writes to the matched physical confirmations. `complete_offer` adds
-the probe, replay, error and drain checks for **that offer**. Check worker debt during
-the window as well. A growing queue, missing interval or incomplete run leaves capacity open.
+Match series and zero-based arms by start time against the plan. Only finished offers have rows.
+`http_mix` scores timely completions. `delivered_mix` requires physical confirmation of each
+counted write. `complete_offer` adds probes, replay, errors and drain. A growing queue,
+missing interval or incomplete run leaves capacity open.
 
-Use `--pressure` in place of `--placement` to see sampled resident memory, reclaim and
-stall counters. Keep the signed sample offsets. Charge process and engine CPU once each.
-Worker time is already inside application time. The through-drain columns for placement
-divide the complete cost by the original offer duration, so a slow drain cannot reduce it.
+Replace `--placement` with `--pressure` for residency, reclaim and stalls. Keep signed sample
+offsets. Count worker CPU only inside application CPU. Placement and budget charge the
+drain to the original offer duration.
 
 ## Measure the serving thread
 

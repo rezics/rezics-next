@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { VAULT_GATE_ACTION } from '@rezics/access';
-import { ACCOUNT_AUTHENTICATOR_GATE, type AdminProduct } from '@rezics/auth-contract';
+import type { VAULT_GATE_ACTION } from '@rezics/access';
+import type { ACCOUNT_AUTHENTICATOR_GATE, AdminProduct } from '@rezics/auth-contract';
 import type { ActionCatalogue, ActionMetadata } from '../request/access.ts';
 
 /** Fixed native checks without mounted routes; call sites are listed in the Access README. */
@@ -8,9 +8,9 @@ export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
 export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
 /** The Account administration profile can only delegate these fixed products on Global. */
 export const PLATFORM_PRODUCT_GATES = Object.freeze({
-  account_authenticator: `gate:${ACCOUNT_AUTHENTICATOR_GATE}`,
+  account_authenticator: 'gate:account_authenticator' satisfies `gate:${typeof ACCOUNT_AUTHENTICATOR_GATE}`,
   device_authorization: DEVICE_AUTHORIZATION_GATE_ACTION,
-  vault: VAULT_GATE_ACTION,
+  vault: 'gate:vault' satisfies typeof VAULT_GATE_ACTION,
   realm_discussion_classification: 'gate:realm_discussion_classification',
   realm_book_labels: 'gate:realm_book_labels',
 } as const satisfies { [K in AdminProduct]: `gate:${K}` });

@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./analysis": "./src/analysis.ts",
     "./display": "./src/display.ts",
+    "./zone-media": "./src/zone-media.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",
     "./profiles/*.json": "./profiles/*.json",
     "./schema/*.json": "./schema/*.json"

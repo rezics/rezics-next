@@ -23,15 +23,23 @@ export type RealmHomePublicationPage = Readonly<{
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
-const categoryKeySchema = t.Unsafe<RealmCategory>(t.Union(REALM_CATEGORY_KEYS.map((key) => t.Literal(key))));
-export const RealmHomePublicationQuerySchema = t.Object(
-  {
-    cursor: t.Optional(t.String({ maxLength: 4096 })),
-    languages: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 64 }), { maxItems: 16 })),
-    category: t.Optional(categoryKeySchema),
-  },
-  closed,
-);
+function categoryKeySchema() {
+  return memoizedValue(categoryKeySchema, () =>
+    t.Unsafe<RealmCategory>(t.Union(REALM_CATEGORY_KEYS.map((key) => t.Literal(key)))),
+  );
+}
+export function RealmHomePublicationQuerySchema() {
+  return memoizedValue(RealmHomePublicationQuerySchema, () =>
+    t.Object(
+      {
+        cursor: t.Optional(t.String({ maxLength: 4096 })),
+        languages: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 64 }), { maxItems: 16 })),
+        category: t.Optional(categoryKeySchema()),
+      },
+      closed,
+    ),
+  );
+}
 export function RealmHomePublicationPageSchema() {
   return memoizedValue(RealmHomePublicationPageSchema, () =>
     t.Object(
@@ -57,7 +65,7 @@ export function RealmHomePublicationPageSchema() {
           { maxItems: REALM_HOME_PUBLICATION_LIMIT },
         ),
         next: t.Union([t.String(), t.Null()]),
-        category: t.Optional(t.Object({ id, key: categoryKeySchema }, closed)),
+        category: t.Optional(t.Object({ id, key: categoryKeySchema() }, closed)),
       },
       closed,
     ),

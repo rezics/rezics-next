@@ -74,7 +74,12 @@ import { validateObservation } from './indexer.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducer, DiscoveryMetadataProducers } from './discovery-api.ts';
 import { DiscoveryPopulationCutChangedError, DiscoveryProducerCoverageError } from './discovery-errors.ts';
-import { DiscoveryReviewFrontierError, DiscoveryReviewInvalidationPendingError } from './operation-outcomes.ts';
+import {
+  DiscoveryCensusError,
+  DiscoveryReviewFrontierError,
+  DiscoveryReviewInvalidationPendingError,
+} from './operation-outcomes.ts';
+export { DiscoveryCensusError };
 import { discoveryCapabilityWitnesses, SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 import { closingBookRealm } from './book-owner-query.ts';
 import type { DiscoveryCapabilityWitnesses } from './discovery-readiness.ts';
@@ -1323,13 +1328,6 @@ async function populationPage(
     );
   });
   return false;
-}
-
-export class DiscoveryCensusError extends SearchUnavailableError {
-  constructor(readonly partition: number) {
-    super('Indexed current Subjects exceed the native census. Check search subject-census before rebuilding.');
-    this.name = 'DiscoveryCensusError';
-  }
 }
 
 /** Validate every indexed identity against current owner truth, not just equal generation counts. */

@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { memoizedValue } from '../memoized.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -200,7 +201,10 @@ type CandidateRow = {
 type HydratedReview = Omit<ReviewDiscoverySummary, 'sourceVersion'> & Readonly<{ revisionId: string }>;
 type VersionedReview = ReviewDiscoverySummary & Readonly<{ revisionId: string }>;
 
-const candidateColumns = `
+function candidateColumns() {
+  return memoizedValue(
+    candidateColumns,
+    () => `
   t.route, t.thread_id::text AS id, t.author_account_id::text AS "authorId",
   t.board_id::text AS "boardId", t.review_subject_id::text AS "subjectId",
   NULLIF(t.publication_place_id, '${GLOBAL_CONTEXT}'::uuid)::text AS "realmId", t.title,
@@ -209,7 +213,9 @@ const candidateColumns = `
   p.security_revision::text AS "postSecurityRevision",
   COALESCE(lifecycle.position, 0)::text AS "lifecycleVersion",
   jsonb_build_array(t.review_live,t.availability,t.visibility,t.publication_place_id,
-    p.availability,p.visibility,p.deleted_at)::text AS "lifecycleState"`;
+    p.availability,p.visibility,p.deleted_at)::text AS "lifecycleState"`,
+  );
+}
 
 const lifecycleJoin = `
   LEFT JOIN LATERAL (
@@ -290,7 +296,7 @@ function candidate(row: CandidateRow): Candidate {
 async function byIds(client: PoolClient, partition: number, ids: readonly string[]): Promise<Candidate[]> {
   if (ids.length === 0) return [];
   const rows = await client.query<CandidateRow>(
-    `SELECT ${candidateColumns} ${eligibleReviewJoins}
+    `SELECT ${candidateColumns()} ${eligibleReviewJoins}
      AND t.route >= $1 AND t.route < $2 AND t.thread_id = ANY($3::uuid[])
      ORDER BY t.route, t.thread_id`,
     [partition * 16, (partition + 1) * 16, ids],
@@ -306,7 +312,7 @@ async function pageCandidates(
 ): Promise<Candidate[]> {
   const routeFloor = partition * 16;
   const rows = await client.query<CandidateRow>(
-    `SELECT ${candidateColumns} ${eligibleReviewJoins}
+    `SELECT ${candidateColumns()} ${eligibleReviewJoins}
      AND (t.route, t.thread_id) > ($3::integer, $4::uuid)
      AND t.route >= $1 AND t.route < $2
      ORDER BY t.route, t.thread_id LIMIT $5`,
@@ -337,7 +343,7 @@ async function populationByIds(
 ): Promise<Candidate[]> {
   if (ids.length === 0) return [];
   const current = await client.query<CandidateRow>(
-    `SELECT ${candidateColumns} ${populationJoins}
+    `SELECT ${candidateColumns()} ${populationJoins}
      AND t.route >= $1 AND t.route < $2 AND t.thread_id=ANY($3::uuid[])
      ORDER BY t.route,t.thread_id`,
     [partition * 16, (partition + 1) * 16, ids],
@@ -371,8 +377,11 @@ const populationPrefix = `SELECT t.route, t.thread_id, t.author_account_id, t.bo
        AND (t.route, t.thread_id) > ($3::integer, $4::uuid)
      ORDER BY t.route, t.thread_id LIMIT $5`;
 
-const populationCandidatePage = `WITH review_prefix AS MATERIALIZED (${populationPrefix})
-     SELECT ${candidateColumns}
+function populationCandidatePage() {
+  return memoizedValue(
+    populationCandidatePage,
+    () => `WITH review_prefix AS MATERIALIZED (${populationPrefix})
+     SELECT ${candidateColumns()}
      FROM review_prefix t
      LEFT JOIN LATERAL (
        SELECT head_revision_id,security_revision,availability,visibility,deleted_at FROM content.post
@@ -380,7 +389,9 @@ const populationCandidatePage = `WITH review_prefix AS MATERIALIZED (${populatio
        LIMIT 1
      ) p ON true
      ${lifecycleJoin}
-     ORDER BY t.route,t.thread_id`;
+     ORDER BY t.route,t.thread_id`,
+  );
+}
 
 function populationPageParameters(partition: number, after: ReviewDiscoveryPageKey | null, limit: number) {
   const routeFloor = partition * 16;
@@ -400,7 +411,7 @@ async function populationCandidates(
   limit: number,
 ): Promise<Candidate[]> {
   const rows = await client.query<CandidateRow>(
-    populationCandidatePage,
+    populationCandidatePage(),
     populationPageParameters(partition, after, limit),
   );
   return rows.rows.map(candidate);
@@ -537,7 +548,7 @@ async function observeReviewSampleOpening(client: PoolClient, partition: number,
   const { rows } = await client.query<
     (CandidateRow & { empty_home: null }) | { id: null; empty_home: CutHomeRow | null }
   >(
-    `WITH candidates AS MATERIALIZED (${populationCandidatePage})
+    `WITH candidates AS MATERIALIZED (${populationCandidatePage()})
      SELECT c.*,
             CASE WHEN c.id IS NULL THEN (
               SELECT row_to_json(home)
