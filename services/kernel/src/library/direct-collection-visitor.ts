@@ -10,11 +10,8 @@ import points from '../semantic/public-filter-identity-points.sql';
 import { accessRoot } from './access-port.ts';
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
-import {
-  LIBRARY_SUBJECT_PAGE_LIMIT,
-  type OrderedCollectionReader,
-  type OrderedCollectionSource,
-} from './contract/index.ts';
+import type { OrderedCollectionReader, OrderedCollectionSource } from './contract/index.ts';
+import { LIBRARY_SUBJECT_PAGE_LIMIT } from './contract/presentation.ts';
 import { digest, readableSupport, unavailable, type Anchor, type Observation } from './direct-collection-proof.ts';
 import type { CollectionInput } from './direct-collection-read.ts';
 

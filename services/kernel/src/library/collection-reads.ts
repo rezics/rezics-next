@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
 import outputHeadForRetention from './collection-source-output-head.sql';
-import type { ReadMemberViewerFacts } from './contract/builtin-presentation.ts';
+import type { ReadMemberViewerFacts } from './contract/presentation.ts';
 import { readLogicalEverythingMembers } from './logical-everything-members.ts';
 import { ownerQueryWork } from './builtin-runtime-query.ts';
 import { createBuiltinRuntime, type BuiltinCollectionView } from './builtin-runtime.ts';

@@ -1,4 +1,4 @@
-import { LIBRARY_PRESENTATION_CONCURRENCY } from '../contract/index.ts';
+import { LIBRARY_PRESENTATION_CONCURRENCY } from '../contract/presentation.ts';
 
 /** Settle all four workers before the caller releases its attempt. Preserve input order. */
 export async function mapPresentationBounded<T, R>(values: readonly T[], work: (value: T) => Promise<R>): Promise<R[]> {
