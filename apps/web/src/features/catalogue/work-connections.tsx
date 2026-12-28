@@ -62,7 +62,7 @@ function Occurrence({
   profile: Props;
   selected?: boolean;
   inSheet?: boolean;
-  keep?: { sheet: ReturnType<typeof useCueSheet>; point: CuePoint } | undefined;
+  keep?: { sheet: ReturnType<typeof useCueSheet>; point: CuePoint; read: ConnectionRead } | undefined;
 }) {
   const { locale, release, spoiler = 0 } = profile;
   const o = { locale: locale as never };
@@ -327,7 +327,9 @@ function Reading(props: Scope) {
       page: page?.page ?? 1,
       ...(cursor && { cursor }),
     };
-    if (cueFragment(point) !== '#connections') return { sheet, point };
+    if (rows?.filter((other) => other.holder === row.holder && other.statement.id === row.statement.id).length !== 1)
+      return;
+    if (cueFragment(point) !== '#connections') return { sheet, point, read: review };
   }
   // Only omit an exhausted first window. Empty intermediate windows still own their navigation.
   if (
@@ -421,6 +423,7 @@ function Reading(props: Scope) {
             onValueChange={(key) => {
               const next = choices.find((c) => c.key === key);
               if (next && key !== selected.key) {
+                sheet.choose(undefined);
                 setSelected(next);
                 void visit.load('relations', { stream: next.key });
               }
@@ -488,6 +491,7 @@ function Reading(props: Scope) {
             inbound={selected.inbound}
             returning={!!resume?.focus && resume.reading === here?.reading}
             onMove={() => {
+              sheet.choose(undefined);
               restore.current = { stream: selected.key };
             }}
             render={(row, selected) => (

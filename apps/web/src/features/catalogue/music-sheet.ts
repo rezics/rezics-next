@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
 import { isRecord, spoilerLevel } from '../pages/shared';
@@ -34,6 +34,14 @@ export function cueKey(cue: CuePoint) {
   return cue.holder + cue.statement;
 }
 
+export function sameCue(saved: CuePoint, point: CuePoint) {
+  return cueKey(saved) === cueKey(point) && saved.target === point.target;
+}
+
+function validPoint(point: CuePoint) {
+  return v.is(locator, point) && cueFragment(point) !== '#connections';
+}
+
 export function cueFragment(cue: CuePoint) {
   return connectionWindowFragment({
     stream: cue.inbound ? sceneUses : musicUsed,
@@ -46,17 +54,25 @@ export function cueFragment(cue: CuePoint) {
 }
 
 // Only deliberate picks persist for this tab. Never store labels, evidence, spoiler grants or account credentials.
-export function useCueSheet({ viewer, context, realm, locale, digest }: CueScope, active: boolean) {
+export function useCueSheet(scope: CueScope, active: boolean) {
+  const { viewer, context, realm, locale, digest } = scope;
   const key = 'rezics:music-cues:' + JSON.stringify([viewer, context, realm, locale, digest]);
   const [points, setPoints] = useState<CuePoint[]>([]);
+  const snapshot = useRef<string | null>(null);
+  const [choosing, choose] = useState<string>();
+  const [notice, announce] = useState<'failed' | number>();
   const [blocked, setBlocked] = useState(false);
   useLayoutEffect(() => {
     if (!active) return;
     try {
       const raw = sessionStorage.getItem(key);
+      snapshot.current = raw;
       const saved = raw && raw.length <= 110000 ? v.safeParse(sheet, JSON.parse(raw)) : undefined;
-      if (saved?.success && new Set(saved.output.map(cueKey)).size === saved.output.length)
-        setPoints(saved.output.filter((point) => cueFragment(point) !== '#connections'));
+      setPoints(
+        saved?.success && new Set(saved.output.map(cueKey)).size === saved.output.length
+          ? saved.output.filter((point) => cueFragment(point) !== '#connections')
+          : [],
+      );
     } catch {
       setBlocked(true);
     }
@@ -64,26 +80,51 @@ export function useCueSheet({ viewer, context, realm, locale, digest }: CueScope
 
   function save(next: CuePoint[]) {
     try {
-      if (next.length) sessionStorage.setItem(key, JSON.stringify(next));
+      // A different reader of this same tab may have edited the sheet during a recheck.
+      if (sessionStorage.getItem(key) !== snapshot.current) {
+        setBlocked(true);
+        return false;
+      }
+      const raw = next.length ? JSON.stringify(next) : null;
+      if (raw) sessionStorage.setItem(key, raw);
       else sessionStorage.removeItem(key);
+      snapshot.current = raw;
       setPoints(next);
+      choose(undefined);
+      announce(undefined);
       setBlocked(false);
+      return true;
     } catch {
       setBlocked(true);
+      return false;
     }
   }
+  async function relocate(saved: CuePoint, point: CuePoint, read: ConnectionRead, signal: AbortSignal) {
+    const index = points.indexOf(saved);
+    if (index < 0 || !sameCue(saved, point) || !validPoint(point)) return;
+    const checked = await reviewCues([point], scope, read, signal);
+    if (signal.aborted) return;
+    choose(undefined);
+    if (checked.get(cueKey(point))?.reading !== point.reading) {
+      announce('failed');
+      return;
+    }
+    if (save(points.map((p) => (p === saved ? point : p)))) announce(index + 1);
+  }
   return {
+    choosing,
+    choose: (panel?: string) => {
+      choose(panel);
+      if (panel) announce(undefined);
+    },
+    notice,
+    relocate,
     points,
     blocked,
     remove: (point: CuePoint) => save(points.filter((p) => p !== point)),
     update: (point: CuePoint, reading: string) => save(points.map((p) => (p === point ? { ...p, reading } : p))),
     keep: (point: CuePoint) => {
-      if (
-        points.length < sheetLimit &&
-        !points.some((p) => cueKey(point) === cueKey(p)) &&
-        v.is(locator, point) &&
-        cueFragment(point) !== '#connections'
-      )
+      if (points.length < sheetLimit && !points.some((p) => cueKey(point) === cueKey(p)) && validPoint(point))
         save([...points, point]);
     },
   };
@@ -128,17 +169,20 @@ export async function reviewCues(points: CuePoint[], scope: CueScope, read: Conn
       continue;
     const current = visit.sections.relations;
     if (!current?.section.ok || current.stream.key !== stream || !current.reading) continue;
+    const request = current.section.read;
+    if (
+      request.kind !== (inbound ? 'links' : 'relations') ||
+      ('cursor' in request ? request.cursor : undefined) !== cursor
+    )
+      continue;
     const { freshness } = current.section.body;
     if (isRecord(freshness) && freshness.caught_up === false) continue;
     const rows = workOccurrences(id, current);
     for (const point of group) {
-      const row = rows?.find(
-        (r) =>
-          r.holder === point.holder &&
-          r.statement.id === point.statement &&
-          r.id === (inbound ? point.holder : point.target),
-      );
-      if (row && spoilerLevel(row.statement) <= spoiler)
+      const matches = rows?.filter((r) => r.holder === point.holder && r.statement.id === point.statement);
+      if (matches?.length !== 1) continue;
+      const row = matches[0]!;
+      if (row.id === (inbound ? point.holder : point.target) && spoilerLevel(row.statement) <= spoiler)
         credits.set(cueKey(point), { row, source: { id, ...visit.source }, reading: current.reading });
     }
   }
