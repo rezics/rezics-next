@@ -75,6 +75,7 @@ classes:
       - workFormat
       - creativeWorkStatus
     annotations:
+      collection: { property: rezics:chapter, direction: forward, capabilities: [reading] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:author, schema:datePublished, schema:wordCount]
@@ -162,6 +163,7 @@ classes:
       - translator
       - creativeWorkStatus
     annotations:
+      collection: { property: rezics:chapter, direction: forward, capabilities: [reading] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:author, schema:datePublished, schema:numberOfPages, schema:exampleOfWork]

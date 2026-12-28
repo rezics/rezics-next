@@ -7,7 +7,7 @@ properties:
 inverseProperties:
   wdt:P1433: 'Published works'
 typeDescriptions:
-  wd:Q7725310: 'A named series of creative works, including nonfiction or mixed media; a curated personal list is a Collection instead.'
+  wd:Q7725310: 'A named series of works that can span several media. Each member can have a place in the series.'
   schema:BookSeries: 'A group of related books. Each book can have a number indicating its place in the series.'
 propertyDescriptions:
   wdt:P2635: 'Stated number of parts in the series as a nonnegative whole-number quantity in volumes (wd:Q1238720) or chapters (wd:Q1980247).'

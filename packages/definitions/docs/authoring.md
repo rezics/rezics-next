@@ -76,7 +76,7 @@ Only `linkml:types` and supplied files may be imported. Use LinkML relative path
 | --- | --- |
 | Schema | `id`, `name`, `title`, `description`, `version`, `license`, `prefixes`, `default_prefix`, `default_range`, `imports`, `classes`, `slots` |
 | Class | `class_uri`, `description`, `is_a`, `abstract`, `slots`, `slot_usage`, `exact_mappings`, `close_mappings`, `annotations` |
-| Class annotations | `facets`, `cover_ratio`, `schema_org_type`, `library`, `list_presentation` |
+| Class annotations | `facets`, `cover_ratio`, `schema_org_type`, `library`, `list_presentation`, `collection` |
 | Global slot | `slot_uri`, `description`, `range`, `any_of`, `multivalued`, `pattern`, `minimum_value`, `maximum_value`, `exact_mappings`, `close_mappings`, `annotations` |
 | Slot annotations | `datatype`, `units`, `exact`, `minimum_exclusive`, `qualifiers`, `disclosure`, `relation_group`, `inverse`, `symmetric`, `acyclic`, `relation_order`, `relation_filter`, `relation_slot_key` |
 
@@ -102,6 +102,38 @@ are item, time, quantity and a patterned string such as a language code. A free-
 the same unfilterable-facet check as other unsupported datatypes. Type itself is always a facet and
 does not appear in this list. [Cover frames, descriptions and JSON-LD](presentation.md) each have
 their own inheritance rules.
+
+### Choose a collection stream
+
+Give a Type one default ordered stream in `annotations.collection`. The nearest declaration
+along `is_a` supplies the entire profile. Keep the Type’s actual parent and [part
+relationships](works.md#catalogue-parts). For example, the profile on an album reads tracks
+directly from the album.
+
+```yaml
+collection:
+  property: schema:track
+  direction: forward
+  capabilities: [playlist, album]
+```
+
+Use the canonical property CURIE for either direction. A catalogue stream requires an item
+relation in group `membership` ordered by `position`. Choose `forward` when the listed Subject
+holds the statement. Choose `inverse` when the member holds it and the listed Subject is
+an admitted target. A book series reads `wdt:P179` in reverse, so each book has one statement
+for its place in that series. The default stream leaves other ordered properties available.
+
+Read the active profile with `collectionProfile(release, type)` from
+`@rezics/definitions/portable`. Use `isCollectionMembership(release, type, property, direction)`
+to check a specific stream, including secondary ones such as chapters on a comic series.
+The distinct capabilities `playlist`, `album`, `series`, `reading` and `gallery` describe available
+features. An empty list keeps the ordered stream alone.
+
+`rezics:Collection` uses the reserved forward stream `rezics:member`. Library creates this
+Subject with its owner and audience and manages the members as resource references.
+A mixed list can include Posts, catalogue Subjects and other visible resources. Keep this
+stream out of Wiki statements and bulk catalogue creation. Capabilities confer no access,
+ownership or official status.
 
 ### Choose a value form
 
@@ -252,7 +284,7 @@ have separate rights and provenance requirements.
 | --- | --- |
 | `@rezics/definitions/contract` and browser root | Release types, constants, value schemas, portable publication inspection, language helpers and synchronous `releaseDigest`. Browser and native entries share the same canonical UTF-8 SHA-256 identity. |
 | `/bundled` | Compiled `bundledRelease` and `bundledDigest`. Only native code has `bundledSources`. Browser consumers read no source files. |
-| `/bundled-display` | Generated Type descriptions, Library state labels and completed-unit descriptors. Use the full pinned release for current meaning and capability checks. |
+| `/bundled-display` | Generated Type descriptions, collection profiles via `bundledCollectionProfile(type)`, Library state labels and completed-unit descriptors. Use the full pinned release for current meaning and capability checks. |
 | `/validate`, `/bulk`, `/media-import`, `/slug` | Portable checks and helpers. |
 | Native root, `/compile`, `/extension` | Native release validation and publication limits, compilation or Context extension validation. Browser publication uses the Definitions API. |
 

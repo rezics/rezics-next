@@ -60,6 +60,17 @@ classes:
       - storyArc
     annotations:
       cover_ratio: 5:7
+  Collection:
+    is_a: CreativeWork
+    class_uri: rezics:Collection
+    description: A list managed in Library. It can mix works, Posts and other resources.
+    annotations:
+      collection:
+        property: rezics:member
+        direction: forward
+        capabilities: [playlist, album, series, reading, gallery]
+      facets: contributor genre keywords partOfSeries
+      schema_org_type: https://schema.org/ItemList
   DistributableWork:
     abstract: true
     is_a: CreativeWork
@@ -89,6 +100,7 @@ classes:
       - descriptiveLink
       - distributedOn
     annotations:
+      collection: { property: rezics:softwarePart, direction: forward, capabilities: [] }
       library:
         id: catalogue.copies
         copies:
@@ -113,6 +125,7 @@ classes:
       A named, ordered range of a work's episodes or chapters
       (https://www.wikidata.org/wiki/Q2620972).
     annotations:
+      collection: { property: rezics:arcPart, direction: forward, capabilities: [series] }
       facets: contributor genre keywords partOfSeries
       schema_org_type: https://schema.org/CreativeWork
   Character:
@@ -145,6 +158,8 @@ classes:
       - descriptiveLink
       - citation
       - representativeEdition
+    annotations:
+      collection: { property: wdt:P179, direction: inverse, capabilities: [series] }
   Person:
     is_a: Thing
     class_uri: schema:Person

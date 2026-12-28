@@ -1,4 +1,5 @@
 export { typeExtends, quotationSource } from './type-inheritance.ts';
+export * from './collection-profile.ts';
 export * from './catalogue.ts';
 export * from './game-destinations.ts';
 export { releaseDigest } from './release-digest.ts';
@@ -8,6 +9,7 @@ export type {
   ReleasedRelationDirectionResolver,
 } from './released-relation-direction.ts';
 import schema from '../schema/release.json';
+import type { CollectionProfile } from './collection-profile.ts';
 import type { LibraryProfile, LibraryProfileReference } from './library-profile.ts';
 export {
   chooseLabel,
@@ -79,6 +81,7 @@ export type TypeDefinition = {
   bases: string[];
   properties: string[];
   facets: string[];
+  collection?: CollectionProfile;
   coverRatio?: string;
   /** Effective inert card frame and ordered Search Fact property hints. */
   listPresentation?: {

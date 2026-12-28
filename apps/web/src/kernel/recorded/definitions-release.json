@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:3b251c1b90574a3674fd6b91eda833ab900a2595389043ea2890fa2b6a9ca7db",
+  "digest": "sha256:cfeb7c7c16bfb983ac3cd612c08ebea61d99393b68190dab4686bce4cb8b7274",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -224,7 +224,8 @@
           "zh-Hant": "可獨立參照的遊戲追加作品，包括資料片和 DLC；沒有獨立作品身分的修補程式、下載檔案或附帶素材不算。"
         },
         "schemaOrgType": "https://schema.org/CreativeWork",
-        "listPresentation": { "keyFacts": [], "imageAspect": "portrait" }
+        "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
+        "collection": { "property": "rezics:gamePart", "direction": "forward", "capabilities": [] }
       },
       "wd:Q689445": {
         "iri": "http://www.wikidata.org/entity/Q689445",
@@ -335,7 +336,8 @@
           "ko": "언어나 플랫폼별 출시판과 독립된 비주얼 노벨 작품입니다. 캐릭터와 제작진은 작품의 진술로 연결합니다.",
           "zh-Hans": "独立于各语言或平台发行版的视觉小说作品，角色与工作人员通过作品上的陈述关联。",
           "zh-Hant": "獨立於各語言或平台發行版的視覺小說作品，角色與工作人員透過作品上的陳述連結。"
-        }
+        },
+        "collection": { "property": "rezics:gamePart", "direction": "forward", "capabilities": [] }
       },
       "bf:Instance": {
         "iri": "http://id.loc.gov/ontologies/bibframe/Instance",
@@ -452,7 +454,8 @@
         "listPresentation": {
           "keyFacts": ["schema:author", "schema:datePublished", "schema:numberOfPages", "schema:exampleOfWork"],
           "imageAspect": "portrait"
-        }
+        },
+        "collection": { "property": "rezics:chapter", "direction": "forward", "capabilities": ["reading"] }
       },
       "schema:Book": {
         "iri": "http://schema.org/Book",
@@ -562,7 +565,8 @@
         "listPresentation": {
           "keyFacts": ["schema:author", "schema:datePublished", "schema:wordCount"],
           "imageAspect": "portrait"
-        }
+        },
+        "collection": { "property": "rezics:chapter", "direction": "forward", "capabilities": ["reading"] }
       },
       "wd:Q2620972": {
         "iri": "http://www.wikidata.org/entity/Q2620972",
@@ -630,7 +634,8 @@
           "ko": "작품의 에피소드나 장을 순서대로 묶은 이름 있는 이야기 구간입니다. 첫 부분과 마지막 부분의 번호로 범위를 나타냅니다.",
           "zh-Hans": "作品中有名称且按顺序排列的一段集数或章节范围，以首尾编号界定。",
           "zh-Hant": "作品內具有名稱且依序排列的一段集數或章節，以起訖編號界定範圍。"
-        }
+        },
+        "collection": { "property": "rezics:arcPart", "direction": "forward", "capabilities": ["series"] }
       },
       "wd:Q7725310": {
         "iri": "http://www.wikidata.org/entity/Q7725310",
@@ -689,18 +694,19 @@
           "wdt:P973"
         ],
         "descriptions": {
-          "de": "Eine benannte Werkreihe, auch mit Sachwerken oder verschiedenen Medien; eine persönlich kuratierte Liste ist dagegen eine Collection.",
-          "en": "A named series of creative works, including nonfiction or mixed media; a curated personal list is a Collection instead.",
-          "es": "Una serie de obras con nombre, también de no ficción o medios distintos; una lista personal seleccionada es una Collection.",
-          "fr": "Une série nommée d’œuvres, y compris documentaires ou de médias différents ; une liste personnelle sélectionnée relève d’une Collection.",
-          "zh-Hans": "有名称的创作作品系列，可包括非虚构或不同媒介作品；个人策划的列表属于收藏集。",
-          "zh-Hant": "具名稱的創作作品系列，可包含非虛構或不同媒介作品；個人策劃的清單屬於收藏集。",
-          "ja": "ノンフィクションや複数媒体も含む、名前のある作品シリーズ。個人が選んだ一覧はコレクションとして扱います。",
-          "ko": "논픽션이나 여러 매체를 아우를 수 있는 이름 있는 작품 시리즈입니다. 개인이 고른 목록은 컬렉션으로 다룹니다."
+          "de": "Eine benannte Werkreihe, die mehrere Medien umfassen kann. Jedes Werk kann eine Position in der Reihe haben.",
+          "en": "A named series of works that can span several media. Each member can have a place in the series.",
+          "es": "Una serie de obras con un nombre común que puede abarcar varios medios. Cada obra puede tener una posición en la serie.",
+          "fr": "Une série d’œuvres qui porte un nom et peut réunir plusieurs médias. Chaque œuvre peut avoir une place dans la série.",
+          "zh-Hans": "有名称的一组作品，可以跨越不同媒介，每部作品都可以标明在系列中的顺序。",
+          "zh-Hant": "有名稱的一組作品，可橫跨不同媒介，每部作品都能標明在系列中的順序。",
+          "ja": "共通の名前を持つ一連の作品。複数のメディアにまたがることがあり、各作品に順番を付けられます。",
+          "ko": "하나의 이름으로 묶인 일련의 작품입니다. 여러 매체에 걸쳐 있을 수 있으며 각 작품에 순서를 지정할 수 있습니다."
         },
         "schemaOrgType": "https://schema.org/CreativeWorkSeries",
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "catalogue.copies" },
+        "collection": { "property": "wdt:P179", "direction": "inverse", "capabilities": ["series"] }
       },
       "schema:Movie": {
         "iri": "http://schema.org/Movie",
@@ -818,7 +824,8 @@
           "ko": "장편 또는 단편 애니메이션 영화 작품입니다. 배급된 개별 판본과 독립적입니다.",
           "zh-Hans": "作为作品的动画长片或短片，独立于各个出版发行版本。",
           "zh-Hant": "作為作品的動畫長片或短片，獨立於各個出版發行版本。"
-        }
+        },
+        "collection": { "property": "rezics:scene", "direction": "forward", "capabilities": [] }
       },
       "skos:Concept": {
         "iri": "http://www.w3.org/2004/02/skos/core#Concept",
@@ -1078,7 +1085,8 @@
           "ko": "음식을 만드는 방법과 재료를 설명하는 조리법입니다. 음식 자체나 개인의 요리 세션과 구별합니다.",
           "zh-Hans": "制作食物所需的步骤与食材，与食物本身及个人烹饪记录分开。",
           "zh-Hant": "製作食物所需的步驟與食材，與食物本身及個人烹調紀錄分開。"
-        }
+        },
+        "collection": { "property": "rezics:recipeStep", "direction": "forward", "capabilities": ["reading"] }
       },
       "schema:Episode": {
         "iri": "http://schema.org/Episode",
@@ -1194,7 +1202,8 @@
           "ko": "3화나 특별편처럼 개별적으로 식별되는 애니메이션의 한 회차입니다. 재생 파일이나 시즌 전체가 아닙니다.",
           "zh-Hans": "可独立识别的一集动画或其他单篇，如第 3 集或特别篇；不是播放文件，也不是整季。",
           "zh-Hant": "可獨立識別的一集動畫或其他單篇，例如第 3 集或特別篇；不是播放檔案，也不是整季。"
-        }
+        },
+        "collection": { "property": "rezics:scene", "direction": "forward", "capabilities": [] }
       },
       "schema:TVSeason": {
         "iri": "http://schema.org/TVSeason",
@@ -1310,7 +1319,8 @@
         "listPresentation": {
           "keyFacts": ["schema:director", "schema:datePublished", "schema:numberOfEpisodes"],
           "imageAspect": "portrait"
-        }
+        },
+        "collection": { "property": "schema:isPartOf", "direction": "inverse", "capabilities": ["series"] }
       },
       "schema:TVSeries": {
         "iri": "http://schema.org/TVSeries",
@@ -1429,7 +1439,8 @@
         "listPresentation": {
           "keyFacts": ["schema:director", "schema:datePublished", "schema:numberOfEpisodes"],
           "imageAspect": "portrait"
-        }
+        },
+        "collection": { "property": "schema:isPartOf", "direction": "inverse", "capabilities": ["series"] }
       },
       "schema:VideoGame": {
         "iri": "http://schema.org/VideoGame",
@@ -1547,7 +1558,8 @@
           "ko": "여러 플랫폼 정보를 모아 기록하는 게임 작품입니다. 특정 소프트웨어 출시판이나 개인 소장본과 구별합니다.",
           "zh-Hans": "汇总平台信息的电子游戏作品，与具体软件发行版及个人副本分开。",
           "zh-Hant": "彙整平台資訊的電子遊戲作品，與特定軟體發行版及個人副本分開。"
-        }
+        },
+        "collection": { "property": "rezics:gamePart", "direction": "forward", "capabilities": [] }
       },
       "schema:BookSeries": {
         "iri": "http://schema.org/BookSeries",
@@ -1634,7 +1646,8 @@
           "zh-Hans": "一组书籍组成的丛书，各成员用所属系列关系连接，并可记录位置。",
           "zh-Hant": "由多本書組成的叢書，各成員以所屬系列關係連結，並可記錄位置。"
         },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "catalogue.copies" },
+        "collection": { "property": "wdt:P179", "direction": "inverse", "capabilities": ["series", "reading"] }
       },
       "schema:MusicAlbum": {
         "iri": "http://schema.org/MusicAlbum",
@@ -1718,7 +1731,8 @@
           "zh-Hans": "汇集曲目的音乐专辑作品，独立于某一实体副本或发行版本。",
           "zh-Hant": "彙集曲目的音樂專輯作品，獨立於特定實體副本或發行版本。"
         },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "catalogue.copies" },
+        "collection": { "property": "schema:track", "direction": "forward", "capabilities": ["playlist", "album"] }
       },
       "schema:ComicSeries": {
         "iri": "http://schema.org/ComicSeries",
@@ -1816,7 +1830,8 @@
           "keyFacts": ["schema:author", "schema:datePublished", "schema:genre"],
           "imageAspect": "portrait"
         },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "catalogue.copies" },
+        "collection": { "property": "wdt:P179", "direction": "inverse", "capabilities": ["series", "reading"] }
       },
       "skos:ConceptScheme": {
         "iri": "http://www.w3.org/2004/02/skos/core#ConceptScheme",
@@ -2116,7 +2131,8 @@
           "zh-Hans": "可独立引用的漫画出版卷，通过所属系列关联作品，以位置记录卷号。",
           "zh-Hant": "可獨立參照的漫畫出版卷，透過所屬系列連結作品，以位置記錄卷號。"
         },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "catalogue.copies" },
+        "collection": { "property": "rezics:chapter", "direction": "forward", "capabilities": ["reading"] }
       },
       "schema:SoftwareApplication": {
         "iri": "http://schema.org/SoftwareApplication",
@@ -2183,7 +2199,8 @@
           "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
           "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
         },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "catalogue.copies" },
+        "collection": { "property": "rezics:softwarePart", "direction": "forward", "capabilities": [] }
       },
       "schema:MediaObject": {
         "iri": "http://schema.org/MediaObject",
@@ -2481,7 +2498,8 @@
           "zh-Hans": "带有目录号、载体、日期和曲目表的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
           "zh-Hant": "帶有目錄號、載體、日期與曲目表的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
         },
-        "library": { "profileId": "music.release" }
+        "library": { "profileId": "music.release" },
+        "collection": { "property": "schema:track", "direction": "forward", "capabilities": ["playlist", "album"] }
       },
       "schema:Quotation": {
         "iri": "http://schema.org/Quotation",
@@ -2755,7 +2773,8 @@
           "ko": "날짜와 장소가 따로 있는 식별된 음악 행사입니다. 개별 공연이나 공연장과는 별개의 대상입니다.",
           "zh-Hans": "具有自身时间和地点的特定音乐活动，与单次演出或场所分别识别。",
           "zh-Hant": "具有自身時間與地點的特定音樂活動，與單次演出或場所分別識別。"
-        }
+        },
+        "collection": { "property": "rezics:programme", "direction": "forward", "capabilities": [] }
       },
       "schema:MusicVenue": {
         "iri": "http://schema.org/MusicVenue",
@@ -2890,7 +2909,8 @@
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
         "schemaOrgType": "https://schema.org/Thing",
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "catalogue.copies" },
+        "collection": { "property": "rezics:softwarePart", "direction": "forward", "capabilities": [] }
       },
       "schema:City": {
         "iri": "http://schema.org/City",
@@ -3801,7 +3821,8 @@
           "ko": "여러 앱에서 사용할 수 있는 특정 모델입니다. 같은 모델에 여러 릴리스가 있을 수 있습니다.",
           "zh-Hans": "可供多个应用使用的特定模型，同一模型可以有多个发行版。",
           "zh-Hant": "可由多個應用程式使用的特定模型，同一模型可以有多個發行版。"
-        }
+        },
+        "collection": { "property": "rezics:softwarePart", "direction": "forward", "capabilities": [] }
       },
       "rezics:AIModelFamily": {
         "iri": "https://rezics.com/vocab/AIModelFamily",
@@ -3918,7 +3939,8 @@
           "ko": "제공자가 날짜나 버전 번호 등 고정된 식별자로 구분하는 모델 스냅샷입니다.",
           "zh-Hans": "提供商用日期、版本号或其他固定标识符标明的模型快照。",
           "zh-Hant": "供應者以日期、版本號或其他固定識別碼標示的特定模型快照。"
-        }
+        },
+        "collection": { "property": "rezics:softwarePart", "direction": "forward", "capabilities": [] }
       },
       "rezics:Benchmark": {
         "iri": "https://rezics.com/vocab/Benchmark",
@@ -3991,7 +4013,8 @@
           "ko": "이름이 있고 반복해서 사용할 수 있는 평가 방법이나 테스트 모음입니다. 개별 실행과 점수는 별도로 기록하세요.",
           "zh-Hans": "有明确名称、可重复使用的评测方法或测试套件。每次运行和得分另行记录。",
           "zh-Hant": "有明確名稱、可重複使用的評測方法或測試套件。每次執行和得分另行記錄。"
-        }
+        },
+        "collection": { "property": "rezics:includesBenchmark", "direction": "forward", "capabilities": [] }
       },
       "schema:Chapter": {
         "iri": "http://schema.org/Chapter",
@@ -4210,7 +4233,8 @@
           "ko": "별도로 인용할 수 있는 가이드, 매뉴얼 또는 릴리스 노트입니다.",
           "zh-Hans": "可独立引用的指南、手册或更新说明。",
           "zh-Hant": "可獨立引用的指南、手冊或更新說明。"
-        }
+        },
+        "collection": { "property": "rezics:chapter", "direction": "forward", "capabilities": ["reading"] }
       },
       "rezics:GameBundle": {
         "iri": "https://rezics.com/vocab/GameBundle",
@@ -4277,7 +4301,8 @@
           "ko": "여러 게임이나 추가 콘텐츠를 묶은 이름 있는 모음입니다.",
           "zh-Hans": "将多款游戏或追加内容组合在一起的具名合集。",
           "zh-Hant": "將多款遊戲或追加內容組合在一起的具名合輯。"
-        }
+        },
+        "collection": { "property": "rezics:includedWork", "direction": "forward", "capabilities": [] }
       },
       "rezics:GameEdition": {
         "iri": "https://rezics.com/vocab/GameEdition",
@@ -4344,7 +4369,8 @@
           "ko": "추가 장이 포함된 특별판처럼 수록 내용으로 구분하는 에디션입니다.",
           "zh-Hans": "以收录内容区分的命名版本，例如包含追加章节的特别版。",
           "zh-Hant": "以收錄內容區分的具名版本，例如包含追加章節的特別版。"
-        }
+        },
+        "collection": { "property": "rezics:includedWork", "direction": "forward", "capabilities": [] }
       },
       "rezics:GameEnding": {
         "iri": "https://rezics.com/vocab/GameEnding",
@@ -4480,7 +4506,8 @@
           "ko": "게임에서 구분되는 스테이지나 구간입니다.",
           "zh-Hans": "游戏中可单独游玩的关卡或阶段。",
           "zh-Hant": "遊戲中可單獨遊玩的關卡或階段。"
-        }
+        },
+        "collection": { "property": "rezics:gamePart", "direction": "forward", "capabilities": [] }
       },
       "rezics:GameQuest": {
         "iri": "https://rezics.com/vocab/GameQuest",
@@ -4549,7 +4576,8 @@
           "ko": "특정 목표가 있는 게임 퀘스트입니다.",
           "zh-Hans": "游戏中有明确目标的独立任务。",
           "zh-Hant": "遊戲中有明確目標的獨立任務。"
-        }
+        },
+        "collection": { "property": "rezics:gamePart", "direction": "forward", "capabilities": [] }
       },
       "rezics:GameRoute": {
         "iri": "https://rezics.com/vocab/GameRoute",
@@ -4618,7 +4646,8 @@
           "ko": "게임이나 비주얼 노벨에서 구별되는 이야기 경로입니다.",
           "zh-Hans": "游戏或视觉小说里可单独识别的剧情路线。",
           "zh-Hant": "遊戲或視覺小說裡可單獨識別的劇情路線。"
-        }
+        },
+        "collection": { "property": "rezics:gamePart", "direction": "forward", "capabilities": [] }
       },
       "rezics:Performance": {
         "iri": "https://rezics.com/vocab/Performance",
@@ -4687,7 +4716,8 @@
           "ko": "특정 행사에서 한 공연으로 여러 녹음이나 영상을 연결할 수 있습니다.",
           "zh-Hans": "某次活动中的一场具体表演，可以关联多份录音或录像。",
           "zh-Hant": "某次活動中的一場具體演出，可以關聯多份錄音或錄影。"
-        }
+        },
+        "collection": { "property": "rezics:performedWork", "direction": "forward", "capabilities": ["playlist"] }
       },
       "rezics:RecipeStep": {
         "iri": "https://rezics.com/vocab/RecipeStep",
@@ -4889,7 +4919,8 @@
           "ko": "독립적인 이름이 있는 모듈이나 플러그인입니다.",
           "zh-Hans": "有独立名称的软件模块或插件。",
           "zh-Hant": "有獨立名稱的軟體模組或外掛。"
-        }
+        },
+        "collection": { "property": "rezics:softwarePart", "direction": "forward", "capabilities": [] }
       },
       "rezics:VideoWork": {
         "iri": "https://rezics.com/vocab/VideoWork",
@@ -4960,6 +4991,72 @@
           "ko": "예고편이나 뮤직비디오처럼 재생 여부와 관계없이 구별할 수 있는 영상 작품입니다.",
           "zh-Hans": "可单独识别的视频，例如预告片或音乐视频。暂时无法播放也可收录。",
           "zh-Hant": "可單獨識別的影片，例如預告片或音樂錄影帶。暫時無法播放也可收錄。"
+        },
+        "collection": { "property": "rezics:scene", "direction": "forward", "capabilities": [] }
+      },
+      "rezics:Collection": {
+        "iri": "https://rezics.com/vocab/Collection",
+        "labels": {
+          "de": "Sammlung",
+          "en": "collection",
+          "es": "colección",
+          "fr": "collection",
+          "ja": "コレクション",
+          "ko": "컬렉션",
+          "zh-Hans": "收藏集",
+          "zh-Hant": "收藏集"
+        },
+        "mappings": [],
+        "bases": ["schema:CreativeWork", "schema:Thing"],
+        "properties": [
+          "rezics:aboutPost",
+          "rezics:alternativeSetting",
+          "rezics:alternativeVersion",
+          "rezics:artbookCounterpart",
+          "rezics:bangumiLegacyVersion",
+          "rezics:bangumiRelatedTo",
+          "rezics:collaborationWith",
+          "rezics:crossMediaCounterpart",
+          "rezics:editionCounterpart",
+          "rezics:editorialNote",
+          "rezics:expansionCounterpart",
+          "rezics:featuresWork",
+          "rezics:sameCharacters",
+          "rezics:sameSetting",
+          "rezics:sideStoryOf",
+          "rezics:spinOffOf",
+          "rezics:storyArc",
+          "rezics:summaryOf",
+          "rezics:usesMusic",
+          "schema:contributor",
+          "schema:genre",
+          "schema:image",
+          "schema:keywords",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url",
+          "wdt:P155",
+          "wdt:P179",
+          "wdt:P361"
+        ],
+        "facets": ["schema:contributor", "schema:genre", "schema:keywords", "wdt:P179"],
+        "coverRatio": "5:7",
+        "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
+        "schemaOrgType": "https://schema.org/ItemList",
+        "collection": {
+          "property": "rezics:member",
+          "direction": "forward",
+          "capabilities": ["playlist", "album", "series", "reading", "gallery"]
+        },
+        "descriptions": {
+          "de": "Eine Liste von Werken, Beiträgen oder anderen Einträgen, die jemand zusammenstellt oder nach einer Regel auswählt.",
+          "en": "A list of works, posts or other items that someone arranges or selects with a rule.",
+          "es": "Una lista de obras, publicaciones u otros elementos que alguien organiza o selecciona con una regla.",
+          "fr": "Une liste d’œuvres, de publications ou d’autres éléments qu’une personne organise ou sélectionne selon une règle.",
+          "ja": "作品や投稿などを自分で並べたり、条件を指定して集めたりした一覧。",
+          "ko": "작품이나 게시물 등을 직접 정리하거나 조건에 따라 모은 목록입니다.",
+          "zh-Hans": "手动编排或按条件选出的列表，可以包含作品、帖子等不同内容。",
+          "zh-Hant": "手動編排或依條件選出的清單，可包含作品、貼文等不同內容。"
         }
       }
     },
@@ -5682,7 +5779,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.41" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.42" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {

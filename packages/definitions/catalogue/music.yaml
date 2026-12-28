@@ -27,6 +27,7 @@ classes:
       - programme
       - performer
     annotations:
+      collection: { property: rezics:programme, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/MusicEvent
   Instrument:
     slots:

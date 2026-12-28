@@ -1,4 +1,5 @@
 import {
+  COLLECTION_TYPE,
   effectiveRelationTargets,
   MAX_SLOT_SELECTION,
   statementRelationSlot,
@@ -38,6 +39,8 @@ export function checkSubjectStructure(input: unknown, release?: Pick<Release, 'p
     return { violations: [{ pointer: '', code: 'invalid_type' } as Violation], terms: [], aliasTerms: [], drafts: [] };
   }
   fields(input, ['type', 'labels', 'descriptions', 'aliases', 'statements'], '');
+  // Library creates the Subject together with its owner, audience and member authority.
+  if (input.type === COLLECTION_TYPE) add('/type', 'unsupported');
   const terms: { kind: 'label' | 'description'; language: string; body: string }[] = [];
   const aliasTerms: { language: string; body: string }[] = [];
   const termMap = (key: 'labels' | 'descriptions' | 'aliases') => {

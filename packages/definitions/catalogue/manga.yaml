@@ -29,6 +29,7 @@ classes:
     exact_mappings:
       - wd:Q21198342
     annotations:
+      collection: { property: wdt:P179, direction: inverse, capabilities: [series, reading] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:author, schema:datePublished, schema:genre]
@@ -62,6 +63,7 @@ classes:
     exact_mappings:
       - wd:Q1238720
     annotations:
+      collection: { property: rezics:chapter, direction: forward, capabilities: [reading] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:author, schema:datePublished, schema:numberOfPages]

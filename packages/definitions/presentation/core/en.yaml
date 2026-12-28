@@ -1,4 +1,5 @@
 types:
+  rezics:Collection: 'collection'
   rezics:Platform: 'Platform'
   wd:Q2095: food
   wd:Q2620972: 'story arc'
@@ -271,6 +272,7 @@ propertyDescriptions:
   schema:startDate: "The stated beginning of the subject's time span, preserving source precision and calendar."
   schema:endDate: "The stated end of the subject's time span, preserving source precision and calendar."
 typeDescriptions:
+  rezics:Collection: 'A list of works, posts or other items that someone arranges or selects with a rule.'
   rezics:Platform: 'A service where people can obtain works or software. Its operator and client apps have separate entries.'
   wd:Q2095: 'A food or edible substance, such as flour; a recipe describes how to prepare it.'
   wd:Q2620972: 'A named, ordered span of episodes or chapters within a work, with first and last part numbers.'

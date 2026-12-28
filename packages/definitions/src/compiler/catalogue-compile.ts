@@ -10,10 +10,12 @@ import {
 } from '../import-document.ts';
 import { mapReleaseViolations } from '../publication-workspace.ts';
 import {
+  COLLECTION_CAPABILITIES,
   DATA_TYPES,
   RELEASE_FORMAT,
   RELEASE_LIMITS,
   valueSchema,
+  type CollectionProfile,
   type ContextSettings,
   type DataType,
   type PropertyDefinition,
@@ -23,7 +25,7 @@ import {
   type SavedFilter,
   type TypeDefinition,
 } from '../portable.ts';
-import { validateRelease } from './release-validation.ts';
+import { collectionProfileSemantics, validateRelease } from './release-validation.ts';
 import type { CatalogueSourceInput, CatalogueViolation, CompilerFilterIssue, CompilerHost } from './contract.ts';
 
 export type { CatalogueSourceInput, CatalogueViolation, ImportedCatalogueDocument };
@@ -147,6 +149,7 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
   const parsed = dictionary<Node>();
   type ListDeclaration = { value: NonNullable<TypeDefinition['listPresentation']>; location: Location };
   const listDeclarations = new Map<string, ListDeclaration>();
+  const collectionDeclarations = new Map<string, { value: CollectionProfile; location: Location }>();
   const files = Object.keys(input.schemas).sort(compare);
   const maxSchemaFiles = 256;
   if (files.length > maxSchemaFiles)
@@ -215,10 +218,34 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
             const annotationLocation = { ...location, pointer: at(location.pointer, 'annotations') };
             allowed(
               definition.annotations,
-              'facets cover_ratio schema_org_type library list_presentation',
+              'facets cover_ratio schema_org_type library list_presentation collection',
               annotationLocation,
             );
             const annotations = object(definition.annotations);
+            if (Object.hasOwn(annotations, 'collection')) {
+              const location = { file, pointer: at(annotationLocation.pointer, 'collection') };
+              const profile = annotations.collection;
+              allowed(profile, 'property direction capabilities', location);
+              if (record(profile)) {
+                if (typeof profile.property !== 'string')
+                  add({ file, pointer: at(location.pointer, 'property') }, 'invalid', 'Expected a property CURIE');
+                if (profile.direction !== 'forward' && profile.direction !== 'inverse')
+                  add({ file, pointer: at(location.pointer, 'direction') }, 'invalid', 'Expected forward or inverse');
+                const options = { file, pointer: at(location.pointer, 'capabilities') };
+                if (!Array.isArray(profile.capabilities)) add(options, 'invalid', 'Expected a list of capabilities');
+                else {
+                  const seen = new Set<string>();
+                  profile.capabilities.forEach((capability, index) => {
+                    const entry = { file, pointer: at(options.pointer, index) };
+                    if (!COLLECTION_CAPABILITIES.some((value) => value === capability))
+                      add(entry, 'invalid', 'Unknown collection capability');
+                    else if (seen.has(capability)) add(entry, 'duplicate', 'Duplicate collection capability');
+                    else seen.add(capability);
+                  });
+                }
+                collectionDeclarations.set(name, { value: profile as CollectionProfile, location });
+              }
+            }
             if (Object.hasOwn(annotations, 'list_presentation')) {
               const location = { file, pointer: at(annotationLocation.pointer, 'list_presentation') };
               const hint = annotations.list_presentation;
@@ -321,14 +348,11 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
     let changed = false;
     for (const definition of Object.values(object(copy.classes))) {
       const annotations = object(object(definition).annotations);
-      if (Object.hasOwn(annotations, 'library')) {
-        delete annotations.library;
-        changed = true;
-      }
-      if (Object.hasOwn(annotations, 'list_presentation')) {
-        delete annotations.list_presentation;
-        changed = true;
-      }
+      for (const key of ['library', 'list_presentation', 'collection'])
+        if (Object.hasOwn(annotations, key)) {
+          delete annotations[key];
+          changed = true;
+        }
     }
     if (changed) linkmlSchemas[file] = JSON.stringify(copy);
   }
@@ -530,16 +554,21 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
     return result;
   };
   const facetOrigins = new Map<string, Map<string, { name: string; location: Location }>>();
+  const collectionLocations = new Map<string, Location>();
   // Memoize the nearest explicit whole object, including absence. LinkML has
   // already rejected inheritance cycles; no emitted reader needs an ancestor walk.
-  const effectiveLists = new Map<string, ListDeclaration | undefined>();
-  const listFor = (name: string): ListDeclaration | undefined => {
-    if (effectiveLists.has(name)) return effectiveLists.get(name);
-    const parent = parents.get(name);
-    const value = listDeclarations.get(name) ?? (parent ? listFor(parent) : undefined);
-    effectiveLists.set(name, value);
-    return value;
-  };
+  function inherited<T>(declarations: Map<string, T>) {
+    const effective = new Map<string, T | undefined>();
+    return function nearest(name: string): T | undefined {
+      if (effective.has(name)) return effective.get(name);
+      const parent = parents.get(name);
+      const value = declarations.get(name) ?? (parent ? nearest(parent) : undefined);
+      effective.set(name, value);
+      return value;
+    };
+  }
+  const listFor = inherited(listDeclarations);
+  const collectionFor = inherited(collectionDeclarations);
   for (const term of classes) {
     const properties = unique(
       Object.keys(object(term.value.attributes)).flatMap((name) => slotKeysByName.get(name) ?? []),
@@ -613,6 +642,11 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
     };
     const reference = library.reference(term.name);
     if (reference) release.types[term.key]!.library = reference;
+    const profile = collectionFor(term.name);
+    if (profile) {
+      release.types[term.key]!.collection = structuredClone(profile.value);
+      collectionLocations.set(term.key, profile.location);
+    }
   }
   for (const term of slots) {
     const { value: slot, location } = term;
@@ -796,6 +830,16 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
     });
     release.properties[term.key] = property;
   }
+  collectionProfileSemantics(
+    release,
+    (key) =>
+      add(
+        collectionLocations.get(key) ?? classes.find((term) => term.key === key)!.location,
+        'invalid',
+        `Expected an ordered membership stream available on ${key} in the declared direction`,
+      ),
+    (key) => add(propertyLocations.get(key)!, 'invalid', 'rezics:member is reserved for managed Collections'),
+  );
   const propertyIris = new Set(Object.values(release.properties).map((property) => property.iri));
   for (const [key, property] of Object.entries(release.properties)) {
     const location = propertyLocations.get(key);

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
+import { COLLECTION_TYPE } from '../src/portable.ts';
 import {
   BATCH_LIMIT,
   FIELD_GROUPS,
@@ -68,6 +69,13 @@ test('a batch of create, propose and retract commands is structurally valid', ()
   expect(checkBatchWrite(valid)).toEqual([]);
   expect(checkBatchWrite(JSON.parse(JSON.stringify(valid)))).toEqual([]);
   expect(checkBatchWrite(valid, bundledRelease)).toEqual([]);
+});
+
+test('catalogue batches cannot create owner-managed Subjects even before a release is loaded', () => {
+  const subject = { type: COLLECTION_TYPE, labels: { en: 'My playlist' } };
+  const input = { commands: [{ ...valid.commands[0], subject }] };
+  for (const release of [undefined, bundledRelease])
+    expect(checkBatchWrite(input, release)).toEqual([{ pointer: '/commands/0/subject/type', code: 'unsupported' }]);
 });
 
 test('source-record count proposals retain their batch references', () => {

@@ -1,4 +1,5 @@
 types:
+  rezics:Collection: 'collection'
   rezics:Platform: 'Plateforme'
   wd:Q2095: aliment
   wd:Q2620972: 'arc narratif'
@@ -159,6 +160,7 @@ inverseProperties:
   rezics:releaseGroup: 'fichiers de ce groupe de diffusion'
   schema:containedInPlace: 'Contient des lieux'
 typeDescriptions:
+  rezics:Collection: 'Une liste d’œuvres, de publications ou d’autres éléments qu’une personne organise ou sélectionne selon une règle.'
   rezics:Platform: 'Service qui propose des œuvres ou des logiciels. Son exploitant et ses applications clientes ont leurs propres fiches.'
   wd:Q2095: 'Un aliment ou une substance comestible, comme la farine ; une recette décrit sa préparation.'
   wd:Q2620972: 'Une suite nommée et ordonnée d’épisodes ou de chapitres d’une œuvre, délimitée par ses premiers et derniers numéros.'

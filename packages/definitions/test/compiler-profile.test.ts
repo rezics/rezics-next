@@ -70,6 +70,19 @@ test('LinkML induces slot_usage through multiple ancestors and retains unused qu
   expect(release.prefixes).toEqual({ ex: 'https://example.org/' });
 });
 
+test('an inherited collection profile must select an ordered membership on the concrete Type', async () => {
+  const f = fixture();
+  const collection = { property: 'ex:relation', direction: 'forward', capabilities: ['playlist'] };
+  Object.assign(f.schema.classes.Parent, { annotations: { collection } });
+  expect(await violations(f.input())).toContainEqual(
+    expect.objectContaining({ file: 'main.yaml', pointer: '/classes/Parent/annotations/collection', code: 'invalid' }),
+  );
+  collection.capabilities.push('playlist');
+  expect(await violations(f.input())).toContainEqual(
+    expect.objectContaining({ pointer: '/classes/Parent/annotations/collection/capabilities/1', code: 'duplicate' }),
+  );
+});
+
 test('imported terms use their own prefixes even when the root declares none', async () => {
   const f = fixture();
   const input = f.input() as Parameters<typeof compileCatalogue>[0];
