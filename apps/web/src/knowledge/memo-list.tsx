@@ -56,7 +56,13 @@ export function MemoCaptureTimes({ memo, locale }: { memo: MemoCapture; locale: 
   );
 }
 
-export type MemoTopicVisit = { query: MemoTopic; title: string; code: string };
+export type MemoTopicVisit = {
+  query: MemoTopic;
+  original: string;
+  terminal: string;
+  title: string;
+  code: string;
+};
 
 export function MemoLinks({
   find,
@@ -101,6 +107,8 @@ export function MemoLinks({
                   onClick={() =>
                     find({
                       query: { memoId: detail.memoId, versionId: detail.versionId, slot: i, proof: search.proof },
+                      original: search.original,
+                      terminal: item.id,
                       title: item.title,
                       code,
                     })
@@ -204,7 +212,7 @@ function MemoRowTags({
 }
 
 type ListProps = {
-  topic?: MemoTopicVisit | undefined;
+  topic?: (MemoTopicVisit & { unavailable: () => void }) | undefined;
   locale: string;
   operations: Pick<MemoOperations, 'current' | 'can' | 'read'>;
   list: Exclude<MemoList, { kind: 'search' }>;
@@ -280,6 +288,7 @@ export function MemoRows({
     historyId,
     scan,
     topic?.query,
+    topic?.unavailable,
   );
   const position = active?.position ?? address;
   const result = active?.result;
@@ -447,7 +456,7 @@ export function MemoRows({
           choose={(date) => change(journalDay(address, date))}
         />
       )}
-      {searchable && !(topic && failure === 'stale') && (
+      {searchable && (
         <MemoFinder
           key={journal ? 'journal' : 'archive'}
           journal={week ? 'week' : journal ? 'day' : undefined}
