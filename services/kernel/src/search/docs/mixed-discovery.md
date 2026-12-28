@@ -50,10 +50,13 @@ rechecks the original Search and Source binding and removes those two request re
 The shared registration, read definition and publication remain available to other cursors.
 
 [discovery-documents.ts](../discovery-documents.ts) constructs bounded actions from an already authorized source
-snapshot, without additional source enumeration or profile reads. Ordinary projection may request a Subject's
-current released kind together with retained `discovery_copy` kinds for the same ID: the matching kind indexes at
-the snapshot position and every other requested kind deletes at that position. Account keys that share the UUID
-remain a separate native identity. Account projection copies only native ID,
+snapshot, without additional source enumeration or profile reads. Ordinary projection requests the Subject's
+current released kind and retained `discovery_copy` kinds for the same ID, prefix and generation. For
+[one routed ID](../discovery-single-subject-keys.sql) in the requested home, both stores enforce the route
+encoded in the UUID. Read both at that exact key in one statement, even when the Subject has disappeared.
+The [batch reader](../indexer.ts) keeps the home range for each page of up to 256 IDs, including a final singleton.
+The matching kind indexes at the snapshot position. Every other requested kind deletes at that position.
+Account keys that share the UUID remain a separate native identity. Account projection copies only native ID,
 account kind, current claim-approved handle, displayName and revision plus internal identity/position fields.
 A null handle retains displayName. Revisions and snapshot positions remain exact bigint internally and canonical
 decimal strings in documents. `discoveryBulkBody` serializes the exact native signed-bigint external version as
