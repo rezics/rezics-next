@@ -8,8 +8,8 @@ import { useImperativeHandle, useMemo, useRef, useState, type RefObject } from '
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
-import { editorLabels } from '../threads/composer';
-import { PostEditor } from '../threads/subject-boards/editor';
+import { editorLabels } from '../editor/labels';
+import { BoardEditor } from '../threads/subject-boards/editor';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { detailHref, languageCode } from './address';
 import { TemplateError } from './api';
@@ -204,13 +204,12 @@ function DraftEditor(props: Props) {
         <h3 className="font-semibold">
           {m.knowledge_private_body()} · {kindNames()[kind]}
         </h3>
-        <PostEditor
+        <BoardEditor
           key={generation}
           value={definition.body}
           disabled={disabled}
           label={m.knowledge_private_body()}
           labels={labels}
-          templates={false}
           preset="writing"
           toolbar="always"
           lang={language}

@@ -2072,6 +2072,9 @@
         "apps/web/src/threads/portable-writing.ts",
         "apps/web/src/threads/post-reference-copy.ts",
         "apps/web/src/threads/post-transfer.ts",
+        "apps/web/src/threads/template-intent.ts",
+        "apps/web/src/threads/template-application.ts",
+        "apps/web/src/threads/subject-boards/editor.tsx",
         "apps/web/src/threads/subject-boards/map-reading.ts",
         "apps/web/src/threads/subject-boards/rank-export.ts",
         "apps/web/src/threads/subject-boards/rank-page.tsx",
@@ -2528,7 +2531,9 @@
         "apps/web/src/shell/pending.tsx",
         "apps/web/src/shell/reader-facts.tsx",
         "apps/web/src/subject/preview-lookup.ts",
-        "apps/web/src/templates/api.ts"
+        "apps/web/src/templates/api.ts",
+        "apps/web/src/templates/address.ts",
+        "apps/web/src/templates/insert-launch.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
