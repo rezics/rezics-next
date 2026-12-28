@@ -177,7 +177,7 @@ function Relocation({
 function Review({ scope, sheet, read, render }: Props) {
   const o = { locale: scope.locale as never };
   // The enclosing reader remounts on every reader, session, disclosure or catalogue boundary.
-  const [batch, check] = useState(() => ({ points: sheet.points, scope, read }));
+  const [batch, check] = useState(() => ({ points: sheet.blocked ? [] : sheet.points, scope, read }));
   const [credits, setCredits] = useState<Map<string, Credit>>();
   const status = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -188,7 +188,7 @@ function Review({ scope, sheet, read, render }: Props) {
     });
     return () => controller.abort();
   }, [batch]);
-  const rows = credits && cueRows(sheet.points, credits, scope);
+  const rows = !sheet.blocked && credits ? cueRows(sheet.points, credits, scope) : undefined;
   const missing = rows?.some((row) => !row.credit && !row.changed);
   const [preview, show] = useState<string>();
   const [message, notify] = useState('');
@@ -198,13 +198,13 @@ function Review({ scope, sheet, read, render }: Props) {
   const returning = useRef<'action' | 'status' | undefined>(undefined);
   useLayoutEffect(() => () => pending.current?.abort(), []);
   useLayoutEffect(() => {
-    if (preview || returning.current) {
-      const focus = returning.current === 'status' ? status.current : action.current;
+    if (preview || returning.current || sheet.blocked) {
+      const focus = sheet.blocked || returning.current === 'status' ? status.current : action.current;
       focus?.focus();
       focus?.scrollIntoView({ block: 'nearest' });
       returning.current = undefined;
     }
-  }, [preview]);
+  }, [preview, sheet.blocked]);
 
   function back(reason = '') {
     pending.current?.abort();
@@ -217,7 +217,7 @@ function Review({ scope, sheet, read, render }: Props) {
 
   async function download() {
     if (!preview || pending.current) return;
-    if (!sheet.current()) return back(m.music_paper_retry({}, o));
+    if (!sheet.current()) return back();
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -225,7 +225,8 @@ function Review({ scope, sheet, read, render }: Props) {
     try {
       const checked = await reviewCues(sheet.points, scope, read, controller.signal);
       if (controller.signal.aborted) return;
-      if (!sheet.current() || cueText(cueRows(sheet.points, checked, scope), scope) !== preview) {
+      if (!sheet.current()) return back();
+      if (cueText(cueRows(sheet.points, checked, scope), scope) !== preview) {
         setCredits(checked);
         return back(m.music_paper_retry({}, o));
       }
@@ -269,19 +270,20 @@ function Review({ scope, sheet, read, render }: Props) {
   return (
     <div className="min-w-0 space-y-2 wrap-anywhere" data-slot="cue-review">
       <div ref={status} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
-        {message && <p className="text-foreground">{message}</p>}
-        {sheet.blocked && <p>{m.music_sheet_blocked({}, o)}</p>}
-        {!sheet.points.length
-          ? m.music_sheet_empty({}, o)
-          : !credits
-            ? m.subject_relation_loading({}, o)
-            : sheet.points.length === sheetLimit
-              ? m.music_sheet_full({}, o)
-              : null}
+        {message && !sheet.blocked && <p className="text-foreground">{message}</p>}
+        {sheet.blocked
+          ? m.music_sheet_blocked({}, o)
+          : !sheet.points.length
+            ? m.music_sheet_empty({}, o)
+            : !credits
+              ? m.subject_relation_loading({}, o)
+              : sheet.points.length === sheetLimit
+                ? m.music_sheet_full({}, o)
+                : null}
         {missing && <p>{m.music_sheet_find({}, o)}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {rows?.some((row) => row.credit) && !sheet.blocked && (
+        {rows?.some((row) => row.credit) && (
           <Button
             type="button"
             ref={action}
@@ -297,19 +299,21 @@ function Review({ scope, sheet, read, render }: Props) {
             {m.music_paper_preview({}, o)}
           </Button>
         )}
-        {missing && (
+        {(missing || sheet.blocked) && (
           <Button
             type="button"
             variant="outline"
             className="ui-control"
             onClick={() => {
+              const points = sheet.blocked ? sheet.reload() : sheet.points;
+              if (!points || (!sheet.blocked && !sheet.current())) return;
               notify('');
               setCredits(undefined);
-              check({ points: sheet.points, scope, read });
+              check({ points, scope, read });
               status.current?.focus();
             }}
           >
-            {m.subject_section_retry({}, o)}
+            {sheet.blocked ? m.music_paper_reload({}, o) : m.subject_section_retry({}, o)}
           </Button>
         )}
       </div>
@@ -331,6 +335,7 @@ function Review({ scope, sheet, read, render }: Props) {
                     onClick={(event) => {
                       const row = event.currentTarget.closest('li');
                       const next = row?.nextElementSibling ?? row?.previousElementSibling;
+                      notify('');
                       sheet.remove(point);
                       (next?.querySelector('button') ?? status.current)?.focus();
                     }}
@@ -350,6 +355,7 @@ function Review({ scope, sheet, read, render }: Props) {
                       className="ui-control"
                       onClick={(event) => {
                         const row = event.currentTarget.closest('li');
+                        notify('');
                         sheet.update(point, changed);
                         requestAnimationFrame(() => row?.querySelector('a')?.focus());
                       }}
@@ -385,6 +391,7 @@ export function CueSheet(props: Props) {
         aria-haspopup="dialog"
         onClick={() => {
           sheet.choose(undefined);
+          sheet.current();
           setOpen(true);
         }}
       >

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
 import { isRecord, spoilerLevel } from '../pages/shared';
@@ -57,32 +57,39 @@ export function cueFragment(cue: CuePoint) {
 export function useCueSheet(scope: CueScope, active: boolean) {
   const { viewer, context, realm, locale, digest } = scope;
   const key = 'rezics:music-cues:' + JSON.stringify([viewer, context, realm, locale, digest]);
-  const [points, setPoints] = useState<CuePoint[]>([]);
-  const snapshot = useRef<string | null>(null);
+  const [{ points, snapshot }, setSelection] = useState<{ points: CuePoint[]; snapshot: string | null }>({
+    points: [],
+    snapshot: null,
+  });
   const [choosing, choose] = useState<string>();
   const [notice, announce] = useState<'failed' | number>();
   const [blocked, setBlocked] = useState(false);
-  useLayoutEffect(() => {
-    if (!active) return;
+  const reload = useCallback(() => {
     try {
       const raw = sessionStorage.getItem(key);
-      snapshot.current = raw;
       const saved = raw && raw.length <= 110000 ? v.safeParse(sheet, JSON.parse(raw)) : undefined;
-      setPoints(
+      const next =
         saved?.success && new Set(saved.output.map(cueKey)).size === saved.output.length
           ? saved.output.filter((point) => cueFragment(point) !== '#connections')
-          : [],
-      );
+          : [];
+      setSelection({ points: next, snapshot: raw });
+      setBlocked(false);
+      choose(undefined);
+      announce(undefined);
+      return next;
     } catch {
       setBlocked(true);
+      return undefined;
     }
-  }, [key, active]);
+  }, [key]);
+  useLayoutEffect(() => {
+    if (active) reload();
+  }, [reload, active]);
 
-  // Another reader of this tab can change the selection during a recheck.
-  const originalSelection = snapshot.current;
+  // Each in-flight action checks the tab against the selection it started with.
   function current() {
     try {
-      if (originalSelection === snapshot.current && sessionStorage.getItem(key) === originalSelection) return true;
+      if (sessionStorage.getItem(key) === snapshot) return true;
     } catch {
       // A blocked tab cannot confirm the selection.
     }
@@ -96,8 +103,7 @@ export function useCueSheet(scope: CueScope, active: boolean) {
       const raw = next.length ? JSON.stringify(next) : null;
       if (raw) sessionStorage.setItem(key, raw);
       else sessionStorage.removeItem(key);
-      snapshot.current = raw;
-      setPoints(next);
+      setSelection({ points: next, snapshot: raw });
       choose(undefined);
       announce(undefined);
       setBlocked(false);
@@ -110,9 +116,8 @@ export function useCueSheet(scope: CueScope, active: boolean) {
   async function relocate(saved: CuePoint, point: CuePoint, read: ConnectionRead, signal: AbortSignal) {
     const index = points.indexOf(saved);
     if (index < 0 || !sameCue(saved, point) || !validPoint(point)) return;
-    const original = snapshot.current;
     const checked = await reviewCues([point], scope, read, signal);
-    if (signal.aborted || original !== snapshot.current) return;
+    if (signal.aborted || !current()) return;
     choose(undefined);
     if (checked.get(cueKey(point))?.reading !== point.reading) {
       announce('failed');
@@ -133,6 +138,7 @@ export function useCueSheet(scope: CueScope, active: boolean) {
     },
     relocate,
     current,
+    reload,
     points,
     blocked,
     remove: (point: CuePoint) => save(points.filter((p) => p !== point)),
