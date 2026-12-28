@@ -66,6 +66,28 @@ revision for a placement, and the reviewed head, digest, title, licence and Subj
 One local change updates both fields against that head. Immediate Undo returns to
 the unsaved conflict. A subsequent explicit conditional save can conflict again.
 
+### Find a cut passage
+
+Two earlier chapter saves can share a title and date. [Find in drafts](#find-a-passage-in-saved-chapters)
+reads only current heads. Once the writer knows the chapter, [search this history page](history-find.tsx)
+without opening each revision or changing the editor. A result says where words occur. It cannot tell
+the writer which passage belongs in the book.
+
+Each explicit step takes at most five earlier headers in displayed order, excluding the editor's
+saved revision. Use one [exact owner read](../../../../services/kernel/src/content/manuscript.md#selecting-the-document)
+at a time within a 20-second deadline. Recheck author, Book, chapter, private visibility, revision,
+digest and observed head. Stop on the first matching version, failure or cancellation. A retry
+starts at the first unfinished header. Denial ends the visit. A newer head triggers the ordinary
+stale review. Ignore late replies on cancellation, query change, navigation or departure.
+
+At most 10 MiB of canonical bodies pass through a step. Apply the [scene limits](history-scene.ts)
+before indexing each body, count oversized versions separately and search only the
+[scene picker’s visible block labels](chapter-scene.ts). Normalize and lowercase a literal phrase
+of up to 256 UTF-16 units in the interface locale. Keep one match's header and up to six block
+numbers to show five and signal more. Drop bodies between reads. Changing pages keeps only
+the phrase, even on an empty page with a continuation. No query, result or search index persists.
+Inspection reads the exact save again. Insertion still requires its own selection and checks.
+
 ### Inserting an earlier scene
 
 The [history picker](history-scene-view.tsx) binds a range of top-level blocks to one

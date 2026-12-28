@@ -9,7 +9,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
-import { prepareScene, sceneIndex, type SceneRange } from './chapter-scene';
+import { matchingSceneRows, prepareScene, sceneIndex, type SceneRange } from './chapter-scene';
 import { sceneCopy } from './chapter-scene-copy';
 import type { ManuscriptItem } from './manuscript-contract';
 import { validManuscriptTitle, type ManuscriptEditorVisit } from './manuscript-editor-visit';
@@ -118,6 +118,7 @@ export function ScenePicker({
   checking = false,
   close,
   newChapter = false,
+  blockQuery = '',
   action,
   apply,
 }: {
@@ -128,6 +129,7 @@ export function ScenePicker({
   checking?: boolean;
   close: (refresh: boolean) => void;
   newChapter?: boolean;
+  blockQuery?: string | undefined;
   action: string;
   apply: (range: SceneRange, proof: DocumentSnapshot, title: string) => void;
 }) {
@@ -135,18 +137,15 @@ export function ScenePicker({
   const options = { locale };
   const [range, setRange] = useState<SceneRange>();
   const [title, setTitle] = useState('');
-  const [query, setQuery] = useState('');
-  const [all, setAll] = useState(false);
+  const [query, setQuery] = useState(blockQuery);
+  const [all, setAll] = useState(!!blockQuery);
   const [page, setPage] = useState(1);
 
   const focus = useRef<HTMLHeadingElement>(null);
   const rows = useMemo(() => {
     if (!source) return [];
-    const needle = query.trim().normalize().toLocaleLowerCase(locale);
     const entries = all || !source.sections.length ? source.blocks : source.sections;
-    return needle
-      ? entries.filter((row) => row.label?.normalize().toLocaleLowerCase(locale).includes(needle))
-      : entries;
+    return matchingSceneRows(entries, query, locale);
   }, [source, query, locale, all]);
   const preview = useMemo(() => (source && range ? prepareScene(source, range) : undefined), [source, range]);
   const validTitle = !newChapter || (validManuscriptTitle(title) && title.isWellFormed() && !title.includes('\0'));
@@ -204,7 +203,6 @@ export function ScenePicker({
                 onClick={() => {
                   setAll(!all);
                   setPage(1);
-                  setQuery('');
                 }}
               >
                 {all ? copy.sections : copy.blocks}

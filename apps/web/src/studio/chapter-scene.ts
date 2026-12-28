@@ -42,6 +42,11 @@ export function sceneIndex(body: DocumentSnapshot) {
   return { body, blocks, sections };
 }
 
+export function matchingSceneRows(rows: Row[], query: string, locale: string) {
+  const needle = query.trim().normalize().toLocaleLowerCase(locale);
+  return needle ? rows.filter((row) => row.label?.normalize().toLocaleLowerCase(locale).includes(needle)) : rows;
+}
+
 export function prepareScene(source: ReturnType<typeof sceneIndex>, { first, last }: SceneRange) {
   if (
     !Number.isSafeInteger(first) ||
