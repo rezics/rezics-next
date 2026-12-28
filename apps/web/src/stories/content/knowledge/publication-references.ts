@@ -20,10 +20,16 @@ export function floodNote(saved: boolean) {
     { id: 'gauge', sourceBlockId: 'scope', role: saved ? 'explains' : 'about', target: exact(paper, 'station-7') },
     { id: 'archive', sourceBlockId: 'limitations', role: 'cites', target: saved ? null : method },
     { id: 'record', sourceBlockId: 'limitations', role: 'cites', target: null },
-    saved
-      ? { id: 'summary', role: 'about', target: { kind: 'document', documentId: paper.documentId } }
-      : { id: 'pilot', role: 'cites', target: method },
   ];
+  // Insert ahead of the result. Its label stays identical while its marker moves from 2 to 3.
+  if (saved)
+    references.splice(1, 0, {
+      id: 'summary',
+      sourceBlockId: 'scope',
+      role: 'about',
+      target: { kind: 'document', documentId: paper.documentId },
+    });
+  else references.push({ id: 'pilot', sourceBlockId: 'limitations', role: 'cites', target: method });
   const body = normalizeDocument({
     version: 'rezics-document-v1',
     profile: 'blocks',
