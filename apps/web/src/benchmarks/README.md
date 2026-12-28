@@ -49,6 +49,9 @@ use the unfiltered version.
   report scopes from other pages. **Reports → Decision sheet** opens the local editor at
   `?view=reports&sheet=1`. This address bypasses the directory read. Each row reuses the session-bound
   report read. [Storage and limits](../../../../docs/benchmarks.md#decision-sheet)
+- **Export decision** rechecks every saved row and opens a read-only text preview.
+  [Requirement facts](requirement.ts) drive both the editor and [record](decision-text.ts).
+  [Review and export](decision-record.tsx) owns the note choice, copy recovery and local file.
 
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
@@ -151,6 +154,11 @@ empty page to another result.
 timetable report. Start a sheet, then compare the translation reports on page two and add them.
 Check an 80% accuracy minimum and a 7% error maximum. Save a note, reopen the sheet and follow
 the 6% score. The latency report has no observation for B.
+Leave latency without a target. **Export decision** should retain both translation outcomes
+and mark the missing measurement. Copy without the note, opt in for a download, then reopen.
+Visit **Check a release choice when two sources disagree** in the same guest session and
+return to the sheet. The first report ID now describes a different task.
+Check that the old accuracy minimum no longer applies.
 
 **Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.

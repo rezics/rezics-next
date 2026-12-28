@@ -77,8 +77,24 @@ up to five requirements. A missing score leaves the question open.
 Return through **Reports → Decision sheet** in the same browser and account, or as a guest
 if you started signed out. Open a score to check its source. If the evidence changes,
 review the new results before setting another target. Use **Refresh** to recheck availability.
-Your notes stay in this browser and may be visible to others using it. **Clear sheet**
+Saved notes are local to this browser and may be visible to others using it. **Clear sheet**
 removes the local notes and choices so you can start with different releases.
+
+### Explain the choice to a colleague
+
+**Save changes**, then choose **Export decision**. Check the release order and the time
+at the top. Read each requirement separately. For example, two reports can use the same
+translation test and still disagree about which release clears 7%. If one reports accuracy
+as a percentage and another as a ratio with no test conditions, the record identifies
+the differences and leaves the target unapplied. **No target set** means you left the
+limit open. **Not reported** means a measurement or sample count is missing.
+
+If a report changed, close the preview and review its new values before resetting your
+target. If a report is unavailable, you can retry later. A partial record marks the gap.
+Choose **Include my private note** only if you want the recipient to see your reasons.
+Review the text, then **Copy text** or **Download .txt**. Clearing your sheet leaves
+copies intact. The links open current reports. Check their original citations and terms
+before redistributing results.
 
 See [Index & Analytics](analytics.md) for comparisons across other kinds of records.
 

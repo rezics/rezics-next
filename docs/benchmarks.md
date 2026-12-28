@@ -120,6 +120,19 @@ basis, numeric targets and a reader note. Guest and account sheets have distinct
 Anyone using that browser profile may be able to read them. The sheet address carries no choices.
 Clearing the sheet removes that local record. Report access and publication remain independent.
 
+**Export decision** prepares a [reviewable record](research/product-visits/modelrecord.md)
+from the saved sheet. Recheck each public scope once under current access. Apply the same rules as
+the editor. Keep a failed read as a numbered gap without its old facts or identifiers. If all reads
+fail, offer no record. Keep current observations for a changed row and withhold its previous target.
+Distinguish a missing target on an eligible row from a target that cannot be applied.
+
+The review fixes the text at the time of the check. Include ordered releases, report identities,
+publishers, evidence types, report dates, methods, conditions, observations, units, sample counts
+when known, comparisons and Web links back to the selected scopes. Leave external references in
+the linked reports. A note needs fresh opt-in on every review. Copy or download only on request.
+A concurrent local change invalidates the review. The browser keeps no export history in the sheet.
+Links resolve under the next reader's access. A plain text copy may outlive access or withdrawal.
+
 ### Report operations
 
 The [report contract](../packages/document/src/benchmark-reports.ts) is available as
