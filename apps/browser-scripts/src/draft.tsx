@@ -63,15 +63,13 @@ export function useEditorPosition(draft: Draft | undefined, reviewing: boolean) 
     const input = field.current;
     const place = saved.current;
     if (!input || input.disabled || !place || reviewing) return;
-    const frame = requestAnimationFrame(() => {
-      input.focus({ preventScroll: true });
-      input.setSelectionRange(place.start, place.end, place.direction);
-      input.scrollTop = place.top;
-      input.scrollLeft = place.left;
-      window.scrollTo(0, place.page);
-      saved.current = null;
-    });
-    return () => cancelAnimationFrame(frame);
+    // Restore before the first keystroke can change the selection.
+    saved.current = null;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(place.start, place.end, place.direction);
+    input.scrollTop = place.top;
+    input.scrollLeft = place.left;
+    window.scrollTo(0, place.page);
   });
 
   return { field, remember, begin };
