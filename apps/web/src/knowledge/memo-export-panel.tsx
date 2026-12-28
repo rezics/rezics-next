@@ -16,8 +16,15 @@ import {
   type MemoExportReview,
   type MemoSelection,
 } from './memo-export';
+import {
+  addToParts,
+  ExportParts,
+  removeFromParts,
+  selectionLimit,
+  splitPart,
+  type ExportPart,
+} from './memo-export-parts';
 import { MemoRows } from './memo-list';
-import { memoPortableLimit } from './memo-portable-format';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl, KnowledgeDetails } from './workspace';
 
@@ -216,46 +223,204 @@ function FileReview({
 }
 
 export function MemoExport({ head, operations, locale, back, reselect }: Props) {
-  const [revealed, setRevealed] = useState(false);
-  const [chosen, setChosen] = useState<MemoSelection[]>(() => (head ? [choose(head)] : []));
-  const [full, setFull] = useState(false);
-  const [review, setReview] = useState<MemoExportReview>();
-  const [failure, setFailure] = useState<MemoExportFailure>();
-  const [progress, setProgress] = useState<number>();
+  const [parts, setParts] = useState<ExportPart[]>(() => (head ? [{ number: 1, items: [choose(head)] }] : []));
+  const [view, setView] = useState<'picker' | 'files' | number>(head ? 1 : 'picker');
   const [format, setFormat] = useState<MemoExportFormat>('txt');
-  const [result, setResult] = useState<Result>();
   const [revision, setRevision] = useState(0);
-  const generation = useRef(0);
-  const pending = useRef(false);
+  const [full, setFull] = useState(false);
+  const last = useRef<number | undefined>(undefined);
   const top = useRef<HTMLButtonElement>(null);
-  const selected = new Set(chosen.map(({ memoId }) => memoId));
-  const busy = progress !== undefined;
-  const picking = !head && !review && !failure && !busy;
-  const count = m.notes_export_count({ count: chosen.length, limit: memoPortableLimit });
+  const chosen = parts.flatMap((part) => part.items);
+  const selected = new Set(chosen.map((item) => item.memoId));
+  const part = parts.find((item) => item.number === view);
+  const files = parts.length > 1;
+  const picking = view === 'picker';
+  const label = m.notes_export_files({ count: parts.length });
 
-  function reset() {
-    generation.current++;
-    pending.current = false;
-    setProgress(undefined);
-    setReview(undefined);
-    setResult(undefined);
-    setFailure(undefined);
+  useLayoutEffect(() => {
+    if (view === 'files' && parts.some((item) => item.number === last.current)) return;
+    top.current?.focus();
+    top.current?.scrollIntoView({ block: 'nearest' });
+  }, [view]);
+
+  function pick(rows: MemoSummary[]) {
+    if (!picking || !operations.current() || !operations.can('list') || !operations.can('read')) return;
+    const available = rows.filter((item) => !item.deletedAt);
+    const extra = available.filter((item) => !selected.has(item.memoId));
+    if (extra.length + chosen.length > selectionLimit) return setFull(true);
     setFull(false);
-    setRevealed(false);
+    setParts(
+      extra.length
+        ? addToParts(parts, extra.map(choose))
+        : removeFromParts(parts, new Set(available.map((item) => item.memoId))),
+    );
   }
 
   function remove(id: string) {
-    if (failure?.reason === 'missing' || failure?.reason === 'changed') setRevision((v) => v + 1);
-    reset();
-    setChosen((items) => items.filter((item) => item.memoId !== id));
+    setParts(removeFromParts(parts, new Set([id])));
+    setFull(false);
+    setView('picker');
   }
 
+  function preview(next: ExportPart) {
+    last.current = next.number;
+    setFull(false);
+    setView(next.number);
+  }
+
+  return (
+    <>
+      {!part && (
+        <div className="sticky -top-4 z-10 flex flex-wrap items-center gap-x-2 bg-popover py-1 md:-top-6">
+          <Button
+            ref={top}
+            type="button"
+            variant="ghost"
+            className={knowledgeControl}
+            onClick={picking ? back : () => setView('picker')}
+          >
+            <ArrowLeft aria-hidden />
+            {picking ? m.notes_transfer_back() : m.notes_week_edit()}
+          </Button>
+          <span className="ms-auto tabular-nums" role="status">
+            {m.notes_export_count({ count: chosen.length, limit: selectionLimit })}
+          </span>
+          {picking && (
+            <Button
+              type="button"
+              className={knowledgeControl}
+              disabled={!chosen.length}
+              onClick={() => (files ? setView('files') : preview(parts[0]!))}
+            >
+              {files ? label : m.rw_knowledge_preview()}
+            </Button>
+          )}
+          {full && picking && (
+            <p role="alert" className="w-full">
+              {m.notes_week_full({ limit: selectionLimit })}
+            </p>
+          )}
+        </div>
+      )}
+      {!head && (
+        <div hidden={!picking} className="space-y-2">
+          {!!chosen.length && (
+            <KnowledgeDetails label={m.notes_export_selection()}>
+              {parts.some((item) => item.state) && <p>{m.notes_export_visit()}</p>}
+              <ChosenMemos chosen={chosen} locale={locale} remove={remove} />
+              <Button
+                type="button"
+                variant="outline"
+                className={knowledgeControl}
+                onClick={() => {
+                  setFull(false);
+                  setParts([]);
+                  last.current = undefined;
+                }}
+              >
+                {m.library_selection_clear()}
+              </Button>
+            </KnowledgeDetails>
+          )}
+          <MemoRows
+            list={{ kind: 'active' }}
+            operations={operations}
+            locale={locale}
+            selected={selected}
+            revision={revision}
+            select={(item) => {
+              if ('memoId' in item) pick([item]);
+            }}
+            picker={{
+              disabled: () => false,
+              controls: (items) => {
+                const count = items.filter((item) => !selected.has(item.memoId)).length;
+                return (
+                  !!items.length && (
+                    <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => pick(items)}>
+                      {count ? m.notes_batch_page({ count }) : m.notes_import_none()}
+                    </Button>
+                  )
+                );
+              },
+            }}
+          />
+        </div>
+      )}
+      {view === 'files' && <ExportParts parts={parts} locale={locale} last={last.current} preview={preview} />}
+      {part && (
+        <PartReview
+          key={part.number}
+          part={part}
+          operations={operations}
+          locale={locale}
+          head={head}
+          format={format}
+          setFormat={setFormat}
+          reselect={reselect}
+          back={head ? back : () => setView(files ? 'files' : 'picker')}
+          backLabel={head ? m.notes_transfer_back() : files ? label : m.notes_transfer_choose()}
+          refresh={() => setRevision((v) => v + 1)}
+          remove={remove}
+          split={() => {
+            setParts(splitPart(parts, part));
+            setView('files');
+          }}
+          update={(patch) => {
+            if (!head)
+              setParts((previous) =>
+                previous.map((item) => (item.number === part.number ? { ...item, ...patch } : item)),
+              );
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function PartReview({
+  part,
+  operations,
+  head,
+  locale,
+  format,
+  setFormat,
+  back,
+  backLabel,
+  refresh,
+  remove,
+  split,
+  update,
+  reselect,
+}: Props & {
+  part: ExportPart;
+  format: MemoExportFormat;
+  setFormat: (format: MemoExportFormat) => void;
+  backLabel: string;
+  refresh: () => void;
+  remove: (id: string) => void;
+  split: () => void;
+  update: (patch: Partial<ExportPart>) => void;
+}) {
+  const chosen = part.items;
+  const [revealed, setRevealed] = useState(false);
+  const [review, setReview] = useState<MemoExportReview>();
+  const [failure, setFailure] = useState<MemoExportFailure>();
+  const [progress, setProgress] = useState<number>();
+  const [result, setResult] = useState<Result>();
+  const generation = useRef(0);
+  const pending = useRef(false);
+  const top = useRef<HTMLButtonElement>(null);
+  const busy = progress !== undefined;
   async function run(action: Action) {
     if (pending.current || !chosen.length || !operations.current()) return;
     const epoch = ++generation.current;
-    const active = () => generation.current === epoch && operations.current() && operations.can('read');
+    const active = () =>
+      generation.current === epoch &&
+      operations.current() &&
+      operations.can('read') &&
+      (!!head || operations.can('list'));
     pending.current = true;
-    setFull(false);
     setResult(undefined);
     setFailure(undefined);
     try {
@@ -269,30 +434,49 @@ export function MemoExport({ head, operations, locale, back, reselect }: Props) 
       }
       if ('reason' in next) {
         setReview(undefined);
+        update({ state: 'attention' });
         setFailure(next);
         return;
       }
+      if (!head) {
+        for (const file of Object.values(next.files)) {
+          if (file) file.filename = 'part-' + String(part.number).padStart(2, '0') + '-' + file.filename;
+        }
+      }
       if (action === 'review') {
+        if (!next.spoilers) update({ state: 'previewed' });
         setRevealed(false);
         setReview(next);
         return;
       }
       const file = next.files[format];
-      if (!file || file.content !== review?.files[format]?.content) {
+      if (
+        !file ||
+        file.content !== review?.files[format]?.content ||
+        (next.spoilers && !revealed && action !== 'spoilers')
+      ) {
+        update({ state: 'attention' });
         setReview(undefined);
         setFailure({ reason: 'retry', index: 0 });
         return;
       }
-      if (action === 'spoilers') setRevealed(true);
+      if (action === 'spoilers') {
+        setRevealed(true);
+        update({ state: 'previewed' });
+      }
       if (action === 'reveal') setResult('revealed');
       if (action === 'copy') {
         const copied = await writeCodeToClipboard(file.content, currentClipboard());
-        if (active()) setResult(copied === 'copied' ? 'copied' : 'copy-failed');
+        if (active()) {
+          setResult(copied === 'copied' ? 'copied' : 'copy-failed');
+          if (copied === 'copied') update({ copied: { ...part.copied, [format]: file.filename } });
+        }
       }
       if (action === 'download') {
         try {
           if (!('download' in HTMLAnchorElement.prototype)) throw new Error('No browser download');
           downloadLocalBlob(new Blob([file.content], { type: file.mediaType }), file.filename);
+          update({ requested: { ...part.requested, [format]: file.filename } });
           setResult('requested');
         } catch {
           setResult('blocked');
@@ -309,101 +493,64 @@ export function MemoExport({ head, operations, locale, back, reselect }: Props) 
   useLayoutEffect(() => {
     top.current?.focus();
     top.current?.scrollIntoView({ block: 'nearest' });
-  }, [picking, failure, review]);
+  }, [failure, review]);
 
   useLayoutEffect(() => {
     const mounted = generation.current;
-    if (head)
-      queueMicrotask(() => {
-        if (mounted === generation.current) void run('review');
-      });
+    queueMicrotask(() => {
+      if (mounted === generation.current) void run('review');
+    });
     return () => {
       generation.current++;
       pending.current = false;
     };
   }, []);
 
-  function previous() {
-    if (head || picking) {
-      generation.current++;
-      return back();
-    }
-    if (failure?.reason === 'missing' || failure?.reason === 'changed') {
-      remove(chosen[failure.index]!.memoId);
-    } else reset();
-  }
+  const stale = failure?.reason === 'missing' || failure?.reason === 'changed';
 
   return (
     <>
-      <div
-        className={`z-10 flex flex-wrap items-center gap-x-2 bg-popover ${picking ? 'sticky -top-4 md:-top-6' : ''}`}
-      >
-        <Button ref={top} type="button" variant="ghost" className={knowledgeControl} onClick={previous}>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <Button
+          ref={top}
+          type="button"
+          variant="ghost"
+          className={knowledgeControl}
+          onClick={() => {
+            if (stale) refresh();
+            back();
+          }}
+        >
           <ArrowLeft aria-hidden />
-          {busy ? m.action_cancel() : head || picking ? m.notes_transfer_back() : m.notes_transfer_choose()}
+          {busy ? m.action_cancel() : backLabel}
         </Button>
-        {picking && (
-          <>
-            <span className="ms-auto tabular-nums" role="status">
-              {count}
-            </span>
-            <Button
-              type="button"
-              className={knowledgeControl}
-              disabled={!chosen.length}
-              onClick={() => void run('review')}
-            >
-              {m.rw_knowledge_preview()}
-            </Button>
-          </>
-        )}
         {busy && <p role="status">{m.notes_export_checking({ n: progress + 1, count: chosen.length })}</p>}
-        {!picking && !busy && !head && <p className="ms-auto tabular-nums">{count}</p>}
-        {full && (
-          <p role="alert" className="w-full">
-            {m.notes_export_limit({ limit: memoPortableLimit })}
-          </p>
+        {!busy && !head && (
+          <p className="ms-auto tabular-nums">{m.notes_export_part({ n: part.number, count: chosen.length })}</p>
         )}
       </div>
-      {!head && (
-        <div hidden={!picking} className="space-y-2">
-          {!!chosen.length && (
-            <KnowledgeDetails label={m.notes_export_selection()}>
-              <ChosenMemos chosen={chosen} locale={locale} remove={remove} />
-              <Button
-                type="button"
-                variant="outline"
-                className={knowledgeControl}
-                onClick={() => {
-                  reset();
-                  setChosen([]);
-                }}
-              >
-                {m.library_selection_clear()}
-              </Button>
-            </KnowledgeDetails>
-          )}
-          <MemoRows
-            list={{ kind: 'active' }}
-            operations={operations}
-            locale={locale}
-            selected={selected}
-            revision={revision}
-            select={(item) => {
-              if (!('memoId' in item) || item.deletedAt || !picking) return;
-              if (selected.has(item.memoId)) return remove(item.memoId);
-              if (selected.size >= memoPortableLimit) return setFull(true);
-              setChosen([...chosen, choose(item)]);
-            }}
-          />
-        </div>
+      {!busy && chosen.length > 1 && (failure?.reason === 'limit' || (review && !review.files[format])) && (
+        <Button type="button" variant="outline" className={knowledgeControl} onClick={split}>
+          {m.notes_export_split()}
+        </Button>
       )}
       {failure && (
         <div className="space-y-3">
           <p role="alert" className="text-destructive">
             {issue(failure)}
           </p>
-          <ChosenMemos chosen={chosen} locale={locale} remove={head ? undefined : remove} />
+          <ChosenMemos
+            chosen={chosen}
+            locale={locale}
+            remove={
+              head
+                ? undefined
+                : (id) => {
+                    if (stale) refresh();
+                    remove(id);
+                  }
+            }
+          />
           {head && reselect && (failure.reason === 'missing' || failure.reason === 'changed') && (
             <Button type="button" className={knowledgeControl} onClick={reselect}>
               {m.notes_transfer_choose()}
