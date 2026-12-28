@@ -35,6 +35,24 @@ selection order intact. Opening a specific guide discloses its claims, paths, so
 Reopening the workspace or returning from a hidden tab starts concealed. Public identity reads start
 again after suspension.
 
+## Show only the next choice
+
+In **Routes and endings**, choose [Step by step](next-choice.tsx) beside a title with a guide.
+Check the release and route numbers against the guide author’s instructions. Import selects the
+first route of that release. To switch routes or read prerequisites, open the full guide with
+**View or write guide · spoilers**. It reveals the endings. Switching between the two tasks
+closes the guide. An unfinished edit waits behind the same spoiler warning.
+
+**Show next choice** displays one unchecked line. That line can still spoil the story.
+**Mark as done** advances the same checklist as the full guide and hides the text again.
+An empty route and a finished checklist each explain why there is no next line. Close the view
+to use **Undo** for the last change or save in this browser.
+
+The dialog renders the public title, ordinals and progress without inserting release names,
+route names, endings, sources, prerequisites or the other choices into the page. Closing it,
+switching tasks or suspending the public title read clears the reveal. The guide remains in
+memory and, once saved, in browser storage. The view adds no requests or saved fields.
+
 ## Save, return and share
 
 Save explicitly in this browser. The key separates the current account from the shared guest slot.

@@ -34,7 +34,10 @@ type Props = {
 
 export function GuideDialog(props: Props) {
   const { row, t, title, put, editing, current } = props;
-  const [open, setOpen] = useState(false);
+  // Back and Forward can switch tasks while this same draft remains mounted.
+  const task = props.find ? 'find' : 'routes';
+  const [openFor, setOpenFor] = useState<typeof task>();
+  const open = openFor === task;
   const [draft, setDraft] = useState<Draft>();
   const [dirty, setDirty] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -43,13 +46,13 @@ export function GuideDialog(props: Props) {
   const top = useRef<HTMLHeadingElement>(null);
   const edition = row.editions[row.active];
   useLayoutEffect(() => {
-    if (!title) {
-      setOpen(false);
+    if (!title || !open) {
+      setOpenFor(undefined);
       setShare(false);
       setDiscard(false);
       return;
     }
-    if (open) top.current?.focus();
+    top.current?.focus();
   }, [open, draft?.edit, share, !!title]);
 
   function edit(action?: Edit) {
@@ -58,7 +61,7 @@ export function GuideDialog(props: Props) {
     editing(false);
   }
   function close() {
-    setOpen(false);
+    setOpenFor(undefined);
     setShare(false);
     edit();
   }
@@ -70,7 +73,7 @@ export function GuideDialog(props: Props) {
         if (!current()) return;
         if (next) {
           if (!edition && !draft) edit('new');
-          setOpen(true);
+          setOpenFor(task);
         } else if (dirty) setDiscard(true);
         else close();
       }}
@@ -98,10 +101,12 @@ export function GuideDialog(props: Props) {
             </DialogClose>
           </div>
         </div>
-        {!open && dirty ? (
-          <Button type="button" className="ui-control h-auto whitespace-normal" onClick={() => setOpen(true)}>
-            {t.inspect}
-          </Button>
+        {!open ? (
+          dirty && (
+            <Button type="button" className="ui-control h-auto whitespace-normal" onClick={() => setOpenFor(task)}>
+              {t.inspect}
+            </Button>
+          )
         ) : draft ? (
           <Editor
             t={t}

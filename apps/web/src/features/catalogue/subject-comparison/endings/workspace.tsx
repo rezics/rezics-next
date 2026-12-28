@@ -16,6 +16,7 @@ import { labels } from './copy';
 import { GuideDialog } from './guide';
 import { ImportGuide } from './import-guide';
 import { compareEndings, limits, type Disclosure } from './model';
+import { NextChoice } from './next-choice';
 import { Rules } from './rules';
 import { RankHandoff } from './rank-handoff';
 import { useShelf, useTitles } from './store';
@@ -197,6 +198,17 @@ export default function StoryComparison({ locale, owner, current, mode, search, 
                           {peers.has(row.id) && identity}
                         </p>
                       </div>
+                      {!find && !paused && (
+                        <NextChoice
+                          row={row}
+                          title={title}
+                          name={name}
+                          t={t}
+                          current={current}
+                          put={put}
+                          changed={!!state.previous && !state.invalid}
+                        />
+                      )}
                       {find && (
                         <p
                           role="status"

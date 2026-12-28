@@ -52,11 +52,15 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Follow a walkthrough
 
-Open **Routes and endings** from a Global game overview or Compare. Pick the release and branch
-in a [reader’s guide](../../apps/web/src/features/catalogue/subject-comparison/endings/README.md)
-to inspect prerequisites and check off choices. Save in this browser to continue later. The guide
-uses the selected public title and reader-supplied evidence. Its checklists are independent of the
-game save, installation and Play log.
+Open **Routes and endings** from a Global game overview or Compare. Import a reader’s
+guide or use one you’ve saved. [Step by step](../../apps/web/src/features/catalogue/subject-comparison/endings/README.md#show-only-the-next-choice)
+shows the selected release and route by number. An import starts on the first route.
+To switch routes or check prerequisites, open the full guide. It reveals endings.
+
+Choose **Show next choice** when you reach a decision. Even this line can spoil the story.
+**Mark as done** hides it and advances the checklist. Close the view to **Undo** the last
+change or save in this browser for next time. Your game save, installation and Play log
+stay separate.
 
 ## Return to a game
 
