@@ -87,6 +87,24 @@ save dialog. The reader marked four books here and two away. When you
 [open the file after lunch](shelf-check.md#resume-a-shelf-check), which observations
 still help? What happens if you switch accounts?
 
+## Find the copy you cited
+
+In Desktop, open **My Library → Select entries → Export CSV**.
+Keep the type and ID for all three entries called *Port of Glass*.
+After cancelling Save, choose [**Download CSV** again](../product-visits/readersave.md).
+Check all six rows in `rezics-shelf.csv`. Can you tell a work from an
+edition? What if two physical copies belong to the same edition?
+
+In **Copies → Manage copy → Review loan**, choose **Download copy label**.
+Paste the label into **Copy ID** and check the binding. Try just the title.
+The Linux example used sample records and the system Save dialog.
+
+Now compare the two printings of *The Atlas of Borrowed Days*.
+Keep **Compare → Export → Download .txt** for the page counts and
+**Download citation (CSL-JSON)** on the chosen book for your citation manager.
+If your draft still says `[1, p. 10]`, compare the saved projects in Cite.
+Which printing does citation 1 use now? Check page 10 before changing the draft.
+
 ## Continue a checklist in Source
 
 Open the [four-task field note](../product-visits/taskline.md) in Local Editor.

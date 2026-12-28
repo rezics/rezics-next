@@ -31,6 +31,7 @@ Choose the file in the destination tool.
 
 [Export selected shelf entries](../product-visits/shelfexport.md). One work and two editions say *Port of Glass*.
 Check IDs after an edit. Open CSV as text to keep the zeros in `000073`.
+On Desktop, [find the copy you cited](client-return.md#find-the-copy-you-cited). Which ID belongs on a loan label?
 
 Where enabled, [resume a Goodreads import](private-history.md#check-an-edition).
 Two paperbacks share a name. Which one did you finish on February 29?
@@ -236,8 +237,8 @@ Press Escape. Which control has focus now?
   from 352 to 356? Does that count apply to both printings?
 - From the reply, [inspect the printing](../product-visits/correctionchoice.md) in **Edition details**. A qualifying hardback can appear
   first. Shared links carry no preference. [Keep both printings in view](../product-visits/printingpair.md) across two pages.
-  Check **Sources** before **Edit this edition**. Does switching change
-  the cited version? What if the reply disappears?
+  Check **Sources** before choosing **Edit** under one printing.
+  Does switching change the cited version? What if the reply disappears?
 - With [128 linked entries](../product-visits/replypairs.md), keep the hardback on page 1.
   Jump to 32 and choose the paperback. Both give the same ISBN.
   One lists 352 pages and the other 368. Which binding does the reply describe?
