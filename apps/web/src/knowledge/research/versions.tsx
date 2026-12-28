@@ -1,9 +1,11 @@
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { getLocale } from '../../paraglide/runtime.js';
+import { replacementLabels } from './replacement-labels';
 import { m } from '../../paraglide/messages.js';
 import { PassagePreview } from '../passage-preview';
-import type { KnowledgeReadRequest } from '../public-read';
+import { sameKnowledgeRequest, type KnowledgeReadRequest } from '../public-read';
 import { samePassage } from '../public-reference';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { sourceHref, type VersionCheck, type Source } from './evidence';
@@ -13,12 +15,13 @@ export type VersionProps = {
   number: number;
   revisionPeers: string[];
   version: VersionCheck | undefined;
+  onSwitch: (trigger: HTMLButtonElement, restore?: boolean) => void;
   onJump: (number: number) => void;
   onAdd: ((link: string) => void) | undefined;
 };
 
-export function VersionTrail({ sources, number, revisionPeers, version, onJump, onAdd }: VersionProps) {
-  const { request } = sources[number - 1]!;
+export function VersionTrail({ sources, number, revisionPeers, version, onJump, onAdd, onSwitch }: VersionProps) {
+  const { request, prior } = sources[number - 1]!;
   const peers = sources.flatMap(({ document }, i) =>
     document?.documentId === request.documentId && document.revisionId !== request.revisionId ? [i + 1] : [],
   );
@@ -32,6 +35,8 @@ export function VersionTrail({ sources, number, revisionPeers, version, onJump, 
         revisionPeers={revisionPeers}
         included={included !== -1}
         showPeers
+        onSwitch={onSwitch}
+        prior={prior?.request}
         onAdd={onAdd ? (pin) => onAdd(sourceHref(pin)) : undefined}
       />
       {peers.length > 0 && (
@@ -66,6 +71,8 @@ export function VersionStatus({
   revisionPeers,
   included,
   showPeers,
+  prior,
+  onSwitch,
   onAdd,
 }: {
   version: VersionCheck | undefined;
@@ -73,6 +80,8 @@ export function VersionStatus({
   revisionPeers: string[];
   included: boolean;
   showPeers?: boolean;
+  prior?: KnowledgeReadRequest | undefined;
+  onSwitch?: VersionProps['onSwitch'];
   onAdd: ((pin: KnowledgeReadRequest) => void) | undefined;
 }) {
   const current = version?.state === 'different' ? version : null;
@@ -114,8 +123,19 @@ export function VersionStatus({
                       ? m.research_version_add_passage()
                       : m.research_version_add_whole()}
                   </Button>
-                ) : (
+                ) : !onSwitch ? (
                   <p>{m.research_version_full()}</p>
+                ) : null}
+                {!included && onSwitch && !(prior && sameKnowledgeRequest(prior, current.request)) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    aria-haspopup="dialog"
+                    onClick={(event) => onSwitch(event.currentTarget)}
+                  >
+                    {replacementLabels[getLocale()].review}
+                  </Button>
                 )}
               </div>
             </>

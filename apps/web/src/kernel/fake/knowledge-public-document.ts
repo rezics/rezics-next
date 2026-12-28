@@ -35,11 +35,33 @@ export const correctedPaper = {
   publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000195',
   sha256: 'f'.repeat(64),
 };
+const companions = [
+  ['Upper basin controls', 'The upper basin recorded 11% lower peak flow after restoration.'],
+  ['Storm records at the delta', 'The summer series includes only two storms at the delta.'],
+  ['Downstream flood peaks', 'Downstream gauges showed a 4% increase in peak flow.'],
+] as const;
+const basinPins = companions.map((_, i) => ({
+  documentId: '0192f3a0-6c1e-7b2a-9d4e-00000000021' + i,
+  revisionId: '0192f3a0-6c1e-7b2a-9d4e-00000000022' + i,
+  publicationId: '0192f3a0-6c1e-7b2a-9d4e-00000000023' + i,
+  sha256: String(i + 1).repeat(64),
+}));
+export const basinReview = [basinPins[0]!, paper, basinPins[1]!, basinPins[2]!];
 type ReportVisit = {
   reads: string[];
   withheld: boolean;
   restored: boolean;
-  research?: 'steady' | 'withdrawn' | 'interrupt' | 'paper' | 'offline' | 'withdrawCorrection' | 'stations';
+  research?:
+    | 'steady'
+    | 'withdrawn'
+    | 'interrupt'
+    | 'paper'
+    | 'offline'
+    | 'withdrawCorrection'
+    | 'stations'
+    | 'basin'
+    | 'lostOriginal'
+    | 'changedCorrection';
 };
 export const researchReports = reports.map((row, i) => ({
   ...row,
@@ -166,9 +188,16 @@ export const routes: FakeRoute[] = [
         if (visit.reads.filter((read) => read === 'check-paper').length > 1)
           return { status: 404, code: 'not_found', headers };
       }
+      if (
+        visit.research === 'lostOriginal' &&
+        requested === paper.revisionId &&
+        visit.reads.includes(correctedPaper.revisionId)
+      )
+        return { status: 404, code: 'not_found', headers };
+      const rolledBack = visit.research === 'changedCorrection' && !requested && visit.reads.includes('current');
       visit.reads.push(requested ?? 'current');
       if (!requested && visit.research === 'offline') return { status: 503, code: 'unavailable', headers };
-      const corrected = requested !== paper.revisionId;
+      const corrected = !rolledBack && requested !== paper.revisionId;
       const selected = corrected ? correctedPaper : paper;
       const document = await publishedDocument({
         title: 'Do restored wetlands reduce summer flooding?',
@@ -201,6 +230,25 @@ export const routes: FakeRoute[] = [
       return { status: 200, ...document, headers };
     },
   },
+  ...basinPins.map(({ sha256, ...pin }, i): FakeRoute => ({
+    method: 'GET',
+    path: '/v1/knowledge/documents/' + pin.documentId,
+    story: async ({ request }) => {
+      const mode = active?.reports?.research;
+      if (mode !== 'basin' && mode !== 'lostOriginal' && mode !== 'changedCorrection') return;
+      const revision = new URL(request.url).searchParams.get('revisionId');
+      if (request.headers.has('authorization') || (revision !== null && revision !== pin.revisionId))
+        return { status: 404, code: 'not_found', headers };
+      const [title, result] = companions[i]!;
+      const document = await publishedDocument({
+        ...pin,
+        title,
+        sourceSha256: sha256,
+        canonicalBytes: encoded([paragraph('result', result)]),
+      });
+      return { status: 200, ...document, headers };
+    },
+  })),
   ...reports.map(({ documentId, revisionId, sha256 }, index): FakeRoute => ({
     method: 'GET',
     path: '/v1/knowledge/documents/' + documentId,

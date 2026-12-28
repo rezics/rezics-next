@@ -29,6 +29,7 @@ import {
   publicSource,
   researchHref,
   sharedSources,
+  sourceHref,
   type Source,
   type VersionCheck,
 } from './evidence';
@@ -36,6 +37,8 @@ import { CitationList } from './citation-list';
 import { reviewedCitations } from './citations';
 import { EvidenceReport } from './report';
 import { researchDraft, researchTextLimits } from './draft';
+import { ReplacementReview, confirmReplacement, type Replacement } from './replacement';
+import { replacementLabels } from './replacement-labels';
 import { WorkingCopy } from './working-copy';
 import { workingLabels } from './working-labels';
 import type { WorkingComparison } from './working-file';
@@ -113,6 +116,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [conclusion, setConclusion] = useState('');
   const [review, setReview] = useState<{ versions: VersionCheck[]; checkedAt: string } | null>(null);
 
+  const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [opening, setOpening] = useState(0);
   const [tracing, setTracing] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
@@ -133,10 +137,18 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const writing = [
     claim,
     conclusion,
-    ...sources.flatMap((row) => [row.comment, row.finding, row.previousFinding]),
+    ...sources.flatMap((row) => [
+      row.comment,
+      row.finding,
+      row.previousFinding,
+      row.prior?.comment,
+      row.prior?.previousFinding,
+    ]),
     removed?.source.comment,
     removed?.source.finding,
     removed?.source.previousFinding,
+    removed?.source.prior?.comment,
+    removed?.source.prior?.previousFinding,
   ];
   useAuthoringDeparture(writing.some(Boolean), false, JSON.stringify(writing));
   const full = sources.length >= sharedSourceLimit;
@@ -341,8 +353,48 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       setNotice(m.research_duplicate());
       return;
     }
-    update(i, { request, document: row.document!, comment: row.comment });
+    update(i, { request, document: row.document!, comment: row.comment, ...(row.prior ? { prior: row.prior } : {}) });
   }
+  function compareVersion(index: number, trigger: HTMLButtonElement, restore = false) {
+    if (busy) return;
+    const offer = review?.versions[index];
+    const candidate = restore
+      ? sources[index]?.prior
+      : offer?.state === 'different'
+        ? { request: offer.request, comment: '' }
+        : null;
+    if (candidate) setReplacement({ index, target: candidate, restore, trigger });
+  }
+
+  async function finishReplacement(result: Source | 'refused' | null) {
+    setReplacement(null);
+    if (!replacement || result === null || busy) return;
+    const { index } = replacement;
+    const id = ++visit.current;
+    setBusy(true);
+    setReview(null);
+    setNotice('');
+    const fresh = result === 'refused' ? null : await confirmReplacement(replacement, result, sources);
+    if (visit.current !== id) return;
+    if (fresh) {
+      change(sources.map((source, i) => (i === index ? fresh : source)));
+      // Consent to include the old pin in public output does not transfer to its replacement.
+      const paths = selection ?? reviewedCitations(sources).map((row) => row.path);
+      setSelection(
+        paths.filter((path) => path !== sourceHref(sources[index]!.request) && path !== sourceHref(fresh.request)),
+      );
+      target.current = '[data-source="' + (index + 1) + '"]';
+    } else {
+      // The refused publication may also be cited by an active source.
+      setSources(sources.map(pendingSource));
+      if (!(await refreshComparison())) return;
+      setSelection([]);
+      setNotice(replacementLabels[locale].failed);
+      target.current = '[data-notice]';
+    }
+    setBusy(false);
+  }
+
   function remove(index: number) {
     setRemoved({ source: pendingSource(sources[index]!), index });
     change(sources.filter((_, i) => i !== index));
@@ -508,6 +560,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
                 onRemove={() => remove(i)}
                 onRetry={() => void check(sources, i)}
                 onAdd={!full ? add : undefined}
+                onSwitch={(trigger, restore) => compareVersion(i, trigger, restore)}
                 onSelect={(block) => select(i, block)}
                 onComment={(comment) => update(i, { ...source, comment })}
                 onAssess={(finding) => update(i, { ...source, finding })}
@@ -607,6 +660,12 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   return (
     <>
       {comparison}
+      <ReplacementReview
+        choice={replacement}
+        sources={sources}
+        writable={writable}
+        close={(result) => void finishReplacement(result)}
+      />
       {tracing && (
         <div className="mx-auto w-full min-w-0 max-w-5xl [overflow-wrap:anywhere]">
           <ProductHeading product="research" />

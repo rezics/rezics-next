@@ -7,6 +7,7 @@ import {
   prepareKnowledgeCreateFixture,
 } from '../../../kernel/fake/knowledge-create-entry';
 import {
+  basinReview,
   conflictingSourcesFixture,
   correctedPaper,
   paper,
@@ -37,7 +38,7 @@ function selection(includeImprint = false) {
   )!;
 }
 
-function prepareComparison(mode: 'steady' | 'interrupt' | 'paper') {
+function prepareComparison(mode: Parameters<typeof conflictingSourcesFixture>[0]) {
   const reports = conflictingSourcesFixture(mode);
   return () => {
     const releaseRequests = prepareStoryServerRequests();
@@ -116,6 +117,33 @@ export const CorrectedPaper: Story = {
       prepareFixture={preparePaper}
     />
   ),
+};
+
+function reviewBasin(mode: 'basin' | 'lostOriginal' | 'changedCorrection') {
+  const prepare = prepareComparison(mode);
+  return () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path={paperSelection('result', basinReview)}
+      prepareFixture={prepare}
+    />
+  );
+}
+
+export const FullReview: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: reviewBasin('basin'),
+};
+export const WithdrawnOriginal: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: reviewBasin('lostOriginal'),
+};
+export const ChangedCorrection: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: reviewBasin('changedCorrection'),
 };
 
 export const SharedPaperVersions: Story = {

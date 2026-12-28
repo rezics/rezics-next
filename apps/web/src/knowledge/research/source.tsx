@@ -14,6 +14,7 @@ import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read
 import { SelectedConnections } from './citation-context';
 import { VersionTrail, type VersionProps } from './versions';
 import { researchTextLimits, type Finding } from './draft';
+import { replacementLabels } from './replacement-labels';
 import { workingLabels } from './working-labels';
 import { getLocale } from '../../paraglide/runtime.js';
 import { exactSource, passages, sourceHref } from './evidence';
@@ -282,6 +283,17 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
           {!review && <VersionTrail {...trail} />}
           {!review && onAdd && <CitedSources add={onAdd} document={document} locale={request.locale} />}
         </>
+      )}
+      {source.prior && (
+        <Button
+          type="button"
+          variant="outline"
+          className={knowledgeControl}
+          aria-haspopup="dialog"
+          onClick={(event) => trail.onSwitch(event.currentTarget, true)}
+        >
+          {replacementLabels[getLocale()].previous}
+        </Button>
       )}
       {writable && previous && (
         <div className="space-y-1 text-sm">

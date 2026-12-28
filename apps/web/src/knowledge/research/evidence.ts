@@ -17,6 +17,8 @@ export { readKnowledgePublicDocument } from '../public-read';
 
 const localOrigin = 'https://rezics.invalid';
 export type Source = {
+  // Only an inactive pin and private writing. Never keep an old public reading or a chain of versions.
+  prior?: PriorReading;
   request: KnowledgeReadRequest;
   document?: KnowledgePublicDocument;
   failure?: 'missing' | 'interrupted';
@@ -25,6 +27,13 @@ export type Source = {
   previousFinding?: Finding;
   comment: string;
 };
+
+export type PriorReading = Pick<Source, 'request' | 'comment' | 'previousFinding'>;
+
+export function priorReading(row: Source): PriorReading {
+  const previousFinding = row.finding ?? row.previousFinding;
+  return { request: row.request, comment: row.comment, ...(previousFinding ? { previousFinding } : {}) };
+}
 
 export function researchSearch(input: Record<string, unknown>): { evidence?: string } {
   if (input.evidence === undefined) return {};
@@ -106,8 +115,14 @@ export function duplicate(sources: Source[], request: KnowledgeReadRequest) {
   return sources.some(({ request: other }) => samePassage(other, request));
 }
 
-export function pendingSource({ request, comment, finding, previousFinding }: Source): Source {
-  return { request, comment, ...(finding ? { finding } : {}), ...(previousFinding ? { previousFinding } : {}) };
+export function pendingSource({ request, comment, finding, previousFinding, prior }: Source): Source {
+  return {
+    request,
+    comment,
+    ...(prior ? { prior } : {}),
+    ...(finding ? { finding } : {}),
+    ...(previousFinding ? { previousFinding } : {}),
+  };
 }
 
 export async function checkSource(row: Source): Promise<Source> {
