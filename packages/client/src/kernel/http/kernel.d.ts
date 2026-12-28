@@ -740,7 +740,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { accountId: string; };
               query: { limit?: string | number; cursor?: string; state?: 'active' | 'trashed'; };
               response: {
-                200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; };
+                200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; checklist?: { total: number; open: number; }; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -795,7 +795,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 error: never;
               };
               "put": { // knowledge_memo.revise
-                body: { pinned?: boolean; tags?: string[]; expectedVersionId: string; body?: import('@rezics/document').DocumentSnapshot; link?: { add: string; } | { remove: number; }; };
+                body: { pinned?: boolean; tags?: string[]; expectedVersionId: string; body?: import('@rezics/document').DocumentSnapshot; link?: { add: string; } | { remove: number; }; relation?: { add: string; expectedTargetVersionId: string; } | { remove: string; }; };
                 headers: { "idempotency-key": string; };
                 params: { accountId: string; memoId: string; };
                 query: unknown;
@@ -885,12 +885,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             "$search": {
               "post": { // knowledge_memo.search
-                body: { tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; q?: string; tag?: string; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
+                body: { relations?: { memoId: string; direction: 'incoming' | 'outgoing'; }; tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
                 headers: unknown;
                 params: { accountId: string; };
                 query: unknown;
                 response: {
-                  200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; examined: number; tagPage?: { labels: string[]; more: boolean; }; dayCounts?: number[]; };
+                  200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; checklist?: { total: number; open: number; }; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; examined: number; relations?: { versionId: string; items: { relationId: string; memo: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; checklist?: { total: number; open: number; }; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; } | null; }[]; }; tagPage?: { labels: string[]; more: boolean; }; dayCounts?: number[]; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -1103,9 +1103,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                       body: unknown;
                       headers: unknown;
                       params: { accountId: string; notebookId: string; documentId: string; };
-                      query: { limit?: string | number; cursor?: string; revisionId: string; sourceNotebookId?: string; };
+                      query: { limit?: string | number; cursor?: string; revisionId?: string; scope?: 'live'; sourceNotebookId?: string; };
                       response: {
-                        200: { target: { documentId: string; revisionId: string; sha256: string; }; sourceNotebookId: string; items: { documentId: string; revisionId: string; title: string; sha256: string; references: { referenceId: string; role: 'about' | 'cites' | 'explains' | 'inspired-by' | 'uses'; sourceBlockId?: string; }[]; copiedFromTarget: boolean; }[]; next: string | null; };
+                        200: { target: { documentId: string; revisionId: string; sha256: string; scope?: 'live'; }; sourceNotebookId: string; items: { documentId: string; revisionId: string; title: string; sha256: string; references: { referenceId: string; role: 'about' | 'cites' | 'explains' | 'inspired-by' | 'uses'; sourceBlockId?: string; }[]; copiedFromTarget: boolean; }[]; next: string | null; };
                         400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                         401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                         403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -3701,7 +3701,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { sort?: 'manual' | 'newest' | 'oldest'; limit?: string | number; cursor?: string; };
+        query: { favoriteId?: string; sort?: 'manual' | 'newest' | 'oldest'; limit?: string | number; cursor?: string; };
         response: {
           200: { collectionId: string; entries: { id: string; audience: 'private' | 'public'; note: string | null; addedAt: string; updatedAt: string; target: { family: 'collection' | 'conversation' | 'post' | 'realm' | 'subject' | 'thread' | 'zone'; id: string; } | null; subjectId: string | null; resource: { family: 'collection' | 'conversation' | 'post' | 'realm' | 'subject' | 'thread' | 'zone'; id: string; title: string | null; threadId?: string; post?: { authorId: string; createdAt: string; isReply: boolean; }; } | null; }[]; nextCursor: string | null; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -3772,27 +3772,6 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
       };
       ":id": {
-        "delete": { // content_favorite.remove
-          body: unknown;
-          headers: { "idempotency-key": string; };
-          params: { id: string; };
-          query: { removeNote?: 'true'; };
-          response: {
-            200: object;
-            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
-            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
-            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
-            404: ProblemDocument<'not_found'>;
-            409: ProblemDocument<'conflict'>;
-            410: ProblemDocument<'command_result_erased'>;
-            413: ProblemDocument<'content_too_large'>;
-            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
-            429: ProblemDocument<'rate_limited'>;
-            500: ProblemDocument<'internal_error'>;
-            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
-          };
-          error: never;
-        };
         "patch": { // content_favorite.update
           body: { audience: 'private' | 'public'; } | { note: string | null; expectedNote: string | null; moveToFirst?: true; } | { moveToFirst: true; };
           headers: { "idempotency-key": string; };
@@ -3813,6 +3792,29 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
           };
           error: never;
+        };
+        "remove": {
+          "post": { // content_favorite.remove
+            body: { expectedNote: string | null; };
+            headers: { "idempotency-key": string; };
+            params: { id: string; };
+            query: unknown;
+            response: {
+              200: object;
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              410: ProblemDocument<'command_result_erased'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
         };
       };
     };
