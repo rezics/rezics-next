@@ -49,6 +49,12 @@ A parse error names the file and stops an incomplete scan.
 [Workspace import fixtures](../workspace-imports.test.ts) give the full scan
 60 seconds and keep the normal deadline for small syntax and dependency cases.
 
+## Message order
+
+Run `bun run format:messages apps/web/messages/*.json` or select individual Web and Auth locale files.
+Add `--check` to report unordered keys without writing. Unfiltered `bun run format` and `bun run format:check`
+include all configured locales. With paths or other options, those two commands use oxfmt's selection alone.
+
 ## UI control lint
 
 Run `bun run lint:ui` at the repository root. The same review runs in `bun run lint`. It reports the file, line,

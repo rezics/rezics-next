@@ -11,8 +11,9 @@
   "scripts": {
     "release": "bun tools/release/cli.ts",
     "check": "bun scripts/gate.ts",
-    "format": "oxfmt .",
-    "format:check": "oxfmt --check .",
+    "format": "bun scripts/format.ts",
+    "format:check": "bun scripts/format.ts --check",
+    "format:messages": "bun scripts/format.ts --messages",
     "typecheck": "bun scripts/typecheck.ts",
     "browser:package": "bun apps/browser-extension/scripts/package.ts",
     "worktree:finish": "bun scripts/finish-worktree.ts",
