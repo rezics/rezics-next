@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { libraryFullQuery } from '../reads';
+import { libraryFullQuery } from '../read-query';
 import {
   receiveEntry,
   receivePage,

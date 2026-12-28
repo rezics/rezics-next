@@ -29,7 +29,7 @@ test('Published progress log items preserve immutable supplied snapshots and adm
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
   const { ProgressLogs } = await import('../src/library/activity/logs/logs-progress');
-  const { subjectOf } = await import('../src/library/reads');
+  const { subjectOf } = await import('../src/library/subject-summary');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, overwriteGetLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');

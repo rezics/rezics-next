@@ -1,6 +1,6 @@
 import type { CollectionComparisonDefinitions } from '../collection-comparison/model';
 import { m } from '../../../paraglide/messages.js';
-import type { LibrarySubject } from '../../reads';
+import type { LibrarySubject } from '../../subject-summary';
 import type { CollectionListPresentations, CollectionPresentationData } from '../collection-presentation';
 import type { FilterDocument } from '@rezics/filter';
 import type { CollectionFilterProperty } from './collection-filters';

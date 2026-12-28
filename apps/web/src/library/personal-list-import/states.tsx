@@ -1,5 +1,5 @@
 import { PageContent } from '../../shell/page-content';
-import { ImportReturn } from './presentation';
+import { ImportReturn } from './return';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { VndbResultList } from './result-list';

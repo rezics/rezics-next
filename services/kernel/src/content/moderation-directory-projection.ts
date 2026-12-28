@@ -1,5 +1,10 @@
 import type { Pool } from 'pg';
-import { withBoundedReadConnection, withBoundedReadOnlyTransaction, withConnection } from '../database/pool.ts';
+import {
+  rollbackTransaction,
+  withBoundedReadConnection,
+  withBoundedReadOnlyTransaction,
+  withConnection,
+} from '../database/pool.ts';
 import { deadlineClient, within } from './access-port.ts';
 
 export const MODERATION_DIRECTORY_BOOTSTRAP_PAGE = 64;
@@ -84,7 +89,7 @@ export async function maintainModerationDirectoryPage(pool: Pool, deadline = Dat
           examined: rows.length,
         };
       } catch (error) {
-        await connection.query('ROLLBACK');
+        await rollbackTransaction(connection);
         throw error;
       }
     }),

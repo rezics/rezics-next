@@ -38,7 +38,7 @@ test('Following uses shared item headings and independent native actions while p
   const { libraryApplication } = await import('../src/session/library-application');
   const { MineFollowingPageView } = await import('../src/library/mine-following-page');
   const followActions = await import('../src/library/follow-actions');
-  const { subjectOf } = await import('../src/library/reads');
+  const { subjectOf } = await import('../src/library/subject-summary');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');

@@ -30,7 +30,7 @@ import {
   type CopyRemoveResult,
   type CopyWriteResult,
 } from './copies-read';
-import { subjectOf as presentSubject, type LibrarySubject } from './reads';
+import { subjectOf as presentSubject, type LibrarySubject } from './subject-summary';
 
 export type CopiesCurrentRead = { sessionSubject: string | null; requested: CopiesAddress; page: CopiesPageData };
 export type CopyDetailCurrentRead = {

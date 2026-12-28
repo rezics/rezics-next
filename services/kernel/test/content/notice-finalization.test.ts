@@ -1,10 +1,13 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import {
   deleteExpiredNoticesPage,
   eraseAccountNoticesPage,
   finalizeOptionalNotice,
   finalizeDiscussionViewNotice,
+  withWritableNoticeRoute,
 } from '../../src/content/notices.ts';
 import { createModerationDecisionEffect } from '../../src/content/moderation-decisions.ts';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
@@ -39,6 +42,56 @@ type ManagedMutePage = {
   }[];
   next: string | null;
 };
+
+test('notice writes discard a checkout when a successful BEGIN reaches the deadline', async () => {
+  const route = 0x1234;
+  const notice = {
+    recipientId: newId(route),
+    noticeId: newId(route),
+    kind: 'reply' as const,
+    actorId: null,
+    threadId: null,
+    postId: null,
+    decisionId: null,
+    reportId: null,
+    sourceId: newId(route),
+    createdAt: new Date(),
+  };
+  const start = Date.now();
+  const deadline = start + 30_000;
+  const now = spyOn(Date, 'now');
+  try {
+    for (const statement of ['BEGIN', 'BEGIN ISOLATION LEVEL READ COMMITTED']) {
+      now.mockReturnValue(start);
+      const queries: string[] = [];
+      const releases: (Error | undefined)[] = [];
+      const pool = {
+        connect: async () => ({
+          async query(input: { text: string }) {
+            queries.push(input.text);
+            now.mockReturnValue(deadline);
+            return { rows: [] };
+          },
+          release(error?: Error) {
+            releases.push(error);
+          },
+        }),
+      } as unknown as Pool;
+      const write =
+        statement === 'BEGIN'
+          ? withWritableNoticeRoute(pool, route, async () => undefined, deadline)
+          : finalizeOptionalNotice(pool, notice, true, deadline);
+      const failure = await write.catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(AccessUnavailableError);
+      expect(failure).toMatchObject({ reason: 'deadline' });
+      expect(queries).toEqual([statement]);
+      expect(releases).toHaveLength(1);
+      expect(releases[0]).toBe(failure);
+    }
+  } finally {
+    now.mockRestore();
+  }
+});
 
 test('discussion mute gates exact optional delivery, preserves moderation and retires its private rows', async () => {
   const f = await replyNoticeFixture();

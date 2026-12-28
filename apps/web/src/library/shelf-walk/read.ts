@@ -4,7 +4,7 @@ import { matchesCopiesRead } from '../copies-current-match';
 import type { CopiesOrigin } from '../copies-page';
 import type { CopiesPageData } from '../copies-read';
 import { copiesAddress } from '../copies-query';
-import { LIBRARY_PAGE_LIMIT } from '../reads';
+import { LIBRARY_PAGE_LIMIT } from '../read-query';
 
 export async function readPhysicalPage(
   origin: Pick<CopiesOrigin, 'viewer' | 'isCurrent'>,

@@ -32,7 +32,7 @@ languages. Omit the sort for name order without words or relevance with words. T
 kind continuation, expanded recovery or inline facet preview enters this request. Collection
 facet options have their own [scoped request](refinement/scoped-refinement.ts).
 
-A full Collection search requests and renders the [Library list page](../library/reads.ts) of
+A full Collection search requests and renders the [Library list page](../library/read-query.ts) of
 up to 100 Subjects. Keep the smaller editor and explicit preview limits. A preview can exceed
 its own budget even when the full search fits. The page limit counts returned results.
 A [preparing Collection](scoped-search-session.md#check-a-collection-in-progress) can span multiple pages.

@@ -13,7 +13,7 @@ import { RichPrivateEntry } from '../../library/rich-private-entry/view';
 import { useSubjectLibraryObservation } from '../../library/subject-library-current-origin';
 import { ConfiguredProfileControls } from '../../library/configured-profile-controls';
 import { sessionQuery, type useSession } from '../../session/query';
-import type { SubjectFrameData } from './subject-frame-model';
+import type { SubjectFrameData } from './subject-identity-frame';
 import { subjectLibraryQuery } from './subject-queries';
 
 type ReaderSession = ReturnType<typeof useSession>;

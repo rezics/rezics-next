@@ -4,7 +4,7 @@ import { EntityPicker } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import type { LibrarySubject } from '../../reads';
+import type { LibrarySubject } from '../../subject-summary';
 import { displayLibraryTitle } from '../../title';
 
 export type ProgressPickerSubject = SubjectChoice;

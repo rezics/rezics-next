@@ -11,7 +11,7 @@ import {
   type CoverRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
-import type { LibrarySubject } from '../reads';
+import type { LibrarySubject } from '../subject-summary';
 
 /** The member's own configuration wins; absent or retired Types share the portrait default. */
 export function collectionMemberRatio(

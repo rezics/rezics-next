@@ -9,7 +9,8 @@ import {
   CollectionMetadataEditor,
   CollectionSubjectList,
 } from '../src/library/collections/editor/collection-editor';
-import { loadCollectionPage, subjectOf, type CollectionMember } from '../src/library/reads';
+import { loadCollectionPage, type CollectionMember } from '../src/library/reads';
+import { subjectOf } from '../src/library/subject-summary';
 import recording from '../src/kernel/recorded/library-collection.json';
 import memberRecording from '../src/kernel/recorded/library-collection-members.json';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';

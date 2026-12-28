@@ -1,7 +1,7 @@
 import { catalogueBytes, catalogueDigest, parseCatalogueJson } from '@rezics/definitions/catalogue';
 import * as v from 'valibot';
 import { validCopiesLocation } from '../copies-query';
-import { LIBRARY_PAGE_LIMIT } from '../reads';
+import { LIBRARY_PAGE_LIMIT } from '../read-query';
 import { WALK_PAGES, type Sheet } from './walk';
 
 const format = 'rezics-shelf-observations-v1';

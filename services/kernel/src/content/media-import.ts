@@ -27,7 +27,7 @@ import {
   type CommandOutcome,
   type CommandTransaction,
 } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
@@ -135,14 +135,14 @@ async function anchoredRead<T>(
   return within(deadline, () =>
     withConnection(deps.pool, async (client) => {
       const bounded = deadlineClient(client, deadline);
-      await bounded.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      await beginTransaction(client, bounded, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       try {
         if (!(await readPartition(bounded, partitionOf(route)))) throw new Error('Missing import partition');
         const result = await read(bounded);
         await bounded.query('COMMIT');
         return result;
       } catch (error) {
-        await client.query('ROLLBACK');
+        await rollbackTransaction(client);
         throw error;
       }
     }),

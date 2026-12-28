@@ -2,7 +2,7 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { OperationItem } from './bulk-operation-item';
 import { OperationDetailsLink, OperationTime } from './bulk-operation-presentation';
 import { LibraryTitle } from './title';
-import type { LibrarySubject } from './reads';
+import type { LibrarySubject } from './subject-summary';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FilterDocument } from '@rezics/filter';

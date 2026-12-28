@@ -1,5 +1,6 @@
 import { pickText } from '@rezics/composition';
-import type { CollectionMember, LibrarySubject } from '../../reads';
+import type { CollectionMember } from '../../reads';
+import type { LibrarySubject } from '../../subject-summary';
 import type { Release } from '../../../subject/definitions';
 import { releasedListPresentation, listKeyFacts } from '../../../media/type-presentation';
 import { subjectHref } from '../../../subject/subject-href';

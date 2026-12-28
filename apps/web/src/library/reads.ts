@@ -1,38 +1,15 @@
 import type { CollectionMembership, CollectionReading, ResourceSummary } from '@rezics/operations/resource';
 import type { KernelClient } from '@rezics/client';
-import type { CoverSummary } from '@rezics/ui/cover';
 import { notFound } from '@tanstack/react-router';
-import { isPlatformClosedProblem, PlatformClosedError } from '../session/reading-policy';
+import { libraryFullQuery, libraryListQuery } from './read-query';
+import { readLibraryResult, StaleCursorError } from './read-result';
 import type { SessionEnv } from '../session/client';
 import { readSessionIdentity, type SessionIdentity } from '../session/state';
 import type { CollectionVisibility } from './settings-contract';
+import { subjectOf, type LibrarySubject, type RawSubject } from './subject-summary';
 
 export type { CollectionVisibility };
 
-/** One rendered library list page. The kernel allows at most 100. */
-export const LIBRARY_PAGE_LIMIT = 100;
-
-/**
- * `typeLabel` is the type's name in the reader's language, once the page's server function has set it. `types` is the
- * subject's type chain for its cover frame, and `cover` is the cover summary the kernel embedded, or null.
- */
-export type LibrarySubject = {
-  id: string;
-  type: string;
-  types: string[];
-  label: LibraryTitleLabel;
-  description?: { value: string; language: string };
-  labelLanguage?: string;
-  cover: CoverSummary | null;
-  typeLabel?: string;
-};
-export type LibraryLabel = string | { value: string; language: string } | null;
-export type LibraryTitleLabel = string | { value: string; language: string };
-
-/** Preserve the kernel-selected language for subject summaries and collection/space targets. */
-export function libraryLabel(label: LibraryLabel | undefined, fallback: string): LibraryTitleLabel {
-  return typeof label === 'string' ? label : (label ?? fallback);
-}
 export type LibraryAccount = { handle: string | null; displayName: string | null };
 
 type NativeMembers = NonNullable<
@@ -71,16 +48,7 @@ export type CollectionPageData = {
   next: string | null;
 };
 
-type LibraryResult<T> = { data?: T | null; error?: unknown; status?: number };
 type RawAccount = { id?: string; handle: string | null; displayName: string | null };
-type RawSubject = {
-  id: string;
-  type: string;
-  types?: readonly string[];
-  label: LibraryLabel;
-  description?: { value: string; language: string } | null;
-  cover?: unknown;
-};
 type RawCollection = {
   id: string;
   curatorAccountId: string | null;
@@ -122,82 +90,9 @@ export function collectionMemberOf(member: RawMember): CollectionMember {
 
 type RawMemberPage = { members: RawMember[]; next: string | null; viewerFacts?: CollectionViewerFacts };
 
-export class StaleCursorError extends Error {
-  constructor() {
-    super('stale_cursor');
-    this.name = 'StaleCursorError';
-  }
-}
-
-/** An ordinary denied read, distinct from a platform-closed gate and transport failures. */
-export class LibraryReadForbiddenError extends Error {
-  constructor() {
-    super('Kernel library read failed');
-    this.name = 'LibraryReadForbiddenError';
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function statusOf(result: LibraryResult<unknown>): number | undefined {
-  if (typeof result.status === 'number') return result.status;
-  if (isRecord(result.error) && typeof result.error.status === 'number') return result.error.status;
-  return undefined;
-}
-
-function bodyOf(error: unknown): unknown {
-  if (!isRecord(error)) return undefined;
-  return isRecord(error.value) ? error.value : error;
-}
-
-/** FULL view for a single library record. */
-export function libraryFullQuery(): { view: 'FULL' } {
-  return { view: 'FULL' };
-}
-
-/** FULL view for one library list page, omitting a cursor the caller does not have. */
-export function libraryListQuery(
-  cursor?: string,
-  limit = LIBRARY_PAGE_LIMIT,
-): { view: 'FULL'; limit: number; cursor?: string } {
-  return cursor ? { view: 'FULL', limit, cursor } : { view: 'FULL', limit };
-}
-
-/** Maps a library read: hidden and missing are not found, a reordered cursor is stale, and a closed gate stays closed. */
-export function readLibraryResult<T>(result: LibraryResult<T>): T {
-  const status = statusOf(result);
-  const body = bodyOf(result.error);
-  if (isPlatformClosedProblem(status, body)) throw new PlatformClosedError(status ?? 403, body);
-  if (status === 404) throw notFound();
-  if (status === 409 && isRecord(body) && body.code === 'stale_cursor') throw new StaleCursorError();
-  if (status === 403) throw new LibraryReadForbiddenError();
-  if (result.error || status === undefined || status >= 400 || result.data == null) {
-    throw new Error('Kernel library read failed');
-  }
-  return result.data;
-}
-
 function accountOf(account: RawAccount | null | undefined): LibraryAccount | null {
   if (!account) return null;
   return { handle: account.handle, displayName: account.displayName };
-}
-
-/** Maps an embedded subject, with the label the viewer sees or the id when there is none. */
-export function subjectOf(subject: RawSubject | null | undefined): LibrarySubject | null {
-  if (!subject) return null;
-  return {
-    id: subject.id,
-    type: subject.type,
-    types: subject.types?.length ? [...subject.types] : [subject.type],
-    label: libraryLabel(subject.label, subject.id),
-    ...((subject.type === 'bf:Instance' || subject.types?.includes('bf:Instance')) && subject.description?.value.trim()
-      ? { description: subject.description }
-      : {}),
-    ...(typeof subject.label === 'object' && subject.label !== null ? { labelLanguage: subject.label.language } : {}),
-    cover: (subject.cover ?? null) as CoverSummary | null,
-  };
 }
 
 async function readCollection(client: KernelClient, id: string): Promise<RawCollection> {

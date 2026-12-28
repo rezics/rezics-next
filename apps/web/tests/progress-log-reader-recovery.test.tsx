@@ -38,7 +38,7 @@ const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { ProgressLogs } = await import('../src/library/activity/logs/logs-progress');
-const { subjectOf } = await import('../src/library/reads');
+const { subjectOf } = await import('../src/library/subject-summary');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 const { fullDateTime } = await import('../src/threads/byline-time');

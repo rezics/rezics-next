@@ -3,7 +3,8 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../session/re
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential, sessionSubject } from '../../session/request';
 import type { Release } from '../../subject/definitions';
-import { libraryFullQuery, LibraryReadForbiddenError, StaleCursorError } from '../reads';
+import { libraryFullQuery } from '../read-query';
+import { LibraryReadForbiddenError, StaleCursorError } from '../read-result';
 import type { CopyItem, CopiesPageData } from '../copies-read';
 import { loadCopiesPage } from '../copies-read';
 import { copiesSubjectId } from '../copies-query';

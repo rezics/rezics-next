@@ -6,7 +6,7 @@ import { CopiesPage } from '../../../library/copies-page';
 import type { CopyItem, CopiesPageData } from '../../../library/copies-read';
 import type { CopyReadingContext } from '../../../library/copy-reading-context/types';
 import { copyInventoryReturnHref } from '../../../library/copy-reading-context/navigation';
-import { subjectOf } from '../../../library/reads';
+import { subjectOf } from '../../../library/subject-summary';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory, pagePaths } from '../../page';

@@ -5,7 +5,7 @@ import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } fr
 import { mapSourceAdmissionPort, type SourceAdmissionCustody } from '../rich-private-entry/admission';
 import { captureAnnotationCredential, originalAnnotationCredential } from '../rich-private-entry/credential';
 import { admitPrivateSourceObservation } from '../rich-private-entry/native';
-import { libraryFullQuery } from '../reads';
+import { libraryFullQuery } from '../read-query';
 import { readSubjectLabelAssignments } from '../subject-labels.ts';
 import {
   BANGUMI_PAGE,

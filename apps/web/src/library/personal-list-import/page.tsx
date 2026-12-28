@@ -1,7 +1,8 @@
 import { downloadLocalBlob } from '../../shell/local-download';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from './cleanup';
-import { ImportDetails, ImportJourney, ImportReturn } from './presentation';
+import { ImportDetails, ImportJourney } from './presentation';
+import { ImportReturn } from './return';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLibraryWorkspaceAdmission } from '../workspace/library-workspace-admission';

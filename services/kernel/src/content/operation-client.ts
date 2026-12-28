@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import canonicalize from 'canonicalize';
 import { within, deadlineClient } from './access-port.ts';
 import type { KernelClock } from '../clock.ts';
-import { withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import type {
   NativeAuthorErasureWorkflows,
@@ -57,7 +57,7 @@ export function createContentOperationClient({
         withConnection(pool, async (connection) => {
           const tx = deadlineClient(connection, context.deadline);
           // A retained delivery receipt takes share locks on the current SDK fence and domain.
-          await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+          await beginTransaction(connection, tx, 'BEGIN ISOLATION LEVEL REPEATABLE READ');
           try {
             const anchor = await readPartition(tx, partitionOf(route));
             if (!anchor || anchor.writeState === 'moved') throw new Error('Content partition is unavailable');
@@ -85,7 +85,7 @@ export function createContentOperationClient({
             await tx.query('COMMIT');
             return receipt ? row : null;
           } catch (error) {
-            await connection.query('ROLLBACK');
+            await rollbackTransaction(connection);
             throw error;
           }
         }),
@@ -150,7 +150,7 @@ export function createContentOperationClient({
           if (route !== null)
             observed = await withConnection(pool, async (connection) => {
               const tx = deadlineClient(connection, context.deadline);
-              await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+              await beginTransaction(connection, tx, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
               try {
                 const home = await readPartition(tx, partitionOf(route));
                 if (!home || home.writeState === 'moved') throw new Error('Content partition unavailable');
@@ -162,7 +162,7 @@ export function createContentOperationClient({
                 await tx.query('COMMIT');
                 return row?.progress ?? null;
               } catch (error) {
-                await connection.query('ROLLBACK');
+                await rollbackTransaction(connection);
                 throw error;
               }
             });

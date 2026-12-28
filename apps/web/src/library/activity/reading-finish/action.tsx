@@ -5,7 +5,7 @@ import { useOperation } from '../../../kernel/exposure';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { entryTargetScope } from '../../entry-title';
-import type { LibrarySubject } from '../../reads';
+import type { LibrarySubject } from '../../subject-summary';
 import type { SubjectReference } from '../../subject-ref';
 import type { SubjectSlotEntry } from '../../subject-slot';
 import { displayLibraryTitle } from '../../title';

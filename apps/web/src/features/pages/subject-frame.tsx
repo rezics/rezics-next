@@ -74,9 +74,10 @@ import { contextHref } from './context-navigation';
 import { withSubjectVisitReturn, workTagOriginatingReturn, zoneVisitReturn } from './subject-visit-navigation';
 import { PageStreamHeadingContext, ViewHeadingActions } from './view-heading';
 import { useLocation } from '@tanstack/react-router';
-import type { SubjectFrameData } from './subject-frame-model';
+import type { SubjectFrameData } from './subject-identity-frame';
 export { loadViewPages, subjectFrame } from './subject-frame-model';
-export type { SubjectFrameData, ViewPagesLoad } from './subject-frame-model';
+export type { SubjectFrameData } from './subject-identity-frame';
+export type { ViewPagesLoad } from './subject-frame-model';
 export { ViewHeading, ViewHeadingActions } from './view-heading';
 
 function withCurrent(tabs: readonly ViewTab[], view: View): readonly ViewTab[] {

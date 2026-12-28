@@ -89,11 +89,15 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | --- | --- |
 | `bun scripts/architecture.ts --map services/kernel/src/benchmarks apps/web/src/benchmarks` | Show matching owners, public entries and dependencies for repository-relative paths. Include all owner rows and the neighboring modules if they fit |
 | `bun scripts/architecture.ts --map` | Compact module map, capped at 6,800 characters. Consult the manifest for omitted entries |
-| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Inspect new direct imports and potentially obsolete private-entry exceptions using the published trees |
+| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Review new imports, callers of removed named exports and stale private-entry exceptions in the published trees |
 | `bun scripts/architecture.ts` | Check the manifest, production graph and baseline, then refresh the cache |
 | `bun scripts/architecture.ts --changed <files...>` | Recheck the listed edges against the cached graph |
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
 | `bun scripts/architecture.ts --update-baseline` | Remove only unused entries after a full scan. Review the diff. Missing roots, parser or ownership errors prevent edits. Other findings still fail the audit |
+
+Closeout also looks for relative imports, named re-exports and destructured `await import()` calls
+when an edited production file drops a named value. This includes unchanged fixtures. Wildcards,
+computed access and unresolved paths still need owner review.
 
 Exit status 0 means success, 1 signals an architecture or manifest violation, and 2 means invalid
 input, unavailable cache or tool failure. A full check targets under 30 seconds. A cached check of

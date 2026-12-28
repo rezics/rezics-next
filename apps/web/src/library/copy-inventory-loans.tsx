@@ -4,7 +4,7 @@ import { m } from '../paraglide/messages.js';
 import type { CopiesOrigin } from './copies-page';
 import type { CopyItem } from './copies-read';
 import type { CopyLoanSummary } from './loans-actions';
-import { LIBRARY_PAGE_LIMIT } from './reads';
+import { LIBRARY_PAGE_LIMIT } from './read-query';
 import { dateText } from './copy-inventory-review/text-reader';
 
 /** One batch for exactly this inventory page. No match is conclusive only on a successful read. */

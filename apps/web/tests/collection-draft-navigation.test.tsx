@@ -91,7 +91,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
   const note = spyOn(edits, 'updateMemberNote').mockResolvedValue({ ok: true, id: 'member' });
   const move = spyOn(edits, 'moveCollectionMember').mockResolvedValue({ ok: true, id: 'member' });
   const remove = spyOn(edits, 'removeCollectionMember');
-  const { subjectOf } = await import('../src/library/reads');
+  const { subjectOf } = await import('../src/library/subject-summary');
   const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
   const page: EditableCollectionPage = {
     ...recording.collection,
@@ -421,7 +421,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
   const note = spyOn(edits, 'updateMemberNote'),
     move = spyOn(edits, 'moveCollectionMember'),
     remove = spyOn(edits, 'removeCollectionMember');
-  const { subjectOf } = await import('../src/library/reads');
+  const { subjectOf } = await import('../src/library/subject-summary');
   const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
   const page: EditableCollectionPage = {
     ...recording.collection,

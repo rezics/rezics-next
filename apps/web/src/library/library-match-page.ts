@@ -8,7 +8,7 @@ import type { KernelClient } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
 import { loadDynamicMembers } from './collections/reader/collection-load';
 import { loadOwnerEverything, MineCollectionsReadError } from './collections/directory/mine-collections';
-import type { LibrarySubject } from './reads';
+import type { LibrarySubject } from './subject-summary';
 
 export type LibraryMatchPage =
   | { state: 'ready'; collectionId: string; subjects: (LibrarySubject | null)[]; next: string | null; reset: boolean }

@@ -35,7 +35,7 @@ import { editionTranslatorProperty } from './presentation';
 import { literaryGrain, literarySelected, type LiteraryRow } from './model';
 import { literaryDestination } from './navigation';
 import { type Locale } from '../../../paraglide/runtime.js';
-import { editionDescriptionLabel } from '../../pages/work-shelf';
+import { editionDescriptionLabel } from '../../pages/work-description';
 import { comparisonLimit, type EditionPick } from './edition-filter-visit';
 import { EditionIsbn } from './edition-isbn';
 import { EditionReading } from './edition-reading';
