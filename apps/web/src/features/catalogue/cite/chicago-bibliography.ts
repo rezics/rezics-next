@@ -1,5 +1,5 @@
 import type { Author } from './authors';
-import { chicagoBook, type EditionWording, type NoteParts } from './chicago';
+import { chicagoBook, nameSeparators, type EditionWording, type NoteParts } from './chicago';
 import { fits, line, type BibliographySources } from './render';
 
 export type NameReview = { whole?: boolean; family?: string; given?: string };
@@ -11,10 +11,11 @@ function reviewName(author: Author, choice?: NameReview): Author | undefined {
   const family = line(choice?.family ?? '');
   const given = line(choice?.given ?? '');
   const normalize = (s: string) => s.normalize('NFC').replace(/\s+/gu, ' ');
+  if (!family || !given) return;
+  const printed = normalize(line(author.literal));
   if (
-    !family ||
-    !given ||
-    ![given + ' ' + family, family + ', ' + given].some((s) => normalize(s) === normalize(line(author.literal)))
+    normalize(family + ', ' + given) !== printed &&
+    !nameSeparators.some((separator) => normalize(given + separator + family) === printed)
   )
     return;
   return { family, given };

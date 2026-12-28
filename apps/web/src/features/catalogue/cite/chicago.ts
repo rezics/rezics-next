@@ -49,6 +49,9 @@ function same(a: string, b: string) {
   return a.localeCompare(b, 'en', { sensitivity: 'base', ignorePunctuation: true }) === 0;
 }
 
+// The same printed separators can join given and family names or occur inside either one.
+export const nameSeparators = [' ', '·', '・'] as const;
+
 // The reader chooses the family name, including particles, or a group name.
 // Every credited author must still be represented, in order. Never parse a literal into name parts.
 function matchesByline(value: string, authors: Author[]) {
@@ -57,7 +60,10 @@ function matchesByline(value: string, authors: Author[]) {
     if (!part || !/[\p{L}\p{N}]/u.test(part)) return false;
     if ('family' in author) return part === normalize(author.family);
     const name = normalize(author.literal);
-    if (part === name || (' ' + name.replace(/[,，、]/gu, ' ') + ' ').includes(' ' + part + ' ')) return true;
+    if (part === name) return true;
+    const credit = ' ' + name.replace(/[,，、]/gu, ' ') + ' ';
+    if (nameSeparators.some((left) => nameSeparators.some((right) => credit.includes(left + part + right))))
+      return true;
     // Unspaced CJK bylines may put the family name on either side.
     return (
       /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+$/u.test(name) &&
