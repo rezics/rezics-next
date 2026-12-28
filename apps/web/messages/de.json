@@ -3705,6 +3705,7 @@
   "conversation_import_selected": "{count} von {total} ausgewählt",
   "conversation_import_selection_help": "Wähle unten Nachrichten aus dem Original. Prüfe Namen und Ersetzungen in der Vorschau.",
   "conversation_import_stopped": "Lesen beendet. Wiederhole den Vorgang oder wähle eine andere Quelle.",
+  "conversation_import_writing_blocks": "ChatGPT-Schreibblöcke wurden ausgelassen. Vergleiche die Antwort vor dem Zitieren mit deinem gespeicherten Entwurf.",
   "conversation_imported": "Importierte Modellangaben",
   "conversation_include": "Nr. {number} einbeziehen",
   "conversation_input_tokens": "Eingabetoken · {count}",

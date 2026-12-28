@@ -3705,6 +3705,7 @@
   "conversation_import_selected": "{total} 件中 {count} 件を選択",
   "conversation_import_selection_help": "下の原文からメッセージを選び、プレビューで名前と置換結果を確認してください。",
   "conversation_import_stopped": "読み込みを停止しました。同じ内容で再試行するか、別のデータを選択してください。",
+  "conversation_import_writing_blocks": "ChatGPT の文章作成ブロックは取り込まれませんでした。回答を引用する前に、保存した下書きと照合してください。",
   "conversation_imported": "読み込んだモデル情報",
   "conversation_include": "#{number} を含める",
   "conversation_input_tokens": "入力トークン · {count}",

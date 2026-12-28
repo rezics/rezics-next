@@ -3705,6 +3705,7 @@
   "conversation_import_selected": "Sélection · {count} sur {total}",
   "conversation_import_selection_help": "Choisissez des messages dans l’original ci-dessous. Vérifiez les noms et remplacements dans l’aperçu.",
   "conversation_import_stopped": "Lecture arrêtée. Réessayez ou choisissez une autre source.",
+  "conversation_import_writing_blocks": "Les blocs de rédaction de ChatGPT ont été ignorés. Vérifiez votre brouillon enregistré avant de citer une réponse.",
   "conversation_imported": "Informations du modèle importées",
   "conversation_include": "Inclure le message nº {number}",
   "conversation_input_tokens": "Jetons en entrée · {count}",
