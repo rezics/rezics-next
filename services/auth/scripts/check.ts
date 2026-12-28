@@ -6,6 +6,7 @@ import { getMigrations } from 'better-auth/db/migration';
 import { Pool } from 'pg';
 import type { CandidateSourceManifest } from '../../../scripts/check-source.ts';
 import { capture, runLaneSuite } from '../../../scripts/test-lanes.ts';
+import { validateKernelMigrationVersions } from '../../kernel/scripts/migration-versions.ts';
 import { betterAuthSchemaOptions } from '../src/better-auth.ts';
 import {
   databaseCheck,
@@ -171,6 +172,7 @@ if (import.meta.main) {
   const args = testsOnly ? originalArgs.slice(1) : originalArgs;
   // A bad path is reported here, before any stack is started or a host is asked.
   const plan = checkPlan(args, directory, { testsOnly });
+  validateKernelMigrationVersions(resolve(directory, '../kernel'), new Date());
   process.exitCode = await databaseCheck(['bun', 'scripts/check.ts', ...originalArgs], async () => {
     const database = ownDatabase();
     try {

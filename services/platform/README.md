@@ -19,9 +19,12 @@ The account database contains Auth. The kernel database belongs to the still-clo
 Keep separate owners, connection permissions and backups. Do not point Main at Platform or run a second
 governance bootstrap on Main.
 
-[Shared DDL](db/shared.txt) lists the partition, Application Data, shared Core and Access baselines
-and their bindings. Add a new shared file explicitly when both stores require it. Main-only files
-stay outside this list. The [Platform baseline](db/migrations/) owns the installation marker,
+[Shared DDL](db/shared.txt) selects the partition, Application Data, shared Core and Access baselines,
+bindings and publishing grants. Even an [Account self read](../kernel/src/access/permission-self-read.sql)
+filters out scoped publishing assignments. When a shared query needs new DDL, list it explicitly and
+[exercise the query on Platform alone](../kernel/test/modules.test.ts). Keep Main-only files out of this list.
+
+The [Platform baseline](db/migrations/) owns the installation marker,
 the fixed Global anchor, local discovery hooks and recovery rules. The two application-data tables preserve
 the account lifecycle erasure transaction. No catalogue, Library, Search or Content deployment is
 required. Account's direct discovery census remains local. Main's search registration triggers and
