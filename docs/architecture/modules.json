@@ -659,7 +659,14 @@
         "operations"
       ],
       "capabilities": ["access"],
-      "postgresPaths": ["services/kernel/src/access/**"]
+      "postgresPaths": ["services/kernel/src/access/**"],
+      "compositionEntries": [
+        "services/kernel/src/access/account-viewer-actions.ts",
+        "services/kernel/src/access/erasure-status-route.ts",
+        "services/kernel/src/access/gates/declaration.ts",
+        "services/kernel/src/access/gates/routes.ts",
+        "services/kernel/src/access/routes.ts"
+      ]
     },
     {
       "id": "kernel-access-contract",
@@ -777,6 +784,15 @@
       ]
     },
     {
+      "id": "kernel-commerce-contract",
+      "kind": "contract",
+      "owner": "commerce",
+      "paths": ["services/kernel/src/commerce/asset-shop-contract.ts"],
+      "publicEntries": ["services/kernel/src/commerce/asset-shop-contract.ts"],
+      "allowedDependencies": ["kernel-economy-contract", "kernel-memoized"],
+      "capabilities": []
+    },
+    {
       "id": "kernel-commerce",
       "kind": "adapter",
       "owner": "commerce",
@@ -800,10 +816,19 @@
         "kernel-platform",
         "kernel-route-contract",
         "kernel-semantic",
-        "money"
+        "money",
+        "kernel-commerce-contract"
       ],
       "capabilities": ["commerce"],
-      "postgresPaths": ["services/kernel/src/commerce/**"]
+      "postgresPaths": ["services/kernel/src/commerce/**"],
+      "compositionEntries": [
+        "services/kernel/src/commerce/asset-shop-routes.ts",
+        "services/kernel/src/commerce/buyer-payment-method-routes.ts",
+        "services/kernel/src/commerce/money.ts",
+        "services/kernel/src/commerce/payout-routes.ts",
+        "services/kernel/src/commerce/routes.ts"
+      ],
+      "excludes": ["services/kernel/src/commerce/asset-shop-contract.ts"]
     },
     {
       "id": "kernel-benchmark-reports",
@@ -919,7 +944,13 @@
         "search-text"
       ],
       "capabilities": ["content"],
-      "postgresPaths": ["services/kernel/src/content/**"]
+      "postgresPaths": ["services/kernel/src/content/**"],
+      "compositionEntries": [
+        "services/kernel/src/content/about-post.ts",
+        "services/kernel/src/content/feed-routes.ts",
+        "services/kernel/src/content/runtime.ts",
+        "services/kernel/src/content/turnstile.ts"
+      ]
     },
     {
       "id": "kernel-content-contract",
@@ -1009,7 +1040,8 @@
         "kernel-semantic"
       ],
       "capabilities": ["community"],
-      "postgresPaths": ["services/kernel/src/community/**"]
+      "postgresPaths": ["services/kernel/src/community/**"],
+      "compositionEntries": ["services/kernel/src/community/following-realm-targets.ts"]
     },
     {
       "id": "kernel-community-contract",
@@ -1202,10 +1234,45 @@
         "progress",
         "kernel-library-core",
         "kernel-search-contract",
-        "kernel-access-contract"
+        "kernel-access-contract",
+        "kernel-commerce-contract"
       ],
       "capabilities": ["library"],
-      "postgresPaths": ["services/kernel/src/library/**"]
+      "postgresPaths": ["services/kernel/src/library/**"],
+      "compositionEntries": [
+        "services/kernel/src/library/collection-reads.ts",
+        "services/kernel/src/library/collection-routes.ts",
+        "services/kernel/src/library/continue-routes.ts",
+        "services/kernel/src/library/copy-archive-routes.ts",
+        "services/kernel/src/library/diary-routes.ts",
+        "services/kernel/src/library/followed-accounts.ts",
+        "services/kernel/src/library/geo-subscription-routes.ts",
+        "services/kernel/src/library/label-routes.ts",
+        "services/kernel/src/library/library-archive-collection-recovery-routes.ts",
+        "services/kernel/src/library/library-archive-merge-routes.ts",
+        "services/kernel/src/library/library-export-routes.ts",
+        "services/kernel/src/library/list-import-anilist-routes.ts",
+        "services/kernel/src/library/list-import-bangumi-routes.ts",
+        "services/kernel/src/library/list-import-goodreads-routes.ts",
+        "services/kernel/src/library/list-import-mal-routes.ts",
+        "services/kernel/src/library/list-import-vndb-routes.ts",
+        "services/kernel/src/library/loan-operation-bounds.ts",
+        "services/kernel/src/library/passage-notebook-routes.ts",
+        "services/kernel/src/library/personal-routes.ts",
+        "services/kernel/src/library/pin-routes.ts",
+        "services/kernel/src/library/progress-routes.ts",
+        "services/kernel/src/library/reading-insights-routes.ts",
+        "services/kernel/src/library/sessions.ts",
+        "services/kernel/src/library/shelf-maintenance-runtime.ts",
+        "services/kernel/src/library/shelf-reader-defaults.ts",
+        "services/kernel/src/library/shelf-title-content-source.ts",
+        "services/kernel/src/library/shelf-type-keys.ts",
+        "services/kernel/src/library/type-preparation-contract.ts",
+        "services/kernel/src/library/viewer-personal-actions.ts",
+        "services/kernel/src/library/workspace-routes.ts",
+        "services/kernel/src/library/workspace.ts",
+        "services/kernel/src/library/yearly-goal-routes.ts"
+      ]
     },
     {
       "id": "catalogue-page-metadata",
@@ -1293,7 +1360,14 @@
         "kernel-semantic-contract"
       ],
       "capabilities": ["search", "presentation"],
-      "postgresPaths": ["services/kernel/src/search/**", "services/kernel/src/presentation/**"]
+      "postgresPaths": ["services/kernel/src/search/**", "services/kernel/src/presentation/**"],
+      "compositionEntries": [
+        "services/kernel/src/presentation/http/profiles.ts",
+        "services/kernel/src/search/discovery-kind-directory.ts",
+        "services/kernel/src/search/http/routes.ts",
+        "services/kernel/src/search/profile-activity-http.ts",
+        "services/kernel/src/search/recent-searches.ts"
+      ]
     },
     {
       "id": "kernel-semantic",
@@ -1423,6 +1497,22 @@
         "services/kernel/src/semantic/contract/**",
         "services/kernel/src/semantic/core/**",
         "services/kernel/src/semantic/application/**"
+      ],
+      "compositionEntries": [
+        "services/kernel/src/semantic/definition-catalogue.ts",
+        "services/kernel/src/semantic/http/bulk.ts",
+        "services/kernel/src/semantic/http/chapter-discovery.ts",
+        "services/kernel/src/semantic/http/chapter-kinds.ts",
+        "services/kernel/src/semantic/http/contexts.ts",
+        "services/kernel/src/semantic/http/definitions.ts",
+        "services/kernel/src/semantic/http/provider-review-queue.ts",
+        "services/kernel/src/semantic/http/source-records.ts",
+        "services/kernel/src/semantic/http/subject-pages.ts",
+        "services/kernel/src/semantic/http/subjects.ts",
+        "services/kernel/src/semantic/http/withdrawn-proposals.ts",
+        "services/kernel/src/semantic/subject-page-feed.ts",
+        "services/kernel/src/semantic/subject-page-publication.ts",
+        "services/kernel/src/semantic/viewer-actions.ts"
       ]
     },
     {
@@ -1462,7 +1552,8 @@
         "kernel-semantic-contract"
       ],
       "capabilities": ["zones"],
-      "postgresPaths": ["services/kernel/src/zones/**"]
+      "postgresPaths": ["services/kernel/src/zones/**"],
+      "compositionEntries": ["services/kernel/src/zones/adapters/presentation-media.ts"]
     },
     {
       "id": "kernel-achievement",
@@ -1738,7 +1829,12 @@
         "services/kernel/src/work/contract/**",
         "services/kernel/src/work/core/**",
         "services/kernel/src/work/application/**",
-        "services/kernel/src/route/contract.ts"
+        "services/kernel/src/route/contract.ts",
+        "services/kernel/src/http/kernel.ts",
+        "services/kernel/src/http/kernel-context.ts",
+        "services/kernel/src/http/subject-kernel.ts",
+        "services/kernel/src/http/listener-worker.ts",
+        "services/kernel/src/work/authorization.ts"
       ],
       "publicEntries": [
         "services/kernel/src/economy/spot-routes.ts",
@@ -1784,12 +1880,10 @@
         "services/kernel/src/http/route-metadata.ts",
         "services/kernel/src/http/idempotency-key.ts",
         "services/kernel/src/http/body.ts",
-        "services/kernel/src/http/kernel.ts",
         "services/kernel/src/request/authentication-error.ts",
         "services/kernel/src/request/access-check.ts",
         "services/kernel/src/imports/erasure.ts",
         "services/kernel/src/work/adapters/index.ts",
-        "services/kernel/src/work/authorization.ts",
         "services/kernel/src/work/client.ts",
         "services/kernel/src/work/history-enqueue.ts",
         "services/kernel/src/work/queues.ts",
@@ -1878,6 +1972,26 @@
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts"
+      ],
+      "compositionEntries": [
+        "services/kernel/src/application-data/atlas.ts",
+        "services/kernel/src/application-data/routes.ts",
+        "services/kernel/src/application-data/sync.ts",
+        "services/kernel/src/economy/inventory-routes.ts",
+        "services/kernel/src/economy/prediction-routes.ts",
+        "services/kernel/src/economy/routes.ts",
+        "services/kernel/src/http/app.ts",
+        "services/kernel/src/http/kernel-access.ts",
+        "services/kernel/src/http/messaging-delivery.ts",
+        "services/kernel/src/http/messaging.ts",
+        "services/kernel/src/http/moderation-directory-composition.ts",
+        "services/kernel/src/http/operation-adapter.ts",
+        "services/kernel/src/http/subject-dispatch.ts",
+        "services/kernel/src/http/write-rate-routes.ts",
+        "services/kernel/src/launcher/routes.ts",
+        "services/kernel/src/paths/routes.ts",
+        "services/kernel/src/private-files/routes.ts",
+        "services/kernel/src/resource/content-access.ts"
       ]
     },
     {
@@ -1893,7 +2007,12 @@
         "services/kernel/src/relation-thread.ts",
         "services/kernel/src/relation-runtime.ts",
         "services/kernel/src/vault-access.ts",
-        "services/kernel/src/composition/**"
+        "services/kernel/src/composition/**",
+        "services/kernel/src/http/kernel.ts",
+        "services/kernel/src/http/kernel-context.ts",
+        "services/kernel/src/http/subject-kernel.ts",
+        "services/kernel/src/http/listener-worker.ts",
+        "services/kernel/src/work/authorization.ts"
       ],
       "publicEntries": [],
       "allowedDependencies": [
@@ -1944,7 +2063,11 @@
         "kernel-library-application",
         "kernel-library-contract",
         "kernel-library-core",
-        "kernel-zones"
+        "kernel-zones",
+        "kernel-atlas",
+        "kernel-geo-spatial",
+        "operations",
+        "kernel-commerce-contract"
       ],
       "capabilities": []
     },

@@ -13,6 +13,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type {
   Approval,
+  AssetLicenseReader,
   AssetShopPort,
   ShopPage,
   ShopReceipt,
@@ -95,7 +96,11 @@ function capture(
   return { offer: promise, stamp, quote, assetId, feeBps, binding, creators, key: benefitKey(offer), promotion };
 }
 
-export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock: Stock): AssetShopPort {
+export function createAssetShop(
+  pool: Pool,
+  config: AssetSaleLedgerConfig,
+  stock: Stock,
+): AssetShopPort & AssetLicenseReader<PoolClient> {
   const ledger = createAssetSaleLedger(config);
   const { bookId, assetId, node, escrowAccountId, feeAccountId } = config;
   const { inventory, files } = stock;
