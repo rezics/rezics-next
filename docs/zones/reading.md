@@ -59,12 +59,20 @@ site name or trying a guessed Home. For a temporary interruption, Retry reads th
 From a public or unlisted prose page with another disclosed page, open **Find in guide**.
 Browse in primary path order or enter up to 120 characters. Match a literal phrase
 within a displayed block, a page title or a primary path, ignoring case and repeated
-whitespace. Expand a match to read the passage. Check the full path when titles repeat.
-Open it in another tab or copy its localized primary address. A Section or level-two
-heading carries its node as `focus`. Other text belongs to the preceding section or the
-page. Keep the query, original position and other reader state out of that address.
-Closing the tab leaves the results in place. Closing search discards the guide text
-and returns to the initiating control. [Comparison and counterexample](../research/product-visits/guidebook.md)
+whitespace. With a phrase, the count covers non-overlapping occurrences.
+Each result groups them under one destination. Check the full path when titles
+repeat. Expand a result and use the arrows to step between mentions in that
+result. They wrap at either end. Choose a matching paragraph to jump to its
+first mention. Paragraph numbers count nonempty text blocks from the start
+of the passage. **Read full passage** includes the surrounding paragraphs.
+[Six mentions under one heading](../research/product-visits/guidehits.md)
+
+Open the destination in another tab or copy its localized primary address.
+A Section or level-two heading carries its node as `focus`. Other text belongs
+to the preceding section or the page. Keep the query, original position and
+other reader state out of that address. Closing the tab leaves the chosen
+occurrence in place. Closing search discards the phrase and guide text and
+returns to the initiating control. [Comparison and counterexample](../research/product-visits/guidebook.md)
 
 The first missed answer can be on page two. The ordinary page and its menu still cost
 one page read. Opening the [finder](../../apps/web/src/zones/guide-search.ts) starts one
@@ -78,7 +86,10 @@ and unpublished changes never supply search text. A prior owner check grants no 
 At most 16 × 65,536 bytes of authored documents and 16 × 256 nodes supply one local
 pass. Keep the displayed translations only. A change of phrase scans that bounded
 text without sending it or the phrase to a search service. Reveal eight matching
-passages at a time. A skipped or unavailable page leaves its path and a retry.
+passages at a time. Keep one starting position per matching block. Selecting
+a mention scans only its block and marks the complete graphemes in the excerpt.
+Changing mentions, copying and reading the full passage cost no additional
+page reads. A skipped or unavailable page leaves its path and a retry.
 Stopping discards the pass. A different revision, audience or navigation invalidates
 the results. Open the actual link under current authority. An owner can select a
 repeated title in [guest review](configuration.md#check-a-whole-guide), revise the
