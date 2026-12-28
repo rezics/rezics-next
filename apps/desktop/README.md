@@ -157,9 +157,8 @@ cancel a [Study transfer](../../docs/products/applications/desktop.md#move-study
 retry it, save to a private folder and reopen the file under the same account.
 
 The [page-specific exports](src/export-page.ts) also require a Chromium user gesture
-on the loaded, visible, focused main frame of the active Web window. These JSON files
-and [plain text copies](../../docs/products/applications/desktop.md#save-a-text-file)
-use only their producer’s filename, media type and page. Web decides which records to include.
+on the loaded, visible, focused main frame of the active Web window. These files use only
+their producer’s filename, media type and page. Web decides which records to include.
 
 - [Film import progress](../web/src/library/activity/private-diary/film-transfer/resume.tsx)
   on History, [episodes](../web/src/library/episode-checklist/file-export.tsx) in one
@@ -179,16 +178,24 @@ use only their producer’s filename, media type and page. Web decides which rec
 - [Recipe versions](../web/src/features/catalogue/recipe-version-files.tsx) and
   [shopping lists](../web/src/features/catalogue/recipe-shopping-view.tsx) use separate JSON and text copies.
   [Exploration](../web/src/atlas/progress-sync.tsx) offers the device or cloud file in Library and the atlas reader.
-
 - [Download labels](../web/src/knowledge/memo-templates.tsx) on Notes, Templates or Journal.
-- [Plain text](../web/src/features/catalogue/cite/workspace.tsx) in Cite, including a direct Subject start.
+- [Plain text](../../docs/products/applications/desktop.md#save-a-text-file) in Cite, including a direct Subject start.
+  The [review of two projects](../web/src/features/catalogue/cite/project-review.tsx) uses
+  `citation-review.txt` up to 128 KiB. [Compare](../web/src/features/catalogue/subject-comparison/export.tsx)
+  offers up to 256 KiB of text for two distinct entries. A [single book citation](../web/src/features/catalogue/literary-reader/edition-citation-export.tsx)
+  allows 128 KiB of JSON. Match its filename to the Subject on the overview.
+- The [tracked shelf selection](../web/src/library/shelf/inventory/dialog.tsx) alone offers
+  `rezics-shelf.csv` up to 1 MiB. A [copy label](../web/src/library/copy-reading-context/copy-label.tsx)
+  allows 8 KiB of text in Copies. Match the holding in the filename on a detail page.
+  In the filtered list Web checks the selected holding. The [inline Subject editor](../web/src/library/configured-profile-controls/copy-panel.tsx)
+  has no Desktop label offer. Open the holding in Copies. [Why the IDs differ](../../docs/research/product-visits/readersave.md)
 - [Reading report](../web/src/library/passage-notebook/report-view.tsx) on Library’s Continue page,
   including the direct Account bookmarks entry.
 - [Export ratings and reviews](../web/src/ratings/own-votes/review-copy-dialog.tsx) on My ratings,
   including a filtered or paginated list.
 
 For [a file you will reopen](../../docs/research/product-visits/filehost.md), check its size
-before offering Save. Zero means empty or unknown. The shelf file allows 256 KiB, Bangumi
+before offering Save. Zero means empty or unknown. Shelf observations allow 256 KiB, Bangumi
 pairing progress 32 KiB and the shopping list JSON 1 MiB. The same shopping file can be
 requested while [leaving the recipe](../web/src/features/catalogue/recipe-shopping-departure.tsx).
 On a scene or recording overview, the [cue sheet](../web/src/features/catalogue/music-sheet-view.tsx)
