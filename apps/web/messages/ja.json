@@ -13200,6 +13200,7 @@
   "music_sheet_close": "閉じる",
   "music_sheet_current": "現在のクレジットを使う",
   "music_sheet_description": "このタブでのみ保存します。録音を開くと収録作品を確認できます。",
+  "music_sheet_different": "使用箇所 {number} と同じ曲名で別の録音",
   "music_sheet_empty": "シーンの横にある「タブに保存」を選んで追加します。",
   "music_sheet_full": "別の使用箇所を追加するには、いずれかを削除してください。",
   "music_sheet_keep": "タブに保存",

@@ -56,18 +56,20 @@ export function KeepCue({
 
 function Review({ scope, sheet, read, render }: Props) {
   const o = { locale: scope.locale as never };
-  const [batch, check] = useState(() => sheet.points);
+  // The enclosing reader remounts on every reader, session, disclosure or catalogue boundary.
+  const [batch, check] = useState(() => ({ points: sheet.points, scope, read }));
   const [credits, setCredits] = useState<Map<string, Credit>>();
   const status = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!batch.length) return;
+    if (!batch.points.length) return;
     const controller = new AbortController();
-    void reviewCues(batch, scope, read, controller.signal).then((found) => {
+    void reviewCues(batch.points, batch.scope, batch.read, controller.signal).then((found) => {
       if (!controller.signal.aborted) setCredits(found);
     });
     return () => controller.abort();
-  }, [batch, read, scope]);
+  }, [batch]);
   const recordings = new Map<string, number>();
+  const titles = new Map<string, number>();
   const missing = credits && sheet.points.some((point) => !credits.has(cueKey(point)));
   return (
     <div className="min-w-0 space-y-2 wrap-anywhere" data-slot="cue-review">
@@ -88,7 +90,7 @@ function Review({ scope, sheet, read, render }: Props) {
           className="ui-control"
           onClick={() => {
             setCredits(undefined);
-            check([...sheet.points]);
+            check({ points: sheet.points, scope, read });
             status.current?.focus();
           }}
         >
@@ -101,26 +103,33 @@ function Review({ scope, sheet, read, render }: Props) {
             const key = cueKey(point);
             const credit = credits.get(key);
             const changed = credit && credit.reading !== point.reading;
-            const recording = credit && (point.inbound || credit.row.type === recordingType);
+            const recording = credit && !changed && (point.inbound || credit.row.type === recordingType);
+            const title = recording && (point.inbound ? credit.source.label : credit.row.title);
             const earlier = recording && recordings.get(point.target);
-            if (recording && !earlier && !changed) recordings.set(point.target, index + 1);
+            const namesake = title && titles.get(title);
+            if (recording && !earlier) recordings.set(point.target, index + 1);
+            if (title && !namesake) titles.set(title, index + 1);
             return (
               <li key={key} className="min-w-0 py-2">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-                  <span className="flex flex-wrap items-center gap-x-3">
+                <div className="flex items-center justify-between gap-x-3 text-sm">
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
                     <span className="font-medium tabular-nums">{m.music_sheet_number({ number: index + 1 }, o)}</span>
-                    {earlier && (
+                    {earlier ? (
                       <span className="text-muted-foreground">{m.music_sheet_repeat({ number: earlier }, o)}</span>
-                    )}
+                    ) : namesake ? (
+                      <span className="text-muted-foreground">{m.music_sheet_different({ number: namesake }, o)}</span>
+                    ) : null}
                   </span>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     className="ui-control-sm"
-                    onClick={() => {
+                    onClick={(event) => {
+                      const row = event.currentTarget.closest('li');
+                      const next = row?.nextElementSibling ?? row?.previousElementSibling;
                       sheet.remove(point);
-                      status.current?.focus();
+                      (next?.querySelector('button') ?? status.current)?.focus();
                     }}
                   >
                     {m.music_sheet_remove({}, o)}
@@ -136,7 +145,11 @@ function Review({ scope, sheet, read, render }: Props) {
                       type="button"
                       variant="outline"
                       className="ui-control"
-                      onClick={() => sheet.update(point, credit.reading)}
+                      onClick={(event) => {
+                        const row = event.currentTarget.closest('li');
+                        sheet.update(point, credit.reading);
+                        requestAnimationFrame(() => row?.querySelector('a')?.focus());
+                      }}
                     >
                       {m.music_sheet_current({}, o)}
                     </Button>

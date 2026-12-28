@@ -13200,6 +13200,7 @@
   "music_sheet_close": "닫기",
   "music_sheet_current": "현재 크레딧 사용",
   "music_sheet_description": "이 탭에만 저장됩니다. 녹음을 열어 수록 음반을 확인하세요.",
+  "music_sheet_different": "장면 {number}과 제목은 같지만 다른 녹음",
   "music_sheet_empty": "장면 옆에서 ‘탭에 저장’을 선택하면 여기에 추가됩니다.",
   "music_sheet_full": "다른 장면을 추가하려면 장면 하나를 제거하세요.",
   "music_sheet_keep": "탭에 저장",

@@ -16,11 +16,14 @@ const locator = v.strictObject({
   target: id,
   inbound: v.boolean(),
   reading: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/)),
+  page: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
   cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
 });
 const sheet = v.pipe(v.array(locator), v.maxLength(sheetLimit));
 export type CuePoint = v.InferOutput<typeof locator>;
-export type CueScope = WorkConnectionsProps & { viewer?: string | undefined };
+export type CueScope = Pick<WorkConnectionsProps, 'context' | 'realm' | 'digest' | 'locale' | 'spoiler'> & {
+  viewer?: string | undefined;
+};
 export type Credit = {
   row: WorkOccurrence;
   source: { id: string; type: string; label: string };
@@ -37,6 +40,7 @@ export function cueFragment(cue: CuePoint) {
     reading: cue.reading,
     holder: cue.holder,
     focus: cue.statement,
+    ...(cue.cursor && { history: [{ cursor: cue.cursor, reading: cue.reading, page: cue.page }], index: 0 }),
     ...(cue.cursor && { cursor: cue.cursor }),
   }).replace('#connections?', '#work-parts?');
 }

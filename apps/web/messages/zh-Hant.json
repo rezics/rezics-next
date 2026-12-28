@@ -13200,6 +13200,7 @@
   "music_sheet_close": "關閉",
   "music_sheet_current": "採用目前署名",
   "music_sheet_description": "僅儲存於此分頁。開啟錄音即可查看發行版本。",
+  "music_sheet_different": "與用樂 {number} 同名，錄音不同",
   "music_sheet_empty": "在場景旁選擇「存到此分頁」即可新增至此處。",
   "music_sheet_full": "請先移除一項，再新增用樂。",
   "music_sheet_keep": "存到此分頁",
