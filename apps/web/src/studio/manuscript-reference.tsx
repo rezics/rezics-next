@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ToolbarButton } from '@rezics/ui/toolbar';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BookOpen, History, RefreshCw, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -52,6 +52,7 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
   const options = { locale };
   const copy = referenceCopy[locale];
   const [request, setRequest] = useState<Request>(first);
+  const listId = useId();
   const [scene, setScene] = useState<SceneRequest>();
   const [answer, setAnswer] = useState<Answer>();
   const [filter, setFilter] = useState('');
@@ -148,7 +149,8 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
   const peers = rows.map((row) => (chapter ? row.revisionId : row.documentId));
   const denied = answer?.kind === 'denied';
   if (!active) return null;
-  function copyScene(row: ManuscriptItem) {
+  const reviewing = scene && scene.state === scenes?.state;
+  function copyScene(row: ManuscriptItem, description?: string) {
     if (!scenes) return null;
     const { state, visit } = scenes;
     return (
@@ -157,6 +159,7 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
         variant="outline"
         type="button"
         aria-haspopup="dialog"
+        aria-describedby={description}
         onClick={({ currentTarget }) => {
           if (visit.canStartScene(state)) setScene({ state, item: row, trigger: currentTarget });
         }}
@@ -172,14 +175,14 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
       className="studio-reference studio-stack scroll-mt-24"
       aria-label={copy.title}
       onKeyDown={(event) => {
-        if (!scene && event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing) {
+        if (!reviewing && event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing) {
           event.preventDefault();
           event.stopPropagation();
           close();
         }
       }}
     >
-      {scene && scenes && scene.state === scenes.state && (
+      {reviewing && scenes && (
         <SceneDialog
           host={scenes}
           locale={locale}
@@ -313,9 +316,10 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
               ) : null}
               {visible.length > 0 && (
                 <ol className="min-h-24 divide-y overflow-y-auto overscroll-contain">
-                  {visible.map((row) => (
+                  {visible.map((row, index) => (
                     <li key={row.revisionId} className="flex items-center gap-1">
                       <Button
+                        id={listId + index}
                         type="button"
                         variant="ghost"
                         className="h-auto min-w-0 flex-1 flex-col items-start gap-1 rounded-lg px-2 py-2 text-start whitespace-normal wrap-anywhere"
@@ -334,7 +338,7 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
                           </bdi>
                         </span>
                       </Button>
-                      {!chapter && copyScene(row)}
+                      {!chapter && copyScene(row, listId + index)}
                     </li>
                   ))}
                 </ol>
