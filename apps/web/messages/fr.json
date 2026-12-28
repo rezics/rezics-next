@@ -7525,7 +7525,7 @@
   "notes_week_hint": "Le texte brut et les dates suivent l’ordre chronologique. Vous pouvez les modifier avant l’enregistrement.",
   "notes_week_history": "Reprendre ces observations dans une nouvelle note privée ? Le statut des tâches est copié sous forme de texte. Aucune tâche ne sera créée.",
   "notes_week_latest": "Vérifier la dernière version",
-  "notes_week_limit": "Choisissez moins de mémos ou des textes plus courts. Le brouillon accepte 64 000 caractères et 1 000 lignes.",
+  "notes_week_limit": "Choisissez moins de passages. Le brouillon accepte 64 000 caractères et 1 000 lignes au maximum.",
   "notes_week_open": "En attente lors du bilan",
   "notes_week_preview": "Aperçu",
   "notes_week_review": "Bilan hebdo",

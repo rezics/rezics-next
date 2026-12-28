@@ -7525,7 +7525,7 @@
   "notes_week_hint": "날짜와 일반 텍스트를 시간순으로 담습니다. 저장하기 전에 수정할 수 있습니다.",
   "notes_week_history": "이 기록을 새 비공개 노트에 담을까요? 할 일의 상태는 텍스트로 복사되며 새 할 일은 만들지 않습니다.",
   "notes_week_latest": "최신 버전 검토",
-  "notes_week_limit": "더 적거나 짧은 메모를 선택하세요. 초안은 최대 64,000자, 1,000줄입니다.",
+  "notes_week_limit": "구절을 더 적게 선택하세요. 초안은 최대 64,000자, 1,000줄입니다.",
   "notes_week_open": "회고 시점에 미완료",
   "notes_week_preview": "초안 미리보기",
   "notes_week_review": "주간 회고",

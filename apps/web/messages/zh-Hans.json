@@ -7525,7 +7525,7 @@
   "notes_week_hint": "草稿按时间顺序保留纯文本和日期。保存前可以继续编辑。",
   "notes_week_history": "要把这些记录放入新的私密笔记吗？任务状态会以文字形式复制，不会新建任务。",
   "notes_week_latest": "查看最新版本",
-  "notes_week_limit": "请少选几条或改选较短的随记。草稿上限为 64,000 个字符和 1,000 行。",
+  "notes_week_limit": "请减少选取的段落。草稿上限为 64,000 个字符和 1,000 行。",
   "notes_week_open": "回顾时仍未完成",
   "notes_week_preview": "预览草稿",
   "notes_week_review": "回顾一周",

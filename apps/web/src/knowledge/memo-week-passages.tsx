@@ -8,6 +8,51 @@ import { knowledgeControl } from './workspace';
 
 const pageSize = 16;
 
+export const weekToolbar =
+  'sticky top-0 z-10 border-b border-border bg-popover py-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-popover';
+
+export function WeekSourceButton({
+  source,
+  index,
+  selected,
+  disabled,
+  open,
+}: {
+  source: WeekSource;
+  index: number;
+  selected: Set<number> | undefined;
+  disabled: boolean;
+  open: (button: HTMLElement) => void;
+}) {
+  const { date, parts } = source;
+  const count = selected?.size ?? parts.length;
+  // Never reintroduce an omitted passage in the preview's navigation.
+  const first = parts.find((_, i) => !selected || selected.has(i));
+  const label = first?.text.trimStart().split('\n', 1)[0];
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      disabled={disabled}
+      className={knowledgeControl + ' h-auto w-full gap-2 py-2'}
+      onClick={(event) => open(event.currentTarget)}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap justify-between gap-x-1 text-xs text-muted-foreground tabular-nums">
+          <span>
+            {index + 1} · {date}
+          </span>
+          <span>{m.notes_export_count({ count, limit: parts.length })}</span>
+        </span>
+        <bdi className="block truncate">
+          {label ? Array.from(label.slice(0, 160)).slice(0, 72).join('') : m.knowledge_clip_choose()}
+        </bdi>
+      </span>
+      <ChevronRight aria-hidden className="text-muted-foreground" />
+    </Button>
+  );
+}
+
 export function WeekPassages({
   source,
   index,
@@ -31,7 +76,7 @@ export function WeekPassages({
 
   return (
     <>
-      <div className="sticky top-0 z-10 border-b border-border bg-popover py-2">
+      <div className={weekToolbar}>
         <p ref={heading} className="scroll-mt-32 font-medium tabular-nums" tabIndex={-1}>
           {index + 1} · {date}
         </p>

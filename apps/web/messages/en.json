@@ -7525,7 +7525,7 @@
   "notes_week_hint": "The draft keeps plain text and dates in chronological order. You can change it before saving.",
   "notes_week_history": "Use these observations in a new private note? Task statuses are copied as text. No new tasks are created.",
   "notes_week_latest": "Review latest version",
-  "notes_week_limit": "Choose fewer or shorter memos. The draft fits up to 64,000 characters and 1,000 lines.",
+  "notes_week_limit": "Choose fewer passages. The draft fits up to 64,000 characters and 1,000 lines.",
   "notes_week_open": "Still open at review",
   "notes_week_preview": "Preview draft",
   "notes_week_review": "Review week",
