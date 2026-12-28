@@ -59,11 +59,17 @@ example, a merged book can still have your 0 while the destination has your 8. C
 score and original reference before you confirm **Clear answer**. The destination keeps its 8.
 You can see and clear only answers you still have permission to read.
 
-On a work, choose **Answer this question** beside a community's question to see your own answer.
-Following the community or answering a question does not establish that your vote counts among
-its members. An admitted question can have zero ratings.
-Choose a point by touch or use Tab, Space and the arrow keys. Save the value and visibility together.
-Reopen that question to edit or confirm a clear.
+When a book shows community questions, choose **Community rating questions** by your cover rating
+to return to the first question in Overview. Check the wording and scale. **View or answer** reads
+your answer to that question on that work. Choose a point by touch or use Tab, Space and the arrow
+keys. Save the value and visibility together. The confirmed answer appears beside **Edit answer**.
+Return there to change it or confirm a clear. Once the page knows you have no answer, choose
+**Answer this question** to add one.
+
+For example, giving the two narrators **3/4** for distinct voices leaves your **8.50/10** overall
+rating intact. The **Member tally** below the question can still read **0 ratings**. Following a
+community or answering its question does not establish that your vote counts among its members.
+Check your saved answer and audience beside the edit action to confirm what you gave.
 
 To rate a translation, open its edition and choose **Rate this edition**. Check the translator,
 ISBN or Subject identifier. For software, open the precise version and choose **Rate this release**.
@@ -209,19 +215,23 @@ intent; missing or newly concealed selections focus the section. Unknown spoiler
 or unavailable-status hint. Source weights retain exact decimal range comparisons and their original citation groups.
 
 The book overview stays a short list of Concept links. In Categories and the full work tag reader,
-**Assess tags** adds an action to eligible rows. It uses the reader's own disclosed window. A selected row
-opens one editor in place. Close and Escape return focus to its opener. Other Subjects retain their classification
+**Vote on tags** adds an action to eligible rows. **Back to tags** restores the reading layout.
+The controls use the reader's own disclosed window. A selected row opens one editor in place.
+Close and Escape return focus to its opener. Other Subjects retain their classification
 entry with the rating evidence. Only the selected disclosed Global association can be assessed. An assessment
 expresses whether that tag fits. Catalogue correction stays with the original statement review, while
 whole-work provider scores stay with Ratings.
 
 Label short references **Concept** for different Concepts with the same name and **Association** for
 separate assertions of one Concept on the same property. The name opens the full Concept.
-During assessment, **Definition and schemes** reads only the selected original Concept on request. It shows
-the supplied definition and readable scheme names after checking each membership against the current
-spoiler preference. The [Concept reader](../../apps/web/src/features/pages/source-concept-reading/README.md)
-owns that disclosure. Closing the dialog returns focus to its button and retains the unsent assessment
-in the original form. Changing the reader or association retires the inspection and its pending response.
+For namesakes, choose **Show meaning** on each row to compare definitions in place. Keep the inspected
+meaning with the exact statement when entering voting mode, opening a ballot and returning to reading.
+Inspecting another meaning leaves the current draft alone. **Hide meaning** or Escape from the disclosure
+collapses that explanation. Each opening reads just the selected original Concept. The
+[Concept reader](../../apps/web/src/features/pages/source-concept-reading/README.md) checks scheme
+memberships against the current spoiler preference. Keep at most twelve inspected results per visit.
+Changing the reader, work, source reading, locale or spoiler preference retires those results.
+Never attach a late response to a new reading or a different statement.
 
 Keep the source weight and citation beside the originating tag. **Inspect this association** opens the
 original statement's value explanation. Changes and the original references remain under Association
@@ -233,11 +243,17 @@ Leave an empty ballot unselected.
 
 The work page and private inventory share [assessment controls](../../apps/web/src/ratings/classification-ballot.tsx).
 Show the saved vote and flag together. Changing Support to Oppose or vice versa keeps the independent
-false-positive flag. Show both draft values before saving. Discarding restores both saved values.
+false-positive flag. Point out the retained flag beside its checkbox so the reader can remove it
+without withdrawing the vote. Show both draft values before saving. Discarding restores both saved values.
 Confirm withdrawal of the whole answer. Keep an interrupted request distinct from the last read and
 retry only the original request. After a successful request on the work page, read the current slot
 and aggregate once.
-A disclosed retained answer links to My classification assessments when the private inventory is available.
+A disclosed retained answer links to its original pair in My classification assessments when the
+private inventory is available. After a confirmed withdrawal and a fresh absent result, link to the
+inventory without selecting the former slot. Keep a pending withdrawal distinct from an absent answer.
+The inventory keeps native order. Offer a jump to a disclosed selected answer further down the list.
+Technical references stay collapsed on entry. Keep both overview links. Offer **Definition and schemes**
+when the disclosed Concept matches the original target.
 
 Use the generated [ballot methods](../../services/kernel/src/rating/docs/assessments.md#write-and-read-a-ballot).
 Check read and write access independently. Acknowledgement and the reader's own pending state

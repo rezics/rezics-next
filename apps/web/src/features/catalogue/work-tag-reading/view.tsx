@@ -121,7 +121,7 @@ function TagDetails({
   );
   return (
     <>
-      <div className="flex min-w-0 items-center gap-x-3 py-1">
+      <div className="flex min-w-0 items-start gap-x-3 py-1">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2">
             {link}
@@ -144,7 +144,7 @@ function TagDetails({
             </span>
           )}
           <SourceTagWeight statement={row.statement} locale={locale} tag={name} descriptionId={evidence + '-weight'} />
-          {!editing && conceptHint && controls?.meaning}
+          {conceptHint && !controls?.detail && controls?.meaning}
         </div>
         {editing && controls?.trigger}
       </div>
@@ -379,15 +379,18 @@ export function WorkTagReadingView({
               size="sm"
               type="button"
               className="ui-control-sm"
-              aria-pressed={editing}
+              aria-expanded={editing}
               onClick={() => move(() => setAssessing(!editing))}
             >
-              {m.subject_classification_assessment({}, o)}
+              {editing ? m.subject_classification_assessment_done({}, o) : m.subject_classification_assessment({}, o)}
             </Button>
           )}
           {realmLabels}
         </div>
       </div>
+      {editing && (
+        <p className="max-w-prose text-sm text-muted-foreground">{m.subject_classification_assessment_effect({}, o)}</p>
+      )}
       <dl className={classification ? 'grid min-w-0 gap-6' : 'grid min-w-0 gap-4'}>
         {[...facets.entries()].map(([property, facet]) => (
           <div

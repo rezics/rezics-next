@@ -190,6 +190,8 @@ Glass Almanac of the Siege. Eric Lin’s namesake has no chapter count. His pock
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/search.tsx | Compare the two authors in the four title matches before refining | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#GlassAlmanac |
+| apps/web/src/routes/search.tsx | Add an exclusion to the open form with two minimums and a required tag | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#LengthAndTags |
+| apps/web/src/routes/search.tsx | Read the sole match and remove the Warfare exclusion independently | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#MatchingAlmanac |
 | apps/web/src/routes/search.tsx | Enter from Books, refine, remove only Warfare and restore the surviving row and filters after Back | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#GlassAlmanacReturn |
 | apps/web/src/routes/search.tsx | Compare the Work, its edition, an unknown count and an explicit zero in result rows | anonymous | apps/web/src/stories/discover/search/result-components.stories.tsx#GlassAlmanac |
 | apps/web/src/routes/search.tsx | Compare the two Lantern Ferry authors and available search actions | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#Namesakes |

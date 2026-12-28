@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { env } from '../../../../.storybook/cloudflare-workers';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
+import { ratingCounts } from '../../../features/pages/rating-counts';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import {
   bookReviewTitles,
@@ -87,9 +88,41 @@ export const ClassicReviewChoices: Story = {
   },
 };
 
+async function openReviewQuestions(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
+  const region = canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!;
+  const controls = within(region);
+  await userEvent.click(await controls.findByText(m.rating_population_source_question(), { exact: true }));
+  const criterion = await controls.findByRole('link', { name: (label) => label.includes(reviewQuestions[4].meaning) });
+  await canvasElement.ownerDocument.fonts.ready;
+  region.scrollIntoView({ block: 'center', behavior: 'instant' });
+  return { controls, criterion };
+}
+
+export const ReviewQuestions: Story = {
+  name: 'Choose between two rating questions with the same title',
+  render: () => <BookStory view="reviews" />,
+  play: async ({ canvasElement }) => {
+    await openReviewQuestions(canvasElement);
+  },
+};
+
 export const CitedWritingStyle: Story = {
   name: 'Writing style · same question title as the overall rating',
   render: () => <BookStory view="reviews" ratingQuestionId={reviewQuestions[4].id} />,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('link', { name: bookReviewTitles[9]! }, { timeout: 10_000 });
+    // The distribution above the filters can arrive after the matching review.
+    const criterion = await waitFor(() => {
+      expect(canvasElement.querySelector('a[data-star-band]')).toBeVisible();
+      const selected = canvasElement.querySelector<HTMLElement>('[data-review-criterion]');
+      expect(selected).toHaveTextContent(reviewQuestions[4].meaning);
+      return selected!;
+    });
+    await canvasElement.ownerDocument.fonts.ready;
+    criterion.scrollIntoView({ block: 'start', behavior: 'instant' });
+  },
 };
 
 export const ReviewOverview: Story = {
@@ -414,13 +447,13 @@ function narrationSource() {
 }
 
 export const NarrationRating: Story = {
-  name: 'A storytelling question alongside the overall rating',
+  name: 'From the book cover to a community rating question',
   beforeEach: narrationSource,
   render: () => <BookStory state="narration" />,
   play: async (context) => {
     await bookReady(context);
-    const question = await within(context.canvasElement).findByRole('heading', { name: narrationQuestion.label });
-    question.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await coverActions(context).findByRole('button', { name: m.work_rating_questions() });
+    await coverActions(context).findByText(bookRatingText(8.5, getLocale(), true));
   },
 };
 
@@ -439,6 +472,33 @@ async function openNarration(context: { canvasElement: HTMLElement }) {
   return { trigger, editor };
 }
 
+export const AnswerNarration: Story = {
+  name: 'Rate how distinct the two narrators sound',
+  beforeEach: narrationSource,
+  render: () => <BookStory state="narration" />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor } = await openNarration(context);
+    await expect(editor.queryByRole('radio', { checked: true })).toBeNull();
+  },
+};
+
+export const SavedNarration: Story = {
+  ...AnswerNarration,
+  name: 'Compare a private narration answer with the overall rating',
+  play: async (context) => {
+    await bookReady(context);
+    const { trigger, editor } = await openNarration(context);
+    await userEvent.click(editor.getByText('3'));
+    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
+    const section = trigger.closest<HTMLElement>('[data-slot="work-ratings"]')!;
+    await waitFor(() => expect(trigger).toHaveTextContent(m.work_rating_edit()));
+    await within(section).findByText(bookRatingText(8.5, getLocale()));
+    await context.canvasElement.ownerDocument.fonts.ready;
+    section.scrollIntoView({ block: 'center', behavior: 'instant' });
+  },
+};
+
 export const NarrationAnswer: Story = {
   name: 'Interaction · save, edit and clear a storytelling answer without replacing the work rating',
   tags: ['!dev', 'interaction'],
@@ -446,22 +506,38 @@ export const NarrationAnswer: Story = {
   render: () => <BookStory state="narration" />,
   play: async (context) => {
     await bookReady(context);
-    const saved = bookRatingText(8.5, getLocale());
-    await coverActions(context).findByText(saved);
+    const saved = bookRatingText(8.5, getLocale(), true);
+    const jump = await coverActions(context).findByRole('button', { name: m.work_rating_questions() });
+    await visit(context, 'contents');
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    const heading = await within(context.canvasElement).findByRole('heading', { name: narrationQuestion.label });
+    await waitFor(() => expect(heading).toHaveFocus());
     const { trigger, editor } = await openNarration(context);
+    const question = trigger.closest<HTMLElement>('[data-slot="work-rating-question"]')!;
+    const row = within(question);
     await expect(editor.queryByRole('radio', { checked: true })).toBeNull();
     const save = async (dialog: typeof editor, score: number) => {
       await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
       await waitFor(() => expect(trigger).toHaveFocus());
-      await expect(trigger).toHaveTextContent(`${score} / 4`);
+      await expect(trigger).toHaveTextContent(m.work_rating_edit());
+      await expect(row.getByRole('status')).toHaveTextContent(`${score} / 4`);
+      await expect(row.getByRole('status')).toHaveTextContent(m.library_visibility_private());
+      await expect(question).toHaveTextContent(ratingCounts(getLocale()).total(0));
       await expect(coverActions(context).getByText(saved)).toBeVisible();
     };
-    editor.getByRole('radio', { name: '3' }).focus();
+    editor.getByRole('radio', { name: '2' }).focus();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(editor.getByRole('radio', { name: '4' })).toBeChecked();
-    await save(editor, 4);
+    await expect(editor.getByRole('radio', { name: '3' })).toBeChecked();
+    await save(editor, 3);
+    const cancelled = await openNarration(context);
+    await userEvent.click(cancelled.editor.getByText('0'));
+    await expect(cancelled.editor.getByText(/3 \/ 4/)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(row.getByRole('status')).toHaveTextContent('3 / 4');
     const edit = await openNarration(context);
-    await expect(edit.editor.getByRole('radio', { name: '4' })).toBeChecked();
+    await expect(edit.editor.getByRole('radio', { name: '3' })).toBeChecked();
     await userEvent.click(edit.editor.getByText('0'));
     await save(edit.editor, 0);
     const clear = await openNarration(context);
@@ -501,8 +577,8 @@ export const StaleNarrationAnswer: Story = {
     await expect(other.writes[1]!.key).toBeTruthy();
     await expect(other.writes[1]!.key).not.toBe(other.writes[0]!.key);
     await expect(other.current()).toMatchObject({ revision: 2, units: 4, audience: 'private' });
-    await expect(trigger).toHaveTextContent('4 / 4');
-    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale()))).toBeVisible();
+    await expect(trigger).toHaveAccessibleDescription(/4 \/ 4/);
+    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
     const reopened = await openNarration(context);
     await expect(reopened.editor.getByRole('radio', { name: '4' })).toBeChecked();
   },
@@ -536,7 +612,7 @@ export const StaleNarrationClear: Story = {
     await expect(other.writes[1]!.key).not.toBe(other.writes[0]!.key);
     await expect(other.current()).toBeUndefined();
     await expect(trigger).toHaveTextContent(m.work_rating_answer());
-    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale()))).toBeVisible();
+    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
   },
 };
 
@@ -575,6 +651,7 @@ export const ReassignedNarration: Story = {
     await expect(editor.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
     await userEvent.click(editor.getByRole('button', { name: m.rating_conflict_review() }));
     await waitFor(() => expect(context.canvasElement.querySelector('[data-slot="work-question-answer"]')).toBeNull());
+    await expect(coverActions(context).queryByRole('button', { name: m.work_rating_questions() })).toBeNull();
     await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale()))).toBeVisible();
   },
 };
@@ -764,10 +841,7 @@ export const SameNameReviewFilter: Story = {
     const rowScore = () =>
       canvas.getByRole('link', { name: title }).closest('article')!.querySelector('[data-slot="review-score"]');
     const overall = new Intl.NumberFormat(getLocale()).format(5.5) + ' / 10';
-    await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
-    const controls = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
-    await userEvent.click(await controls.findByText(m.rating_population_source_question(), { exact: true }));
-    const criterion = await controls.findByRole('link', { name: (label) => label.includes(style.meaning) });
+    const { controls, criterion } = await openReviewQuestions(context.canvasElement);
     await expect(criterion).toHaveTextContent(style.label);
     await expect(criterion).toHaveTextContent(m.rating_native_scale({ min: '1', max: '5', step: '1' }));
     const standard = controls.getByRole('link', { name: (label) => label.includes(m.review_rating_overall()) });

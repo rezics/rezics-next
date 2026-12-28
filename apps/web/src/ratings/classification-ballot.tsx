@@ -104,6 +104,8 @@ export function ClassificationFields({
   const hint = useId();
   const root = useRef<HTMLFieldSetElement>(null);
   const dirty = saved.assessment !== value.assessment || saved.falsePositive !== value.falsePositive;
+  const keptFlag =
+    saved.assessment && value.assessment !== saved.assessment && saved.falsePositive && value.falsePositive;
   return (
     <fieldset ref={root} disabled={disabled} className="min-w-0 max-w-xl text-sm">
       <legend id={question} className="font-medium">
@@ -137,8 +139,14 @@ export function ClassificationFields({
           />
           {m.subject_classification_assessment_lie({}, o)}
         </FieldLabel>
-        <p id={hint} className="ps-6 text-sm text-muted-foreground">
-          {m.subject_classification_assessment_flag_help({}, o)}
+        <p
+          id={hint}
+          aria-live="polite"
+          className={`ps-6 text-sm ${keptFlag ? 'font-medium' : 'text-muted-foreground'}`}
+        >
+          {keptFlag
+            ? m.subject_classification_assessment_flag_kept({}, o)
+            : m.subject_classification_assessment_flag_help({}, o)}
         </p>
       </Field>
       <div aria-live="polite" aria-atomic="true" className="mt-3 empty:hidden">
