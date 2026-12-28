@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { settleRelayInputs } from '../events/relay-transport.ts';
+import { settleRelayInputs } from '../events/relay-inputs.ts';
 import type { BookBirthAnalysis } from './book-birth-analysis.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, type IndexAction } from './document.ts';
