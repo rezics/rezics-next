@@ -1,5 +1,5 @@
 import type { PageAuthor } from '../identity/read';
-import type { LibrarySubject } from '../library/reads';
+import type { LibrarySubject } from '../library/subject-summary';
 import type { FavoriteSort, FavoriteEntry as NativeEntry, FavoritePage as NativePage } from '@rezics/client';
 
 import { isCollectionTarget, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';

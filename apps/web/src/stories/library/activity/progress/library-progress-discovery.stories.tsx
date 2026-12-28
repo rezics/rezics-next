@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { ProgressIndexPage } from '../../../../library/activity/progress/progress-page';
 import type { ProgressIndex } from '../../../../library/activity/progress/progress-reads';
-import { subjectOf } from '../../../../library/reads';
+import { subjectOf } from '../../../../library/subject-summary';
 import recorded from '../../../../kernel/recorded/library-progress-sessions.json';
 import { m } from '../../../../paraglide/messages.js';
 import { PatternStory } from '../../../page';

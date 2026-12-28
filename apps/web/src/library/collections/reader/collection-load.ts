@@ -22,12 +22,12 @@ import { readCollectionFollow, readCollectionViewerActions, type CollectionViewe
 import {
   collectionMemberOf,
   type RawMember,
-  subjectOf,
   type CollectionPageData,
   type CollectionMember,
   type CollectionViewerFacts,
   type LibraryAccount,
 } from '../../reads';
+import { subjectOf } from '../../subject-summary';
 import { libraryFullQuery, libraryListQuery } from '../../read-query';
 import { readLibraryResult, StaleCursorError } from '../../read-result';
 import {

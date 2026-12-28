@@ -17,7 +17,7 @@ import type { SessionEnv } from '../../../session/client';
 import { prepareSession, viewerCredential } from '../../../session/request';
 import { libraryFullQuery, libraryListQuery } from '../../read-query';
 import { LibraryReadForbiddenError, readLibraryResult, StaleCursorError } from '../../read-result';
-import { subjectOf as presentSubject, type LibraryLabel, type LibrarySubject } from '../../reads';
+import { subjectOf as presentSubject, type LibraryLabel, type LibrarySubject } from '../../subject-summary';
 
 export const PROGRESS_BATCH_LIMIT = 100;
 /** Installed producer cap (`MAX_PROGRESS_MEASURES`); Web never fabricates extra units to fill it. */

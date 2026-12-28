@@ -3,7 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { libraryStateLabel } from '../profiles';
 import { progressView, type ProgressView } from '../activity/progress/progress-label';
-import { subjectOf, type LibrarySubject } from '../reads';
+import { subjectOf, type LibrarySubject } from '../subject-summary';
 import { displayLibraryTitle } from '../title';
 import type { ImportLibraryPage } from './read';
 

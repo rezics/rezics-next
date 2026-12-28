@@ -1,5 +1,5 @@
 import recorded from '../recorded/library-collection-members.json';
-import { subjectOf } from '../../library/reads';
+import { subjectOf } from '../../library/subject-summary';
 import type { PublicationPage, PublicationResult } from '../../library/collections/editor/publication/collection-publication';
 import type { FakeRoute } from '../fake-modules';
 

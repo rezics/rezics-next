@@ -1,6 +1,6 @@
 import type { PublishedLogPage } from '../logs/logs-read';
 import type { ProgressIndex, ProgressSessionPage } from './progress-reads';
-import type { LibrarySubject } from '../../reads';
+import type { LibrarySubject } from '../../subject-summary';
 
 /** Reuse summaries already on this page, preferring the session's summary when both reads carry a cover. */
 export function progressSubjects(

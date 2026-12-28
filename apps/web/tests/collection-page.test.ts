@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import recording from '../src/kernel/recorded/library-collection.json';
 import memberRecording from '../src/kernel/recorded/library-collection-members.json';
-import { subjectOf } from '../src/library/reads';
+import { subjectOf } from '../src/library/subject-summary';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 import { collectionStoryMembers } from '../src/kernel/fake/collection-stories';

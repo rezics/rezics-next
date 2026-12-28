@@ -22,7 +22,7 @@ import type { CopyItem } from '../../../library/copies-read';
 import { setCopyKindsStory } from '../../../kernel/fake/copies-kinds';
 import recording from '../../../kernel/recorded/library-copies.json';
 import { unprofiledSubjectId } from '../../../kernel/fake/library-unprofiled-subject';
-import { subjectOf } from '../../../library/reads';
+import { subjectOf } from '../../../library/subject-summary';
 import { displayLibraryTitle } from '../../../library/title';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';

@@ -33,7 +33,7 @@ import { PageHeading } from '../shell/page-heading';
 import { csrfHeaders } from '../session/browser-state';
 import { createCopy, deleteCopy, updateCopy, readCopySubject, readCopyDetail } from './copies-actions';
 import { copyStatusChange, type CopiesPageData, type CopyItem } from './copies-read';
-import type { LibrarySubject } from './reads';
+import type { LibrarySubject } from './subject-summary';
 import { CopyLabel, pastedCopyLabel } from './copy-reading-context/copy-label';
 import { CopyReadingContextView } from './copy-reading-context/view';
 import { copyInventoryReturnHref } from './copy-reading-context/navigation';

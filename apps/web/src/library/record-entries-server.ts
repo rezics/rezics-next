@@ -9,7 +9,7 @@ import { libraryAnyStateLabel, libraryStateLabel, shelfFilterLabels } from './pr
 import { libraryEntryStateWrite } from './shelf/shelf-params';
 import type { AudienceSelection } from './record-links';
 import type { RecordAudience } from './record-audience';
-import { subjectOf, type LibrarySubject } from './reads';
+import { subjectOf, type LibrarySubject } from './subject-summary';
 
 export const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$(?![\s\S])/i;
 type RequestInput = {

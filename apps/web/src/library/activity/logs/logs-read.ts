@@ -9,7 +9,8 @@ import { PublishedLogListError, requireMyLogsSearch } from './my-logs';
 import { logContribution, type LogContribution } from './log-contribution';
 import { LIBRARY_PAGE_LIMIT, libraryFullQuery, libraryListQuery } from '../../read-query';
 import { readLibraryResult, StaleCursorError } from '../../read-result';
-import { subjectOf, type LibraryAccount, type LibrarySubject } from '../../reads';
+import { subjectOf, type LibrarySubject } from '../../subject-summary';
+import type { LibraryAccount } from '../../reads';
 
 type NativePublishedLogPage = Extract<
   NonNullable<Awaited<ReturnType<KernelClient['publishedLogs']['get']>>['data']>,

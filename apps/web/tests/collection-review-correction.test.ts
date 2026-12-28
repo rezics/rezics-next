@@ -18,7 +18,8 @@ import type { SessionEnv } from '../src/session/client';
 import { m } from '../src/paraglide/messages.js';
 import recording from '../src/kernel/recorded/library-collection.json';
 import memberRecording from '../src/kernel/recorded/library-collection-members.json';
-import { subjectOf, type CollectionMember } from '../src/library/reads';
+import { subjectOf } from '../src/library/subject-summary';
+import type { CollectionMember } from '../src/library/reads';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { batchRemoveCollectionMembersRecord, transferCollectionMembersRecord, collectionSelection } =

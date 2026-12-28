@@ -1,5 +1,5 @@
 import { inventoryRow, type InventoryRow } from './inventory/csv';
-import { subjectOf } from '../reads';
+import { subjectOf } from '../subject-summary';
 import { nameLibraryPage } from './shelf-page-labels';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';

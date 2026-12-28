@@ -8,7 +8,7 @@ import { ProgressLogs } from '../../../../library/activity/logs/logs-progress';
 import type { PublishedLog, PublishedLogPage } from '../../../../library/activity/logs/logs-read';
 import type { ProgressSessionPage } from '../../../../library/activity/progress/progress-reads';
 import type { ProgressDetailOrigin } from '../../../../library/activity/progress/progress-session';
-import { subjectOf } from '../../../../library/reads';
+import { subjectOf } from '../../../../library/subject-summary';
 import { m } from '../../../../paraglide/messages.js';
 import { PatternStory } from '../../../page';
 

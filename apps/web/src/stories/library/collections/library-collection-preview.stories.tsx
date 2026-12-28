@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CollectionPresentationFields } from '../../../library/collections/editor/collection-editor';
 import { collectionStoryMembers } from '../../../kernel/fake/collection-stories';
-import { subjectOf } from '../../../library/reads';
+import { subjectOf } from '../../../library/subject-summary';
 import { pickText } from '@rezics/composition';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { parseListPresentation } from '@rezics/ui/cover';

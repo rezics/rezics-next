@@ -4,7 +4,7 @@ import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { LibraryReadForbiddenError, readLibraryResult, StaleCursorError } from './read-result';
-import { subjectOf, type LibrarySubject } from './reads';
+import { subjectOf, type LibrarySubject } from './subject-summary';
 import { PERSONAL_DIRECTORY_CURSOR_LIMITS, personalDirectoryAddress } from './personal-directory-address';
 import {
   deleteFollow,

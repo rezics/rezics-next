@@ -30,7 +30,7 @@ import {
   validCopiesLocation,
   type CopiesLocationFilter,
 } from './copies-query';
-import { type LibraryLabel, subjectOf as presentSubject, type LibrarySubject } from './reads';
+import { type LibraryLabel, subjectOf as presentSubject, type LibrarySubject } from './subject-summary';
 import { LibraryReadForbiddenError, readLibraryResult, StaleCursorError } from './read-result';
 import { libraryListQuery } from './read-query';
 

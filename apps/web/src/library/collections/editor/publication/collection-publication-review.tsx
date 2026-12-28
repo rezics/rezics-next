@@ -6,7 +6,7 @@ import { subjectHref } from '../../../../subject/subject-href';
 import { displayLibraryTitle } from '../../../title';
 import { publicationCandidates } from './collection-publication';
 import type { DynamicCollectionPage } from '../../reader/dynamic-collection';
-import type { LibraryTitleLabel } from '../../../reads';
+import type { LibraryTitleLabel } from '../../../subject-summary';
 
 /** Only public metadata and selected subject labels; no private facts, predicates or occurrence notes. */
 export type PublicationReview = {

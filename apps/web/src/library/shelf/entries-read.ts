@@ -37,7 +37,7 @@ import { prepareExpectedReader, type ExpectedReader } from '../../session/expect
 import { prepareSession, viewerCredential } from '../../session/request';
 import { libraryFullQuery, libraryListQuery } from '../read-query';
 import { readLibraryResult, StaleCursorError } from '../read-result';
-import { subjectOf, type LibrarySubject } from '../reads';
+import { subjectOf, type LibrarySubject } from '../subject-summary';
 
 import { prepareShelfWorkContext, type ShelfFacts, type ShelfWorkContext } from './shelf-work-context/context';
 import { scoreOrderReadState } from '../personal-score';

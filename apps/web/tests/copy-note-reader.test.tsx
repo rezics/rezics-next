@@ -47,7 +47,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { CopiesPage } = await import('../src/library/copies-page');
-const { subjectOf } = await import('../src/library/reads');
+const { subjectOf } = await import('../src/library/subject-summary');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { within, userEvent } = await import('storybook/test');
 const { m } = await import('../src/paraglide/messages.js');
