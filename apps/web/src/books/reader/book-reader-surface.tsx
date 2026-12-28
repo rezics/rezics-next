@@ -1084,11 +1084,14 @@ function BookReaderView({
                 {step(page.next, true)}
               </nav>
             )}
-            {!offline && renderCheckpoint && state.state === 'ready' && page.next.state === 'end' && (
+            {!offline && renderCheckpoint && state.state === 'ready' && (
               <div
                 ref={setEnding}
                 data-book-reader-tools
-                className="mx-auto w-full min-w-0 max-w-3xl border-t pt-3 empty:hidden"
+                className={cn(
+                  'mx-auto grid w-full min-w-0 max-w-3xl gap-3 border-t pt-3 empty:hidden',
+                  edge?.forward && neighbour && 'sr-only focus-within:not-sr-only',
+                )}
               />
             )}
             {!offline && (renderDiscussion || renderChapterActions) ? (
