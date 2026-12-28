@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ImportFileField } from '../../../../features/import-review/file-field';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -10,7 +10,9 @@ import { collectionSharedMemberAddress } from '../../../../subject/collection-re
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { readingDate } from '../../reading-schedule';
 import { currentSession, proposedSession, readSessionFile, sessionFile } from './session-file';
-import { changeSession, savedSessions, sessionKey, type Session, type SessionNote } from './session-notes';
+import { saveReading } from './reading-shelf';
+import { shelfLabels } from './reading-shelf-labels';
+import { savedSessions, sessionKey, type Session, type SessionNote } from './session-notes';
 
 const control = 'ui-control h-auto max-w-full whitespace-normal';
 function summary(row: Session) {
@@ -105,7 +107,7 @@ function Download({ row, earlier }: DownloadProps) {
   );
 }
 
-type IntakeProps = { collectionId?: string | undefined; saved: () => void };
+type IntakeProps = { collectionId?: string | undefined; owner: string | null };
 export function PreparationIntake(props: IntakeProps) {
   const [open, setOpen] = useState(false);
   return (
@@ -120,7 +122,7 @@ export function PreparationIntake(props: IntakeProps) {
   );
 }
 
-function ChooseFile({ collectionId, saved }: IntakeProps) {
+function ChooseFile({ collectionId, owner }: IntakeProps) {
   const [file, setFile] = useState<{ row: SessionNote; visit: number }>();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -152,13 +154,21 @@ function ChooseFile({ collectionId, saved }: IntakeProps) {
         onChange={(event) => void choose(event.currentTarget.files?.[0])}
       />
       {loading && <p role="status">{m.collection_lists_agenda_loading()}</p>}
-      {file && <Review key={file.visit} file={file.row} saved={saved} />}
+      {file && <PreparationReview key={file.visit} file={file.row} owner={owner} />}
     </div>
   );
 }
 
 type Comparison = { current: Session; local: SessionNote | undefined };
-function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
+export function PreparationReview({
+  file,
+  owner,
+  fromDevice,
+}: {
+  file: SessionNote;
+  owner: string | null;
+  fromDevice?: boolean;
+}) {
   const [check, setCheck] = useState<Comparison>();
   const [include, setInclude] = useState(false);
   const [notice, setNotice] = useState('');
@@ -166,7 +176,7 @@ function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const response = useRef<HTMLDivElement>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (!busy && (check || notice)) response.current?.focus();
   }, [busy, check, notice]);
@@ -186,7 +196,16 @@ function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
         setNotice(m.collection_transfer_unavailable());
         return;
       }
-      const rows = savedSessions();
+      if (
+        fromDevice &&
+        (!owner ||
+          JSON.stringify(savedSessions(null)?.find((row) => sessionKey(row) === sessionKey(file))) !==
+            JSON.stringify(file))
+      ) {
+        setNotice(m.collection_transfer_changed());
+        return;
+      }
+      const rows = savedSessions(owner);
       if (!rows) {
         setNotice(m.collection_session_error());
         return;
@@ -200,12 +219,28 @@ function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
         setNotice(m.collection_transfer_changed());
         return;
       }
-      const result = changeSession(current, local, proposal);
+      const result = await saveReading(
+        owner,
+        current,
+        local,
+        proposal,
+        controller.signal,
+        fromDevice ? file : undefined,
+      );
+      if (controller.signal.aborted) return;
       if (result === 'saved') {
         setDone(true);
         setNotice(m.collection_session_saved());
-        saved();
-      } else setNotice(result === 'full' ? m.collection_session_full() : m.collection_session_error());
+      } else
+        setNotice(
+          result === 'full'
+            ? m.collection_session_full()
+            : result === 'changed'
+              ? m.collection_transfer_changed()
+              : owner
+                ? shelfLabels().failed
+                : m.collection_session_error(),
+        );
     } catch {
       if (!controller.signal.aborted) {
         setCheck(undefined);
@@ -242,12 +277,12 @@ function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
           <>
             {check.local && (
               <>
-                <p className="font-medium">{m.collection_transfer_existing()}</p>
+                <p className="font-medium">{owner ? shelfLabels().account : m.collection_transfer_existing()}</p>
                 <Preview row={check.local} show />
               </>
             )}
             {!check.local && file.chapter !== check.current.chapter && <p>{m.collection_transfer_replaced()}</p>}
-            <p className="text-muted-foreground">{m.collection_session_scope()}</p>
+            <p className="text-muted-foreground">{owner ? shelfLabels().scope : m.collection_session_scope()}</p>
             {file.question && !busy && (
               <Choice
                 checked={include}
@@ -260,7 +295,11 @@ function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
             )}
             {proposal ? (
               <Button type="button" className={control} disabled={busy} onClick={() => void review(true)}>
-                {check.local ? m.collection_transfer_append() : m.collection_session_save()}
+                {check.local
+                  ? m.collection_transfer_append()
+                  : owner
+                    ? m.notes_visitor_account()
+                    : m.collection_session_save()}
               </Button>
             ) : (
               check.local && <p>{m.collection_transfer_keep()}</p>

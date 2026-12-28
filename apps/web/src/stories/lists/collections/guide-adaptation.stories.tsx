@@ -49,7 +49,8 @@ export const ReorderedDuringReview = guide('changed');
 export const WithdrawnReading = guide('withdrawn');
 export const InterruptedCreation = guide('interrupted');
 
-// Save a question in the first story and revisit it in the second using the same browser.
+// Save a question before opting in. Review one device copy in Lists, then revisit the reordered plan.
+export const ReadingShelf = guide('preparation', '/collections');
 export const PrepareSecondReading = guide('preparation', preparationPath);
 export const PreparedReadingMoved = guide('prepared');
 export const GuideHiddenWhileAdding = guide('hidden');
