@@ -1,9 +1,15 @@
+import { memoizedValue } from '../memoized.ts';
 import { publicStoreLineageSql } from './book-detail-proof.ts';
 
 // Return this value in the INSERT and recompute it on the same bootstrap in
 // FINAL. A later snapshot on the same database cannot authorize an older PIT.
-export const originalOpeningSql = `CASE WHEN octet_length(native_snapshot::text)<=8192
-  THEN (${publicStoreLineageSql}) || '/' || native_snapshot::text END`;
+export function originalOpeningSql() {
+  return memoizedValue(
+    originalOpeningSql,
+    () => `CASE WHEN octet_length(native_snapshot::text)<=8192
+  THEN (${publicStoreLineageSql}) || '/' || native_snapshot::text END`,
+  );
+}
 
 // The home serializes each selection with its command. A full refresh-visible
 // copy through the latest command covers every earlier reduction on this direct
