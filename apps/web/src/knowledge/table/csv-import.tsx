@@ -8,6 +8,8 @@ import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
 import { available, destinations, readCsv, resolve, suggest, type Column, type Draft, type Sheet } from './csv';
 import { csvCopy } from './csv-copy';
+import { matchCopy } from './csv-match-copy';
+import { CsvReconcile } from './csv-reconcile';
 import { CsvReview } from './csv-review';
 import { useTableDeparture } from './editor';
 import { keys, lengths, type ResearchTable } from './records';
@@ -16,6 +18,7 @@ type Props = {
   copy: TableCopy;
   table: ResearchTable;
   cancel: () => void;
+  reconcile: (table: ResearchTable, message: string) => void;
   append: (table: ResearchTable, count: number) => void;
 };
 
@@ -82,8 +85,10 @@ export function CsvImport(props: Props) {
   );
 }
 
-function Mapping({ table, copy, cancel, append, file }: Props & { file: Sheet }) {
+function Mapping({ table, copy, cancel, append, reconcile, file }: Props & { file: Sheet }) {
   const words = csvCopy[getLocale()];
+  const labels = matchCopy[getLocale()];
+  const [match, setMatch] = useState<Column['target']>('');
   const properties = table.properties ?? [];
   const [columns, setColumns] = useState(() => suggest(file.header, copy, properties));
   const [drafts, setDrafts] = useState<Draft[]>(() => file.rows.map((cells) => ({ cells, skip: false })));
@@ -97,12 +102,17 @@ function Mapping({ table, copy, cancel, append, file }: Props & { file: Sheet })
 
   const mapping = resolve(columns, properties, copy);
   const targets = destinations(copy, properties);
+  const key = mapping?.fields.find((field) => field.target === match);
+  const identifiers = targets.filter(
+    ({ value }) => value === 'source' || properties.some((p) => p.type === 'text' && p.key === value),
+  );
   const hasTitle = columns.some(({ target }) => target === 'title');
   const adding = columns.filter(({ target }) => target === 'text' || target === 'count').length;
   const room = properties.length + adding < keys.length;
   const update = (index: number, change: Partial<Column>) =>
     setColumns(columns.map((col, i) => (i === index ? { ...col, ...change } : col)));
 
+  const updateDraft = (index: number, next: Draft) => setDrafts(drafts.map((row, i) => (i === index ? next : row)));
   return (
     <section className="space-y-3 border-t border-border pt-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -114,21 +124,47 @@ function Mapping({ table, copy, cancel, append, file }: Props & { file: Sheet })
         </p>
       </div>
       {review && mapping ? (
-        <CsvReview
-          table={table}
-          copy={copy}
-          mapping={mapping}
-          drafts={drafts}
-          file={file}
-          page={page}
-          setPage={setPage}
-          update={(index, next) => setDrafts(drafts.map((row, i) => (i === index ? next : row)))}
-          back={() => setReview(false)}
-          append={append}
-        />
+        key ? (
+          <CsvReconcile
+            table={table}
+            copy={copy}
+            fields={mapping.fields}
+            keyField={key}
+            file={file}
+            drafts={drafts}
+            update={updateDraft}
+            back={() => setReview(false)}
+            reconcile={reconcile}
+          />
+        ) : (
+          <CsvReview
+            table={table}
+            copy={copy}
+            mapping={mapping}
+            drafts={drafts}
+            file={file}
+            page={page}
+            setPage={setPage}
+            update={updateDraft}
+            back={() => setReview(false)}
+            append={append}
+          />
+        )
       ) : (
         <>
-          <p>{words.guide}</p>
+          {!!table.rows.length && (
+            <div className="grid items-center gap-2 @2xl:grid-cols-[auto_minmax(0,1fr)]">
+              <span className="font-medium">{labels.match}</span>
+              <ChoiceField<Column['target']>
+                wrap
+                aria-label={labels.match}
+                items={[{ value: '', label: labels.append }, ...identifiers]}
+                value={match}
+                onValueChange={setMatch}
+              />
+            </div>
+          )}
+          <p>{match ? labels.guide : words.guide}</p>
           <div className="divide-y divide-border border-y border-border">
             {columns.map(({ target, name }, index) => {
               const custom = target === 'text' || target === 'count';
@@ -186,13 +222,18 @@ function Mapping({ table, copy, cancel, append, file }: Props & { file: Sheet })
               {copy.unique} · {m.catalogue_create_label()} (1–48)
             </p>
           )}
-          {!hasTitle && (
+          {match && (!key || adding > 0) && <p role="status">{labels.map}</p>}
+          {!match && !hasTitle && (
             <p role="status">
               {copy.title} · {m.tpl_gallery_required()}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button className={knowledgeControl} disabled={!mapping || !hasTitle} onClick={() => setReview(true)}>
+            <Button
+              className={knowledgeControl}
+              disabled={!mapping || (match ? !key || adding > 0 : !hasTitle || !available(table))}
+              onClick={() => setReview(true)}
+            >
               {m.rw_knowledge_preview()}
             </Button>
             <Button className={knowledgeControl} variant="ghost" onClick={cancel}>
