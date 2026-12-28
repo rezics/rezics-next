@@ -1,10 +1,12 @@
 import { saveLimits } from '@rezics/narrata';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowRight, Check, GitFork, Route } from 'lucide-react';
+import { ArrowRight, Check, GitFork, Route, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession, Reading } from './session';
+import { VisitSearch } from './visit-search-view';
+import { visitSearchCopy } from './visit-search-copy';
 import { VisitMarker } from './visit-marker';
 import { visitRows, type VisitFilter } from './visit-model';
 
@@ -21,6 +23,7 @@ type Props = {
 export function VisitList({ session, reading, disabled, revisit, map, initial = 'all' }: Props) {
   const copy = narrataReaderCopy(session.scope.locale);
   const { writable, markers, endings } = reading.timeline.page;
+  const [finding, setFinding] = useState(false);
   const [filter, setFilter] = useState<VisitFilter>(initial);
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<Page>();
@@ -30,6 +33,7 @@ export function VisitList({ session, reading, disabled, revisit, map, initial = 
   const active = filter === 'endings' && !endings?.length ? 'all' : filter;
   const start = active === 'bookmarks' && offset >= (markers?.length ?? 0) ? 0 : offset;
   useEffect(() => {
+    if (finding) return;
     let current = true;
     setFailed(false);
     void visitRows(session, reading, active, start).then(
@@ -43,9 +47,10 @@ export function VisitList({ session, reading, disabled, revisit, map, initial = 
     return () => {
       current = false;
     };
-  }, [session, reading, active, start, attempt]);
+  }, [session, reading, active, start, attempt, finding]);
   function change(value: VisitFilter, index: number) {
-    if (value === filter && index === start) return;
+    setFinding(false);
+    if (!finding && value === filter && index === start) return;
     if (value === filter) results.current?.focus();
     setFilter(value);
     setOffset(index);
@@ -56,22 +61,52 @@ export function VisitList({ session, reading, disabled, revisit, map, initial = 
     ['bookmarks', copy.bookmarks],
   ];
   if (endings?.length) filters.push(['endings', copy.endings]);
+  const controls = (
+    <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={copy.history}>
+      {filters.map(([value, label]) => (
+        <Button
+          key={value}
+          type="button"
+          variant={!finding && active === value ? 'secondary' : 'ghost'}
+          className="ui-control px-3"
+          aria-pressed={!finding && active === value}
+          onClick={() => change(value, 0)}
+        >
+          {label}
+        </Button>
+      ))}
+      {reading.timeline.page.count > 0 && (
+        <Button
+          type="button"
+          className="ui-control px-3"
+          variant={finding ? 'secondary' : 'ghost'}
+          aria-pressed={finding}
+          onClick={() => setFinding(true)}
+        >
+          <Search aria-hidden />
+          {visitSearchCopy(session.scope.locale).find}
+        </Button>
+      )}
+    </div>
+  );
+  if (finding) {
+    const { generation, revision, epoch } = reading.timeline.page;
+    return (
+      <div className="grid min-w-0 grid-cols-1 gap-2" data-slot="story-visits">
+        {controls}
+        {!disabled && (
+          <VisitSearch
+            session={session}
+            reading={reading}
+            key={JSON.stringify([session.scope.release, generation, revision, epoch, reading.preference])}
+          />
+        )}
+      </div>
+    );
+  }
   return (
     <div className="grid min-w-0 grid-cols-1 gap-2" data-slot="story-visits">
-      <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={copy.history}>
-        {filters.map(([value, label]) => (
-          <Button
-            key={value}
-            type="button"
-            variant={active === value ? 'secondary' : 'ghost'}
-            className="ui-control px-3"
-            aria-pressed={active === value}
-            onClick={() => change(value, 0)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      {controls}
       <div
         ref={results}
         tabIndex={-1}
