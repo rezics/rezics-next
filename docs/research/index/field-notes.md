@@ -77,6 +77,12 @@ Which two calls remain? What else does the Estuary crew owe the warden?
 In [Templates](../product-visits/memoform.md) (`/knowledge?view=templates`), reuse the questions.
 Check the labels and tags. Carrying yesterday’s answer forward would invent a reading.
 
+For another North bank round, choose [**Use open memo**](../product-visits/freshlist.md).
+Select *Dawn ferry*, then just the arrival call. Both children say “Call Robin”.
+Which number leaves the departure call out? Check for private details
+in the labels, set the time and choose **Open in editor**.
+Even yesterday’s completed ferry starts unchecked. Save today’s memo separately.
+
 ## Recover the right draft
 
 [Set a new memo aside](../product-visits/memoreturn.md) to check the pilot’s drawing.
@@ -114,6 +120,15 @@ If a reply goes missing, retry the save without appending again. If another sess
 the notebook, keep the draft and [check access](../../knowledge/access.md#revise-in-an-unshared-notebook).
 For a public observation, write directly in the shared report if you have permission.
 Sharing the personal notebook later can expose the saved passage.
+
+## Insert a few lines of Markdown
+
+In a notebook report or Studio chapter, put the cursor in an empty top-level
+paragraph before tomorrow’s plan. Choose [**More tools → Insert Markdown**](../product-visits/pasteblocks.md).
+Paste a heading, two tasks and a fenced example from the log. **Preview blocks**.
+Is the tide reading checked and the buoy inspection still open? A nested list
+needs **Edit source**. Choose **Insert Markdown** and find the cursor
+in the empty paragraph that follows. Try **Undo** before typing.
 
 ## Check the source of a sentence
 
@@ -172,6 +187,12 @@ in the parent. Use [**File links**](../product-visits/linkedfile.md) for the sec
 For two `Index.md` files sharing a heading, verify the folder in the system picker.
 Can you return to *flood tide*?
 
+Now [export *Field log* alone](../product-visits/notebookformat.md). Review the
+simplifications and open `00-Notes/001-Field log.md`. Find both *Crossing*
+headings. Under *Day*, the gauge reading is complete. Is “Send the reading”
+still open? The checkbox inside the code sample should stay an example.
+Keep the native file for an editable return with exact citations.
+
 ## Resume a file comparison
 
 In Local Editor, you changed the ferry times to eight and midnight.
@@ -198,3 +219,10 @@ page so *Start* still leads there. If both changed, inspect page history.
 If Save stalled, [download the changed writing](../product-visits/noterescue.md) before closing. Compare with the current note.
 Keep the blue flag and recover the lantern reminder. History alone cannot supply
 words the server never received. The file alone cannot confirm a save.
+
+Try a paragraph with a bold opening, an italic *signal* and two sentences
+that say “Wait for the signal.” [Change just the last signal](../product-visits/markedrecovery.md) to a bell.
+Keep the changes file private. Return to the same note with a clean draft.
+If a later save says “horn”, the competing edit starts unchecked.
+Try **Use in draft** and inspect the emphasis before saving. Moving the
+italic boundary can prevent placement even when the words still match.

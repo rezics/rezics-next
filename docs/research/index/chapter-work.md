@@ -5,7 +5,7 @@
 The author of *Night 19* remembers a rhyme about a bell, a scene worth
 retelling and a correction sent from a phone. From the open Studio draft,
 [check a line](#check-a-line-without-leaving-the-draft),
-[recover a cut scene](#recover-a-cut-scene) or
+[reorder scenes](#move-a-scene-in-this-chapter), [recover a cut scene](#recover-a-cut-scene) or
 [review a newer save](#review-a-newer-save). Start from **New chapter** to
 [copy a scene](#keep-the-original-scene). These comparisons use public manuals,
 source and local Web examples with a synthetic author. They establish no
@@ -49,6 +49,21 @@ on a working copy reduces the risk of missing or duplicating a scene.
 Under East shore, select *Night watch*. Line 28 looks like a heading inside code.
 Line 32 begins an editing note. Set **Last line** to 31. Apply Markdown and
 try **Undo** before saving. Keep the master if chapters depend on one another’s links.
+
+Already writing? To [insert a few lines of Markdown](field-notes.md#insert-a-few-lines-of-markdown),
+start from a blank paragraph in the current draft.
+
+## Move a scene in this chapter
+
+In an original chapter, open [**Outline and statistics → Arrange sections**](../product-visits/sceneorder.md).
+Both crossings include a *Tickets* heading. Check the first lines of blocks
+2–5 and 6–11. Choose **Move section** beside the dusk crossing and put it
+before dawn. Did the quotation, list and unsaved sentence travel together?
+Try **Undo**, then **Redo**. Check the ending before **Save draft**.
+
+The two *Tickets* headings have different parents, so you cannot swap them
+directly. For chapters with footnotes or reader choices, use the outline
+to navigate. Saving a new order here leaves the Book’s pinned version in place.
 
 ## Recover a cut scene
 
