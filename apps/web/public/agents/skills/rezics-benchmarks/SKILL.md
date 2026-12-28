@@ -60,6 +60,12 @@ Read the returned ID with `view: "reports"` to confirm the result.
    A link alone does not establish verification. After an uncertain response keep the same key
    and identical change. Read the returned version ID to verify the contribution.
 
+Use `benchmark_usage` for the signed-in account’s private operator-sponsored totals. Follow
+`nextBefore` as `before` for older UTC days. Report confirmed and held costs separately.
+Divide the integer strings `costPicoUsd` and `heldPicoUsd` by 10¹² for USD. A held amount
+can include a failed or unfinished request. Leave recovery to the operator. These costs are
+paid by the platform operator and never debited from the reader’s Wallet.
+
 Only a person should cast a reader rating or preference. A publishing grant does not authorize
 provider spending. Keep cost-bearing runs and voting outside these tools.
 

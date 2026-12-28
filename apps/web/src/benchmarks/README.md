@@ -83,6 +83,14 @@ use the unfiltered version.
   or ballot choice travels in the link or submits automatically.
   A manual answer opens its evidence when the refreshed page contains one newly seen matching owned
   sample. The version receipt alone cannot identify a sample.
+- The operator pays for provider runs and blind matches. Your Wallet stays unchanged. Open
+  **My benchmark usage** above the versions or a task to see your signed-in account's totals
+  across all benchmarks, up to 30 active UTC days at a time. A run may call an opponent or judge.
+  Each provider call counts separately, including pending calls and those released without charge.
+  Confirmed USD costs retain sub-cent precision. Amounts held for operator review appear separately.
+  Only verified calls contribute token counts, and media calls have no token counts. Choose
+  **Older days** or **Latest days** without changing the task link. Closing the panel or changing
+  accounts clears the displayed history. The panel never identifies a model or provider.
 - In **Rankings**, open **Evidence** for one result or select **Compare** and choose a second result.
   Jump to a numbered range above the results or choose a page below them. Each number gives the
   position in the current order, including ties and incomplete results. Match the release, provider,
@@ -151,6 +159,9 @@ measurements. Review the import in Studio before sharing it. Ballots, reader res
 and private execution settings stay out of the file.
 
 Storybook **Pages / Discover / Benchmarks** uses fictional examples.
+In **Review sponsored calls by day**, compare May 31's confirmed cost with the amount still
+under review. Choose **Older days** for May 1, then return to the latest window. Close the panel
+and check the sponsorship notice on Task 1. The example cannot start a provider run.
 In **Reports**, select Station Lab’s **Service disruption notices** on page two. Return to
 page one and compare it with the same publisher’s **Timetable extraction**. Both use accuracy
 in percent. Check the conditions, table references and releases before choosing the second report.

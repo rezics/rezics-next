@@ -8,10 +8,27 @@ disclosure rules.
 
 ## Authorize execution
 
-Model execution and AI judging are disabled by default. Put the permitted account UUIDs in
+Model execution and AI judging are disabled by default. Set `KERNEL_BENCHMARK_SPONSOR=operator`
+only when the deployment operator has authorized paying the gateway. This uses the operator's
+provider agreement. It never debits a reader Wallet. Put the permitted account UUIDs in
 `KERNEL_BENCHMARK_ACCOUNTS` as a comma-separated list. A missing or malformed list denies all
 spending. Only a direct request from a listed account may enqueue a paid run or match. Delegation
-excludes spending.
+excludes spending. Disable the sponsor on all workers and API replicas to stop new admissions.
+Existing private usage and recovery remain available without a key, provider or sponsor configuration.
+
+Two optional controls restrict new admissions in each UTC day.
+
+| Variable | Spending included |
+| --- | --- |
+| `KERNEL_BENCHMARK_DAILY_USD` | All sponsored Benchmark calls in this Kernel installation |
+| `KERNEL_BENCHMARK_ACCOUNT_DAILY_USD` | All sponsored Benchmark calls by one requesting account, across versions and providers |
+
+Omit a variable for no corresponding daily ceiling. Use a positive plain decimal through
+1,000,000 USD with up to 12 fractional digits. A blank, exponent or invalid cap disables
+spending. Keep all replicas on the same limits. Changing a limit leaves prior usage in place.
+Use up to six fractional digits on USD prices per million tokens and twelve on single-call
+prices. The registry converts its JSON number values to integer trillionths of a dollar
+(picoUSD) before estimating or settling a call.
 
 Set `KERNEL_BENCHMARK_PROVIDERS` to a JSON array of at most 256 mappings. Replace the example
 release UUIDs, models, prices and hosts with approved values. Bind each `keyEnv` separately to
@@ -53,7 +70,9 @@ A missing key disables that entry. Readers see only the release UUID, provider n
 Allow only approved gateways that process the task without retrieval. Use HTTPS endpoints without userinfo,
 query strings or fragments. The adapter rejects redirects, limits each response to 128 KiB and accepts up to
 16,000 characters of output. The earlier of the request deadline and 30 seconds ends the call. There are no
-automatic retries. A failed or cancelled call may still incur a charge.
+automatic retries. A failed or cancelled call may still incur a charge. Require the gateway
+to retain the opaque UUID sent as `X-Client-Request-Id` with independent usage evidence.
+The header contains no account, task, job or version ID.
 
 - `text` and `code` use OpenAI-compatible Chat Completions. Pin the exact model ID returned in `model`. The
   endpoint must accept `temperature` from 0 to 2 and `max_tokens` from 1 to 4,096. Defaults are 0 and 1,024.
@@ -70,9 +89,66 @@ the flat media price or a chat estimate using one input token per UTF-8 request 
 and the maximum output tokens. Chat cost evidence uses the returned token counts and configured USD rates
 per million tokens. Confirm that the gateway's tokenizer and prices fit those assumptions before enabling it.
 
+## Account for a call
+
+The [worker](../src/content/benchmarks/worker.ts) obtains a separate
+[reservation](../src/content/benchmarks/sponsorship.ts) for the target and, where applicable,
+the opponent or judge. It locks the live author, version owner and current job on the same
+writable node as the Global Context. The unique version, entry and role prevent a second send.
+A provider call requires acknowledgement of the committed reservation. No connection or
+database lock spans the gateway request.
+
+The [day counters](../src/content/benchmarks/sponsor-hold.sql) lock in operator then account
+order. A limit includes confirmed cost, outstanding maxima and the proposed maximum. Both
+updates and the reservation commit together. Denial leaves no partial hold. The day is fixed
+at reservation in UTC, including across midnight, restarts and a later rate change.
+
+[Settlement](../src/content/benchmarks/usage.ts) replaces the held amount with measured cost
+at the saved rates and releases the remainder atomically. Verified media uses its fixed price
+and null token counts. Valid model usage survives an unusable answer, invalid judge decision,
+failed second call, withdrawn version or failed publication. A confirmed cancellation before
+dispatch releases the entire reservation. Missing acknowledgement, process loss, timeouts,
+ambiguous replies and measurements above the reserved bounds keep the maximum held pending
+external evidence. A committed settlement survives a lost reply. A hold never expires into
+a free retry.
+
+## Inspect and resolve uncertain usage
+
+1. Read `GET /v1/benchmarks/usage` with a direct staff account, the `benchmark:reconcile`
+   scope and current permission on the Global Context. The response includes operator-wide
+   daily `usage` and a separate `review` list of outstanding calls. Follow `usage.nextBefore`
+   as `before` for up to 30 older UTC days and `review.nextAfter` as `after` for up to 20 more
+   call IDs. The queries use separate indexes. A fresh first page picks up later changes.
+2. Match `review.items[].id` to `X-Client-Request-Id` in the gateway records. Check the pinned
+   release, provider, model, rates, bounds and time. If billing is uncertain, leave the hold.
+   Never replay a prompt to investigate. New holds include calls still in progress. A decision
+   is refused until five minutes after `createdAt`.
+3. Record the external evidence under a new opaque UUID. Send
+   `POST /v1/benchmarks/usage/{id}:reconcile` with a fresh quoted UUID `Idempotency-Key` and
+   JSON body containing `evidenceId` and one `outcome` below. Never submit gateway credentials,
+   text, output or raw billing documents. The server computes the amount.
+
+| Gateway evidence | Example outcome |
+| --- | --- |
+| Confirmed no charge | `{"kind":"failed"}` |
+| Verified text or code consumption | `{"kind":"verified","inputTokens":310,"outputTokens":22}` |
+| Verified image or video charge | `{"kind":"verified","inputTokens":null,"outputTokens":null}` |
+| Confirmed text usage beyond at least one original token bound | `{"kind":"overrun","inputTokens":310,"outputTokens":4500}` |
+
+The explicit overrun decision records the full operator expense at the original rates, even
+when it pushes the total above a daily admission limit. Disable that mapping and investigate
+the gateway before approving further use. No decision increases a limit, publishes output,
+changes a job or calls a provider. If the reply is lost, repeat only the identical command and
+key with current authority. A conflicting decision or reused evidence is rejected. The
+response contains the call ID, terminal state and exact `costPicoUsd`.
+
+The [private account read](../../../docs/benchmarks.md#optional-execution) omits providers,
+call IDs and job references. [Erasure](../src/content/erasure-contract.md#account-erasure)
+removes private totals and user links. Staff may still reconcile an unlinked operator cost.
+
 ## Diagnose a missing option or failed run
 
-1. Check the [registry](../src/benchmarks/provider-config.ts) for malformed JSON, duplicate
+1. Check the sponsor value, both optional caps and the [registry](../src/benchmarks/provider-config.ts) for malformed JSON, duplicate
    release/provider/output combinations, invalid routed UUIDs and endpoint errors. A bad mapping
    disables the registry. Missing or invalid credentials exclude their own mappings.
 2. Check the requesting account and current public references. The API checks
