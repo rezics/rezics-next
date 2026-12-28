@@ -3069,6 +3069,7 @@
   "collection_lists_empty": "最初の読書リストを作成",
   "collection_lists_go": "開く",
   "collection_lists_intro": "ガイドに沿って読んだり、読書会の予定を立てたりできます。同じ本でも項目ごとに章と期限を設定できます。",
+  "collection_lists_invalid": "REZICS のリストかリスト内の項目のリンクを貼り付けてください。",
   "collection_lists_link": "リストまたは項目のリンクを貼り付け",
   "collection_lists_mine": "マイリスト",
   "collection_lists_new": "新しいリスト",

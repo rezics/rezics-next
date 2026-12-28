@@ -3069,6 +3069,7 @@
   "collection_lists_empty": "Erstelle deine erste Leseliste",
   "collection_lists_go": "Öffnen",
   "collection_lists_intro": "Folge einer Liste oder plane einen Lesekreis. Gib jedem Eintrag zum selben Buch ein eigenes Kapitel und Datum.",
+  "collection_lists_invalid": "Füge einen REZICS-Link zu einer Liste oder einem Listeneintrag ein.",
   "collection_lists_link": "Link zur Liste oder zum Eintrag einfügen",
   "collection_lists_mine": "Meine Listen",
   "collection_lists_new": "Neue Liste",
