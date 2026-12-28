@@ -15,11 +15,19 @@ Try **榜單**. Which result needs a file? **看板** opens a research table.
 The directory reads no private work. Links carry no private selection or access.
 
 In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
-Try Bangumi. Open episode marks, then go Back. Can you still see both routes?
-Now [search by filename](../product-visits/filemap.md). Both `rezics-study-cards.json`
-and `rezics-study-set.json` lead to bookmarks. Which needs **Transfer a saved set**?
-Choose the file in the destination tool. For a memo import in progress,
-open the original file first and then the progress record.
+Try Bangumi. Which of the three choices resumes pairing? Enter
+[`rezics-bangumi-progress (1).json`](../product-visits/fileway.md) to narrow the list.
+Choose the result and sign in if asked. Open the active title. Under
+**Compare episode marks**, open the original first, then **Resume from progress**.
+For memo imports too, open the original before the progress file.
+
+As a guest, try `rezics-decision-sheet (1).json`. Choose **Benchmarks · Decision sheet**.
+Where would you [open the sheet](release-choices.md#carry-a-decision-sheet)?
+Go Back. Is the filename still there?
+
+[Search by filename](../product-visits/filemap.md) for `rezics-study-cards.json`
+and `rezics-study-set.json`. Both lead to bookmarks. Which needs **Transfer a saved set**?
+Choose the file in the destination tool.
 
 [Export selected shelf entries](../product-visits/shelfexport.md). One work and two editions say *Port of Glass*.
 Check IDs after an edit. Open CSV as text to keep the zeros in `000073`.
@@ -343,6 +351,7 @@ To [return to a client](client-return.md), start with the work you left open.
 - [Browser](client-return.md#find-the-tab-with-the-new-count) saved two West tide reports. Which one says 46?
   After another tab saves first, can you [update the note your layout opens](client-return.md#keep-the-note-a-layout-already-opens)?
 - In [Desktop](client-return.md#keep-typing-in-compare), cancel a link from Compare. Will your next word land in Notes?
+  If you cancel a [shelf download](client-return.md#save-a-shelf-check-before-lunch), when is it safe to leave?
 - In [Downloaded chapters](client-return.md#return-to-a-downloaded-chapter), review removal of the French copy. Whose place could disappear?
 - In [Local Editor](client-return.md#keep-your-place-in-a-manuscript), move the lantern scene. Does Preview follow?
 - When you [move a Connect set](client-return.md#take-a-seminar-to-another-browser), what happens to a highlight?
