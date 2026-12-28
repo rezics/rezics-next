@@ -26,6 +26,15 @@ The same files are packaged separately under `.temp/browser-packages/`. Extract 
 own permanent folder before loading it. Keep the same extension ID and profile across updates.
 Back up important data first. Removing a client or clearing its profile can remove local work.
 
+Connect and Browser Workspace can [use the same REZICS sign-in](accounts/device-sync.md#use-the-same-account-in-browser-and-connect)
+with separate private libraries. Before replacing a path-identified unpacked Connect
+installation, export the [device library](../apps/browser-extension/README.md#private-library-backups)
+and save any other local work separately. An extension ID change creates a separate
+storage area. Keep the old installation until you have verified the copies.
+The unpacked [public identities](../packages/account-sync/src/identity.ts) must
+match the installed packages. For a store release use the registered item’s public
+key and verify its exact origin with the Website before enabling the account entry.
+
 The toolbar or Alt+Shift+R opens Connect beside a page. Expand opens the saved conversation
 workspace in a separate tab. The tab does not inherit unsaved data. Scripts opens its own manager.
 Enable **Allow User Scripts** only for Scripts, then review and enable individual releases.

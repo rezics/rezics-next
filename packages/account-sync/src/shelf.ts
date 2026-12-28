@@ -1,5 +1,5 @@
 import { type CompanionArea, isSyncId, syncDocumentBytes } from '@rezics/operations/account-sync';
-import { type SyncAdapter, SyncCapacityError, SyncRace, scope } from './core';
+import { type LocalChange, type SyncAdapter, SyncCapacityError, SyncRace, scope } from './core';
 
 export type Product = {
   area: CompanionArea;
@@ -8,7 +8,6 @@ export type Product = {
   describe(id: string, value: string, other?: string | null): string;
 };
 type Items = Map<string, string>;
-type Edit = { id: string; expected: string | null; next: string | null };
 
 function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -34,12 +33,12 @@ export function shelf(product: Product, owner: string): SyncAdapter {
     }
     if (bytes > 4 * 1024 * 1024) throw new SyncCapacityError();
   }
-  async function access(signal: AbortSignal, edit?: Edit) {
+  async function access(signal: AbortSignal, edits?: readonly LocalChange[]) {
     const db = await database();
     try {
       signal.throwIfAborted();
       return await new Promise<Items>((resolve, reject) => {
-        const tx = db.transaction('shelves', edit ? 'readwrite' : 'readonly');
+        const tx = db.transaction('shelves', edits ? 'readwrite' : 'readonly');
         const store = tx.objectStore('shelves');
         const request = store.get(key);
         let items: Items;
@@ -64,10 +63,12 @@ export function shelf(product: Product, owner: string): SyncAdapter {
           try {
             items = request.result === undefined ? new Map<string, string>() : request.result;
             validate(items);
-            if (edit) {
-              if ((items.get(edit.id) ?? null) !== edit.expected) throw new SyncRace();
-              if (edit.next === null) items.delete(edit.id);
-              else items.set(edit.id, edit.next);
+            if (edits) {
+              for (const { id, prior, next } of edits) {
+                if ((items.get(id) ?? null) !== prior) throw new SyncRace();
+                if (next === null) items.delete(id);
+                else items.set(id, next);
+              }
               validate(items);
               store.put(items, key);
             }
@@ -88,7 +89,11 @@ export function shelf(product: Product, owner: string): SyncAdapter {
     describe: product.describe,
     read: (signal) => access(signal),
     async apply(id, expected, next, signal) {
-      await access(signal, { id, expected, next });
+      await access(signal, [{ id, prior: expected, next }]);
+      return true;
+    },
+    async applyBatch(changes, signal) {
+      await access(signal, changes);
       return true;
     },
   };

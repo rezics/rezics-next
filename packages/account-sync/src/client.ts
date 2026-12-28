@@ -198,7 +198,8 @@ export class CompanionClient {
       await this.#reload(adapter, true);
       if (this.#state.enabled && adapter === this.#adapter) {
         this.#show({ status: 'working', conflicts: [], cursor: undefined });
-        this.#schedule(350);
+        if (this.#task) this.#pending = true;
+        else this.#schedule(350);
       }
       return true;
     } catch (error) {
@@ -299,7 +300,9 @@ export class CompanionClient {
             .catch(() => {
               if (!signal.aborted) this.#hide('error');
             });
-        } else if (Date.now() >= this.#waitingUntil) this.disconnect();
+        } else if (this.#waitingUntil && Date.now() >= this.#waitingUntil) {
+          this.#hide('denied');
+        } else if (!this.#waitingUntil) this.disconnect();
       } else if (error instanceof ResetRequired && this.#adapter) {
         try {
           const key = scope(this.#adapter);

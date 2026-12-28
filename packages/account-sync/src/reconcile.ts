@@ -7,6 +7,7 @@ import {
   type Collision,
   type Decision,
   type Journal,
+  type LocalChange,
   type Row,
   type SyncAdapter,
   type SyncTransport,
@@ -99,7 +100,7 @@ export async function reconcile(
   if (history.rows.size > syncLimits.entries) throw new SyncCapacityError();
   const changes: SyncChange[] = [];
   const conflicts: Collision[] = [];
-  const inbound: { id: string; prior: string | null; next: string | null }[] = [];
+  const inbound: LocalChange[] = [];
   for (const row of history.rows.values()) {
     const prior = local.get(row.id) ?? null;
     const next = decision(adapter, row, prior, choice);
@@ -115,10 +116,17 @@ export async function reconcile(
   inbound.sort((a, b) => Number(a.next !== null) - Number(b.next !== null));
   let changed = false;
   try {
-    for (const { id, prior, next } of inbound) {
+    if (adapter.applyBatch && inbound.length) {
       signal.throwIfAborted();
-      if (!(await adapter.apply(id, prior, next, signal))) throw new SyncRace();
+      if (!(await adapter.applyBatch(inbound, signal))) throw new SyncRace();
       changed = true;
+    }
+    for (const { id, prior, next } of inbound) {
+      if (!adapter.applyBatch) {
+        signal.throwIfAborted();
+        if (!(await adapter.apply(id, prior, next, signal))) throw new SyncRace();
+        changed = true;
+      }
       const row = history.rows.get(id)!;
       if (next === row.value) row.base = next;
     }

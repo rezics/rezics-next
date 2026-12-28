@@ -1,5 +1,7 @@
 import type { ReplicaArea, SyncChange, SyncEntry, SyncMutation, SyncPage } from '@rezics/operations/account-sync';
 
+export type LocalChange = { id: string; prior: string | null; next: string | null };
+
 export type SyncAdapter<Area extends ReplicaArea = ReplicaArea> = {
   owner: string;
   site?: string;
@@ -8,6 +10,8 @@ export type SyncAdapter<Area extends ReplicaArea = ReplicaArea> = {
   read(signal: AbortSignal): Promise<Map<string, string>>;
   /** Compare and replace one item inside the feature's own local transaction. */
   apply(id: string, expected: string | null, next: string | null, signal: AbortSignal): Promise<boolean>;
+  /** A whole-shelf store can validate the final set and commit a restore in one transaction. */
+  applyBatch?(changes: readonly LocalChange[], signal: AbortSignal): Promise<boolean>;
   describe?(id: string, value: string, other?: string | null): string;
   merge?(id: string, base: string | null, local: string | null, remote: string | null): string | null | undefined;
 };

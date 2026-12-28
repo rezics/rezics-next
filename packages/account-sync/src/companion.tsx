@@ -46,7 +46,8 @@ const details: Record<Companion['status'], string> = {
   current: 'Your private library syncs automatically across devices signed in to this account.',
   conflict: 'Two copies changed. Choose which version to keep on your devices.',
   offline: 'Reconnect to check for changes. Saved edits stay on this device.',
-  denied: 'Check your REZICS site permission and account data access, then try again.',
+  denied:
+    'Check that you’re signed in on REZICS and that your browser allows this site and its cookies. Private sync also needs account data access.',
   capacity: 'The library is full. Remove unneeded items and try again.',
   reset: 'The account copy was cleared elsewhere. Resume only if you want to upload this copy again.',
   error: 'Could not update the library. Check site access and available storage.',
