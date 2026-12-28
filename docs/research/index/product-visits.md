@@ -2,11 +2,11 @@
 
 [Current contract](../../product-entries.md#choose-the-right-owner)
 
-A reader can enter through an edition, leave to discuss a disputed translation, then
-open a private bookmark. These visits share an identity for the edition. They have
-different readers, return points and consequences. A competent replacement needs to
-preserve all three. The examples below use product manuals and published designs.
-The last column describes a question to try in REZICS. It does not certify a release.
+A reader can open an edition, discuss a disputed translation and return to a
+private bookmark. The edition stays the same. A replacement must also preserve
+who can see each result, what changed and where the reader returns. Use the
+linked manuals, source comparisons and local examples to try these questions.
+[Release scope](../../scope.md) controls availability.
 
 ## Find the right destination
 
@@ -66,8 +66,13 @@ on selected reports across pages. If a reply goes missing, retry that save.
 If someone edited the report, review its latest version first.
 Add [an uncertain date](../../../ref/web/memo-entry.md) to a phrase and a tag.
 If the list empties, remove just the date. Can you still see both conditions
-and your unfinished sentence? [Take one paragraph to a notebook](../product-visits/passmemo.md).
-Which of two identical memos reopens after you save the paragraph?
+and your unfinished sentence?
+
+[Start a notebook draft](../product-visits/passmemo.md) with the pilot question
+tagged Research. Write your own sentence, then [add another passage](../product-visits/assemble.md)
+before saving. Two memos ask the same question. Which did you use last?
+Try the other one, undo just the addition and select a few words about the
+night train instead. Which memo does **Back to saved memo** reopen?
 
 In New York, select the 23 reports tagged `trip/2025` from October 29, 2026
 onward. [Preview the second file](../product-visits/memoarchive.md).
@@ -100,11 +105,24 @@ turns blue and a tide instruction changes. Compare the file with the current
 note. Keep the new flag and recover the missing lantern reminder. Which
 words still need editing before you save?
 
+With edit and comparison access in the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot),
+try a different interruption. A colleague [saves the ferry rota first](../product-visits/parallelnotes.md).
+Both piers used to say “Call the harbour office.” Keep your new title,
+your reminder about the key and the colleague’s radio call. Does the south
+pier still have its original instruction? Check Preview before saving.
+What if the colleague deleted the paragraph you edited?
+
 Now [export selected pages](../product-visits/notebookout.md) as Markdown.
 Choose *North / Quay* and both its children called *Index*. Leave the crew
 ledger unchecked. Does the link to the second *Index* open the right file?
 If the ZIP never arrives, choose **View Markdown** and copy each file. Keep the
 numbered paths. Which folders become pages in **Import folder**?
+
+Open the extracted parent in Local Editor, select *flood tide* and use
+[**File links**](../product-visits/linkedfile.md) to read the second *Index*.
+Choose the first instead. Its number gives it away. Now try two files named
+`Index.md` with the same heading in different folders. What can you check
+in the system picker that the editor cannot? Return to the selected words.
 
 In a [public notebook](../product-visits/sitenav.md), find the lower of two
 identical gauge readings. Choose **Include notebook order**, check the
@@ -123,6 +141,13 @@ Can a guest see the grid and follow its old path to the right heading?
 [Change one link](../product-visits/guidewords.md) from *Bus shelter* to
 *Market square*. Should *Where to catch the last bus* change too?
 
+In a private guide, move the meeting point to the south entrance. Another
+visit [changes the timetable](../product-visits/guideconflict.md) to 10:30.
+After the rejected save, keep your Home page and the latest timetable. Check both
+before saving. If Home still promises 09:00, who needs to fix it? Try two
+translations of Home that disagree about the entrance. How much of the page
+does each choice keep?
+
 In [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim), check three
 sources and copy a public link to two. Try leaving. **Stay** keeps the third.
 With writing access, [preview a report](../product-visits/evidencefile.md)
@@ -136,12 +161,22 @@ Follow the review’s link to the October result and
 with two places free. From the result, follow **[3] Cites [4]** back to the
 review. Which passage cites which? Does either report cite October directly?
 
-In **Research table**, choose a log on page one and another on page two
-of **Board**. [Mark both Cited](../product-visits/boardbatch.md). Which filter
-will still find both? [Export the matching rows](../product-visits/tableout.md)
-and import source codes as text to keep the zeros in `00017`. Check for
-private details. CSV omits notebook references. Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table)
-as JSON.
+In **Research table**, use [**Choose memo JSON**](../product-visits/memosheet.md)
+for a week of river reports. Check both stations at 06:30. Map Fish to a
+count. Leave an unanswered question blank and keep the recorded zero.
+If the South count changes from 12 to 13, which file will still show 12?
+Would a count per hour belong in the same total?
+
+For a handout, check log `00017` in the table and `00018` on page two
+of **Board**. Search for *pier*. The filter hides one checked log and matches
+two unrelated records. Compare [**Checked records**](../product-visits/checkedrows.md)
+with [**Current results**](../product-visits/tableout.md). Which sends the
+agreed pair? Confirm the hidden log and include Source. Import codes as text
+to keep the zeros. CSV omits notebook references. Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table)
+as private JSON.
+
+[Mark both Cited](../product-visits/boardbatch.md). Which filter will still
+find both? Would the same two checks give you every unread log next week?
 
 When the [revised CSV](../product-visits/tablereconcile.md) comes back,
 choose **Match by → Source or page**. Accept zero witnesses for `00017`
@@ -173,6 +208,12 @@ Follow an author’s byline to a [verified profile](../product-visits/profilevis
 Open **Book credits** and find two neighbouring volumes on a later page.
 Open one and go back. If its credit has been withdrawn, a book with the
 same title cannot take its place. Does the profile still recommend it?
+
+To [feature a single public note](../product-visits/onepublication.md),
+choose **Copy exact citation** on the whole note and paste it into profile
+**Links**. Two publications share a title. One reports a 12% drop, the
+other 2%. Check the publication code and inspect the link as a guest.
+What happens to the other recommendations if the author withdraws this version?
 
 In an open chapter, [find the second occurrence](../product-visits/readingfind.md)
 of *recorded* in one paragraph. The first match describes observations.
@@ -301,10 +342,18 @@ Before sending a file, ask what the recipient can reopen.
 - A [folder transfer record](../product-visits/vaultreturn.md) can help find a page
   saved just before an interruption. It exposes even unselected paths. Keep the
   Markdown too. Try continuing with a link to that page after moving its parent.
+- With the record downloaded after saving, [compare a revised file](../product-visits/folderchanges.md)
+  at `North/Index.md`. The meeting place and buoy check both changed.
+  Copy only the line about dawn. Which saved page should receive the paste
+  so that *Start* still leads there? Try again after someone edits that page.
 - In a blank Studio chapter, [choose a passage from a file](../product-visits/studiofirst.md).
   Select *Night watch* under East shore. Line 28 looks like another heading
   inside a code example. Line 32 begins a private note. Set **Last line** to 31.
   What survives if you apply Markdown formatting? Try **Undo** before saving.
+- Change the chapter title and add a bold sentence. [Download a chapter backup](../product-visits/chapterrescue.md)
+  before switching devices. Reopen the same placement and language, review
+  both fields and try **Restore in editor**. Undo before typing. What can
+  you recover if another author saved a new revision in the meantime?
 - While drafting *Night 19* in Studio, [open *Night 1* in Reference](../product-visits/studioindex.md).
   Find the thirteenth occurrence of “bell”. If a newer save appears, which
   version are you reading? Use a [saved selection](../product-visits/outlineproof.md) to rebuild

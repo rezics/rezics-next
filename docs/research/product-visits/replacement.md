@@ -24,11 +24,21 @@ and follow the [backlinks](linkdesk.md) to [each use](notepath.md). The second
 If Save never answered, [keep the unsaved writing](noterescue.md) before closing.
 History cannot supply the lantern reminder if it never reached the server.
 
+If only `North/Index.md` changed, use the completed transfer record to
+[compare the file with the saved page](folderchanges.md). Paste the new
+buoy check into that page to keep readers’ links working. A separate copy
+leaves them reading yesterday’s directions. If the saved page changed too,
+inspect its history. A fresh file timestamp cannot tell you whether the
+writer still meant to forbid landing after dusk.
+
 [Setting a memo aside](memoreturn.md) works after a refused first save.
 What if the server saved it and only the reply was lost? Restoring the
 words as a new memo could create a second copy. [Keep the wording of both drafts](draftcopy.md)
 and retry the same save. [Check the saved source](passmemo.md) before copying
-a passage into a notebook.
+a passage into a notebook. [Add a second passage](assemble.md) before
+the first save in an unshared notebook. Keep your own words between the
+two and undo just the addition. This suits a quotation. A correction to
+the original memo will never update the quoted words.
 
 [Craft Quick Entry](../../../ref/web/memo-entry.md) suits a known destination.
 To find a thought later, keep the clues you trust. In Memos, removing just
@@ -49,6 +59,13 @@ matter, keep the original Memos archive. Notes JSON cannot recover either.
 | [Search branches](archivepick.md) and [repeated phrases](conversationpick.md) in an import or [check three saved drafts](dialoguefind.md). [Compare prompts](coursearchive.md) before [reviewing an excerpt](excerpts.md). | Reply 44 mentions the arch at the ferry stop and the survey pier. Selecting it keeps both mentions. Adding reply 41 mixes two answers to question 40. |
 | [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. Compare [selecting questions](studyscope.md), [a review log](studymemory.md) and [a deck transfer](deckmove.md). | An imported question has six grades and two misses. Both misses might be from last spring. Finding misses in the last seven days requires dates the counters cannot supply. |
 | [Shared manuals](../reading-and-writing/windows-teams.md) need [title lookup](findpage.md) and [editor handover](handover.md). An [owner’s departure](successor.md) may require a separate copy. | Suppose the owner’s account is already gone. A direct editor’s old link cannot recover the manual or authorize a lasting copy. |
+
+For occasional collisions in the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot),
+an editor with comparison access can [recover a title or plain wording](parallelnotes.md)
+after a rejected save. A colleague can insert a tide check above your
+paragraph and leave the paragraph identifiable. Deleting and recreating
+it breaks that match. Teams that frequently rearrange the same page together
+need a live editor.
 
 ## Find, read and discuss a work
 
@@ -87,6 +104,12 @@ manuscript. Scrivener can split a file by its outline. The correct *Night watch*
 still includes an editing note beneath the last line of dialogue. Trim the range
 before saving. Keep the master for chapters that depend on one another’s links.
 
+For a planned device change, [back up the working chapter](chapterrescue.md)
+somewhere private off the device. A proof follows saved revisions and misses
+the new heading and bold sentence. The backup can restore both to the same
+target and saved base. A newer save leaves the file available for comparison.
+Choose an editor with timed recovery if work must survive a crash before download.
+
 | Decision | Smallest change that can reverse it |
 | --- | --- |
 | [Check a chapter](studioindex.md), [select drafts](draftdesk.md) in [proof order](outlineproof.md) for [paper](pageproof.md) or [EPUB](proofbook.md), then compare [returned edits](returnproof.md) with the [saved manuscript](../reading-and-writing/windows-manuscripts.md). [Check the release](releaseaudit.md) separately. | Chapters 42 and 60 use the same document. Only 42 needs the signal changed to west. A correction by document alone risks changing both. A new chapter order requires a full release. |
@@ -100,9 +123,29 @@ before saving. Keep the master for chapters that depend on one another’s links
 | [Discourse placement and classification](../communities/forum-replacement.md) affect what a reader can find and [what a new question can inherit](realmquestion.md). | A thread can lie beyond page one of both a section and a topic. Check their intersection and any **Next page** first. A field named *Japanese paperback* alone cannot establish the opening’s Subject. |
 | [Feed readers](../../feeds.md) and [author inboxes](issueflow.md) organize letters. Compare [Miniflux read marks](issuequeue.md), [stars](authorqueue.md), [phrases](feedsearch.md) and [headline words](issuefind.md). | Five newer stars hide the one you want. Choose the writer before paging. If all six are theirs, keep going. A line deep in the letter still needs phrase search. |
 
+A [single recommendation](onepublication.md) takes one profile link.
+For a study corrected from 12% to 2%, point to the exact public version
+you mean. A link to the original still requests the 12% claim.
+Withdrawal can hide the recommendation. A festival timetable needs a
+maintained address or someone ready to replace the link after every change.
+
 Two sites use the same [guide title](zonevisit.md). If the first site
 removes its page, return focus to that site’s name. Matching on the title
-could send a reader to a different author.
+could send a reader to a different author. For concurrent wording changes
+in one simple guide, [choose complete pages](guideconflict.md) before saving.
+Keeping a new entrance on Home and a later departure on the timetable works
+until Home also gives the old departure. Check both pages. Changes to the
+paths or layout need manual reconciliation.
+
+For personal fieldwork, [map answers from memo JSON](memosheet.md) into
+a local table. A zero is a reading. A blank is unknown. If two surveys both
+ask for *Fish* but one records fish per hour, matching labels hide a change
+of units. Use a shared form with explicit units for a changing team survey.
+
+For two agreed logs, [export checked records](checkedrows.md) and confirm any
+hidden by a search. In the example, sharing the three search results loses
+one promised log and discloses two others. For every unread log next week,
+use **Current results** on the unread view. The checks still name the old pair.
 
 For [an automated digest](accountdecision.md), a manager can start from
 Atlas Editors and still choose a personal account as operator. Naming the
@@ -135,6 +178,12 @@ Another *Return* has the same heading level under a different parent. Choosing
 it would move the letter into another part. A [Preview stop](writereturn.md)
 that follows the scene from line 69 to 135 can bring the writer back.
 Remembering only the old scroll position would show a different scene.
+
+Use Local Editor to [read a linked Markdown file](linkedfile.md) and
+return to a selected sentence. East and West both have an *Index* with
+a *Night watch* heading. One says ring once, the other twice. Verify the
+folder in the picker. A writer who relies on automatic path resolution
+or link repair after renames needs a workspace that knows the folder.
 
 [Rename a character](replacepass.md) in narration and keep the quotation.
 Now let two writers change different occurrences of the same line. [Comparing
