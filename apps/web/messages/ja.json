@@ -17792,6 +17792,7 @@
   "software_choice_remove": "削除",
   "software_choice_replace": "選択を変更",
   "software_choice_requirements": "条件が変わりました。ファイルを再確認してください。",
+  "software_choice_review": "選んだファイルを確認",
   "software_choice_saved": "前回の選択",
   "software_choice_scope": "このタブで最大4件のバージョンを候補にできます。",
   "software_choice_selected": "選択したファイル",

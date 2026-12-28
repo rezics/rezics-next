@@ -17792,6 +17792,7 @@
   "software_choice_remove": "移除",
   "software_choice_replace": "替换我的选择",
   "software_choice_requirements": "要求已更改，请重新核对此文件。",
+  "software_choice_review": "复核已选文件",
   "software_choice_saved": "上次选择的文件",
   "software_choice_scope": "可在本标签页中保留最多四个候选版本。",
   "software_choice_selected": "已选文件",

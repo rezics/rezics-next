@@ -17792,6 +17792,7 @@
   "software_choice_remove": "Retirer",
   "software_choice_replace": "Remplacer mon choix",
   "software_choice_requirements": "Les critères ont changé. Vérifiez ce fichier.",
+  "software_choice_review": "Vérifier le choix du fichier",
   "software_choice_saved": "Choix précédent",
   "software_choice_scope": "Gardez jusqu’à quatre versions dans cet onglet.",
   "software_choice_selected": "Fichier choisi",

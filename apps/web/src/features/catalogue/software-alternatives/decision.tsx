@@ -240,7 +240,15 @@ function Candidate(props: Row) {
       ) : !item ? (
         <div role="status" className="space-y-1">
           <p>{m.software_choice_unavailable({}, o)}</p>
-          <Button type="button" variant="outline" className={action} onClick={() => void query.refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            className={action}
+            onClick={() => {
+              heading.current?.focus();
+              void query.refetch();
+            }}
+          >
             {m.subject_section_retry({}, o)}
           </Button>
         </div>
@@ -295,7 +303,7 @@ function Candidate(props: Row) {
               <Files {...props} candidate={item} />
             ) : (
               <Button type="button" variant="secondary" className={action + ' mt-2'} onClick={toggle} data-files={id}>
-                {m.software_pair_pick_file({}, o)}{' '}
+                {chosen ? m.software_choice_review({}, o) : m.software_pair_pick_file({}, o)}{' '}
                 <span className="sr-only">
                   {item.title} {suffix}
                 </span>
@@ -311,10 +319,10 @@ function Candidate(props: Row) {
   );
 }
 
-export function Decision(props: Props) {
+export function Decision(props: Props & { startWithList: boolean }) {
   const { list, locale, licenseLabel, save } = props;
   const o = { locale: locale as never };
-  const [active, expand] = useState(list.chosen?.release);
+  const [active, expand] = useState(props.startWithList ? undefined : list.chosen?.release);
   const [draft, edit] = useState<List['needs']>();
   const name = useId();
   const head = useRef<HTMLButtonElement>(null);
