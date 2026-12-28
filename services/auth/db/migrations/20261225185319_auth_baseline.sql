@@ -1473,9 +1473,6 @@ BEGIN
       RAISE EXCEPTION 'Auth native phase worker version refused' USING ERRCODE='55000';
     END IF;
   END IF;
-  IF TG_OP='UPDATE' AND NEW.native_phase_version<OLD.native_phase_version THEN
-    RAISE EXCEPTION 'Auth native phase downgrade refused' USING ERRCODE='55000';
-  END IF;
   RETURN NEW;
 END $$;
 
@@ -1483,8 +1480,8 @@ CREATE FUNCTION public.auth_native_phase_producer_guard() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  -- This lock crosses processes and survives a pool restart. The old native
-  -- role triggers remain responsible for original source custody and history.
+  -- This lock crosses processes and survives a pool restart. The native role
+  -- triggers enforce original source custody and history.
   PERFORM 1 FROM auth_native_phase_deployment WHERE singleton AND version=3 FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Auth native phase deployment unavailable' USING ERRCODE='55000'; END IF;
   IF NULLIF(current_setting('auth.erasure_obligation',true),'') IS NOT NULL THEN
@@ -1496,16 +1493,6 @@ BEGIN
     RAISE EXCEPTION 'Auth native phase producer version refused' USING ERRCODE='55000';
   END IF;
   IF TG_OP='DELETE' THEN RETURN OLD; END IF;
-  RETURN NEW;
-END $$;
-
-CREATE FUNCTION public.auth_native_phase_upgrade_immutable() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF OLD.native_phase_upgrade IS NOT NULL AND NEW.native_phase_upgrade IS DISTINCT FROM OLD.native_phase_upgrade THEN
-    RAISE EXCEPTION 'Auth native phase upgrade evidence is immutable' USING ERRCODE='55000';
-  END IF;
   RETURN NEW;
 END $$;
 
@@ -3714,7 +3701,6 @@ CREATE TABLE public.auth_erasure (
     copies_published_at timestamp with time zone,
     native_role_version smallint DEFAULT 0 NOT NULL,
     native_phase_version smallint DEFAULT 3 NOT NULL,
-    native_phase_upgrade jsonb,
     source_route integer,
     original_native_id text,
     recovery_copy_pending text DEFAULT 'recovery-copy-coverage'::text NOT NULL,
@@ -3724,8 +3710,7 @@ CREATE TABLE public.auth_erasure (
     CONSTRAINT auth_erasure_inventory_coverage_check CHECK ((inventory_coverage = ANY (ARRAY['unknown'::text, 'covered'::text]))),
     CONSTRAINT auth_erasure_kernel_at_check CHECK ((octet_length(kernel_at) <= 64)),
     CONSTRAINT auth_erasure_kernel_identity CHECK ((((kernel_version IS NULL) AND (kernel_at IS NULL)) OR ((kernel_version > 0) AND (kernel_at IS NOT NULL)))),
-    CONSTRAINT auth_erasure_native_phase_upgrade_check CHECK ((octet_length((native_phase_upgrade)::text) <= 16384)),
-    CONSTRAINT auth_erasure_native_phase_version_check CHECK ((native_phase_version = ANY (ARRAY[1, 2, 3]))),
+    CONSTRAINT auth_erasure_native_phase_version_check CHECK ((native_phase_version = 3)),
     CONSTRAINT auth_erasure_native_role_version_check CHECK ((native_role_version = ANY (ARRAY[0, 1]))),
     CONSTRAINT auth_erasure_original_native_id_check CHECK ((octet_length(original_native_id) BETWEEN 1 AND 1024)),
     CONSTRAINT auth_erasure_recovery_copy_pending_check CHECK ((recovery_copy_pending = ANY (ARRAY['recovery-copy-custody'::text, 'recovery-copy-coverage'::text]))),
@@ -4789,7 +4774,7 @@ CREATE INDEX auth_email_change_maintenance ON public.auth_email_change (account_
 
 CREATE INDEX auth_erasure_copy_pending ON public.auth_erasure (revision, id) WHERE (copies_published_at IS NULL);
 
-CREATE INDEX auth_erasure_pending ON public.auth_erasure (revision, id) WHERE ((native_completed_at IS NULL) OR (native_role_version = 0) OR (native_phase_version < 3) OR (phase < 102));
+CREATE INDEX auth_erasure_pending ON public.auth_erasure (revision, id) WHERE ((native_completed_at IS NULL) OR (native_role_version = 0) OR (phase < 102));
 
 CREATE INDEX auth_installation_owner ON public.auth_installation (account_id, id);
 
@@ -5360,9 +5345,6 @@ CREATE TRIGGER auth_native_phase_producer_guard BEFORE INSERT OR DELETE OR UPDAT
 
 CREATE TRIGGER auth_native_phase_producer_guard BEFORE INSERT OR DELETE OR UPDATE ON public.auth_workflow_request
     FOR EACH ROW EXECUTE FUNCTION public.auth_native_phase_producer_guard();
-
-CREATE TRIGGER auth_native_phase_upgrade_immutable BEFORE UPDATE ON public.auth_erasure
-    FOR EACH ROW EXECUTE FUNCTION public.auth_native_phase_upgrade_immutable();
 
 CREATE TRIGGER auth_native_registration_identity BEFORE UPDATE ON public.auth_registration_stage
     FOR EACH ROW EXECUTE FUNCTION public.auth_native_registration_identity();
