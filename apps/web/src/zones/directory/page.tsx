@@ -107,7 +107,7 @@ export function ZoneDirectoryPage({
   }, [router, page]);
   const messages = { locale };
   const home = !catalogue && !cursor && !primaryLanguage;
-  const title = heading ?? (home ? m.following_kind_zone({}, messages) : m.zone_directory_heading({}, messages));
+  const title = home ? m.following_kind_zone({}, messages) : m.zone_directory_heading({}, messages);
   const entries = page.zones.map((zone) => (
     <li key={zone.id} className="min-w-0 py-2">
       <ZoneDirectoryCard zone={zone} locale={locale} />
@@ -133,8 +133,9 @@ export function ZoneDirectoryPage({
             tabIndex={-1}
             className={zoneId ? 'sr-only focus:not-sr-only' : undefined}
           >
-            {title}
+            {heading ?? title}
           </PageHeading>
+          {zoneId && !home && heading !== title && <h2 className="text-xl font-semibold">{title}</h2>}
           {home ? (
             <p className="mt-1 max-w-prose text-sm text-muted-foreground">{m.zone_directory_intro({}, messages)}</p>
           ) : (

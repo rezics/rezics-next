@@ -8,6 +8,7 @@ import {
   configuredStaticZoneHomeFake as siteHome,
   configuredStaticZonePrivateFake as privateZone,
 } from '../../../zones/static-fakes';
+import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { subject } from '../../../kernel/recorded/subject.json';
 import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
@@ -299,11 +300,25 @@ export const CopyClubDirections: Story = {
   },
 };
 
+// The reader can leave an unavailable or withdrawn site through the public directory.
+function withDirectory(prepare: () => () => void) {
+  return () => {
+    const releaseDirectory = prepareZoneDirectoryStory();
+    const releaseReader = prepare();
+    return () => {
+      releaseReader();
+      releaseDirectory();
+    };
+  };
+}
+
+const prepareClosedClub = withDirectory(closedClub.prepare);
+
 export const ClubWithdrawn: Story = {
   name: 'The owner withdraws the guide before the next visit',
   tags: ['!dev', 'interaction'],
   render: () => (
-    <PageStory visitor="Signed Out" path={`/zones/${club}/directions`} prepareFixture={closedClub.prepare} />
+    <PageStory visitor="Signed Out" path={`/zones/${club}/directions`} prepareFixture={prepareClosedClub} />
   ),
   async play({ canvasElement, canvas }) {
     await canvas.findByRole('heading', { name: 'Finding our garden' });
@@ -312,10 +327,9 @@ export const ClubWithdrawn: Story = {
     expect(canvasElement.querySelector('[data-zone-masthead]')).toBeNull();
     expect(canvasElement).not.toHaveTextContent(clubName);
     expect(canvasElement).not.toHaveTextContent('Finding our garden');
-    expect(canvas.getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/zones?view=all`,
-    );
+    const directory = canvas.getByRole('link', { name: m.zone_directory_heading() });
+    await openByKeyboard(`/${getLocale()}/zones?view=all`)(directory);
+    await expect(await canvas.findByRole('list', { name: m.zone_directory_heading() })).toBeVisible();
   },
 };
 
@@ -328,13 +342,17 @@ export const EmptyDocument: Story = {
 export const UnavailableRead: Story = {
   name: 'Unavailable routed read',
   play: unavailableReadReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${unavailableZone}`} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={`/zones/${unavailableZone}`} prepareFixture={prepareZoneDirectoryStory} />
+  ),
 };
 
 export const PrivateOrMissing: Story = {
   name: 'Private Zone appears missing to an anonymous reader',
   play: privateMissingReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${privateZone.zone.id}`} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={`/zones/${privateZone.zone.id}`} prepareFixture={prepareZoneDirectoryStory} />
+  ),
 };
 
 export const SourceReadClosed: Story = {
@@ -360,7 +378,9 @@ export const SourceReadUnavailable: Story = {
     },
   },
   play: unavailableReadReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${unavailableZone}`} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={`/zones/${unavailableZone}`} prepareFixture={prepareZoneDirectoryStory} />
+  ),
 };
 
 const guide = zoneReadVisit(siteGuide.zone.id, (target, index) => {
@@ -371,10 +391,12 @@ const guide = zoneReadVisit(siteGuide.zone.id, (target, index) => {
     );
 });
 
+const prepareGuide = withDirectory(guide.prepare);
+
 export const GuideUnavailable: Story = {
   name: 'A temporary interruption on the saved guide',
   render: () => (
-    <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} prepareFixture={guide.prepare} />
+    <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} prepareFixture={prepareGuide} />
   ),
   play: unavailableReadReady,
 };

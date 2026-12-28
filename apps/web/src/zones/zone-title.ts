@@ -30,7 +30,11 @@ export function zoneHeadline(document: CompositionDocument, locale: string) {
   if (first?.type === 'Slot' && first.props.name === 'hero') {
     title = undefined;
     for (const node of walkStructuralContent(platformRegistry, first.props.children)) {
-      if (node.type !== 'Heading' || node.props.level !== 1) continue;
+      // Personal slots and interactive panels can have headings absent from the reader.
+      if (node.type === 'Slot' && node.props.name === 'personal') return;
+      if (node.type === 'Columns' || node.type === 'Stack' || node.type === 'Slot' || node.type === 'Text') continue;
+      if (node.type !== 'Heading') return;
+      if (node.props.level !== 1) continue;
       if (title) return;
       title = node;
     }
