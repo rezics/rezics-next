@@ -164,7 +164,7 @@ export function browse(
           return false;
         let prefix = '';
         for (const { term, idOnly } of terms) {
-          if (term.length >= 8 && item.startsWith(term) && (filter === 'trash' || liveItem(row))) {
+          if (term.length >= 8 && (filter === 'trash' || liveItem(row)) && item.startsWith(term)) {
             if (term.length > prefix.length) prefix = term;
           } else if (idOnly || !lib.words(row).includes(term)) return false;
         }

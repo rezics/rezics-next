@@ -60,6 +60,16 @@ short **Item** references beside their titles. Check that reference again in the
 details or the organization dialog. On a phone, **Back to items** returns to the same row
 while it remains in the results.
 
+To find that item again, enter the reference in **Search items**, for example
+`Item 0000001f-15cf`. Start with at least eight characters of the **Item ID** and
+keep the hyphens. If several IDs match, enter more of the reference or compare the
+rows before opening one. You can also combine a bare prefix with a name or site,
+as in `portal 0000001f`. A bare prefix can also match ordinary text.
+
+Search stays in the current vault and respects the selected folder, tag, type or saved
+filter. **Clear search** keeps those choices. To look more widely, choose **All items**
+and **All types**. For a deleted item, open **Trash**.
+
 Choose the tag icon (**Organize for me**) in **All items** to file an item without opening
 its contents. For conflicting versions, open the item to review them first. You can also
 choose **Organize** in the details. Mark a favorite, assign a personal folder or apply

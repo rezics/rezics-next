@@ -29,6 +29,10 @@ to identify the login. If two rows still look alike, compare the short **Item** 
 The same reference appears when you open the item or organize it. On a phone,
 **Back to items** returns to your result.
 
+To return later, enter the reference in **Search items** in the same vault. If two logins
+start with `0000001f`, enter the rest of the reference you saw, such as `Item 0000001f-15cf`.
+If your item is missing, check the selected type or folder.
+
 To file an item without opening it, choose the tag icon (**Organize for me**) beside the
 result. Pick a folder, add tags or mark it as a favorite, then choose **Save**. These
 changes are private, even for an item someone shared with you.
