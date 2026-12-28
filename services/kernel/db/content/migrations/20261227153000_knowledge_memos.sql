@@ -8,6 +8,9 @@ CREATE TABLE content.knowledge_memo (
     pinned boolean NOT NULL DEFAULT false,
     tags text[] NOT NULL DEFAULT '{}'
         CHECK (cardinality(tags) <= 12 AND array_position(tags, NULL) IS NULL),
+    task_total integer NOT NULL,
+    task_open integer NOT NULL,
+    CONSTRAINT knowledge_memo_task_counts CHECK (task_open BETWEEN 0 AND task_total),
     folded_text text COLLATE "C" NOT NULL CHECK (octet_length(folded_text) BETWEEN 1 AND 4194304),
     created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
     original_captured_at timestamptz CHECK (
@@ -64,6 +67,12 @@ CREATE INDEX knowledge_memo_active ON content.knowledge_memo (route, owner_accou
     WHERE deleted_at IS NULL AND purge_started_at IS NULL;
 CREATE INDEX knowledge_memo_pin ON content.knowledge_memo (route, owner_account_id, pinned, captured_at DESC, memo_id DESC)
     WHERE deleted_at IS NULL AND purge_started_at IS NULL;
+-- Both the combined checklist timeline and a single status must seek in capture order.
+CREATE INDEX knowledge_memo_tasks ON content.knowledge_memo (route, owner_account_id, captured_at DESC, memo_id DESC)
+    WHERE deleted_at IS NULL AND purge_started_at IS NULL AND task_total > 0;
+CREATE INDEX knowledge_memo_task_status ON content.knowledge_memo
+    (route, owner_account_id, (CASE WHEN task_open > 0 THEN 'open' ELSE 'done' END), captured_at DESC, memo_id DESC)
+    WHERE deleted_at IS NULL AND purge_started_at IS NULL AND task_total > 0;
 CREATE INDEX knowledge_memo_trash ON content.knowledge_memo (route, owner_account_id, deleted_at DESC, memo_id DESC)
     WHERE deleted_at IS NOT NULL AND purge_started_at IS NULL;
 CREATE UNIQUE INDEX knowledge_memo_due ON content.knowledge_memo (deleted_at, route, purge_order)

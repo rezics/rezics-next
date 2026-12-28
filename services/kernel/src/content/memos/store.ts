@@ -27,6 +27,8 @@ export async function memoRevision(
 }
 
 export type MemoSummaryRow = {
+  task_total: number;
+  task_open: number;
   memo_id: string;
   revision_id: string;
   version_id: string;
