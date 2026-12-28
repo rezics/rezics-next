@@ -9,7 +9,7 @@ import type { Promotion, SaleWindow } from '../economy/promotion-contract.ts';
 import { indexStockFile, type StockFile } from './asset-stock-file.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import {
-  inventorySchema,
+  assetInventorySchema,
   type Approval,
   type ShopOffer,
   type Inventory,
@@ -32,7 +32,7 @@ export function loadStock(directory: string): Stock {
     return bytes;
   }
   const inventory: unknown = JSON.parse(read('store.json', 256 * 1024).toString('utf8'));
-  if (!Value.Check(inventorySchema, inventory)) throw new Error('Invalid asset shop inventory.');
+  if (!Value.Check(assetInventorySchema(), inventory)) throw new Error('Invalid asset shop inventory.');
   const ids = new Set(inventory.offers.map((row) => row.id));
   if (ids.size !== inventory.offers.length) throw new Error('Duplicate offer ID.');
   validatePromotions(inventory.promotions ?? [], inventory.assetId, ids);
