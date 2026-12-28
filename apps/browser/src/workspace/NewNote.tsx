@@ -7,8 +7,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus } from 'lucide-react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useDraftWarning } from './common';
-import { errorText, type Run, type Workspace } from './library';
-import { hasNoteContent, noteTitleLimit, openNote, saveNote, type NoteText } from './note-library';
+import { errorText, readLibrary, type Workspace } from './library';
+import { hasNoteContent, noteDisplay, noteTitleLimit, openNote, saveNote, type NoteText } from './note-library';
 import { TabAlreadyOpened } from './tabMembership';
 
 type Draft = NoteText & { saving?: boolean; error?: string };
@@ -51,7 +51,80 @@ export function NewNoteDrafts({
   return <DraftContext.Provider value={{ draft: drafts.get(id), change }}>{children}</DraftContext.Provider>;
 }
 
-export function NewNote({ space, run, created }: { space: Workspace; run: Run; created: () => void }) {
+type Saved = {
+  id: string;
+  state: 'opening' | 'failed' | 'unavailable' | TabAlreadyOpened;
+};
+
+function SavedNote({
+  space,
+  saved,
+  code,
+  retry,
+  close,
+}: {
+  space: Workspace;
+  saved: Saved;
+  code?: string;
+  retry: () => void;
+  close: () => void;
+}) {
+  const note = space.notes?.find((item) => item.id === saved.id);
+  const action = useRef<HTMLButtonElement>(null);
+  const opening = saved.state === 'opening';
+  const retryable = saved.state === 'failed' && !!note;
+  useEffect(() => {
+    if (!opening) action.current?.focus();
+  }, [opening, retryable]);
+
+  if (opening) return <p role="status">Opening tab…</p>;
+  return (
+    <div className="workspace-form">
+      {note && (
+        <div className="font-medium wrap-anywhere">
+          <bdi>{noteDisplay(note).title}</bdi>
+          {code && (
+            <>
+              {' '}
+              <code dir="ltr" className="text-xs">
+                {code}
+              </code>
+            </>
+          )}
+        </div>
+      )}
+      <p role="status">
+        {saved.state instanceof TabAlreadyOpened ? (
+          saved.state.message
+        ) : retryable ? (
+          <>The tab didn’t open. Trying again won’t create another note.</>
+        ) : (
+          <>
+            This note is no longer available in <bdi>{space.name}</bdi>.
+          </>
+        )}
+      </p>
+      <FormActions className="justify-end">
+        <Button
+          ref={retryable ? undefined : action}
+          variant={retryable ? 'ghost' : 'default'}
+          className="ui-control"
+          onClick={close}
+        >
+          Done
+        </Button>
+        {retryable && (
+          <Button ref={action} className="ui-control" onClick={retry}>
+            Open saved note
+          </Button>
+        )}
+      </FormActions>
+    </div>
+  );
+}
+
+export function NewNote({ space, codes }: { space: Workspace; codes: Map<string, string> }) {
+  const [saved, setSaved] = useState<Saved>();
   const { draft, change } = useContext(DraftContext)!;
   const [open, setOpen] = useState(false);
   const [discard, confirmDiscard] = useState(false);
@@ -62,12 +135,12 @@ export function NewNote({ space, run, created }: { space: Workspace; run: Run; c
   const editingTitle = useRef(false);
   const keep = useRef<HTMLButtonElement>(null);
   const failure = useRef<HTMLParagraphElement>(null);
-  const saving = useRef<AbortController | null>(null);
+  const pending = useRef<AbortController | null>(null);
   const name = draft?.name ?? '';
   const text = draft?.body ?? '';
-  const busy = !!draft?.saving;
+  const busy = !!draft?.saving || saved?.state === 'opening';
 
-  useEffect(() => () => saving.current?.abort(), []);
+  useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (discard) keep.current?.focus();
     else if (open) (editingTitle.current ? title : body).current?.focus();
@@ -88,33 +161,51 @@ export function NewNote({ space, run, created }: { space: Workspace; run: Run; c
     else setOpen(false);
   }
 
-  async function create() {
-    if (!open || discard || !draft || busy || saving.current || !hasNoteContent(draft)) return;
+  async function openSaved(id: string) {
+    if (pending.current) return;
     const controller = new AbortController();
-    saving.current = controller;
+    pending.current = controller;
+    setSaved({ id, state: 'opening' });
+    try {
+      const current = await readLibrary();
+      if (controller.signal.aborted) return;
+      const owner = current.spaces.find((s) => s.id === space.id);
+      if (current.current !== space.id || !owner?.notes?.some((note) => note.id === id)) {
+        setSaved({ id, state: 'unavailable' });
+        return;
+      }
+      await openNote(space.id, id);
+      setSaved(undefined);
+      setOpen(false);
+    } catch (error) {
+      setSaved({ id, state: error instanceof TabAlreadyOpened ? error : 'failed' });
+    } finally {
+      pending.current = null;
+    }
+  }
+
+  async function create() {
+    if (!open || discard || saved || !draft || busy || pending.current || !hasNoteContent(draft)) return;
+    const controller = new AbortController();
+    pending.current = controller;
     const value = { name, body: text };
     change({ ...value, saving: true });
+    let id: string;
     try {
-      const id = await saveNote(space.id, { ...value, references: [] }, undefined, { create: controller.signal });
-      clearDraft();
-      if (controller.signal.aborted) return;
-      created();
-      run(async () => {
-        try {
-          await openNote(space.id, id);
-        } catch (error) {
-          if (error instanceof TabAlreadyOpened) throw error;
-          throw new Error('Note saved. The tab did not open. Open the note from Notes.');
-        }
-      });
+      id = await saveNote(space.id, { ...value, references: [] }, undefined, { create: controller.signal });
     } catch (error) {
       change({
         ...value,
         error: controller.signal.aborted ? 'Save interrupted. Try again.' : errorText(error),
       });
+      return;
     } finally {
-      saving.current = null;
+      pending.current = null;
     }
+    // The write committed. Further attempts must only open this record.
+    change();
+    editingTitle.current = false;
+    if (!controller.signal.aborted) void openSaved(id);
   }
 
   return (
@@ -131,7 +222,7 @@ export function NewNote({ space, run, created }: { space: Workspace; run: Run; c
         )}
       </Button>
       <ResponsiveDialog
-        title={discard ? 'Discard draft?' : 'New note'}
+        title={saved ? 'Note saved' : discard ? 'Discard draft?' : 'New note'}
         description={null}
         closeLabel="Close"
         open={open}
@@ -139,12 +230,23 @@ export function NewNote({ space, run, created }: { space: Workspace; run: Run; c
           if (!next) close();
         }}
         onOpenChangeComplete={(next) => {
-          if (!next) confirmDiscard(false);
-          else if (!discard && !body.current?.form?.contains(document.activeElement))
+          if (!next) {
+            confirmDiscard(false);
+            setSaved(undefined);
+          } else if (!saved && !discard && !body.current?.form?.contains(document.activeElement))
             (editingTitle.current ? title : body).current?.focus();
         }}
         finalFocus={() => trigger.current ?? false}
       >
+        {saved && (
+          <SavedNote
+            space={space}
+            saved={saved}
+            code={codes.get(saved.id)}
+            close={close}
+            retry={() => void openSaved(saved.id)}
+          />
+        )}
         {discard && (
           <div className="workspace-form">
             <p className="[overflow-wrap:anywhere]">
@@ -161,7 +263,7 @@ export function NewNote({ space, run, created }: { space: Workspace; run: Run; c
           </div>
         )}
         <form
-          className={discard ? 'hidden' : 'workspace-form gap-3 max-sm:gap-2'}
+          className={discard || saved ? 'hidden' : 'workspace-form gap-3 max-sm:gap-2'}
           onSubmit={(event) => {
             event.preventDefault();
             void create();
