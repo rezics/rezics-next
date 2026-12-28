@@ -856,13 +856,13 @@
         "services/kernel/src/content/source-fence-schemas.ts",
         "services/kernel/src/content/realm-subject-source.ts",
         "services/kernel/src/content/review-discovery-changes.ts",
-        "services/kernel/src/content/adapters/subject-document.ts",
         "services/kernel/src/content/read-cover-reference.sql",
         "services/kernel/src/content/read-source-fences.sql"
       ],
       "allowedDependencies": [
         "benchmark-reports",
         "benchmark-tasks",
+        "composition",
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
@@ -3615,6 +3615,7 @@
         "@rezics/composition",
         "@rezics/composition/chapter-discovery",
         "@rezics/composition/display",
+        "@rezics/composition/zone-media",
         "@rezics/composition/profiles/*.json",
         "@rezics/composition/schema/*.json",
         "packages/composition/src/page-context.ts"
@@ -3671,6 +3672,7 @@
       ],
       "publicEntries": [
         "@rezics/definitions/contract",
+        "@rezics/definitions/language-limits",
         "@rezics/definitions/schema/release.json",
         "@rezics/definitions/reviewed-vocabulary",
         "@rezics/definitions/bundled-display",

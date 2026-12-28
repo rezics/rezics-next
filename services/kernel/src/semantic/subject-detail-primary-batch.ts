@@ -29,9 +29,6 @@ FROM ${requests} CROSS JOIN LATERAL (${identityForRequest}) identity`;
   });
 }
 
-export const subjectDetailHolderBatchSql = publicBookHolders.sql;
-export const subjectDetailSingleHolderSql = publicBookHolders.singleSql;
-
 type Read<T> = (
   client: PoolClient,
   identity: SubjectDetailIdentity,
