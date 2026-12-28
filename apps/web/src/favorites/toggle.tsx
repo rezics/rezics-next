@@ -1,7 +1,6 @@
 import { sameResource, type CollectionTarget } from '@rezics/operations/resource';
 import { toast } from '@rezics/ui/toaster';
 import { Bookmark, RefreshCw } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { audienceLabel, type RecordAudience } from '../library/record-audience';
 import type { FavoriteEntry, FavoriteStates } from './contract';
@@ -17,13 +16,13 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../paraglide/messages.js';
 import {
-  favoritesKey,
   type FavoritesReader,
   readCurrentFavorites,
   useFavoriteAdmission,
   useFavoriteCommand,
   useFavoritesReader,
 } from './current';
+import { useFavoriteState } from './state';
 
 function destination(audience?: RecordAudience) {
   return audience ? [m.favorites_heading(), audienceLabel(audience)].join(' · ') : m.favorites_heading();
@@ -81,16 +80,7 @@ export function useBookmark(
   const list = useFavoriteAdmission('list') === 'available';
   const save = useFavoriteAdmission('save') === 'available';
   const remove = useFavoriteAdmission('remove') === 'available';
-  const query = useQuery({
-    queryKey: [...favoritesKey, reader?.id, 'single', target],
-    enabled: !!reader && read && !batch,
-    queryFn: ({ signal }) =>
-      readCurrentFavorites(reader!, { subject: reader!.subject, kind: 'states', target }, signal),
-    retry: false,
-    gcTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
-  });
+  const query = useFavoriteState(reader, target, read && !batch);
   const result = query.data;
   const favorite = batch
     ? batch.favorite

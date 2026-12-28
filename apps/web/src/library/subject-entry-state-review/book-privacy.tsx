@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowUpRight } from 'lucide-react';
+import { SubjectFavoriteVisibility } from '../../favorites/subject-visibility';
+import { ReadingMatches, ReadingMatchChoices } from '../../features/pages/reading-matches';
 import { subjectOwnRatingQuery } from '../../features/pages/subject-queries';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -9,10 +11,13 @@ import { LikeAction } from '../../threads/like-action';
 import { OwnRatingReviews } from '../../threads/own-rating-reviews';
 import { useHistoryAddress, useHistoryCurrentOrigin } from '../activity/history-current-origin';
 import { Exposure } from '../application';
+import { entryTargetScope } from '../entry-title';
 import { FollowVisibility } from '../follow-visibility';
+import { ReadingFeedbackAction } from '../reading-signals/action';
 import { audienceLabel } from '../record-audience';
 import { recordHref } from '../record-links';
 import type { SubjectReference } from '../subject-ref';
+import { BookPrivacyRatingContext } from './rating';
 
 type Props = {
   subject: SubjectReference;
@@ -88,6 +93,14 @@ function OwnerLink({ href, label }: { href: string; label: string }) {
 }
 
 export function BookPrivacy({ subject, locale, allowLike, publicCollections, current, close }: Props) {
+  const rating = useContext(BookPrivacyRatingContext);
+  const work = subject.type === 'schema:Book';
+  if (!work && subject.type !== 'bf:Instance') return null;
+  const editor =
+    rating?.subjectId === subject.id && rating.subjectType === subject.type && rating.locale === locale
+      ? rating.editor
+      : null;
+  const title = [entryTargetScope({ id: subject.id, type: subject.type }), subject.label].join(' · ');
   return (
     <section className="grid min-w-0 gap-2 border-t pt-4 text-sm wrap-anywhere">
       <h3 className="font-semibold">{m.reading_privacy_heading()}</h3>
@@ -112,17 +125,26 @@ export function BookPrivacy({ subject, locale, allowLike, publicCollections, cur
             close={close}
           />
         </Exposure>
-        {subject.type === 'schema:Book' && (
-          <Exposure operation="rating.vote_get">
+        <SubjectFavoriteVisibility subjectId={subject.id} title={title} current={current} />
+        <Exposure operation="rating.vote_get">
+          {editor ? (
+            <div className="grid min-w-0 gap-2 py-2">
+              {work && (
+                <p className="flex flex-wrap justify-between gap-2">
+                  {m.reading_privacy_work_rating()}
+                  {rating?.audience && <span className="font-medium">{audienceLabel(rating.audience)}</span>}
+                </p>
+              )}
+              {editor}
+            </div>
+          ) : work ? (
             <WorkRating subject={subject} locale={locale} current={current} />
-          </Exposure>
-        )}
+          ) : null}
+        </Exposure>
       </div>
       <p>
         {m.reading_privacy_votes()} {m.work_rating_anonymous()}
       </p>
-      <p>{m.reading_privacy_publications()}</p>
-      {publicCollections}
       <div className="flex flex-wrap items-center gap-x-4">
         <Exposure operation="rating.own_votes_page">
           <OwnerLink
@@ -130,6 +152,29 @@ export function BookPrivacy({ subject, locale, allowLike, publicCollections, cur
             label={m.reading_privacy_public_ratings()}
           />
         </Exposure>
+        {!allowLike && (
+          <OwnerLink href={recordHref(locale, { kind: 'likes', audience: 'all' })} label={m.library_manage_likes()} />
+        )}
+        <Exposure operation="content_favorite.list">
+          <OwnerLink href={recordHref(locale, { kind: 'favorites', audience: 'all' })} label={m.favorites_heading()} />
+        </Exposure>
+      </div>
+      <div className="grid min-w-0 gap-2 border-t py-3">
+        <p>{m.reading_privacy_feedback()}</p>
+        <ReadingFeedbackAction subjectId={subject.id} title={title} />
+      </div>
+      {work && (
+        <div className="grid min-w-0 gap-2 border-t py-3">
+          <p>{m.reading_privacy_partners()}</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <ReadingMatches subjectId={subject.id} title={subject.label} locale={locale} />
+            <ReadingMatchChoices locale={locale} />
+          </div>
+        </div>
+      )}
+      <p className="border-t pt-3">{m.reading_privacy_publications()}</p>
+      {publicCollections}
+      <div className="flex flex-wrap items-center gap-x-4">
         <Exposure operation="account.collections">
           <OwnerLink href={`/${locale}/settings#privacy`} label={m.reading_privacy_collections()} />
         </Exposure>

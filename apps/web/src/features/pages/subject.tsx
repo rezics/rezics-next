@@ -115,6 +115,7 @@ import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } fr
 import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview, useSeriesReturn } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
+import { BookPrivacyRatingContext } from '../../library/subject-entry-state-review/rating';
 import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions } from './subject-reactions-view';
@@ -3450,6 +3451,12 @@ export function SubjectPage({
       <AboutPostProvider value={introduction}>
         {workVisit && !bookEdition && page.context?.population.kind !== 'realm' ? (
           <BookRatingProvider {...workVisit}>{scopedSurface}</BookRatingProvider>
+        ) : editionRating && ratingTarget ? (
+          <BookPrivacyRatingContext.Provider
+            value={{ subjectId: ratingTarget.id, subjectType: 'bf:Instance', locale, editor: editionRating }}
+          >
+            {scopedSurface}
+          </BookPrivacyRatingContext.Provider>
         ) : (
           scopedSurface
         )}

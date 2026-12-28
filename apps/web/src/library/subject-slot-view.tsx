@@ -1,7 +1,9 @@
-import { bookReading, useReadingAction } from './activity/reading-finish/action';
+import { useReadingAction } from './activity/reading-finish/action';
+import { bookReading } from './activity/reading-finish/target';
 import { EditionReadRetry, EditionReceipt } from './subject-entry-state-review/edition-result';
 import { ReadingFeedbackAction } from './reading-signals/action';
 import { audienceLabel } from './record-audience';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { SavedChapterLink } from '../books/reader/saved-chapter-link';
@@ -402,6 +404,8 @@ function SubjectLibrarySlotView({
   const returnTo = subjectSlotReturnTo(managing ? managementReturn : currentHref, subject, locale);
   const router = useRouter();
   const [hydrated, setHydrated] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const privacyOpener = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(false);
   const [actionResult, setActionResult] = useState(data.result);
   const [savedEntry, setSavedEntry] = useState<SubjectLibraryMutationResponse['entry']>();
@@ -2352,6 +2356,61 @@ function SubjectLibrarySlotView({
       {libraryEntryTitle(subject.type, locale)}
     </Link>
   );
+  const showBookPrivacy = (current: () => boolean, close: () => void) => (
+    <Suspense fallback={<p role="status">{m.save_to_rezics_loading()}</p>}>
+      <BookPrivacy
+        subject={subject}
+        locale={locale}
+        allowLike={!!allowLike}
+        publicCollections={publicCollectionList(true, current)}
+        current={current}
+        close={close}
+      />
+    </Suspense>
+  );
+  // A reader may still withdraw other records when this visit has no editable status menu.
+  const separatePrivacy =
+    book &&
+    (!quick || !canChooseState) &&
+    hydrated &&
+    data.session === 'signed-in' &&
+    entryLifetime.current('library_entry.get') && (
+      <>
+        <Button
+          ref={privacyOpener}
+          type="button"
+          variant="outline"
+          className="ui-control h-auto max-w-full whitespace-normal"
+          aria-haspopup="dialog"
+          onClick={() => setPrivacyOpen(true)}
+        >
+          {m.reading_finish_review()}
+        </Button>
+        <ResponsiveDialog
+          open={privacyOpen}
+          onOpenChange={setPrivacyOpen}
+          title={m.reading_finish_review()}
+          description={[subject.label, entryTargetScope(subject, editionFacts)].filter(Boolean).join(' · ')}
+          closeLabel={m.library_entry_reading_close()}
+          finalFocus={() => privacyOpener.current ?? false}
+          className="sm:max-w-lg"
+        >
+          {privacyOpen && (
+            <div className="grid min-w-0 gap-3 pb-2 text-sm">
+              {entry?.audience && (
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                  <span>
+                    {entryStateLabel} · {audienceLabel(entry.audience)}
+                  </span>
+                  {manageLink}
+                </div>
+              )}
+              {showBookPrivacy(() => entryLifetime.current('library_entry.get'), () => setPrivacyOpen(false))}
+            </div>
+          )}
+        </ResponsiveDialog>
+      </>
+    );
   const stateControl = (locked: boolean) =>
     canChooseState ? (
       <Exposure operation="library_entry.put">
@@ -2394,22 +2453,7 @@ function SubjectLibrarySlotView({
             uncertain={uncertainEntry.current !== null}
             conflict={entryConflict}
             onReading={finish?.start}
-            privacy={
-              quick && book
-                ? (current, close) => (
-                    <Suspense fallback={<p role="status">{m.save_to_rezics_loading()}</p>}>
-                      <BookPrivacy
-                        subject={subject}
-                        locale={locale}
-                        allowLike={!!allowLike}
-                        publicCollections={publicCollectionList(true, current)}
-                        current={current}
-                        close={close}
-                      />
-                    </Suspense>
-                  )
-                : undefined
-            }
+            privacy={quick && book ? showBookPrivacy : undefined}
             onSave={saveReviewedEntry}
             onDismissConflict={() => {
               setEntryConflict(null);
@@ -2436,6 +2480,7 @@ function SubjectLibrarySlotView({
             </Button>
           )}
           {finish?.dialog}
+          {separatePrivacy}
         </>
       );
   }
@@ -2814,6 +2859,7 @@ function SubjectLibrarySlotView({
         </div>
       ) : null}
 
+      {separatePrivacy}
       {quick && !showPanel && publicCollections}
       {wishControl}
       {quick && data.session === 'signed-in' && (!hydrated || (!grouped && labelAccess)) && (

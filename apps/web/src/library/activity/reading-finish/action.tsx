@@ -10,10 +10,14 @@ import type { SubjectReference } from '../../subject-ref';
 import type { SubjectSlotEntry } from '../../subject-slot';
 import { displayLibraryTitle } from '../../title';
 import type { ProgressSessionCore } from '../progress/progress-reads';
+import { bookReading, bookSessionSubject } from './target';
 
 const ReadingDialog = lazy(() => import('./dialog'));
 
-export const bookReading = (type: string) => type === 'schema:Book' || type === 'bf:Instance';
+export function completionLabel(session: ProgressSessionCore, confirm = false) {
+  if (bookSessionSubject(session)) return confirm ? m.reading_finish_only_confirm() : m.reading_finish_only();
+  return confirm ? m.library_progress_confirm_complete() : m.library_progress_complete();
+}
 
 type Options = {
   subject: SubjectReference | null;
@@ -72,7 +76,7 @@ export function useReadingAction({ subject, admitted, editionFacts, session, cur
             if (result.current.attempted && current()) refresh(result.current.entry);
           }
         }}
-        title={m.reading_finish_action()}
+        title={session ? m.reading_finish_dated() : m.reading_finish_action()}
         description={[subject.label, entryTargetScope(subject, editionFacts)].filter(Boolean).join(' · ')}
         closeLabel={m.library_entry_reading_close()}
         finalFocus={() => control.current ?? false}
@@ -101,9 +105,13 @@ export function ProgressReadingAction({
   current,
   refresh,
 }: Omit<Options, 'subject' | 'admitted'> & { subject: LibrarySubject }) {
-  const admitted = useOperation('progress_session.complete');
+  const readable = useOperation('progress_session.read');
+  const listable = useOperation('progress_session.list');
+  const completable = useOperation('progress_session.complete');
+  const readJournal = useOperation('progress_session_journal.read');
+  const updateJournal = useOperation('progress_session_journal.update');
   const action = useReadingAction({
-    admitted,
+    admitted: readable && listable && completable && readJournal && updateJournal,
     subject: { id: subject.id, type: subject.type, label: displayLibraryTitle(subject.label, getLocale()).text },
     session,
     current,
@@ -118,7 +126,7 @@ export function ProgressReadingAction({
         variant="outline"
         onClick={(event) => action.start(event.currentTarget)}
       >
-        {m.reading_finish_action()}
+        {session ? m.reading_finish_dated() : m.reading_finish_action()}
       </Button>
       {action.dialog}
     </>

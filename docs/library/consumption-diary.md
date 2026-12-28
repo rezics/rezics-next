@@ -15,9 +15,19 @@ First cancels the replaced continuation only after the fresh window is admitted.
 
 Open **Finish or log a reading** on a work, edition or its Progress page. A status-only
 change keeps its existing meaning. A finish targets exactly one active occurrence, or creates
-a separate occurrence for a past read. The linked edition on an existing session stays attached.
-The shelf choice always names the original Subject. [Book privacy](visibility.md#check-a-book-or-edition)
-covers the other records that can still identify the title.
+a separate occurrence for a past read. In an active book session, **Finish with a date**
+opens that exact session. **Complete without changing the journal** preserves any date
+already there. In either case, **Edit finish date and journal** opens the same session,
+including when it just left the Active filter. Correct the existing date there. A second
+reading counts as another occurrence.
+
+The shelf choice always names the original Subject. A Progress version can be any
+reader-selected item. Its ID alone cannot establish an edition or a relationship to
+the work. For [reading feedback](reading-signals.md) require the selected version's
+visible, named summary, the exact version ID and type `bf:Instance` before offering that
+edition. Show its own title and ID and explain that the relationship is unverified.
+Otherwise offer the explicitly named original book or edition when available.
+[Book privacy](visibility.md#check-a-book-or-edition) covers independent audiences.
 
 Personal agents use an authorized `createKernelClient` for one reader. Keep
 `progress_session:list` for discovery and the annual total, `progress_session:read` for
@@ -25,7 +35,7 @@ session and journal reads, `progress_session:update` for completion and journal 
 and `progress_session:create` for a new session. All use the existing `reading_progress` gate.
 Inspect `client.progressSessionDiscovery.get({ query: { subjectId, state: 'active', limit: 20 } })`
 one page at a time, passing `next` back as `cursor` with the same filters. Confirm the
-subject, edition, session ID and allowed actions before choosing a row. Get its current
+subject, selected version, session ID and allowed actions before choosing a row. Get its current
 journal with `client.progressSessions({ sessionId }).journal.get()`. A new reading needs no
 existing row and starts with journal revision zero.
 

@@ -43,30 +43,50 @@ the record before deciding whether to retry.
 
 ### Check a book or edition
 
-Choose **Book privacy** in the status menu on the book or edition. A private status on a
-paperback can coexist with a public status on the work. Check each separately. In
-**What else can people see?**, the Like and Follow controls have their own saves. **Add to Liked**
-shows the starting choice for a new Like. A missing follow has no audience to change.
+Choose **Book privacy** in the status menu on a book or edition. The entry manager
+and the edition save receipt also have a **Book privacy** button. A private paperback
+status can coexist with a public status on the work. Review each separately.
+Saving a status never changes another audience.
 
-On the work, the overall rating shows the audience of the standard answer. **My public ratings**
-opens the account’s answers across titles, including edition and community questions. Match the
-original title, edition and question before editing. **Your reviews** finds available reviews for
-this title. A [quoted score](../products/community/reviews.md) can outlive a rating change.
-Open **Public collections** for lists containing this title, including those curated by others.
-Check **Collection privacy** for public and unlisted lists you own, and **My published logs** for
-individual snapshots. Unavailable records and partial pages leave exposure unresolved.
+- In **What else can people see?**, each Like, Follow and saved Favorite has its own
+  audience and save. **Add to Liked** shows the starting choice for a new Like. A
+  missing Follow or Favorite has no audience to change. Favorite notes stay private.
+- On an overview with an available rating editor, keep the score and change the
+  audience on the original question. **My public ratings** opens public answers
+  across titles, including edition and community questions. Select **All** to see
+  private answers too. Both audiences can contribute to anonymous averages.
+- Open [**My reading feedback**](reading-signals.md) on this exact book or edition.
+  Clear **Include my answers in public totals** and choose **Save privately** to
+  withdraw all shared answers on that record. Reader totals omit names. Small counts
+  can reveal a change, and totals can lag. Author declarations appear separately.
+- On a work, **Find a reading partner** reviews the request for that exact work. A
+  private status still allows an active [partner request](reading-matches.md) to
+  show your profile to other volunteers. Hiding Collections pauses matching. If
+  eligibility returns, your profile can reappear. Choose **Stop looking** to withdraw.
+  **My reading partner requests** lets you withdraw even when you cannot open a book.
+- **Your reviews** finds available reviews for this title. A [quoted score](../products/community/reviews.md)
+  can outlive a rating change. **Public collections** includes lists curated by others.
+  Use **Collection privacy** for your own public and unlisted lists and **My published logs**
+  for individual snapshots. These publications have separate controls. Unavailable
+  records and partial pages leave exposure unresolved.
 
 Personal agents use the same signed-in [client](../../packages/client/README.md). Read
 `libraryEntries({ subjectId })`, `follows({ targetId })` and `likes.get({ query: { targetId } })`
 for the original Subject. Keep the status revision and incarnation for PUT, the follow transaction
-ID for PATCH and the exact Subject kind and ID for the Like. Confirm each audience separately
-and read it back. A missing follow cannot authorize a new follow. An audience change never
-authorizes deleting a record or withdrawing a publication.
+ID for PATCH and the exact Subject kind and ID for the Like. For a Favorite, query
+`contentFavorites(client).states.get({ ...options, query: { family: 'subject', id: subjectId } })`
+using the owner authorization and a no-store fetch with an abort signal. Then
+patch only the audience of the returned save ID. Confirm each audience separately and read
+it back. A missing record never authorizes creation. Use the original reading feedback
+revision and reviewed answers for a private save. Check `readingMatches.get` or
+`readingMatchChoices.get` for an active request before an independently approved withdrawal
+with `seeking: false` and the exact work's revision.
 
-Opening the review adds at most one targeted Like read, one Follow read and one standard
-`subjects({ id }).ratings({ questionId }).vote.get()` on a work. A change to a Like or Follow
-adds one command and one point readback. Even a second published review can be in a different
-community. Public collections reuse the current Subject page with 20 rows per continuation.
+Opening the review adds at most one targeted Like, Follow and Favorite read each. A work
+without a mounted editor can add one `subjects({ id }).ratings({ questionId }).vote.get()`.
+The rating editors reuse the page's reader, question and revision guards. A change to a Like,
+Favorite or Follow adds one command and a point readback. Feedback and partner requests
+read on demand. Public collections reuse the current Subject page with 20 rows per continuation.
 Expand the review list to read ten at a time via `accounts({ accountId }).threads`
 with `kind: 'review'` and `reviewSubjectId`. Follow the native cursors of
 `me['rating-votes']`, `collections` and `publishedLogs` independently, including after an empty

@@ -1,6 +1,7 @@
 import { measureInput, measureText } from './elapsed-time';
 import { ReaderPositionFile } from './reader-position';
-import { ProgressReadingAction, bookReading } from '../reading-finish/action';
+import { ProgressReadingAction, completionLabel } from '../reading-finish/action';
+import { bookSessionSubject } from '../reading-finish/target';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
@@ -2140,11 +2141,12 @@ function SessionEditor({
     </>
   );
 
+  const book = bookSessionSubject(session);
   const taskActions = confirming ? (
     <Exposure operation={confirming.action === 'complete' ? 'progress_session.complete' : 'progress_session.abandon'}>
       {retrying ? (
         <span className="font-medium">
-          {confirming.action === 'complete' ? m.library_progress_complete() : m.library_progress_abandon()}
+          {confirming.action === 'complete' ? completionLabel(session) : m.library_progress_abandon()}
         </span>
       ) : null}
       {conflict ? (
@@ -2152,11 +2154,15 @@ function SessionEditor({
           {m.library_progress_finish_recovery_review()}
         </Button>
       ) : (
-        <Button className="ui-control" disabled={busy} onClick={() => confirmFinish(confirming)}>
+        <Button
+          className={book ? 'ui-control h-auto whitespace-normal' : 'ui-control'}
+          disabled={busy}
+          onClick={() => confirmFinish(confirming)}
+        >
           {retrying
             ? m.library_progress_measures_retry()
             : confirming.action === 'complete'
-              ? m.library_progress_confirm_complete()
+              ? completionLabel(session, true)
               : m.library_progress_confirm_abandon()}
         </Button>
       )}
@@ -2188,22 +2194,21 @@ function SessionEditor({
               </Button>
             </Exposure>
           ) : null}
-          {completeAllowed &&
-            session.subject &&
-            bookReading(session.subject.type) &&
-            !pendingCommand &&
-            !editing &&
-            !conflict && (
-              <ProgressReadingAction
-                subject={session.subject}
-                session={session}
-                current={() => readerIsCurrent() && (commandGuards.complete?.isCurrent() ?? true)}
-                refresh={() => void refreshHistory()}
-              />
-            )}
+          {completeAllowed && book && !pendingCommand && !editing && !conflict && (
+            <ProgressReadingAction
+              subject={book}
+              session={session}
+              current={() => readerIsCurrent() && (commandGuards.complete?.isCurrent() ?? true)}
+              refresh={() => void refreshHistory()}
+            />
+          )}
           {completeAllowed ? (
-            <Button className="ui-control" variant="outline" onClick={() => beginFinish('complete')}>
-              {m.library_progress_complete()}
+            <Button
+              className={book ? 'ui-control h-auto whitespace-normal' : 'ui-control'}
+              variant="outline"
+              onClick={() => beginFinish('complete')}
+            >
+              {completionLabel(session)}
             </Button>
           ) : null}
           {abandonAllowed ? (

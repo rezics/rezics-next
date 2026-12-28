@@ -1,6 +1,7 @@
 import { measureInput } from './elapsed-time';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { ProgressReadingAction, bookReading, useReadingAction } from '../reading-finish/action';
+import { ProgressReadingAction, completionLabel, useReadingAction } from '../reading-finish/action';
+import { bookReading, bookSessionSubject } from '../reading-finish/target';
 import { CompareViewing, ViewingDateComparison, ViewingDates, useViewingDates } from './film-dates';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { plannedFilms, ViewingFilters, ViewingVersions } from './film-viewings';
@@ -915,6 +916,9 @@ function ProgressIndexPageContent({
   const router = useRouter();
   const identity = authority?.key ?? page;
   const creatable = useOperation('progress_session.create');
+  const readJournal = useOperation('progress_session_journal.read');
+  const updateJournal = useOperation('progress_session_journal.update');
+  const journalAllowed = readJournal && updateJournal;
   const admission = useRef(creatable);
   admission.current = creatable;
   const episode = useProgressAction(authority, 'progress_session.create', creatable, identity);
@@ -1578,12 +1582,15 @@ function ProgressIndexPageContent({
                 <span className="font-semibold">{stateLabel(departed.state)}</span>
                 {receipt.allowedActions?.open.allowed !== false ? (
                   <Exposure operation="progress_session.read">
-                    <a
-                      className="ui-control inline-flex items-center underline underline-offset-4"
-                      href={`/${getLocale()}/library/progress/${encodeURIComponent(receipt.id)}`}
-                    >
-                      {m.library_progress_discovery_action_open()}
-                    </a>
+                    <SessionLink
+                      id={receipt.id}
+                      journal={
+                        departed.state === 'completed' &&
+                        !!bookSessionSubject(receipt) &&
+                        receipt.allowedActions?.edit.allowed !== false &&
+                        journalAllowed
+                      }
+                    />
                   </Exposure>
                 ) : null}
               </div>
@@ -1607,6 +1614,7 @@ function ProgressIndexPageContent({
                   session={session}
                   ratio={ratio}
                   sourcePage={page}
+                  journalAllowed={journalAllowed}
                   authority={authority}
                   reviewRow={reviewRow}
                   refreshWindow={windowActions?.refresh}
@@ -1954,10 +1962,22 @@ function sessionIdentityMetadata(session: ProgressIndex['sessions'][number]) {
   );
 }
 
+function SessionLink({ id, journal }: { id: string; journal: boolean }) {
+  return (
+    <a
+      className="ui-control inline-flex items-center underline underline-offset-4"
+      href={`/${getLocale()}/library/progress/${encodeURIComponent(id)}${journal ? '#reading-journal' : ''}`}
+    >
+      {journal ? m.reading_finish_correct() : m.library_progress_discovery_action_open()}
+    </a>
+  );
+}
+
 function SessionRow({
   session: initial,
   ratio,
   sourcePage,
+  journalAllowed,
   authority,
   reviewRow,
   refreshWindow,
@@ -1967,6 +1987,7 @@ function SessionRow({
   session: ProgressIndex['sessions'][number];
   ratio: CoverRatio;
   sourcePage: ProgressIndex;
+  journalAllowed: boolean;
   authority?: ProgressAuthority | undefined;
   reviewRow?: ProgressRowReview | undefined;
   refreshWindow?: ProgressWindowActions['refresh'];
@@ -2197,16 +2218,11 @@ function SessionRow({
     }
   }
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  const book = bookSessionSubject(session);
+  const journal = book && readable && journalAllowed && session.allowedActions?.open.allowed !== false;
   const reading = useReadingAction({
-    admitted: readable && completable && !confirming && !pending && !reviewing && !needsReview.current,
-    subject:
-      session.subject && bookReading(session.subject.type)
-        ? {
-            id: session.subject.id,
-            type: session.subject.type,
-            label: displayLibraryTitle(session.subject.label, getLocale()).text,
-          }
-        : null,
+    admitted: !!journal && listable && completable && !confirming && !pending && !reviewing && !needsReview.current,
+    subject: book && { id: book.id, type: book.type, label: displayLibraryTitle(book.label, getLocale()).text },
     session,
     current: () => rowCurrent('complete') && !intent.current && !complete.pending && !abandon.pending,
     refresh: () => refreshWindow?.(false),
@@ -2240,7 +2256,7 @@ function SessionRow({
       ? [
           {
             type: 'item' as const,
-            label: m.reading_finish_action(),
+            label: m.reading_finish_dated(),
             onSelect: () => reading.start(menuTrigger.current),
           },
         ]
@@ -2249,7 +2265,7 @@ function SessionRow({
       ? [
           {
             type: 'item' as const,
-            label: m.library_progress_complete(),
+            label: completionLabel(session),
             onSelect: () => confirm('complete'),
           },
         ]
@@ -2300,7 +2316,7 @@ function SessionRow({
         [
           [m.library_progress_discovery_action_open(), session.allowedActions.open],
           [m.library_progress_discovery_edit(), session.allowedActions.edit],
-          [m.library_progress_complete(), session.allowedActions.complete],
+          [completionLabel(session), session.allowedActions.complete],
           [m.library_progress_abandon(), session.allowedActions.abandon],
         ] as const
       ).filter(([, action]) => !action.allowed)
@@ -2409,6 +2425,11 @@ function SessionRow({
             />
           </div>
           {reading?.dialog}
+          {journal && session.state === 'completed' && session.allowedActions?.edit.allowed !== false ? (
+            <ListRowControl className="w-fit">
+              <SessionLink id={session.id} journal />
+            </ListRowControl>
+          ) : null}
           {viewing && readable && session.state === 'completed' ? (
             <CompareViewing row={session} label={[record.text, started].join(' · ')} />
           ) : null}
@@ -2417,7 +2438,7 @@ function SessionRow({
             <Exposure operation={confirming === 'abandon' ? 'progress_session.abandon' : 'progress_session.complete'}>
               <ListRowControl className="flex flex-wrap gap-2">
                 <Button
-                  className="ui-control"
+                  className={book ? 'ui-control h-auto whitespace-normal' : 'ui-control'}
                   disabled={
                     pending ||
                     (!!authority &&
@@ -2429,7 +2450,7 @@ function SessionRow({
                   onClick={() => void finish(confirming)}
                 >
                   {confirming === 'complete'
-                    ? m.library_progress_confirm_complete()
+                    ? completionLabel(session, true)
                     : m.library_progress_confirm_abandon()}
                 </Button>
                 <Button
