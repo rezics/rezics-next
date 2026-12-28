@@ -8,6 +8,7 @@ import { ArrowUpRight, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { chapterAddress, ChapterJump } from '../../books/reader/catalogue-contents';
 import { chapterMembership } from '../../books/reader/catalogue-chapters';
+import { printedChapterPosition } from '../../books/reader/chapter-number';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -270,6 +271,13 @@ export function ChapterAnnotations({
           <ChapterJump
             locale={o.locale}
             active={!!page.position || !!page.cursor}
+            requestedPosition={page.position}
+            missing={
+              !!page.position &&
+              !!loaded &&
+              loaded !== 'denied' &&
+              printedChapterPosition(loaded.rows[0]?.position) !== page.position
+            }
             jump={(position) => turn([{ cursor: null, ...(position ? { position } : {}) }])}
           />
           {loaded === undefined ? (
@@ -285,7 +293,7 @@ export function ChapterAnnotations({
             </div>
           ) : (
             <>
-              {!loaded.rows.length && <p role="status">{m.book_catalogue_empty({}, o)}</p>}
+              {!loaded.rows.length && !page.position && <p role="status">{m.book_catalogue_empty({}, o)}</p>}
               <ul className="min-w-0 divide-y border-y">
                 {loaded.rows.map((entry) => {
                   const checked = selected.some((item) => item.statement === entry.statement);

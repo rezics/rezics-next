@@ -519,7 +519,7 @@ export const RecapStop: Story = {
     await expect(await dialog.findByRole('button', { name: stop(1) })).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: stop(2) }));
     const page = within(canvasElement);
-    await page.findByRole('heading', { name: stop(2) });
+    await page.findByRole('heading', { level: 2, name: stop(2) });
     await expect(await page.findByRole('link', { name: m.atlas_reader_chapter({ chapter: '1601' }) })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: copy.leave }));
     await page.findByRole('textbox', { name: m.book_catalogue_jump() });
