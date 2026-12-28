@@ -2,7 +2,6 @@ import { useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import { stepLocator } from '../../subject/step-locator';
 import type { Method } from '../pages/recipe-publication/guide';
-import type { Instruction } from '../pages/recipe-publication/steps';
 import { validAmount, validServings, type VersionInput, type Side } from './recipe-versions';
 
 export const dishLimit = 8;
@@ -45,7 +44,11 @@ export type SavedDish = v.InferOutput<typeof saved>;
 export type Cooking = { input: VersionInput; active: Side | undefined; checked: Set<string> };
 
 // Only numeric choices and source coordinates belong in the tab. Never copy the method or family text.
-export function dishAt(method: Method, step: Instruction, { input, active, checked }: Cooking): SavedDish {
+export function dishAt(
+  method: Method,
+  step: Pick<SavedDish, 'locator' | 'ordinal'>,
+  { input, active, checked }: Cooking,
+): SavedDish {
   const { recipe, revision, candidate, digest } = method;
   return {
     recipe,
