@@ -84,9 +84,13 @@ export async function openReference(spaceId: string, link: Reference) {
   }
 }
 
+export class NoteChanged extends Error {}
+
 function checkRevision(notes: ResearchNote[], original: ResearchNote) {
   const index = notes.findIndex((note) => note.id === original.id);
-  if (notes[index]?.updated !== original.updated) throw new Error('This note changed in another tab. Review it again.');
+  if (index < 0) throw new NoteChanged('This note was removed in another tab.');
+  if (notes[index].updated !== original.updated)
+    throw new NoteChanged('This note changed in another tab. Review it again.');
   return index;
 }
 
@@ -133,7 +137,7 @@ export async function saveNote(
         review.links.length !== draft.references.length ||
         review.links.some((link, i) => link.id !== draft.references[i] || !sameReference(link, current.get(link.id)))
       )
-        throw new Error('A reference changed. Cancel and review the note again.');
+        throw new NoteChanged('A reference changed. Cancel and review the note again.');
     }
     // Existing broken references remain visible until explicitly detached. Never substitute by name.
     const known = new Set([...space.items.map((item) => item.id), ...(original?.references ?? [])]);

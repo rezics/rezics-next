@@ -3,15 +3,16 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Check } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorText, type Workspace } from './library';
-import { hasNoteContent, noteTitleLimit, saveNote, type ResearchNote } from './note-library';
+import { hasNoteContent, NoteChanged, noteTitleLimit, saveNote, type ResearchNote } from './note-library';
 import { ReferenceLabel } from './NoteReferences';
 import { noteReferences, sameReference } from './note-references';
 import { chosen, reviewParts, type Choice, type Review } from './note-review';
 
 function Compare({ part, change }: { part: Choice; change: (value: Choice) => void }) {
-  const title = part.label === 'Title';
+  const title = part.field === 'title';
+  const description = useId();
   return (
     <fieldset className="min-w-0 border-t pt-2">
       <legend className="pe-2 text-base font-semibold">{part.label}</legend>
@@ -22,18 +23,19 @@ function Compare({ part, change }: { part: Choice; change: (value: Choice) => vo
               className="ui-control"
               variant={part.selected === side ? 'secondary' : 'outline'}
               aria-pressed={part.selected === side}
+              aria-describedby={description + side}
               onClick={() => change({ ...part, selected: side })}
             >
               {part.selected === side && <Check />}
               {side === 'draft' ? 'Your draft' : 'Saved note'}
             </Button>
-            <div dir="auto" className="mt-2 whitespace-pre-wrap wrap-anywhere">
+            <div id={description + side} dir="auto" className="mt-2 whitespace-pre-wrap wrap-anywhere">
               {part[side] || <small>{title ? 'No title' : 'No text'}</small>}
             </div>
           </div>
         ))}
       </div>
-      {(title || part.label === 'Note text') && (
+      {part.field && (
         <div className="mt-3 grid gap-2">
           <Button
             variant="outline"
@@ -41,7 +43,7 @@ function Compare({ part, change }: { part: Choice; change: (value: Choice) => vo
             aria-pressed={part.selected === 'custom'}
             onClick={() => change({ ...part, selected: 'custom', custom: part.custom ?? part.draft })}
           >
-            {part.selected === 'custom' && <Check />} Edit a combination
+            {part.selected === 'custom' && <Check />} {title ? 'Write a title' : 'Combine text'}
           </Button>
           {part.selected === 'custom' && (
             <Textarea
@@ -49,6 +51,7 @@ function Compare({ part, change }: { part: Choice; change: (value: Choice) => vo
               aria-label={'Combined ' + part.label.toLowerCase()}
               className="max-h-[55dvh] font-normal"
               maxLength={title ? noteTitleLimit : undefined}
+              onFocus={(event) => event.target.scrollIntoView({ block: 'nearest' })}
               value={part.custom}
               onChange={(e) =>
                 change({ ...part, custom: title ? e.target.value.replaceAll('\n', ' ') : e.target.value })
@@ -81,7 +84,7 @@ export function NoteReview({
   const [parts, setParts] = useState(() => reviewParts(original, draft, saved));
   const [preview, showResult] = useState(false);
   const [pending, setPending] = useState(false);
-  const [failure, report] = useState('');
+  const [failure, report] = useState<unknown>();
   const heading = useRef<HTMLHeadingElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const references = useMemo(() => {
@@ -92,12 +95,14 @@ export function NoteReview({
       const added = !base.has(link.id);
       const both = local.has(link.id) && stored.has(link.id);
       const missing = !link.item && !stored.has(link.id);
-      const source = local.has(link.id) === added ? 'your draft' : 'saved note';
-      const detail = missing
-        ? 'Link unavailable'
-        : both
-          ? 'In both versions'
-          : (added ? 'Added in ' : 'Removed from ') + source;
+      const source = added
+        ? local.has(link.id)
+          ? 'Added in your draft'
+          : 'Added in saved note'
+        : local.has(link.id)
+          ? 'Removed from saved note'
+          : 'Removed from your draft';
+      const detail = missing ? 'Link unavailable' : both ? 'In both versions' : source;
       return { link, detail, missing, keep: !missing && (both || added) };
     });
   }, [original, draft, saved, links]);
@@ -107,23 +112,21 @@ export function NoteReview({
   const name = chosen(parts[0])?.trim() ?? '';
   const body = parts.slice(1).map(chosen).join('');
   const empty = !hasNoteContent({ name, body });
-  const changedLink = useMemo(() => {
+  const blocked = useMemo(() => {
+    if (!space) return 'This workspace was removed. Cancel to return to your draft.';
+    if (!current) return 'This note was removed. Cancel to return to your draft.';
+    // The fresh read can be ahead of the last storage notification. Only compare later snapshots.
+    if (space === review.observed) return;
+    if (current.updated !== saved.updated) return 'This note changed again. Cancel and review the latest version.';
     const now = noteReferences(
       space,
       links.map((link) => link.id),
     );
-    return links.some((link) => !sameReference(link, now.get(link.id)));
-  }, [space, links]);
-  const blocked = !space
-    ? 'This workspace was removed. Cancel to return to your draft.'
-    : !current
-      ? 'This note was removed. Cancel to return to your draft.'
-      : current.updated !== saved.updated
-        ? 'This note changed again. Cancel and review the latest version.'
-        : changedLink
-          ? 'A reference changed. Cancel and review the note again.'
-          : '';
-  const message = blocked || failure;
+    if (links.some((link) => !sameReference(link, now.get(link.id))))
+      return 'A reference changed. Cancel and review the note again.';
+  }, [space, current, review, saved, links]);
+  const message = blocked || (failure ? errorText(failure) : undefined);
+  const outdated = !!blocked || failure instanceof NoteChanged;
   useEffect(() => {
     heading.current?.focus();
     window.scrollTo(0, 0);
@@ -133,14 +136,14 @@ export function NoteReview({
   }, [message]);
 
   async function save() {
-    if (!space || blocked || pending || unresolved || empty) return;
+    if (!space || outdated || pending || unresolved || empty) return;
     setPending(true);
-    report('');
+    report(undefined);
     try {
       await saveNote(space.id, { name, body, references: kept.map((link) => link.id) }, saved, { links: kept });
       close(true);
     } catch (e) {
-      report(errorText(e));
+      report(e);
       setPending(false);
     }
   }
@@ -165,10 +168,13 @@ export function NoteReview({
           Cancel
         </Button>
       </header>
-      <p>
-        {preview ? 'Saving updates the original note in ' : 'Choose the text and references to keep in '}
-        <bdi>{space?.name}</bdi>. {preview ? 'Saved tabs will still open this note.' : 'Cancel returns to your draft.'}
-      </p>
+      {!outdated && (
+        <p>
+          {preview ? 'Saving updates the original note in ' : 'Choose the text and references to keep in '}
+          <bdi>{space === review.observed ? review.spaceName : space?.name}</bdi>.{' '}
+          {preview ? 'Saved tabs will still open this note.' : 'Cancel returns to your draft.'}
+        </p>
+      )}
       {message && (
         <p className="mt-3" role="alert" tabIndex={-1} ref={alert}>
           {message}
@@ -209,6 +215,7 @@ export function NoteReview({
                 <Label key={link.id} className="min-w-0 py-3">
                   <Checkbox
                     checked={selected.has(link.id)}
+                    onFocus={(event) => event.target.closest('label')?.scrollIntoView({ block: 'nearest' })}
                     disabled={missing}
                     onCheckedChange={(checked) => {
                       const next = new Set(selected);
@@ -235,12 +242,12 @@ export function NoteReview({
               <Button className="ui-control" variant="outline" disabled={pending} onClick={() => showResult(false)}>
                 Back
               </Button>
-              <Button className="ui-control" disabled={!!blocked || pending} onClick={save}>
+              <Button className="ui-control" disabled={outdated || pending} onClick={save}>
                 {pending ? 'Saving…' : 'Save to this note'}
               </Button>
             </>
           ) : (
-            <Button className="ui-control" disabled={!!blocked || unresolved || empty} onClick={() => showResult(true)}>
+            <Button className="ui-control" disabled={outdated || unresolved || empty} onClick={() => showResult(true)}>
               Review result
             </Button>
           )}

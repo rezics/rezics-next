@@ -32,6 +32,7 @@ export function NoteTab({ id }: { id: string }) {
   const [draft, edit] = useState<Draft>();
   const [review, setReview] = useState<Review>();
   const reviewTrigger = useRef<HTMLButtonElement>(null);
+  const returningFromReview = useRef(false);
   const [operation, setOperation] = useState<'saving' | 'reading'>();
   const pending = !!operation;
   const [failure, report] = useState('');
@@ -74,6 +75,11 @@ export function NoteTab({ id }: { id: string }) {
 
   useDraftWarning(dirty);
 
+  useEffect(() => {
+    if (!review && returningFromReview.current) (reviewTrigger.current ?? body.current)?.focus();
+    returningFromReview.current = !!review;
+  }, [review]);
+
   const saveFailure = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (failure) saveFailure.current?.focus();
@@ -93,11 +99,11 @@ export function NoteTab({ id }: { id: string }) {
   }
 
   async function beginReview() {
-    if (!draft || !current || pending) return;
+    if (!draft || !space || !current || pending) return;
     setOperation('reading');
     report('');
     try {
-      setReview(await readNoteReview(draft.spaceId, draft.value));
+      setReview(await readNoteReview(space, draft.value));
     } catch (e) {
       report(errorText(e));
     } finally {
@@ -134,7 +140,6 @@ export function NoteTab({ id }: { id: string }) {
         close={(saved) => {
           setReview(undefined);
           if (saved) edit(undefined);
-          requestAnimationFrame(() => (reviewTrigger.current ?? body.current)?.focus());
         }}
       />
     );
