@@ -194,6 +194,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       urlChain: item.getURLChain(),
       mediaType: item.getMimeType(),
       filename: item.getFilename(),
+      totalBytes: item.getTotalBytes(),
     };
     const window =
       (download.mediaType.startsWith('text/') ||

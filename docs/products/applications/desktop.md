@@ -115,6 +115,14 @@ leaving the page. If you cancel, request the file again.
   Keep `rezics-film-progress.json` and the original CSV. Reopen both under the same
   account and check suggested matches before saving any viewing. For episodes,
   open the tracking session and save `rezics-episodes.json` from its checklist.
+  For [Bangumi](../../library/episode-progress.md#resume-bangumi-pairing), **Save pairing progress**
+  keeps confirmed pairs separately. Reopen the original Bangumi file first in the same session.
+- In **Copies → Check shelf**, choose **Save observations to a file → Download observations**.
+  Open `rezics-shelf.json` under the same account to [recheck the shelf](../../library/copies.md#resume-from-a-shelf-file).
+  Earlier marks are suggestions. Move selections stay out of the file.
+- In **Reports → Decision sheet**, use **Sheet file → Review current sheet → Download .json**
+  to reopen a comparison against current evidence. **Export decision** gives you a text
+  record of the findings at review time. Check whether you want to include your private note.
 - A Lists reading preparation can travel with or without your question. At **Account
   bookmarks**, the reading pairs file keeps selected observations separately from a report.
   Keep notes on individual passages in `rezics-passage-notes.json`. To move a named study set,
@@ -164,6 +172,8 @@ before leaving the preview. If you cancel, you can request the file again.
   You can reuse it with **Open .txt template**.
 - In **Cite**, choose **Check & export → Plain text → Download .txt**.
   `bibliography.txt` includes your [passage locations](../knowledge/cite.md#copy-a-list-with-locations).
+- On a scene or recording, review the cue order. Choose **Preview text → Check and download .txt**.
+  `rezics-cue-sheet.txt` keeps unavailable credits as gaps in the sequence.
 - In **Library → Continue → Account bookmarks**, choose **Preview report**, check the
   comments and choose **Download .txt** for `rezics-reading-report.txt`.
 - In **Library → My ratings**, choose [**Export ratings and reviews**](../community/reviews.md#take-a-copy).
