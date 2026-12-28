@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import type { KernelClient } from '@rezics/client';
 import { readHostedCheckpoint } from '../../books/reader/checkpoint-api';
 import { createHostedCatalogueApi } from '../../books/reader/native-api';
-import { editionDescriptionLabel } from '../../features/pages/work-shelf';
+import { editionDescriptionLabel } from '../../features/pages/work-description';
 import { readRelatedBooks } from './hosted-checkpoint-books-read';
 import { compareHostedCheckpoint, type CheckpointUpdate } from './hosted-checkpoint-update';
 import { locales } from '../../paraglide/runtime.js';

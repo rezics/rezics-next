@@ -88,7 +88,7 @@ import {
 import { OperationDetailsLink } from '../bulk-operation-presentation';
 import { hasOutstandingTargets, selectionReviewSignature, selectionResultState } from '../selection-review';
 import { SelectionResultView } from '../selection-result-view';
-import { editionDescriptionLabel } from '../../features/pages/work-shelf';
+import { editionDescriptionLabel } from '../../features/pages/work-description';
 import { recordEdition } from './received-entry-reading/edition';
 import { useReceivedEntryReading } from './received-entry-reading/use-reading';
 import { LibraryOwnScore, type LibraryScoreQuestion, type LibraryViewerFacts } from '../score';

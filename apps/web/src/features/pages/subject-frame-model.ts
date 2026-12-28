@@ -7,45 +7,14 @@ import {
   type SubjectThreadSort,
   type View,
 } from '@rezics/composition';
-import { originalLanguage, originalTitle } from '../../subject/language';
-import { readingDateText, timePresentation } from '../../subject/time-presentation';
-import type { Subject } from '../../subject/read-contract';
 import type { SubjectSummary } from '../../media/summary';
+import { subjectIdentityFrame, type SubjectFrameData } from './subject-identity-frame';
 import { subjectRead } from './subject-read';
 import { assertSamePageContext } from './context-subject';
 import { pageContext, type SubjectPageData } from './page-model';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
-import { bestRank, isRecord, pageText, spoilerLevel, type Stmt } from './shared';
-
-const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
-
-export type SubjectFrameData = {
-  allowLike?: boolean;
-  id: string;
-  type: string;
-  /** Exact current Context from the same native subject/page read. */
-  context?: string | undefined;
-  /** The title in the reader's language; empty for a subject with no label at all. */
-  title: { text: string; lang?: string | undefined };
-  /** The title the subject was first written under, when it differs from the one shown. */
-  original?: { text: string; lang: string };
-  date?: string;
-  summary: SubjectSummary | null;
-};
-
-/** The first date the subject states, at its own precision, in the reader's language. */
-function dateOf(subject: Subject, locale: string): string | undefined {
-  const statements = subject.statements as unknown as Record<string, Stmt[]>;
-  for (const property of DATE_PROPERTIES) {
-    const eligible = Object.hasOwn(statements, property) ? (statements[property] ?? []) : [];
-    for (const statement of bestRank(eligible.filter((value) => spoilerLevel(value) === 0))) {
-      if (statement.property.data_type !== 'time') continue;
-      const presented = timePresentation(statement.value, locale);
-      if (presented.state === 'supported' && presented.structuredDate) return readingDateText(presented, locale);
-    }
-  }
-}
+import { isRecord } from './reading-values';
 
 /** The frame of a view page, from the overview read the view already makes. */
 export function subjectFrame(overview: SubjectPageData, locale: string): SubjectFrameData | undefined {
@@ -56,21 +25,6 @@ export function subjectFrame(overview: SubjectPageData, locale: string): Subject
     ...subjectIdentityFrame(read.subject, summary, locale),
     allowLike: !overview.account && !read.body.account,
     context: overview.context?.id ?? read.subject.context,
-  };
-}
-
-export function subjectIdentityFrame(subject: Subject, summary: SubjectSummary, locale: string): SubjectFrameData {
-  const label = pageText(subject.labels, locale, originalLanguage(subject));
-  const first = originalTitle(subject);
-  const date = dateOf(subject, locale);
-  return {
-    id: subject.id,
-    type: subject.type,
-    context: subject.context,
-    title: label,
-    ...(first && label.text && first.text !== label.text ? { original: first } : {}),
-    ...(date ? { date } : {}),
-    summary,
   };
 }
 

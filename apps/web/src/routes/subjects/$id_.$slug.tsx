@@ -44,7 +44,7 @@ import { SubjectOverview } from './-overview';
 import { RealmReadingMissing, SubjectReadingError } from '../../features/pages/realm-reading-unavailable';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { validSubjectId } from '../../library/save-link';
-import { saveLinkFacts } from '../../library/save-link-target';
+import { saveLinkFacts } from '../../library/save-link-facts';
 import { MissingSaveReview, SubjectSaveReview } from '../../features/pages/subject-save-review';
 
 // Only the original public ID can be reopened. Never carry a save request over a change of identity.

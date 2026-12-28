@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { SubjectOverviewReader } from '../../features/pages/subject-overview';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { subjectPageType } from '../../features/pages/subject-page-summary';
-import { saveLinkFacts } from '../../library/save-link-target';
+import { saveLinkFacts } from '../../library/save-link-facts';
 import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
 import { shareCardPath } from '../../media/share-card';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
