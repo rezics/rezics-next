@@ -150,6 +150,10 @@ The decoder rejects invalid dates, duplicate days and reused revisions. Merge ke
 evidence. To restore a check-in, review the date and add it in Reading Insights. An archived revision
 cannot authorize a change.
 
+[Reading partner requests](reading-matches.md) are live discovery choices, outside this archive.
+Review and withdraw them through **Lists → My reading partner requests**. Importing a book,
+merging an archive or marking a session finished cannot opt a reader into matching.
+
 ## Exact hosted checkpoints
 
 `hostedReading` retains the saved Subject, catalogue/publication/occurrence address, required exact target Post ID, revision and

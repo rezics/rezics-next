@@ -13,6 +13,10 @@ and item trades, and resolve failures without double effects. Authorized operato
 - Wallets show exact per-asset posted, available, held, restricted and pending values with an auditable statement.
   Issuance, spend, transfer, partial capture, final capture, expiry and release uphold conservation under concurrency,
   lost responses, retries and restart. Unavailable or unauthorized calls disclose no wallet facts.
+- [Hosted AI](economy.capabilities.md#hosted-inference) binds one approval to one bounded
+  dispatch. Two reservations that individually fit can exceed a combined reader budget.
+  Resolve the uncertain request without repeating a provider call or exposing a prompt.
+  A [personal agent](../ai.md#choose-a-provider) needs no Wallet authority.
 - Points and credits have versioned eligibility, source, transfer, expiry and redemption. Funding, refunds, disputes,
   creator accrual and payability, withdrawal and settlement use separate identities and reconciled evidence. Ambiguous
   external operations recover under their existing identities. A duplicate provider event cannot repeat an effect.

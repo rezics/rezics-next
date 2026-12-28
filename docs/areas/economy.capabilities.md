@@ -27,6 +27,12 @@ signed-in account and a revoked grant.
 
 ## Hosted inference
 
+Compare [Account installations](../../services/auth/production.md#optional-hosted-inference)
+against the mounted Kernel. A Website sign-in can request quote and run only on an enabled
+deployment. The reviewer operates with a separate registration. Start with the
+[reader disclosure](../../apps/web/src/ai/hosted.stories.tsx) and review a changed prompt,
+a lost reply and a settlement that needs a Wallet lookup.
+
 [Race two reservations](../../services/kernel/test/economy/inference.test.ts) against one daily limit.
 Retry the same approval after a lost response and after rotating prices and receipt keys. Verify exact
 charges and [reconcile the held remainder](../../services/kernel/test/economy/allocations.test.ts).

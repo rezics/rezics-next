@@ -199,6 +199,24 @@ example covers only the first change of authority.
 
 ### Progress, diaries and reading
 
+- [Pick a book](../../apps/web/src/books/choice/choice.stories.tsx)
+  `#MyShelf` `#Guest` `#Interrupted`. Try [a personal agent](../../examples/agents/README.md#pick-a-book-with-a-personal-agent)
+  with a Chinese request. Keep 200,000 characters inclusive and unknown warnings separate.
+  Stop on a busy source, resume that same window and replace an earlier duplicate with the later evidence.
+- [Book editions and queue](../../apps/web/src/stories/library/reading/reading-shelf.stories.tsx)
+  `#Editions` `#ReadNext` `#Retry`. Keep a translation planned and distinguish two queue placements
+  before and after a boundary move. A repeated save after a lost response must preserve the intended count.
+- [Finish reading](../../apps/web/src/stories/library/activity/progress/reading-finish.stories.tsx)
+  `#Past` `#Repeat` `#LostReply` `#InterruptedShelf`. Reopen the dated reading and the exact edition.
+  Verify which parts were already saved before continuing.
+- [Book report and days](../../apps/web/src/stories/library/activity/statistics/library-reading-insights.stories.tsx)
+  `#BookPortrait` `#Days`. Compare two date ranges, narrow a custom length interval and change grouping.
+  Preview one selected book and compare the private check-in calendar with known journal dates.
+- [Reading club](../../apps/web/src/stories/lists/collections/reading-club.stories.tsx)
+  `#ReadTogether` `#MissingReply`. Ask to show reactions after saving a finished reading.
+  Keep the prompt closed, the reread independent and a missing reply unavailable.
+  Check [partner consent and withdrawal](../library/reading-matches.md) independently.
+
 - [Book and edition feedback](../../apps/web/src/stories/subjects/literary-works/reading-signals.stories.tsx)
   `#Book` `#Edition` `#ChangedElsewhere` `#Author`. Save privately, share, revise and remove an answer.
   Compare unanswered warnings, explicit absence and reader reports with a verified declaration.

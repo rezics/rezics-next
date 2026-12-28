@@ -94,6 +94,14 @@ echo '{}' | bun examples/agents/cli.ts reading_plan
 echo '{"topic":"reading"}' | bun examples/agents/cli.ts rezics_guide
 ```
 
+To serve a reader without receiving a REZICS credential, use the [prompt exchange](../../docs/ai.md#choose-a-provider).
+The reader can copy the displayed request or share its exact text from a supported device.
+Return a single JSON object with the supplied ticket. For a plan, send the complete `plan`
+from the example, including any `unresolved` conditions. For an introduction, send a short
+plain-text `preview` based only on the supplied facts. Keep a separate service's prices
+and approvals in that service. Web verifies the reply and does the private lookup in the
+reader's own session. A ticket confers no REZICS access.
+
 For a public search configure the Kernel origin. For a private selection bind the reader's
 account and token in the host. Use `library_entry:list`, `library_entry:read`, `collection:read`,
 `copy:list` and `progress_session:list` for the relevant private evidence. Check availability
