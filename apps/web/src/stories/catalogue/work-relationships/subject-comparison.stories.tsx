@@ -428,12 +428,16 @@ export const ChapterSelection: Story = {
   render: () => editionContents(prepareComparisonPlan, 'Signed In'),
 };
 
-function extendPlan(scenario: Parameters<typeof prepareExistingPlan>[0]): Story {
+function extendPlan(scenario: Parameters<typeof prepareExistingPlan>[0], withdrawn = false): Story {
   function prepare() {
     const requests = prepareStoryServerRequests();
     const close = prepareClassicBookFixture();
     const release = prepareExistingPlan(scenario, catalogueContributor);
+    const restore = withdrawn
+      ? interruptEditionContents(longSerial.revised, 3, longSerial.membership(2013))
+      : undefined;
     return () => {
+      restore?.();
       release();
       close();
       requests();
@@ -445,6 +449,7 @@ function extendPlan(scenario: Parameters<typeof prepareExistingPlan>[0]): Story 
 export const ExtendPrivatePlan = extendPlan('ready');
 export const InterruptedAppend = extendPlan('lost');
 export const ChangedDuringAppend = extendPlan('stale');
+export const WithdrawnBeforeAppend = extendPlan('ready', true);
 
 export const OpenEditionPlan: Story = {
   name: 'Reading plan · reopen a downloaded Lantern Ships plan in Lists',

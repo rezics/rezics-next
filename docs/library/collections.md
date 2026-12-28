@@ -151,6 +151,15 @@ destination survive reordering and transfer to another list. A new occurrence st
 the previous occurrence's decisions. Publishing a guide shares its approved notes and currently
 disclosed destinations. Review its audience and wording first.
 
+[Adding a reviewed comparison](../research/product-visits/planmore.md) uses one
+`POST /v1/collections/{collectionId}/members` per occurrence. Select one owner-managed,
+private curated list with the current member creation action. Recheck the reviewed
+edition windows before starting. Send the exact Subject target and destination with
+`If-Match` and omit `after` to append. Advance only on a member receipt with a newer
+`Library-Collection-Revision`. A repeated placement needs a new key. An uncertain
+request keeps its key, target, destination and input revision. Pause on a conflict
+and review the same list again before adding only the unconfirmed remainder.
+
 A direct owner with Collection read and update access can see `collection.reading` on the
 private curated detail. A direct plan starts at its first member. Resolve `currentMemberId`
 through `GET /v1/collections/{collectionId}/members/{memberId}?ownerManagement=true` even

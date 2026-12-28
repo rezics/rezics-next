@@ -1,7 +1,7 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
@@ -138,7 +138,12 @@ export function AppendPlan({
     }
   }
   const ids = page?.lists.map((item) => item.id);
-  const statements = plan.map((item) => item.destination.statement);
+  const peers = identityPeers(
+    plan,
+    (item) => item.destination.statement,
+    (_item, index) => [comparison.labels[index]],
+  );
+  const href = run ? '/' + locale + '/collections/' + run.target.id : '';
   return (
     <>
       <Button
@@ -147,9 +152,13 @@ export function AppendPlan({
         className="ui-control max-w-full whitespace-normal"
         disabled={disabled}
         ref={opener}
-        aria-haspopup="dialog"
+        aria-haspopup={done ? undefined : 'dialog'}
         aria-expanded={open}
         onClick={() => {
+          if (done) {
+            void router.navigate({ href });
+            return;
+          }
           setOpen(true);
           if (!run) browse();
         }}
@@ -194,7 +203,7 @@ export function AppendPlan({
               </Button>
             </form>
           )}
-          <div ref={status} tabIndex={-1} className="space-y-1">
+          <div ref={status} tabIndex={-1} className="space-y-1 rounded-sm focus-visible:outline-offset-2">
             {run && (
               <p className="font-medium">
                 <bdi>{run.target.title}</bdi> · <code className="text-xs">{shortenIdentifier(run.target.id, ids)}</code>
@@ -203,14 +212,16 @@ export function AppendPlan({
             <div role="status" className="text-muted-foreground">
               {run && (
                 <p>
-                  {m.library_collection_paste_added()} · {run.added} / {run.order.length}
+                  {run.added || run.pending
+                    ? m.library_collection_paste_added() + ' · ' + run.added + ' / ' + run.order.length
+                    : m.library_collection_selection_count({ count: run.order.length })}
                 </p>
               )}
               {busy && (run?.pending ? m.library_collection_save_pending() : m.discovery_loading())}
               {!run && page?.lists.length === 0 && copy.noList}
             </div>
             {error && <p role="alert">{error}</p>}
-            {!busy && run?.pending && <p role="alert">{copy.unknown}</p>}
+            {!busy && run?.pending && <p role="alert">{m.collection_save_unknown_help()}</p>}
           </div>
           {!run && page && (
             <>
@@ -247,17 +258,26 @@ export function AppendPlan({
             <>
               <div className="flex flex-wrap gap-2">
                 {done ? null : run.stale ? (
-                  <Button type="button" className="ui-control" disabled={busy} onClick={() => review(run.target.id)}>
+                  <Button
+                    type="button"
+                    className="ui-control h-auto max-w-full whitespace-normal py-2"
+                    disabled={busy}
+                    onClick={() => review(run.target.id)}
+                  >
                     {copy.reviewRest}
                   </Button>
                 ) : (
                   <Button
                     type="button"
-                    className="ui-control"
+                    className="ui-control h-auto max-w-full whitespace-normal py-2"
                     disabled={busy}
                     onClick={() => perform(() => append(run))}
                   >
-                    {run.pending && !busy ? m.library_collection_add_retry_action() : copy.appendConfirm}
+                    {run.pending && !busy
+                      ? m.library_collection_add_retry_action()
+                      : run.added
+                        ? copy.addRest
+                        : copy.appendConfirm}
                   </Button>
                 )}
                 {!run.pending && !run.added && (
@@ -274,15 +294,28 @@ export function AppendPlan({
                     {m.library_collection_cancel()}
                   </Button>
                 )}
-                {(run.added > 0 || run.pending) && !busy && (
+                {done ? (
                   <Button
                     type="button"
                     className="ui-control"
-                    variant={done ? 'default' : 'outline'}
-                    onClick={() => void router.navigate({ href: '/' + locale + '/collections/' + run.target.id })}
+                    disabled={busy}
+                    onClick={() => void router.navigate({ href })}
                   >
                     {copy.open}
                   </Button>
+                ) : (
+                  (run.added > 0 || run.pending) &&
+                  !busy && (
+                    <a
+                      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {copy.open}
+                      <span className="sr-only">{m.books_catalogue_new_tab()}</span>
+                    </a>
+                  )
                 )}
               </div>
               <ol className="divide-y">
@@ -291,14 +324,17 @@ export function AppendPlan({
                     <span className="text-muted-foreground tabular-nums">{index + 1}.</span>
                     <div className="min-w-0 flex-1">
                       <bdi>{comparison.labels[i]}</bdi>
-                      <code className="block text-xs text-muted-foreground">
-                        {shortenIdentifier(statements[i]!, statements)}
-                      </code>
+                      {peers.has(plan[i]!.destination.statement) && (
+                        <span className="block text-xs text-muted-foreground">
+                          {m.catalogue_statement_id()} ·{' '}
+                          {shortenIdentifier(plan[i]!.destination.statement, peers.get(plan[i]!.destination.statement))}
+                        </span>
+                      )}
                     </div>
                     {index < run.added ? (
                       <span>{m.library_collection_paste_added()}</span>
                     ) : run.pending && index === run.added ? (
-                      <span>{busy ? '…' : '?'}</span>
+                      <span>{busy ? '…' : m.collection_save_unknown()}</span>
                     ) : (
                       !run.added &&
                       !run.pending &&
@@ -307,7 +343,8 @@ export function AppendPlan({
                         <Button
                           type="button"
                           variant="ghost"
-                          className="ui-control"
+                          className="ui-control max-w-[42%] h-auto py-2 whitespace-normal"
+                          aria-label={m.library_remove() + ' · ' + (index + 1) + ' · ' + comparison.labels[i]}
                           disabled={busy}
                           onClick={() => setRun({ ...run, order: run.order.filter((_, j) => j !== index) })}
                         >
@@ -317,7 +354,8 @@ export function AppendPlan({
                         <Button
                           type="button"
                           variant="ghost"
-                          className="ui-control"
+                          className="ui-control max-w-[42%] h-auto py-2 whitespace-normal"
+                          aria-label={copy.repeatStep + ' · ' + (index + 1) + ' · ' + comparison.labels[i]}
                           disabled={busy || run.order.length >= planLimit}
                           onClick={() => setRun({ ...run, order: [...run.order, i] })}
                         >
