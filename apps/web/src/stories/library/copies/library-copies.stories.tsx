@@ -95,6 +95,18 @@ async function closeHistory(scope: HTMLElement) {
 // Scan 9784991000027, then 9784991000010. In Compare the second binding shares the first ISBN.
 export const CheckIsbn: Story = { render: () => <CopiesStory mode="scan" /> };
 export const SharedIsbn: Story = { render: () => <CopiesStory mode="scan-compare" /> };
+// The publication editor's ISBN handoff starts with this same number. Try 9784991000034 for an incomplete read.
+export const UnlistedIsbn: Story = {
+  render: () => <CopiesStory mode="scan-compare" />,
+  async play(context) {
+    await ready(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_scan_check() }));
+    const input = await canvas.findByRole('textbox', { name: m.library_scan_input() });
+    await userEvent.type(input, '0-15-601219-7{Enter}');
+    await canvas.findByText(m.cite_intake_none());
+  },
+};
 export const InterruptedIsbn: Story = { render: () => <CopiesStory mode="scan-retry" /> };
 export const PagedIsbn: Story = { render: () => <CopiesStory mode="scan-pages" /> };
 
@@ -185,22 +197,23 @@ function preparePlatformInventory(regional = false) {
       : regional
         ? regionalReleases
         : platformCopies.map(({ subject }) => subject).slice(0, 2);
+    const matches = options.filter(({ label }) => label.toLowerCase().includes(query));
+    const paged = regional && !platform && url.searchParams.has('page');
+    const offset = url.searchParams.has('cursor') ? 1 : 0;
     return Response.json({
-      subjects: options
-        .filter(({ label }) => label.toLowerCase().includes(query))
-        .map(({ id, type, label }) => ({
-          id,
-          type,
-          labels: { en: label },
-          summary: null,
-        })),
+      subjects: (paged ? matches.slice(offset, offset + 1) : matches).map(({ id, type, label }) => ({
+        id,
+        type,
+        labels: { en: label },
+        summary: null,
+      })),
       types: {
         'rezics:Platform': { en: 'Platform' },
         'wd:Q20631656': { en: 'Video game release' },
         'schema:VideoGame': { en: 'Video game' },
         'schema:Book': { en: 'Book' },
       },
-      next: null,
+      next: paged && !offset && matches.length > 1 ? 'second-release' : null,
     });
   }) as typeof fetch;
   return () => {

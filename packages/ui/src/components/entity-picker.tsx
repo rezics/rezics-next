@@ -160,6 +160,11 @@ export function entityPickerDistinction(item?: EntityPickerSubject | null) {
   return item?.distinction && item.distinction.key === selectionKey([item]) ? item.distinction : undefined;
 }
 
+/** A namesake may be on another page. Preserve the exact ID shown on the chosen row. */
+export function entityPickerPageDistinction(item: EntityPickerSubject): EntityPickerDistinction {
+  return { key: selectionKey([item]), preview: { value: item.id, text: item.id } };
+}
+
 function resultFacts(subject: EntityPickerSubject) {
   return [subject.typeLabel, subject.year == null ? '' : String(subject.year)];
 }
@@ -507,8 +512,7 @@ export function EntityPicker({
           if (paged) {
             for (const [index, item] of value.entries()) {
               if (eligibleSubjects.has(item)) {
-                const distinction = { key: selectionKey([item]), preview: { value: item.id, text: item.id } };
-                value[index] = { ...item, distinction };
+                value[index] = { ...item, distinction: entityPickerPageDistinction(item) };
               }
             }
           }
