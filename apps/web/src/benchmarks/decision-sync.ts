@@ -1,6 +1,6 @@
+import { SyncCapacityError, type SyncAdapter } from '@rezics/account-sync/core';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
-import { SyncCapacityError, type SyncAdapter } from '../account-sync';
 import {
   accountOwner,
   decode,
@@ -32,7 +32,7 @@ function incoming(id: string, value: string) {
   return sheet;
 }
 
-export function decisionSync(accountId: string | null): SyncAdapter | null {
+export function decisionSync(accountId: string | null): SyncAdapter<'benchmarks'> | null {
   const owner = accountOwner(accountId);
   if (!owner) return null;
   const key = storageKey(owner);

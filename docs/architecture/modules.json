@@ -2569,7 +2569,8 @@
         "geo-contract",
         "web-account-reference",
         "web-account-reads",
-        "web-localization"
+        "web-localization",
+        "account-sync"
       ],
       "capabilities": ["library-pages"]
     },
@@ -3572,7 +3573,9 @@
         "distribution-artifacts",
         "distribution-solver",
         "web-search-contract",
-        "web-localization"
+        "web-localization",
+        "account-sync",
+        "operations-resource"
       ],
       "capabilities": ["semantic-pages"],
       "excludes": [

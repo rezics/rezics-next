@@ -1,6 +1,7 @@
 import * as v from 'valibot';
+import { SyncCapacityError, type SyncAdapter } from '@rezics/account-sync/core';
+import { syncLimits } from '@rezics/operations/account-sync';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { syncLimits, SyncCapacityError, type SyncAdapter } from '../../account-sync';
 import { markedChapter } from './chapter-coordinate';
 import { chapterMarkScope, markStore } from './chapter-marks';
 
@@ -26,7 +27,7 @@ function fromKey(key: IDBValidKey, owner: string): Mark {
   return v.parse(markedChapter, { subjectId, catalogueId, occurrence, body, ...(language !== '' && { language }) });
 }
 
-export function chapterMarkSync(owner: string): SyncAdapter {
+export function chapterMarkSync(owner: string): SyncAdapter<'chapter-marks'> {
   return {
     owner,
     area: 'chapter-marks',
