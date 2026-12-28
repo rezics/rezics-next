@@ -206,6 +206,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const release = 'version' in target ? target : undefined;
   const type = 'type' in target ? target.type : release ? softwareReleaseType : softwareApplicationType;
   const saved = savedTerms.get(target.id);
+  const changed = revisitBirch === 'digest' && birchReads > 1 && target.id === notebookFiles[1]!.id;
   const labels = saved?.labels ?? (rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label });
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
@@ -293,15 +294,13 @@ function subjectRead(target: Item, locale: string): SubjectRead {
         ]
       : [];
   if (fileChoices && notebook) {
-    notebookBuilds
-      .get(notebook.id)
-      ?.forEach((file, i) =>
-        statements.push(
-          assertion((notebook === notebooks[8] ? 700 : 720) + i, 'rezics:hasFile', file.id, {
-            source: releaseSource + '/files/' + file.id,
-          }),
-        ),
-      );
+    notebookBuilds.get(notebook.id)?.forEach((file, i) =>
+      statements.push(
+        assertion((notebook === notebooks[8] ? 700 : 720) + i, 'rezics:hasFile', file.id, {
+          source: releaseSource + '/files/' + file.id,
+        }),
+      ),
+    );
   }
   const artifact = notebookFiles.findIndex((file) => file.id === target.id);
   if (artifact >= 0) {
@@ -310,11 +309,14 @@ function subjectRead(target: Item, locale: string): SubjectRead {
     statements.push(
       assertion(n, 'schema:encodingFormat', 'application/zip', { source }),
       assertion(n + 1, 'wdt:P3575', { amount: '+' + (8192000 + n), unit: byte }, { source }),
-      assertion(n + 2, 'wdt:P4092', String(n).padStart(4, 'b').repeat(16), {
-        source,
-        qualifiers: [snak('rezics:hashAlgorithm', 'SHA-256')],
-      }),
     );
+    if (!changed)
+      statements.push(
+        assertion(n + 2, 'wdt:P4092', String(n).padStart(4, 'b').repeat(16), {
+          source,
+          qualifiers: [snak('rezics:hashAlgorithm', 'SHA-256')],
+        }),
+      );
   }
   if (notebook?.sparse) statements.splice(1, 2);
   if (notebook?.listed)
@@ -423,7 +425,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       type,
       context: context.id,
       release: digest,
-      revision: saved?.revision ?? 1,
+      revision: saved?.revision ?? (changed ? 2 : 1),
       labels,
       aliases: saved?.aliases ?? {},
       descriptions: rich
@@ -696,6 +698,8 @@ let pagedHistory = false;
 let winterHistory = false;
 let pairMode = false;
 let fileChoices = false;
+let revisitBirch: 'digest' | 'withdrawn' | undefined;
+let birchReads = 0;
 let pagedFiles = false;
 let interruptStable = false;
 let paperClockTerms: 'allowed' | 'denied' | undefined;
@@ -718,6 +722,7 @@ export function prepareSoftwareShowcase(
     winterHistory?: boolean;
     pairMode?: boolean;
     fileChoices?: boolean;
+    revisitBirch?: typeof revisitBirch;
     pagedFiles?: boolean;
     paperClockTerms?: 'allowed' | 'denied' | undefined;
     current?: typeof currentMode;
@@ -729,6 +734,8 @@ export function prepareSoftwareShowcase(
   pairMode = !!settings.pairMode;
   winterHistory = !!settings.winterHistory || pairMode;
   fileChoices = !!settings.fileChoices;
+  revisitBirch = settings.revisitBirch;
+  birchReads = 0;
   pagedFiles = !!settings.pagedFiles;
   paperClockTerms = settings.paperClockTerms;
   savedTerms.clear();
@@ -755,6 +762,7 @@ export function prepareSoftwareShowcase(
     winterHistory = false;
     pairMode = false;
     fileChoices = false;
+    revisitBirch = undefined;
     pagedFiles = false;
     paperClockTerms = undefined;
     savedTerms.clear();
@@ -886,6 +894,10 @@ export const routes: FakeRoute[] = [
       };
       const software = items.find(({ id }) => id === target?.subject);
       if (!software) return;
+      if (revisitBirch && software.id === notebookFiles[1]!.id) {
+        birchReads++;
+        if (revisitBirch === 'withdrawn' && birchReads > 1) return { status: 404, code: 'not_found' };
+      }
       if (fileChoices && [...winterFiles, ...pairFiles].some((file) => file.id === software.id)) {
         fileActivity.reads.push(software.id);
         if ((software === mac || software === previewLinux) && fileActivity.withdrawn)

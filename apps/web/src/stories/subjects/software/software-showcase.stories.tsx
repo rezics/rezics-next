@@ -39,6 +39,7 @@ function SoftwareShowcase({
   view = 'overview',
   release = false,
   fileChoices = false,
+  revisitBirch,
   pagedFiles = false,
   paperClockTerms,
   onReady,
@@ -55,6 +56,7 @@ function SoftwareShowcase({
   view?: 'overview' | 'gallery' | 'credits' | 'releases';
   release?: boolean | 'preview';
   fileChoices?: boolean;
+  revisitBirch?: 'digest' | 'withdrawn';
   pagedFiles?: boolean;
   paperClockTerms?: 'allowed' | 'denied';
   onReady?: (visit: PageStoryContext) => void;
@@ -72,6 +74,7 @@ function SoftwareShowcase({
       prepareSoftwareShowcase({
         artworkRetry,
         fileChoices,
+        revisitBirch,
         pagedFiles,
         paperClockTerms,
         longAbout,
@@ -85,6 +88,7 @@ function SoftwareShowcase({
     [
       artworkRetry,
       fileChoices,
+      revisitBirch,
       pagedFiles,
       paperClockTerms,
       longAbout,
@@ -422,6 +426,30 @@ export const AlternativeSearchRetry: Story = {
       description: {
         story:
           'Find alternatives for offline notes on Linux with an MIT license. Retry the interrupted second page, compare Birch and inspect its license. Keep Sky Ledger, Birch and Tern. Edit the shortlist requirements to include arm64. Inspect both Birch files on the second page, choose the arm64 ZIP and change CPU to x64. Review the previous file after reopening the shortlist. Confirm it explicitly or replace it with the same-name x64 ZIP. Check that an unsourced license cannot be confirmed.',
+      },
+    },
+  },
+};
+
+export const RevisedFileEvidence: Story = {
+  args: { ...BuildChoices.args, revisitBirch: 'digest' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Find alternatives for offline notes. Keep Birch on page two. On its second file page choose the arm64 ZIP, then use Change file to review x64. Compare the two citations for size. The arm64 record no longer discloses a digest on its next reading.',
+      },
+    },
+  },
+};
+
+export const WithdrawnChoice: Story = {
+  args: { ...BuildChoices.args, revisitBirch: 'withdrawn' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose the Birch arm64 ZIP, then inspect x64. The previous file is unavailable on return. Keep the shortlist position until the reader clears it.',
       },
     },
   },

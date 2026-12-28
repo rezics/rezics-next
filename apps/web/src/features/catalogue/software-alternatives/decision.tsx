@@ -8,9 +8,10 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { subjectPageQuery } from '../../pages/subject-queries';
-import { Evidence } from '../software-releases/files';
+import { Evidence, type FileDecision } from '../software-releases/files';
 import { SubjectLink } from '../software-releases/links';
 import { FileChoice } from '../software-releases/release-pair';
+import { FileComparison } from './file-comparison';
 import { readCandidate } from './candidate';
 import { applyRequirements, resume, type List, type Shortlist, type Build } from './shortlist';
 
@@ -31,25 +32,139 @@ const contains = (line: string, term: string) => line.toLowerCase().includes(ter
 
 function Files({
   candidate,
+  file,
+  select,
+  restore,
   id,
   list,
   save,
   viewer,
   locale,
-}: Row & { candidate: NonNullable<ReturnType<typeof readCandidate>> }) {
+}: Row & {
+  restore: boolean;
+  file: Build | undefined;
+  select: (next: Build | undefined) => void;
+  candidate: NonNullable<ReturnType<typeof readCandidate>>;
+}) {
   const o = { locale: locale as never };
   const { application, version, licenses, scope } = candidate;
   const prior = list.chosen?.release === id ? list.chosen : undefined;
-  const [file, select] = useState<Build | undefined>(() => prior && resume(prior));
-  const selected = useRef<HTMLParagraphElement>(null);
   const confirming = useRef(false);
   const summary = useId();
-  useLayoutEffect(() => {
-    if (confirming.current) selected.current?.focus();
-    confirming.current = false;
-  }, [prior]);
   const need = list.needs.license;
   const eligible = !need || licenses.some((item) => item.cited && item.text === need);
+  const comparing = prior && file && prior.id !== file.id;
+  const returnTo = subjectHref({ id, label: candidate.title }, locale).href + '#subject-heading';
+  const decide: FileDecision = (target, details, peers) => {
+    const position = file?.resume.history[file.resume.index];
+    const exact = prior?.id === target.id && prior.statement === file?.statement;
+    if (
+      !file ||
+      !position ||
+      !application ||
+      !version ||
+      !eligible ||
+      details.ambiguous ||
+      (exact && (prior.membership !== application.membership || prior.version !== version.row.id))
+    )
+      return (
+        <p className="mt-3" role="status">
+          {m.software_choice_blocked({}, o)}
+        </p>
+      );
+    const updated =
+      exact &&
+      prior.revisions &&
+      (prior.revisions.release !== scope.revision || prior.revisions.file !== details.revision);
+    const confirmed = exact && prior.revisions && !updated && !prior.requirementsChanged;
+    const line = [target.label, target.description?.text].join(' ');
+    const clues = comparing ? [] : [list.needs.system, list.needs.cpu].filter(Boolean);
+    return (
+      <div className="space-y-2 py-3">
+        <div id={summary} className="space-y-2">
+          {exact && !confirmed && (
+            <div className="space-y-1 border-s-2 border-primary ps-3">
+              <p role="status" className="font-semibold">
+                {updated ? m.software_choice_updated({}, o) : m.software_choice_saved({}, o)}
+              </p>
+              <p>
+                <bdi>{target.label}</bdi> <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
+              </p>
+              {target.description && <p lang={target.description.lang ?? undefined}>{target.description.text}</p>}
+              {list.needs.text && (
+                <p>
+                  {m.software_alt_task({}, o)} · <bdi>{list.needs.text}</bdi>
+                </p>
+              )}
+            </div>
+          )}
+          {clues.map((term, i) => (
+            <p key={i}>
+              <bdi>{term}</bdi> ·{' '}
+              {contains(line, term) ? m.software_choice_mention({}, o) : m.software_alt_absent({}, o)}
+            </p>
+          ))}
+          <p className={muted}>{m.software_choice_limits({}, o)}</p>
+          <div className="font-medium">
+            <bdi>{candidate.title}</bdi> · <bdi>{version.text}</bdi>
+            {need && (
+              <>
+                {' '}
+                · <bdi>{need}</bdi>
+              </>
+            )}
+          </div>
+        </div>
+        {confirmed ? (
+          <p
+            role="status"
+            tabIndex={-1}
+            ref={(node) => {
+              if (node && confirming.current) {
+                confirming.current = false;
+                node.focus();
+              }
+            }}
+            className="flex flex-wrap items-center gap-2 font-semibold"
+          >
+            <Check className="size-5 shrink-0" aria-hidden />
+            {m.software_choice_selected({}, o)} · <bdi>{target.label}</bdi>
+            <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
+          </p>
+        ) : (
+          <Button
+            type="button"
+            className={action}
+            aria-describedby={exact || comparing ? summary : undefined}
+            onClick={() => {
+              confirming.current = true;
+              save({
+                ...list,
+                chosen: {
+                  release: id,
+                  membership: application.membership,
+                  version: version.row.id,
+                  id: file.id,
+                  statement: file.statement,
+                  revisions: { release: scope.revision, file: details.revision },
+                  cursor: position.cursor,
+                  reading: position.reading,
+                  page: position.page ?? 1,
+                },
+              });
+            }}
+          >
+            {exact
+              ? m.software_choice_confirm({}, o)
+              : list.chosen
+                ? m.software_choice_replace({}, o)
+                : m.software_choice_pick({}, o)}
+            {comparing && <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>}
+          </Button>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="mt-2 border-s-2 ps-3">
       <FileChoice
@@ -58,114 +173,30 @@ function Files({
         locale={locale}
         realm={undefined}
         viewer={viewer}
-        returnTo={subjectHref({ id, label: candidate.title }, locale).href + '#subject-heading'}
+        returnTo={returnTo}
         select={select}
-        restore={false}
-        decision={(target, details, peers) => {
-          const position = file?.resume.history[file.resume.index];
-          const exact = prior?.id === target.id && prior.statement === file?.statement;
-          if (
-            !file ||
-            !position ||
-            !application ||
-            !version ||
-            !eligible ||
-            details.ambiguous ||
-            (exact && (prior.membership !== application.membership || prior.version !== version.row.id))
-          )
-            return (
-              <p className="mt-3" role="status">
-                {m.software_choice_blocked({}, o)}
-              </p>
-            );
-          const updated =
-            exact &&
-            prior.revisions &&
-            (prior.revisions.release !== scope.revision || prior.revisions.file !== details.revision);
-          const confirmed = exact && prior.revisions && !updated && !prior.requirementsChanged;
-          const line = [target.label, target.description?.text].join(' ');
-          const clues = [list.needs.system, list.needs.cpu].filter(Boolean);
-          return (
-            <div className="space-y-2 py-3">
-              <div id={summary} className="space-y-2">
-                {exact && !confirmed && (
-                  <div className="space-y-1 border-s-2 border-primary ps-3">
-                    <p role="status" className="font-semibold">
-                      {updated ? m.software_choice_updated({}, o) : m.software_choice_saved({}, o)}
-                    </p>
-                    <p>
-                      <bdi>{target.label}</bdi>{' '}
-                      <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
-                    </p>
-                    {target.description && <p lang={target.description.lang ?? undefined}>{target.description.text}</p>}
-                    {list.needs.text && (
-                      <p>
-                        {m.software_alt_task({}, o)} · <bdi>{list.needs.text}</bdi>
-                      </p>
-                    )}
-                  </div>
-                )}
-                {clues.map((term, i) => (
-                  <p key={i}>
-                    <bdi>{term}</bdi> ·{' '}
-                    {contains(line, term) ? m.software_choice_mention({}, o) : m.software_alt_absent({}, o)}
-                  </p>
-                ))}
-                <p className={muted}>{m.software_choice_limits({}, o)}</p>
-                <div className="font-medium">
-                  <bdi>{candidate.title}</bdi> · <bdi>{version.text}</bdi>
-                  {need && (
-                    <>
-                      {' '}
-                      · <bdi>{need}</bdi>
-                    </>
-                  )}
-                </div>
-              </div>
-              {confirmed ? (
-                <p
-                  role="status"
-                  tabIndex={-1}
-                  ref={selected}
-                  className="flex flex-wrap items-center gap-2 font-semibold"
-                >
-                  <Check className="size-5 shrink-0" aria-hidden />
-                  {m.software_choice_selected({}, o)} · <bdi>{target.label}</bdi>
-                  <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
-                </p>
-              ) : (
-                <Button
-                  type="button"
-                  className={action}
-                  aria-describedby={exact ? summary : undefined}
-                  onClick={() => {
-                    confirming.current = true;
-                    save({
-                      ...list,
-                      chosen: {
-                        release: id,
-                        membership: application.membership,
-                        version: version.row.id,
-                        id: file.id,
-                        statement: file.statement,
-                        revisions: { release: scope.revision, file: details.revision },
-                        cursor: position.cursor,
-                        reading: position.reading,
-                        page: position.page ?? 1,
-                      },
-                    });
-                  }}
-                >
-                  {exact
-                    ? m.software_choice_confirm({}, o)
-                    : list.chosen
-                      ? m.software_choice_replace({}, o)
-                      : m.software_choice_pick({}, o)}
-                </Button>
-              )}
-            </div>
-          );
-        }}
+        restore={restore}
+        decision={decide}
+        review={
+          comparing
+            ? (proposed, page) => (
+                <FileComparison
+                  scope={scope}
+                  prior={prior}
+                  sameRelease={prior.membership === application?.membership && prior.version === version?.row.id}
+                  proposed={proposed}
+                  terms={[list.needs.system, list.needs.cpu].filter(Boolean)}
+                  page={page}
+                  file={file}
+                  locale={locale}
+                  viewer={viewer}
+                  returnTo={returnTo}
+                  decide={decide}
+                  restore={() => select(resume(prior))}
+                />
+              )
+            : undefined
+        }
       />
     </div>
   );
@@ -176,10 +207,11 @@ function Candidate(props: Row) {
   const o = { locale: locale as never };
   const name = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const [inspection, refresh] = useState(0);
   const options = subjectPageQuery(id, locale);
   const query = useQuery({
     ...options,
-    queryKey: ['software-shortlist', name, ...options.queryKey],
+    queryKey: ['software-shortlist', name, inspection, ...options.queryKey],
     gcTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
@@ -189,6 +221,7 @@ function Candidate(props: Row) {
   const busy = query.isPending || query.isFetching;
   const item = !busy && query.isSuccess && query.data.kind === 'page' && readCandidate(query.data.page, id, locale);
   const chosen = list.chosen?.release === id ? list.chosen : undefined;
+  const [file, select] = useState<Build | undefined>(() => chosen && resume(chosen));
   const suffix = shortenIdentifier(id, list.ids);
   const { license, text, system } = list.needs;
   const unknown = m.subject_compare_need_unknown({}, o);
@@ -300,7 +333,18 @@ function Candidate(props: Row) {
           </div>
           {item.files ? (
             active ? (
-              <Files {...props} candidate={item} />
+              <Files
+                {...props}
+                candidate={item}
+                restore={inspection > 0}
+                file={file}
+                select={(next) => {
+                  select(next);
+                  // Reopen the release and the exact window before comparing or returning across cursors.
+                  if (next && chosen && (next.id !== chosen.id || (file && file.id !== chosen.id)))
+                    refresh((n) => n + 1);
+                }}
+              />
             ) : (
               <Button type="button" variant="secondary" className={action + ' mt-2'} onClick={toggle} data-files={id}>
                 {chosen ? m.software_choice_review({}, o) : m.software_pair_pick_file({}, o)}{' '}
@@ -433,7 +477,7 @@ export function Decision(props: Props & { startWithList: boolean }) {
               expand(undefined);
               props.remove(id);
             }}
-            key={id}
+            key={active ? 'files-' + id : id}
             id={id}
             active={active === id}
             toggle={() => expand(id)}

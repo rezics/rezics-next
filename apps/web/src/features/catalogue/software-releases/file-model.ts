@@ -292,5 +292,11 @@ export function technicalFacts(scope: FileScope, id: string, page: SubjectPageDa
       },
     ];
   });
-  return { revision: subject.revision, facts, ambiguous: ambiguous || sizes.size > 1 || hashes.size > 1 };
+  return {
+    revision: subject.revision,
+    facts,
+    hasSize: sizes.size > 0,
+    hasDigest: hashes.size > 0,
+    ambiguous: ambiguous || sizes.size > 1 || hashes.size > 1,
+  };
 }
