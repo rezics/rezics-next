@@ -1,6 +1,7 @@
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { passageLabel } from '../../passage-label';
 import { comparePublicText } from '../public-comparison';
+import { findPassages, type PassagePage } from './find';
 import { readingHash, readingPosition, seriesHref } from './address';
 import {
   knowledgePublicDisclosure,
@@ -16,6 +17,7 @@ type Selection = { request: KnowledgeReadRequest; expected?: string };
 export type Entry = Selection & { original?: Selection };
 export type Note = Entry & {
   summary?: { title: string; publishedAt: string; excerpt: string };
+  matches?: PassagePage;
   failure?: 'missing' | 'interrupted';
 };
 
@@ -49,8 +51,11 @@ function summarize(entry: Entry, { document, failure }: Source): Note {
   };
 }
 
-export async function readNote(entry: Entry) {
-  return summarize(entry, await inspect(entry));
+export async function readNote(entry: Entry, phrase?: string, page = 1) {
+  const source = await inspect(entry);
+  const note = summarize(entry, source);
+  if (phrase && source.document) note.matches = findPassages(source.document.body, phrase, page);
+  return note;
 }
 
 function disclosure({ document, failure }: Source) {
