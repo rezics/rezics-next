@@ -96,30 +96,30 @@ export default {
 export const Featured: StoryObj<typeof Editorial> = {};
 
 export const ChangeCollection: StoryObj<typeof Editorial> = {
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(await canvas.findByText(title)).toBeVisible();
     const group = within(canvas.getByRole('group', { name: m.bd_collection_browse() }));
-    const picker = () => group.findByRole('combobox', { name: m.collection_discovery_heading() });
+    const body = within(canvasElement.ownerDocument.body);
+    const picker = () => body.findByRole('combobox', { name: m.collection_discovery_heading() });
     await userEvent.click(group.getByRole('button', { name: m.feeds_choose_collection() }));
     await chooseSelectValue(await picker(), other.key.id);
-    await expect(group.getByRole('button', { name: m.collection_picker_use() })).toBeVisible();
-    await userEvent.click(group.getByRole('button', { name: m.collection_discovery_next() }));
+    await expect(body.getByRole('button', { name: m.collection_picker_use() })).toBeVisible();
+    await userEvent.click(body.getByRole('button', { name: m.collection_discovery_next() }));
     await chooseSelectValue(await picker(), related.key.id);
-    await userEvent.click(group.getByRole('button', { name: m.collection_picker_use() }));
+    await userEvent.click(body.getByRole('button', { name: m.collection_picker_use() }));
     await expect(group.getByText('Harbour stories')).toBeVisible();
-    await userEvent.click(group.getByRole('button', { name: m.catalogue_terms_action() }));
+    await userEvent.click(await group.findByRole('button', { name: m.catalogue_terms_action() }));
     await chooseSelectValue(await picker(), other.key.id);
-    await userEvent.click(canvas.getByRole('button', { name: m.bd_collection_work() }));
-    await expect(group.queryByRole('button', { name: m.collection_picker_use() })).toBeNull();
+    await userEvent.click(body.getByRole('button', { name: m.bd_collection_work() }));
+    await expect(body.queryByRole('button', { name: m.collection_picker_use() })).toBeNull();
     const refreshed = await picker();
-    const body = within(refreshed.ownerDocument.body);
     await userEvent.click(refreshed);
     await expect(await body.findByRole('option', { name: 'Harbour stories' })).toBeInTheDocument();
     await expect(body.queryByRole('option', { name: 'Crossing the river' })).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(refreshed).toHaveFocus());
     await userEvent.keyboard('{Escape}');
-    await expect(group.getByRole('button', { name: m.catalogue_terms_action() })).toHaveFocus();
+    await waitFor(() => expect(group.getByRole('button', { name: m.catalogue_terms_action() })).toHaveFocus());
     await expect(group.getByText('Harbour stories')).toBeVisible();
   },
 };

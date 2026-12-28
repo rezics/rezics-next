@@ -80,7 +80,9 @@ export const History: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.search_history_clear() }));
-    const group = within(canvas.getByRole('group', { name: m.search_history_confirm_account() }));
+    const group = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.search_history_confirm_account() }),
+    );
     await userEvent.click(group.getByRole('button', { name: m.search_history_clear() }));
     await expect(canvas.getByText(m.search_history_empty())).toBeVisible();
   },

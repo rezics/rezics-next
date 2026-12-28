@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Cover } from '@rezics/ui/cover';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronRight, Search } from 'lucide-react';
@@ -200,6 +201,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
   const account = local?.account ?? (local ? local.sync !== 'local-only' : status !== 'local');
   const [confirmation, setConfirmation] = useState<{ owner: RecentHistoryOwner | undefined; account: boolean }>();
   const clearButton = useRef<HTMLButtonElement>(null);
+  const clearOwner = useRef<RecentHistoryOwner | undefined>(undefined);
   const confirming =
     status !== 'conflict' &&
     confirmation &&
@@ -209,7 +211,6 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
   if (confirmation && !confirming) setConfirmation(undefined);
   const cancel = () => {
     setConfirmation(undefined);
-    clearButton.current?.focus();
   };
   const locale = getLocale();
   const visibleEntries = entries.slice(0, history ? 100 : 5);
@@ -243,8 +244,12 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
               variant="ghost"
               size="sm"
               className="ui-touch-target"
+              aria-haspopup="dialog"
               aria-expanded={Boolean(confirming)}
-              onClick={() => (confirming ? cancel() : setConfirmation({ owner: props.owner, account }))}
+              onClick={() => {
+                clearOwner.current = props.owner;
+                setConfirmation({ owner: props.owner, account });
+              }}
               disabled={!entries.length || !onClear || status === 'conflict'}
             >
               {m.search_history_clear()}
@@ -262,36 +267,41 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
           </h2>
         )}
       </div>
-      {confirming && onClear && (
-        <div
-          role="group"
-          aria-label={account ? m.search_history_confirm_account() : m.search_history_confirm_browser()}
-          className="flex flex-wrap items-center gap-2 rounded-xl bg-muted p-3 text-sm"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') cancel();
+      {history && onClear && (
+        <Dialog
+          open={!!confirming}
+          onOpenChange={(open) => {
+            if (!open) cancel();
           }}
         >
-          <p className="w-full sm:w-auto sm:flex-1">
-            {account ? m.search_history_confirm_account() : m.search_history_confirm_browser()}
-          </p>
-          <div className="ms-auto flex flex-wrap justify-end gap-2">
-            <Button autoFocus type="button" variant="outline" onClick={cancel}>
-              {m.action_cancel()}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={(event) => {
-                if (props.owner?.() === false) return;
-                focus.requestClear(event.currentTarget, m.search_history_management_cleared());
-                setConfirmation(undefined);
-                onClear();
-              }}
-            >
-              {m.search_history_clear()}
-            </Button>
-          </div>
-        </div>
+          <DialogContent
+            finalFocus={() => {
+              if (clearOwner.current !== props.owner || clearOwner.current?.() === false) return false;
+              return (entries.length ? clearButton.current : focus.regionRef.current) ?? false;
+            }}
+          >
+            <DialogTitle>
+              {account ? m.search_history_confirm_account() : m.search_history_confirm_browser()}
+            </DialogTitle>
+            <div className="ms-auto flex flex-wrap justify-end gap-2">
+              <Button autoFocus type="button" variant="outline" onClick={cancel}>
+                {m.action_cancel()}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={(event) => {
+                  if (!confirming || props.owner?.() === false) return;
+                  focus.requestClear(event.currentTarget, m.search_history_management_cleared());
+                  setConfirmation(undefined);
+                  onClear();
+                }}
+              >
+                {m.search_history_clear()}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
       {status === 'loading' && <p role="status">{local ? m.search_history_syncing() : m.header_search_loading()}</p>}
       {(status === 'unavailable' || status === 'conflict') && (

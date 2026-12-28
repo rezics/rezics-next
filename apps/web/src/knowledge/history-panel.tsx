@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { ResourceDetails } from '../resource-details';
 import { knowledgeControl, KnowledgeIdentity } from './workspace';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -81,6 +82,7 @@ export function KnowledgeHistoryPanel({
   const live = useRef(false);
   const sequence = useRef(0);
   const busy = useRef(false);
+  const backlinksTrigger = useRef<HTMLButtonElement>(null);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const conflictTrigger = useRef<HTMLButtonElement>(null);
   const compareTrigger = useRef<HTMLButtonElement>(null);
@@ -285,20 +287,25 @@ export function KnowledgeHistoryPanel({
     arrive(ticket, 'return');
   }
   const failedPage = !showComparison && !pending ? attempt : null;
-  function close(event: MouseEvent<HTMLElement>) {
+  function close() {
     if (!live.current || !isCurrent()) return;
+    if (failedPage) return returnToEditor();
     const target = editorReturnTarget.current ?? historyTrigger.current;
     invalidate();
     clearHistory();
-    if (failedPage) {
-      onReturnToDocument();
-      return;
-    }
-    const ticket = sequence.current;
-    requestFocus(event, ticket);
-    returnTarget.current = target;
-    arrive(ticket, 'return');
+    editorReturnTarget.current = target;
   }
+
+  function returnToEditor() {
+    invalidate();
+    clearHistory();
+    const ticket = sequence.current;
+    requestAnimationFrame(() => {
+      if (current(ticket)) onReturnToDocument();
+    });
+  }
+
+  const linkedOperations = backlinks && { ...backlinks, returnToDocument: returnToEditor };
   const failureText = (state: string, operation: 'history' | 'page' | 'compare') => {
     if (state === 'preparing' || state === 'unknown') return m.knowledge_private_preparing({}, options);
     if (state === 'stale') return m.knowledge_history_stale({}, options);
@@ -318,7 +325,11 @@ export function KnowledgeHistoryPanel({
         className={control}
         aria-describedby={description}
         onClick={() => {
-          if (current(ticket) && !busy.current) onTransfer(revision);
+          if (current(ticket) && !busy.current) {
+            invalidate();
+            clearHistory();
+            onTransfer(revision);
+          }
         }}
       >
         {m.knowledge_transfer_select({}, options)}
@@ -400,19 +411,21 @@ export function KnowledgeHistoryPanel({
             type="button"
             variant="outline"
             className={control}
-            hidden={open}
-            disabled={pending || open}
+            aria-haspopup="dialog"
+            disabled={pending}
             onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
           >
             {m.knowledge_history_open({}, options)}
           </Button>
         )}
-        {!comparisonOnly && canRead && !showComparison && backlinks?.admission === 'available' && (
+        {!comparisonOnly && canRead && backlinks?.admission === 'available' && (
           <Button
             type="button"
             variant="outline"
             className={control}
             disabled={pending}
+            aria-haspopup="dialog"
+            ref={backlinksTrigger}
             aria-expanded={backlinksRevisionId === 'live'}
             aria-controls={backlinksRevisionId === 'live' ? `${id}-live` : undefined}
             onClick={() => {
@@ -426,6 +439,7 @@ export function KnowledgeHistoryPanel({
         {conflictPair ? (
           <Button
             ref={conflictTrigger}
+            aria-haspopup="dialog"
             type="button"
             variant="outline"
             className={control}
@@ -437,46 +451,66 @@ export function KnowledgeHistoryPanel({
           </Button>
         ) : null}
       </div>
-      {!comparisonOnly &&
-        canRead &&
-        !showComparison &&
-        backlinks?.admission === 'available' &&
-        backlinksRevisionId === 'live' && (
-          <KnowledgeBacklinksPanel
-            key={JSON.stringify([
-              address,
-              binding.viewer,
-              binding.csrfToken,
-              locale,
-              backlinks.ownedAdmission,
-              workingRevisionId,
-            ])}
-            address={address}
-            target={null}
-            workingRevisionId={workingRevisionId}
-            binding={binding}
-            operations={backlinks}
-            locale={locale}
-            isCurrent={isCurrent}
-            onRetire={onRetire}
-            region={`${id}-live`}
-          />
-        )}
-      {compareAdmission !== 'available' && (open || conflictPair) ? (
+      <Dialog
+        open={!!(backlinksRevisionId === 'live' && canRead && backlinks?.admission === 'available' && !comparisonOnly)}
+        onOpenChange={(next) => {
+          if (!next) setBacklinksRevisionId(null);
+        }}
+      >
+        <DialogContent finalFocus={backlinksTrigger} className="gap-3 sm:max-w-3xl">
+          <DialogTitle className="sr-only">{m.knowledge_backlinks_live({}, options)}</DialogTitle>
+          {!comparisonOnly &&
+            canRead &&
+            linkedOperations?.admission === 'available' &&
+            backlinksRevisionId === 'live' && (
+              <KnowledgeBacklinksPanel
+                key={JSON.stringify([
+                  address,
+                  binding.viewer,
+                  binding.csrfToken,
+                  locale,
+                  linkedOperations.ownedAdmission,
+                  workingRevisionId,
+                ])}
+                address={address}
+                target={null}
+                workingRevisionId={workingRevisionId}
+                binding={binding}
+                operations={linkedOperations}
+                locale={locale}
+                isCurrent={isCurrent}
+                onRetire={onRetire}
+                region={`${id}-live`}
+              />
+            )}
+        </DialogContent>
+      </Dialog>
+      {compareAdmission !== 'available' && conflictPair && !open ? (
         <p id={compareStatusId} role="status">
           {failureText(compareAdmission, 'compare')}
         </p>
       ) : null}
-      {open ? (
-        <div className="min-w-0 space-y-6" aria-busy={pending}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+      >
+        <DialogContent
+          className="min-w-0 gap-6 sm:max-w-5xl"
+          aria-busy={pending}
+          initialFocus={heading}
+          finalFocus={() => editorReturnTarget.current ?? false}
+          showCloseButton={false}
+        >
           <div className="flex flex-wrap gap-x-3 gap-y-1 items-center">
-            <h2
+            <DialogTitle
               ref={heading}
               tabIndex={-1}
               className="text-lg font-semibold leading-snug focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {showComparison ? m.knowledge_history_comparison({}, options) : m.knowledge_history_heading({}, options)}
-            </h2>
+            </DialogTitle>
             <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
               <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
                 <KnowledgeIdentity
@@ -502,6 +536,11 @@ export function KnowledgeHistoryPanel({
               </Button>
             </div>
           </div>
+          {compareAdmission !== 'available' && (
+            <p id={compareStatusId} role="status">
+              {failureText(compareAdmission, 'compare')}
+            </p>
+          )}
           <p id={historyIntroId} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.knowledge_history_intro({}, options)}
           </p>
@@ -676,8 +715,8 @@ export function KnowledgeHistoryPanel({
                 {...(workingRevisionId ? { workingRevisionId } : {})}
                 onRestore={
                   onRestore && !conflictPair
-                    ? (revision, event) => {
-                        if (current(sequence.current) && onRestore(revision)) close(event);
+                    ? (revision) => {
+                        if (current(sequence.current) && onRestore(revision)) close();
                       }
                     : undefined
                 }
@@ -770,7 +809,7 @@ export function KnowledgeHistoryPanel({
                           {transferAction(row, `${id}-revision-title-${row.revisionId}`)}
                         </div>
                       )}
-                      {!showComparison && backlinks?.admission === 'available' && (
+                      {!showComparison && linkedOperations?.admission === 'available' && (
                         <>
                           <Button
                             type="button"
@@ -799,12 +838,12 @@ export function KnowledgeHistoryPanel({
                                 binding.viewer,
                                 binding.csrfToken,
                                 locale,
-                                backlinks.ownedAdmission,
+                                linkedOperations.ownedAdmission,
                               ])}
                               address={address}
                               target={row}
                               binding={binding}
-                              operations={backlinks}
+                              operations={linkedOperations}
                               locale={locale}
                               isCurrent={isCurrent}
                               onRetire={onRetire}
@@ -857,8 +896,8 @@ export function KnowledgeHistoryPanel({
               ) : null}
             </div>
           </div>
-        </div>
-      ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

@@ -111,11 +111,12 @@ test('choose a native released name, inspect, combine, deliberately apply and re
     const reopened = searchLoaderDeps(Object.fromEntries(params));
     expect(reopened.condition).toEqual(draft);
     expect(discoveryRequest(reopened, ['ja']).filter).toEqual({ and: [draft!] });
-    expect(host.querySelector('[data-search-coverage]')!.textContent).toContain(nativeName);
+    await click(host.querySelector<HTMLButtonElement>('[data-search-coverage] button')!);
+    expect(document.querySelector('[data-search-criteria]')!.textContent).toContain(nativeName);
     // An unfinished editor draft cannot change the applied reference or its explanation.
     draft = { saved: 'anime/all' };
     await draw();
-    expect(host.querySelector('[data-search-coverage]')!.textContent).toContain(nativeName);
+    expect(document.querySelector('[data-search-criteria]')!.textContent).toContain(nativeName);
     draft = reopened.condition;
     await draw();
     expect(host.querySelector('[data-condition-editor]')!.textContent).toContain(nativeName);

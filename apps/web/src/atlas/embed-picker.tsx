@@ -7,7 +7,7 @@ import {
 } from '@rezics/document/atlas';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -46,7 +46,9 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
   const [pages, navigate] = useState<AtlasQuery[]>([]);
   const remote = useAtlasList(query);
   const items = remote.data?.items.filter((card) => card.published && !card.retired && card.visibility !== 'private');
-  const address = link.trim() ? parseAtlasLink(link, location.origin) ?? parseAtlasLink(link, browserPublicOrigin()) : null;
+  const address = link.trim()
+    ? (parseAtlasLink(link, location.origin) ?? parseAtlasLink(link, browserPublicOrigin()))
+    : null;
   function search(scope: AtlasQuery['scope']) {
     change({ scope: scope ?? 'public', ...(draft.trim() ? { q: draft.trim() } : {}) });
     navigate([]);
@@ -66,7 +68,13 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
             if (address) choose(address);
           }}
         />
-        <Button className="ui-control" type="button" variant="outline" disabled={!address} onClick={() => address && choose(address)}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={!address}
+          onClick={() => address && choose(address)}
+        >
           {m.editor_formatting_open()}
         </Button>
       </div>
@@ -228,116 +236,108 @@ function ViewFields({
     sheets.some(concealed) || map?.layers.some((layer) => layer.spoiler) || sheet?.bindings.some(concealed);
   return (
     <>
-      {preview && view ? (
-        <div className="min-w-0 space-y-3">
-          <EmbedView atlas={atlas} view={view} editing />
-        </div>
-      ) : (
-        <>
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <Options
-              label={m.atlas_embed_sheet()}
-              value={draft.sheet}
-              choices={sheets.map((entry, index) => ({
-                key: entry.key,
-                label: gated(entry.key) ? m.editor_behavior_spoiler() + ' · ' + (index + 1) : entry.title,
-              }))}
-              change={(sheet) => {
-                reveal(false);
-                change({ ...draft, sheet, marker: '', layers: undefined });
-              }}
-            />
-            <label className="grid min-w-0 gap-1 wrap-anywhere">
-              {calendar} ({start} – {end})
-              <Input
-                type="number"
-                min={start}
-                max={end}
-                step={1}
-                placeholder={String(initial)}
-                value={draft.at}
-                onChange={(event) => change({ ...draft, at: event.target.value })}
-              />
-            </label>
-            {branches.length || draft.branch ? (
-              <Options
-                label={m.atlas_embed_branch()}
-                value={draft.branch}
-                choices={branches.map((key) => ({ key, label: key }))}
-                change={(branch) => change({ ...draft, branch })}
-              />
-            ) : null}
-            {markers ? (
-              <Options
-                label={m.atlas_embed_marker()}
-                value={draft.marker}
-                choices={markers}
-                change={(marker) => change({ ...draft, marker, sheet: visit.sheet })}
-              />
-            ) : null}
-          </div>
-          {canReveal ? (
-            <label className="flex min-h-9 items-center gap-2">
-              <NativeCheckbox checked={spoilers} onChange={(event) => reveal(event.target.checked)} />
-              {m.atlas_embed_reveal()}
-            </label>
-          ) : null}
-          {map ? (
-            <fieldset
-              className="flex min-w-0 flex-wrap gap-x-4 gap-y-1"
-              hidden={map.layers.every((layer) => layer.spoiler)}
-            >
-              <legend className="font-medium">{m.subject_map_layers()}</legend>
-              {map.layers
-                .filter((layer) => !layer.spoiler)
-                .map((layer) => (
-                  <label key={layer.key} className="flex min-h-9 min-w-0 items-center gap-2 wrap-anywhere">
-                    <NativeCheckbox
-                      checked={draft.layers?.includes(layer.key) ?? true}
-                      onChange={() => change(toggleLayer({ ...draft, sheet: visit.sheet }, map, layer.key))}
-                    />
-                    {layer.label}
-                  </label>
-                ))}
-            </fieldset>
-          ) : active ? (
-            <EmbedStatus remote={source} source />
-          ) : null}
-          <label className="grid min-w-0 gap-1">
-            {m.atlas_embed_note()}
-            <Textarea
-              maxLength={500}
-              rows={3}
-              value={draft.note}
-              onChange={(event) => change({ ...draft, note: event.target.value })}
-            />
-          </label>
-          {!view ? <p role="status">{m.atlas_embed_invalid_view()}</p> : null}
-        </>
-      )}
-      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-popover py-2">
-        {!preview ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="ui-control"
-            onClick={() => {
-              reveal(false);
-              change({ ...openView({ id: atlas.id }), note: draft.note });
-            }}
-          >
-            {m.book_reader_display_reset()}
-          </Button>
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <Options
+          label={m.atlas_embed_sheet()}
+          value={draft.sheet}
+          choices={sheets.map((entry, index) => ({
+            key: entry.key,
+            label: gated(entry.key) ? m.editor_behavior_spoiler() + ' · ' + (index + 1) : entry.title,
+          }))}
+          change={(sheet) => {
+            reveal(false);
+            change({ ...draft, sheet, marker: '', layers: undefined });
+          }}
+        />
+        <label className="grid min-w-0 gap-1 wrap-anywhere">
+          {calendar} ({start} – {end})
+          <Input
+            type="number"
+            min={start}
+            max={end}
+            step={1}
+            placeholder={String(initial)}
+            value={draft.at}
+            onChange={(event) => change({ ...draft, at: event.target.value })}
+          />
+        </label>
+        {branches.length || draft.branch ? (
+          <Options
+            label={m.atlas_embed_branch()}
+            value={draft.branch}
+            choices={branches.map((key) => ({ key, label: key }))}
+            change={(branch) => change({ ...draft, branch })}
+          />
         ) : null}
+        {markers ? (
+          <Options
+            label={m.atlas_embed_marker()}
+            value={draft.marker}
+            choices={markers}
+            change={(marker) => change({ ...draft, marker, sheet: visit.sheet })}
+          />
+        ) : null}
+      </div>
+      {canReveal ? (
+        <label className="flex min-h-9 items-center gap-2">
+          <NativeCheckbox checked={spoilers} onChange={(event) => reveal(event.target.checked)} />
+          {m.atlas_embed_reveal()}
+        </label>
+      ) : null}
+      {map ? (
+        <fieldset
+          className="flex min-w-0 flex-wrap gap-x-4 gap-y-1"
+          hidden={map.layers.every((layer) => layer.spoiler)}
+        >
+          <legend className="font-medium">{m.subject_map_layers()}</legend>
+          {map.layers
+            .filter((layer) => !layer.spoiler)
+            .map((layer) => (
+              <label key={layer.key} className="flex min-h-9 min-w-0 items-center gap-2 wrap-anywhere">
+                <NativeCheckbox
+                  checked={draft.layers?.includes(layer.key) ?? true}
+                  onChange={() => change(toggleLayer({ ...draft, sheet: visit.sheet }, map, layer.key))}
+                />
+                {layer.label}
+              </label>
+            ))}
+        </fieldset>
+      ) : active ? (
+        <EmbedStatus remote={source} source />
+      ) : null}
+      <label className="grid min-w-0 gap-1">
+        {m.atlas_embed_note()}
+        <Textarea
+          maxLength={500}
+          rows={3}
+          value={draft.note}
+          onChange={(event) => change({ ...draft, note: event.target.value })}
+        />
+      </label>
+      {!view ? <p role="status">{m.atlas_embed_invalid_view()}</p> : null}
+      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-popover py-2">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           className="ui-control"
-          disabled={!view && !preview}
-          onClick={() => show(!preview)}
+          onClick={() => {
+            reveal(false);
+            change({ ...openView({ id: atlas.id }), note: draft.note });
+          }}
         >
-          {preview ? m.condition_preset_close() : m.editor_preferences_preview()}
+          {m.book_reader_display_reset()}
         </Button>
+        <Dialog open={preview && !!view} onOpenChange={show}>
+          <DialogTrigger render={<Button type="button" variant="outline" className="ui-control" disabled={!view} />}>
+            {m.editor_preferences_preview()}
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-4xl">
+            <DialogTitle>
+              {m.editor_preferences_preview()} · <bdi>{atlas.title}</bdi>
+            </DialogTitle>
+            {view && <EmbedView atlas={atlas} view={view} editing />}
+          </DialogContent>
+        </Dialog>
         <Button type="button" className="ui-control" disabled={!view} onClick={() => view && save(view)}>
           {m.editor_apply()}
         </Button>

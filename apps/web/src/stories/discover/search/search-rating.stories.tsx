@@ -9,6 +9,7 @@ import { chooseSelectValue, expectSelectValue } from '../../support/select-optio
 import {
   mixedResultKindNavigation,
   openStoryFilters,
+  openStoryOrder,
   searchStoryField,
   searchStoryResults,
   searchPageAction,
@@ -56,14 +57,15 @@ export const SignedOut: Story = {
     await searchReady(context);
     const results = within(await searchStoryResults(context.canvasElement));
     const about = results.getByText(m.search_context_about());
-    const details = about.closest('details')!;
-    await expect(details).not.toHaveAttribute('open');
+    await expect(about).toHaveAttribute('aria-expanded', 'false');
     await expect(results.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
-    await context.userEvent.click(about);
-    await expect(within(details).getByRole('button', { name: m.search_context_refresh() })).toBeVisible();
     await expect(results.getByRole('button', { name: m.rwsearchshare_url() })).toBeVisible();
-    await expect(within(details).getByRole('status')).toHaveTextContent(m.search_context_unavailable());
     await context.userEvent.click(about);
+    const details = await within(about.ownerDocument.body).findByRole('dialog', { name: m.search_context_about() });
+    await expect(await within(details).findByRole('button', { name: m.search_context_refresh() })).toBeVisible();
+    await expect(within(details).getByRole('status')).toHaveTextContent(m.search_context_unavailable());
+    await context.userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(about).toHaveFocus());
   },
   render: () => <PageStory visitor="Signed Out" path={pagePaths.search} />,
 };
@@ -377,16 +379,15 @@ export const MoreKindMetadata: Story = {
     const direct = within(navigation.querySelector('ul')!);
     await expect(direct.getAllByRole('link')).toHaveLength(4);
     const other = types.getByText(m.rw_search_other_types());
-    await expect(other.closest('details')).not.toHaveAttribute('open');
     await userEvent.click(other);
-    await expect(other.closest('details')).toHaveAttribute('open');
-    const event = types.getByRole('link', { name: 'Event' });
+    const event = await within(navigation.ownerDocument.body).findByRole('link', { name: 'Event' });
     const address = new URL(event.getAttribute('href')!, 'https://rezics.invalid').searchParams;
     await expect(address.get('q')).toBe('Mira facts');
     await expect(address.getAll('kinds')).toEqual(['schema:Event']);
     await expect(address.has('cursor')).toBe(false);
     await expect(navigation.scrollWidth).toBeLessThanOrEqual(navigation.clientWidth + 1);
-    await userEvent.click(other);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(other).toHaveFocus());
 
     // The directory continuation stays with the staged multi-selection in Filters.
     await lastTypePage(context.canvasElement);
@@ -483,19 +484,19 @@ export const SortNavigation: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText('Mira Reading Room');
-    const order = canvas.getByLabelText(m.search_sort_label());
-    const summary = order.closest('details')!.querySelector('summary')!;
-    await userEvent.click(summary);
-    const form = order.closest('form')!;
+    const summary = context.canvasElement.querySelector('button[data-search-order]')!;
+    let form = await openStoryOrder(context.canvasElement);
+    let order = within(form).getByLabelText(m.search_sort_label());
     const rows = () => context.canvasElement.querySelectorAll('[data-slot="discovery-results"] > li');
     await expect(rows()).toHaveLength(3);
     await chooseSelectValue(order, 'rating');
     await expectSelectValue(order, 'rating');
     order.focus();
     await userEvent.keyboard('{Escape}');
-    await expect(summary).toHaveFocus();
-    await expect(form).not.toBeVisible();
-    await userEvent.click(summary);
+    await waitFor(() => expect(summary).toHaveFocus());
+    await expect(form.isConnected).toBe(false);
+    form = await openStoryOrder(context.canvasElement);
+    order = within(form).getByLabelText(m.search_sort_label());
     await expectSelectValue(order, 'rating');
     await expect(rows()).toHaveLength(3);
     const submitted = new FormData(form);

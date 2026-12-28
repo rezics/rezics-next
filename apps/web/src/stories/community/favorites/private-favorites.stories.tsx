@@ -206,7 +206,7 @@ export const HideUnavailableLink: Story = {
     await userEvent.click(
       row().getByRole('button', { name: (name) => name.startsWith(m.library_copy_more_actions()) }),
     );
-    const edit = row().getByRole('button', {
+    const edit = await body.findByRole('button', {
       name: [
         m.library_visibility_public(),
         m.favorites_content_unavailable(),
@@ -219,6 +219,7 @@ export const HideUnavailableLink: Story = {
     await expect(row().queryByRole('button', { name: m.favorites_remove() })).toBeNull();
     await userEvent.click(body.getByRole('button', { name: m.library_subject_save() }));
     await waitFor(() => expect(row().getByText(m.library_visibility_private())).toBeVisible());
+    await userEvent.keyboard('{Escape}');
     await expect(row().queryByRole('link')).toBeNull();
     await expect(row().queryByRole('button', { name: new RegExp(m.saved_manage_audience()) })).toBeNull();
     await userEvent.click(page.getByRole('button', { name: m.favorites_next() }));
@@ -247,15 +248,21 @@ export const KeepPrivateFilter: Story = {
     await expect(field()).toHaveValue('translation');
     await expect(canvas.queryByText('Compare the earlier translation.')).toBeNull();
     await chooseSelectValue(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
+    const searchInput = field();
+    const removeScope = scope();
     await userEvent.click(
       within(canvas.getByText('Read the translation aloud.').closest('li')!).getByRole('button', {
         name: (name) => name.startsWith(m.library_copy_more_actions()),
       }),
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.favorites_edit_note() }));
-    await expect(field()).toBeDisabled();
-    await expect(scope()).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('button', { name: m.favorites_edit_note() }));
+    await expect(searchInput).toBeDisabled();
+    await expect(removeScope).toBeDisabled();
+    await userEvent.click(await body.findByRole('button', { name: m.action_cancel() }));
+    await body.findByRole('button', { name: m.favorites_edit_note() });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(field()).toBeEnabled());
     const { router } = finder!;
     const { history } = router;
     const origin = history.location.href;

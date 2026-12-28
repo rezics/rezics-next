@@ -210,9 +210,21 @@ export const UnnamedKinds: Story = {
   ),
 };
 
-async function showRemaining(selected: HTMLElement) {
-  const summary = selected.querySelector<HTMLElement>('details:not([open])[data-search-more-constraints] > summary');
-  if (summary) await userEvent.click(summary);
+async function allConstraints(selected: HTMLElement) {
+  const document = selected.ownerDocument;
+  const more = selected.querySelector<HTMLButtonElement>('button[data-search-more-constraints]');
+  if (more) {
+    await userEvent.click(more);
+    await waitFor(() => expect(document.querySelectorAll('[data-search-constraints]')).toHaveLength(2));
+  }
+  const groups = [...document.querySelectorAll<HTMLElement>('[data-search-constraints]')];
+  const links = groups.flatMap((group) => [...group.querySelectorAll('a')]);
+  const labels = groups.map((group) => group.textContent).join(' ');
+  if (more) {
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
+  }
+  return { links, labels };
 }
 
 export const KnownLabels: Story = {
@@ -228,12 +240,11 @@ export const MissingLabels: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const selected = await canvas.findByRole('list', { name: m.refinement_selected() });
-    await showRemaining(selected);
-    const links = within(selected).getAllByRole('link');
+    const { links, labels } = await allConstraints(selected);
     await expect(new Set(links.map((link) => link.getAttribute('aria-label'))).size).toBe(links.length);
-    await expect(selected.textContent).toContain(m.search_constraint_identity_kind_unavailable());
-    await expect(selected.textContent).toContain(m.search_constraint_identity_property_unavailable());
-    await expect(selected.textContent).toContain(m.search_constraint_identity_value_unavailable());
+    await expect(labels).toContain(m.search_constraint_identity_kind_unavailable());
+    await expect(labels).toContain(m.search_constraint_identity_property_unavailable());
+    await expect(labels).toContain(m.search_constraint_identity_value_unavailable());
     await openResourceDetails(canvasElement, m.search_constraint_identity_details());
     const code = canvasElement.ownerDocument.querySelector<HTMLElement>('[data-search-constraint-details] code')!;
     code.focus();
@@ -252,13 +263,11 @@ export const MissingLabels: Story = {
     // Clear every selected constraint using the existing individual keyboard actions.
     while (canvas.queryByRole('list', { name: m.refinement_selected() })) {
       const first = within(canvas.getByRole('list', { name: m.refinement_selected() })).getAllByRole('link')[0]!;
-      const count = canvas.getByRole('list', { name: m.refinement_selected() }).querySelectorAll('a').length;
+      const href = first.getAttribute('href');
       first.focus();
       await userEvent.keyboard('{Enter}');
       await waitFor(() =>
-        expect(canvas.queryByRole('list', { name: m.refinement_selected() })?.querySelectorAll('a').length ?? 0).toBe(
-          count - 1,
-        ),
+        expect(canvasElement.querySelector('[data-search-constraints] a')?.getAttribute('href')).not.toBe(href),
       );
     }
     await expect(
@@ -271,8 +280,7 @@ export const ManyMissingLongValues: Story = {
   render: () => <Journey labels="many" />,
   play: async ({ canvasElement }) => {
     const selected = await within(canvasElement).findByRole('list', { name: m.refinement_selected() });
-    await showRemaining(selected);
-    await expect(within(selected).getAllByRole('link')).toHaveLength(35);
+    await expect((await allConstraints(selected)).links).toHaveLength(35);
     await expect(selected.querySelector('.truncate')).toBeNull();
   },
 };

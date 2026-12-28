@@ -130,7 +130,9 @@ test('history removals and clear keep focus useful, announce completion, and lea
       clear.click();
     });
     await act(async () => {
-      const confirm = host.querySelector<HTMLButtonElement>('[role="group"] button:last-child')!;
+      const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+        (button) => button.textContent === m.search_history_clear(),
+      )!;
       confirm.focus();
       confirm.click();
     });
@@ -164,6 +166,12 @@ test('history removals and clear keep focus useful, announce completion, and lea
           source.click();
         });
         expect(status()).toBe('');
+        if (kind === 'clear') {
+          const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+            (button) => button.textContent === m.search_history_clear(),
+          )!;
+          await act(async () => confirm.click());
+        }
         expect(active()).toBe(source);
         await act(async () => {
           session(change === 'session' ? 'A' : 'B');

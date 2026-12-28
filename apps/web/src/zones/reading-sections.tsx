@@ -1,7 +1,8 @@
+import { Menu } from '@rezics/ui/menu';
 import { isListTab, type ListTab, type CompositionNode } from '@rezics/composition';
 import { SectionHeading } from '../library/section-heading';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { layoutComponents } from '../features/pages/layout';
@@ -337,7 +338,12 @@ export function ZoneReadingSections({
   const label = m.rwzonespot_on_this_page({}, options);
   const compact = !guide && !mixed && entries.length <= 3;
   const links = (
-    <ol className={cn('min-w-0 gap-x-5', compact ? 'flex flex-wrap' : 'grid sm:grid-cols-2 xl:grid-cols-3')}>
+    <ol
+      className={cn(
+        'min-w-0 gap-x-5',
+        compact ? 'flex flex-wrap' : guide ? 'grid' : 'grid sm:grid-cols-2 xl:grid-cols-3',
+      )}
+    >
       {entries.map(({ id, text, lang, anchor }) => (
         <li key={(anchor ? 'anchor:' : 'node:') + id} className="min-w-0">
           <a
@@ -374,6 +380,18 @@ export function ZoneReadingSections({
     >
       {compact ? (
         links
+      ) : guide ? (
+        <Menu
+          key={address}
+          title={label}
+          closeOnNavigation
+          trigger={
+            <Button type="button" variant="ghost" className="ui-control h-auto max-w-full whitespace-normal">
+              {label}
+            </Button>
+          }
+          content={links}
+        />
       ) : (
         <NativeDisclosure key={address} ref={menu} label={label}>
           {links}

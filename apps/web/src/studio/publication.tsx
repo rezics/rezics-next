@@ -15,15 +15,7 @@ import type { HostedOwnedBook } from './hosted-contract';
 import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { bookReleaseCopy } from './book-release-copy';
-import {
-  ChapterActions,
-  ChapterNotes,
-  PublicationChapter,
-  releaseChapters,
-  publicationPeers,
-  useChapterInspection,
-  versionLabel,
-} from './publication-chapter';
+import { ChapterActions, ChapterNotes, releaseChapters, publicationPeers, versionLabel } from './publication-chapter';
 import { gamebookReleaseCopy } from './gamebook-release-copy';
 import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { BookPublicationSelection } from './book-publication-selection';
@@ -167,7 +159,6 @@ export function StudioPublication({
 }) {
   const review = state.review;
   const withdrawal = review?.withdrawal;
-  const inspect = useChapterInspection(review);
   const includesPosts = review?.target.kind === 'book' && review.entries.some(({ document }) => 'postId' in document);
   const current = state.currentBookPublication;
   const published = releaseChapters(current);
@@ -489,7 +480,6 @@ export function StudioPublication({
               ) : null}
               <ol className="studio-review-entries">
                 {reviewedRows.map(({ placement, depth }, index) => {
-                  const inspection = inspect(placement.occurrenceId);
                   const position = included.get(placement.occurrenceId);
                   const sourcePeer = sourcePeers.get(placement.occurrenceId);
                   const peer =
@@ -502,7 +492,6 @@ export function StudioPublication({
                   const title = reviewTitles.get(placement.occurrenceId);
                   return (
                     <li
-                      ref={inspection.row}
                       className="min-w-0 scroll-mt-20 wrap-anywhere"
                       key={placement.occurrenceId}
                       style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}
@@ -535,7 +524,13 @@ export function StudioPublication({
                                 document={placement.target.document}
                                 previous={previous}
                                 peer={peer}
-                                inspection={inspection}
+                                owner={bookOwner}
+                                controller={controller}
+                                scope={review}
+                                title={placement.title}
+                                position={peer?.outside && sourcePosition ? sourcePosition : position}
+                                occurrenceId={placement.occurrenceId}
+                                manuscriptHref={blocked ? undefined : manuscriptHref}
                                 disabled={blocked}
                                 description={outlineId + index}
                               />
@@ -543,31 +538,8 @@ export function StudioPublication({
                           </>
                         ) : null}
                       </div>
-                      {placement.target.kind === 'chapter' ? (
-                        <>
-                          {inspection.preview && bookOwner ? (
-                            <PublicationChapter
-                              owner={bookOwner}
-                              controller={controller}
-                              scope={review}
-                              previous={previous}
-                              comparison={
-                                inspection.preview === 'pair' && peer && position
-                                  ? {
-                                      peer,
-                                      position: peer.outside && sourcePosition ? sourcePosition : position,
-                                      title: placement.title,
-                                    }
-                                  : undefined
-                              }
-                              manuscriptHref={blocked ? undefined : manuscriptHref}
-                              occurrenceId={placement.occurrenceId}
-                              document={placement.target.document}
-                            />
-                          ) : !bookOwner ? (
-                            <ExactVersionDetails exact={placement.target.document} />
-                          ) : null}
-                        </>
+                      {placement.target.kind === 'chapter' && !bookOwner ? (
+                        <ExactVersionDetails exact={placement.target.document} />
                       ) : null}
                     </li>
                   );

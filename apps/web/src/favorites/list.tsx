@@ -15,10 +15,10 @@ import {
 } from 'react';
 import { audienceLabel } from '../library/record-audience';
 import { recordHref } from '../library/record-links';
-import { Bookmark, ChevronDown, Ellipsis, LockKeyhole, X } from 'lucide-react';
+import { Bookmark, Ellipsis, LockKeyhole } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -175,8 +175,7 @@ export function FavoritesList({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const progress = moves?.progress;
-  const movable = (entry: FavoriteEntry) =>
-    !editing && canUpdate && sort === 'manual' && (fromCursor || entry !== entries[0]);
+  const movable = (entry: FavoriteEntry) => canUpdate && sort === 'manual' && (fromCursor || entry !== entries[0]);
   const selectable = (entry: FavoriteEntry) => !!((linkVisit && entry.target) || (moves && movable(entry)));
   const canSelect = !editing && !progress && visible.some(selectable);
   const chosen = visible.filter((entry) => selected.includes(entry.id));
@@ -503,7 +502,7 @@ export function FavoritesList({
                 busy={loading || updating || (editing && editor !== entry.id)}
                 canUpdate={canUpdate}
                 canMove={movable(entry)}
-                canRemove={!editing && canRemove}
+                canRemove={canRemove}
                 error={entry.id === attempt ? error : null}
                 onCommand={(command, done) => {
                   setAttempt(entry.id);
@@ -664,22 +663,10 @@ function FavoriteRow({
   const edit = useRef<HTMLButtonElement>(null);
   const open = canUpdate && draft !== null;
   const showing = open || (expanded && !!toggleActions);
-  const actionsId = useId();
   const removalId = useId();
-  const controls = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (showing && !open) controls.current?.scrollIntoView({ block: 'nearest' });
-  }, [showing, removing, open]);
   const saved = useRef(false);
-  const revealEditor = useRef(false);
   const noteField = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    if (!open || !revealEditor.current) return;
-    revealEditor.current = false;
-    noteField.current?.focus({ preventScroll: true });
-    noteField.current?.closest('li')?.scrollIntoView({ block: 'start' });
-  }, [open]);
   useEffect(() => {
     if (!busy && !open && saved.current) {
       saved.current = false;
@@ -719,25 +706,7 @@ function FavoriteRow({
   const { label } = identity;
   const audience = audienceLabel(entry.audience);
   return (
-    <li
-      data-favorite-id={entry.id}
-      ref={rowRef}
-      tabIndex={-1}
-      className="min-w-0 scroll-mt-20 space-y-1.5 py-3"
-      onKeyDown={(event) => {
-        if (
-          showing &&
-          !open &&
-          !busy &&
-          event.key === 'Escape' &&
-          !event.defaultPrevented &&
-          event.currentTarget.contains(event.target as Node)
-        ) {
-          toggleActions?.();
-          trigger.current?.focus();
-        }
-      }}
-    >
+    <li data-favorite-id={entry.id} ref={rowRef} tabIndex={-1} className="min-w-0 scroll-mt-20 space-y-1.5 py-3">
       {day && (
         <h2 className="pb-2 text-sm font-semibold">
           <time dateTime={entry.addedAt.slice(0, 10)}>{day}</time>
@@ -764,7 +733,7 @@ function FavoriteRow({
             )
           }
         >
-          {entry.note === null || open ? null : (
+          {entry.note === null ? null : (
             <p className="flex items-start gap-1.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
               <LockKeyhole className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               <span>
@@ -776,7 +745,7 @@ function FavoriteRow({
             </p>
           )}
         </SavedItem>
-        {open ? null : toggleActions ? (
+        {toggleActions ? (
           <Button
             type="button"
             ref={trigger}
@@ -786,11 +755,11 @@ function FavoriteRow({
             title={m.library_copy_more_actions()}
             aria-label={[m.library_copy_more_actions(), label, audience].join(' · ')}
             aria-expanded={showing}
-            aria-controls={showing ? actionsId : undefined}
+            aria-haspopup="dialog"
             onClick={toggleActions}
           >
-            {showing ? <X aria-hidden /> : <Ellipsis aria-hidden />}
-            {!showing && <span className="font-normal text-muted-foreground">{audience}</span>}
+            <Ellipsis aria-hidden />
+            <span className="font-normal text-muted-foreground">{audience}</span>
           </Button>
         ) : (
           <div className="inline-flex min-w-11 max-w-[32%] shrink-0 flex-col items-center gap-1 pt-1 text-sm text-muted-foreground sm:flex-row-reverse sm:gap-2">
@@ -807,20 +776,18 @@ function FavoriteRow({
           </div>
         )}
       </div>
-      {!open && error}
-      {showing && (
-        <Collapsible
-          id={actionsId}
-          ref={controls}
-          className="scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)] sm:ms-[3.75rem]"
-          open={open}
-          onOpenChange={(next) => {
-            if (open && draft !== (entry.note ?? '')) return;
-            revealEditor.current = next;
-            if (next) setMarked(undefined);
-            onEdit(next ? (entry.note ?? '') : null);
-          }}
-        >
+      {!showing && error}
+      <Dialog
+        open={showing}
+        onOpenChange={(next) => {
+          if (!next && !busy && !open && !removing) toggleActions?.();
+        }}
+      >
+        <DialogContent finalFocus={trigger} className="gap-3 sm:max-w-xl">
+          <DialogTitle>
+            {m.library_copy_more_actions()} · <bdi>{label}</bdi>
+          </DialogTitle>
+          {!open && !removing && error}
           <div className="grid min-w-0 grid-cols-2 items-center gap-1 sm:flex sm:flex-wrap max-sm:[&>button]:justify-start max-sm:[&>button]:px-3">
             <LinkVisibility
               entry={entry}
@@ -829,15 +796,22 @@ function FavoriteRow({
               onChange={canUpdate ? (audience) => onCommand({ kind: 'visibility', id: entry.id, audience }) : undefined}
             />
             {canUpdate ? (
-              <CollapsibleTrigger
-                className={controlClass}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ui-control-sm"
                 ref={edit}
-                render={<Button className="ui-control-sm" variant="ghost" size="sm" />}
+                aria-haspopup="dialog"
+                aria-expanded={open}
                 disabled={busy || !!reloadRemoval}
+                onClick={() => {
+                  setMarked(undefined);
+                  onEdit(entry.note ?? '');
+                }}
               >
                 {entry.note === null ? m.favorites_add_note() : m.favorites_edit_note()}
-                <ChevronDown aria-hidden="true" />
-              </CollapsibleTrigger>
+              </Button>
             ) : null}
             {placement && target && (
               <AddToCollection
@@ -852,7 +826,7 @@ function FavoriteRow({
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={busy || removing}
+                disabled={busy || removing || open}
                 className="ui-control-sm"
                 title={m.favorites_move_first()}
                 onClick={() => onCommand({ kind: 'move', id: entry.id })}
@@ -869,6 +843,7 @@ function FavoriteRow({
                 className="ui-control-sm"
                 title={m.favorites_remove()}
                 ref={remove}
+                aria-haspopup="dialog"
                 aria-expanded={removing}
                 onClick={() => setMarked(removing ? undefined : entry)}
               >
@@ -898,131 +873,156 @@ function FavoriteRow({
               </Button>
             </div>
           )}
-          {removing && canRemove && (
-            <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
-              <p role="status" id={removalId}>
-                {!target && identity.saved && (
-                  <span className="flex flex-wrap gap-x-2 font-medium">
-                    <SaveDetails identity={identity} />
-                  </span>
-                )}
-                {marked.note === null ? m.favorites_remove_only() : m.rw_personal_remove_note()}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="ui-control-sm"
-                disabled={busy}
-                onClick={() => {
-                  setMarked(undefined);
-                  remove.current?.focus();
-                }}
-              >
-                {m.rw_personal_undo()}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                aria-describedby={removalId}
-                className="ui-control-sm"
-                disabled={busy}
-                onClick={() => onCommand({ kind: 'remove', id: marked.id, expectedNote: marked.note })}
-              >
-                {m.rw_personal_confirm()}
-              </Button>
-            </div>
-          )}
-          {/* Retire the draft with the edit session, before the saved note returns to the row. */}
-          {open ? (
-            <CollapsibleContent className="pt-3">
-              <form
-                className="max-w-xl space-y-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!changed && !reloadNote) saveNote();
-                }}
-              >
-                <label htmlFor={noteId} className="text-sm font-medium">
-                  {m.favorites_private_note()}
-                </label>
-                <Textarea
-                  ref={noteField}
-                  id={noteId}
-                  data-favorite-editor=""
-                  autoComplete="off"
-                  value={draft}
-                  disabled={busy}
-                  readOnly={!!reloadNote}
-                  maxLength={favoriteNoteLimit}
-                  onChange={(event) => onEdit(event.currentTarget.value)}
-                />
-                {error}
-                {reloadNote ? (
-                  <>
-                    <p role="alert" className="text-sm">
-                      {m.favorites_note_conflict()}
-                    </p>
-                    <Button
-                      ref={reload}
-                      key="reload"
-                      type="button"
-                      size="sm"
-                      disabled={busy}
-                      className="ui-control-sm"
-                      onClick={reloadNote}
-                    >
-                      {m.favorites_reload_note()}
-                    </Button>
-                  </>
-                ) : changed ? (
-                  <>
-                    <div ref={comparison} tabIndex={-1} className="space-y-2 border-s-2 ps-3 text-sm">
-                      <p role="alert">{m.favorites_note_changed()}</p>
-                      <p className="font-medium">{m.favorites_current_note()}</p>
-                      <p dir="auto" className="leading-relaxed wrap-anywhere whitespace-pre-wrap">
-                        {entry.note?.trim() ? entry.note : m.favorites_note_cleared()}
-                      </p>
-                    </div>
-                    <Button
-                      key="replace"
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      disabled={busy || unchanged}
-                      className="ui-control-sm"
-                      onClick={saveNote}
-                    >
-                      {m.favorites_replace_note()}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
-                    <Button type="submit" size="sm" disabled={busy || unchanged} className="ui-control-sm">
-                      {m.favorites_save_note()}
-                    </Button>
-                  </>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  className="ui-control-sm"
-                  onClick={() => {
-                    onEdit(null);
-                    edit.current?.focus();
+          <Dialog
+            open={removing && canRemove}
+            onOpenChange={(next) => {
+              if (!next && !busy) setMarked(undefined);
+            }}
+          >
+            <DialogContent finalFocus={remove} className="gap-3">
+              <DialogTitle>
+                {m.favorites_remove()} · <bdi>{label}</bdi>
+              </DialogTitle>
+              {error}
+              {removing && canRemove && (
+                <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
+                  <p role="status" id={removalId}>
+                    {!target && identity.saved && (
+                      <span className="flex flex-wrap gap-x-2 font-medium">
+                        <SaveDetails identity={identity} />
+                      </span>
+                    )}
+                    {marked.note === null ? m.favorites_remove_only() : m.rw_personal_remove_note()}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="ui-control-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setMarked(undefined);
+                    }}
+                  >
+                    {m.rw_personal_undo()}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    aria-describedby={removalId}
+                    className="ui-control-sm"
+                    disabled={busy}
+                    onClick={() => onCommand({ kind: 'remove', id: marked.id, expectedNote: marked.note })}
+                  >
+                    {m.rw_personal_confirm()}
+                  </Button>
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+          <Dialog
+            open={open}
+            onOpenChange={(next) => {
+              if (!next && !busy && draft === (entry.note ?? '')) onEdit(null);
+            }}
+          >
+            <DialogContent
+              showCloseButton={false}
+              initialFocus={noteField}
+              finalFocus={edit}
+              className="gap-3 sm:max-w-xl"
+            >
+              <DialogTitle>
+                {entry.note === null ? m.favorites_add_note() : m.favorites_edit_note()} · <bdi>{label}</bdi>
+              </DialogTitle>
+              {open && (
+                <form
+                  className="max-w-xl space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!changed && !reloadNote) saveNote();
                   }}
                 >
-                  {m.action_cancel()}
-                </Button>
-              </form>
-            </CollapsibleContent>
-          ) : null}
-        </Collapsible>
-      )}
+                  <label htmlFor={noteId} className="text-sm font-medium">
+                    {m.favorites_private_note()}
+                  </label>
+                  <Textarea
+                    ref={noteField}
+                    id={noteId}
+                    data-favorite-editor=""
+                    autoComplete="off"
+                    value={draft}
+                    disabled={busy}
+                    readOnly={!!reloadNote}
+                    maxLength={favoriteNoteLimit}
+                    onChange={(event) => onEdit(event.currentTarget.value)}
+                  />
+                  {error}
+                  {reloadNote ? (
+                    <>
+                      <p role="alert" className="text-sm">
+                        {m.favorites_note_conflict()}
+                      </p>
+                      <Button
+                        ref={reload}
+                        key="reload"
+                        type="button"
+                        size="sm"
+                        disabled={busy}
+                        className="ui-control-sm"
+                        onClick={reloadNote}
+                      >
+                        {m.favorites_reload_note()}
+                      </Button>
+                    </>
+                  ) : changed ? (
+                    <>
+                      <div ref={comparison} tabIndex={-1} className="space-y-2 border-s-2 ps-3 text-sm">
+                        <p role="alert">{m.favorites_note_changed()}</p>
+                        <p className="font-medium">{m.favorites_current_note()}</p>
+                        <p dir="auto" className="leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                          {entry.note?.trim() ? entry.note : m.favorites_note_cleared()}
+                        </p>
+                      </div>
+                      <Button
+                        key="replace"
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={busy || unchanged}
+                        className="ui-control-sm"
+                        onClick={saveNote}
+                      >
+                        {m.favorites_replace_note()}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
+                      <Button type="submit" size="sm" disabled={busy || unchanged} className="ui-control-sm">
+                        {m.favorites_save_note()}
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    className="ui-control-sm"
+                    onClick={() => {
+                      onEdit(null);
+                    }}
+                  >
+                    {m.action_cancel()}
+                  </Button>
+                </form>
+              )}
+            </DialogContent>
+          </Dialog>
+        </DialogContent>
+      </Dialog>
     </li>
   );
 }

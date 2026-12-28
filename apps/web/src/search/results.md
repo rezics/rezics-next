@@ -12,15 +12,16 @@ if the header holds a different draft. Put the
 including on an empty page. On phones, multiple length filters can place each quantity name
 above its exact bounds to fit side by side. Keep separate removal links and let long ranges wrap.
 Elsewhere show the first two filters and one more if both a Subject
-family and an exact kind would hide the next facet. Expand the rest in place.
+family and an exact kind would hide the next facet. Open the remaining removal links in a menu. Keep the same order and individual removal action in the phone sheet.
 Number duplicate labels to match the operands in details. Name a [released filter](criteria.md#inspect-a-released-filter)
 by its current public label and stable reference. Keep the reference visible if the name disappears.
 Label a whole expression by its outer operator. Its details show exactly what that action removes,
 apart from separately controlled resource scopes, ranges and Book tags.
 
 Show the current order above the rows.
-Expanding it reveals the order and rating controls, help and Apply. Keep this group open for
-a selected Realm population so readiness and recovery stay visible.
+Open the order and rating controls, help and Apply together in a dialog or phone sheet.
+Keep the proposed order on dismissal. Only Apply commits it. Show readiness and recovery
+for a selected Realm population with the results, even when the order dialog is closed.
 
 [Search options](search-context/coverage.tsx) holds criteria, refresh and index status. Keep any
 catch-up warning visible outside it. On the compact catalogue toolbar, group **Edit search**,
@@ -49,7 +50,7 @@ A [title match](../../../../docs/search/conditions.md#book-title-results) can gr
 under its work. Even when the first hit is right, the reader may need a particular translation.
 On a populated standalone [public catalogue](criteria.md#choose-the-native-request)
 title search, offer [Change type](book-catalogue-navigation.tsx) beside the removable filters.
-Keep the type choices behind one disclosure so the applied alternatives remain recognizable.
+Keep the type choices in one menu so the applied alternatives remain recognizable.
 Explain what each destination finds. Escape returns to the opener without changing the search.
 
 Use [the admitted Type selection](search-request.ts) and current Definitions. Make a fresh

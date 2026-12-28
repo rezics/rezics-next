@@ -1,7 +1,7 @@
 import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { useMemo, useState } from 'react';
-import { ChevronRight, FileText, MoreHorizontal, Plus } from 'lucide-react';
+import { ChevronRight, FileText, Folder, MoreHorizontal, Plus } from 'lucide-react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
@@ -310,19 +310,10 @@ function TocEntry({
             <span>{placement.title}</span>
           </span>
         ) : (
-          <CollapsibleTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="lg"
-                className="ui-control-lg studio-navigation-row studio-navigation-part"
-              />
-            }
-          >
-            <ChevronRight className="studio-navigation-chevron" aria-hidden="true" />
+          <span className="studio-navigation-row">
+            <Folder aria-hidden />
             <span>{placement.title}</span>
-          </CollapsibleTrigger>
+          </span>
         )}
         <Menu
           title={m.studio_book_organize_title({ title: placement.title }, { locale })}
@@ -341,19 +332,37 @@ function TocEntry({
           }
         />
       </div>
-      {target.kind === 'part' ? (
-        <CollapsibleContent keepMounted>
-          <TocBranch
-            parent={placement.occurrenceId}
-            outline={outline}
-            state={state}
-            controller={controller}
-            editable={editable}
-            onOpen={onOpen}
-            manuscriptHref={manuscriptHref}
-            onOrganize={onOrganize}
-          />
-        </CollapsibleContent>
+      {target.kind === 'part' && outline.children.get(placement.occurrenceId)?.length ? (
+        <>
+          <CollapsibleTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ui-touch-target studio-navigation-part w-full justify-start text-muted-foreground"
+                style={{ paddingInlineStart: `${(Math.min(row.depth, 8) + 1) * 0.75}rem` }}
+              />
+            }
+          >
+            <ChevronRight className="studio-navigation-chevron" aria-hidden="true" />
+            {expanded ? m.disclosure_show_less() : m.disclosure_show_more()} ·{' '}
+            {outline.children.get(placement.occurrenceId)?.length}
+            <span className="sr-only"> · {placement.title}</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent keepMounted>
+            <TocBranch
+              parent={placement.occurrenceId}
+              outline={outline}
+              state={state}
+              controller={controller}
+              editable={editable}
+              onOpen={onOpen}
+              manuscriptHref={manuscriptHref}
+              onOrganize={onOrganize}
+            />
+          </CollapsibleContent>
+        </>
       ) : null}
     </>
   );

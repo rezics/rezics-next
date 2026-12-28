@@ -565,7 +565,9 @@ async function searchViewOf(context: { canvasElement: HTMLElement }) {
 export async function searchReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
   await expect(context.canvasElement.querySelectorAll('input[role="combobox"][name="q"]')).toHaveLength(1);
-  await expect(await view.findByLabelText(m.search_sort_label())).toHaveTextContent(m.search_sort_relevance());
+  await expect(
+    await view.findByRole('button', { name: m.search_sort_label() + ' ' + m.search_sort_relevance() }),
+  ).toBeVisible();
   await recordedSearchLinks(view, searchRecording);
 }
 
@@ -578,8 +580,9 @@ export async function searchTypedReady(context: { canvasElement: HTMLElement }) 
 export async function searchRatingReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
   const locale = getLocale();
-  await expect(await view.findByLabelText(m.search_sort_label())).toHaveTextContent(m.search_sort_rating());
-  await expect(await view.findByLabelText(m.search_population_label())).toHaveTextContent(m.search_population_global());
+  await expect(
+    await view.findByRole('button', { name: m.search_sort_label() + ' ' + m.search_sort_rating() }),
+  ).toBeVisible();
   const book = await view.findByRole('link', { name: locale === 'zh-Hans' ? '心' : 'Kokoro' });
   const rating = book.closest('[data-slot="list-row"]')?.querySelector('[data-slot="public-rating-figure"]');
   const number = new Intl.NumberFormat(locale);

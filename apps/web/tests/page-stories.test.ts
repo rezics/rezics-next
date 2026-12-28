@@ -484,7 +484,7 @@ test(
         await input.fill('Mira');
         await input.press('Enter');
         const results = page.locator('main [data-search-page]');
-        const order = results.getByRole('combobox', { name: m.search_sort_label({}, { locale }), exact: true });
+        const order = page.getByRole('combobox', { name: m.search_sort_label({}, { locale }), exact: true });
         const relevance = `/${locale}/search?syntax=advanced&q=Mira`;
         const rating = `/${locale}/search?syntax=advanced&sort=rating&q=Mira`;
         const checkResults = async (url: string) => {
@@ -494,10 +494,8 @@ test(
             .getByRole('heading', { name: 'Mira Reading Room', exact: true })
             .waitFor();
           // The previous window may still be visible when the memory router starts a history traversal.
-          const value = url === rating ? 'rating' : '';
-          await results
-            .locator(`[data-search-order] input[name="sort"][value="${value}"]`)
-            .waitFor({ state: 'attached' });
+          const value = url === rating ? 'rating' : 'relevance';
+          await results.locator(`button[data-search-order="${value}"]`).waitFor();
           expect(await page.locator('[data-header-search] input[name="q"]').inputValue()).toBe('Mira');
           expect(await page.locator('main').count()).toBe(1);
           expect(page.url()).toBe(frame);
@@ -510,7 +508,7 @@ test(
         await editor.waitFor();
         await input.and(page.locator(':focus')).waitFor();
         expect(await input.inputValue()).toBe('Mira');
-        expect(await results.locator('#desktop-filter-form').count()).toBe(0);
+        expect(await page.locator('#desktop-filter-form').count()).toBe(0);
         await editor.getByText(m.search_choose_kinds({}, { locale }), { exact: true }).click();
         const account = editor.locator('input[name="kinds"][value="account"]');
         await account.check();
@@ -523,11 +521,11 @@ test(
         expect(await account.isChecked()).toBe(false);
         await input.press('Escape');
         await edit.and(page.locator(':focus')).waitFor();
-        await results.locator('[data-search-order] > summary').click();
+        await results.locator('button[data-search-order]').click();
         await order.click();
         await page.getByRole('option', { name: m.search_sort_rating({}, { locale }), exact: true }).click();
         await atRoute(page, 'Signed Out', relevance);
-        await results.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
+        await page.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
         await checkResults(rating);
         await page.evaluate(() => history.back());
         await checkResults(relevance);
@@ -687,7 +685,10 @@ test(
       expect(await byline.getAttribute('href')).toContain(`/en/subjects/${author}`);
 
       await main.locator('[data-slot="book-more-actions"] [data-slot="content-action-trigger"]').press('Enter');
-      await page.locator('[data-slot="menu-entry-label"]').and(page.getByText('Details', { exact: true })).click();
+      await page
+        .locator('[data-slot="menu-entry-label"]')
+        .and(page.getByText('Details', { exact: true }))
+        .click();
       const details = page.getByRole('dialog', { name: 'Details', exact: true });
       const editions = reads
         .flatMap((read) => ('links' in read ? read.links : []))

@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { templateKind, templateProblem } from '@rezics/document/templates';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -257,7 +258,6 @@ function DraftEditor(props: Props) {
           }
         />
       </div>
-      {review && !problem && snapshot === 'ready' ? <TemplateFill definition={definition} onChange={() => {}} /> : null}
       <p className="text-sm text-muted-foreground">
         {source.fork ? m.tpl_gallery_copy_note() : m.tpl_gallery_draft_note()}
       </p>
@@ -285,17 +285,27 @@ function DraftEditor(props: Props) {
             {m.action_cancel()}
           </Button>
         ) : null}
-        <Button
-          className={actionClass}
-          type="button"
-          variant="outline"
-          aria-expanded={review}
-          disabled={!!problem || snapshot !== 'ready'}
-          onClick={() => show(!review)}
-        >
-          <Eye aria-hidden />
-          {m.authored_preview_step()}
-        </Button>
+        <Dialog open={review} onOpenChange={show}>
+          <DialogTrigger
+            render={
+              <Button
+                className={actionClass}
+                type="button"
+                variant="outline"
+                disabled={!!problem || snapshot !== 'ready'}
+              />
+            }
+          >
+            <Eye aria-hidden />
+            {m.authored_preview_step()}
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-3xl">
+            <DialogTitle>{m.authored_preview_step()}</DialogTitle>
+            {review && !problem && snapshot === 'ready' ? (
+              <TemplateFill definition={definition} onChange={() => {}} />
+            ) : null}
+          </DialogContent>
+        </Dialog>
       </ActionBar>
     </div>
   );

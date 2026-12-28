@@ -28,7 +28,6 @@ export function BookEditorialCollection(props: Props) {
 
 function PublicBookCollection({ locale, workId, collectionId, disabled, onSelect }: Props) {
   const [choice, setChoice] = useState<CollectionChoice | null>(null);
-  const [open, setOpen] = useState(false);
   const [filtered, setFiltered] = useState(false);
   const address = parsePublicCollectionDirectoryAddress({ ...books, subject: workId });
   const subject = address.state === 'ready' ? address.address.subject : undefined;
@@ -74,19 +73,21 @@ function PublicBookCollection({ locale, workId, collectionId, disabled, onSelect
     : null;
   return (
     <div className="min-w-0 space-y-2">
-      {open && subject && (
-        <Button
-          type="button"
-          size="sm"
-          variant={filtered ? 'default' : 'outline'}
-          className="ui-control-sm"
-          aria-pressed={filtered}
-          onClick={() => setFiltered(!filtered)}
-        >
-          {m.bd_collection_work({}, { locale })}
-        </Button>
-      )}
       <CollectionPicker
+        directoryControls={
+          subject && (
+            <Button
+              type="button"
+              size="sm"
+              variant={filtered ? 'default' : 'outline'}
+              className="ui-control-sm"
+              aria-pressed={filtered}
+              onClick={() => setFiltered(!filtered)}
+            >
+              {m.bd_collection_work({}, { locale })}
+            </Button>
+          )
+        }
         label={m.bd_collection_browse({}, { locale })}
         source={source}
         directoryKey={scoped}
@@ -94,7 +95,6 @@ function PublicBookCollection({ locale, workId, collectionId, disabled, onSelect
         value={selected}
         disabled={disabled}
         onEditingChange={(editing) => {
-          setOpen(editing);
           if (!editing) setFiltered(false);
         }}
         onValueChange={(item) => {

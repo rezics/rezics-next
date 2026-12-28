@@ -1,3 +1,4 @@
+import { ResourceDetailsDialog } from '../resource-details';
 import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { fromPlainText } from '@rezics/document';
 import type { TemplateCard, TemplateDetail, TemplateQuery, TemplateSource } from '@rezics/document/template-library';
@@ -9,7 +10,7 @@ import { SortMenu, SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Search, Shapes, SlidersHorizontal, X } from 'lucide-react';
-import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -63,8 +64,9 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
   );
   const inHeader = useRegisterHeaderSearchPreset(preset);
   const [draft, set] = useState<TemplateQuery>(address);
-  const filtersId = useId();
-  const [opened, open] = useState(!!(address.language || address.tag || address.subjectId));
+  const filters = useRef<HTMLButtonElement>(null);
+  const [opened, open] = useState(false);
+  const applied = [address.language, address.tag, address.subjectId].filter(Boolean).length;
   const invalid = draft.language?.trim() && !languageCode.test(draft.language.trim());
   const orders = {
     recent: m.library_sort_newest(),
@@ -155,10 +157,12 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
         }
         filters={
           <ToolbarButton
-            label={m.tpl_gallery_filters()}
+            ref={filters}
+            label={m.tpl_gallery_filters() + (applied ? ' · ' + applied : '')}
+            variant={applied ? 'secondary' : 'ghost'}
+            aria-haspopup="dialog"
             icon={<SlidersHorizontal />}
             aria-expanded={opened}
-            aria-controls={filtersId}
             compact
             onClick={() => open(!opened)}
           />
@@ -174,58 +178,63 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
           />
         }
       />
-      <div id={filtersId} hidden={!opened} className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm">
-          {m.tpl_gallery_tag()}
-          <Input
-            maxLength={48}
-            value={draft.tag ?? ''}
-            onChange={(e) => set({ ...draft, tag: e.currentTarget.value })}
-          />
-        </label>
-        <label className="grid gap-1 text-sm">
-          {m.catalogue_file_language()}
-          <Input
-            maxLength={35}
-            placeholder={getLocale()}
-            value={draft.language ?? ''}
-            onChange={(e) => set({ ...draft, language: e.currentTarget.value })}
-          />
-          {invalid ? <span role="alert">{m.catalogue_create_validation_language()}</span> : null}
-        </label>
-        <div className="min-w-0">
-          {draft.subjectId ? (
-            <div className="flex items-center gap-1">
-              <SubjectName id={draft.subjectId} />
-              <Button
-                className="ui-touch-target"
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-                aria-label={m.library_remove()}
-                onClick={() => {
-                  const next = { ...draft };
-                  delete next.subjectId;
-                  set(next);
-                }}
-              >
-                <X aria-hidden />
-              </Button>
-            </div>
-          ) : (
-            <PickSubject choose={(subjectId) => set({ ...draft, subjectId })} />
-          )}
+      <ResourceDetailsDialog open={opened} onOpenChange={open} label={m.tpl_gallery_filters()} triggerRef={filters}>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm">
+            {m.tpl_gallery_tag()}
+            <Input
+              maxLength={48}
+              value={draft.tag ?? ''}
+              onChange={(e) => set({ ...draft, tag: e.currentTarget.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            {m.catalogue_file_language()}
+            <Input
+              maxLength={35}
+              placeholder={getLocale()}
+              value={draft.language ?? ''}
+              onChange={(e) => set({ ...draft, language: e.currentTarget.value })}
+            />
+            {invalid ? <span role="alert">{m.catalogue_create_validation_language()}</span> : null}
+          </label>
+          <div className="min-w-0">
+            {draft.subjectId ? (
+              <div className="flex items-center gap-1">
+                <SubjectName id={draft.subjectId} />
+                <Button
+                  className="ui-touch-target"
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                  aria-label={m.library_remove()}
+                  onClick={() => {
+                    const next = { ...draft };
+                    delete next.subjectId;
+                    set(next);
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
+              </div>
+            ) : (
+              <PickSubject choose={(subjectId) => set({ ...draft, subjectId })} />
+            )}
+          </div>
+          <Button
+            type="button"
+            className={actionClass + ' self-end justify-self-start'}
+            variant="outline"
+            disabled={!!invalid}
+            onClick={() => {
+              open(false);
+              apply(draft);
+            }}
+          >
+            {m.footprint_filter()}
+          </Button>
         </div>
-        <Button
-          type="button"
-          className={actionClass + ' self-end justify-self-start'}
-          variant="outline"
-          disabled={!!invalid}
-          onClick={() => apply(draft)}
-        >
-          {m.footprint_filter()}
-        </Button>
-      </div>
+      </ResourceDetailsDialog>
       {address.ownerId ? <p className="text-sm text-muted-foreground">{m.tpl_gallery_author_only()}</p> : null}
     </div>
   );

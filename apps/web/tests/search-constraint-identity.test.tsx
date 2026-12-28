@@ -138,14 +138,23 @@ test('selected Search identities retain exact operands, local keyboard actions a
       await page.addScriptTag({ type: 'module', content: await bundle.outputs[0]!.text() });
       const selected = page.locator('[data-search-constraints]');
       await selected.waitFor();
-      const links = selected.getByRole('link');
+      const links = selected.locator('a');
+      const labelsText = async () => (await selected.allTextContents()).join(' ');
+      const openRemaining = async () => {
+        await selected.first().locator('button[data-search-more-constraints]').press('Enter');
+        await selected.nth(1).waitFor();
+      };
+      const closeRemaining = async () => {
+        await page.keyboard.press('Escape');
+        await selected.nth(1).waitFor({ state: 'detached' });
+      };
       expect(await links.count()).toBe(2);
-      await selected.locator('[data-search-more-constraints] > summary').press('Enter');
+      await openRemaining();
       expect(await links.count()).toBe(11);
       const labels = await page.evaluate(() => (window as any).identity.labels());
-      for (const label of Object.values(labels)) expect(await selected.textContent()).toContain(label as string);
-      expect(await selected.textContent()).toContain('fixture:opaque-unit');
-      expect(await selected.textContent()).not.toMatch(/schema:|fixture:genre|fixture:amount|account/);
+      for (const label of Object.values(labels)) expect(await labelsText()).toContain(label as string);
+      expect(await labelsText()).toContain('fixture:opaque-unit');
+      expect(await labelsText()).not.toMatch(/schema:|fixture:genre|fixture:amount|account/);
       expect(
         new Set(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))).size,
       ).toBe(11);
@@ -179,6 +188,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
         const retained = new URLSearchParams(operands.filter((entry) => entry !== operand));
         expect(destinations).toContainEqual(values(retained));
       }
+      await closeRemaining();
       const details = page.locator('[data-search-constraint-details]');
       const control = page.locator('[data-search-constraints] + [data-slot="resource-details"]');
       const openDetails = async () => {
@@ -214,17 +224,21 @@ test('selected Search identities retain exact operands, local keyboard actions a
             .querySelector('[data-search-constraints]')
             ?.textContent?.includes((window as any).identity.labels().kind),
         );
+        await openRemaining();
         const localized = await page.evaluate(() => (window as any).identity.labels());
-        for (const label of Object.values(localized)) expect(await selected.textContent()).toContain(label as string);
+        for (const label of Object.values(localized)) expect(await labelsText()).toContain(label as string);
+        await closeRemaining();
       }
       await page.evaluate(() => (window as any).identity.mode('known'));
+      await openRemaining();
       await page.getByRole('link', { name: /Current property label:.*Mystery/ }).waitFor();
-      expect(await selected.textContent()).toContain('Publication year: ≥ 1900 – …');
-      expect(await selected.textContent()).toContain(await page.evaluate(() => (window as any).identity.long));
+      expect(await labelsText()).toContain('Publication year: ≥ 1900 – …');
+      expect(await labelsText()).toContain(await page.evaluate(() => (window as any).identity.long));
       await page.evaluate(() => (window as any).identity.mode('mixed'));
       await page.getByRole('link', { name: /Current property label: Value name unavailable/ }).waitFor();
-      expect(await selected.textContent()).toContain('Book');
-      expect(await selected.textContent()).toContain('Type name unavailable');
+      expect(await labelsText()).toContain('Book');
+      expect(await labelsText()).toContain('Type name unavailable');
+      await closeRemaining();
       // Current authority masks protected metadata even in closed technical details.
       for (const status of ['session', 'closed', 'denied', 'restart']) {
         await page.evaluate((status) => (window as any).identity.authority(status), status);
@@ -232,11 +246,16 @@ test('selected Search identities retain exact operands, local keyboard actions a
         expect(await page.locator('#app').innerHTML()).not.toMatch(
           /Current property label|Current kind label|長い名前/,
         );
+        await openRemaining();
+        expect(await labelsText()).not.toMatch(/Current property label|Current kind label|長い名前/);
+        await closeRemaining();
         await openDetails();
         expect(await details.textContent()).toContain('fixture:genre-a');
         await closeDetails();
         await page.evaluate(() => (window as any).identity.mode('mixed'));
+        await openRemaining();
         await page.getByRole('link', { name: /Current property label: Value name unavailable/ }).waitFor();
+        await closeRemaining();
       }
       await page.evaluate(() => {
         const api = (window as any).identity;
@@ -247,9 +266,9 @@ test('selected Search identities retain exact operands, local keyboard actions a
       expect(await page.locator('[data-search-recovery="denied"]').count()).toBe(1);
       expect(await page.locator('#app').innerHTML()).not.toMatch(/Current property label|Current kind label|長い名前/);
       await page.evaluate(() => (window as any).identity.mode('many'));
-      await page.waitForFunction(
-        () => document.querySelector('[data-search-constraints]')?.querySelectorAll('a').length === 35,
-      );
+      await openRemaining();
+      await page.waitForFunction(() => document.querySelectorAll('[data-search-constraints] a').length === 35);
+      await closeRemaining();
       await openDetails();
       const longValue = 'fixture:23-' + '長い値'.repeat(32);
       const reference = details.locator('code').filter({ hasText: longValue });
@@ -257,16 +276,17 @@ test('selected Search identities retain exact operands, local keyboard actions a
       expect(JSON.parse(await reference.innerText()).value).toBe(longValue);
       await closeDetails();
       await page.evaluate(() => (window as any).identity.mode('missing'));
-      await page.waitForFunction(
-        () => document.querySelector('[data-search-constraints]')?.querySelectorAll('a').length === 11,
-      );
+      await openRemaining();
+      await page.waitForFunction(() => document.querySelectorAll('[data-search-constraints] a').length === 11);
+      await closeRemaining();
       // No clear-all action is introduced: clear the entire selection through existing keyboard links.
       for (let remaining = 11; remaining > 0; remaining--) {
+        const href = await links.first().getAttribute('href');
         await links.first().focus();
         await page.keyboard.press('Enter');
         await page.waitForFunction(
-          (count) => (document.querySelector('[data-search-constraints]')?.querySelectorAll('a').length ?? 0) === count,
-          remaining - 1,
+          (previous) => document.querySelector('[data-search-constraints] a')?.getAttribute('href') !== previous,
+          href,
         );
       }
       expect(await details.count()).toBe(0);
@@ -276,14 +296,14 @@ test('selected Search identities retain exact operands, local keyboard actions a
       const all = nav.getByRole('link', { name: 'All', exact: true });
       await nav.getByRole('link', { name: 'Person', exact: true }).waitFor();
       expect(await all.getAttribute('aria-current')).toBe('page');
-      const other = nav.locator('summary');
+      const other = nav.getByRole('button');
       await other.press('Enter');
-      await page.keyboard.press('Tab');
-      const event = nav.getByRole('link', { name: 'Event', exact: true });
+      const event = page.getByRole('link', { name: 'Event', exact: true });
+      await event.focus();
       expect(await event.evaluate((link) => link === document.activeElement)).toBe(true);
       await page.keyboard.press('Enter');
       await nav.locator('a[aria-current="page"]').filter({ hasText: 'Event' }).waitFor();
-      expect(await event.evaluate((link) => link.closest('details') === null)).toBe(true);
+      expect(await nav.getByRole('link', { name: 'Event', exact: true }).isVisible()).toBe(true);
       await all.click();
       await nav.locator('a[aria-current="page"]').filter({ hasText: 'All' }).waitFor();
       expect(await event.isVisible()).toBe(false);

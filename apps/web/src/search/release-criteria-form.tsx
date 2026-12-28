@@ -270,60 +270,8 @@ function ReleaseSearchSubjectPicker({
 
   return (
     <Field className="min-w-0 gap-2 text-sm" data-invalid={invalid || undefined}>
-      <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-      <div className="flex min-w-0 items-center gap-2">
-        <Input
-          ref={inputRef}
-          id={inputId}
-          type="search"
-          autoComplete="off"
-          placeholder={m.search_placeholder({}, options)}
-          value={selection ? selection.label || shortenIdentifier(selection.id) : query}
-          onFocus={(event) => {
-            if (selection) event.currentTarget.select();
-          }}
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={status === 'ready'}
-          aria-controls={listId}
-          aria-activedescendant={active ? `${listId}-${activeIndex}` : undefined}
-          aria-invalid={invalid || undefined}
-          aria-describedby={describedBy}
-          onChange={(event) => {
-            cancel();
-            const text = event.currentTarget.value;
-            setQuery(text);
-            onSelection(undefined);
-            onPendingChange(Boolean(text.trim()));
-          }}
-          onCompositionEnd={(event) => {
-            const text = event.currentTarget.value;
-            if (text === query) return;
-            cancel();
-            setQuery(text);
-            onSelection(undefined);
-            onPendingChange(Boolean(text.trim()));
-          }}
-          onKeyDown={(event) => {
-            if (composition.isComposing(event)) return;
-            const count = currentSuggestions?.subjects.length ?? 0;
-            if (event.key === 'ArrowDown' && count) {
-              event.preventDefault();
-              setActiveIndex((index) => Math.min(index + 1, count - 1));
-            } else if (event.key === 'ArrowUp' && count) {
-              event.preventDefault();
-              setActiveIndex((index) => Math.max(index - 1, 0));
-            } else if (event.key === 'Enter' && active) {
-              event.preventDefault();
-              choose(active);
-            } else if (event.key === 'Escape') {
-              cancel();
-              setQuery('');
-              onPendingChange(false);
-              inputRef.current?.setCustomValidity('');
-            }
-          }}
-        />
+      <div className="flex min-h-10 min-w-0 items-center justify-between gap-2">
+        <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
         {(selection || query) && (
           <Button
             type="button"
@@ -343,6 +291,59 @@ function ReleaseSearchSubjectPicker({
           </Button>
         )}
       </div>
+
+      <Input
+        ref={inputRef}
+        id={inputId}
+        type="search"
+        autoComplete="off"
+        placeholder={m.search_placeholder({}, options)}
+        value={selection ? selection.label || shortenIdentifier(selection.id) : query}
+        onFocus={(event) => {
+          if (selection) event.currentTarget.select();
+        }}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={status === 'ready'}
+        aria-controls={listId}
+        aria-activedescendant={active ? `${listId}-${activeIndex}` : undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onChange={(event) => {
+          cancel();
+          const text = event.currentTarget.value;
+          setQuery(text);
+          onSelection(undefined);
+          onPendingChange(Boolean(text.trim()));
+        }}
+        onCompositionEnd={(event) => {
+          const text = event.currentTarget.value;
+          if (text === query) return;
+          cancel();
+          setQuery(text);
+          onSelection(undefined);
+          onPendingChange(Boolean(text.trim()));
+        }}
+        onKeyDown={(event) => {
+          if (composition.isComposing(event)) return;
+          const count = currentSuggestions?.subjects.length ?? 0;
+          if (event.key === 'ArrowDown' && count) {
+            event.preventDefault();
+            setActiveIndex((index) => Math.min(index + 1, count - 1));
+          } else if (event.key === 'ArrowUp' && count) {
+            event.preventDefault();
+            setActiveIndex((index) => Math.max(index - 1, 0));
+          } else if (event.key === 'Enter' && active) {
+            event.preventDefault();
+            choose(active);
+          } else if (event.key === 'Escape') {
+            cancel();
+            setQuery('');
+            onPendingChange(false);
+            inputRef.current?.setCustomValidity('');
+          }
+        }}
+      />
       <input type="hidden" name={name} value={selection?.id ?? ''} />
       {searchHelp && (
         <FieldDescription id={`${inputId}-help`}>{m.release_search_subject_help({}, options)}</FieldDescription>

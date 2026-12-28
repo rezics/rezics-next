@@ -1,3 +1,4 @@
+import { ResourceDetailsDialog } from '../resource-details';
 import { RevisionReference } from './version-reference';
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
@@ -113,7 +114,12 @@ function ChapterDraftVersions({
       const { manuscriptNative } = await import('./manuscript-actions');
       if (!current()) return;
       if (target) {
-        const result = await readPointVersion({ owner, locale, manuscripts: manuscriptNative }, target, undefined, signal);
+        const result = await readPointVersion(
+          { owner, locale, manuscripts: manuscriptNative },
+          target,
+          undefined,
+          signal,
+        );
         if (!current()) return;
         if (!result.ok) return setError(result.error.message);
         if (!('view' in result.value)) return setError(m.studio_revision_mismatch({}, { locale }));
@@ -268,7 +274,13 @@ function ChapterDraftVersions({
                   {m.studio_book_use_saved_version({}, options)}
                 </Button>
                 {!documentId ? (
-                  <Button className="ui-control-sm" size="sm" type="button" variant="outline" onClick={() => open({ documentId: id, cursor: null })}>
+                  <Button
+                    className="ui-control-sm"
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                    onClick={() => open({ documentId: id, cursor: null })}
+                  >
                     {m.studio_workspace_versions({}, options)}
                   </Button>
                 ) : null}
@@ -284,7 +296,12 @@ function ChapterDraftVersions({
           </Button>
         ) : null}
         {page?.nextCursor ? (
-          <Button className="ui-control" type="button" variant="outline" onClick={() => open({ ...request, cursor: page.nextCursor })}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={() => open({ ...request, cursor: page.nextCursor })}
+          >
             {documentId ? m.studio_revision_next({}, options) : m.studio_workspace_next({}, options)}
           </Button>
         ) : null}
@@ -440,9 +457,10 @@ function DraftLanguageInspection({
       review ||
       !onLanguage ||
       !('cursor' in query) ||
-      data.items.some((row) =>
-        row.isDefault !== (row.language === defaultLanguage) ||
-        (row.isDefault && (row.title !== chapter.title || !sameBookDocument(row.target, canonical))),
+      data.items.some(
+        (row) =>
+          row.isDefault !== (row.language === defaultLanguage) ||
+          (row.isDefault && (row.title !== chapter.title || !sameBookDocument(row.target, canonical))),
       )
     )
       return mismatch;
@@ -472,7 +490,12 @@ function DraftLanguageInspection({
             </Button>
           ) : null}
           {data.nextCursor ? (
-            <Button className="ui-control" type="button" variant="outline" onClick={() => load({ cursor: data.nextCursor })}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              onClick={() => load({ cursor: data.nextCursor })}
+            >
               {m.book_reader_language_more({}, options)}
             </Button>
           ) : null}
@@ -555,15 +578,14 @@ export function BookChapterLanguageAssociation({
   const structure = state.structure;
   const originalBook =
     owner?.item.threadId === null && owner.item.catalogueId === structure?.catalogueId ? owner : null;
-  const [choice, setChoice] = useState<SourceChoice | 'browse'>(null);
+  const [choice, setChoice] = useState<SourceChoice>(null);
+  const [browsing, setBrowsing] = useState(false);
+  const browseButton = useRef<HTMLButtonElement>(null);
   const latestChoice = useRef(choice);
-  const beforeBrowse = useRef<SourceChoice>(null);
   const availablePost = postCandidate(state);
   const post = availablePost?.exact === choice ? availablePost : null;
   const original =
-    choice && choice !== 'browse' && 'exact' in choice && originalBook && isPointManuscript(originalBook, choice.exact)
-      ? choice
-      : null;
+    choice && 'exact' in choice && originalBook && isPointManuscript(originalBook, choice.exact) ? choice : null;
   const source = original ?? post;
   const chapter = structure?.placements.find((row) => row.occurrenceId === occurrenceId);
   const [basis] = useState(structure?.revision);
@@ -596,7 +618,10 @@ export function BookChapterLanguageAssociation({
   const [consentFailure, setConsentFailure] = useState<string | null>(null);
   const [consentRetry, setConsentRetry] = useState(0);
   const changed =
-    !structure || structure.catalogueId !== catalogueId || structure.revision !== basis || state.issue?.kind === 'stale';
+    !structure ||
+    structure.catalogueId !== catalogueId ||
+    structure.revision !== basis ||
+    state.issue?.kind === 'stale';
   const canInspect = owner && owner.item.catalogueId === catalogueId && basis && chapter?.target.kind === 'chapter';
   // An attached Post is a permission subject only. It never becomes a proposed attachment.
   const attachedPost =
@@ -632,7 +657,6 @@ export function BookChapterLanguageAssociation({
       consentState.operation === 'recheck') &&
     !post &&
     choice &&
-    choice !== 'browse' &&
     'postId' in choice &&
     consent?.key === JSON.stringify(choice)
       ? choice
@@ -686,12 +710,7 @@ export function BookChapterLanguageAssociation({
     !busy &&
     !unresolved;
   const allowed = inspectable && !consentBusy;
-  const canRemove =
-    allowed &&
-    !changed &&
-    choice !== 'browse' &&
-    canonical === language &&
-    chapter?.defaultLanguage !== language;
+  const canRemove = allowed && !changed && canonical === language && chapter?.defaultLanguage !== language;
   const reviewing =
     review &&
     allowed &&
@@ -724,7 +743,7 @@ export function BookChapterLanguageAssociation({
     (!(makeDefault || language === chapter?.defaultLanguage) || canonicalDefault),
   );
   function clearCandidate(keepCustomTitle = false) {
-    beforeBrowse.current = null;
+    setBrowsing(false);
     latestChoice.current = null;
     setChoice(null);
     setMakeDefault(false);
@@ -733,11 +752,11 @@ export function BookChapterLanguageAssociation({
     setTitle('');
   }
   useEffect(() => {
-    if (choice && choice !== 'browse' && !source && !retainedPost && latestChoice.current === choice) clearCandidate();
+    if (choice && !source && !retainedPost && latestChoice.current === choice) clearCandidate();
   }, [choice, source, retainedPost]);
 
   function editLanguage(next: string, row: LanguageRow | null = null) {
-    if (!allowed || changed || latestReview.current || choice === 'browse') return;
+    if (!allowed || changed || latestReview.current || browsing) return;
     if (next !== language) {
       // Keep a deliberately chosen source while the writer enters the first tag.
       if (committedLanguage.current || (row && language)) clearCandidate();
@@ -757,15 +776,11 @@ export function BookChapterLanguageAssociation({
   function choose(next: typeof choice) {
     if (!allowed || changed || review || !controller.current() || latestChoice.current !== choice) return;
     const currentPost = postCandidate(controller.snapshot());
-    if (next && next !== 'browse' && 'postId' in next && next !== currentPost?.exact) return clearCandidate();
+    if (next && 'postId' in next && next !== currentPost?.exact) return clearCandidate();
     if (canonical === language) committedLanguage.current = language;
     latestChoice.current = next;
     setChoice(next);
-    if (next === 'browse') {
-      if (choice !== 'browse') beforeBrowse.current = choice;
-      return;
-    }
-    if (choice === 'browse' && next === beforeBrowse.current) return;
+    setBrowsing(false);
     setMakeDefault(false);
     const selected = next && 'exact' in next ? next : currentPost;
     if (!customTitle.current)
@@ -847,51 +862,52 @@ export function BookChapterLanguageAssociation({
 
   if (!controller.current()) return <p role="status">{m.studio_books_ended({}, options)}</p>;
   const permissionDisabled = !active || busy || unresolved || !!review || (!!retainedPost && !consentBusy);
-  const permission = reviewing || pending || !sourceKey ? null : consentFailure === sourceKey ? (
-    <div className="studio-stack">
-      <p role="status">{m.studio_source_consent_unavailable({}, options)}</p>
-      <Button
-        className="ui-control"
-        type="button"
-        variant="outline"
-        disabled={permissionDisabled}
-        onClick={() => setConsentRetry((value) => value + 1)}
-      >
-        {m.credit_retry_correction({}, options)}
-      </Button>
-    </div>
-  ) : consentVisit ? (
-    <>
-      <HostedSourceConsentView
-        visit={consentVisit}
-        bookTitle={controller.input.title}
-        locale={locale}
-        disabled={permissionDisabled}
-      />
-      {consentState?.kind === 'active' && consentState.phase === 'uncertain' ? (
-        <div className="studio-stack">
-          <p id={`${id}-discard-retry`} className="studio-help">
-            {m.container_lifecycle_leave_pending({}, options)}
-          </p>
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            aria-describedby={`${id}-discard-retry`}
-            disabled={permissionDisabled}
-            onClick={() => {
-              if (!controller.current() || consentVisit.snapshot() !== consentState) return;
-              // End local recovery only. A fresh visit starts unknown and sends no permission action.
-              setConsent(null);
-              setConsentRetry((value) => value + 1);
-            }}
-          >
-            {m.reaction_discard({}, options)}
-          </Button>
-        </div>
-      ) : null}
-    </>
-  ) : null;
+  const permission =
+    reviewing || pending || !sourceKey ? null : consentFailure === sourceKey ? (
+      <div className="studio-stack">
+        <p role="status">{m.studio_source_consent_unavailable({}, options)}</p>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={permissionDisabled}
+          onClick={() => setConsentRetry((value) => value + 1)}
+        >
+          {m.credit_retry_correction({}, options)}
+        </Button>
+      </div>
+    ) : consentVisit ? (
+      <>
+        <HostedSourceConsentView
+          visit={consentVisit}
+          bookTitle={controller.input.title}
+          locale={locale}
+          disabled={permissionDisabled}
+        />
+        {consentState?.kind === 'active' && consentState.phase === 'uncertain' ? (
+          <div className="studio-stack">
+            <p id={`${id}-discard-retry`} className="studio-help">
+              {m.container_lifecycle_leave_pending({}, options)}
+            </p>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              aria-describedby={`${id}-discard-retry`}
+              disabled={permissionDisabled}
+              onClick={() => {
+                if (!controller.current() || consentVisit.snapshot() !== consentState) return;
+                // End local recovery only. A fresh visit starts unknown and sends no permission action.
+                setConsent(null);
+                setConsentRetry((value) => value + 1);
+              }}
+            >
+              {m.reaction_discard({}, options)}
+            </Button>
+          </div>
+        ) : null}
+      </>
+    ) : null;
   return (
     <form
       className="studio-stack"
@@ -906,7 +922,7 @@ export function BookChapterLanguageAssociation({
         {originalBook ? m.arc_webt_language_help({}, options) : m.studio_book_language_help({}, options)}
       </p>
       {chapter ? <p>{chapter.title}</p> : null}
-      {inspectable && !changed && !review && canInspect && choice !== 'browse' ? (
+      {inspectable && !changed && !review && canInspect ? (
         <fieldset disabled={consentBusy}>
           <DraftLanguageInspection
             controller={controller}
@@ -934,15 +950,18 @@ export function BookChapterLanguageAssociation({
           </p>
           <ExactVersionDetails exact={observed.target} />
           {attachedPost ? permission : null}
-          {pinned && choice !== 'browse' ? (
+          {pinned ? (
             <Button
               className="ui-control"
               type="button"
               variant="outline"
               disabled={consentBusy}
-              onClick={() => {
+              aria-haspopup="dialog"
+              aria-expanded={browsing && !!pickerStart.inspect}
+              onClick={(event) => {
+                browseButton.current = event.currentTarget;
                 setPickerStart({ cursor: null, documentId: pinned.documentId, target: pinned, inspect: true });
-                choose('browse');
+                setBrowsing(true);
               }}
             >
               {m.studio_book_history_inspect({}, options)}
@@ -957,16 +976,16 @@ export function BookChapterLanguageAssociation({
               className="ui-control"
               type="button"
               variant="outline"
-              aria-expanded={choice === 'browse'}
+              aria-haspopup="dialog"
+              aria-expanded={browsing && !pickerStart.inspect}
               disabled={!allowed || changed || !!review}
-              onClick={() => {
+              onClick={(event) => {
+                browseButton.current = event.currentTarget;
                 setPickerStart({ cursor: null });
-                choose(choice === 'browse' ? beforeBrowse.current : 'browse');
+                setBrowsing(true);
               }}
             >
-              {choice === 'browse' && pickerStart.inspect && observed
-                ? m.studio_book_history_close_title({ title: observed.title }, options)
-                : manuscriptCopy[locale].chapters}
+              {manuscriptCopy[locale].chapters}
             </Button>
           ) : null}
           {availablePost && !post ? (
@@ -983,16 +1002,24 @@ export function BookChapterLanguageAssociation({
           ) : null}
         </div>
       ) : null}
-      {choice === 'browse' && originalBook && basis && allowed && !changed && !review ? (
-        <ChapterDraftVersions
-          controller={controller}
-          owner={originalBook}
-          basis={basis}
-          initial={pickerStart}
-          pinned={pinned}
-          onChoose={choose}
-        />
-      ) : null}
+      <ResourceDetailsDialog
+        label={manuscriptCopy[locale].chapters}
+        locale={locale}
+        triggerRef={browseButton}
+        open={!!(browsing && originalBook && basis && allowed && !changed && !review)}
+        onOpenChange={setBrowsing}
+      >
+        {browsing && originalBook && basis && allowed && !changed && !review ? (
+          <ChapterDraftVersions
+            controller={controller}
+            owner={originalBook}
+            basis={basis}
+            initial={pickerStart}
+            pinned={pinned}
+            onChoose={choose}
+          />
+        ) : null}
+      </ResourceDetailsDialog>
       {reviewing || pending ? null : source ? (
         <section aria-label={m.studio_book_language_source({}, options)} className="studio-stack">
           <h4>{m.studio_book_language_source({}, options)}</h4>
@@ -1049,7 +1076,7 @@ export function BookChapterLanguageAssociation({
               id={`${id}-language`}
               ref={languageInput}
               value={language}
-              disabled={!allowed || changed || choice === 'browse'}
+              disabled={!allowed || changed || browsing}
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
@@ -1070,7 +1097,7 @@ export function BookChapterLanguageAssociation({
                 className="ui-control"
                 type="button"
                 variant="outline"
-                disabled={!allowed || changed || choice === 'browse'}
+                disabled={!allowed || changed || browsing}
                 onClick={() => {
                   editLanguage(canonical);
                   committedLanguage.current = canonical;
@@ -1149,7 +1176,13 @@ export function BookChapterLanguageAssociation({
           >
             {removalCopy.review}
           </Button>
-          <Button className="ui-control" type="button" variant="outline" disabled={busy || unresolved || consentBusy} onClick={onCancel}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={busy || unresolved || consentBusy}
+            onClick={onCancel}
+          >
             {m.action_cancel({}, options)}
           </Button>
         </div>
@@ -1157,7 +1190,9 @@ export function BookChapterLanguageAssociation({
       {reviewing && canInspect ? (
         <section ref={reviewRegion} tabIndex={-1} aria-labelledby={`${id}-review-heading`} className="studio-stack">
           <h4 id={`${id}-review-heading`}>
-            {reviewing.change.kind === 'remove-language' ? removalCopy.heading : m.studio_draft_point_review({}, options)}
+            {reviewing.change.kind === 'remove-language'
+              ? removalCopy.heading
+              : m.studio_draft_point_review({}, options)}
           </h4>
           <DraftLanguageInspection
             controller={controller}
@@ -1168,7 +1203,9 @@ export function BookChapterLanguageAssociation({
             onConfirm={confirm}
           />
           <Button className="ui-control" type="button" variant="outline" onClick={cancelReview}>
-            {reviewing.change.kind === 'remove-language' ? removalCopy.keep : m.studio_workspace_keep_editing({}, options)}
+            {reviewing.change.kind === 'remove-language'
+              ? removalCopy.keep
+              : m.studio_workspace_keep_editing({}, options)}
           </Button>
         </section>
       ) : null}

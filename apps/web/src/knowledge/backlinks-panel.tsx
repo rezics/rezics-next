@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -159,7 +160,7 @@ export function KnowledgeBacklinksPanel({
   const results = useRef<HTMLDivElement>(null);
   const notebookHeading = useRef<HTMLHeadingElement>(null);
   const chooseNotebook = useRef<HTMLButtonElement>(null);
-  const arrive = useRef<'results' | 'notebooks' | 'choose-notebook' | null>(null);
+  const arrive = useRef<'results' | 'notebooks' | null>(null);
   const active = useRef(false);
   const running = useRef(false);
   const sequence = useRef(0);
@@ -180,13 +181,7 @@ export function KnowledgeBacklinksPanel({
     const target = arrive.current;
     if (target === null) return;
     arrive.current = null;
-    focus.arrive(
-      target === 'results'
-        ? results.current
-        : target === 'notebooks'
-          ? notebookHeading.current
-          : chooseNotebook.current,
-    );
+    focus.arrive(target === 'results' ? results.current : notebookHeading.current);
   });
 
   const sourceNotebookId = selection?.notebookId ?? address.notebookId;
@@ -267,17 +262,17 @@ export function KnowledgeBacklinksPanel({
           : { state: 'unavailable', cursor },
     );
   }
-  function dismissNotebooks(event: MouseEvent<HTMLElement>) {
+  function dismissNotebooks() {
     if (!current()) return;
-    const ticket = ++sequence.current;
+    sequence.current++;
     running.current = false;
-    focus.request(event.currentTarget, event.detail === 0, () => current() && sequence.current === ticket);
-    arrive.current = 'choose-notebook';
+    focus.cancel();
+    arrive.current = null;
     setNotebooks(null);
   }
-  function selectNotebook(row: Selection | null, event: MouseEvent<HTMLElement>) {
+  function selectNotebook(row: Selection | null) {
     if (!current()) return;
-    dismissNotebooks(event);
+    dismissNotebooks();
     setView({ state: 'idle' });
     setSelection(row?.notebookId === address.notebookId ? null : row);
   }
@@ -436,6 +431,7 @@ export function KnowledgeBacklinksPanel({
           <Button
             {...common}
             ref={chooseNotebook}
+            aria-haspopup="dialog"
             aria-expanded={notebooks !== null}
             aria-controls={notebooks === null ? undefined : pickerHeading}
             aria-disabled={view.state === 'loading' || notebooks !== null}
@@ -448,380 +444,384 @@ export function KnowledgeBacklinksPanel({
           </Button>
         )}
       </div>
-      {notebooks !== null ? (
-        <div id={pickerHeading} aria-busy={notebooks.state === 'loading'} className="min-w-0 space-y-3">
-          <h5 ref={notebookHeading} tabIndex={-1} className="text-sm font-medium">
+      <Dialog
+        open={notebooks !== null}
+        onOpenChange={(next) => {
+          if (!next) dismissNotebooks();
+        }}
+      >
+        <DialogContent finalFocus={chooseNotebook} initialFocus={notebookHeading} className="gap-3 sm:max-w-xl">
+          <DialogTitle ref={notebookHeading} tabIndex={-1}>
             {m.knowledge_backlinks_other_notebook({}, options)}
-          </h5>
-          {notebooks.state === 'loading' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
-          {notebooks.state === 'ready' && (
+          </DialogTitle>
+          {notebooks !== null && (
+            <div id={pickerHeading} aria-busy={notebooks.state === 'loading'} className="min-w-0 space-y-3">
+              {notebooks.state === 'loading' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
+              {notebooks.state === 'ready' && (
+                <>
+                  <ul className="divide-y divide-border">
+                    {notebookChoices(notebooks.page.notebooks, locale).map(({ row, date, reference, repeated }) => {
+                      const detail = repeated ? [date, reference].filter(Boolean).join(' · ') : '';
+                      return (
+                        <li key={row.notebookId}>
+                          <Button
+                            className="ui-control-sm h-auto max-w-full flex-col items-start whitespace-normal text-start leading-snug"
+                            size="sm"
+                            {...common}
+                            variant="ghost"
+                            onClick={() => selectNotebook({ notebookId: row.notebookId, title: row.title, detail })}
+                          >
+                            <bdi>{row.title}</bdi>
+                            {detail && <bdi className="text-xs font-normal text-muted-foreground">{detail}</bdi>}
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {!notebooks.page.notebooks.length && (
+                    <p role="status">
+                      {notebooks.page.next
+                        ? m.knowledge_navigation_sparse({}, options)
+                        : m.knowledge_navigation_empty({}, options)}
+                    </p>
+                  )}
+                </>
+              )}
+              {notebooks.state === 'denied' && <p role="alert">{m.knowledge_private_denied({}, options)}</p>}
+              {notebooks.state === 'changed' && <p role="alert">{m.knowledge_backlinks_changed({}, options)}</p>}
+              {notebooks.state === 'unavailable' && (
+                <p role="alert">{m.knowledge_navigation_unavailable({}, options)}</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {notebooks.state === 'ready' && notebooks.page.next !== null && (
+                  <Button
+                    className={knowledgeControl}
+                    {...common}
+                    onClick={(event) => void readNotebooks(notebooks.page.next, event)}
+                  >
+                    {m.knowledge_navigation_more({}, options)}
+                  </Button>
+                )}
+                {notebooks.state === 'unavailable' && (
+                  <Button
+                    className={knowledgeControl}
+                    {...common}
+                    onClick={(event) => void readNotebooks(notebooks.cursor, event)}
+                  >
+                    {m.knowledge_navigation_retry({}, options)}
+                  </Button>
+                )}
+                {notebooks.state === 'changed' && (
+                  <Button className={knowledgeControl} {...common} onClick={(event) => void readNotebooks(null, event)}>
+                    {m.knowledge_backlinks_restart({}, options)}
+                  </Button>
+                )}
+                {selection !== null && (
+                  <Button className={knowledgeControl} {...common} onClick={() => selectNotebook(null)}>
+                    {m.knowledge_backlinks_current_notebook({}, options)}
+                  </Button>
+                )}
+                <Button className={knowledgeControl} {...common} onClick={dismissNotebooks}>
+                  {m.editor_cancel({}, options)}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+      {view.state !== 'idle' && (
+        <div
+          ref={results}
+          tabIndex={-1}
+          className="min-w-0 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
+          aria-busy={view.state === 'loading'}
+        >
+          {view.state === 'loading' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
+          {page && navigation && (
             <>
-              <ul className="divide-y divide-border">
-                {notebookChoices(notebooks.page.notebooks, locale).map(({ row, date, reference, repeated }) => {
-                  const detail = repeated ? [date, reference].filter(Boolean).join(' · ') : '';
-                  return (
-                    <li key={row.notebookId}>
-                      <Button
-                        className="ui-control-sm h-auto max-w-full flex-col items-start whitespace-normal text-start leading-snug"
-                        size="sm"
-                        {...common}
-                        variant="ghost"
-                        onClick={(event) =>
-                          selectNotebook({ notebookId: row.notebookId, title: row.title, detail }, event)
-                        }
-                      >
-                        <bdi>{row.title}</bdi>
-                        {detail && <bdi className="text-xs font-normal text-muted-foreground">{detail}</bdi>}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {!notebooks.page.notebooks.length && (
+              {page.liveHead && workingRevisionId && page.liveHead.revisionId !== workingRevisionId && (
+                <p role="status">{m.knowledge_backlinks_live_updated({}, options)}</p>
+              )}
+              {page.items.length ? (
+                <>
+                  <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_source_current({}, options)}</p>
+                  {(showTitleFilter || hasFilter || first) && (
+                    <div className="flex min-w-0 flex-wrap items-end gap-2">
+                      {showTitleFilter && (
+                        <Field className="min-w-0 sm:w-auto sm:min-w-52 sm:flex-1">
+                          <FieldLabel htmlFor={`${relationshipId}-query`}>
+                            {m.knowledge_backlinks_titles({}, options)}
+                          </FieldLabel>
+                          <Input
+                            id={`${relationshipId}-query`}
+                            ref={filter}
+                            type="search"
+                            autoComplete="off"
+                            spellCheck={false}
+                            maxLength={512}
+                            value={query}
+                            onChange={(event) => {
+                              const value = event.currentTarget.value;
+                              if (!current() || running.current) return;
+                              focus.cancel();
+                              setView((previous) =>
+                                previous.state === 'ready' && previous.page === page
+                                  ? { ...previous, query: value }
+                                  : previous,
+                              );
+                            }}
+                          />
+                        </Field>
+                      )}
+                      {hasFilter && (
+                        <Field className="min-w-0 sm:w-auto sm:min-w-52">
+                          <FieldLabel htmlFor={relationshipId}>{m.rwkbsource_filter({}, options)}</FieldLabel>
+                          <Select
+                            value={relationship}
+                            items={choices}
+                            onValueChange={(value) => {
+                              const choice = choices.find((choice) => choice.value === value);
+                              if (!choice || !current() || running.current) return;
+                              focus.cancel();
+                              setView((previous) =>
+                                previous.state === 'ready' && previous.page === page
+                                  ? { ...previous, relationship: choice.value }
+                                  : previous,
+                              );
+                            }}
+                          >
+                            <SelectTrigger
+                              id={relationshipId}
+                              ref={chooser}
+                              className="w-full min-w-0 scroll-mt-24 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent align="start">
+                              {choices.map(({ value, label }) => (
+                                <SelectItem key={value} value={value} className="whitespace-normal">
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                      )}
+                      {first && (
+                        <Button
+                          {...common}
+                          ref={jump}
+                          className={`${knowledgeControl} scroll-mt-24`}
+                          onClick={() => moveTo(controls.current.get(first) ?? null)}
+                        >
+                          {m.rwkbsource_first({}, options)}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {showTitleFilter && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {m.knowledge_backlinks_count({ sources: matches.length, links: occurrences.length }, options)}
+                    </p>
+                  )}
+                  <ul
+                    className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]"
+                    onKeyDown={(event) => {
+                      if (
+                        (hasFilter || first) &&
+                        event.key === 'Escape' &&
+                        !event.defaultPrevented &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        returnToSources();
+                      }
+                    }}
+                  >
+                    {matches.map(({ item, references }, index) => {
+                      const id = `${relationshipId}-source-${index}`;
+                      const repeated = duplicates.get(item.documentId);
+                      const occurrenceIds = item.references.map((reference) => reference.referenceId);
+
+                      return (
+                        <li key={item.documentId} className="min-w-0 space-y-1 py-2">
+                          <div id={id} className="flex flex-wrap items-baseline gap-x-2">
+                            <Link
+                              to="/knowledge/notebooks/$notebookId/documents/$documentId"
+                              params={{ notebookId: sourceNotebookId, documentId: item.documentId }}
+                              preload={false}
+                              aria-describedby={repeated ? `${id}-document` : undefined}
+                              className={`${knowledgeActionLink} font-medium`}
+                            >
+                              <bdi>{item.title}</bdi>
+                            </Link>
+                            {repeated && (
+                              <bdi id={`${id}-document`} dir="ltr" className="font-mono text-xs text-muted-foreground">
+                                {shortenIdentifier(item.documentId, repeated)}
+                              </bdi>
+                            )}
+                          </div>
+                          {item.copiedFromTarget && (
+                            <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_copy({}, options)}</p>
+                          )}
+                          {item.references.length > 0 && (
+                            <ul className="min-w-0 space-y-1 text-sm">
+                              {references.map((reference, position) => {
+                                const occurrence = `${id}-reference-${position}`;
+                                const isFirst = reference === first;
+                                return (
+                                  <li key={reference.referenceId}>
+                                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                                      <span id={occurrence} className="min-w-0">
+                                        {roleCopy.roles[reference.role]}
+                                        {item.references.length > 1 && (
+                                          <>
+                                            {' '}
+                                            <bdi dir="ltr" className="font-mono">
+                                              {shortenIdentifier(reference.referenceId, occurrenceIds)}
+                                            </bdi>
+                                          </>
+                                        )}
+                                      </span>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        className={`${knowledgeControl} scroll-mt-24`}
+                                        aria-haspopup="dialog"
+                                        ref={(button) => {
+                                          if (button) controls.current.set(reference, button);
+                                          else controls.current.delete(reference);
+                                        }}
+                                        aria-describedby={`${id} ${occurrence}`}
+                                        onClick={() =>
+                                          inspect(occurrences.findIndex((entry) => entry.reference === reference))
+                                        }
+                                      >
+                                        {m.knowledge_backlinks_context({}, options)}
+                                      </Button>
+                                      {isFirst && back}
+                                    </div>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                          <KnowledgeDetails label={m.knowledge_backlinks_source_revision({}, options)}>
+                            <dl className="min-w-0 space-y-2 text-sm">
+                              <KnowledgeIdentity
+                                label={roleCopy.documentId}
+                                value={item.documentId}
+                                locale={locale}
+                                peers={repeated}
+                              />
+                              <KnowledgeIdentity
+                                label={m.knowledge_private_revision({}, options)}
+                                value={item.revisionId}
+                                locale={locale}
+                              />
+                              <KnowledgeIdentity
+                                label={m.knowledge_history_digest({}, options)}
+                                value={item.sha256}
+                                locale={locale}
+                              />
+                              {references.some((reference) => reference.sourceBlockId !== undefined) && (
+                                <div>
+                                  <dt>{roleCopy.sourceBlock}</dt>
+                                  {references.map(
+                                    (reference) =>
+                                      reference.sourceBlockId !== undefined && (
+                                        <dd key={reference.referenceId}>
+                                          {roleCopy.roles[reference.role]}{' '}
+                                          {item.references.length > 1 && (
+                                            <bdi dir="ltr" className="me-2 font-mono">
+                                              {shortenIdentifier(reference.referenceId, occurrenceIds)}
+                                            </bdi>
+                                          )}
+                                          <ResourceIdentifier
+                                            locale={locale}
+                                            label={roleCopy.sourceBlock}
+                                            value={reference.sourceBlockId}
+                                          />
+                                        </dd>
+                                      ),
+                                  )}
+                                </div>
+                              )}
+                            </dl>
+                          </KnowledgeDetails>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {matches.length > 0 && (showTitleFilter || hasFilter) && !first && back}
+                </>
+              ) : (
                 <p role="status">
-                  {notebooks.page.next
-                    ? m.knowledge_navigation_sparse({}, options)
-                    : m.knowledge_navigation_empty({}, options)}
+                  {next !== null
+                    ? m.knowledge_backlinks_sparse({}, options)
+                    : !target
+                      ? navigation.cursor === null
+                        ? m.knowledge_backlinks_live_empty({}, options)
+                        : m.knowledge_backlinks_live_end({}, options)
+                      : navigation.cursor === null
+                        ? m.knowledge_backlinks_empty({}, options)
+                        : m.knowledge_backlinks_end({}, options)}
                 </p>
               )}
+              <div className="flex flex-wrap gap-2">
+                {navigation.previous.length > 0 ? (
+                  <Button
+                    className={knowledgeControl}
+                    {...common}
+                    onClick={(event) => void read(previousKnowledgeHistoryPage(navigation), event)}
+                  >
+                    {m.knowledge_backlinks_previous({}, options)}
+                  </Button>
+                ) : navigation.truncated ? (
+                  <Button
+                    className={knowledgeControl}
+                    {...common}
+                    onClick={(event) => void read(firstKnowledgeHistoryPage(), event)}
+                  >
+                    {m.knowledge_backlinks_restart({}, options)}
+                  </Button>
+                ) : null}
+                {next !== null && (
+                  <Button
+                    className={knowledgeControl}
+                    {...common}
+                    onClick={(event) => void read(nextKnowledgeHistoryPage(navigation, next), event)}
+                  >
+                    {m.knowledge_navigation_more({}, options)}
+                  </Button>
+                )}
+              </div>
             </>
           )}
-          {notebooks.state === 'denied' && <p role="alert">{m.knowledge_private_denied({}, options)}</p>}
-          {notebooks.state === 'changed' && <p role="alert">{m.knowledge_backlinks_changed({}, options)}</p>}
-          {notebooks.state === 'unavailable' && <p role="alert">{m.knowledge_navigation_unavailable({}, options)}</p>}
-          <div className="flex flex-wrap gap-2">
-            {notebooks.state === 'ready' && notebooks.page.next !== null && (
+          {view.state === 'denied' && <p role="alert">{m.knowledge_private_denied({}, options)}</p>}
+          {view.state === 'not-found' && <p role="alert">{m.knowledge_private_not_found({}, options)}</p>}
+          {view.state === 'stale' && <p role="alert">{m.knowledge_backlinks_changed({}, options)}</p>}
+          {view.state === 'unavailable' && (
+            <>
+              <p role="alert">{m.knowledge_backlinks_unavailable({}, options)}</p>
               <Button
                 className={knowledgeControl}
                 {...common}
-                onClick={(event) => void readNotebooks(notebooks.page.next, event)}
-              >
-                {m.knowledge_navigation_more({}, options)}
-              </Button>
-            )}
-            {notebooks.state === 'unavailable' && (
-              <Button
-                className={knowledgeControl}
-                {...common}
-                onClick={(event) => void readNotebooks(notebooks.cursor, event)}
+                onClick={(event) => void read(view.navigation, event, view.filter)}
               >
                 {m.knowledge_navigation_retry({}, options)}
               </Button>
-            )}
-            {notebooks.state === 'changed' && (
-              <Button className={knowledgeControl} {...common} onClick={(event) => void readNotebooks(null, event)}>
-                {m.knowledge_backlinks_restart({}, options)}
-              </Button>
-            )}
-            {selection !== null && (
-              <Button className={knowledgeControl} {...common} onClick={(event) => selectNotebook(null, event)}>
-                {m.knowledge_backlinks_current_notebook({}, options)}
-              </Button>
-            )}
-            <Button className={knowledgeControl} {...common} onClick={dismissNotebooks}>
-              {m.editor_cancel({}, options)}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        view.state !== 'idle' && (
-          <div
-            ref={results}
-            tabIndex={-1}
-            className="min-w-0 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
-            aria-busy={view.state === 'loading'}
+            </>
+          )}
+          <Button
+            {...common}
+            variant="link"
+            className={`${knowledgeControl} px-0`}
+            onClick={operations.returnToDocument}
           >
-            {view.state === 'loading' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
-            {page && navigation && (
-              <>
-                {page.liveHead && workingRevisionId && page.liveHead.revisionId !== workingRevisionId && (
-                  <p role="status">{m.knowledge_backlinks_live_updated({}, options)}</p>
-                )}
-                {page.items.length ? (
-                  <>
-                    <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_source_current({}, options)}</p>
-                    {(showTitleFilter || hasFilter || first) && (
-                      <div className="flex min-w-0 flex-wrap items-end gap-2">
-                        {showTitleFilter && (
-                          <Field className="min-w-0 sm:w-auto sm:min-w-52 sm:flex-1">
-                            <FieldLabel htmlFor={`${relationshipId}-query`}>
-                              {m.knowledge_backlinks_titles({}, options)}
-                            </FieldLabel>
-                            <Input
-                              id={`${relationshipId}-query`}
-                              ref={filter}
-                              type="search"
-                              autoComplete="off"
-                              spellCheck={false}
-                              maxLength={512}
-                              value={query}
-                              onChange={(event) => {
-                                const value = event.currentTarget.value;
-                                if (!current() || running.current) return;
-                                focus.cancel();
-                                setView((previous) =>
-                                  previous.state === 'ready' && previous.page === page
-                                    ? { ...previous, query: value }
-                                    : previous,
-                                );
-                              }}
-                            />
-                          </Field>
-                        )}
-                        {hasFilter && (
-                          <Field className="min-w-0 sm:w-auto sm:min-w-52">
-                            <FieldLabel htmlFor={relationshipId}>{m.rwkbsource_filter({}, options)}</FieldLabel>
-                            <Select
-                              value={relationship}
-                              items={choices}
-                              onValueChange={(value) => {
-                                const choice = choices.find((choice) => choice.value === value);
-                                if (!choice || !current() || running.current) return;
-                                focus.cancel();
-                                setView((previous) =>
-                                  previous.state === 'ready' && previous.page === page
-                                    ? { ...previous, relationship: choice.value }
-                                    : previous,
-                                );
-                              }}
-                            >
-                              <SelectTrigger
-                                id={relationshipId}
-                                ref={chooser}
-                                className="w-full min-w-0 scroll-mt-24 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none"
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent align="start">
-                                {choices.map(({ value, label }) => (
-                                  <SelectItem key={value} value={value} className="whitespace-normal">
-                                    {label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </Field>
-                        )}
-                        {first && (
-                          <Button
-                            {...common}
-                            ref={jump}
-                            className={`${knowledgeControl} scroll-mt-24`}
-                            onClick={() => moveTo(controls.current.get(first) ?? null)}
-                          >
-                            {m.rwkbsource_first({}, options)}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                    {showTitleFilter && (
-                      <p role="status" className="text-sm text-muted-foreground">
-                        {m.knowledge_backlinks_count({ sources: matches.length, links: occurrences.length }, options)}
-                      </p>
-                    )}
-                    <ul
-                      className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]"
-                      onKeyDown={(event) => {
-                        if (
-                          (hasFilter || first) &&
-                          event.key === 'Escape' &&
-                          !event.defaultPrevented &&
-                          !event.nativeEvent.isComposing
-                        ) {
-                          event.preventDefault();
-                          returnToSources();
-                        }
-                      }}
-                    >
-                      {matches.map(({ item, references }, index) => {
-                        const id = `${relationshipId}-source-${index}`;
-                        const repeated = duplicates.get(item.documentId);
-                        const occurrenceIds = item.references.map((reference) => reference.referenceId);
-
-                        return (
-                          <li key={item.documentId} className="min-w-0 space-y-1 py-2">
-                            <div id={id} className="flex flex-wrap items-baseline gap-x-2">
-                              <Link
-                                to="/knowledge/notebooks/$notebookId/documents/$documentId"
-                                params={{ notebookId: sourceNotebookId, documentId: item.documentId }}
-                                preload={false}
-                                aria-describedby={repeated ? `${id}-document` : undefined}
-                                className={`${knowledgeActionLink} font-medium`}
-                              >
-                                <bdi>{item.title}</bdi>
-                              </Link>
-                              {repeated && (
-                                <bdi
-                                  id={`${id}-document`}
-                                  dir="ltr"
-                                  className="font-mono text-xs text-muted-foreground"
-                                >
-                                  {shortenIdentifier(item.documentId, repeated)}
-                                </bdi>
-                              )}
-                            </div>
-                            {item.copiedFromTarget && (
-                              <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_copy({}, options)}</p>
-                            )}
-                            {item.references.length > 0 && (
-                              <ul className="min-w-0 space-y-1 text-sm">
-                                {references.map((reference, position) => {
-                                  const occurrence = `${id}-reference-${position}`;
-                                  const isFirst = reference === first;
-                                  return (
-                                    <li key={reference.referenceId}>
-                                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                                        <span id={occurrence} className="min-w-0">
-                                          {roleCopy.roles[reference.role]}
-                                          {item.references.length > 1 && (
-                                            <>
-                                              {' '}
-                                              <bdi dir="ltr" className="font-mono">
-                                                {shortenIdentifier(reference.referenceId, occurrenceIds)}
-                                              </bdi>
-                                            </>
-                                          )}
-                                        </span>
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          className={`${knowledgeControl} scroll-mt-24`}
-                                          aria-haspopup="dialog"
-                                          ref={(button) => {
-                                            if (button) controls.current.set(reference, button);
-                                            else controls.current.delete(reference);
-                                          }}
-                                          aria-describedby={`${id} ${occurrence}`}
-                                          onClick={() =>
-                                            inspect(occurrences.findIndex((entry) => entry.reference === reference))
-                                          }
-                                        >
-                                          {m.knowledge_backlinks_context({}, options)}
-                                        </Button>
-                                        {isFirst && back}
-                                      </div>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            )}
-                            <KnowledgeDetails label={m.knowledge_backlinks_source_revision({}, options)}>
-                              <dl className="min-w-0 space-y-2 text-sm">
-                                <KnowledgeIdentity
-                                  label={roleCopy.documentId}
-                                  value={item.documentId}
-                                  locale={locale}
-                                  peers={repeated}
-                                />
-                                <KnowledgeIdentity
-                                  label={m.knowledge_private_revision({}, options)}
-                                  value={item.revisionId}
-                                  locale={locale}
-                                />
-                                <KnowledgeIdentity
-                                  label={m.knowledge_history_digest({}, options)}
-                                  value={item.sha256}
-                                  locale={locale}
-                                />
-                                {references.some((reference) => reference.sourceBlockId !== undefined) && (
-                                  <div>
-                                    <dt>{roleCopy.sourceBlock}</dt>
-                                    {references.map(
-                                      (reference) =>
-                                        reference.sourceBlockId !== undefined && (
-                                          <dd key={reference.referenceId}>
-                                            {roleCopy.roles[reference.role]}{' '}
-                                            {item.references.length > 1 && (
-                                              <bdi dir="ltr" className="me-2 font-mono">
-                                                {shortenIdentifier(reference.referenceId, occurrenceIds)}
-                                              </bdi>
-                                            )}
-                                            <ResourceIdentifier
-                                              locale={locale}
-                                              label={roleCopy.sourceBlock}
-                                              value={reference.sourceBlockId}
-                                            />
-                                          </dd>
-                                        ),
-                                    )}
-                                  </div>
-                                )}
-                              </dl>
-                            </KnowledgeDetails>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {matches.length > 0 && (showTitleFilter || hasFilter) && !first && back}
-                  </>
-                ) : (
-                  <p role="status">
-                    {next !== null
-                      ? m.knowledge_backlinks_sparse({}, options)
-                      : !target
-                        ? navigation.cursor === null
-                          ? m.knowledge_backlinks_live_empty({}, options)
-                          : m.knowledge_backlinks_live_end({}, options)
-                        : navigation.cursor === null
-                          ? m.knowledge_backlinks_empty({}, options)
-                          : m.knowledge_backlinks_end({}, options)}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {navigation.previous.length > 0 ? (
-                    <Button
-                      className={knowledgeControl}
-                      {...common}
-                      onClick={(event) => void read(previousKnowledgeHistoryPage(navigation), event)}
-                    >
-                      {m.knowledge_backlinks_previous({}, options)}
-                    </Button>
-                  ) : navigation.truncated ? (
-                    <Button
-                      className={knowledgeControl}
-                      {...common}
-                      onClick={(event) => void read(firstKnowledgeHistoryPage(), event)}
-                    >
-                      {m.knowledge_backlinks_restart({}, options)}
-                    </Button>
-                  ) : null}
-                  {next !== null && (
-                    <Button
-                      className={knowledgeControl}
-                      {...common}
-                      onClick={(event) => void read(nextKnowledgeHistoryPage(navigation, next), event)}
-                    >
-                      {m.knowledge_navigation_more({}, options)}
-                    </Button>
-                  )}
-                </div>
-              </>
-            )}
-            {view.state === 'denied' && <p role="alert">{m.knowledge_private_denied({}, options)}</p>}
-            {view.state === 'not-found' && <p role="alert">{m.knowledge_private_not_found({}, options)}</p>}
-            {view.state === 'stale' && <p role="alert">{m.knowledge_backlinks_changed({}, options)}</p>}
-            {view.state === 'unavailable' && (
-              <>
-                <p role="alert">{m.knowledge_backlinks_unavailable({}, options)}</p>
-                <Button
-                  className={knowledgeControl}
-                  {...common}
-                  onClick={(event) => void read(view.navigation, event, view.filter)}
-                >
-                  {m.knowledge_navigation_retry({}, options)}
-                </Button>
-              </>
-            )}
-            <Button
-              {...common}
-              variant="link"
-              className={`${knowledgeControl} px-0`}
-              onClick={operations.returnToDocument}
-            >
-              {m.knowledge_workspace_return_editor({}, options)}
-            </Button>
-          </div>
-        )
+            {m.knowledge_workspace_return_editor({}, options)}
+          </Button>
+        </div>
       )}
       {inspection && <ReferenceRepairVisit {...inspection} />}
     </section>

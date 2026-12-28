@@ -4,7 +4,7 @@
 
 ## Filters and condition authoring
 
-[SearchPage](search.tsx) owns one draft for the [header](header.md), desktop sidebar and phone
+[SearchPage](search.tsx) owns one draft for the [header](header.md), desktop dialog and phone
 sheet. [Header registration](header-search/filter-region.tsx) supplies Filters and its count on the
 second row. Keep Apply reachable. Closing, reopening or crossing a breakpoint preserves unfinished
 operands, range strings and validation. Mark unapplied changes while the chips, result kinds, sort,

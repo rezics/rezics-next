@@ -1,9 +1,9 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { cn } from '@rezics/ui/utils';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowRight, ArrowUpRight, ChevronDown, CircleHelp, LockKeyhole } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CircleHelp, LockKeyhole } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CopyLink } from '../media/copy-link';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -64,12 +64,11 @@ function DirectLink({ locale }: { locale: Locale }) {
 
 function DirectoryHeader({ locale, title }: { locale: Locale; title: string }) {
   const copy = directoryCopy[locale];
-  const [open, setOpen] = useState(false);
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
+    <Dialog>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <PageHeading tabIndex={-1}>{title}</PageHeading>
-        <CollapsibleTrigger
+        <DialogTrigger
           render={
             <Button
               type="button"
@@ -80,22 +79,22 @@ function DirectoryHeader({ locale, title }: { locale: Locale; title: string }) {
         >
           <CircleHelp aria-hidden />
           {copy.help}
-          <ChevronDown aria-hidden className="group-aria-expanded:rotate-180" />
-        </CollapsibleTrigger>
+        </DialogTrigger>
       </div>
-      <CollapsibleContent inert={!open}>
-        <div className="grid min-w-0 items-start gap-4 pt-4 @min-[44rem]:grid-cols-[1.45fr_1fr] @min-[44rem]:gap-10">
+      <DialogContent className="@container gap-4 sm:max-w-3xl">
+        <DialogTitle>{copy.help}</DialogTitle>
+        <div className="grid min-w-0 items-start gap-4 @min-[44rem]:grid-cols-[1.45fr_1fr] @min-[44rem]:gap-10">
           <div className="space-y-2 text-sm/6">
             <p>{copy.returning}</p>
             <p className="text-muted-foreground">{copy.access}</p>
           </div>
           <DirectLink locale={locale} />
         </div>
-      </CollapsibleContent>
+      </DialogContent>
       <noscript>
         <p className="mt-3 text-sm text-muted-foreground">{copy.access}</p>
       </noscript>
-    </Collapsible>
+    </Dialog>
   );
 }
 
