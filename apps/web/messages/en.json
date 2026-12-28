@@ -264,7 +264,7 @@
   "ai_hosted_maximum": "Maximum hold",
   "ai_hosted_no_answer": "No usable answer is available. Nothing was applied.",
   "ai_hosted_output": "Output",
-  "ai_hosted_pending": "{amount} held while the request is pending.",
+  "ai_hosted_pending": "You approved up to {amount}. Check Wallet for the final charge before making another request.",
   "ai_hosted_prompt": "Text to send",
   "ai_hosted_quote": "Get a free quote",
   "ai_hosted_quote_notice": "REZICS needs this text to calculate the price. Only your confirmation sends it to OpenAI.",

@@ -264,7 +264,7 @@
   "ai_hosted_maximum": "Réservation maximale",
   "ai_hosted_no_answer": "Aucune réponse exploitable. Aucune modification appliquée.",
   "ai_hosted_output": "Sortie",
-  "ai_hosted_pending": "Une somme de {amount} reste réservée pendant le traitement.",
+  "ai_hosted_pending": "Vous avez autorisé un débit maximal de {amount}. Vérifiez le montant final dans le portefeuille avant toute nouvelle demande.",
   "ai_hosted_prompt": "Texte à envoyer",
   "ai_hosted_quote": "Obtenir un devis gratuit",
   "ai_hosted_quote_notice": "REZICS a besoin de ce texte pour calculer le prix. Il ne sera envoyé à OpenAI qu’après votre confirmation.",

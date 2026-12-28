@@ -264,7 +264,7 @@
   "ai_hosted_maximum": "Reserva máxima",
   "ai_hosted_no_answer": "No hay una respuesta útil disponible. No se aplicó ningún cambio.",
   "ai_hosted_output": "Salida",
-  "ai_hosted_pending": "Se reservan {amount} mientras la solicitud está pendiente.",
+  "ai_hosted_pending": "Has autorizado un cargo de hasta {amount}. Consulta el importe final en la cartera antes de enviar otra solicitud.",
   "ai_hosted_prompt": "Texto que se enviará",
   "ai_hosted_quote": "Pedir presupuesto gratuito",
   "ai_hosted_quote_notice": "REZICS necesita este texto para calcular el precio. Solo se envía a OpenAI cuando confirmas.",

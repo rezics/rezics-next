@@ -264,7 +264,7 @@
   "ai_hosted_maximum": "確保する上限額",
   "ai_hosted_no_answer": "利用できる回答がないため、変更は適用されていません。",
   "ai_hosted_output": "出力",
-  "ai_hosted_pending": "処理が完了するまで {amount} を確保しています。",
+  "ai_hosted_pending": "承認した上限額は {amount} です。次のリクエストを送る前に、ウォレットで最終的な請求額をご確認ください。",
   "ai_hosted_prompt": "送信するテキスト",
   "ai_hosted_quote": "無料で見積もりを取得",
   "ai_hosted_quote_notice": "REZICS がこのテキストを使って料金を計算します。OpenAI への送信には確認が必要です。",

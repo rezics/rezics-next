@@ -39,8 +39,9 @@ The caller and client need current account authority, the direct `gate:economy` 
 hosted operation scope. A Wallet read grants no spending authority. Through the
 [typed meter](../../services/kernel/src/economy/inference.ts), the hosted owner does the following.
 
-1. Quote a bounded request for the authenticated account. Bind a digest of the exact task, model,
-   purpose and token limits. Return the UUID, immutable prices, asset, scale, maximum and expiry.
+1. Quote a bounded request for the authenticated account. The [hosted request](../../services/kernel/src/ai/run.ts)
+   digest binds the adapter version, purpose and exact prompt. The quote separately fixes the model,
+   token limits and prices. Return those terms with the quote ID, asset, scale, maximum and expiry.
    A quote leaves the balance unchanged.
 2. Obtain explicit approval of that quote and maximum. Submit the same request, quote ID, authorized
    maximum and command key. The reservation transaction rechecks account admission, request identity,
@@ -63,6 +64,11 @@ hosted operation scope. A Wallet read grants no spending authority. Through the
 The newest reservations come first. Receipts expose purpose, model, quote terms, status, measured tokens
 and cost. A pending cost is null. A confirmed release costs zero. Neither view exposes account or proceeds
 wallet identifiers, prompt or reply text, request hashes, command keys or staff evidence.
+
+If a settlement acknowledgement is lost, the response can contain the original `reserved`
+receipt even after the charge or release has committed. Check Wallet by quote ID before
+approving another request. An exact replay can recover the latest receipt without repeating
+a committed dispatch.
 
 When provider work is uncertain, stop dispatch. A lost acknowledgement or crash becomes reviewable at
 the stored review time, even if no process recorded the failure. Expiry never frees a protected allocation.

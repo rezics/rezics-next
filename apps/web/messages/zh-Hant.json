@@ -264,7 +264,7 @@
   "ai_hosted_maximum": "最高預留金額",
   "ai_hosted_no_answer": "沒有可用的回答，未套用任何變更。",
   "ai_hosted_output": "輸出",
-  "ai_hosted_pending": "正在處理請求，已預留 {amount}。",
+  "ai_hosted_pending": "你已授權最多扣款 {amount}。請先在錢包中確認最終扣款情況，再提出新的請求。",
   "ai_hosted_prompt": "將傳送的文字",
   "ai_hosted_quote": "免費取得報價",
   "ai_hosted_quote_notice": "REZICS 需要這段文字來計算價格。只有在你確認後，才會將其傳送給 OpenAI。",

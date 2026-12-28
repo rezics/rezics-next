@@ -264,7 +264,7 @@
   "ai_hosted_maximum": "最高预留金额",
   "ai_hosted_no_answer": "没有可用的回答，未应用任何更改。",
   "ai_hosted_output": "输出",
-  "ai_hosted_pending": "请求处理中，已预留 {amount}。",
+  "ai_hosted_pending": "你已授权最多扣款 {amount}。请先在钱包中确认最终扣款情况，再发起新请求。",
   "ai_hosted_prompt": "将发送的文本",
   "ai_hosted_quote": "免费获取报价",
   "ai_hosted_quote_notice": "REZICS 需要这段文本来计算价格。只有在你确认后，才会将其发送给 OpenAI。",

@@ -38,7 +38,17 @@ const task = {
   },
 } satisfies InferenceTask;
 
-type Scenario = 'answer' | 'lost' | 'unconfirmed' | 'held' | 'expired' | 'invalid' | 'guest' | 'unavailable' | 'stale';
+type Scenario =
+  | 'answer'
+  | 'lost'
+  | 'unconfirmed'
+  | 'held'
+  | 'reserved'
+  | 'expired'
+  | 'invalid'
+  | 'guest'
+  | 'unavailable'
+  | 'stale';
 
 function Example({ scenario }: { scenario: Scenario }) {
   const [answer, setAnswer] = useState('');
@@ -78,14 +88,14 @@ function Example({ scenario }: { scenario: Scenario }) {
     const { promptFingerprint, ...terms } = quote.current;
     if (scenario === 'unconfirmed' || scenario === 'stale' || command.promptFingerprint !== promptFingerprint)
       return { kind: 'stale' };
-    const held = scenario === 'held';
+    const held = scenario === 'held' || scenario === 'reserved';
     return {
       kind: 'receipt',
       replayed: !!lost.current,
       receipt: {
         ...terms,
         reservedAt: new Date().toISOString(),
-        status: held ? 'uncertain' : 'captured',
+        status: scenario === 'reserved' ? 'reserved' : held ? 'uncertain' : 'captured',
         cost: held ? null : '7',
         inputTokens: held ? null : 318,
         outputTokens: held ? null : 97,
@@ -132,6 +142,7 @@ export const BookPreview: Story = { render: () => <Example scenario="answer" /> 
 export const LostResponse: Story = { render: () => <Example scenario="lost" /> };
 export const Unconfirmed: Story = { render: () => <Example scenario="unconfirmed" /> };
 export const ChangedPrompt: Story = { render: () => <Example scenario="stale" /> };
+export const SettlementUnconfirmed: Story = { render: () => <Example scenario="reserved" /> };
 export const UsageUnderReview: Story = { render: () => <Example scenario="held" /> };
 export const UnusableAnswer: Story = { render: () => <Example scenario="invalid" /> };
 export const ExpiredQuote: Story = { render: () => <Example scenario="expired" /> };
