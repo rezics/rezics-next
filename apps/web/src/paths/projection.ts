@@ -8,7 +8,7 @@ import { resolveAccount } from '../accounts/identity-lookup';
 import { routedId } from '../accounts/reference';
 import { dynamicCollectionTitle } from '../library/collections/reader/dynamic-collection';
 import { libraryFullQuery, readLibraryResult } from '../library/reads';
-import { replyParentExcerpt } from '../threads/reply-parent-read';
+import { replyParentExcerpt } from '../threads/reply-parent-excerpt';
 import type { Locale } from '../paraglide/runtime.js';
 import { exactPage, packageName } from './selection';
 

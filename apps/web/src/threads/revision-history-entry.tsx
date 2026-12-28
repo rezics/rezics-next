@@ -10,7 +10,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { Byline, fullDateTime } from './byline';
 import { NativeDocumentImage } from './document-media';
 import { exactRevisionHref } from './exact-revision-href';
-import { revisionDocumentImage } from './exact-revision-media';
+import { revisionDocumentImage } from './revision-images';
 import { ExactRevisionInHistoryButton } from './revision-return/history-return-link';
 import { RevisionProvenance } from './revision-provenance-view';
 import { CopyDiscussionLink } from './copy-discussion-link';

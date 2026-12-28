@@ -22,7 +22,7 @@ import { Eye, History, PenLine, X } from 'lucide-react';
 import { WritingTitle, ScrolledTitle } from './writing-title';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PostReadingBody } from '../threads/post-reading-body';
-import { uploadReplyImage } from '../threads/upload';
+import { uploadDraftImage } from '../threads/studio-image-upload';
 import { UploadRefusal } from '../threads/upload-vocabulary';
 import { atlasEditor } from './atlas-editor';
 import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } from './contract';
@@ -343,7 +343,7 @@ function StudioWorkbenchVisit({
     (uploadThreadId
       ? (file: File, signal: AbortSignal) => {
           if (!editorCurrent()) throw new UploadRefusal('unavailable');
-          return uploadReplyImage(uploadThreadId, file, signal);
+          return uploadDraftImage(uploadThreadId, file, signal);
         }
       : undefined);
   const unresolved = controller.hasUnresolvedCommand();

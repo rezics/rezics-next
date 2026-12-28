@@ -1,4 +1,4 @@
-import type { CommunityPresentation } from '../threads/board-community-source';
+import type { CommunityPresentation } from '@rezics/client';
 
 /** Values carry the producer's meaning. An unobserved value is never numeric zero. */
 export type CountObservation =

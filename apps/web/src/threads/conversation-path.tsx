@@ -3,7 +3,7 @@ import { m } from '../paraglide/messages.js';
 import type { ConversationFindPage } from './conversation-find';
 import type { ConversationPageModel, ConversationRow } from './conversation-page-model';
 import { SaveDiscussionPosition } from './thread-reading-position';
-import { replyParentExcerpt } from './reply-parent-read';
+import { replyParentExcerpt } from './reply-parent-excerpt';
 
 function PathLink({
   row,

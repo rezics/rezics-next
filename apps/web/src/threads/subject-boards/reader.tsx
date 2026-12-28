@@ -17,7 +17,7 @@ import { useBoardArrival } from './board-arrival';
 import { boardReturnHref, type BoardAction } from './board-source';
 import { boardNames, readAtlasInput, readInput } from './editor-input';
 import { downloadTemplate } from './model';
-import { MapReader } from './map-reader';
+import { MapReader } from './post-map-reader';
 import { BoardLayout } from './layout';
 import { BoardExport } from './layout-export';
 import { Preview } from './preview';

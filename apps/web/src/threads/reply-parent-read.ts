@@ -1,10 +1,13 @@
 import type { KernelClient } from '@rezics/client';
-import { checkDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { checkDocument } from '@rezics/document';
 import { notFound } from '@tanstack/react-router';
 import { readPageAuthors, type PageAuthor } from '../identity/read';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
+import { replyParentExcerpt } from './reply-parent-excerpt';
+
+export { replyParentExcerpt };
 
 const contentId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export type ReplyParentInput = { threadId: string; parentId: string; credentialMode: ReadCredentialMode };
@@ -36,57 +39,6 @@ export function validateReplyParentInput(input: unknown): ReplyParentInput {
   )
     throw notFound();
   return { threadId: input.threadId, parentId: input.parentId, credentialMode: input.credentialMode };
-}
-
-const textContainers = new Set([
-  'doc',
-  'paragraph',
-  'heading',
-  'blockquote',
-  'bulletList',
-  'orderedList',
-  'listItem',
-  'taskList',
-  'taskItem',
-  'codeBlock',
-  'table',
-  'tableRow',
-  'tableCell',
-  'tableHeader',
-  'ruby',
-]);
-
-/** A bounded plain-text projection, never a second document renderer. React escapes the result. */
-export function replyParentExcerpt(document: DocumentSnapshot): string {
-  let text = '';
-  let remaining = 512;
-  function visit(node: DocumentNode, depth: number) {
-    if (--remaining < 0 || text.length >= 241) return;
-    // Omitted branches break visible runs without reading their text, alt, fallback or destination.
-    if (
-      depth > 32 ||
-      node.attrs?.conceal ||
-      node.marks?.some((mark) => mark.type === 'spoiler') ||
-      (node.type !== 'text' && node.type !== 'hardBreak' && !textContainers.has(node.type))
-    ) {
-      if (text && !/\s$/u.test(text)) text += ' ';
-      return;
-    }
-    if (node.type === 'text') text += (node.text ?? '').slice(0, 241 - text.length);
-    else if (node.type === 'hardBreak') text += ' ';
-    else {
-      for (const child of node.content ?? []) {
-        visit(child, depth + 1);
-        if (remaining <= 0 || text.length >= 241) break;
-      }
-      if (node.type !== 'ruby') text += ' ';
-    }
-  }
-  visit(document.doc, 0);
-  text = text.replace(/\s+/gu, ' ').trim();
-  // The probe or the final cut can split a supplementary character.
-  const excerpt = text.slice(0, 240).replace(/[\uD800-\uDBFF]$/u, '').trimEnd();
-  return text.length > 240 ? `${excerpt}…` : excerpt;
 }
 
 /** One ordinary current post read. A relation is an address, never disclosure authority. */

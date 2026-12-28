@@ -1,6 +1,6 @@
 import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { m } from '../../paraglide/messages.js';
-import { createBoard } from './layout';
+import { createBoard } from './editor-input';
 import { groupedItems, placeItems, sameTierScale } from './layout-model';
 
 export function challengeFormat(board: SubjectBoard) {

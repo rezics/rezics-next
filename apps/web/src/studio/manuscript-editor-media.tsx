@@ -4,7 +4,7 @@ import type { DocumentImageRenderer, ImageUploader, RichTextEditorProps, UploadA
 import { NativeDocumentImage, type DocumentImagePresentation } from '../threads/document-media';
 import { DOCUMENT_MEDIA_LIMIT } from '../threads/document-media-limit';
 import { ComposerAttachmentRow } from '../threads/thread-upload-episode/attachment-row';
-import { createMediaReservationIntent, resumeManuscriptImageUpload, uploadManuscriptImage } from '../threads/upload';
+import { createManuscriptImageIntent, uploadManuscriptAttachment } from '../threads/studio-image-upload';
 import { UploadRefusal, type AttachmentObservation, type MediaReservationIntent } from '../threads/upload-vocabulary';
 import type { ManuscriptView } from './manuscript-contract';
 import { exactTarget, type ManuscriptBinding, type ManuscriptEditorVisit } from './manuscript-editor-visit';
@@ -56,13 +56,7 @@ export function manuscriptUploader(
     if (!active()) throw new DOMException('Visit ended', 'AbortError');
     const key = occurrence ?? file;
     const reservation: Reservation = attempts.get(key) ?? {
-      intent: createMediaReservationIntent(
-        { containerId: catalogueId },
-        file,
-        'manuscript-image',
-        binding.viewer.accountId,
-        binding.csrfToken,
-      ),
+      intent: createManuscriptImageIntent(catalogueId, file, binding.viewer.accountId, binding.csrfToken),
     };
     if (reservation.intent.file !== file) throw new UploadRefusal('unavailable');
     attempts.set(key, reservation);
@@ -79,9 +73,7 @@ export function manuscriptUploader(
         throw new UploadRefusal('unavailable');
       pending.add(signal);
       signal.addEventListener('abort', release, { once: true });
-      const image = await (reservation.mediaId
-        ? resumeManuscriptImageUpload(catalogueId, reservation.mediaId, file, signal, options)
-        : uploadManuscriptImage(catalogueId, file, signal, options));
+      const image = await uploadManuscriptAttachment(catalogueId, file, signal, options, reservation.mediaId);
       if (!active()) throw new DOMException('Visit ended', 'AbortError');
       // Insertion can still fail. Retry must check this reservation again, never reserve a second image.
       reservation.mediaId = image.src;
