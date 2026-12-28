@@ -5624,6 +5624,7 @@
   "error_message": "다시 시도해 주세요.",
   "answer_change_compare": "현재 답글과 비교",
   "answer_change_selected": "확인 당시 기록된 버전이 답변으로 채택되어 있었습니다.",
+  "answer_change_current": "확인 당시 기록된 버전 대신 현재 버전이 채택되어 있었습니다.",
   "answer_change_replaced": "확인 당시 다른 답변이나 버전이 채택되어 있었습니다.",
   "answer_change_cleared": "확인 당시 답변 채택이 취소된 상태였습니다.",
   "answer_change_concealed": "선택한 답변을 볼 수 없습니다.",

@@ -5624,6 +5624,7 @@
   "error_message": "請再試一次。",
   "answer_change_compare": "與目前的回覆比較",
   "answer_change_selected": "核對時，記錄的版本是已採納的答案。",
+  "answer_change_current": "核對時，已改為採納目前的版本。",
   "answer_change_replaced": "核對時，已採納其他答案或版本。",
   "answer_change_cleared": "核對時，已取消採納答案。",
   "answer_change_concealed": "無法查看所選答案。",

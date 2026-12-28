@@ -5624,6 +5624,7 @@
   "error_message": "Veuillez réessayer.",
   "answer_change_compare": "Comparer avec la réponse actuelle",
   "answer_change_selected": "Lors de la vérification, la version enregistrée était la réponse acceptée.",
+  "answer_change_current": "Lors de la vérification, la version actuelle était acceptée à la place de la version enregistrée.",
   "answer_change_replaced": "Lors de la vérification, une autre réponse ou version était acceptée.",
   "answer_change_cleared": "Lors de la vérification, la sélection de la réponse avait été annulée.",
   "answer_change_concealed": "La réponse sélectionnée est indisponible.",

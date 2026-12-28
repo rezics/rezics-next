@@ -6,7 +6,7 @@ import { compareIndexedBlocks } from '../knowledge/block-comparison';
 import type { ExactRevision } from './exact-revision';
 import { isPublicationScopeId } from './publication-scope';
 
-type Decision = 'selected' | 'replaced' | 'cleared' | 'concealed' | 'unknown';
+type Decision = 'selected' | 'current' | 'replaced' | 'cleared' | 'concealed' | 'unknown';
 type Opening = { revisionId: string; securityRevision: string };
 type Passage = { position: number; block: string };
 export type AnswerChange = {
@@ -70,6 +70,7 @@ export async function currentReplyId(
 async function decisionAtRead(
   client: KernelClient,
   recorded: ExactRevision,
+  currentId: string,
   opening: Opening,
   authorization: string | null,
   caller: AbortSignal,
@@ -83,8 +84,11 @@ async function decisionAtRead(
         if (result.status !== 200 || result.error || !result.data) return 'unknown';
         const { answer, selectionId, canChange, writerOpening, canClear } = result.data;
         if (!isPublicationScopeId(selectionId)) return 'unknown';
-        if (answer && isPublicationScopeId(answer.postId) && isPublicationScopeId(answer.revisionId) && !canClear)
-          return answer.postId === recorded.id && answer.revisionId === recorded.revisionId ? 'selected' : 'replaced';
+        if (answer && isPublicationScopeId(answer.postId) && isPublicationScopeId(answer.revisionId) && !canClear) {
+          if (answer.postId !== recorded.id) return 'replaced';
+          if (answer.revisionId === recorded.revisionId) return 'selected';
+          return answer.revisionId === currentId ? 'current' : 'replaced';
+        }
         // Ordinary readers receive the same null answer for an empty and a hidden selection.
         if (
           answer !== null ||
@@ -152,7 +156,7 @@ export async function compareReply(
     }));
   return {
     changes,
-    decision: await decisionAtRead(client, recorded, opening, authorization, caller),
+    decision: await decisionAtRead(client, recorded, revisionId, opening, authorization, caller),
     revisionId,
     date: current.revisedAt ?? current.createdAt,
     licence: current.licence,

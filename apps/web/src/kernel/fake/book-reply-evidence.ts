@@ -123,8 +123,8 @@ function exampleReply(current: boolean) {
 function selectedAnswer() {
   if (!visit || visit.withdrawn || visit.cleared) return;
   if (visit.question === 'decision' && visit.comparisons === 1)
-    return { postId: revised.id, revisionId: revised.revisionId };
-  if (visit.question === 'spoilers') return acceptedEditionReply;
+    return { postId: revised.id, revisionId: revised.revisionId, excerpt: null };
+  if (visit.question === 'spoilers') return { ...acceptedEditionReply, excerpt: null };
   return {
     ...acceptedEditionReply,
     excerpt:
