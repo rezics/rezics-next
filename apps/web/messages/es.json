@@ -21327,6 +21327,7 @@
   "zone_editor_alias_primary": "Hacer principal",
   "zone_editor_alias_limit": "Puedes conservar hasta {limit} rutas más.",
   "zone_editor_appearance": "Imágenes y cabecera",
+  "zone_editor_append_copy": "Copia el texto del borrador que necesites antes de recargar.",
   "zone_editor_append_keep": "Tu borrador conservará las páginas nuevas tal como se guardaron.",
   "zone_editor_append_private": "Solo puedes combinar cambios con páginas nuevas si ambas versiones son privadas. Copia el texto que necesites antes de recargar.",
   "zone_editor_append_review": "Revisar páginas",

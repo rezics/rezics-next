@@ -21327,6 +21327,7 @@
   "zone_editor_alias_primary": "Make primary",
   "zone_editor_alias_limit": "Keep up to {limit} other paths.",
   "zone_editor_appearance": "Images and header",
+  "zone_editor_append_copy": "Copy any draft text you need before reloading.",
   "zone_editor_append_keep": "Your draft will keep the new pages exactly as saved.",
   "zone_editor_append_private": "You can combine edits with new pages only if both versions are private. Copy any text you need before reloading.",
   "zone_editor_append_review": "Review pages",

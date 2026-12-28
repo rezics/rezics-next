@@ -21327,6 +21327,7 @@
   "zone_editor_alias_primary": "設為主要路徑",
   "zone_editor_alias_limit": "最多可保留 {limit} 條其他路徑。",
   "zone_editor_appearance": "圖片與頂欄",
+  "zone_editor_append_copy": "請在重新載入前複製草稿中需要的文字。",
   "zone_editor_append_keep": "草稿會原樣保留新儲存的頁面。",
   "zone_editor_append_private": "只有兩個版本皆為私人時，才能將修改與新頁面合併。請在重新載入前複製所需文字。",
   "zone_editor_append_review": "核對頁面",

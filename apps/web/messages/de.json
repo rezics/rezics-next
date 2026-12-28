@@ -21327,6 +21327,7 @@
   "zone_editor_alias_primary": "Als Hauptpfad nutzen",
   "zone_editor_alias_limit": "Es sind bis zu {limit} weitere Pfade möglich.",
   "zone_editor_appearance": "Bilder und Kopfzeile",
+  "zone_editor_append_copy": "Kopiere vor dem Neuladen den benötigten Text aus deinem Entwurf.",
   "zone_editor_append_keep": "Dein Entwurf übernimmt die neuen Seiten unverändert.",
   "zone_editor_append_private": "Änderungen lassen sich nur mit neuen Seiten verbinden, wenn beide Versionen privat sind. Kopiere benötigten Text vor dem Neuladen.",
   "zone_editor_append_review": "Seiten prüfen",

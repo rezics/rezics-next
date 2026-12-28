@@ -578,6 +578,15 @@ export function ZoneConfigurationEditor({
       : undefined;
   const comparison = guideConflict(state);
   const pagesReview = comparison === 'manual' ? undefined : comparison;
+  const readOnlyReview =
+    comparison === 'manual' && (!state.conflict?.permissions.configure || !state.conflict.permissions.available);
+  const conflictHeading = readOnlyReview
+    ? state.conflict?.permissions.available
+      ? m.zone_editor_denied()
+      : m.zone_editor_actions_unavailable()
+    : pagesReview
+      ? m.zone_editor_review_title()
+      : m.zone_editor_conflict();
   const reviewFailure =
     comparison && state.failure?.status === 412 && !state.failure.errors?.length ? state.failure : undefined;
   const conflictDetails = checkedFailure ?? reviewFailure;
@@ -756,7 +765,7 @@ export function ZoneConfigurationEditor({
   }
   const wholeGuideOptions = draft && state.conflict && (
     <>
-      {dirty && state.conflict.resource.kind === 'ready' && (
+      {dirty && !readOnlyReview && state.conflict.resource.kind === 'ready' && (
         <div className="space-y-1 text-sm">
           {comparison && <strong>{m.zone_editor_reapply()}</strong>}
           {pageChangeSummary({
@@ -784,6 +793,7 @@ export function ZoneConfigurationEditor({
           variant="outline"
           disabled={
             !dirty ||
+            readOnlyReview ||
             state.busy ||
             state.conflict.resource.kind !== 'ready' ||
             !!state.conflict.resource.value.zone.deletedAt ||
@@ -1516,13 +1526,7 @@ export function ZoneConfigurationEditor({
                   )}
                   id="zone-conflict"
                   tabIndex={-1}
-                  aria-label={
-                    pagesReview
-                      ? m.zone_editor_review_title()
-                      : head
-                        ? m.zone_editor_conflict()
-                        : m.zone_recovery_read()
-                  }
+                  aria-label={head ? conflictHeading : m.zone_recovery_read()}
                 >
                   {state.conflict.resource.kind === 'failure' ? (
                     <EditorFailure failure={state.conflict.resource} locale={locale} />
@@ -1530,7 +1534,7 @@ export function ZoneConfigurationEditor({
                     <>
                       <div className="flex items-start justify-between gap-2">
                         <p role="alert" className="font-semibold">
-                          {pagesReview ? m.zone_editor_review_title() : m.zone_editor_conflict()}
+                          {conflictHeading}
                         </p>
                         {conflictDetails && <TechnicalDetails failure={conflictDetails} locale={locale} />}
                       </div>
@@ -1540,22 +1544,17 @@ export function ZoneConfigurationEditor({
                         </strong>
                         <span className="text-sm">{audience(state.conflict.resource.value.zone.visibility)}</span>
                       </p>
-                      {!state.conflict.permissions.configure && (
-                        <p className="text-sm">
-                          {state.conflict.permissions.available
-                            ? m.zone_editor_denied()
-                            : m.zone_editor_actions_unavailable()}
-                        </p>
-                      )}
                       {comparison === 'manual' && (
                         <>
                           <p className="text-sm">
-                            {state.conflict.resource.value.configuration.pages.length >
-                              saved.configuration.pages.length &&
-                            (saved.zone.visibility !== 'private' ||
-                              state.conflict.resource.value.zone.visibility !== 'private')
-                              ? m.zone_editor_append_private()
-                              : m.zone_editor_review_manual()}
+                            {readOnlyReview
+                              ? m.zone_editor_append_copy()
+                              : state.conflict.resource.value.configuration.pages.length >
+                                    saved.configuration.pages.length &&
+                                  (saved.zone.visibility !== 'private' ||
+                                    state.conflict.resource.value.zone.visibility !== 'private')
+                                ? m.zone_editor_append_private()
+                                : m.zone_editor_review_manual()}
                           </p>
                           <div className="space-y-1 text-sm">
                             <strong>

@@ -62,8 +62,6 @@ export function guideConflict({ saved, draft, conflict }: EditorState): GuideRev
   if (!saved || !draft || conflict?.resource.kind !== 'ready' || !isSimpleSite(saved)) return;
   const latest = conflict.resource.value;
   if (
-    !conflict.permissions.available ||
-    !conflict.permissions.configure ||
     latest.zone.id !== saved.zone.id ||
     latest.zone.deletedAt ||
     saved.zone.deletedAt ||
@@ -73,9 +71,10 @@ export function guideConflict({ saved, draft, conflict }: EditorState): GuideRev
   )
     return;
 
-  const original = structure(saved);
   const base = saved.configuration.pages;
   const added = latest.configuration.pages.slice(base.length);
+  if (!conflict.permissions.available || !conflict.permissions.configure) return added.length ? 'manual' : undefined;
+  const original = structure(saved);
   if (
     !isSimpleSite(draft) ||
     !isSimpleSite(latest) ||
