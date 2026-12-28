@@ -13,7 +13,7 @@ function occurrences(text: string, query: string, anchor?: number) {
   const offsets = new Uint32Array(Math.floor(text.length / query.length));
   const literal = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
   let count = 0;
-  // Flattening a ruby boundary can create a new, overlapping match. Prefer the chosen editor range.
+  // Inline fallback text can create an overlapping match. Prefer the chosen reference range.
   for (let hit = literal.exec(text); hit; hit = literal.exec(text)) {
     if (anchor !== undefined && hit.index < anchor && literal.lastIndex > anchor) literal.lastIndex = anchor;
     else offsets[count++] = hit.index;
@@ -21,7 +21,7 @@ function occurrences(text: string, query: string, anchor?: number) {
   return offsets.subarray(0, count);
 }
 
-// Recreate the exact match sequence, including the original editor boundary if
+// Recreate the exact match sequence, including the original passage boundary if
 // the writer stepped on from a cross-chapter search result.
 export function restoreMatch(text: string, place: Place) {
   const matches = occurrences(text, place.query, place.anchor);

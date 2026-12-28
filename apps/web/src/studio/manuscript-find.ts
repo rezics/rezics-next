@@ -6,6 +6,7 @@ import { sameHostedTarget } from './hosted-contract';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptItem } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
+import { referenceSearchBody } from './manuscript-reference-passage';
 
 type Address = {
   cursor: string | null;
@@ -67,7 +68,7 @@ export async function findDraftText(
   current: () => boolean,
   denied: () => void,
   update: (results: DraftResults) => void,
-  excludeDocumentId?: string,
+  reference?: { writingId: string | undefined },
 ) {
   const address = { catalogueId, expectedViewer, locale };
   const active = () => !signal.aborted && current();
@@ -102,7 +103,7 @@ export async function findDraftText(
         );
         if (items.some((row) => row.catalogueId !== catalogueId || row.documentId === catalogueId)) return denied();
         if (cursor && cursor === nextCursor) throw new SearchStopped('changed');
-        const candidates = items.filter((row) => row.documentId !== excludeDocumentId);
+        const candidates = items.filter((row) => row.documentId !== reference?.writingId);
         next =
           candidates.length || nextCursor ? { cursor: nextCursor, remaining: candidates, start: 0, checked } : null;
       } else {
@@ -117,7 +118,8 @@ export async function findDraftText(
           return denied();
         if (!sameHostedTarget(view, item) || view.headRevisionId !== item.revisionId)
           throw new SearchStopped('changed');
-        const found = findSnapshotPassages(view.body, page.query, start, limit - hits.length);
+        const body = reference ? referenceSearchBody(view.body) : view.body;
+        const found = findSnapshotPassages(body, page.query, start, limit - hits.length);
         hits = [...hits, ...found.passages.map((passage) => ({ item, passage }))];
         if (!start) checked++;
         if (found.next !== null) next = { cursor, remaining, checked, start: found.next };
