@@ -19933,7 +19933,7 @@
   "thread_authoring_leave_pending": "ここでの文章は保存されていません。送信が通ったかどうかは、まだ分かりません。離れると、このページでの再試行はなくなります。送信は、それでも完了する可能性があり、離れてもキャンセルや取り消しにはなりません。",
   "thread_authoring_leave_title": "会話を離れますか？",
   "thread_authoring_leave_unsaved": "このブラウザーに保存していない変更は、離れると失われます。ブラウザーの下書きは、サーバーには保存されません。",
-  "thread_authoring_session_changed": "ログイン状態が変わりました。このページを再読み込みして、現在のアカウントで新しい会話を始めてください。",
+  "thread_authoring_session_changed": "ログイン状態が変わりました。続けるには、このページを再読み込みしてください。",
   "thread_authoring_stay": "留まる",
   "thread_branch_collapse": "関連返信 {count} 件を隠す",
   "thread_branch_collapse_all": "入れ子の返信を折りたたむ",

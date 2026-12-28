@@ -19933,7 +19933,7 @@
   "thread_authoring_leave_pending": "Dein Text hier ist nicht gespeichert. Ob eine Übermittlung durchging, ist noch unbekannt. Das Verlassen entfernt den erneuten Versuch auf dieser Seite. Die Übermittlung kann trotzdem noch abgeschlossen werden. Das Verlassen bricht sie nicht ab und macht sie nicht rückgängig.",
   "thread_authoring_leave_title": "Unterhaltung verlassen?",
   "thread_authoring_leave_unsaved": "Änderungen, die in diesem Browser nicht gespeichert sind, gehen beim Verlassen verloren. Browserentwürfe werden nicht auf dem Server gespeichert.",
-  "thread_authoring_session_changed": "Deine Anmeldung hat sich geändert. Lade diese Seite neu, um mit deinem aktuellen Konto eine neue Unterhaltung zu beginnen.",
+  "thread_authoring_session_changed": "Deine Anmeldung hat sich geändert. Lade diese Seite neu, um fortzufahren.",
   "thread_authoring_stay": "Bleiben",
   "thread_branch_collapse": "{count} verwandte Antworten ausblenden",
   "thread_branch_collapse_all": "Verschachtelte Antworten einklappen",

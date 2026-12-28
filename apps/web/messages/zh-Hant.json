@@ -19933,7 +19933,7 @@
   "thread_authoring_leave_pending": "你在這裡寫的內容尚未儲存。送出是否已完成仍未知。離開會移除這一頁的重試。該次送出仍可能完成，而且離開不會取消或撤銷它。",
   "thread_authoring_leave_title": "要離開這段對話嗎？",
   "thread_authoring_leave_unsaved": "離開時，尚未儲存在此瀏覽器的變更會遺失。瀏覽器草稿不會儲存到伺服器。",
-  "thread_authoring_session_changed": "登入狀態已變更。請重新載入此頁，再使用目前帳戶開始新的對話。",
+  "thread_authoring_session_changed": "登入狀態已變更。請重新載入頁面後再繼續。",
   "thread_authoring_stay": "留下",
   "thread_branch_collapse": "收合 {count} 則相關回覆",
   "thread_branch_collapse_all": "收合巢狀回覆",

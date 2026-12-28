@@ -19933,7 +19933,7 @@
   "thread_authoring_leave_pending": "Tu texto de aquí no está guardado. Aún no se sabe si un envío se ha aplicado. Salir quita el reintento de esta página. El envío aún puede terminar, y salir no lo cancela ni lo deshace.",
   "thread_authoring_leave_title": "¿Salir de la conversación?",
   "thread_authoring_leave_unsaved": "Los cambios no guardados en este navegador se perderán al salir. Los borradores del navegador no se guardan en el servidor.",
-  "thread_authoring_session_changed": "Tu sesión ha cambiado. Recarga esta página para iniciar una conversación nueva con tu cuenta actual.",
+  "thread_authoring_session_changed": "Tu sesión ha cambiado. Vuelve a cargar esta página para continuar.",
   "thread_authoring_stay": "Quedarme",
   "thread_branch_collapse": "Ocultar {count} respuestas relacionadas",
   "thread_branch_collapse_all": "Contraer respuestas anidadas",

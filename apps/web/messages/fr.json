@@ -19933,7 +19933,7 @@
   "thread_authoring_leave_pending": "Le texte que vous avez écrit ici n’est pas enregistré. On ne sait pas encore si un envoi a abouti. Quitter retire la nouvelle tentative sur cette page. L’envoi peut encore se terminer, et quitter ne l’annule pas et ne le défait pas.",
   "thread_authoring_leave_title": "Quitter la conversation ?",
   "thread_authoring_leave_unsaved": "Les modifications non enregistrées dans ce navigateur seront perdues si vous quittez. Les brouillons du navigateur ne s’enregistrent pas sur le serveur.",
-  "thread_authoring_session_changed": "Votre connexion a changé. Rechargez cette page pour commencer une nouvelle conversation avec votre compte actuel.",
+  "thread_authoring_session_changed": "Votre session a changé. Rechargez cette page pour continuer.",
   "thread_authoring_stay": "Rester",
   "thread_branch_collapse": "Replier {count} réponses liées",
   "thread_branch_collapse_all": "Replier les réponses imbriquées",

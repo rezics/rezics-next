@@ -19933,7 +19933,7 @@
   "thread_authoring_leave_pending": "你在此页写的内容尚未保存，提交结果也无法确认。离开后将无法从此页重试。提交仍可能完成，离开不会取消或撤销它。",
   "thread_authoring_leave_title": "要离开这段对话吗？",
   "thread_authoring_leave_unsaved": "离开时，未保存在此浏览器中的更改将会丢失。浏览器草稿不会保存到服务器。",
-  "thread_authoring_session_changed": "登录状态已更改。请重新加载此页面，再使用当前账户开始新的对话。",
+  "thread_authoring_session_changed": "登录状态已更改。请重新加载页面后再继续。",
   "thread_authoring_stay": "留下",
   "thread_branch_collapse": "收起 {count} 条相关回复",
   "thread_branch_collapse_all": "收起嵌套回复",
