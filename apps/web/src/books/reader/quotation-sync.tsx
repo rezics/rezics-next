@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cloud } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { AccountSync, SyncCapacityError, syncChanged, useSyncEnabled } from '../../account-sync';
+import { AccountSync, SyncCapacityError, useSyncEnabled } from '../../account-sync';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ReaderPassagePosition } from './checkpoint-position';
@@ -134,7 +134,6 @@ export function QuotationSync({
         if (!added) return setMessage(copy.changed);
         setMessage(copy.kept + ' · ' + action.row.name);
       }
-      syncChanged(viewer, library.adapter.area);
     } catch (error) {
       if (current()) setMessage(error instanceof SyncCapacityError ? copy.full : unavailable);
     } finally {

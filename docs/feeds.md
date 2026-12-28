@@ -139,8 +139,7 @@ by default. Use its control to pause or resume on a device. Open the queue on th
 can also carry the reviewed version into **Changed**. **Mark unread** removes
 the mark. Sync leaves stars, saved places, searches and **Up next** alone.
 While paused or without access to private application data, keep using the local copy.
-Clearing site data removes that copy. Earlier marks stored without an account
-index become eligible only as the same reader encounters those openings again.
+Clearing site data removes that copy.
 [How the Web queue attributes marks](../apps/web/src/feeds/README.md#syncing-author-updates-marks)
 
 **Changed** is the subset of **Read** with a different comparable opening revision.
@@ -179,17 +178,15 @@ subject to current access.
 [Why review a page and keep stars separately?](research/product-visits/authorqueue.md)
 
 **Keep a reading list across devices.** Select **Starred** in Reading queue or
-open a subscribed author’s archive. Starred references sync by default,
-including earlier ones when the same reader opens them again. You can
-pause stars separately from read marks. Removing a star leaves the read mark
+open a subscribed author’s archive. Starred references sync by default. You
+can pause stars separately from read marks. Removing a star leaves the read mark
 and saved place alone.
 
 An opening outside the latest five cannot be recovered from a fingerprint alone.
 Keep the author and thread IDs and save time, without a title, name or excerpt.
 Update membership and the writer’s retrieval index together. Order by save time
 on the originating device, newest first, with the issue fingerprint breaking
-ties. Undated earlier stars keep their local order. On a new device, those
-references follow dated stars in fingerprint order.
+ties.
 
 For each of up to 16 active subscriptions, read at most six references after the
 current time and fingerprint boundary in this order, merge and take five.

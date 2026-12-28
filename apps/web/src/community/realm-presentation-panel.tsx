@@ -46,7 +46,6 @@ export function RealmAppearancePanel({
     [csrfToken],
   );
   const caller = useRealmAppearanceCaller(realmId, adapter, { state, csrfToken, subject: subject ?? null });
-  // Base subject namespace retained for compatibility: queryKey: ['realm-appearance', realmId, viewer]
   const queryKey = useMemo(
     () =>
       [
@@ -91,7 +90,6 @@ export function RealmAppearancePanel({
   if (!initial) return renderWorkspaceTitle ? <p role="status">{m.rw_realm_checking()}</p> : null;
   return (
     <RealmAppearanceSettings
-      // Base key retained for compatibility: key={`${realmId}:${viewer}`}; this key also includes the visit ID.
       key={`${realmId}:${viewer}:${caller.lifetime.id}`}
       renderWorkspaceTitle={renderWorkspaceTitle}
       realmId={realmId}

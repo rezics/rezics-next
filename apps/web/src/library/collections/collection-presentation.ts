@@ -46,12 +46,8 @@ type NativeCollection = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['collections']>['get']>>['data']
 >['collection'];
 export type CollectionPresentationData = Partial<
-  Pick<NativeCollection, 'presentationKind' | 'cover' | 'coverSource'>
-> & { presentationKindSource?: 'owner' | 'mixed' };
-// The controller owns generated-client refresh; accept its older source union at this read boundary.
-type CollectionPresentationInput = Omit<CollectionPresentationData, 'presentationKindSource'> & {
-  presentationKindSource?: NativeCollection['presentationKindSource'] | 'mixed';
-};
+  Pick<NativeCollection, 'presentationKind' | 'presentationKindSource' | 'cover' | 'coverSource'>
+>;
 export type CollectionTypeOption = { id: string; label: string };
 export type CollectionListPresentations = Readonly<Record<string, ListPresentation>>;
 export type CollectionLayout = 'grid' | 'list';
@@ -76,7 +72,7 @@ export function collectionPageAddress(
 }
 
 /** Copy only public presentation, never configured media identity or private editor data. */
-export function collectionPresentationOf(collection: CollectionPresentationInput): CollectionPresentationData {
+export function collectionPresentationOf(collection: CollectionPresentationData): CollectionPresentationData {
   const explicit = collection.presentationKindSource === 'owner';
   return {
     presentationKind: explicit ? (collection.presentationKind ?? null) : null,
