@@ -2041,7 +2041,11 @@
         "services/kernel/src/partition/read.sql",
         "services/kernel/src/partition/read-batch.sql",
         "services/kernel/src/database/read-snapshot.ts",
-        "services/kernel/src/database/normalize-native-statement.ts"
+        "services/kernel/src/database/normalize-native-statement.ts",
+        "services/kernel/src/command/subject-installation.ts",
+        "services/kernel/src/command/subject-preparation.ts",
+        "services/kernel/src/http/admission-limits.ts",
+        "services/kernel/src/http/job.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
