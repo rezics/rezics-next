@@ -6,7 +6,7 @@ import { findAccountChoice } from '../accounts/account-choice';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { CopyEditionPicker, EditionIdentity } from './copy-edition-picker';
-import { useCatalogueTarget } from './personal-list-import/catalogue-target';
+import { useCataloguePreview } from './catalogue-preview';
 
 function Clear({ onClick }: { onClick: () => void }) {
   return (
@@ -61,7 +61,7 @@ export function CuratorFilter({
 }
 
 export function CatalogueName({ id }: { id: string }) {
-  const { root, record } = useCatalogueTarget(id);
+  const { root, record } = useCataloguePreview(id);
   return (
     <div ref={root} className="min-w-0 wrap-anywhere">
       {record?.title || <ResourceIdentifier value={id} />}
