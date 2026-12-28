@@ -115,8 +115,8 @@ const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '
 const EMITTED_SOURCE_EXTENSIONS: Record<string, string[]> = {
   '.js': ['.ts', '.tsx', '.d.ts', '.js'],
   '.jsx': ['.tsx', '.ts', '.d.ts', '.jsx'],
-  '.mjs': ['.mts', '.d.ts', '.mjs'],
-  '.cjs': ['.cts', '.d.ts', '.cjs'],
+  '.mjs': ['.mts', '.d.mts', '.mjs'],
+  '.cjs': ['.cts', '.d.cts', '.cjs'],
 };
 const FORBIDDEN_PACKAGES = new Set(['elysia', 'pg', 'react', 'react-dom']);
 const NODE_BUILTINS = new Set([
@@ -254,7 +254,16 @@ function resolveCandidate(root: string, candidate: string, knownFiles: Set<strin
     const base = normalized.slice(0, -emittedExtension.length);
     for (const extension of EMITTED_SOURCE_EXTENSIONS[emittedExtension]!) candidates.push(`${base}${extension}`);
   }
-  if (!extname(normalized)) {
+  // The client projection keeps source specifiers in declaration-only workspaces.
+  // Prefer an existing source over its declarations, including when both were emitted.
+  if (!knownFiles.has(normalized) && /^\.(?:tsx?|[cm]ts)$/.test(emittedExtension)) {
+    const suffix = emittedExtension === '.tsx' ? '.ts' : emittedExtension;
+    const declaration = normalized.slice(0, -emittedExtension.length) + '.d' + suffix;
+    if (knownFiles.has(declaration)) return [declaration];
+  }
+  // Route parameters and server-only stems can contain dots, e.g. $id_.$slug
+  // or session.server. A final dot component need not be a file extension.
+  if (!emittedExtension || !candidates.some((path) => knownFiles.has(path))) {
     for (const extension of [
       '.ts',
       '.tsx',
@@ -633,6 +642,10 @@ function environmentHash(root: string, manifest: ArchitectureManifest): string {
       return [path, 'missing'];
     }
   });
+  // An earlier resolver can have missed an edge even when no source file changed.
+  for (const name of ['architecture.ts', 'architecture-map.ts']) {
+    values.push([name, sha256(readFileSync(new URL(name, import.meta.url)))]);
+  }
   return sha256(canonical(values));
 }
 
@@ -1148,6 +1161,15 @@ export function validateManifest(manifest: ArchitectureManifest): string[] {
       !Array.isArray(module.capabilities)
     ) {
       errors.push(`${module.id}: publicEntries, allowedDependencies, and capabilities must be arrays`);
+    }
+    for (const field of ['paths', 'excludes', 'publicEntries', 'allowedDependencies', 'capabilities'] as const) {
+      const entries = module[field];
+      if (!Array.isArray(entries)) continue;
+      const seen = new Set<string>();
+      for (const entry of entries) {
+        if (seen.has(entry)) errors.push(`${module.id}: duplicate ${field} entry ${entry}`);
+        seen.add(entry);
+      }
     }
     for (const capability of module.capabilities ?? []) {
       const owner = capabilities.get(capability);

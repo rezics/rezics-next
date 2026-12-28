@@ -21,6 +21,7 @@ import {
   modulesForPaths,
   parseArchitectureArguments,
   validateBaseline,
+  validateManifest,
   writeGraphCache,
 } from './architecture';
 
@@ -165,6 +166,53 @@ describe('architecture boundaries', () => {
     expect(report).toContain('rule 1: src/orphan.ts:');
     expect(report).toContain('rule 7: packages/foo/src/index.ts:');
     expect(report).toContain('apps/web/src/main.ts');
+    const peer = current.modules.find(({ id }) => id === 'peer')!;
+    peer.publicEntries.push('src/peer/index.ts');
+    expect(validateManifest(current)).toContain('peer: duplicate publicEntries entry src/peer/index.ts');
+  });
+
+  test('a dotted route or server module and an SDK declaration cannot bypass private imports', () => {
+    const root = fixtureRoot();
+    const current = manifest([
+      {
+        id: 'entry',
+        kind: 'adapter',
+        owner: 'web',
+        paths: ['src/index.ts'],
+        publicEntries: [],
+        allowedDependencies: ['peer'],
+        capabilities: [],
+      },
+      {
+        id: 'peer',
+        kind: 'adapter',
+        owner: 'web',
+        paths: ['src/peer/**'],
+        publicEntries: [],
+        allowedDependencies: [],
+        capabilities: [],
+      },
+    ]);
+    current.sourceRoots[0]!.extensions.push('.tsx');
+    put(
+      root,
+      'src/index.ts',
+      'import "./peer/$id_.$slug"; import "./peer/session.server"; export type Row = import("./peer/model.ts").Row;',
+    );
+    put(root, 'src/peer/$id_.$slug.tsx', 'export const route = true;');
+    put(root, 'src/peer/session.server.ts', 'export const server = true;');
+    put(root, 'src/peer/model.d.ts', 'export interface Row { id: string }');
+    const graph = buildGraph(root, current);
+    const result = auditArchitecture(root, current, baseline(), graph);
+    const privateImports = result.errors.filter((message) => message.startsWith('rule 2:'));
+    expect(privateImports).toHaveLength(3);
+    expect(privateImports.join('\n')).toContain('type import "./peer/model.ts" #1 => src/peer/model.d.ts');
+    writeGraphCache(root, graph);
+    put(root, 'src/peer/model.ts', 'export type Row = { id: string };');
+    const changed = changedGraph(root, current, ['src/peer/model.ts']);
+    expect(changed.imports['src/index.ts']?.find(({ kind }) => kind === 'type')?.targets).toEqual([
+      'src/peer/model.ts',
+    ]);
   });
 
   test('reports eager repository reads through aliases, local calls, callbacks and static initialization', () => {
