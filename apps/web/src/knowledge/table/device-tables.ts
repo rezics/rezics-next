@@ -106,22 +106,22 @@ function listTables(device: Device) {
 }
 
 async function openProject(device: Device, expected: Entry): Promise<Project> {
-  const data = await access<unknown>(device, 'readonly', (entries, tables, done) => {
+  const [body, position] = await access<[unknown, unknown]>(device, 'readonly', (entries, tables, done) => {
     requireEntry(entries, expected);
     const read = tables.get([device.owner, expected.id]);
-    read.onsuccess = () => done(read.result);
+    const resume = tables.get([device.owner, expected.id, 'view']);
+    resume.onsuccess = () => done([read.result, resume.result]);
   });
   const saved = v.parse(
     v.strictObject({
       version: v.literal(expected.version),
-      table: v.unknown(),
       view: v.unknown(),
       page: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(capacity)),
     }),
-    data,
+    position,
     { abortEarly: true },
   );
-  const table = readTable(new TextEncoder().encode(JSON.stringify(saved.table)));
+  const table = readTable(new TextEncoder().encode(JSON.stringify(body)));
   const view = readDeviceView(saved.view, table);
   if (table.rows.length !== expected.count || view.board !== expected.board) throw new Error('Inconsistent table');
   return { entry: expected, table, view, page: saved.page };
@@ -131,20 +131,23 @@ function removeProject(device: Device, expected: Entry) {
   return access<Entry[]>(device, 'readwrite', (entries, tables, done) => {
     requireEntry(entries, expected);
     tables.delete([device.owner, expected.id]);
+    tables.delete([device.owner, expected.id, 'view']);
     const remaining = entries.filter((item) => item.id !== expected.id);
     done(remaining, remaining);
   });
 }
 
-async function storeProject(device: Device, name: string, snapshot: Snapshot, previous?: Entry) {
+async function storeProject(device: Device, name: string, snapshot: Snapshot, previous?: Project) {
   const { table, view, page } = snapshot;
   // Keep structured data in IndexedDB. Only accepted, portable records and locators belong here.
-  writeTable(table, true);
+  // Paging or typing a filter should never reserialize or rewrite up to 3 MiB of unchanged records.
+  const edited = table !== previous?.table;
+  if (edited) writeTable(table, true);
   const active = table.views?.find((item) => item.view === view)?.name ?? view;
   readDeviceView(active, table);
   return access<Project>(device, 'readwrite', (items, tables, done) => {
-    if (previous) requireEntry(items, previous);
-    const replace = previous;
+    const replace = previous?.entry;
+    if (replace) requireEntry(items, replace);
     const rest = items.filter((item) => item.id !== replace?.id);
     if (rest.length >= projectLimit) throw new LibraryError('full');
     if (!distinct([name, ...rest.map((item) => item.name)])) throw new LibraryError('nameTaken');
@@ -157,9 +160,9 @@ async function storeProject(device: Device, name: string, snapshot: Snapshot, pr
       board: view.board,
     });
     const key = [device.owner, next.id];
-    const body = { version: next.version, table, view: active, page };
-    if (replace) tables.put(body, key);
-    else tables.add(body, key);
+    if (!replace) tables.add(table, key);
+    else if (edited) tables.put(table, key);
+    tables.put({ version: next.version, view: active, page }, [...key, 'view']);
     const entries = [next, ...rest];
     done({ table, view, page, entry: next }, entries);
   });
@@ -174,7 +177,7 @@ export function deviceTables(owner: string): TableLibrary {
     async rename(entry, name, signal) {
       const device = { owner, signal };
       const snapshot = await openProject(device, entry);
-      return (await storeProject(device, name, snapshot, entry)).entry;
+      return (await storeProject(device, name, snapshot, snapshot)).entry;
     },
     async remove(entry, signal) {
       await removeProject({ owner, signal }, entry);

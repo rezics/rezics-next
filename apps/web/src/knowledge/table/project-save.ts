@@ -28,7 +28,7 @@ export function useProjectSave(
     flight.current = controller;
     setWriting(true);
     const { signal } = controller;
-    void library.save(saved.entry.name, { table, view, page }, signal, saved.entry).then(
+    void library.save(saved.entry.name, { table, view, page }, signal, saved).then(
       (result) => {
         if (signal.aborted) return;
         flight.current = null;

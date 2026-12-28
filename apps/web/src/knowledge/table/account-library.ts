@@ -72,7 +72,13 @@ export function accountTables(access: TableAccount): TableLibrary {
       const idempotencyKey = crypto.randomUUID();
       const identity = await write(
         previous
-          ? { kind: 'revise', tableId: previous.id, expectedVersionId: previous.version, idempotencyKey, table }
+          ? {
+              kind: 'revise',
+              tableId: previous.entry.id,
+              expectedVersionId: previous.entry.version,
+              idempotencyKey,
+              table,
+            }
           : { kind: 'create', name, idempotencyKey, table },
         signal,
       );

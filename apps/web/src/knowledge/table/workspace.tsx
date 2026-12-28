@@ -161,15 +161,15 @@ function TableVisit({
   const results = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const focus = useRef<number | 'add' | 'results' | Panel['kind'] | null>(null);
-  const current = { table, view, page };
+  const matches = matchingRows(table, view);
+  const pages = Math.ceil(matches.length / pageSize);
+  const current = { table, view, page: Math.max(1, Math.min(page, pages)) };
   const save = useProjectSave(libraries[location]!, initial, current, location === 'device');
   const dirty = initial ? save.changed || save.saving || !!save.error : table !== kept;
   const home = !initial && !started && !dirty && !board && !editing && !panel && !change;
   const controls = !editing && !panel;
   useTableDeparture(dirty, copy);
 
-  const matches = matchingRows(table, view);
-  const pages = Math.ceil(matches.length / pageSize);
   const start = (page - 1) * pageSize;
   const rows = matches.slice(start, start + pageSize);
   const here = rows.filter((row) => selected.has(row.id)).length;
@@ -296,7 +296,7 @@ function TableVisit({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           {initial ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span>{words[location]}</span>
+              <span>{words[location]}</span> ·
               <span role="status" className="text-muted-foreground">
                 {save.error ? copy.unsaved : save.saving ? words.saving : !save.writable ? words.readonly : words.saved}
               </span>
@@ -320,6 +320,7 @@ function TableVisit({
             </div>
           )}
         </div>
+        {initial && visitor && <p className="text-sm text-muted-foreground">{words.visitor}</p>}
         {initial && location === 'account' && save.writable && (
           <p className="text-sm text-muted-foreground">{words.remote}</p>
         )}

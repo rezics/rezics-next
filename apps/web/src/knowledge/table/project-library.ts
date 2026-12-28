@@ -15,7 +15,7 @@ export interface TableLibrary {
   can(action: 'create' | 'revise' | 'rename' | 'delete'): boolean;
   list(signal: AbortSignal, cursor?: string): Promise<{ items: Entry[]; nextCursor: string | null }>;
   open(entry: Entry, signal: AbortSignal): Promise<Project>;
-  save(name: string, snapshot: Snapshot, signal: AbortSignal, previous?: Entry): Promise<Project>;
+  save(name: string, snapshot: Snapshot, signal: AbortSignal, previous?: Project): Promise<Project>;
   rename(entry: Entry, name: string, signal: AbortSignal): Promise<Entry>;
   remove(entry: Entry, signal: AbortSignal): Promise<void>;
 }

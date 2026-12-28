@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type FocusEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Columns3, Ellipsis, Plus, RefreshCw, Table2 } from 'lucide-react';
 import { Menu } from '@rezics/ui/menu';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -68,7 +68,7 @@ export function ProjectPanel({
   const title = action?.kind === 'leave' ? copy.leave : action ? words[action.kind] : '';
   const visibility = visitor ? words.visitor : words.member;
   const opener = useRef<HTMLButtonElement | null>(null);
-  const remember = (event: React.FocusEvent<HTMLButtonElement>) => {
+  const remember = (event: FocusEvent<HTMLButtonElement>) => {
     opener.current = event.currentTarget;
   };
   const homeButton = useRef<HTMLButtonElement>(null);
@@ -412,7 +412,7 @@ export function ProjectPanel({
                   )}
                   {action.kind === 'rescue' && !!linkCount && (
                     <p>
-                      {copy.linkCount} · {linkCount}
+                      {copy.note} · {linkCount}
                     </p>
                   )}
                 </div>
