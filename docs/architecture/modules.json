@@ -2393,7 +2393,13 @@
         "apps/web/src/library/public-collection-discovery/query.ts",
         "apps/web/src/library/public-collection-discovery/window-navigation.ts"
       ],
-      "allowedDependencies": ["ui", "web-app", "web-search-contract", "web-public-collection-discovery-contract"],
+      "allowedDependencies": [
+        "ui",
+        "web-app",
+        "web-search-contract",
+        "web-public-collection-discovery-contract",
+        "web-localization"
+      ],
       "capabilities": ["public-collection-directory"]
     },
     {
@@ -2562,7 +2568,9 @@
         "web-saved-query-presentation",
         "geo-contract",
         "web-account-reference",
-        "web-account-reads"
+        "web-account-reads",
+        "web-localization",
+        "account-sync"
       ],
       "capabilities": ["library-pages"]
     },
@@ -2839,7 +2847,8 @@
         "distribution-solver",
         "geo-contract",
         "distribution-artifacts",
-        "web-account-reference"
+        "web-account-reference",
+        "web-localization"
       ],
       "capabilities": ["search-pages"]
     },
@@ -2952,7 +2961,8 @@
         "web-publishing-references",
         "web-account-confirmation",
         "web-performance-verification-contract",
-        "web-account-reads"
+        "web-account-reads",
+        "web-localization"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -3061,7 +3071,8 @@
         "web-performance-verification-core",
         "web-account-confirmation",
         "web-publishing-references",
-        "web-account-reference"
+        "web-account-reference",
+        "web-localization"
       ],
       "capabilities": ["account-settings"]
     },
@@ -3104,7 +3115,8 @@
         "web-app",
         "web-content",
         "web-search",
-        "content-edition-contract"
+        "content-edition-contract",
+        "web-localization"
       ],
       "capabilities": ["checkout-pages"]
     },
@@ -3293,7 +3305,8 @@
         "web-library",
         "web-search",
         "web-account-reference",
-        "web-publishing-references"
+        "web-publishing-references",
+        "web-localization"
       ],
       "capabilities": ["content-pages"]
     },
@@ -3307,7 +3320,15 @@
       ],
       "publicEntries": [],
       "compositionEntries": ["apps/web/src/features/import-review/provider-queue-journey.tsx"],
-      "allowedDependencies": ["client", "composition", "ui", "web-app", "web-search", "web-semantic"],
+      "allowedDependencies": [
+        "client",
+        "composition",
+        "ui",
+        "web-app",
+        "web-localization",
+        "web-search",
+        "web-semantic"
+      ],
       "capabilities": ["import-pages"]
     },
     {
@@ -3551,7 +3572,10 @@
         "distribution",
         "distribution-artifacts",
         "distribution-solver",
-        "web-search-contract"
+        "web-search-contract",
+        "web-localization",
+        "account-sync",
+        "operations-resource"
       ],
       "capabilities": ["semantic-pages"],
       "excludes": [
@@ -3569,7 +3593,13 @@
       "owner": "web",
       "paths": ["apps/web/src/openings-studio/scenario.ts", "apps/web/src/openings-studio/scenario-sync.ts"],
       "publicEntries": ["apps/web/src/openings-studio/scenario.ts", "apps/web/src/openings-studio/scenario-sync.ts"],
-      "allowedDependencies": ["account-sync", "openings", "openings-planner", "operations-resource"],
+      "allowedDependencies": [
+        "account-sync",
+        "openings",
+        "openings-planner",
+        "operations-resource",
+        "web-localization"
+      ],
       "capabilities": []
     },
     {
@@ -3585,6 +3615,7 @@
         "ui",
         "web-app",
         "web-content",
+        "web-localization",
         "web-opening-scenario",
         "web-search"
       ],
@@ -3619,6 +3650,7 @@
         "web-app",
         "web-content",
         "web-library",
+        "web-localization",
         "web-performance"
       ],
       "capabilities": ["staff-workspace"]
@@ -3652,7 +3684,8 @@
         "web-semantic",
         "web-staff",
         "web-account-reads",
-        "web-account-reference"
+        "web-account-reference",
+        "web-localization"
       ],
       "capabilities": []
     },
@@ -3662,6 +3695,23 @@
       "owner": "web",
       "paths": ["apps/web/src/reader/lifetime/**"],
       "publicEntries": ["apps/web/src/reader/lifetime/index.ts", "apps/web/src/reader/lifetime/contract.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "web-localization",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": [
+        "apps/web/src/paraglide/messages.js",
+        "apps/web/src/paraglide/runtime.js",
+        "apps/web/src/paraglide/server.js"
+      ],
+      "publicEntries": [
+        "apps/web/src/paraglide/messages.js",
+        "apps/web/src/paraglide/runtime.js",
+        "apps/web/src/paraglide/server.js"
+      ],
       "allowedDependencies": [],
       "capabilities": []
     },
@@ -3709,7 +3759,10 @@
         "apps/web/src/staff/page.tsx",
         "apps/web/src/staff/permissions/page.tsx",
         "apps/web/src/staff/realm-claims.tsx",
-        "apps/web/src/kernel/mention-handles.ts"
+        "apps/web/src/kernel/mention-handles.ts",
+        "apps/web/src/paraglide/messages.js",
+        "apps/web/src/paraglide/runtime.js",
+        "apps/web/src/paraglide/server.js"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -3767,9 +3820,6 @@
         "apps/web/src/shell/page-heading.tsx",
         "apps/web/src/shell/zone-header.tsx",
         "apps/web/src/discovery/discovery-card.tsx",
-        "apps/web/src/paraglide/messages.js",
-        "apps/web/src/paraglide/runtime.js",
-        "apps/web/src/paraglide/server.js",
         "apps/web/src/kernel/query.ts",
         "apps/web/src/kernel/platform-closed.ts",
         "apps/web/src/kernel/problem-code.ts",
@@ -4027,7 +4077,8 @@
         "web-account-reference",
         "web-publishing-references",
         "web-account-reads",
-        "web-opening-scenario"
+        "web-opening-scenario",
+        "web-localization"
       ],
       "capabilities": ["web-interface"]
     },
