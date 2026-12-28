@@ -81,7 +81,7 @@ Saved names and notes are local to this browser and may be visible to others usi
 
 ### Try another candidate
 
-Use **Rename** to label the first sheet. Save or cancel edits, then choose **Try another B**.
+Use **Rename** to label the first sheet. Save or cancel edits, then choose **Copy and change B**.
 Pick a release from the reports on this sheet. Check the IDs if two names match.
 Give the new sheet a name and choose **Start decision sheet**. You keep A, the requirements
 and the targets that still apply. The new note starts empty. Check for missing scores before

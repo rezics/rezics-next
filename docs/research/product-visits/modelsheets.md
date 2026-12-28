@@ -43,7 +43,7 @@ At an 80% accuracy minimum, 84.5% passes and 0% misses. At a 7% translation
 error ceiling one source puts the second release at 6% and the other at 9%.
 A note about the conflict belongs to this pair.
 
-**Try another B** keeps the requirements. The Kestrel 3.3 ending in 13 reaches
+**Copy and change B** keeps the requirements. The Kestrel 3.3 ending in 13 reaches
 88% on extraction. It has no translation observation in either selected report.
 That could reverse the extraction choice. If translation coverage is mandatory,
 defer the switch. Carrying over the 6% result or the earlier note would give the
