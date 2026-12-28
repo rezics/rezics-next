@@ -49,7 +49,8 @@ export function ParallelReview(props: ReviewProps) {
 
 function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { cancel: () => void }) {
   const options = { locale: locale as never };
-  const plan = useMemo(() => parallelWriting(base, draft, saved), [base, draft, saved]);
+  const review = useMemo(() => parallelWriting(base, draft, saved), [base, draft, saved]);
+  const plan = review === 'unsafe-end' ? null : review;
   const [selected, setSelected] = useState(
     () => new Set(plan?.rows.filter((row) => !row.conflict && !row.same).map((row) => row.id)),
   );
@@ -69,6 +70,7 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
     heading.current?.scrollIntoView({ block: 'nearest' });
   }, [offset]);
 
+  if (review === 'unsafe-end') return <p role="alert">{m.knowledge_parallel_end_changed({}, options)}</p>;
   if (!plan) return <p role="alert">{m.knowledge_parallel_unsupported({}, options)}</p>;
   const peers = [base.revisionId, saved.revisionId];
   const pageSize = 4;
@@ -118,7 +120,9 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                       setState('idle');
                     }}
                   />
-                  {m.knowledge_parallel_use({ name }, options)}
+                  {row.insert
+                    ? m.knowledge_parallel_append({ position: row.position! }, options)
+                    : m.knowledge_parallel_use({ name }, options)}
                 </label>
               )}
               {row.conflict && <p className="font-medium">{m.knowledge_parallel_both({}, options)}</p>}
@@ -127,10 +131,12 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                   {m.knowledge_parallel_base({}, options)} · <bdi>{row.previous || '—'}</bdi>
                 </p>
               )}
-              <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <dl className={row.insert ? 'grid min-w-0 gap-3' : 'grid min-w-0 gap-3 sm:grid-cols-2'}>
                 {!row.same && (
                   <div>
-                    <dt className="text-muted-foreground">{m.revisiondesk_current({}, options)}</dt>
+                    <dt className="text-muted-foreground">
+                      {row.insert ? m.knowledge_parallel_last({}, options) : m.revisiondesk_current({}, options)}
+                    </dt>
                     <dd dir="auto" className="text-base whitespace-pre-wrap">
                       {row.saved || '—'}
                     </dd>

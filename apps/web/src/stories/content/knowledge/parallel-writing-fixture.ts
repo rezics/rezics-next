@@ -3,16 +3,25 @@ import type { KnowledgeHistoryRevision } from '../../../knowledge/history';
 import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
 import { quotationSha256 } from '../../../knowledge/quotation-location';
+import { writeReference } from '../../../knowledge/reference-model';
 import { knowledgeOtherRevisionId } from './knowledge-document-fixtures';
 
-export type ParallelScenario = 'ParallelEdits' | 'ParallelRace' | 'ParallelLoss' | 'ParallelRetry';
+export type ParallelScenario =
+  | 'ParallelEdits'
+  | 'ParallelRace'
+  | 'ParallelLoss'
+  | 'ParallelRetry'
+  | 'ParallelEnd'
+  | 'ParallelTail'
+  | 'ParallelCompeting'
+  | 'OwnerTabs';
 
 export function parallelFixture(
   fixture: KnowledgePrivateOperations,
   original: KnowledgePrivateHead,
   scenario: ParallelScenario,
 ): KnowledgePrivateOperations {
-  const first = {
+  const plain = {
     ...original,
     title: 'Saturday ferry rota',
     references: [],
@@ -21,11 +30,28 @@ export function parallelFixture(
       'blocks',
     ),
   };
+  let first: KnowledgePrivateHead = plain;
+  if (scenario === 'ParallelEnd' || scenario === 'OwnerTabs') {
+    const linked = writeReference(
+      { body: first.body, references: [] },
+      { id: 'shift', role: 'cites', target: { kind: 'document', documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000321' } },
+      'Private shift manual',
+    );
+    const body = structuredClone(linked.body);
+    const blocks = body.doc.content!;
+    blocks.splice(4, 0, blocks.pop()!);
+    first = { ...plain, body, references: linked.references };
+  }
   const changed = structuredClone(first.body);
   changed.doc.content![1]!.content = [{ type: 'text', text: 'Radio the north supervisor.' }];
   changed.doc.content!.unshift(fromPlainText('Check the tide before opening.', 'blocks').doc.content![0]!);
+  if (scenario === 'ParallelTail')
+    changed.doc.content!.at(-1)!.content = [{ type: 'text', text: 'Leave the gate open.' }];
+  if (scenario === 'ParallelCompeting')
+    changed.doc.content!.push(fromPlainText('Give both keys to Jo.', 'blocks').doc.content![0]!);
   const second = { ...first, title: 'Weekend ferry rota', revisionId: knowledgeOtherRevisionId, body: changed };
   const saves: KnowledgePrivateHead[] = [first];
+  let lost: { command: string; revisionId: string } | undefined;
   let interrupted = false;
   let racing = scenario === 'ParallelRace';
   async function exact(head: KnowledgePrivateHead): Promise<KnowledgeHistoryRevision> {
@@ -67,12 +93,19 @@ export function parallelFixture(
         };
       },
     },
-    revise: async ({ expectedHeadRevisionId, documentId, title, language, licence, references, body, subjectIds }) => {
-      if (saves.length === 1) saves.push(second);
+    revise: async (intent) => {
+      const { expectedHeadRevisionId, documentId, title, language, licence, references, body, subjectIds } = intent;
+      if (lost && lost.command === JSON.stringify(intent))
+        return { state: 'acknowledged', receipt: { documentId, revisionId: lost.revisionId } };
+      if (saves.length === 1 && scenario !== 'OwnerTabs') saves.push(second);
       if (expectedHeadRevisionId !== saves.at(-1)!.revisionId || documentId !== first.documentId)
         return { state: 'conflict', status: 412 };
       const revisionId = crypto.randomUUID();
-      saves.push({ ...second, revisionId, title, language, licence, references, body, subjectIds });
+      saves.push({ ...saves.at(-1)!, revisionId, title, language, licence, references, body, subjectIds });
+      if (scenario === 'ParallelEnd' && !lost) {
+        lost = { command: JSON.stringify(intent), revisionId };
+        return { state: 'uncertain' };
+      }
       return { state: 'acknowledged', receipt: { documentId, revisionId } };
     },
   };

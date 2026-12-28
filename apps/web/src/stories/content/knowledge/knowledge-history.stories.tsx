@@ -1,5 +1,6 @@
 import { parallelFixture, type ParallelScenario } from './parallel-writing-fixture';
 import { paragraphFixture, type RecoveryScenario } from './history-paragraph-fixture';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -237,18 +238,36 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       }),
     },
   };
-  if (scenario === 'ParallelEdits' || scenario === 'ParallelRace' || scenario === 'ParallelLoss' || scenario === 'ParallelRetry')
+  if (scenario === 'ParallelEdits' || scenario === 'ParallelRace' || scenario === 'ParallelLoss' || scenario === 'ParallelRetry' ||
+    scenario === 'ParallelEnd' || scenario === 'ParallelTail' || scenario === 'ParallelCompeting' || scenario === 'OwnerTabs')
     return parallelFixture(fixture, original, scenario);
   return scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace' || scenario === 'ParagraphRecovery' || scenario === 'ChangedHead' || scenario === 'InterruptedRecovery'
     ? paragraphFixture(fixture, original, scenario)
     : fixture;
 }
 function HistoryExample({ scenario }: { scenario: Scenario }) {
+  const operations = useMemo(() => illustrativeOperations(scenario), [scenario]);
+  if (scenario !== 'OwnerTabs') return <HistoryVisit scenario={scenario} operations={operations} />;
+  // Two independently mounted drafts share only the simulated saved revisions.
+  return (
+    <Tabs defaultValue="A">
+      <TabsList>
+        <TabsTrigger value="A">A</TabsTrigger>
+        <TabsTrigger value="B">B</TabsTrigger>
+      </TabsList>
+      {['A', 'B'].map((tab) => (
+        <TabsContent key={tab} value={tab} keepMounted>
+          <HistoryVisit scenario={scenario} operations={operations} />
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+function HistoryVisit({ scenario, operations }: { scenario: Scenario; operations: KnowledgePrivateOperations }) {
   const locale = getLocale();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }),
   );
-  const operations = useMemo(() => illustrativeOperations(scenario), [scenario]);
   const router = useMemo(() => {
     function Visit() {
       return (
@@ -597,3 +616,8 @@ export const ParallelEdits: Story = { args: { scenario: 'ParallelEdits' } };
 export const ParallelRace: Story = { args: { scenario: 'ParallelRace' } };
 export const ParallelLoss: Story = { args: { scenario: 'ParallelLoss' } };
 export const ParallelRetry: Story = { args: { scenario: 'ParallelRetry' } };
+
+export const OwnerTabs: Story = { args: { scenario: 'OwnerTabs' } };
+export const ParallelEnd: Story = { args: { scenario: 'ParallelEnd' } };
+export const ParallelTail: Story = { args: { scenario: 'ParallelTail' } };
+export const ParallelCompeting: Story = { args: { scenario: 'ParallelCompeting' } };

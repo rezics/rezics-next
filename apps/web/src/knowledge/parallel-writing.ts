@@ -1,4 +1,4 @@
-import { normalizeDocument, serializeDocument } from '@rezics/document';
+import { normalizeDocument, serializeDocument, type DocumentNode } from '@rezics/document';
 import { applyWriting, captureWriting, reviewWriting } from './draft-file';
 import type { KnowledgePrivateHead } from './private-knowledge';
 import type { KnowledgeHistoryRevision } from './history';
@@ -26,6 +26,14 @@ export function sameReviewedSave(head: KnowledgePrivateHead, other: KnowledgeHis
   );
 }
 
+// Compare the whole normalized block, including its identity, type and attributes.
+function finalText(block: DocumentNode, current: DocumentNode | undefined) {
+  if (block.type !== 'paragraph' && block.type !== 'heading') return;
+  const part = block.content?.[0];
+  if (block.content?.length !== 1 || part?.type !== 'text' || part.marks?.length || !part.text?.trim()) return;
+  if (JSON.stringify(block) === JSON.stringify(current)) return part.text;
+}
+
 /** Reuse the plain-writing projection in memory. A partial projection must never replace the editor. */
 export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft, current: KnowledgePrivateHead) {
   try {
@@ -33,7 +41,7 @@ export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft
     const original = { ...base, body: normalizeDocument(base.body) };
     const local = { ...draft, body: normalizeDocument(draft.body) };
     const { file } = captureWriting(original, local);
-    if (!file || file.edits.some(([, , anchor]) => anchor !== undefined)) return null;
+    if (!file) return null;
 
     // Prove that replay on the original reconstructs the entire visible draft, including order and marks.
     const all = new Set(file.edits.map(([id]) => id));
@@ -49,10 +57,44 @@ export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft
     }));
     if (rows.some((row) => !row.available || linked.has(row.id))) return null;
 
+    const additions = file.edits.filter(([, , after]) => after !== undefined);
+    const first = additions[0];
+    if (first) {
+      // Exact replay above rules out local moves and omissions. Only one contiguous
+      // group may follow the original last block, which must still end the save.
+      const tail = original.body.doc.content!.at(-1)!;
+      const anchor = first[2];
+      const saved = finalText(tail, normalizeDocument(current.body).doc.content!.at(-1));
+      if (
+        !anchor ||
+        !saved ||
+        linked.has(anchor) ||
+        anchor !== tail.attrs?.id ||
+        additions.some(([, , after]) => after !== anchor) ||
+        all.has(anchor)
+      )
+        return 'unsafe-end' as const;
+      const text = additions.map(([, line]) => line).join('\n');
+      if (!text.trim()) return null;
+
+      // Show the entire addition once, even across review pages. Verify that it
+      // fits and that none of its IDs collide with nested nodes in the newer save.
+      if (!applyWriting(file, current, new Set(additions.map(([id]) => id)))) return null;
+      const group = rows.splice(rows.length - additions.length)[0]!;
+      rows.unshift({ ...group, saved, text });
+    }
+
     return {
       rows,
       combine(selected: Set<string>) {
-        const result = applyWriting(file, current, selected);
+        const ids = new Set(selected);
+        if (first) {
+          for (const [id] of additions) {
+            if (selected.has(first[0])) ids.add(id);
+            else ids.delete(id);
+          }
+        }
+        const result = applyWriting(file, current, ids);
         if (!result || !result.title.trim()) return null;
         return result;
       },
