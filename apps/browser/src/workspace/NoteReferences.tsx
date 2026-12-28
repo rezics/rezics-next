@@ -2,9 +2,16 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './common';
-import { checkReferences, matchesReference, referenceText, sameReference, type Reference } from './note-references';
+import {
+  checkReferences,
+  matchesReference,
+  referenceText,
+  referenceWords,
+  sameReference,
+  type Reference,
+} from './note-references';
 
 export function ReferenceLabel({ link }: { link: Reference }) {
   return (
@@ -23,31 +30,35 @@ export function ReferenceLabel({ link }: { link: Reference }) {
 export function AddReferences({
   spaceId,
   links,
+  available,
   add,
   close,
 }: {
   spaceId: string;
   links: Map<string, Reference>;
+  available: Reference[];
   add: (ids: string[]) => void;
   close: () => void;
 }) {
   const [query, search] = useState('');
-  const [picked, pick] = useState(new Map<string, Reference>());
+  const [picked, pick] = useState(() => new Map<string, Reference>());
   const [review, showReview] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const choices = [...picked.values()];
   const stale = choices.some((link) => !sameReference(link, links.get(link.id)));
   const reviewing = stale || review;
-  const words = query
-    .toLowerCase()
-    .split(/[\s/]+/)
-    .filter(Boolean);
-  const results = reviewing ? choices : [...links.values()].filter((link) => matchesReference(link, words));
+  const words = referenceWords(query);
+  const results = reviewing ? choices : available.filter((link) => matchesReference(link, words));
+
+  useEffect(() => {
+    if (reviewing) list.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
+    else input.current?.focus();
+  }, [reviewing]);
 
   return (
     <Dialog
-      title="Add references"
+      title={reviewing ? 'Selected references' : 'Add references'}
       label={picked.size ? 'Add (' + picked.size + ')' : 'Add'}
       disabled={!picked.size || stale}
       close={close}
@@ -55,33 +66,32 @@ export function AddReferences({
         await checkReferences(spaceId, choices);
         add([...picked.keys()]);
       }}
-      formClassName="gap-3"
+      formClassName="flex max-h-[calc(85dvh-7.5rem)] flex-col gap-3 md:max-h-[calc(100dvh-10rem)] [&>*:not(.source-links)]:shrink-0"
     >
-      <Input
-        ref={input}
-        type="search"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label="Find saved links"
-        placeholder="Name, folder or destination"
-        value={query}
-        onChange={(event) => {
-          search(event.target.value);
-          showReview(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || !['ArrowDown', 'Enter'].includes(event.key)) return;
-          event.preventDefault();
-          list.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
-        }}
-      />
+      {!reviewing && (
+        <Input
+          ref={input}
+          type="search"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="Find saved links"
+          placeholder="Name, folder or destination"
+          value={query}
+          onChange={(event) => search(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || !['ArrowDown', 'Enter'].includes(event.key)) return;
+            event.preventDefault();
+            list.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
+          }}
+        />
+      )}
       {stale ? (
         <p role="alert">Uncheck changed or removed links before adding the others.</p>
       ) : (
         picked.size > 0 && (
           <div className="actions justify-between">
             <small role="status">
-              {reviewing ? 'Selected links' : results.length + (results.length === 1 ? ' match' : ' matches')}
+              {reviewing ? picked.size + ' selected' : results.length + (results.length === 1 ? ' match' : ' matches')}
             </small>
             <Button
               type="button"
@@ -95,10 +105,23 @@ export function AddReferences({
           </div>
         )
       )}
-      <div className="source-links min-w-0 divide-y px-1" ref={list} key={reviewing ? 'choices' : 'results-' + query}>
+      <div
+        className="source-links min-w-0 divide-y px-1"
+        ref={list}
+        key={reviewing ? 'choices' : 'results-' + query}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="checkbox"]')];
+          const index = rows.indexOf(event.target as HTMLElement);
+          if (index < 0) return;
+          event.preventDefault();
+          if (event.key === 'ArrowUp' && !index) input.current?.focus();
+          else rows[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
+        }}
+      >
         {results.map((link) => {
           const current = links.get(link.id);
-          const issue = !current ? 'Link removed' : !sameReference(link, current) ? 'Link changed' : '';
+          const issue = !current?.item ? 'Link removed' : !sameReference(link, current) ? 'Link changed' : '';
           return (
             <Label key={link.id} className="grid min-w-0 leading-snug">
               <Checkbox
@@ -111,7 +134,7 @@ export function AddReferences({
                   else next.delete(link.id);
                   pick(next);
                   if (!next.size) showReview(false);
-                  if (reviewing) input.current?.focus();
+                  if (reviewing) list.current?.querySelector<HTMLElement>('[role="checkbox"]:not(:focus)')?.focus();
                 }}
               />
               <span className="min-w-0">

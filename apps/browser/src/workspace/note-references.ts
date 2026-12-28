@@ -1,4 +1,4 @@
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/identifier-text';
 import { folderPath } from './folders';
 import { changed, describeLink, type Item, type Workspace } from './library';
 import { readLibrary, workspace } from './store';
@@ -48,12 +48,20 @@ export function referenceText(link: Reference) {
   return [link.name, link.detail, link.code].filter(Boolean).join(' · ');
 }
 
+export function referenceWords(query: string) {
+  return query
+    .toLowerCase()
+    .split(/[\s/]+/)
+    .filter(Boolean);
+}
+
 export function matchesReference(link: Reference, words: string[]) {
   const label = referenceText(link).toLowerCase();
   return words.every((word) => label.includes(word));
 }
 
 export function sameReference(before: Reference, current?: Reference) {
+  if (before === current) return true;
   return (
     current?.id === before.id &&
     current.detail === before.detail &&
@@ -69,5 +77,5 @@ export async function checkReferences(spaceId: string, choices: Reference[]) {
     choices.map((link) => link.id),
   );
   if (choices.some((link) => !sameReference(link, current.get(link.id))))
-    throw new Error('A reference changed. Close and review the current links.');
+    throw new Error('A link changed. Check the current references and try again.');
 }

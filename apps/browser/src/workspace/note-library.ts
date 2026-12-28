@@ -1,4 +1,4 @@
-import { createWorkspaceTab } from './tabMembership';
+import { createWorkspaceTab, TabAlreadyOpened } from './tabMembership';
 import { changed, openItem } from './library';
 import { edit, workspace, type Site } from './store';
 import { checkReferences, type Reference } from './note-references';
@@ -75,7 +75,13 @@ export function openNote(spaceId: string, id: string) {
 export async function openReference(spaceId: string, link: Reference) {
   if (!link.item) throw new Error('This link was removed.');
   await checkReferences(spaceId, [link]);
-  await openItem(link.item, spaceId);
+  try {
+    await openItem(link.item, spaceId);
+  } catch (error) {
+    if (error instanceof TabAlreadyOpened) throw error;
+    // A browser navigation error can echo a private query from the full destination.
+    throw new Error('Could not open this reference. Check the saved link in the workspace.');
+  }
 }
 
 function checkRevision(notes: ResearchNote[], original: ResearchNote) {

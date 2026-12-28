@@ -8,8 +8,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Download, NotebookPen, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, field } from './common';
-import { type Run, type Workspace } from './library';
-import { matchesReference, noteReferences, referenceText, type Reference } from './note-references';
+import type { Run, Workspace } from './library';
+import { matchesReference, noteReferences, referenceText, referenceWords, type Reference } from './note-references';
 import { NoteFiles } from './NoteFiles';
 import {
   noteDisplay,
@@ -52,7 +52,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
   const notes = space.notes ?? [];
   const needle = query.trim().toLowerCase();
   const links = useMemo(() => noteReferences(space), [space]);
-  const words = needle.split(/[\s/]+/).filter(Boolean);
+  const words = referenceWords(needle);
   const results = notes
     .flatMap((note) => {
       const display = preview(note, needle, links, words);

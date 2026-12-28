@@ -30,8 +30,10 @@ export function NoteTab({ id }: { id: string }) {
   const [draft, edit] = useState<Draft>();
   const [pending, setPending] = useState(false);
   const [failure, report] = useState('');
+  const [openFailure, setOpenFailure] = useState<{ id: string; message: string }>();
   const [dialog, show] = useState<'add' | 'discard' | 'find' | Reference>();
   const heading = useRef<HTMLHeadingElement>(null);
+  const openError = useRef<HTMLParagraphElement>(null);
   const space = library?.spaces.find((s) =>
     draft ? s.id === draft.spaceId : s.notes?.some((note) => note.id === noteId),
   );
@@ -45,10 +47,17 @@ export function NoteTab({ id }: { id: string }) {
   const canSave = !!draft && !!space && !pending && !empty;
   const links = useMemo(() => noteReferences(space, note?.references), [space, note?.references]);
   const available = useMemo(() => {
-    const remaining = new Map(links);
-    for (const id of note?.references ?? []) remaining.delete(id);
-    return remaining;
+    const attached = new Set(note?.references);
+    return [...links.values()].filter((link) => link.item && !attached.has(link.id));
   }, [links, note?.references]);
+
+  const changedReference =
+    typeof dialog === 'object' &&
+    (!note?.references.includes(dialog.id) || !sameReference(dialog, links.get(dialog.id)));
+
+  useEffect(() => {
+    if (openFailure) openError.current?.scrollIntoView({ block: 'nearest' });
+  }, [openFailure]);
 
   useEffect(() => {
     if (dialog === 'find' && (!space || active?.id !== space.id)) show(undefined);
@@ -223,7 +232,7 @@ export function NoteTab({ id }: { id: string }) {
               <h2 tabIndex={-1} ref={heading}>
                 References
               </h2>
-              {available.size > 0 && (
+              {available.length > 0 && (
                 <Button variant="outline" className="ui-control" disabled={pending} onClick={() => show('add')}>
                   <Paperclip /> Add links
                 </Button>
@@ -231,7 +240,7 @@ export function NoteTab({ id }: { id: string }) {
             </div>
             {!note.references.length && (
               <p>
-                {available.size
+                {available.length
                   ? 'Collect saved links from this workspace.'
                   : 'Save a site, file or server in this workspace to link it here.'}
               </p>
@@ -240,18 +249,18 @@ export function NoteTab({ id }: { id: string }) {
               {note.references.map((linkId) => {
                 const link = links.get(linkId)!;
                 return (
-                  <ListRow key={linkId}>
+                  <ListRow key={linkId} className="flex-wrap">
                     {space && link.item ? (
                       <Button
                         variant="ghost"
                         className="row-main"
                         aria-label={'Open ' + referenceText(link)}
                         onClick={async () => {
-                          report('');
+                          setOpenFailure(undefined);
                           try {
                             await openReference(space.id, link);
                           } catch (e) {
-                            report(errorText(e));
+                            setOpenFailure({ id: linkId, message: errorText(e) });
                           }
                         }}
                       >
@@ -275,6 +284,11 @@ export function NoteTab({ id }: { id: string }) {
                         <X />
                       </Button>
                     )}
+                    {openFailure?.id === linkId && (
+                      <p role="alert" className="basis-full px-2 pb-2" ref={openError}>
+                        {openFailure.message}
+                      </p>
+                    )}
                   </ListRow>
                 );
               })}
@@ -286,10 +300,11 @@ export function NoteTab({ id }: { id: string }) {
           {dialog === 'add' && space && (
             <AddReferences
               spaceId={space.id}
-              links={available}
+              links={links}
+              available={available}
               close={() => {
                 show(undefined);
-                if (!available.size) heading.current?.focus();
+                if (!available.length) heading.current?.focus();
               }}
               add={(ids) => change({ references: [...new Set([...note.references, ...ids])] })}
             />
@@ -302,14 +317,15 @@ export function NoteTab({ id }: { id: string }) {
                 show(undefined);
                 if (!note.references.includes(dialog.id)) heading.current?.focus();
               }}
-              disabled={!note.references.includes(dialog.id) || !sameReference(dialog, links.get(dialog.id))}
+              disabled={changedReference}
               save={async () => {
                 await checkReferences(space.id, [dialog]);
+                setOpenFailure(undefined);
                 change({ references: note.references.filter((id) => id !== dialog.id) });
               }}
             >
               <ReferenceLabel link={dialog} />
-              {!note.references.includes(dialog.id) || !sameReference(dialog, links.get(dialog.id)) ? (
+              {changedReference ? (
                 <p role="alert">This reference changed. Close and check the note again.</p>
               ) : (
                 <p>Remove this reference from the draft? Saved links stay in the workspace.</p>
