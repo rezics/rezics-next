@@ -133,7 +133,9 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
     return (
       <>
         {title}
-        <p>{m.study_transfer_private()}</p>
+        <p>
+          {m.study_transfer_private()} {m.study_group_file()}
+        </p>
         <p>{m.study_log_transfer()}</p>
         {!!cards.length && (
           <Button variant="outline" className={control} disabled={disabled} onClick={() => void prepare()}>

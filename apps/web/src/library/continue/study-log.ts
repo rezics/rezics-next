@@ -1,17 +1,46 @@
-import { logLimit, passageId, type Decision, type Deck, type StudyCard } from './study-deck';
+import { logLimit, passageId, type Decision, type Deck, type StudyCard, type StudySet } from './study-deck';
 
 export type StudyChange = { decision: Decision } | { imported: ReadonlySet<string> } | { undo: Deck };
 
+// The count explains a smaller set without retaining an obsolete private bookmark ID.
+function retainMembers(set: StudySet, keep: (key: string) => boolean): StudySet {
+  const keys = set.keys.filter(keep);
+  return { ...set, keys, retired: set.retired + set.keys.length - keys.length };
+}
+
+// Apply an explicit set edit to the current deck and to the pending card Undo.
+// The earlier deck may lack a new source or have a different import at that key.
+export function editStudySet(
+  deck: Deck,
+  original: string | undefined,
+  next?: StudySet,
+  replaced?: ReadonlySet<string>,
+): Deck {
+  const { sets = [], ...rest } = deck;
+  const updated = sets.slice();
+  const index = original === undefined ? sets.length : sets.findIndex((set) => set.name === original);
+  if (index < 0) return deck;
+  if (next) {
+    const present = new Set(deck.cards.map((card) => passageId(card.target)));
+    updated[index] = retainMembers(next, (key) => present.has(key) && !replaced?.has(key));
+  } else updated.splice(index, 1);
+  return updated.length ? { ...rest, sets: updated } : rest;
+}
+
 export function changedDeck(deck: Deck, cards: StudyCard[], change?: StudyChange): Deck {
-  const { version, log } = deck;
+  const { version, log, sets } = deck;
   if (change && 'undo' in change) return { ...change.undo, version };
-  if (!log) return { version, cards };
   if (change && 'decision' in change) {
-    return { version, cards, log: [change.decision, ...log].slice(0, logLimit) };
+    return { ...deck, cards, ...(log && { log: [change.decision, ...log].slice(0, logLimit) }) };
   }
-  // Changing source drops the old key. Transfer may also replace a card under the same key.
   const retained = new Set(cards.map(({ target }) => passageId(target)));
-  return { version, cards, log: log.filter(({ key }) => retained.has(key) && !change?.imported.has(key)) };
+  const keep = (key: string) => retained.has(key) && !change?.imported.has(key);
+  return {
+    version,
+    cards,
+    ...(log && { log: log.filter(({ key }) => keep(key)) }),
+    ...(sets && { sets: sets.map((set) => retainMembers(set, keep)) }),
+  };
 }
 
 export type Period = 'today' | 'week' | 'all';

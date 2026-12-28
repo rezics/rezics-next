@@ -7,13 +7,16 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { languageName } from '../../subject/language';
 import type { PassageRead, PassageResult } from './passage-directory-read';
-import { passageId, promptLimit, type StudyCard } from './study-deck';
+import { passageId, promptLimit, type StudyCard, type StudySet } from './study-deck';
+import { StudySets, type SetView, type SetWriter } from './study-sets';
 import { studyReference } from './study-content';
 import { round, type Practice } from './study-practice';
 
 type Props = {
   cards: StudyCard[];
   held: ReadonlySet<string>;
+  sets: StudySet[];
+  save: SetWriter;
   initial?: string[] | undefined;
   now: number;
   locale: Locale;
@@ -119,9 +122,29 @@ export function StudyHint({ card, ...props }: CheckProps & { card: StudyCard }) 
   );
 }
 
-export function StudySelection({ cards, held, initial, now, locale, busy, request, denied, cancel, start }: Props) {
+export function StudySelection({
+  cards,
+  held,
+  sets,
+  save,
+  initial,
+  now,
+  locale,
+  busy,
+  request,
+  denied,
+  cancel,
+  start,
+}: Props) {
   const rows = useMemo(() => choices(cards), [cards]);
-  const [selected, setSelected] = useState(() => new Set(initial));
+  const [selected, updateSelection] = useState(() => new Set(initial));
+  const [view, setView] = useState<SetView>();
+  const [name, setName] = useState<string>();
+  const [notice, setNotice] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const returning = useRef(false);
+  const active = sets.find((set) => set.name === name);
+  const dirty = active && (active.keys.length !== selected.size || active.keys.some((key) => !selected.has(key)));
   const [search, setSearch] = useState('');
   const [only, setOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -135,6 +158,47 @@ export function StudySelection({ cards, held, initial, now, locale, busy, reques
   const current = Math.max(1, Math.min(page, pages));
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
+  function setSelected(keys: Set<string>) {
+    setNotice('');
+    updateSelection(keys);
+  }
+  function back() {
+    returning.current = true;
+    setView(undefined);
+  }
+  useLayoutEffect(() => {
+    if (!view && returning.current) {
+      returning.current = false;
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [view]);
+  function select(set: StudySet | undefined, message = '') {
+    setSelected(new Set(set?.keys));
+    setOnly(!!set?.keys.length);
+    setName(set?.name);
+    setSearch('');
+    setPage(1);
+    setNotice(message);
+    back();
+  }
+  if (view)
+    return (
+      <StudySets
+        view={view}
+        sets={sets}
+        active={active}
+        cards={cards}
+        now={now}
+        held={held}
+        busy={busy}
+        selected={selected}
+        save={save}
+        cancel={back}
+        select={select}
+      />
+    );
+
   function begin(items: typeof rows, kind: 'due' | 'all' | 'missed') {
     start(
       round(
@@ -147,11 +211,36 @@ export function StudySelection({ cards, held, initial, now, locale, busy, reques
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold">{m.study_set_choose()}</h3>
+        <h3 className="min-w-0 scroll-my-36 text-lg font-semibold" tabIndex={-1} ref={heading}>
+          {active ? <bdi>{active.name}</bdi> : m.study_set_choose()}
+        </h3>
         <Button variant="ghost" onClick={cancel}>
           {m.action_cancel()}
         </Button>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {sets.length > 0 && (
+          <Button className={control} size="sm" variant="outline" disabled={busy} onClick={() => setView('list')}>
+            {m.study_group_list({ count: sets.length })}
+          </Button>
+        )}
+        {active && (
+          <Button className={control} size="sm" variant="outline" disabled={busy} onClick={() => setView('edit')}>
+            {m.study_group_edit()}
+          </Button>
+        )}
+        <Button
+          className={control}
+          size="sm"
+          variant="ghost"
+          disabled={busy || !chosen.length}
+          onClick={() => setView('new')}
+        >
+          {m.study_group_new()}
+        </Button>
+      </div>
+      {!!active?.retired && <p>{m.study_group_retired({ count: active.retired })}</p>}
+      {(dirty || notice) && <p role="status">{dirty ? m.study_group_unsaved() : notice}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Input
           type="search"
