@@ -16,7 +16,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 
 export const Route = createFileRoute('/moderation/publication-signals/$placeId')({
   beforeLoad: requireSignedIn,

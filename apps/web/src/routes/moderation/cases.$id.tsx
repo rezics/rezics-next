@@ -4,7 +4,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 import { loadModerationReports, prepareModerationReportRead } from '../../moderation/reports-read';
-import type { ReportNavigation } from '../../moderation/reports-page';
+import type { PrivateReaderNavigation } from '../../moderation/private-reader-lifetime';
 import { WorkbenchCasePage, WorkbenchCaseStatus } from '../../moderation/workbench-case';
 import {
   parseWorkbenchCaseSearch,
@@ -61,7 +61,7 @@ function WorkbenchCaseRoute() {
   const client = useContext(QueryClientContext);
   const windowHistory = client ? workbenchQueueWindowHistory(client) : undefined;
   const visitId = useMemo(() => crypto.randomUUID(), [page.readNavigation.key]);
-  const navigation = useMemo<ReportNavigation & { visitId: string }>(() => {
+  const navigation = useMemo<PrivateReaderNavigation & { visitId: string }>(() => {
     const matches = bindPrivateReaderRoute(router, page);
     return {
       visitId,
