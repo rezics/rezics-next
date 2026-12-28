@@ -174,7 +174,9 @@ function ShiftForm({
                 </time>
               </span>
               {row.shared.length > 0 && (
-                <p className="text-sm font-medium">{m.collection_shift_shared({ positions: row.shared.join(', ') })}</p>
+                <p className="text-sm font-medium">
+                  {m.collection_shift_shared({ positions: row.shared.map((position) => `#${position}`).join(', ') })}
+                </p>
               )}
             </li>
           ))}
@@ -263,7 +265,7 @@ function ShiftForm({
           </li>
         ))}
       </ol>
-      <div className="sticky bottom-0 space-y-2 border-t bg-popover pt-3">
+      <div className="sticky bottom-0 space-y-2 border-t bg-popover pt-3 after:absolute after:inset-x-0 after:top-full after:h-[max(1.5rem,env(safe-area-inset-bottom))] after:bg-popover">
         {checked.size >= limit && <p>{m.collection_plan_limit()}</p>}
         {!changes && checked.size <= limit && <p role="alert">{m.collection_shift_invalid()}</p>}
         <div className="flex flex-wrap items-center gap-2">

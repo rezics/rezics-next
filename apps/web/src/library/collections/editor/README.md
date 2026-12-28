@@ -129,6 +129,16 @@ focuses the exact occurrence if it returns on this page. Do not jump to another 
 An interrupted Save focuses its results. Review against latest keeps the proposed edit for a fresh comparison
 before another Save.
 
+[Shift dates](reading-shift.tsx) uses the current owner draft and note-edit admission.
+Index the resulting days of at most 100 loaded positions, including the stationary
+items. Review up to twelve selected changes at a time. Use UTC date
+arithmetic on validated day strings. Replace the first date in each parsed header
+in place so line endings, prompts, links and unrelated edits survive. Dismiss a
+review when its member array or edit revision changes. Preview and apply issue
+no requests. Each changed note adds at most one step to the existing save plan.
+Note-only writes check the parent revision without advancing it. A concurrent
+note-only edit need not produce a revision conflict.
+
 The [Collection Editor stories](../../../stories/library/collections/collection-editor.stories.tsx) use local commands.
 Try CurateRepeats to move the second Snow Country after Kokoro. RepeatedItemReturn compares the result
 with a separate anonymous read and returns to the same item.
