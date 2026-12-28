@@ -23,7 +23,13 @@ import {
 import { isPlatformClosedError, isPlatformClosedProblem, PlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { copiesLocationSearch, copiesSubjectId, matchesInventory, type CopiesLocationFilter } from './copies-query';
+import {
+  copiesLocationSearch,
+  copiesSubjectId,
+  matchesInventory,
+  validCopiesLocation,
+  type CopiesLocationFilter,
+} from './copies-query';
 import {
   type LibraryLabel,
   LibraryReadForbiddenError,
@@ -155,7 +161,7 @@ type UpdateInput = Omit<CopyFields, 'status'> & { status?: string } & {
   revision: number;
   idempotencyKey: string;
 };
-type RemoveInput = { id: string; revision: number; idempotencyKey: string };
+type CopyTarget = { id: string; revision: number; idempotencyKey: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -299,7 +305,7 @@ function parseUpdate(input: unknown): UpdateInput | undefined {
   return { id, revision, idempotencyKey, ...metadata, ...(status === undefined ? {} : { status }) };
 }
 
-function parseRemove(input: unknown): RemoveInput | undefined {
+function parseCopyTarget(input: unknown): CopyTarget | undefined {
   if (!isRecord(input)) return undefined;
   const id = identifier(input.id);
   const revision = revisionOf(input.revision);
@@ -613,26 +619,34 @@ export async function saveCopy(
   sessionEnv: Partial<SessionEnv>,
   input: unknown,
 ): Promise<CopyWriteResult> {
-  const draft = parseUpdate(input);
-  if (!draft) return { ok: false, reason: 'invalid' };
+  // The shelf review sends exactly one field. Never normalize unrelated empty strings into clears.
+  const sparse = isRecord(input) && Object.keys(input).length === 4 && Object.hasOwn(input, 'location');
+  const location = sparse && validCopiesLocation(input.location) ? input.location : '';
+  const move = location.trim() ? parseCopyTarget(input) : undefined;
+  const draft = sparse ? undefined : parseUpdate(input);
+  const target = draft ?? move;
+  if (!target) return { ok: false, reason: 'invalid' };
   try {
     const authorization = await bearer(request, sessionEnv);
     if (typeof authorization !== 'string') return authorization;
-    const result = await client.copies({ copyId: draft.id }).patch(
-      {
-        revision: draft.revision,
-        ...(draft.status === undefined ? {} : { status: draft.status }),
-        ...platformFields(draft),
-        location: draft.location,
-        source: draft.source,
-        acquiredOn: draft.acquiredOn,
-        disposedOn: draft.disposedOn,
-        note: draft.note,
-        ...(draft.mediaCondition === undefined ? {} : { mediaCondition: draft.mediaCondition }),
-        ...(draft.packagingCondition === undefined ? {} : { packagingCondition: draft.packagingCondition }),
-      },
-      { headers: writeHeaders(authorization, draft.idempotencyKey) },
+    const result = await client.copies({ copyId: target.id }).patch(
+      draft
+        ? {
+            revision: draft.revision,
+            ...(draft.status === undefined ? {} : { status: draft.status }),
+            ...platformFields(draft),
+            location: draft.location,
+            source: draft.source,
+            acquiredOn: draft.acquiredOn,
+            disposedOn: draft.disposedOn,
+            note: draft.note,
+            ...(draft.mediaCondition === undefined ? {} : { mediaCondition: draft.mediaCondition }),
+            ...(draft.packagingCondition === undefined ? {} : { packagingCondition: draft.packagingCondition }),
+          }
+        : { revision: target.revision, location },
+      { headers: writeHeaders(authorization, target.idempotencyKey) },
     );
+    if (sparse && result.status === 404) return { ok: false, reason: 'forbidden' };
     if (result.error || !result.data?.copy) return writeFailure(result.status, result.error);
     return { ok: true, copy: saved(result.data.copy) };
   } catch (error) {
@@ -648,7 +662,7 @@ export async function removeCopy(
   sessionEnv: Partial<SessionEnv>,
   input: unknown,
 ): Promise<CopyRemoveResult> {
-  const draft = parseRemove(input);
+  const draft = parseCopyTarget(input);
   if (!draft) return { ok: false, reason: 'invalid' };
   try {
     const authorization = await bearer(request, sessionEnv);
@@ -674,7 +688,7 @@ export async function restoreCopy(
   input: unknown,
 ): Promise<CopyWriteResult> {
   if (!isRecord(input) || !uuid.test(String(input.deletionId))) return { ok: false, reason: 'invalid' };
-  const draft = parseRemove(input);
+  const draft = parseCopyTarget(input);
   if (!draft) return { ok: false, reason: 'invalid' };
   try {
     const authorization = await bearer(request, sessionEnv);

@@ -11,7 +11,9 @@ import { matchesCopiesRead } from '../copies-current-match';
 import type { CopiesOrigin } from '../copies-page';
 import { copiesAddress, validCopiesLocation } from '../copies-query';
 import { Checklist, Tally } from './checklist';
-import { reconcile, withEntries, type Mark, type Position, type Sheet } from './walk';
+import { MoveReview } from './move-review';
+import { MOVE_LIMIT, type Picked } from './move';
+import { reconcile, WALK_PAGES, withEntries, type Mark, type Position, type Sheet } from './walk';
 
 type Visit = Position & { location: string; review: boolean };
 
@@ -30,15 +32,32 @@ export default function ShelfWalk({
   const [visit, setVisit] = useState<Visit>();
   const [sheet, setSheet] = useState<Sheet>();
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'forbidden'>('loading');
+  const [picks, setPicks] = useState<Picked[]>([]);
+  const [moving, setMoving] = useState(false);
+  const authorized = isCurrent('copy.get') && isCurrent('copy.update');
+  const pick = useCallback(
+    ({ id, revision, note, subject }: Picked) => {
+      if (!isCurrent('copy.list') || !isCurrent('copy.get') || !isCurrent('copy.update')) return;
+      setPicks((list) =>
+        list.some((copy) => copy.id === id)
+          ? list.filter((copy) => copy.id !== id)
+          : list.length < MOVE_LIMIT
+            ? [...list, { id, revision, note, subject }]
+            : list,
+      );
+    },
+    [isCurrent],
+  );
   const checked = useRef(false);
   const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useLayoutEffect(() => {
+    if (moving) return;
     const target = visit ? heading.current : field.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest' });
-  }, [visit]);
+  }, [visit, moving]);
 
   useEffect(() => {
     if (!visit || !viewer || !isCurrent('copy.list')) return;
@@ -68,6 +87,7 @@ export default function ShelfWalk({
           setState('failed');
           return;
         }
+        if (visit.index === WALK_PAGES) setPicks([]);
         setSheet((old) => reconcile(old, visit, value.page));
         setState('ready');
       })
@@ -104,6 +124,7 @@ export default function ShelfWalk({
   function reset() {
     if (!isCurrent('copy.list')) return;
     setSheet(undefined);
+    setPicks([]);
     setText('');
     setVisit(undefined);
   }
@@ -208,8 +229,29 @@ export default function ShelfWalk({
                 </Button>
               </div>
             </div>
+          ) : moving && authorized ? (
+            <MoveReview
+              origin={origin}
+              sheet={sheet}
+              source={visit.location}
+              picks={picks}
+              close={(attempted) => {
+                setMoving(false);
+                if (attempted) {
+                  setPicks([]);
+                  read({ location: visit.location, cursor: undefined, index: 0, review: true });
+                }
+              }}
+            />
           ) : (
             <Checklist
+              picks={picks}
+              pick={authorized ? pick : null}
+              clear={() => setPicks([])}
+              prepare={(current) => {
+                setSheet(current);
+                setMoving(true);
+              }}
               origin={origin}
               sheet={sheet}
               review={visit.review}
