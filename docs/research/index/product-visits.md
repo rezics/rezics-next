@@ -17,11 +17,11 @@ another way to navigate by the work they want to do. The
 [GOV.UK task list](https://design-system.service.gov.uk/components/task-list/) uses short
 links and explicit statuses for work that can span several visits.
 
-Borrow the distinction between choosing a tool and fetching personal work. Someone
-looking for a loan should see a route to Loans before the first read of their copies.
-There is no universal completion order here. Progress belongs to a reading session,
-publication or other actual task. A guest opening a direct link must see which actions
-need an account. The link itself cannot carry the sender's private selection.
+Set Products to Traditional Chinese and find [**Saved boards**](../product-visits/findtool.md#i-remember-the-command-in-another-language)
+by its English name. Try **榜單**. Which result helps with a ranking in
+this browser? Which assumes you have a file? **看板** leads to a research
+table. The directory can find a tool without reading anyone’s work.
+A direct link carries no private selection or access.
 
 In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
 A [Goodreads import](../product-visits/shelftransfer.md), where enabled, adds
@@ -68,6 +68,11 @@ Add [an uncertain date](../../../ref/web/memo-entry.md) to a phrase and a tag.
 If the list empties, remove just the date. Can you still see both conditions
 and your unfinished sentence? [Take one paragraph to a notebook](../product-visits/passmemo.md).
 Which of two identical memos reopens after you save the paragraph?
+
+In New York, select the 23 reports tagged `trip/2025` from October 29, 2026
+onward. [Preview the second file](../product-visits/memoarchive.md).
+Why do ten entries span logs 16 to 29?
+Import just that Notes JSON file. Which dates and tags can the new copies keep?
 
 While writing, [set a new memo aside](../product-visits/memoreturn.md)
 to check a detail in the pilot’s drawing. Edit the pilot memo and choose
@@ -275,8 +280,10 @@ newer posts. A second browser keeps the saved place but lacks those marks.
 
 To [find a phrase](../product-visits/feedsearch.md) beyond the preview, search
 **All** for *old landing*. Continue past a page with no matches to crossing
-200. Now try *garden*. Two writers named Mira Okabe used the same title.
-Who mentioned the pear tree? Check the handle after going Back.
+200. For a remembered headline, choose @river and try *garden keeper* with
+[title words in any order](../product-visits/issuefind.md). Two letters have
+the same date and title. Choose **Mark read** on the one about the old
+landing. Which letter stays in Unread?
 
 Read chapter 7 before 5. The author adds an interlude before 4. Which gaps can you
 still see on a second device? [Chapter marks](../product-visits/chapterqueue.md)
@@ -367,26 +374,30 @@ five. Both the city and the station have an event called *The spare key*.
 Clear **Only visibility changes**. Which note reveals the hiding place to
 both readers? Edit that event and check the station marker again.
 
-In [Dialogue](../product-visits/coursearchive.md), import both exports together.
-Compare two replies numbered 3. One says east, the other west. Check the
-year in each question. Can a student explain the difference if you omit
-both questions and export the two replies separately?
+In [Dialogue](../product-visits/coursearchive.md), import two chats together.
+Reply 3 says east in one and west in the other. Check the year in each
+question. What will a student miss if you export just the replies separately?
 
 [Find *south gate*](../product-visits/conversationpick.md) on May 9, 2026 in New York.
 Use **Next match** in reply 46. Noon becomes dawn. Select the branch and
 review the excerpt. Why is the correction now in reply 45?
 
-Open a [library RIS file](../product-visits/risintake.md) in Cite. The hardback
-and paperback share an ISBN. Check the binding and publication date. Move
-the hardback ahead of the paperback in the bibliography. Try the old page 10
-citation with [first-use numbers](../product-visits/citehistory.md) and a
-[Pandoc key](../product-visits/citekeys.md). Then correct the page to 45.
-Which part still needs a manual edit in both drafts?
+In **Private drafts**, [search three copies](../product-visits/dialoguefind.md)
+for *moon arch*. Which one needs **Read again**? At the second match in
+reply 44, choose **Read branch**. Why is question 40 directly above it?
 
-Now [paste a Chicago note](../product-visits/citestyle.md) for the paperback.
+Open a [library RIS file](../product-visits/risintake.md) in Cite. Two printings
+share an ISBN. Check binding and date. After reordering, compare
+[first-use numbers](../product-visits/citehistory.md) with [Pandoc keys](../product-visits/citekeys.md).
+If page 10 becomes 45, what needs a manual edit in both drafts?
+
+Correct the hardback byline. Before saving, [add a second project](../product-visits/citeconflict.md)
+starting with the paperback. Both chapters begin with `[1, p. 10]`.
+Which marker changes? Which passages share the chosen byline?
+
+[Paste a Chicago note](../product-visits/citestyle.md) for the paperback.
 Move the later passage to the front. Does it still have a short title?
-When two editions share the author and title, check that readers can tell
-the 2018 hardback from the 2019 paperback in the finished paper.
+Can readers distinguish the 2018 hardback from the 2019 paperback?
 
 Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and
 two versions of a tart. Combine the weighed carrots and keep the shaved
@@ -403,12 +414,22 @@ from two cuts. One names only the composition. Follow the other to the
 recording and keep its second use at 42:18. If that credit disappears,
 what can you still establish from the first two?
 
-Compare two releases again after a change. [Track lists](../product-visits/trackorder.md)
-can show another occurrence of one recording beyond the first page. A
-[play plan](../product-visits/backlog.md) needs a fresh answer about access when the
-device changes. A [model comparison](../product-visits/modelbrief.md) can keep the
-same public scores while a new private requirement changes the decision. Can the
-next reader see which facts came from the source and which choices were personal?
+Compare [track lists](../product-visits/trackorder.md). Find *Salt lens* again
+on disc two and [check the insert](../product-visits/disctrack.md). Change
+the search and choose **Show in list**. Which appearance comes back?
+
+Revisit a [play plan](../product-visits/backlog.md) on another device.
+Can you play that release here? In [Time played](../product-visits/playreturn.md),
+compare October with and without the platform filter. Where did seven minutes go?
+
+Compare [two translation packages](../product-visits/editionfit.md) for June’s
+Windows release. Check both Traditional Chinese citations. Open the bilingual
+reader’s listing and return. Which source supports English?
+
+Save a [model comparison](../product-visits/modelbrief.md) with a 7% error
+ceiling. Compare the sheet address with the [dated record](../product-visits/modelrecord.md).
+Can a colleague tell which release met the target at each lab without
+seeing your private note?
 
 ## Follow one item through delivery
 
