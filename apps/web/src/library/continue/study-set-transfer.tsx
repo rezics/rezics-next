@@ -83,18 +83,19 @@ export function StudySetTransfer({ sets, preview, busy, status, prepare, create,
         <bdi className="block text-base font-medium">{preview.name}</bdi>
         {m.study_copy_summary({ matches: matches.length, missing, different })}
       </p>
+      {full && <p role="alert">{m.study_group_limit({ count: setLimit })}</p>}
       {!!retired && <p>{m.study_group_retired({ count: retired })}</p>}
       {!!(missing + different) && <p>{m.study_copy_recover()}</p>}
       <ul className="divide-y border-y">
         {rows.slice((page - 1) * pageSize, page * pageSize).map(({ target, prompt, key, here, match }) => {
-          const ref = studyReference(target, rows);
+          const ref = studyReference(target, preview.peers);
           return (
             <li key={key}>
               {match ? (
-                <label className="flex cursor-pointer items-start gap-3 py-2">
+                <label className="flex items-start gap-3 py-2 has-enabled:cursor-pointer">
                   <Checkbox
                     className="mt-1"
-                    disabled={busy}
+                    disabled={busy || full}
                     checked={selected.has(key)}
                     onCheckedChange={(value) => {
                       const next = new Set(selected);
@@ -104,7 +105,7 @@ export function StudySetTransfer({ sets, preview, busy, status, prepare, create,
                     }}
                   />
                   <span className="min-w-0">
-                    <bdi className="block font-medium">{prompt}</bdi>
+                    <bdi className="block font-medium whitespace-pre-wrap">{prompt}</bdi>
                     <span className="text-muted-foreground">{ref}</span>
                   </span>
                 </label>
@@ -114,11 +115,11 @@ export function StudySetTransfer({ sets, preview, busy, status, prepare, create,
                     {here ? m.study_copy_changed() : m.study_copy_missing()} · {ref}
                   </p>
                   <p>
-                    {m.study_transfer_incoming()} · <bdi>{prompt}</bdi>
+                    {m.study_transfer_incoming()} · <bdi className="whitespace-pre-wrap">{prompt}</bdi>
                   </p>
                   {here && (
                     <p>
-                      {m.study_transfer_local()} · <bdi>{here}</bdi>
+                      {m.study_transfer_local()} · <bdi className="whitespace-pre-wrap">{here}</bdi>
                     </p>
                   )}
                 </div>
@@ -132,6 +133,7 @@ export function StudySetTransfer({ sets, preview, busy, status, prepare, create,
           page={page}
           pages={pages}
           onPageChange={setPage}
+          disabled={busy}
           labels={{
             navigation: m.study_copy_title(),
             previous: m.library_import_previous_page(),
@@ -140,34 +142,30 @@ export function StudySetTransfer({ sets, preview, busy, status, prepare, create,
           }}
         />
       )}
-      {full ? (
-        <p role="alert">{m.study_group_limit({ count: setLimit })}</p>
-      ) : (
-        !!matches.length && (
-          <>
-            <p>{m.study_copy_scope()}</p>
-            <label className="grid gap-1 font-medium">
-              {m.study_group_name()}
-              <Input
-                className="bg-background font-normal"
-                dir="auto"
-                value={name}
-                maxLength={setNameLimit}
-                readOnly={busy}
-                aria-invalid={duplicate}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            {duplicate && <p role="alert">{m.study_group_duplicate()}</p>}
-            <Button
-              className={control}
-              disabled={busy || !label || duplicate || !selected.size}
-              onClick={() => create({ name: label, keys: [...selected], retired: 0 })}
-            >
-              {m.study_copy_create({ count: selected.size })}
-            </Button>
-          </>
-        )
+      {!full && !!matches.length && (
+        <>
+          <p>{m.study_copy_scope()}</p>
+          <label className="grid gap-1 font-medium">
+            {m.study_group_name()}
+            <Input
+              className="bg-background font-normal"
+              dir="auto"
+              value={name}
+              maxLength={setNameLimit}
+              readOnly={busy}
+              aria-invalid={duplicate}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          {duplicate && <p role="alert">{m.study_group_duplicate()}</p>}
+          <Button
+            className={control}
+            disabled={busy || !label || duplicate || !selected.size}
+            onClick={() => create({ name: label, keys: [...selected], retired: 0 })}
+          >
+            {m.study_copy_create({ count: selected.size })}
+          </Button>
+        </>
       )}
       {status}
       <div className="flex flex-wrap gap-2">
