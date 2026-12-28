@@ -9,33 +9,59 @@ import { m } from '../paraglide/messages.js';
 import { KnowledgeDestinationReview } from './authoring-controls';
 import type { KnowledgeAuthoringDestination } from './authoring';
 import { addClips, clipDraft, type ClipReview, type ReviewedClip } from './connect-clips';
+import { revisionAudience } from './revision-audience';
+import { RevisionLocation, type RevisionTarget } from './revision-destination';
 import { knowledgeControl } from './workspace';
 
 type Props = {
   locale: string;
-  destination: KnowledgeAuthoringDestination;
-  detail?: string | undefined;
-  subjectIds: readonly string[];
   title: string;
-  defaultTitle: string;
-  insert: (body: DocumentSnapshot, title: string) => void;
-};
+  insert: (body: DocumentSnapshot, title: string) => void | 'large' | 'draft';
+  disabled?: boolean;
+} & (
+  | {
+      destination: KnowledgeAuthoringDestination;
+      detail?: string | undefined;
+      subjectIds: readonly string[];
+      target?: never;
+      defaultTitle: string;
+      check?: never;
+    }
+  | ({
+      defaultTitle?: never;
+      check: () => Promise<'shared' | 'location' | 'failed' | undefined>;
+    } & (
+      | { destination: KnowledgeAuthoringDestination; detail?: string | undefined; subjectIds: readonly string[]; target?: never }
+      | { target: RevisionTarget; destination?: never; detail?: never; subjectIds?: never }
+    ))
+);
 
 export function PasteConnectClips(props: Props) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (open || props.disabled || !returning.current) return;
+    const frame = requestAnimationFrame(() => {
+      returning.current = false;
+      if (document.activeElement === document.body) opener.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, props.disabled]);
   return (
     <>
       <Button
         ref={opener}
         type="button"
         variant="outline"
-        className={knowledgeControl}
+        className={props.check ? knowledgeControl + ' min-w-11' : knowledgeControl}
+        title={m.knowledge_clip_open()}
+        disabled={props.disabled}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         <ClipboardPaste aria-hidden />
-        {m.knowledge_clip_open()}
+        <span className={props.check ? 'max-sm:sr-only' : undefined}>{m.knowledge_clip_open()}</span>
       </Button>
       <ResponsiveDialog
         open={open}
@@ -46,7 +72,12 @@ export function PasteConnectClips(props: Props) {
         className="sm:max-w-2xl"
         finalFocus={() => opener.current ?? false}
       >
-        {open && <Review {...props} />}
+        {open && (
+          <Review {...props} done={() => {
+            returning.current = true;
+            setOpen(false);
+          }} />
+        )}
       </ResponsiveDialog>
     </>
   );
@@ -132,7 +163,13 @@ function Source({ clip, index, update }: { clip: ReviewedClip; index: number; up
   );
 }
 
-function Review({ locale, destination, detail, subjectIds, title, defaultTitle, insert }: Props) {
+function Review(props: Props & { done: () => void }) {
+  const { locale, title, check, target } = props;
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  useLayoutEffect(() => () => {
+    pending.current = false;
+  }, []);
   const [review, setReview] = useState<ClipReview>({ clips: [], bytes: 0, lines: 0 });
   const [pasting, setPasting] = useState(true);
   const [input, setInput] = useState('');
@@ -154,6 +191,27 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
     const region = target?.closest('fieldset') ?? target;
     region?.scrollIntoView({ block: 'start' });
   }, [pasting, preview]);
+
+  async function confirm() {
+    if (!preview || props.disabled || pending.current) return;
+    if (check) {
+      pending.current = true;
+      setBusy(true);
+      setError('');
+      const issue = await check().catch(() => 'failed' as const);
+      if (!pending.current) return;
+      pending.current = false;
+      setBusy(false);
+      if (issue === 'shared') return setError(m.knowledge_folder_shared());
+      if (issue === 'location')
+        return setError(target ? m.knowledge_private_conflict() : m.knowledge_private_structure_changed());
+      if (issue) return setError(m.knowledge_private_unavailable());
+    }
+    const result = props.insert(preview.body, preview.title);
+    if (result === 'draft') return setError(m.knowledge_memo_append_changed());
+    if (result === 'large') return setError(m.knowledge_memo_insert_large());
+    props.done();
+  }
 
   function choose() {
     const next = addClips(review, input);
@@ -213,7 +271,11 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
             type="button"
             variant="ghost"
             className={knowledgeControl}
-            onClick={() => setPreview(null)}
+            disabled={busy}
+            onClick={() => {
+              setError('');
+              setPreview(null);
+            }}
           >
             <ArrowLeft aria-hidden />
             {m.notes_week_edit()}
@@ -223,22 +285,27 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
             className="max-h-[28dvh] sm:max-h-[40dvh] space-y-2 overflow-auto border-s-2 border-primary ps-3 pe-2"
           >
             <h3 dir="auto" className="text-xl font-semibold">
-              {preview.title}
+              {check ? m.knowledge_memo_insert_preview() : preview.title}
             </h3>
             <p dir="auto" className="whitespace-break-spaces text-base leading-relaxed">
               {preview.text}
             </p>
           </div>
-          <KnowledgeDestinationReview
-            locale={locale}
-            destination={destination}
-            detail={detail}
-            subjectIds={subjectIds}
-            showSubject
-          />
-          <p>{m.knowledge_memo_insert_access()}</p>
-          <Button type="button" className={knowledgeControl} onClick={() => insert(preview.body, preview.title)}>
-            {m.knowledge_memo_insert_confirm()}
+          {props.target ? (
+            <RevisionLocation target={props.target} locale={locale} />
+          ) : (
+            <KnowledgeDestinationReview
+              locale={locale}
+              destination={props.destination}
+              detail={props.detail}
+              subjectIds={props.subjectIds}
+              showSubject
+            />
+          )}
+          <p>{check ? revisionAudience(locale).guard : m.knowledge_memo_insert_access()}</p>
+          {busy && <p role="status">{m.knowledge_navigation_preparing()}</p>}
+          <Button type="button" className={knowledgeControl} disabled={busy || props.disabled} onClick={() => void confirm()}>
+            {check ? m.knowledge_memo_append_confirm() : m.knowledge_memo_insert_confirm()}
           </Button>
         </>
       ) : (
@@ -263,7 +330,7 @@ function Review({ locale, destination, detail, subjectIds, title, defaultTitle, 
               className={knowledgeControl}
               disabled={!clips.some((clip) => clip.selected.size)}
               onClick={() => {
-                const draft = clipDraft(clips, title, defaultTitle);
+                const draft = clipDraft(clips, title, props.defaultTitle);
                 if (!draft) return setError(m.knowledge_memo_insert_large());
                 setPreview(draft);
               }}
