@@ -6,7 +6,7 @@ import { discoveryConsumer } from './consumer-name.ts';
 import { tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
 import { observeDiscoveryRankPrimary, rankRestoreLineage, settledRankErasureHistory } from './discovery-rank-birth.ts';
 import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
-import type { DiscoveryGeneration } from './generations.ts';
+import type { DiscoveryGeneration } from './discovery-capability.ts';
 import { discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 
