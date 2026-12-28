@@ -59,6 +59,17 @@ Return via **Private drafts**. Search again to read the selected drafts afresh.
 If the draft changed, check the new text before continuing. **Close** clears the
 message search. Search skips spoilers and drafts you haven’t selected.
 
+## Compare two saved passages
+
+Choose **Compare** beside the exact match in one draft, then beside a match in
+another. Check the draft numbers and message numbers above the results.
+**Compare passages** reads those two drafts again. If a copy changed or cannot
+be opened, use **Read again** and choose the passage afresh.
+
+Check the prompt on each branch before drawing conclusions from the highlighted
+words. **Return to result** takes you to that occurrence. **Read branch** opens
+the earlier history. Leaving the results clears the comparison.
+
 ## Compare two exports
 
 Choose both files together. Use **Compare** beside a result to keep its displayed

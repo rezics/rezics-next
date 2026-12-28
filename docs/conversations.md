@@ -185,6 +185,29 @@ directory keeps the search choices and last opened position in the account’s c
 visit. Drop result bodies and require another submission to inspect them. Only the
 draft ID enters the address. The phrase stays out of requests and browser history.
 
+### Compare passages from saved drafts
+
+[Which two passages?](research/product-visits/twodrafts.md) follows two results
+with the same directory title and the same parent number. Choose **Compare** at
+the desired occurrence in each of two drafts from one search. Moving to another
+hit leaves the choice in place. **Compare passages** requests exactly two
+[private reads](../apps/web/src/conversations/actions.ts) under the current account.
+Each costs up to another 2 MiB. Use the revision that supplied the hit, which may
+already differ from the directory summary.
+
+The [comparison](../apps/web/src/conversations/draft-comparison.tsx) checks draft
+and revision IDs, turn position and message ID, occurrence number, count and
+normalized span. Show the pair only after both succeed. A failed check removes
+that result and its choice. **Read again** searches just that draft and requires
+a fresh choice. Cancel stops waiting and ignores late responses. A change of
+session owner retires the active search and review.
+
+Reuse the [archive comparison](../apps/web/src/conversations/archive-comparison.tsx)
+for the visible messages, bounded difference navigation and each side’s own
+prompt and ancestry. Keep the two draft and revision identifiers inspectable.
+**Return to result** restores the chosen occurrence in the finder. Leaving the
+results drops the pair. No private pair enters a file, address or saved index.
+
 ## Compare replies to one prompt
 
 A reader following a link to reply #44 may have missed both the prompt at #40 and another reply
