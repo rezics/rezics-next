@@ -247,6 +247,10 @@
       ]
     },
     {
+      "path": "apps/launcher/scripts/rezics-device-authorization.ts",
+      "extensions": [".ts"]
+    },
+    {
       "path": "apps/local-editor/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
       "exclude": [
@@ -525,6 +529,10 @@
       "path": "packages/search-text/src",
       "extensions": [".ts"],
       "exclude": []
+    },
+    {
+      "path": "scripts/docs-research.ts",
+      "extensions": [".ts"]
     }
   ],
   "modules": [
@@ -4020,7 +4028,7 @@
       "id": "handbook",
       "kind": "adapter",
       "owner": "platform",
-      "paths": ["apps/handbook/src/**"],
+      "paths": ["apps/handbook/src/**", "scripts/docs-research.ts"],
       "publicEntries": [],
       "allowedDependencies": ["ui"],
       "capabilities": ["handbook-publishing"]
@@ -4029,10 +4037,11 @@
       "id": "launcher",
       "kind": "adapter",
       "owner": "launcher",
-      "paths": ["apps/launcher/src/**"],
+      "paths": ["apps/launcher/scripts/rezics-device-authorization.ts", "apps/launcher/src/**"],
       "publicEntries": ["@rezics/launcher/host"],
       "allowedDependencies": [
         "auth-contract",
+        "auth-request-proofs",
         "client",
         "composition",
         "distribution-artifacts",
