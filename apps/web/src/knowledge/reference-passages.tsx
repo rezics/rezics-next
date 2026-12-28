@@ -40,7 +40,9 @@ export function ReferencePassages({
   sameRevision,
   locale,
   choose,
+  initialQuery = '',
 }: {
+  initialQuery?: string;
   passages: ReturnType<typeof savedPassages>;
   anchor?: string | undefined;
   sameRevision: boolean;
@@ -48,7 +50,7 @@ export function ReferencePassages({
   choose: (id: string, text: string, event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const options = { locale: locale as never };
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [start, setStart] = useState(0);
   const id = useId();
   const list = useRef<HTMLOListElement>(null);
@@ -68,13 +70,16 @@ export function ReferencePassages({
           {m.knowledge_backlinks_missing({}, options)}
         </p>
       )}
-      {passages.items.length > windowSize && (
+      {(!!initialQuery || passages.items.length > windowSize) && (
         <>
           <Label htmlFor={id}>{m.knowledge_backlinks_filter({}, options)}</Label>
           <Input
             id={id}
             type="search"
             autoComplete="off"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+            }}
             value={query}
             maxLength={256}
             onChange={(event) => {
