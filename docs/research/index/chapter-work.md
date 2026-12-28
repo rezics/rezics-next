@@ -114,5 +114,11 @@ How can you [accept one correction](../product-visits/reviewmarks.md) and keep *
 Before a serial correction, [find the right placement](../product-visits/serialdesk.md)
 and [compare both outlines](../product-visits/releaseaudit.md) to the end. Three chapters say *The quay*.
 Which signal changed? Which chapter moved? Check French separately.
+
+[Review each use of a word](../product-visits/revisionpass.md). Keep the
+first bell, edit the second one and check where review resumes after saving.
+Then [arrange three saved chapters](../product-visits/arrangechapters.md)
+before a scene in the second part named *The island*. Which earlier chapters
+still point to their original versions?
 If the same document appears at 42 and 60, verify the exact placement.
 Changing the published order requires a full release.

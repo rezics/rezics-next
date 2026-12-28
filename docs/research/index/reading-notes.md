@@ -14,6 +14,9 @@ Check the account and browser before relying on a saved position.
 
 ## Choose a printing
 
+[Compare three printings](../product-visits/readedition.md). Open the one
+you can read now, then go back. Are all three still selected?
+
 Two editions show the same chapter title. In [Reading now](../product-visits/readinghome.md),
 which has a bonus chapter? Try it and return to the saved passage.
 
@@ -36,6 +39,10 @@ Which comes first in Cite? Check both locations and choose **Save project**
 before leaving. Copying the Cite address leaves the comparison behind.
 
 ## Plan three stops
+
+Try the [reader’s own order](../product-visits/readingorder.md). Visit
+chapter seven, a French revision and chapter five while keeping a paragraph
+in four. Which choices survive a correction?
 
 In **Compare → Chapters**, select Reed’s 2 and [both entries numbered 3](../product-visits/editiondesk.md)
 in Park’s edition. One shares the ferry chapter with 2. The other is a letter.
@@ -106,6 +113,10 @@ chosen comments. Reading the chapter still needs access. Reloading loses
 the report draft.
 
 ## Cite the same page again
+
+Use the same paperback passage in the introduction and a case study.
+[Move the case study first](../product-visits/citedraft.md), then compare
+the chapter markers with the numbers in the bibliography.
 
 Open a [library RIS file](../product-visits/risintake.md) in Cite. Two printings share an ISBN.
 Check binding and date. Reorder and compare [first-use numbers](../product-visits/citehistory.md)

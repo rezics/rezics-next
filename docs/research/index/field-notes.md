@@ -15,7 +15,9 @@ Check each destination before saving or sending anything.
 
 Try [writing the opening paragraph before filing](../product-visits/firstpage.md).
 Arrange two memos beneath it. Check the tasks, chapter link and italic words
-before choosing a private notebook.
+before choosing a private notebook. To stop earlier, [keep an unfinished
+page](../product-visits/unfinishedpage.md). After reopening it, which link
+still points to the reading, and which task still needs an answer?
 
 Try [a ready-made outline](../product-visits/starters.md) before signing in.
 Keep several [visitor notes](../../products/personal/knowledge.md#try-notes-before-signing-in)
@@ -158,6 +160,11 @@ the text or **Insert Markdown** to accept it. Find the cursor in the empty
 paragraph that follows. Try **Undo** before typing.
 
 ## Check the source of a sentence
+
+[Keep two investigations](../product-visits/researchprojects.md) about the
+same estimate. Reopen the earlier one and compare the assessments with the
+available text. Then [choose two notebook pages](../product-visits/tableintake.md)
+with the same title. Check their destinations after adding them to a table.
 
 Can you find “brass key” without knowing the notebook? In **Your notebooks**,
 choose [**Find text**](../product-visits/allnotebooks.md) across the notebooks you own.

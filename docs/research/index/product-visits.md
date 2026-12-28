@@ -14,6 +14,10 @@ Set Products to Traditional Chinese and find [**Saved boards**](../product-visit
 Try **榜單**. Which result needs a file? **看板** opens a research table.
 The directory reads no private work. Links carry no private selection or access.
 
+[Put a writing action in the Products menu](../product-visits/toolpins.md).
+Open it from Dialogue, then try the same visit as a guest. Which choices
+are still available without the writer’s account?
+
 In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
 Try Bangumi. Which of the three choices resumes pairing? Enter
 [`rezics-bangumi-progress (1).json`](../product-visits/fileway.md) to narrow the list.
@@ -49,6 +53,14 @@ in Notes. Append or correct rows. **Open table file** replaces the table from JS
 [Start the morning round](field-notes.md#start-the-morning-round) with a saved search,
 a working checklist and a notebook page.
 Which should change after the crew calls Robin?
+
+- Start with [two articles saved at one address](../product-visits/readinginbox.md).
+  Which copy still has a reading position? Choose two writers and [read their
+  updates in your own order](../product-visits/lettersdesk.md). Which choices
+  last beyond this visit?
+- [Turn a conversation into a private memo](../product-visits/dialoguewriting.md).
+  Check the missing turns after saving. How does this differ from quoting a
+  published reply?
 
 - From [a saved book link](field-notes.md#find-the-right-report), find field reports
   that never mention the title. How do you exclude the book with the same name?

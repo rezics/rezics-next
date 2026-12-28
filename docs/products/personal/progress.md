@@ -31,6 +31,17 @@ another device. If a chapter is unavailable, keep the save and try again later.
 The check covers each saved chapter and its immediate successor. Use **Updates**
 for the books you follow.
 
+## Read chapters from different books
+
+In **Continue → Catch up**, choose **Choose chapters**. Add up to eight
+chapters from your saved books. In **Reading order**, move a translation
+between two chapters and open the first title. At the end, **Next in your
+order** follows your selection. **Back to order** returns to the list.
+
+Your saved passage stays put. Mark a chapter read when you finish it.
+If a book changes, [check the choices again](../../../apps/web/src/library/continue/chapter-queue.md#choose-a-reading-order).
+Keep this tab open. Leaving the reading flow or reloading clears the order.
+
 ## Resume or start again
 
 In [Reader](../applications/reader.md), choose **Save position** when you want the

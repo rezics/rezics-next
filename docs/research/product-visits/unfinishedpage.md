@@ -41,3 +41,15 @@ quote, emphasis and chapter address.
 This was a local Web visit at 390 and 1280 px with synthetic account and
 storage responses. The browser file transfer and reload were real. The
 file contains no save attempt. Keep an uncertain save open for its own retry.
+
+## Find a second download
+
+Desktop previously had no destination for a draft from the new-page route.
+The [Desktop handler](../../../apps/desktop/src/export-page.ts) now accepts the
+reviewed JSON on that route. A controlled page used the Web download helper
+with the 3,118-byte example above. On Linux, the native chooser saved the
+same bytes. In [Products](../../../apps/web/src/products/README.md#open-an-export),
+enter `rezics-unfinished-page (2).json`. The [numbered name](fileway.md)
+still led to just one choice. Select the copy in the editor and approve
+the chapter destination. At both widths I added a sentence above the two
+headings. The checklist and the chapter link survived.
