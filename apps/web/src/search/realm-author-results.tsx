@@ -1,5 +1,4 @@
-import { AuthorOrder } from '../accounts/public-profile/contribution-windows/controls';
-import { ContributionLink } from '../accounts/public-profile/contribution-windows/route';
+import { AuthorOrder, ContributionLink } from '../accounts/public-profile/contribution-windows/author-navigation';
 import { realmDiscussionsHref } from '../community/realm-community/discussion-address';
 import { ArrowRight } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
