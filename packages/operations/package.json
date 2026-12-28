@@ -10,7 +10,9 @@
     "./entries": "./src/entries.ts",
     "./paths": "./src/paths.ts",
     "./resource": "./src/resource.ts",
-    "./fic": "./src/fic.ts"
+    "./fic": "./src/fic.ts",
+    "./fic-source": "./src/fic-source.ts",
+    "./fic-post": "./src/fic-post.ts"
   },
   "scripts": {
     "check": "bun check --no-script -p tsconfig.json",

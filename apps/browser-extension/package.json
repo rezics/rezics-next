@@ -15,6 +15,7 @@
     "@fontsource-variable/manrope": "6.0.0",
     "@rezics/conversation-export": "workspace:*",
     "@rezics/document": "workspace:*",
+    "@rezics/operations": "workspace:*",
     "@rezics/ui": "workspace:*",
     "@rezics/web-clipper": "workspace:*",
     "fflate": "0.8.4",
