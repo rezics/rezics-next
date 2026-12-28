@@ -4,7 +4,7 @@ export const workingLabels = {
   en: {
     title: 'Private working file',
     privacy:
-      'Keep all selected sources and unfinished writing in one JSON file. Anyone with the file can read your writing and exact links. Source texts are left out.',
+      'This JSON file covers the whole comparison, including unavailable sources. Anyone with it can read your writing and exact links. It omits source texts.',
     choose: 'Choose a working file',
     incomplete: 'Each source needs a distinct exact link. Retry or remove unresolved links before saving a copy.',
     invalid:
@@ -14,6 +14,7 @@ export const workingLabels = {
     check: 'Check exact sources',
     warning:
       'Replacing discards this page’s sources, writing and undo history. Cancel to keep them or make a copy first.',
+    current: 'Claim being replaced',
     replace: 'Replace comparison',
     resume: 'Resume comparison',
     previous: 'Previous assessment',
@@ -23,13 +24,14 @@ export const workingLabels = {
   'zh-Hans': {
     title: '私人工作文件',
     privacy:
-      '将全部已选来源和未完成的文字保存在一个 JSON 文件中。拿到文件的人都能看到你的文字和精确链接。文件不含来源正文。',
+      'JSON 文件保留整个对照，包括暂时无法查阅的来源。拿到文件的人都能看到你的文字和精确链接。文件不含来源正文。',
     choose: '选择工作文件',
     incomplete: '每条来源都需要独立的精确链接。请先重试或移除尚未解析的链接，再保存副本。',
     invalid: '请选择不超过 80 KiB 的研究工作文件，最多包含四条不同的精确来源。当前内容未变。',
     checkHint: '请先查看链接，再核对公开访问权限。只会请求来源，撰写的内容留在本页。',
     check: '核对精确来源',
     warning: '替换后将丢弃本页的来源、文字和撤销记录。可以取消操作以保留当前内容或先保存副本。',
+    current: '将被替换的论点',
     replace: '替换当前对照',
     resume: '继续对照',
     previous: '先前的判断',
@@ -39,13 +41,14 @@ export const workingLabels = {
   'zh-Hant': {
     title: '私人工作檔案',
     privacy:
-      '將全部已選來源和未完成的文字儲存在一個 JSON 檔案中。取得檔案的人都能看到你的文字和精確連結。檔案不含來源正文。',
+      'JSON 檔案保留整份對照，包括暫時無法查閱的來源。取得檔案的人都能看到你的文字和精確連結。檔案不含來源正文。',
     choose: '選擇工作檔案',
     incomplete: '每條來源都需要獨立的精確連結。請先重試或移除尚未解析的連結，再儲存副本。',
     invalid: '請選擇不超過 80 KiB 的研究工作檔案，最多包含四條不同的精確來源。目前內容未變更。',
     checkHint: '請先查看連結，再核對公開存取權限。只會請求來源，撰寫的內容留在本頁。',
     check: '核對精確來源',
     warning: '取代後將捨棄本頁的來源、文字和復原記錄。可以取消操作以保留目前內容或先儲存副本。',
+    current: '即將取代的原論點',
     replace: '取代目前對照',
     resume: '繼續對照',
     previous: '先前的判斷',
@@ -55,7 +58,7 @@ export const workingLabels = {
   ja: {
     title: '個人用の作業ファイル',
     privacy:
-      '選んだすべての出典と書きかけの文章を JSON ファイルに保存します。ファイルを入手した人は文章と引用先のリンクを読めます。出典の本文は含まれません。',
+      '現在読めない出典も含め、比較全体を JSON ファイルに保存します。ファイルを入手した人は文章と引用先のリンクを読めます。出典の本文は含まれません。',
     choose: '作業ファイルを選ぶ',
     incomplete:
       '各出典に固有の引用リンクが必要です。未確定のリンクを再確認するか削除してからコピーを保存してください。',
@@ -65,6 +68,7 @@ export const workingLabels = {
     check: '指定の出典を確認',
     warning:
       '置き換えると、このページの出典、文章、取り消し履歴は失われます。残す場合や先にコピーを保存する場合はキャンセルしてください。',
+    current: '置き換える前の主張',
     replace: '比較を置き換える',
     resume: '比較を再開',
     previous: '以前の評価',
@@ -74,7 +78,7 @@ export const workingLabels = {
   ko: {
     title: '개인 작업 파일',
     privacy:
-      '선택한 모든 출처와 작성 중인 글을 JSON 파일 하나에 저장합니다. 파일을 가진 사람은 누구나 글과 인용 링크를 볼 수 있습니다. 출처의 본문은 포함되지 않습니다.',
+      '지금 열 수 없는 출처를 포함해 비교 전체를 JSON 파일에 저장합니다. 파일을 가진 사람은 누구나 글과 인용 링크를 볼 수 있습니다. 출처의 본문은 포함되지 않습니다.',
     choose: '작업 파일 선택',
     incomplete:
       '출처마다 고유한 인용 링크가 필요합니다. 확인되지 않은 링크를 다시 확인하거나 삭제한 뒤 사본을 저장하세요.',
@@ -84,6 +88,7 @@ export const workingLabels = {
     check: '지정한 출처 확인',
     warning:
       '교체하면 이 페이지의 출처와 글, 실행 취소 기록이 사라집니다. 그대로 두거나 사본을 먼저 저장하려면 취소하세요.',
+    current: '교체될 기존 주장',
     replace: '현재 비교 교체',
     resume: '비교 계속하기',
     previous: '이전 평가',
@@ -93,7 +98,7 @@ export const workingLabels = {
   de: {
     title: 'Private Arbeitsdatei',
     privacy:
-      'Alle ausgewählten Quellen und Entwürfe in einer JSON-Datei sichern. Wer die Datei hat, kann deine Texte und die genauen Links lesen. Die Quelltexte bleiben außen vor.',
+      'Die JSON-Datei umfasst den ganzen Vergleich, auch nicht verfügbare Quellen. Wer die Datei hat, kann deine Texte und die genauen Links lesen. Die Quelltexte bleiben außen vor.',
     choose: 'Arbeitsdatei auswählen',
     incomplete:
       'Jede Quelle braucht einen eigenen exakten Link. Prüfe unvollständige Links erneut oder entferne sie, bevor du die Kopie speicherst.',
@@ -104,6 +109,7 @@ export const workingLabels = {
     check: 'Exakte Quellen prüfen',
     warning:
       'Beim Ersetzen gehen die Quellen und Texte dieser Seite sowie der Verlauf zum Rückgängigmachen verloren. Brich ab, um sie zu behalten oder zuerst eine Kopie zu sichern.',
+    current: 'Bisherige These',
     replace: 'Vergleich ersetzen',
     resume: 'Vergleich fortsetzen',
     previous: 'Frühere Einschätzung',
@@ -113,7 +119,7 @@ export const workingLabels = {
   fr: {
     title: 'Fichier de travail privé',
     privacy:
-      'Gardez toutes les sources choisies et vos écrits en cours dans un fichier JSON. Quiconque possède le fichier peut lire vos écrits et les liens exacts. Le texte des sources est exclu.',
+      'Le fichier JSON contient toute la comparaison, y compris les sources indisponibles. Quiconque possède le fichier peut lire vos écrits et les liens exacts. Le texte des sources est exclu.',
     choose: 'Choisir un fichier de travail',
     incomplete:
       'Chaque source exige un lien exact distinct. Vérifiez à nouveau les liens incomplets ou retirez-les avant de garder une copie.',
@@ -124,6 +130,7 @@ export const workingLabels = {
     check: 'Vérifier les sources exactes',
     warning:
       'Le remplacement efface les sources, les écrits et l’historique d’annulation de cette page. Annulez pour les garder ou en faire une copie au préalable.',
+    current: 'Affirmation à remplacer',
     replace: 'Remplacer la comparaison',
     resume: 'Reprendre la comparaison',
     previous: 'Évaluation précédente',
@@ -133,7 +140,7 @@ export const workingLabels = {
   es: {
     title: 'Archivo de trabajo privado',
     privacy:
-      'Guarda todas las fuentes elegidas y tus textos sin terminar en un archivo JSON. Quien tenga el archivo podrá leer tus textos y los enlaces exactos. Se excluye el texto de las fuentes.',
+      'El archivo JSON incluye toda la comparación, incluso las fuentes no disponibles. Quien tenga el archivo podrá leer tus textos y los enlaces exactos. Se excluye el texto de las fuentes.',
     choose: 'Elegir archivo de trabajo',
     incomplete:
       'Cada fuente requiere un enlace exacto distinto. Vuelve a comprobar los enlaces sin resolver o quítalos antes de guardar la copia.',
@@ -144,6 +151,7 @@ export const workingLabels = {
     check: 'Comprobar fuentes exactas',
     warning:
       'Al reemplazar se perderán las fuentes, los textos y el historial de deshacer de esta página. Cancela para conservarlos o guardar antes una copia.',
+    current: 'Afirmación que se sustituirá',
     replace: 'Reemplazar comparación',
     resume: 'Retomar comparación',
     previous: 'Evaluación anterior',
