@@ -939,6 +939,14 @@ export function MemoWorkspace({
                   </>
                 }
               />
+              {listAvailable && head && (
+                <div className="sr-only focus-within:not-sr-only max-lg:hidden">
+                  <Button type="button" variant="outline" className={knowledgeControl} onClick={showList}>
+                    <List aria-hidden />
+                    {topic ? m.notes_topic_title() : m.notes_workspace_list()}
+                  </Button>
+                </div>
+              )}
               {!readOnly ? (
                 <MemoOrganizationEditor
                   key={`tags-${editor}-${head?.versionId ?? 'new'}`}

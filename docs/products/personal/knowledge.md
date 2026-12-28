@@ -214,6 +214,8 @@ twelve more at a time. Choose the highlighted words to select them in the
 editor.
 
 Open the memo, check an item and **Save**. On a phone choose **Back to list**.
+On a desktop, Tab from **Save** to **Back to list** and press Enter to
+return to the remaining tasks in that memo.
 After the last check, look in **Tasks** → **All tasks done**. If the
 unfinished results are empty, **View completed checklists** keeps the other
 filters for you. To put an item back on your list, clear its check and save.

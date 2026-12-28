@@ -58,7 +58,11 @@ version change rebuilds the positions and labels the update.
 
 Choose **#3** under Dawn ferry. Check the selected line in the editor and
 **Save**. Return to **#2** and **#5** on North bank and the two remaining
-Estuary jobs. On a phone use **Back to list**. Completing the last item
+Estuary jobs. On desktop, moving through the controls in order took 31
+Tab presses from **Save** to the dusk call. The keyboard shortcut now
+appears one Tab after **Save**. Press Enter on **Back to list** to focus
+North bank and reach the dusk call in three more Tabs. On a phone tap
+**Back to list**. Completing the last item
 leaves a completed count in the review even when the result drops out of
 the unfinished filter. The review lives only in this visit and clears on a
 change of search or day.
