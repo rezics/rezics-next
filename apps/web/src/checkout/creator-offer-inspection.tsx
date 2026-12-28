@@ -69,7 +69,7 @@ export function CreatorOfferInspection({
     <section
       id={reading.inspectionId}
       aria-labelledby={`${reading.inspectionId}-heading`}
-      className="min-w-0 border-t pt-5 xl:sticky xl:top-20 xl:scroll-mt-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:pe-2 xl:pb-2 xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0 [&_h3]:scroll-mt-24 [&_summary]:scroll-mt-24"
+      className="min-w-0 border-t pt-5 [&_h3]:scroll-mt-24 [&_summary]:scroll-mt-24"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();

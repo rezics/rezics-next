@@ -83,12 +83,13 @@ export function RealmLeaveRecovery({
           >
             {m.realm_leave_check_before_retry()}
           </Button>
-          {refused && !reviewAccess ? (
+          {refused ? (
             <Button
               type="button"
               variant="outline"
-              className="ui-control text-start"
-              onClick={() => setReviewAccess(true)}
+              className="ui-control basis-full justify-start text-start"
+              aria-expanded={reviewAccess}
+              onClick={() => setReviewAccess(!reviewAccess)}
             >
               {m.realm_leave_review_access()}
             </Button>

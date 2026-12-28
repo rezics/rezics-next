@@ -1,14 +1,36 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { DurationFields } from './duration';
 import { ActivityMonth } from './period';
 import { useImportRefresh } from './run-timeline';
 import { LauncherImport } from './launcher-import';
 import { AppliedFilters, roleLabel } from './filters';
-import { LockKeyhole, Plus } from 'lucide-react';
+import { ListFilter, LockKeyhole, Plus } from 'lucide-react';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useQueryClient } from '@tanstack/react-query';
@@ -111,6 +133,7 @@ function timestamp(instant: string) {
 }
 
 function RecordForm({
+  heading,
   splitDuration,
   current,
   peers,
@@ -120,6 +143,7 @@ function RecordForm({
   onSave,
   onClose,
 }: {
+  heading: RefObject<HTMLHeadingElement | null>;
   splitDuration: boolean;
   current: Entry | null;
   peers?: readonly string[] | undefined;
@@ -129,10 +153,6 @@ function RecordForm({
   onSave: (command: FootprintCommand) => void;
   onClose: () => void;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
   const context = useId();
   const roles = useRef<HTMLDetailsElement>(null);
   const [selection, setSelection] = useState(initial);
@@ -176,16 +196,16 @@ function RecordForm({
     }
   }
   return (
-    <form onSubmit={submit} className="min-w-0 space-y-4 border-b border-border pb-5">
+    <form onSubmit={submit} className="min-w-0 space-y-4">
       <div className="space-y-1">
-        <h2
+        <DialogTitle
           ref={heading}
           tabIndex={-1}
           aria-describedby={current ? context : undefined}
-          className="scroll-mt-24 text-xl font-semibold"
+          className="w-fit max-w-[calc(100%-2.75rem)] scroll-mt-24 rounded-sm text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {current ? m.footprint_edit() : m.footprint_add()}
-        </h2>
+        </DialogTitle>
         {current && (
           <div id={context} className="text-sm">
             <p className="flex flex-wrap items-center gap-x-2 font-medium">
@@ -481,41 +501,28 @@ function SteamLookup({
   );
 }
 
-function DeleteRecord({ busy, onDelete }: { busy: boolean; onDelete: () => void }) {
+function DeleteRecord({ busy, onDelete, children }: { busy: boolean; onDelete: () => void; children: ReactNode }) {
   const [confirm, setConfirm] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   return (
-    <div className="contents">
-      <Button
-        ref={trigger}
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="ui-control-sm"
-        disabled={busy}
-        aria-expanded={confirm}
-        onClick={() => setConfirm(!confirm)}
+    <AlertDialog open={confirm} onOpenChange={setConfirm}>
+      <AlertDialogTrigger
+        render={<Button type="button" variant="ghost" size="sm" className="ui-control-sm" disabled={busy} />}
       >
         {m.footprint_delete()}
-      </Button>
-      {confirm && (
-        <div className="flex basis-full flex-wrap items-center gap-2 text-sm">
-          <p role="status">{m.footprint_confirm()}</p>
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              setConfirm(false);
-              trigger.current?.focus();
-            }}
-          >
+      </AlertDialogTrigger>
+      <AlertDialogContent initialFocus={cancel} className="wrap-anywhere">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{m.footprint_confirm()}</AlertDialogTitle>
+          <AlertDialogDescription className="text-start">{children}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancel} type="button" className="ui-control">
             {m.footprint_cancel()}
-          </Button>
-          <Button
-            className="ui-control"
+          </AlertDialogCancel>
+          <AlertDialogAction
             type="button"
+            className="ui-control"
             variant="destructive"
             disabled={busy}
             onClick={() => {
@@ -524,10 +531,10 @@ function DeleteRecord({ busy, onDelete }: { busy: boolean; onDelete: () => void 
             }}
           >
             {m.rw_personal_confirm()}
-          </Button>
-        </div>
-      )}
-    </div>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -619,6 +626,9 @@ export function FootprintPage({
   const correctedRow = useRef<HTMLLIElement>(null);
   const correctedEdit = useRef<HTMLButtonElement>(null);
   const messageId = useId();
+  const editorHeading = useRef<HTMLHeadingElement>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [invalidDates, setInvalidDates] = useState(false);
   const beforeInput = useRef<HTMLInputElement>(null);
   const dateError = useId();
@@ -658,12 +668,14 @@ export function FootprintPage({
   }, [pending, editor]);
   useEffect(() => {
     if (failure) error.current?.focus();
-  }, [failure]);
+  }, [failure, editor]);
   const filtered =
     address.progressSessionId || address.fromDay || address.beforeDay || subjectRoles.some((role) => address[role]);
   const dates = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
   function closeEditor() {
     setEditor(null);
+    // An unacknowledged write still owns its exact retry on the timeline.
+    if (failure === 'retryable') return;
     if (address.add) void navigate({ ...address, add: undefined });
     setFailure(null);
     setIntent(null);
@@ -790,6 +802,7 @@ export function FootprintPage({
       beforeInput.current?.focus();
       return;
     }
+    setFilterOpen(false);
     void navigate(
       updatedFilters(address, {
         targetId: filters.targetId?.id,
@@ -802,6 +815,37 @@ export function FootprintPage({
     );
   }
 
+  const feedback = failure && (
+    <div ref={error} tabIndex={-1} role="alert" className="flex scroll-mt-24 flex-wrap items-center gap-2">
+      <span>
+        {failure === 'refresh'
+          ? m.footprint_unavailable()
+          : failure === 'retryable'
+            ? m.footprint_failed_retryable()
+            : m.footprint_failed()}
+      </span>
+      {failure === 'refresh' && (
+        <Button
+          className="ui-control"
+          type="button"
+          onClick={() =>
+            void reload().then(
+              () => setFailure(null),
+              () => setFailure('refresh'),
+            )
+          }
+        >
+          {m.footprint_retry()}
+        </Button>
+      )}
+      {failure === 'retryable' && intent && (
+        <Button className="ui-control" type="button" onClick={() => void apply(intent.command, intent.key)}>
+          {m.footprint_retry()}
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl space-y-3 pb-8 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
@@ -812,12 +856,13 @@ export function FootprintPage({
             {m.rw_personal_private()}
           </p>
         </div>
-        {csrfToken && !editor && (
+        {csrfToken && (
           <Button
             ref={add}
             type="button"
+            aria-haspopup="dialog"
             className="ui-control"
-            disabled={busy}
+            disabled={browsingDisabled}
             onClick={(event) => {
               opener.current = event.currentTarget;
               setCorrection(undefined);
@@ -829,48 +874,37 @@ export function FootprintPage({
           </Button>
         )}
       </div>
-      {editor && (
-        <RecordForm
-          key={editor === 'new' ? 'new' : editor.id}
-          splitDuration={!!address.targetId}
-          current={editor === 'new' ? null : editor}
-          peers={editor === 'new' ? undefined : peers.get(editor.id)}
-          initial={selected(editor === 'new' ? address : editor, titles)}
-          busy={busy}
-          {...(address.progressSessionId ? { progressSessionId: address.progressSessionId } : {})}
-          onSave={(command) => void apply(command)}
-          onClose={closeEditor}
-        />
-      )}
-      {failure && (
-        <div ref={error} tabIndex={-1} role="alert" className="flex scroll-mt-24 flex-wrap items-center gap-2">
-          <span>
-            {failure === 'refresh'
-              ? m.footprint_unavailable()
-              : failure === 'retryable'
-                ? m.footprint_failed_retryable()
-                : m.footprint_failed()}
-          </span>
-          {failure === 'refresh' && (
-            <Button
-              className="ui-control"
-              type="button"
-              onClick={() =>
-                void reload().then(
-                  () => setFailure(null),
-                  () => setFailure('refresh'),
-                )
-              }
-            >
-              {m.footprint_retry()}
-            </Button>
-          )}
-          {failure === 'retryable' && intent && (
-            <Button className="ui-control" type="button" onClick={() => void apply(intent.command, intent.key)}>
-              {m.footprint_retry()}
-            </Button>
-          )}
-        </div>
+      {editor ? (
+        <Dialog
+          open
+          disablePointerDismissal
+          onOpenChange={(next) => {
+            if (!next && !pending) closeEditor();
+          }}
+        >
+          <DialogContent
+            className="grid-cols-[minmax(0,1fr)] wrap-anywhere sm:max-w-2xl"
+            initialFocus={editorHeading}
+            finalFocus={false}
+            showCloseButton={failure === 'retryable'}
+          >
+            <RecordForm
+              heading={editorHeading}
+              key={editor === 'new' ? 'new' : editor.id}
+              splitDuration={!!address.targetId}
+              current={editor === 'new' ? null : editor}
+              peers={editor === 'new' ? undefined : peers.get(editor.id)}
+              initial={selected(editor === 'new' ? address : editor, titles)}
+              busy={busy}
+              {...(address.progressSessionId ? { progressSessionId: address.progressSessionId } : {})}
+              onSave={(command) => void apply(command)}
+              onClose={closeEditor}
+            />
+            {feedback}
+          </DialogContent>
+        </Dialog>
+      ) : (
+        feedback
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-6">
         {filtered && (
@@ -898,10 +932,28 @@ export function FootprintPage({
             </Button>
           </div>
         )}
-        <details className="min-w-0 space-y-3 open:basis-full">
-          <NativeDisclosureSummary className="ui-control cursor-pointer content-center rounded-sm text-sm font-medium">
-            {m.footprint_filters()}
-          </NativeDisclosureSummary>
+        <Button
+          ref={filterButton}
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={browsingDisabled}
+          aria-haspopup="dialog"
+          aria-expanded={filterOpen}
+          onClick={() => setFilterOpen(true)}
+        >
+          <ListFilter aria-hidden />
+          {m.footprint_filters()}
+        </Button>
+        <ResponsiveDialog
+          open={filterOpen}
+          onOpenChange={setFilterOpen}
+          title={m.footprint_filters()}
+          description={null}
+          closeLabel={m.post_sections_close()}
+          finalFocus={() => filterButton.current ?? false}
+          className="sm:max-w-2xl"
+        >
           <form className="space-y-4" onSubmit={search}>
             <RolePickers value={filters} change={setFilters} disabled={browsingDisabled} />
             <div className="grid gap-3 sm:grid-cols-2" onChange={() => setInvalidDates(false)}>
@@ -931,12 +983,20 @@ export function FootprintPage({
               {m.footprint_filter()}
             </Button>
           </form>
-        </details>
+        </ResponsiveDialog>
         {address.targetId && (
           <ActivityMonth address={address} occurrence={firstDay} disabled={browsingDisabled} navigate={navigate} />
         )}
+        {address.targetId && (
+          <a
+            className="ui-control text-sm inline-flex items-center underline underline-offset-4"
+            href="#footprint-providers"
+          >
+            {m.footprint_provider_totals()}
+          </a>
+        )}
         {data.totals?.length !== 0 && (
-          <section className="min-w-0 has-[details[open]]:basis-full" aria-labelledby="footprint-totals">
+          <section className="min-w-0 basis-full" aria-labelledby="footprint-totals">
             <details open={!!address.targetId || data.totals === null}>
               <NativeDisclosureSummary
                 id="footprint-totals"
@@ -972,14 +1032,6 @@ export function FootprintPage({
               )}
             </details>
           </section>
-        )}
-        {address.targetId && (
-          <a
-            className="ui-control text-sm inline-flex items-center underline underline-offset-4"
-            href="#footprint-providers"
-          >
-            {m.footprint_provider_totals()}
-          </a>
         )}
       </div>
       <section className="space-y-2 border-t pt-4" aria-labelledby="footprint-timeline">
@@ -1097,6 +1149,7 @@ export function FootprintPage({
                       {entry.targetId && (
                         <Button
                           ref={entry === corrected ? correctedEdit : undefined}
+                          aria-haspopup="dialog"
                           aria-describedby={entry === corrected ? messageId : undefined}
                           type="button"
                           variant="ghost"
@@ -1116,7 +1169,17 @@ export function FootprintPage({
                         key={entry.revision}
                         busy={browsingDisabled}
                         onDelete={() => void apply({ action: 'retire', id: entry.id, revision: entry.revision })}
-                      />
+                      >
+                        <span className="block">
+                          {entry.targetId && <>{titles[entry.targetId] || m.footprint_unknown_subject()} · </>}
+                          {measurement(entry)}
+                        </span>
+                        <span className="flex flex-wrap gap-x-2">
+                          <OccurrenceTime entry={entry} includeDay />
+                          {entry.durationSeconds !== undefined && duration(entry.durationSeconds)}
+                        </span>
+                        {peers.has(entry.id) && <bdi>{entry.id}</bdi>}
+                      </DeleteRecord>
                     </div>
                   )}
                 </li>
@@ -1151,7 +1214,11 @@ export function FootprintPage({
       </section>
       {address.targetId && (
         <section className="space-y-3" aria-labelledby="footprint-providers">
-          <h2 tabIndex={-1} id="footprint-providers" className="scroll-mt-24 text-xl font-semibold">
+          <h2
+            tabIndex={-1}
+            id="footprint-providers"
+            className="scroll-mt-24 text-xl font-semibold"
+          >
             {m.footprint_provider_totals()}
           </h2>
           {!data.providers ? (
@@ -1176,7 +1243,12 @@ export function FootprintPage({
                     <DeleteRecord
                       busy={browsingDisabled}
                       onDelete={() => void apply({ action: 'remove-provider', id: item.id })}
-                    />
+                    >
+                      {providerLabels[item.provider]} · {item.sourceAccount} · {item.externalTitle} ·{' '}
+                      {duration(item.durationSeconds)} ·{' '}
+                      {item.window === 'lifetime' ? m.footprint_lifetime() : m.footprint_recent()} ·{' '}
+                      {timestamp(item.observedAt)}
+                    </DeleteRecord>
                   )}
                 </li>
               ))}

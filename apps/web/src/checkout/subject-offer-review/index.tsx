@@ -62,30 +62,28 @@ function ChoiceControls({
       aria-label={m.subject_choice_selection_heading({}, { locale })}
       className="min-w-0 space-y-4 border-t border-border pt-4"
     >
-      {!comparing && (
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
           {count === 1 && <span className="sr-only">{reading.operands[0]?.label}. </span>}
           {count === 1
             ? m.subject_choice_selection_one({}, { locale })
             : m.subject_choice_selection_two({}, { locale })}
         </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control text-start"
-          disabled={count !== 2}
-          aria-expanded={comparing}
-          aria-controls={comparing ? reading.id : undefined}
-          onClick={(event) => (comparing ? reading.close() : reading.compare(event.currentTarget))}
-        >
-          {comparing ? m.subject_choice_edit({}, { locale }) : m.subject_choice_compare({}, { locale })}
-        </Button>
-        <Button className="ui-control" type="button" variant="outline" onClick={reading.clear}>
+        <Button className="ui-control" type="button" variant="ghost" onClick={reading.clear}>
           {m.subject_choice_clear({}, { locale })}
         </Button>
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="ui-control w-full justify-start text-start"
+        disabled={count !== 2}
+        aria-expanded={comparing}
+        aria-controls={comparing ? reading.id : undefined}
+        onClick={(event) => (comparing ? reading.close() : reading.compare(event.currentTarget))}
+      >
+        {comparing ? m.subject_choice_edit({}, { locale }) : m.subject_choice_compare({}, { locale })}
+      </Button>
       {!comparing && (
         <>
           <SelectionSummary reading={reading} locale={locale} labels={labels} />

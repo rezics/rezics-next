@@ -643,10 +643,12 @@ export const CommunityReviewAndReturn: Story = {
     const page = within(canvas.getByRole('main'));
     const back = page.getByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_community()}` });
     await expect(back).toHaveAttribute('href', `/${getLocale()}/realms/${interfaceRealmId}/manage?section=community`);
-    const permissions = page.getByText(m.rw_access_authority(), { selector: 'summary' });
+    const permissions = page.getByRole('button', { name: m.rw_access_authority() });
     await userEvent.click(permissions);
-    await expect(within(permissions.closest('details')!).getByText('access:grant')).toBeVisible();
-    await userEvent.click(permissions);
+    const authority = await screen.findByRole('dialog', { name: m.rw_access_authority() });
+    await waitFor(() => expect(within(authority).getByText('access:grant')).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(permissions).toHaveFocus());
     const filter = await canvas.findByRole('searchbox', { name: m.rw_access_filter_grants() });
     await userEvent.type(filter, 'realm:participate{Enter}');
     await expect(page.getByRole('heading', { name: m.access_realm_members() })).toBeVisible();

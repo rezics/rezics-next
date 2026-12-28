@@ -503,12 +503,13 @@ test('review lists only current grantable actions and filters the admitted page 
   const io = ioFor(page);
   await show(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />);
   const canvas = within(host);
-  const authority = canvas.getByText(m.rw_access_authority(), { selector: 'summary' });
+  const authority = canvas.getByRole('button', { name: m.rw_access_authority() });
   await act(async () => user.click(authority));
-  const advice = within(authority.closest('details')!);
+  const advice = within(await within(document.body).findByRole('dialog', { name: m.rw_access_authority() }));
   expect(advice.getByText('realm:read')).toBeTruthy();
   expect(advice.getByText(page.authority.clientId)).toBeTruthy();
   expect(advice.queryByText('realm:ban')).toBeNull();
+  await act(async () => user.keyboard('{Escape}'));
   const filter = canvas.getByRole('searchbox', { name: m.rw_access_filter_grants() });
   await act(async () => user.type(filter, '@aki'));
   expect(canvas.getAllByRole('heading', { level: 3 }).map((node) => node.textContent)).toEqual(['Aki']);

@@ -47,7 +47,7 @@ export function SubjectOfferRows({
             onClick={(event) => {
               if (!reading.current()) event.preventDefault();
             }}
-            className={offer.title.length > 40 ? '[&_h3]:line-clamp-2' : ''}
+            className={`[&_[data-content-item-slot=actions]]:basis-full ${offer.title.length > 40 ? '[&_h3]:line-clamp-2' : ''}`}
             metadata={
               <div className="min-w-0 space-y-2">
                 <OfferPriceSummary offer={offer} locale={locale} />
@@ -67,7 +67,7 @@ export function SubjectOfferRows({
               </div>
             }
             actions={
-              <div className="flex min-w-0 max-w-md flex-wrap gap-2 @min-[40rem]/content-item:flex-col">
+              <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-1 [&>button]:justify-start">
                 <Button
                   type="button"
                   variant="outline"

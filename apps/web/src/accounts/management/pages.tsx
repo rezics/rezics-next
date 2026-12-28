@@ -3,7 +3,7 @@ import { operatorOpeningFragment, operatorCreationFragment } from '@rezics/auth-
 import { ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
   ArrowLeft,
@@ -966,12 +966,16 @@ function AccountProfile({ account, className }: { account: Identity; className: 
 
 function AccountChangeHelp() {
   return (
-    <details className="min-w-0 text-sm open:basis-full">
-      <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-muted-foreground">
-        {m.managed_changes_title()}
-      </NativeDisclosureSummary>
-      <p className="max-w-prose text-muted-foreground">{m.managed_operation_status()}</p>
-    </details>
+    <Menu
+      title={m.managed_changes_title()}
+      trigger={
+        <Button type="button" variant="ghost" className="ui-control min-h-11 text-start text-muted-foreground">
+          <CircleHelp aria-hidden />
+          {m.managed_changes_title()}
+        </Button>
+      }
+      content={<p className="max-w-prose text-sm wrap-anywhere">{m.managed_operation_status()}</p>}
+    />
   );
 }
 

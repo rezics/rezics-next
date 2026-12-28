@@ -1,7 +1,8 @@
 import { identityPeers, identifierPreview } from '@rezics/ui/short-identifier';
 import { useContext } from 'react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ChevronRight } from 'lucide-react';
+import { Menu } from '@rezics/ui/menu';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
@@ -260,19 +261,32 @@ export function WalletView({
               />
             );
             const details = (
-              <dl className="min-w-0 space-y-1 py-1 text-sm text-foreground">
+              <dl
+                tabIndex={selected ? undefined : 0}
+                aria-label={m.economy_transaction_references()}
+                className="min-w-0 space-y-1 rounded-sm py-1 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <dt className="text-muted-foreground">{m.statements_recorded()}</dt>
                   <dd className="tabular-nums">
                     <EconomyTime time={entry.recordedAt} locale={locale} timeZone="UTC" timeStyle="medium" />
                   </dd>
                 </div>
-                {(!cue || selected) && (
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <dt className="text-muted-foreground">{m.economy_statement_operation()}</dt>
-                    <dd className="min-w-0">{reference}</dd>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <dt className="text-muted-foreground">{m.economy_statement_operation()}</dt>
+                  <dd className="min-w-0">
+                    {selected ? (
+                      reference
+                    ) : (
+                      <ResourceIdentifier
+                        full
+                        value={entry.operationId}
+                        locale={locale}
+                        label={m.economy_statement_operation()}
+                      />
+                    )}
+                  </dd>
+                </div>
                 {entry.transactionId && (
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <dt className="text-muted-foreground">{m.economy_statement_transaction()}</dt>
@@ -316,21 +330,25 @@ export function WalletView({
                   {selected ? (
                     time
                   ) : (
-                    <details className="peer min-w-0 open:w-full">
-                      <NativeDisclosureSummary className="ui-control-sm">
-                        {time}
-                        <span className="sr-only"> · {m.economy_transaction_references()}</span>
-                      </NativeDisclosureSummary>
-                      {details}
-                      {!cue && !entry.transactionId && explain && <p className="pt-1">{explain()}</p>}
-                    </details>
+                    <Menu
+                      title={m.economy_transaction_references()}
+                      sheetDescription={statementKinds[entry.kind]()}
+                      trigger={
+                        <Button type="button" size="sm" variant="ghost" className="ui-control-sm px-0 text-start">
+                          {time}
+                          <span className="sr-only"> · {m.economy_transaction_references()}</span>
+                          <ChevronDown aria-hidden />
+                        </Button>
+                      }
+                      content={
+                        <div className="min-w-0 text-sm wrap-anywhere">
+                          {details}
+                          {!cue && !entry.transactionId && explain && <p className="pt-1">{explain()}</p>}
+                        </div>
+                      }
+                    />
                   )}
-                  {!selected && cue && (
-                    <div className="flex flex-wrap items-baseline gap-x-2 peer-open:w-full peer-open:[&>span:first-child]:inline">
-                      <span className="hidden">{m.economy_statement_operation()}</span>
-                      {reference}
-                    </div>
-                  )}
+                  {!selected && cue && reference}
                   {!selected && entry.transactionId && (
                     <EconomyLink
                       href={walletStatementEntryHref(locale, balance.asset.id, entry.transactionId, after)}

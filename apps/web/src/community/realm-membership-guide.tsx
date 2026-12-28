@@ -86,14 +86,14 @@ export function RealmMemberGuide({
       label={m.gapwelcome_title()}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open && current())}
-      className="max-w-md grow"
+      className="basis-full [&>summary]:w-full"
       onClickCapture={guard}
       onAuxClickCapture={guard}
       onContextMenuCapture={guard}
       onDragStartCapture={guard}
     >
       {open ? (
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 max-w-prose space-y-1">
           {discussion && discussionHref ? (
             <a
               href={discussionHref}

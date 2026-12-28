@@ -142,7 +142,7 @@ export function MyRealmsCurrentRowView({
           </Link>
         ) : null}
         {actions.manage.state === 'unavailable' || actions.leave.state !== 'available' || !controller?.ready ? (
-          <NativeDisclosure label={m.realm_membership_label()} className="text-muted-foreground open:basis-full">
+          <NativeDisclosure label={m.realm_membership_label()} className="basis-full text-muted-foreground">
             <div className="max-w-prose space-y-2">
               <AdviceStatus action="manage" advice={actions.manage} />
               <AdviceStatus action="leave" advice={actions.leave} />
@@ -156,7 +156,7 @@ export function MyRealmsCurrentRowView({
             variant="ghost"
             aria-expanded={Boolean(selected)}
             aria-controls={selected ? reviewId : undefined}
-            className="ui-control text-muted-foreground"
+            className="ui-control basis-full justify-start text-muted-foreground"
             onClick={(event) => {
               onLeaveSelect?.(event.currentTarget);
               controller.select(row);
