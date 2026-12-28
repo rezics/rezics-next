@@ -16,7 +16,6 @@ export function Editor({
   dirty,
   change,
   reset,
-  useStarter,
   save,
   busy,
 }: {
@@ -24,8 +23,7 @@ export function Editor({
   draft: Draft;
   dirty: boolean;
   change: (text: string) => void;
-  reset: (action: 'clear' | 'discard') => void;
-  useStarter: () => void;
+  reset: (action: 'clear' | 'discard' | 'starter') => void;
   save: () => void;
   busy: boolean;
 }) {
@@ -75,7 +73,7 @@ export function Editor({
             Clear editor
           </Button>
         ) : (
-          <Button variant="outline" className="ui-control" disabled={busy} onClick={useStarter}>
+          <Button variant="outline" className="ui-control" disabled={busy} onClick={() => reset('starter')}>
             Use starter
           </Button>
         )}

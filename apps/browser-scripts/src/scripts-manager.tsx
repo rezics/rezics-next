@@ -84,7 +84,7 @@ function App({ mark }: { mark: string }) {
   const [installedScope, setInstalledScope] = useState<Scope>('all');
   const [draft, setDraft] = useState<Draft>();
   const [pending, setPending] = useState<Reset>();
-  const { field, remember, forget } = useEditorPosition(!!pending);
+  const { field, remember, begin } = useEditorPosition(draft, !!pending);
   const dirty = !!draft && draft.text !== draft.initial;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -143,11 +143,7 @@ function App({ mark }: { mark: string }) {
     setPending(undefined);
     setNotice('');
     setError('');
-    forget();
-    if (action === 'clear') {
-      setDraft({ initial: '', text: '' });
-      field.current?.focus({ preventScroll: true });
-    } else if (action === 'discard') {
+    if (action === 'discard') {
       const origin = draft?.origin;
       setDraft(undefined);
       navigate(
@@ -156,8 +152,10 @@ function App({ mark }: { mark: string }) {
           : '#catalogue',
       );
     } else {
-      setDraft(startDraft(action));
-      navigate('#editor');
+      begin();
+      if (action === 'clear') setDraft({ initial: '', text: '' });
+      else setDraft(startDraft(action === 'starter' ? undefined : action));
+      if (page !== 'editor') navigate('#editor');
     }
   }
 
@@ -172,10 +170,7 @@ function App({ mark }: { mark: string }) {
       requestReset(release);
       return;
     }
-    if (!draft) {
-      forget();
-      setDraft(startDraft());
-    }
+    if (!draft) return reset('starter');
     setNotice('');
     navigate('#editor');
   }
@@ -353,7 +348,6 @@ function App({ mark }: { mark: string }) {
                 });
               }}
               reset={requestReset}
-              useStarter={() => setDraft(startDraft())}
               busy={busy || !state}
               save={() => void run(() => apply({ type: 'save', source: draft?.text ?? starter }, true))}
             />
