@@ -1,6 +1,6 @@
 import type { CompositionDocument } from '@rezics/composition';
 import seriesStarter from '@rezics/definitions/presentation/series/zone.json';
-import type { ZonePageResponse, ZonePublic } from '../appearance';
+import type { ZonePageResponse, ZonePublic } from '../../../zones/appearance';
 import { copyStarterIntro } from './starter-document';
 
 export const SERIES_CANDIDATE_IDS = {

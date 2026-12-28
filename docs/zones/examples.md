@@ -24,7 +24,7 @@ destination under current source access. Production exposure is a separate decis
 
 ### Index a store or imprint
 
-Use [catalogueIndexZoneConfiguration](../../apps/web/src/zones/examples/catalogue-index.ts) with
+Use [catalogueIndexZoneConfiguration](../../apps/web/src/kernel/fixtures/configured-zones/catalogue-index.ts) with
 `{ zoneId, source, labels, features, sinceYear }`. Leave mounts empty. These two choices of `source` use the
 same layout, navigation, date refinements and sorting.
 
@@ -64,7 +64,7 @@ payment authority. Record a publisher credit and a distribution listing separate
 
 ### Classify light novels
 
-[lightNovelZoneConfiguration](../../apps/web/src/zones/examples/light-novels.ts) uses `book/all` with
+[lightNovelZoneConfiguration](../../apps/web/src/kernel/fixtures/configured-zones/light-novels.ts) uses `book/all` with
 a `ListTabs` group. All four lists require `wdt:P7937` pointing to the selected literary form Concept.
 Narrow the new-release list by publication year, rank the whole set by public collections, or add a
 `schema:keywords` motif. Reader-selected terms refine the fixed condition. The illustration handbook
@@ -73,9 +73,9 @@ several volumes from a different shop qualify. The spotlight is a link to anothe
 
 ### Launch a single series
 
-Use [seriesSpecialZoneConfiguration](../../apps/web/src/zones/examples/series-special.ts) with
+Use [seriesSpecialZoneConfiguration](../../apps/web/src/kernel/fixtures/configured-zones/series-special.ts) with
 `{ zoneId, latestVolumeSubjectId, characterSubjectIds }`. The two character IDs follow
-[the cast order](../../apps/web/src/zones/examples/rainfall-station.ts) and open their encyclopedia pages.
+[the cast order](../../apps/web/src/kernel/fixtures/configured-zones/rainfall-station.ts) and open their encyclopedia pages.
 Mount one readable Collection containing the three volume Subjects and companion manga. Leave saved
 scopes empty to keep membership within the Collection. The featured BookEditorial card on the home
 and sample pages uses the same exact volume ID as the purchase shortcut. Before a volume is selected,
@@ -87,7 +87,7 @@ The Zone does not carry prices, seller credentials or purchasing permissions.
 
 ### Publish a thematic fan encyclopedia
 
-[topicEncyclopediaConfiguration](../../apps/web/src/zones/examples/topic-encyclopedia.ts) combines book,
+[topicEncyclopediaConfiguration](../../apps/web/src/kernel/fixtures/configured-zones/topic-encyclopedia.ts) combines book,
 manga, game, character and concept scopes. The work and character indexes select shared
 `schema:keywords` Concepts. On Home, switch from **Messengers** to **Ghost guides** to see Ren Shigure.
 The mixed Works list and glossary stay visible. The glossary selects terms in one `skos:inScheme` vocabulary. A local essay

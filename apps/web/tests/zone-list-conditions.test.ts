@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromComposition, toComposition } from '../src/features/pages/editor-config';
-import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
+import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
 import {
   editListConditions,
   exactItem,

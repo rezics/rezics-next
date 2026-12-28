@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
+import { BOOK_CANDIDATE_ZONE_IDS } from '../../../kernel/fake/zone-candidates/book';
 import { RoutedSettings } from '../settings/routed-settings';
 import type { RoutedZoneFixture } from '../settings/routed-fixture';
 import type { ZoneConfigureInput } from '../../../zones/appearance';
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { fixtureZoneId, zonesFixture, type Scenario } from '../../../features/zones/manage/fixtures';
+import { fixtureZoneId, zonesFixture, type Scenario } from '../owner-workspace/zone-management-fixtures';
 import { starterChoices } from '../../../features/zones/manage/starters';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';

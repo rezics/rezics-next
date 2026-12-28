@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { UI_LOCALES } from '@rezics/composition';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fieldGuidance } from '../src/features/zones/editor/error-guidance';
-import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
+import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
 import { ZoneIntroductionFields } from '../src/features/zones/editor/introduction-fields';
 import { ZoneEditorSession } from '../src/features/zones/editor/model';
 

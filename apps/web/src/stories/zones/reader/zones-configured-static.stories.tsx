@@ -7,7 +7,7 @@ import {
   configuredStaticZoneGuideFake as siteGuide,
   configuredStaticZoneHomeFake as siteHome,
   configuredStaticZonePrivateFake as privateZone,
-} from '../../../zones/static-fakes';
+} from '../../../kernel/fixtures/static-zones';
 import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { subject } from '../../../kernel/recorded/subject.json';
 import { PageStory, pageReady } from '../../page';

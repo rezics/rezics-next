@@ -13,7 +13,7 @@ import {
   composedZonePrivateMountFake,
   composedZoneSparseFake,
   composedZoneWithheldFake,
-} from '../src/zones/static-fakes';
+} from '../src/kernel/fixtures/static-zones';
 import { isolatePublicZonePage, receiveZonePage } from '../src/zones/receive';
 import { projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
 

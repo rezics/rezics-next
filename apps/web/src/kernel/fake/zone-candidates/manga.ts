@@ -1,6 +1,6 @@
 import type { CompositionDocument, ZoneConfiguration } from '@rezics/composition';
 import mangaStarter from '@rezics/definitions/presentation/manga/zone.json';
-import type { ZonePublic } from '../appearance';
+import type { ZonePublic } from '../../../zones/appearance';
 import { mangaCatalogueDocument, mangaCatalogueLinkedRoutes } from './manga-catalogue';
 import { mangaBrowseLinks, mangaCatalogueRoutes, mangaDiscoveryHome } from './manga-discovery';
 import { copyStarterIntro } from './starter-document';

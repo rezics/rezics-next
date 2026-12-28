@@ -2,7 +2,7 @@ import { chooseSelectValue, expectSelectValue } from '../../support/select-optio
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { zoneEditorFixture } from '../../../features/zones/editor/fixture';
+import { zoneEditorFixture } from './zone-editor-fixture';
 import { ZoneEditorSession } from '../../../features/zones/editor/model';
 import { EditorLoading, ZoneConfigurationEditor } from '../../../features/zones/editor/view';
 import { getLocale } from '../../../paraglide/runtime.js';

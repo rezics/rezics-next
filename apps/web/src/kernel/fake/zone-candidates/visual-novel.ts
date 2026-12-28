@@ -1,5 +1,5 @@
 import type { CompositionDocument } from '@rezics/composition';
-import type { ZonePageResponse, ZonePublic } from '../appearance';
+import type { ZonePageResponse, ZonePublic } from '../../../zones/appearance';
 
 export const visualNovelZoneIds = {
   preview: '0193c000-0008-7000-8000-000000000000',

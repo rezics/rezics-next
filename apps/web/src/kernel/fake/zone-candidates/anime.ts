@@ -1,6 +1,6 @@
 import type { CompositionDocument, ZoneConfiguration } from '@rezics/composition';
 import animeStarter from '@rezics/definitions/presentation/anime/zone.json';
-import type { ZonePageResponse } from '../appearance';
+import type { ZonePageResponse } from '../../../zones/appearance';
 import {
   animeBrowseDocument,
   animeCandidateSubjectIds,

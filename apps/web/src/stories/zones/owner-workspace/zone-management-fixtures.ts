@@ -1,7 +1,7 @@
 import { createKernelClient } from '@rezics/client';
-import { starterChoices } from './starters';
-import type { CreateCommand, LifecycleCommand, ListInput, OwnedZone } from './model';
-import { changeOwnedZone, createOwnedZone, readOwnedZones } from './request';
+import { starterChoices } from '../../../features/zones/manage/starters';
+import type { CreateCommand, LifecycleCommand, ListInput, OwnedZone } from '../../../features/zones/manage/model';
+import { changeOwnedZone, createOwnedZone, readOwnedZones } from '../../../features/zones/manage/request';
 
 export type Scenario =
   | 'list'

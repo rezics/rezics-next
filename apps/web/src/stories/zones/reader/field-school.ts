@@ -1,4 +1,4 @@
-import { configuredStaticZoneGuideFake as atlas } from '../../../zones/static-fakes';
+import { configuredStaticZoneGuideFake as atlas } from '../../../kernel/fixtures/static-zones';
 import { zoneReadVisit } from './zone-read-visit';
 
 export const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e83';

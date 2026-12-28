@@ -3,9 +3,15 @@ import { createKernelClient } from '@rezics/client';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { conditionMetadata } from '../../../search/condition-editor-model';
 import type { Release } from '../../../subject/definitions';
-import { staticZoneHomeFake } from '../../../zones/static-fakes';
-import { collections, loadConfiguration, mutate, preview } from './api';
-import type { Loaded, Transport, Visibility, ZoneConfigureInput, ZoneConfigurationResponse } from './model';
+import { staticZoneHomeFake } from '../../../kernel/fixtures/static-zones';
+import { collections, loadConfiguration, mutate, preview } from '../../../features/zones/editor/api';
+import type {
+  Loaded,
+  Transport,
+  Visibility,
+  ZoneConfigureInput,
+  ZoneConfigurationResponse,
+} from '../../../features/zones/editor/model';
 
 /** Contract-shaped fake API for isolated UI outcomes; it does not prove native authorization. */
 export function zoneEditorFixture(visibility: Visibility = 'private') {

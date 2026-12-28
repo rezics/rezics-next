@@ -8,7 +8,11 @@ import { collectionItemCount } from '../../../shell/collection-item-count';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { readerStateText } from '../../../shell/reader-facts';
 import { m } from '../../../paraglide/messages.js';
-import { BOOK_CANDIDATE_SUBJECT_IDS, BOOK_CANDIDATE_ZONE_IDS, bookZoneName } from '../../../zones/candidates/book';
+import {
+  BOOK_CANDIDATE_SUBJECT_IDS,
+  BOOK_CANDIDATE_ZONE_IDS,
+  bookZoneName,
+} from '../../../kernel/fake/zone-candidates/book';
 
 const meta = {
   title: 'Zones/Source Previews/Books',

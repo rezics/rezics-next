@@ -1,6 +1,6 @@
-import type { ZonePageResponse } from './appearance.ts';
-import subject from '../kernel/recorded/subject.json';
-import subjectPage from '../kernel/recorded/subject-page.json';
+import type { ZonePageResponse } from '../../zones/appearance.ts';
+import subject from '../recorded/subject.json';
+import subjectPage from '../recorded/subject-page.json';
 import { slug } from '@rezics/definitions/slug';
 
 /** Contract-shaped story data, not a recording or evidence of native Zone authorization. */

@@ -9,7 +9,7 @@ import {
   type CompositionNode,
   type PageFilter,
 } from '@rezics/composition';
-import { copy } from '../../zones/examples/rainfall-station';
+import { copy } from './configured-zones/rainfall-station';
 import release from '../recorded/definitions-release.json';
 import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import { catalogue, entryById, stores, type CatalogueEntry } from './zone-catalogue';

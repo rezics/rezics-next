@@ -6,7 +6,7 @@ import {
   characterCandidateSubjectRead,
   characterCandidateZoneIds,
   type CharacterCandidateHome,
-} from '../../zones/candidates/character';
+} from './zone-candidates/character';
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
 

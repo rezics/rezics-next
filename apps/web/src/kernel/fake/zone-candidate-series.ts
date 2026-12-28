@@ -26,7 +26,7 @@ import {
   seriesCandidateSubject,
   seriesCandidateZone,
   seriesCandidateZonePage,
-} from '../../zones/candidates/series';
+} from './zone-candidates/series';
 
 const profile = profileJson as PresentationProfile;
 const release = definitions.release as Release;

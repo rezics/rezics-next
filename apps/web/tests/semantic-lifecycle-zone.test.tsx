@@ -17,7 +17,7 @@ import type {
   ZoneOwned,
 } from '../src/features/zones/editor/model';
 import type { OwnerReadObservation } from '../src/features/zones/editor/owner-lifetime';
-import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
+import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11';
 const csrf = 'AAAAAAAAAAAAAAAAAAAAAA';

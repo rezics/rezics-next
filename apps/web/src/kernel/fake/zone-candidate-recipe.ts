@@ -21,7 +21,7 @@ import {
   recipeSubjectRead,
   recipeZone,
   type RecipeCandidateState,
-} from '../../zones/candidates/recipe';
+} from './zone-candidates/recipe';
 
 const profile = profileJson as PresentationProfile;
 const typeDefinitions = definitions.release.types as Record<string, { bases: string[] }>;

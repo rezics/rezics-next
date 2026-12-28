@@ -20,7 +20,8 @@ const restoreDomGlobals = installReactGlobals(window, {
 const { createRoot } = await import('react-dom/client');
 const { MyZonesLink } = await import('../src/features/zones/manage/return-link');
 const { ZonesOwnerWorkspace } = await import('../src/features/zones/manage/workspace');
-const { fixtureZone, fixtureZoneId, zonesFixture } = await import('../src/features/zones/manage/fixtures');
+const { fixtureZone, fixtureZoneId, zonesFixture } =
+  await import('../src/stories/zones/owner-workspace/zone-management-fixtures');
 const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(async () => {

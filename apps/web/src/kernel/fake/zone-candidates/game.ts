@@ -6,7 +6,7 @@ import {
   type PresentationProfile,
 } from '@rezics/composition';
 import platformProfileJson from '@rezics/composition/profiles/platform.json' with { type: 'json' };
-import type { ZonePageResponse, ZonePublic } from '../appearance';
+import type { ZonePageResponse, ZonePublic } from '../../../zones/appearance';
 import starterJson from '@rezics/definitions/presentation/game/zone.json' with { type: 'json' };
 import { copyStarterIntro } from './starter-document';
 

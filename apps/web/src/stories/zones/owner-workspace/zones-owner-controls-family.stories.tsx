@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ZonesOwnerWorkspace } from '../../../features/zones/manage/workspace';
-import { fixtureZone, zonesFixture, type Scenario } from '../../../features/zones/manage/fixtures';
+import { fixtureZone, zonesFixture, type Scenario } from './zone-management-fixtures';
 import { pageLimit, type ListOutcome, type OwnedZone } from '../../../features/zones/manage/model';
 import { OwnerLifetime } from '../../../features/zones/editor/owner-lifetime';
 import { sessionQuery } from '../../../session/query';

@@ -1,5 +1,5 @@
 import type { CompositionDocument, CompositionNode } from '@rezics/composition';
-import { anime, animeSpecial, animeSubjectMap } from '../../kernel/fixtures/anime-showcase';
+import { anime, animeSpecial, animeSubjectMap } from '../../fixtures/anime-showcase';
 
 export const animeCandidateSubjectIds = {
   film: '0193c100-0001-7000-8000-000000000001',

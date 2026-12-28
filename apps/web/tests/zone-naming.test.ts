@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { UI_LOCALES, pickZoneName } from '@rezics/composition';
 import { ZoneNameFields } from '../src/features/zones/editor/name-fields';
-import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
+import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
 import { ZoneEditorSession } from '../src/features/zones/editor/model';
 import { createOwnedZone } from '../src/features/zones/manage/request';
 import { copyStarter } from '../src/features/zones/manage/starters';

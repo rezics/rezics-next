@@ -8,11 +8,11 @@ import {
   type CompositionDocument,
   type ListSelection,
 } from '@rezics/composition';
-import release from '../../kernel/recorded/definitions-release.json';
-import prince from '../../kernel/recorded/subject-page.json';
-import princeRecord from '../../kernel/recorded/subject.json';
-import { matchesBookFilter } from '../visit';
-import type { ZonePageResponse, ZonePageTarget, ZonePublic } from '../appearance';
+import release from '../../recorded/definitions-release.json';
+import prince from '../../recorded/subject-page.json';
+import princeRecord from '../../recorded/subject.json';
+import { matchesBookFilter } from '../../../zones/visit';
+import type { ZonePageResponse, ZonePageTarget, ZonePublic } from '../../../zones/appearance';
 
 /** Synthetic gated development preview, deferred from official-site and public-release claims. */
 export const BOOK_CANDIDATE_ZONE_IDS = {

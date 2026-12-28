@@ -16,7 +16,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { linkKey } from '../../../shell/sidebar-model';
 import { zoneImageSrc, type ZonePageResponse, type ZonePublic } from '../../../zones/appearance';
-import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage } from '../../../zones/candidates/book';
+import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage } from '../../../kernel/fake/zone-candidates/book';
 import { PageStory } from '../../page';
 import { prepareDirectoryZoneBindings } from '../directory/directory-bindings';
 

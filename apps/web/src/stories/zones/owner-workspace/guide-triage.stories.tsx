@@ -1,6 +1,6 @@
 import type { ZonePage } from '@rezics/composition';
 import type { Meta } from '@storybook/react-vite';
-import { fixtureZoneId as id } from '../../../features/zones/manage/fixtures';
+import { fixtureZoneId as id } from './zone-management-fixtures';
 import { settingsStory } from '../settings/routed-settings';
 import type { RoutedZoneFixture } from '../settings/routed-fixture';
 

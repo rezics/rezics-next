@@ -1,8 +1,8 @@
 import type { SubjectRead } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import type { ZonePageResponse, ZonePublic } from '../appearance';
-import definitions from '../../kernel/recorded/definitions-release.json';
+import type { ZonePageResponse, ZonePublic } from '../../../zones/appearance';
+import definitions from '../../recorded/definitions-release.json';
 
 const release = definitions.release as Release;
 const characterType = 'wd:Q95074';
