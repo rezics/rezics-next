@@ -47,9 +47,21 @@ review answers as records. To recover the memos as notes, use
 folder, choose your notebook first. The destination handles sign-in, access,
 file review and any save. Back from a tool returns focus to its source link.
 
-Match the file to the task. For a memo progress record, open the original
-file first. A Bangumi collection and a file of episode marks go to different
-pages. For a saved study set, follow **Study cards → Transfer cards →
+Match the file to the task. The [second download](../../../../docs/research/product-visits/fileway.md)
+can have a number before the extension. Check which copy you chose in
+the receiving tool.
+
+- For a memo progress record, open the original file first.
+- Choose **Import a Bangumi collection** for works. For episode marks,
+  select the season in **Progress** and open **Compare episode marks**.
+  A private pairing record needs the original episode file first, then
+  **Resume from progress** in the same session.
+- Choose **Shelf file** to recheck a location in **Copies → Check shelf**.
+  An earlier observation is a suggestion during a new count.
+- Choose **Benchmarks · Decision sheet** to review a sheet against current
+  public reports. Saving the reviewed copy in this browser is separate.
+
+For a saved study set, follow **Study cards → Transfer cards →
 Transfer a saved set**. A card file stops at **Transfer cards**.
 
 [Import choices](import-choices.ts) share [Library formats](../library/personal-list-import/formats.ts)
