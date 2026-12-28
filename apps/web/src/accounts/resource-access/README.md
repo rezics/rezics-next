@@ -11,8 +11,10 @@ Direct visits return to the known resource, platform exposure for the global res
 scope is unavailable.
 Use ordinary routed navigation so a draft or unresolved command can still interrupt departure.
 
-Lead with resource and acting authority. The authority disclosure lists the current client's grantable actions,
-separate from a recipient's grant or an installed role's expansion. A grant is one source of access.
+Lead with resource and acting authority. Show the current client's grantable actions and each installed role's
+permissions in separate anchored panels or phone sheets. Keep the recipient visible in the role sheet.
+A grant is one source of access. Give Add grant and each staff template its own row so the in-page editor
+can keep the grant list, other commands and departure controls available during review.
 Show direct permissions by name, keeping unknown codes visible. The details menu retains exact identifiers.
 Lists and change reviews use the same local dates and say when access has no end date or no time limit.
 Filter just the returned window by recipient, status, role or permission. Use the shell's page search when

@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AccountManagementPage } from '../../../accounts/management/pages';
 import { PageStory, PatternStory } from '../../page';
-import { directoryLinkName, ready, reviewParameters } from './support';
+import { directoryLinkName, inspectChangeHelp, ready, reviewParameters } from './support';
 const meta = {
   title: 'Account/Managed Accounts/Account Management',
   id: 'pages-account-management-account',
@@ -104,8 +104,7 @@ async function accountControls({ canvasElement }: { canvasElement: HTMLElement }
   await expect(refresh).toHaveFocus();
   await expect(refresh.matches(':focus-visible')).toBe(true);
   await expect(retrySupplied).toHaveBeenCalledTimes(1);
-  await userEvent.click(canvas.getByText(m.managed_changes_title(), { selector: 'summary' }));
-  await expect(canvas.getByText(m.managed_operation_status())).toBeVisible();
+  await inspectChangeHelp(canvasElement);
 }
 export const LongSelfRtl: Story = {
   render: () => suppliedAccount(),

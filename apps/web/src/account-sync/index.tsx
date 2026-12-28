@@ -1,3 +1,15 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -30,6 +42,8 @@ function Controls({ adapter, onApplied, explain, row }: Props) {
   const [clear, setClear] = useState<string>();
   const panel = useId();
   const toggle = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const problem = state.conflicts[0];
   const busy = state.status === 'working';
   function preview(value: string | null) {
@@ -45,16 +59,136 @@ function Controls({ adapter, onApplied, explain, row }: Props) {
     }
   }
   function close() {
-    toggle.current?.focus({ preventScroll: true });
+    if (row) toggle.current?.focus({ preventScroll: true });
     setOpen(false);
     setClear(undefined);
   }
+  const controls = !state.enabled ? (
+    <div className="grid max-w-prose gap-2 pb-2">
+      {explain && <p>{explain}</p>}
+      <p>{t.explain}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className="ui-control-sm"
+          onClick={() => {
+            state.enable(true);
+            close();
+          }}
+        >
+          {t.start}
+        </Button>
+        <Button type="button" size="sm" className="ui-control-sm" variant="ghost" onClick={close}>
+          {t.cancel}
+        </Button>
+      </div>
+    </div>
+  ) : (
+    <div className="grid max-w-prose gap-2 pb-2">
+      {problem && (
+        <>
+          <dl className="grid gap-1 [overflow-wrap:anywhere]">
+            <dt className="text-muted-foreground">{t.device}</dt>
+            <dd>{preview(problem.local)}</dd>
+            <dt className="text-muted-foreground">{t.account}</dt>
+            <dd>{preview(problem.remote)}</dd>
+          </dl>
+          <p>{t.replace}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ui-control-sm"
+              onClick={() => {
+                (row ? toggle : title).current?.focus({ preventScroll: true });
+                void state.run({ ...problem, use: 'local' });
+              }}
+            >
+              {t.local}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ui-control-sm"
+              onClick={() => {
+                (row ? toggle : title).current?.focus({ preventScroll: true });
+                void state.run({ ...problem, use: 'remote' });
+              }}
+            >
+              {t.remote}
+            </Button>
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ui-control-sm"
+          disabled={busy}
+          onClick={() => void state.run()}
+        >
+          {t.now}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="ui-control-sm"
+          onClick={() => {
+            state.enable(false);
+            close();
+          }}
+        >
+          {t.stop}
+        </Button>
+        {(state.cursor || clear) && (
+          <AlertDialog open={!!clear} onOpenChange={(next) => setClear(next ? state.cursor : undefined)}>
+            <AlertDialogTrigger
+              render={<Button type="button" variant="ghost" size="sm" className="ui-control-sm" disabled={busy} />}
+            >
+              {t.clear}
+            </AlertDialogTrigger>
+            <AlertDialogContent initialFocus={cancel}>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t.clear}</AlertDialogTitle>
+                <AlertDialogDescription>{t.confirm}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel ref={cancel} type="button" className="ui-control">
+                  {t.cancel}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  type="button"
+                  variant="destructive"
+                  className="ui-control"
+                  disabled={busy || !clear}
+                  onClick={() => {
+                    if (!clear || busy) return;
+                    void state.run({ use: 'clear', cursor: clear });
+                    close();
+                  }}
+                >
+                  {t.erase}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </div>
+    </div>
+  );
   return (
     <div className="min-w-0 max-w-full text-sm" role="group" aria-label={t.name}>
       <button
         ref={toggle}
         type="button"
-        aria-controls={panel}
+        aria-controls={row || open ? panel : undefined}
+        aria-haspopup={row ? undefined : 'dialog'}
         aria-expanded={open}
         className={
           row
@@ -85,109 +219,33 @@ function Controls({ adapter, onApplied, explain, row }: Props) {
           </>
         )}
       </button>
-      <div id={panel} hidden={!open} className={row ? 'py-3' : undefined}>
-        {!state.enabled ? (
-          <div className="grid max-w-prose gap-2 pb-2">
-            {explain && <p>{explain}</p>}
-            <p>{t.explain}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  state.enable(true);
-                  close();
-                }}
-              >
-                {t.start}
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={close}>
-                {t.cancel}
-              </Button>
-            </div>
-          </div>
-        ) : clear ? (
-          <div className="grid max-w-prose gap-2 pb-2">
-            <p>{t.confirm}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  void state.run({ use: 'clear', cursor: clear });
-                  close();
-                }}
-              >
-                {t.erase}
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => setClear(undefined)}>
-                {t.cancel}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="grid max-w-prose gap-2 pb-2">
-            {problem && (
-              <>
-                <dl className="grid gap-1 [overflow-wrap:anywhere]">
-                  <dt className="text-muted-foreground">{t.device}</dt>
-                  <dd>{preview(problem.local)}</dd>
-                  <dt className="text-muted-foreground">{t.account}</dt>
-                  <dd>{preview(problem.remote)}</dd>
-                </dl>
-                <p>{t.replace}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      toggle.current?.focus();
-                      void state.run({ ...problem, use: 'local' });
-                    }}
-                  >
-                    {t.local}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      toggle.current?.focus();
-                      void state.run({ ...problem, use: 'remote' });
-                    }}
-                  >
-                    {t.remote}
-                  </Button>
-                </div>
-              </>
-            )}
-            <div className="flex flex-wrap items-center gap-1">
-              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void state.run()}>
-                {t.now}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  state.enable(false);
-                  close();
-                }}
-              >
-                {t.stop}
-              </Button>
-              {state.cursor && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setClear(state.cursor)}>
-                  {t.clear}
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      {row ? (
+        <div id={panel} hidden={!open} className="py-3">
+          {controls}
+        </div>
+      ) : (
+        <Dialog open={open} onOpenChange={(next) => !next && close()}>
+          <DialogContent
+            id={panel}
+            initialFocus={title}
+            finalFocus={toggle}
+            className="data-[nested-dialog-open]:opacity-25"
+          >
+            <DialogTitle
+              ref={title}
+              tabIndex={-1}
+              className="w-fit rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t.name}
+            </DialogTitle>
+            <p role="status" className="text-muted-foreground">
+              {t[state.status]}
+              {state.conflicts.length ? ' (' + state.conflicts.length + ')' : ''}
+            </p>
+            {controls}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

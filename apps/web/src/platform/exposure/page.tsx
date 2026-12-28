@@ -188,7 +188,7 @@ function ExposureView({
               review={(group) => intent?.group === group && change}
               actions={({ group, open }, label) =>
                 offered.length > 0 && (
-                  <div className="flex min-w-0 flex-wrap gap-2">
+                  <div className="grid min-w-0 gap-1">
                     {offered.map((action) => (
                       <Button
                         key={action}

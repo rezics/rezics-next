@@ -2,7 +2,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useRef, useState } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import type { EconomyAdmission, PredictionViewData, SpotViewData } from '../../../economy/native';
 import { EconomyFrame, EconomyNotice } from '../../../economy/frame';
 import { storyViewerId } from '../../../kernel/fake/identities';
@@ -144,8 +144,8 @@ export const Wallet: Story = {
   render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={largeWallet} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const code = await canvas.findByText(shortenIdentifier(walletFixtureLongOperation));
-    await expect(code).not.toBeVisible();
+    await canvas.findByRole('region', { name: m.economy_statement_asset({ asset: 'TEST-CREDIT' }) });
+    await expect(canvas.queryByText(shortenIdentifier(walletFixtureLongOperation))).toBeNull();
     await expect(canvas.getByRole('link', { name: walletFixtureLongAsset })).toBeVisible();
     const page = canvas.getByRole('heading', { name: m.economy_wallet(), level: 1 }).closest('article')!;
     await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
@@ -189,12 +189,26 @@ export const WalletLastPages: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-239' })).toBeVisible();
-    const code = canvas.getByText('fixture-operation-1');
-    await userEvent.click(code.closest('details')!.querySelector('summary')!);
-    await expect(code).toBeVisible();
+    await inspectWalletOperation(canvasElement, -1, 'fixture-operation-1');
     await expect(canvas.queryByRole('link', { name: m.economy_next_page() })).toBeNull();
   },
 };
+
+async function inspectWalletOperation(canvasElement: HTMLElement, index: number, expected: string) {
+  const statement = await within(canvasElement).findByRole('region', {
+    name: m.economy_statement_asset({ asset: 'TEST-CREDIT' }),
+  });
+  const trigger = within(statement)
+    .getAllByRole('button', {
+      name: (label) => label.includes(m.economy_transaction_references()),
+    })
+    .at(index)!;
+  await userEvent.click(trigger);
+  const panel = await screen.findByRole('dialog', { name: m.economy_transaction_references() });
+  await waitFor(() => expect(within(panel).getByText(expected)).toBeVisible());
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(trigger).toHaveFocus());
+}
 
 export const WalletPagination: Story = {
   tags: ['!dev'],
@@ -205,17 +219,17 @@ export const WalletPagination: Story = {
     const balancesTitle = m.economy_balances();
     const move = (section: string, direction: string) =>
       userEvent.click(within(canvas.getByRole('navigation', { name: section })).getByRole('link', { name: direction }));
-    await canvas.findByText(shortenIdentifier(walletFixtureLongOperation));
+    await inspectWalletOperation(canvasElement, 0, walletFixtureLongOperation);
     await move(statementTitle, m.economy_next_page());
-    await expect(await canvas.findByText('fixture-operation-245')).not.toBeVisible();
-    await expect(canvas.getByRole('heading', { name: statementTitle })).toHaveFocus();
-    await expect(canvas.queryByText(shortenIdentifier(walletFixtureLongOperation))).toBeNull();
+    await waitFor(() => expect(canvas.getByRole('heading', { name: statementTitle })).toHaveFocus());
+    await inspectWalletOperation(canvasElement, 0, 'fixture-operation-245');
     await move(balancesTitle, m.economy_next_page());
     await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
-    await expect(canvas.getByText('fixture-operation-245')).not.toBeVisible();
     await expect(canvas.getByRole('heading', { name: balancesTitle })).toHaveFocus();
+    await inspectWalletOperation(canvasElement, 0, 'fixture-operation-245');
     await move(statementTitle, m.economy_first_page());
-    await expect(await canvas.findByText(shortenIdentifier(walletFixtureLongOperation))).not.toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { name: statementTitle })).toHaveFocus());
+    await inspectWalletOperation(canvasElement, 0, walletFixtureLongOperation);
     await expect(canvas.getByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
   },
 };

@@ -26,7 +26,7 @@ export function LinkList({
       </h4>
       <ol className="divide-y">
         {links.map(({ label, url }, i) => (
-          <li key={i} className="flex items-center gap-2 py-2">
+          <li key={i} className="flex items-start gap-2 py-2">
             <div className="min-w-0 flex-1 wrap-anywhere">
               {i + 1}.{' '}
               <bdi className="font-medium">{label.trim() || m.settings_profile_link_row({ number: i + 1 })}</bdi>

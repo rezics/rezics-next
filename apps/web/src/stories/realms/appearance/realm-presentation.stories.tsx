@@ -1,6 +1,6 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { RealmAppearanceSettings } from '../../../community/realm-presentation-settings';
 import type { RealmAppearanceAdapter, RealmAppearanceCommand } from '../../../community/realm-presentation';
 import {
@@ -70,17 +70,14 @@ export const Available: Story = {
     await view.findByText('A thoughtful reading room');
     const read = view.getByRole('link', { name: m.realm_appearance_open_revision() });
     await expect(read).toHaveAttribute('href', expect.stringContaining(rulesLink));
-    const reference = view.getByText(m.rwrealmrevision_address(), { selector: 'summary' });
+    const reference = view.getByRole('button', { name: m.rwrealmrevision_address() });
     await userEvent.click(reference);
-    await expect(reference.closest('details')).toHaveAttribute('open');
-    const address = view.getByRole('textbox', { name: m.rwrealmrevision_address() });
+    const address = await screen.findByRole('textbox', { name: m.rwrealmrevision_address() });
+    await waitFor(() => expect(address).toBeVisible());
     await expect(address).toHaveValue(read.getAttribute('href'));
     await expect(address).toHaveAttribute('readonly');
-    await userEvent.tab();
-    await expect(address).toHaveFocus();
-    await userEvent.tab({ shift: true });
-    await userEvent.click(reference);
-    await expect(reference.closest('details')).not.toHaveAttribute('open');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(reference).toHaveFocus());
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_use_selection() }));
   },
 };

@@ -2,12 +2,12 @@ import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Menu } from '@rezics/ui/menu';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
 import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { Tombstone } from '@rezics/ui/tombstone';
 import { Input } from '@rezics/ui/shadcn/input';
 
-import { Users, Clock, Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
+import { ChevronDown, Users, Clock, Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceDetails } from '../../resource-details';
@@ -33,15 +33,23 @@ export function mayChangeGrant(page: AccessSnapshot, grant: Grant) {
   return page.mutationState === 'ready' && grant.manageable && grant.subject.kind !== 'realm';
 }
 
-function GrantPermissions({ grant }: { grant: Grant }) {
+function GrantPermissions({ grant, description, context }: { grant: Grant; description: string; context: string }) {
   if (grant.kind === 'role') {
+    const label = `${m.access_review_expansion()} (${grant.actions.length})`;
     return (
-      <details className="min-w-0 open:basis-full">
-        <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-primary">
-          {m.access_review_expansion()} ({grant.actions.length})
-        </NativeDisclosureSummary>
-        {grant.actions.length ? <PermissionExpansion actions={grant.actions} /> : <p>{m.access_role_unavailable()}</p>}
-      </details>
+      <Menu
+        title={label}
+        sheetDescription={context}
+        trigger={
+          <Button type="button" variant="link" className="ui-control-sm px-0 text-start" aria-describedby={description}>
+            {label}
+            <ChevronDown aria-hidden />
+          </Button>
+        }
+        content={
+          grant.actions.length ? <PermissionExpansion actions={grant.actions} /> : <p>{m.access_role_unavailable()}</p>
+        }
+      />
     );
   }
   return grant.actions.map((action) => {
@@ -150,16 +158,10 @@ export function GrantList({
               : grant.actions.length === 1
                 ? permissionPresentation(grant.actions[0]!).label
                 : `${label} (${grant.actions.length})`;
-          const menuTitle = [
-            menuLabel,
-            context,
-            unnamed && shortenIdentifier(subject.id, peers),
-            group,
-            permission,
-            status,
-          ]
+          const grantContext = [context, unnamed && shortenIdentifier(subject.id, peers), group, permission, status]
             .filter(Boolean)
             .join(' · ');
+          const menuTitle = `${menuLabel} · ${grantContext}`;
           return (
             <li
               key={grantReference(grant)}
@@ -194,7 +196,7 @@ export function GrantList({
               <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-3 @3xl:col-span-1 @3xl:flex-col">
                 <p className={grant.role ? 'font-semibold' : 'order-last text-muted-foreground'}>{label}</p>
                 {grant.role && label === m.access_role_installed() && <code className="text-xs">{grant.role}</code>}
-                <GrantPermissions grant={grant} />
+                <GrantPermissions grant={grant} description={description} context={grantContext} />
               </div>
               <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-3 @3xl:col-span-1 @3xl:block">
                 <p className="inline-flex items-center gap-2 font-medium">

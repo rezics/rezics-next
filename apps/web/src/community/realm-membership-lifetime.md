@@ -64,7 +64,7 @@ new follow or retire the guide. Only an observed follow displays the notificatio
 ## Getting started
 
 On either Realm Home route, **Getting started** opens in place after an acknowledged join and a fresh Home
-observation confirm membership and participation. Returning members can open it beside **Joined**. The guide
+observation confirm membership and participation. Returning members can open it on its own row below the Realm actions. The guide
 leaves focus with the membership or shelf controls. Pending decisions and unresolved commands keep it hidden.
 
 The guide leads with the discussion or start action. Keep the introduction preview on pages where

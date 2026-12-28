@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -97,6 +97,7 @@ export function Availability({
   actions(row: Group, name: string): ReactNode;
   review(group: string): ReactNode;
 }) {
+  const observed = useId();
   const [source, setSource] = useState(false);
   const audit = useStaffDuty('audit');
   const at = rows[0]?.at;
@@ -142,31 +143,35 @@ export function Availability({
   ];
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm empty:hidden">
         {paged && <span>{m.exposure_groups()}</span>}
         {readOnly && (
           <span role="status" className="font-medium">
             {m.exposure_actions_unavailable()}
           </span>
         )}
-        <p className="text-muted-foreground">
-          {m.exposure_observed_at()}{' '}
-          <time dateTime={at} className="tabular-nums">
-            {observationTime(at)}
-          </time>
-        </p>
+      </div>
+      <div className="min-w-0 text-sm">
         <Button
           type="button"
           variant="ghost"
-          className="ui-control gap-1 px-1 text-muted-foreground"
+          className="ui-control w-full flex-wrap justify-start gap-2 px-1 text-start text-muted-foreground"
+          aria-label={source ? m.exposure_hide_source() : m.exposure_show_source()}
+          aria-describedby={observed}
           aria-expanded={source}
           onClick={() => setSource(!source)}
         >
+          <span id={observed}>
+            {m.exposure_observed_at()}{' '}
+            <time dateTime={at} className="tabular-nums">
+              {observationTime(at)}
+            </time>
+          </span>
           <DisclosureLabels moreLabel={m.exposure_show_source()} lessLabel={m.exposure_hide_source()} />
           <ChevronDown aria-hidden className={source ? 'rotate-180' : ''} />
         </Button>
         {source && (
-          <code dir="ltr" className="basis-full select-all">
+          <code dir="ltr" className="block select-all">
             {at}
           </code>
         )}

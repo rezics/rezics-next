@@ -545,7 +545,7 @@ function NativeMembership({
     !joined
   )
     return null;
-  return (
+  const membership = (
     <section
       ref={summary}
       tabIndex={-1}
@@ -554,7 +554,9 @@ function NativeMembership({
       className={
         joined && !attempt && !refused && source.actions.participate === 'admitted'
           ? 'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 [overflow-wrap:anywhere]'
-          : 'min-w-0 space-y-3 [overflow-wrap:anywhere]'
+          : admissionAccountId && admissionCurrent()
+            ? 'min-w-0 basis-full space-y-3 [overflow-wrap:anywhere]'
+            : 'min-w-0 space-y-3 [overflow-wrap:anywhere]'
       }
       data-slot="realm-membership"
       data-member-state={source.viewer.state === 'member' ? source.viewer.membership : source.viewer.state}
@@ -662,6 +664,11 @@ function NativeMembership({
           </Button>
         ) : null}
       </div>
+    </section>
+  );
+  return (
+    <>
+      {membership}
       {guide && !attempt && !refused && guideCurrent() ? (
         <RealmMemberGuide
           key={`${lifetime?.admission.readId}:${observationVersion}:${caller.revision}`}
@@ -675,7 +682,7 @@ function NativeMembership({
           checkMembership={onCheckMembership}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 

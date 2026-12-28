@@ -438,7 +438,7 @@ function RealmSetupFormVisit({
               </div>
             </NativeDisclosure>
             {context.edited ? (
-              <div className="flex flex-wrap items-center gap-2 pb-3">
+              <div className="flex flex-wrap items-start gap-2 pb-3">
                 {incomplete ? (
                   <p role="status" className="text-sm">
                     {context.selected?.phase === 'loading' ? m.realm_setup_loading() : m.setup_context_incomplete()}

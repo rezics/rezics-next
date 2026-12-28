@@ -205,18 +205,27 @@ export function RealmAppsEditor({ active, isCurrent, subject, csrfToken, realmId
       <p role="status" className="text-sm">
         {busy ? label.saving : result ? label[result] : null}
       </p>
-      <div className="flex flex-wrap gap-2">
-        {editing && !full && (
+      {editing && !full && (
+        <div className="min-w-0 space-y-3">
           <Button
             type="button"
-            className="ui-control"
+            className="ui-control w-full justify-between"
             variant="outline"
             aria-expanded={choose}
             onClick={() => setChoose(!choose)}
           >
             {choose ? label.close : label.browse}
           </Button>
-        )}
+          {choose && (
+            <DirectoryPicker
+              active={active}
+              chosen={draft}
+              onAdd={(listing) => change([...draft, listing.app.app_id], listing)}
+            />
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {editing && changed && (
           <>
             <Button
@@ -261,13 +270,6 @@ export function RealmAppsEditor({ active, isCurrent, subject, csrfToken, realmId
           </Button>
         )}
       </div>
-      {editing && choose && !full && (
-        <DirectoryPicker
-          active={active}
-          chosen={draft}
-          onAdd={(listing) => change([...draft, listing.app.app_id], listing)}
-        />
-      )}
     </section>
   );
 }

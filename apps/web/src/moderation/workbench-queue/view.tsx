@@ -323,7 +323,13 @@ export function WorkbenchView({
         ) : place ? (
           <BoardReturn boardId={place} onNavigate={navigate} />
         ) : null}
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div
+          className={
+            queueScope
+              ? 'flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'
+              : 'min-w-0 space-y-3'
+          }
+        >
           {queueScope ? (
             <>
               <PageHeading

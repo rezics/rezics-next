@@ -55,7 +55,7 @@ export function ManualModerationScope({
   const control = 'ui-control w-full';
   const address = publicationAddress(place);
   return (
-    <details className="min-w-0">
+    <details className="min-w-0 max-w-xl">
       <NativeDisclosureSummary className="ui-control w-fit content-center text-sm font-medium">
         {m.moderation_manual_heading()}
       </NativeDisclosureSummary>
