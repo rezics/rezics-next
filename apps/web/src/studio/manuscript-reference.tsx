@@ -255,7 +255,7 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
               </div>
             </div>
           ) : (
-            <p className="studio-help">{copy.choose}</p>
+            <p className="studio-help">{scenes ? sceneCopy[locale].choose : copy.choose}</p>
           )}
           {!answer && (
             <p role="status">

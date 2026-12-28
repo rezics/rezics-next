@@ -137,7 +137,7 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
   const offset = (previewPage - 1) * 20;
   const proof = typeof preview === 'object' ? preview : undefined;
   return (
-    <div className="grid min-w-0 gap-3 text-sm wrap-anywhere" data-private-writing>
+    <div className="grid min-w-0 gap-2 text-sm wrap-anywhere sm:gap-3" data-private-writing>
       <div className="flex flex-wrap items-center gap-x-3">
         <h3 ref={focus} tabIndex={-1} className="font-semibold outline-none" dir="auto">
           {item.title}
@@ -287,7 +287,7 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
                 role="region"
                 aria-label={m.thread_portable_preview({}, options)}
                 tabIndex={0}
-                className="max-h-[32dvh] overflow-auto rounded-lg border p-3 text-base"
+                className="max-h-[25dvh] overflow-auto rounded-lg border p-3 text-base sm:max-h-[32dvh]"
               >
                 <DocumentBody
                   locale={locale}
@@ -299,7 +299,7 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
           ) : (
             <p role="alert" className="text-destructive">
               {typeof preview === 'number'
-                ? copy.unsupported + ' · ' + preview
+                ? copy.unsupported.replace('{n}', String(preview))
                 : preview === 'empty'
                   ? m.thread_portable_empty({}, options)
                   : preview === 'limit'

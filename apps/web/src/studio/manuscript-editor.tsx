@@ -55,6 +55,7 @@ import { releaseCopy } from './hosted-release-preparation-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
 import { ManuscriptReference } from './manuscript-reference';
+import { sceneCopy } from './chapter-scene-copy';
 import { referenceCopy } from './manuscript-reference-copy';
 import { ChapterReturn } from './manuscript-return-view';
 import { ChapterCheckpoint } from './chapter-checkpoint-view';
@@ -524,6 +525,12 @@ function Editor({
     !review &&
     !error &&
     (phase === 'editing' || sending || phase === 'confirming');
+  const canStartScene =
+    canReference &&
+    owner?.item.threadId === null &&
+    owner.item.catalogueId === selection.catalogueId &&
+    sameHostedViewer(owner.viewer, binding.viewer) &&
+    visit.canStartScene(state);
   useLayoutEffect(() => {
     if (!canReference) setReference(false);
   }, [canReference]);
@@ -866,10 +873,7 @@ function Editor({
           {reference && canReference && selection.kind === 'chapter' && (
             <ManuscriptReference
               scenes={
-                owner?.item.threadId === null &&
-                owner.item.catalogueId === selection.catalogueId &&
-                sameHostedViewer(owner.viewer, binding.viewer) &&
-                visit.canStartScene(state)
+                canStartScene
                   ? {
                       visit,
                       state,
@@ -949,6 +953,16 @@ function Editor({
                 <div className="studio-manuscript-state studio-help">
                   {placementContext}
                   {!saved && !previewing && <ManuscriptIntake state={state} visit={visit} locale={locale} />}
+                  {canStartScene && !reference && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control text-foreground"
+                      onClick={() => setReference(true)}
+                    >
+                      {sceneCopy[locale].start}
+                    </Button>
+                  )}
                   {sceneReceipt?.staged === state && !previewing && (
                     <div className="flex items-center gap-2">
                       <span role="status">{intakeCopy[locale].added}</span>
