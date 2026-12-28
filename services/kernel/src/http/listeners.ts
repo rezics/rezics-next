@@ -1,7 +1,8 @@
 import { MessageChannel, Worker, type MessagePort } from 'node:worker_threads';
 import { KERNEL_POOL_MAX, readHttpPoolPolicy } from '../database/pool-settings.ts';
 import { ConfigError } from '../commerce/config.ts';
-import { Admission, ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
+import { Admission } from './admission.ts';
+import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission-limits.ts';
 
 type ListenerLimits = {
   permits: number;
@@ -126,7 +127,7 @@ export function readHttpAddress(env: NodeJS.ProcessEnv) {
   return { hostname, port, ...(normalQueueLimit === undefined ? {} : { normalQueueLimit }) };
 }
 
-export function requireSearchBudget(permits: number, bearer: number, search: number, listeners = 1) {
+function requireSearchBudget(permits: number, bearer: number, search: number, listeners = 1) {
   if (!Number.isSafeInteger(search) || search < listeners || permits - search < listeners)
     throw new ConfigError('KERNEL_HTTP_SEARCH_PERMITS');
   if (bearer < 2 * listeners) throw new ConfigError('KERNEL_HTTP_BEARER_PERMITS');

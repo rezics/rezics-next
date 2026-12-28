@@ -6,16 +6,19 @@ import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { economyHref, walletFundingHref, type EconomyDestination, type MarketSearch } from './address';
+import type { ShopCreatorPicker } from './asset-shop-fields';
 import { AssetShop } from './asset-shop-view';
 import { AuctionView } from './auctions';
 import { readCommand } from './commands';
 import { type EconomyPreview, EconomyFrame, EconomyLink, EconomyNotice } from './frame';
+import { Giveaways } from './giveaways/view';
 import { InventoryView } from './inventory';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
 import { SellerItemView } from './seller-item';
 import {
   accessAssetShop,
+  accessGiveaway,
   commitEconomyCommand,
   readEconomyFundingIntent,
   readEconomyPage,
@@ -27,12 +30,17 @@ import { WalletView, walletSectionIds } from './wallet';
 import { WalletFunding } from './wallet-funding';
 import { WalletTransferForm } from './wallet-transfer';
 
+type Wallet = Extract<EconomyDestination, { kind: 'wallet' }>;
+type EconomyView =
+  | ({ destination: Wallet } & ShopCreatorPicker)
+  | { destination: Exclude<EconomyDestination, Wallet>; AccountPicker?: never };
+
 export function EconomyCurrent({
+  AccountPicker,
   destination,
   locale,
   navigateMarket,
-}: {
-  destination: EconomyDestination;
+}: EconomyView & {
   locale: string;
   navigateMarket?: (search: MarketSearch, hash?: 'market-sell', preview?: EconomyPreview) => void;
 }) {
@@ -210,9 +218,10 @@ export function EconomyCurrent({
   const walletActions =
     data.kind === 'wallet' && destination.kind === 'wallet' && !destination.search.transaction
       ? {
-          shop: data.admission.shop && session.csrfToken && (
+          shop: data.admission.shop && session.csrfToken && AccountPicker && (
             <AssetShop
               key={JSON.stringify([observation.id, data.admission.shop, destination.search.shopSubject])}
+              AccountPicker={AccountPicker}
               admission={data.admission.shop}
               shopSubject={destination.search.shopSubject}
               subject={observation.subject}
@@ -296,10 +305,38 @@ export function EconomyCurrent({
       preview={preview}
       admission={data.admission}
       locale={locale}
-      selected={destination.kind !== 'inventory' && Object.keys(destination.search).some((key) => key !== 'panel')}
+      selected={
+        destination.kind !== 'inventory' &&
+        destination.kind !== 'giveaways' &&
+        Object.keys(destination.search).some((key) => key !== 'panel')
+      }
       refresh={refreshPage}
       refreshing={page.isFetching}
     >
+      {data.kind === 'giveaways' && destination.kind === 'giveaways' && data.admission.giveaways && (
+        <Giveaways
+          page={data.data}
+          host={data.host}
+          search={destination.search}
+          subject={observation.subject}
+          locale={locale}
+          admission={data.admission.giveaways}
+          refresh={refresh}
+          stillOwns={stillOwns}
+          canSubmit={!!session.csrfToken}
+          request={async (request, signal) => {
+            if (!stillOwns() || signal.aborted || !session.csrfToken) return { kind: 'denied' };
+            const result = await accessGiveaway({
+              data: { subject: observation.subject, locale, request },
+              headers: { 'X-CSRF-Token': session.csrfToken },
+              signal,
+            });
+            if (!stillOwns() || signal.aborted) return { kind: 'denied' };
+            if (result.kind === 'denied') withdrawAccess();
+            return result;
+          }}
+        />
+      )}
       {data.kind === 'inventory' && destination.kind === 'inventory' && (
         <InventoryView
           data={data.data}
@@ -316,6 +353,7 @@ export function EconomyCurrent({
           search={destination.search}
           locale={locale}
           {...walletActions}
+          retry={refreshPage}
           readForExport={async (signal) => {
             if (signal.aborted || !stillOwns()) return null;
             const current = await readEconomyPage({

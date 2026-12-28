@@ -21,6 +21,13 @@ export function benchmarkTools({ kernel, account }: AgentContext) {
       async (query) => result(await kernel().benchmarks.get({ query })),
     ),
     tool(
+      'benchmark_usage',
+      'Read the signed-in account’s private UTC daily operator-sponsored benchmark usage. Costs are integer trillionths of USD. Held amounts may still be reviewed. Reading usage never starts a model.',
+      t.Object({ before: t.Optional(t.String({ pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' })) }, closed),
+      async (query) => result(await kernel().accounts({ accountId: account() }).benchmarks.usage.get({ query })),
+      'private',
+    ),
+    tool(
       'benchmark_input',
       'Return the exact model prompt for one task without scores, reference answers, model information or reader context.',
       t.Object({ id, task: t.Integer({ minimum: 0, maximum: 31 }) }, closed),

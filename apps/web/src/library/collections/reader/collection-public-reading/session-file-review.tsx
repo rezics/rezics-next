@@ -1,3 +1,4 @@
+import { sameReadingLocation } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -192,7 +193,7 @@ export function PreparationReview({
       const current = await currentSession(file, controller.signal);
       if (controller.signal.aborted) return;
       setCheck(undefined);
-      if (!current || current.target !== file.target) {
+      if (!current || !sameReadingLocation(current, file)) {
         setNotice(m.collection_transfer_unavailable());
         return;
       }

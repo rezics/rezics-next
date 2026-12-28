@@ -1,11 +1,11 @@
 import type { KernelClient } from '@rezics/client';
 import { pickText, type SelectedContext } from '@rezics/composition';
-import type { GuideRelease } from '../catalogue/definition-guide';
-import { fetchGuideRelease } from '../catalogue/definition-guide';
 import { loadSubjectPage } from './subject-page-load';
+import { pageDataBinding } from '../catalogue/page-data-binding';
+import type { GuideRelease } from './semantic-render-port';
 import { subjectBody } from './subject-read';
 import type { SubjectPageData } from './page-model';
-import { isRecord } from './shared';
+import { isRecord } from './reading-values';
 import type { OverviewValue, Section } from './overview';
 import { creditVisit, type CreditVisit } from '../catalogue/credit-inspection/model';
 import { characterWorkStream } from '../catalogue/character-reading-port';
@@ -185,7 +185,7 @@ export async function readConnectionStream(
 
 type ConnectionDependencies = {
   page?: typeof loadSubjectPage;
-  release?: typeof fetchGuideRelease;
+  release?: typeof pageDataBinding.definitions.readGuideRelease;
   observe?: (work: Readonly<ConnectionWork>) => void;
 };
 
@@ -203,7 +203,7 @@ export async function readConnectionVisit(
 ): Promise<ConnectionVisit> {
   const work: ConnectionWork = { calls: 0, values: 0, bytes: 0 };
   const page = dependencies.page ?? loadSubjectPage;
-  const releaseRead = dependencies.release ?? fetchGuideRelease;
+  const releaseRead = dependencies.release ?? pageDataBinding.definitions.readGuideRelease;
   const currentPage = async () => {
     work.calls++;
     return page(client, address.id, undefined, address.locale, { realm: address.realm, authorization });

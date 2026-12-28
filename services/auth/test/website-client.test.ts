@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { mountedWebsiteConfiguration, registerWebsiteDeployment } from '../scripts/website-composition.ts';
+import {
+  mountedWebsiteConfiguration,
+  registerUsageReviewers,
+  registerWebsiteDeployment,
+} from '../scripts/website-composition.ts';
 import { websiteRequestedScopes } from '../../../apps/web/src/session/website-scopes.ts';
 import { websiteWorkerScopes } from '../../../apps/web/scripts/website-configuration.ts';
 import {
@@ -20,6 +24,10 @@ const mounted = new Map([
   ...scopes.map((action) => [action, { anonymous: false }] as const),
   ['game_save:read', { anonymous: false }] as const,
   ['game_save:write', { anonymous: false }] as const,
+  ['inference:quote', { anonymous: false }] as const,
+  ['inference:run', { anonymous: false }] as const,
+  ['inference:reconcile', { anonymous: false }] as const,
+  ['benchmark:reconcile', { anonymous: false }] as const,
   ...operations.all().map(
     (operation) =>
       [
@@ -49,6 +57,9 @@ test('website first authorization materializes standing consent before code issu
   const full = mountedWebsiteConfiguration(mounted);
   expect(full.scopes.filter((scope) => scope === 'composition:read')).toHaveLength(1);
   expect(full.scopes).not.toContain('composition.probe');
+  expect(full.scopes).toEqual(expect.arrayContaining(['inference:quote', 'inference:run']));
+  expect(full.scopes).not.toContain('inference:reconcile');
+  expect(full.scopes).not.toContain('benchmark:reconcile');
   expect(full.scopes).toEqual(expect.arrayContaining(['rating:vote', 'library_entry:list', 'collection:update']));
   expect(full.scopes).toEqual(expect.arrayContaining(['game_save:read', 'game_save:write']));
   expect(clientId).toBe('rezics-website');
@@ -111,6 +122,17 @@ test('website first authorization materializes standing consent before code issu
       const file = resolve(dir, 'configuration.json');
       const registration = { publicJwks, redirectUris: [callback], postLogoutRedirectUris: [`${issuer}/`] };
       try {
+        await registerUsageReviewers(service, mounted);
+        for (const purpose of ['inference', 'benchmark']) {
+          const scope = purpose + ':reconcile';
+          const client = await pool.query('SELECT scopes FROM auth_client WHERE client_id=$1', [
+            'rezics-' + purpose + '-reviewer',
+          ]);
+          expect(client.rows[0].scopes).toEqual([scope]);
+          await expect(
+            service.internal.registerWebsiteClient({ ...registration, scopes: [...full.scopes, scope] }),
+          ).rejects.toThrow('Authentication denied');
+        }
         await registerWebsiteDeployment(service, mounted, registration, file);
         expect(websiteWorkerScopes({ WEBSITE_CONFIGURATION_FILE: file })).toBe(full.WEBSITE_SCOPES);
         const registered = await pool.query('SELECT scopes FROM auth_client WHERE client_id=$1', [clientId]);

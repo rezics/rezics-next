@@ -13,22 +13,31 @@ export function BookShelfLink({
   type,
   label,
   language,
+  subjectId,
 }: {
   locale: string;
   type: string;
   label?: string;
   language?: string | null;
+  subjectId?: string | undefined;
 }) {
   if (!libraryShelfType(type)) return null;
   const options = { locale: locale as never };
   return (
-    <a className={bookLinkClass} href={shelfHref(locale, { type })}>
-      {label ? (
-        <bdi className="underline underline-offset-4" lang={language ?? undefined}>
-          {label}
-        </bdi>
-      ) : null}
-      <span className={label ? 'sr-only' : undefined}>{m.books_catalogue_shelf({}, options)}</span>
-    </a>
+    <>
+      {subjectId && (type === 'schema:Book' || type === 'bf:Instance') && (
+        <a className={bookLinkClass} href={`/${locale}/library/books?subjectId=${subjectId}`}>
+          {m.library_books_versions({}, options)}
+        </a>
+      )}
+      <a className={bookLinkClass} href={shelfHref(locale, { type })}>
+        {label ? (
+          <bdi className="underline underline-offset-4" lang={language ?? undefined}>
+            {label}
+          </bdi>
+        ) : null}
+        <span className={label ? 'sr-only' : undefined}>{m.books_catalogue_shelf({}, options)}</span>
+      </a>
+    </>
   );
 }

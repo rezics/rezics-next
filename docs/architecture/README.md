@@ -29,11 +29,29 @@ to compare a new service boundary with the existing local operation.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
    owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
+Before editing, use `bun run guide --path <source>` to see direct import findings in the working
+file. It separates existing exceptions from other findings by caller, target, rule and import
+occurrence. Use `--all` for more than four per group. This lookup inspects one caller.
+
+For Kernel source, the guide and publication review also report imported values read during
+initialization, even when only the use changed. They read direct dependencies to identify literal
+constants. Publication loads these sources in one Git request capped at 8 MiB. If that request or
+the native parser is unavailable, direct import advice still runs. An edit to a provider can
+affect unchanged callers. Use the captured-base comparison for that case.
+
 After publication, [worktree closeout](../../CONTRIBUTING.md#worktree-lifecycle) compares added and
 edited production sources with the previous Origin tip. It reports newly written imports of private
 entries and forbidden dependencies, including type imports. Follow the source line with
 `bun run guide --path <target>` for the owning contract. Advice uses the published source paths,
 aliases and package exports, even when the primary checkout has local edits.
+If a new import resolves to tracked code outside the production roots, check whether it ships.
+Register shipped code under its owner. Leave build tools and development fixtures out.
+This advice does not count as an import violation.
+
+Closeout also flags private-entry exceptions still recorded at the published tip after a
+caller, target or import occurrence disappears, or an exact entry becomes available to the caller.
+The notice never edits the baseline. Confirm the retired entries with the full
+[`--update-baseline` scan](#commands-and-exit-codes) and review the deletions.
 
 Closeout inspects up to 1,024 changed JS/TS sources in batches of 128 with an 8 MiB limit per Git
 request. It prints the first eight issues and a command to inspect the full list. An unavailable
@@ -71,7 +89,7 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | --- | --- |
 | `bun scripts/architecture.ts --map services/kernel/src/benchmarks apps/web/src/benchmarks` | Show matching owners, public entries and dependencies for repository-relative paths. Include all owner rows and the neighboring modules if they fit |
 | `bun scripts/architecture.ts --map` | Compact module map, capped at 6,800 characters. Consult the manifest for omitted entries |
-| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Inspect all direct import additions between commits using the published entry points, without a graph scan |
+| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Inspect new direct imports and potentially obsolete private-entry exceptions using the published trees |
 | `bun scripts/architecture.ts` | Check the manifest, production graph and baseline, then refresh the cache |
 | `bun scripts/architecture.ts --changed <files...>` | Recheck the listed edges against the cached graph |
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |

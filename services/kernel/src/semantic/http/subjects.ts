@@ -1,5 +1,5 @@
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
-import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { requireLiveJob, type AdmissionYield, type JobContext } from '../../http/job.ts';
 import { runSubjectCreation } from './create-admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { memoizedValue } from '../../memoized.ts';
@@ -62,8 +62,7 @@ import { DATA_TYPES, isCastCreditProperty, MAX_SLOT_SELECTION, type DataType, ty
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization, type AuthorizationAnchor } from '../../access/resource-authorization.ts';
 import { createResourceCreationManifest } from '../../access/creation-manifest.ts';
-import { offerSubjectPreparation } from '../../access/subject-birth-admission.ts';
-import { parentCreationAuthorization } from '../../access/parent-creation.ts';
+import { offerSubjectPreparation, parentCreationAuthorization } from '../../access/parent-creation.ts';
 import { activeRelease } from '../definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
 import { StaleEditorialHeadError } from '../contract/definition-values.ts';
@@ -72,11 +71,11 @@ import { termContext } from '@rezics/definitions/extension';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import type { Access, AccessCheck, AccountActor, Actor, Resource } from '../../request/access.ts';
 import { accessCheck, AuthenticationError, prepareReadDecisions } from '../../request/access.ts';
-import { anonymousSubjectRead } from '../../access/anonymous-subject-read.ts';
+import { anonymousSubjectRead } from '../../access/subject-read-observation.ts';
 import {
   createSubjectDetailPermissionClock,
   withSubjectDetailPermissionClock,
-} from '../../access/subject-detail-permission-clock.ts';
+} from '../../access/subject-detail-read.ts';
 import { readRevisionDetail } from '../revision-detail.ts';
 import { createApp } from '../../http/app.ts';
 import { customMethod, defineRateLimit } from '../../http/route-metadata.ts';
@@ -90,6 +89,7 @@ import {
   nativeWritePreflight,
   requiresNativeAdmission,
   SESSION_HEADER,
+  type Admission,
 } from '../../http/request.ts';
 import {
   relatedReadDecisionEligibility,

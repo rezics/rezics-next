@@ -1,6 +1,7 @@
 import { pendingCommand } from '../../economy/commands';
 import type { WalletViewData } from '../../economy/native';
 import type { FakeRoute } from '../fake-modules';
+import { inferenceFixture } from './economy-inference';
 import { storyAccountId, storyViewerId } from './identities';
 
 type Balance = WalletViewData['directory']['balances'][number];
@@ -113,7 +114,22 @@ export const walletTransferFixture = {
   transactionId: walletFixtureTransaction(1),
 } as const;
 type TransferFixture = { viewer: string; operationId: string | undefined };
-let active: { directory: Balance[]; statement: Entry[]; transfer?: TransferFixture } | undefined;
+let active:
+  | {
+      directory: Balance[];
+      statement: Entry[];
+      transfer?: TransferFixture;
+      usage?: ReturnType<typeof inferenceFixture>['usage'];
+    }
+  | undefined;
+
+export function prepareWalletInference() {
+  const fixture = inferenceFixture(primaryBalance.asset);
+  active = fixture;
+  return () => {
+    if (active === fixture) active = undefined;
+  };
+}
 
 function transferEntry(operationId: string, postedDelta: string): Entry {
   return {
@@ -212,7 +228,14 @@ export const routes: FakeRoute[] = [
           {
             ...resource,
             viewerActions: [
-              { action: 'wallet:read', operations: ['wallet.list', 'wallet.read_statement_entry'] },
+              {
+                action: 'wallet:read',
+                operations: [
+                  'wallet.list',
+                  'wallet.read_statement_entry',
+                  ...(active.usage ? ['wallet.inference_history'] : []),
+                ],
+              },
               ...(viewer === walletTransferFixture.senderId
                 ? [{ action: 'wallet:transfer', operations: ['wallet.transfer', 'wallet.read_transfer_recipient'] }]
                 : []),
@@ -220,6 +243,22 @@ export const routes: FakeRoute[] = [
           },
         ],
       };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/economy/inference',
+    story: ({ request }) => {
+      if (!active?.usage || !request.headers.has('authorization') || storyAccountId() !== storyViewerId) return;
+      const query = new URL(request.url).searchParams;
+      const after = query.get('after');
+      const limit = Number(query.get('limit') ?? 20);
+      const { shown, next } = page(
+        active.usage.filter((entry) => !after || `${entry.reservedAt}/${entry.quoteId}` < after),
+        limit,
+        (entry) => `${entry.reservedAt}/${entry.quoteId}`,
+      );
+      return { status: 200, entries: shown, next };
     },
   },
   {

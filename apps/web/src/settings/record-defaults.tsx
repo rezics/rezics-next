@@ -22,7 +22,7 @@ import {
 import { m } from '../paraglide/messages.js';
 import type { PreferenceChange, ReadingPreferences } from './preferences';
 import type { ReadingIO } from './reading-preferences';
-import { useSettingsNavigationDraft } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 
 export const RecordReviewNavigation = createContext<CollectionNavigation | null>(null);

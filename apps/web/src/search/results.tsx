@@ -28,7 +28,7 @@ import { ResultAnalysis } from './result-analysis';
 import { m } from '../paraglide/messages.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { pickResultAliases } from './result-aliases';
-import { hitCalendarDate, releaseDateText } from './release-search-date';
+import { releaseDateText } from './release-search-date';
 import { matchEvidenceSchema, type MatchEvidence } from './match-evidence';
 import * as v from 'valibot';
 import { resultDateFact, resultFactLabel, resultPreview, type ResultFactDefinitions } from './work-context/facts';
@@ -59,10 +59,6 @@ export type ResultHit = SubjectHit & {
 export function localizedLabel(labels: Record<string, string>, locale: string): { text: string; lang?: string } {
   const picked = pickText(labels, locale);
   return { text: picked.text, ...(picked.lang ? { lang: picked.lang } : {}) };
-}
-
-export function hitYear(facts: SubjectHit['facts'], properties?: readonly string[]): number | undefined {
-  return hitCalendarDate(facts, properties)?.year;
 }
 
 export function yearText(year: number, locale: string): string {

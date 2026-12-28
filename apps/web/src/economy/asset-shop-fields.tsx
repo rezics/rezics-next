@@ -1,11 +1,14 @@
-import { AccountPicker, type AccountChoice } from '../accounts/account-picker';
+import type { AccountPickerProps } from '../accounts/picker-contract';
+import type { AccountIdentity as AccountChoice } from '../accounts/reference';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useId, useState } from 'react';
+import { useId, useState, type ComponentType } from 'react';
 import { m } from '../paraglide/messages.js';
 
-export function ShopCreatorFields({ subject }: { subject: string }) {
+export type ShopCreatorPicker = { AccountPicker: ComponentType<AccountPickerProps> };
+
+export function ShopCreatorFields({ subject, AccountPicker }: ShopCreatorPicker & { subject: string }) {
   const [rows, setRows] = useState<{ key: string; account: AccountChoice | null }[]>([]);
   const prefix = useId();
   return (

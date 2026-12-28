@@ -12,7 +12,7 @@ import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { OverviewContext } from '../pages/overview-context';
 import { OverviewHeading } from '../pages/overview-section';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
-import { fieldLabel, isRecord, pageText, spoilerLevel, type Snak } from '../pages/shared';
+import { fieldLabel, isRecord, pageText, spoilerLevel, type Snak } from '../pages/reading-values';
 import { SpoilerBlur } from '../pages/values';
 import { loadSubjectConnections } from '../pages/subject-connections-query';
 import { connectionReturn, createConnectionWindow, type ConnectionRead } from '../pages/subject-connections-window';

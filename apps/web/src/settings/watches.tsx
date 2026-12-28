@@ -33,7 +33,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { m } from '../paraglide/messages.js';
 import { useSettingsDisposal, useSettingsSessionOwner } from './settings-session-owner';
-import { useSettingsNavigationDraft } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { usePreferenceRetry } from './preferences';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { WatchController, type WatchReturnReceipt } from './watch-controller';

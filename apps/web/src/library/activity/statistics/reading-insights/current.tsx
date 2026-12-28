@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOperationAdmission, useReaderCurrentOrigin, useReaderResponseOrigin } from '../../../../session/reader';
 import { browserObservation, useReaderVisit } from '../../../../session';
 import { viewerExposureQuery } from '../../../../kernel/viewer-exposure';
@@ -6,7 +6,9 @@ import { getLocale } from '../../../../paraglide/runtime.js';
 import type { PrivateInsightsResult } from './server';
 import type { InsightsRead } from './native';
 
-const operations = ['progress_session.list'] as const;
+import { readingDaysApi } from './day-api';
+
+const operations = ['progress_session.list', 'library_reading_day.list', 'library_reading_day.update'] as const;
 export type InsightsReader = (year: number) => Promise<PrivateInsightsResult>;
 const nativeReader: InsightsReader = async (year) => {
   const { readPrivateInsights } = await import('./server');
@@ -109,8 +111,21 @@ export function useInsightsReading(year: number | undefined, reader: InsightsRea
               : admission === 'denied'
                 ? { kind: 'denied' }
                 : { kind: 'loading' };
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const dayApi = useMemo(() => {
+    const viewer = origin.subject;
+    if (!viewer || !reading || result.kind !== 'ready' || reading.refreshing || !origin.allowed[1]) return;
+    return readingDaysApi({
+      viewer,
+      zone,
+      current: () => reading.current() && origin.current(1),
+      credential: () => origin.credential(2),
+    });
+  }, [reading, origin.subject, origin.readKey(1), origin.readKey(2), result.kind, zone]);
   return {
+    dayApi,
     result,
+    viewer: origin.subject,
     refreshing: result.kind === 'ready' && !!reading?.refreshing,
     refresh,
     current: () => !!reading?.current(),

@@ -1,3 +1,4 @@
+import type { CopyPurchase } from './copy-values.ts';
 import type { WorkDimensions } from './work-dimensions.ts';
 export type CopyBound = WorkDimensions & Readonly<{ engineRequests: number }>;
 export type CopyOperationComponent = Readonly<{ kind: string; bound: CopyBound }>;
@@ -31,6 +32,7 @@ export type CopyMutationOperationInput = Readonly<{
   platformAccount?: string | null | undefined;
   location?: string | null | undefined;
   source?: string | null | undefined;
+  purchase?: CopyPurchase | undefined;
   acquiredOn?: string | null | undefined;
   disposedOn?: string | null | undefined;
   note?: string | null | undefined;
@@ -39,6 +41,7 @@ export type CopyMutationOperationInput = Readonly<{
 }>;
 
 export type CopyInventoryOperationInput = Readonly<{
+  purchaseSummary?: boolean;
   route: number;
   accountId: string;
   limit: number;

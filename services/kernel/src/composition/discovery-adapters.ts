@@ -25,14 +25,15 @@ import {
 import type { CollectionDiscoveryItem, CollectionDiscoverySource } from '../library/collection-discovery-source.ts';
 import type {
   DiscoveryOwnerAdapterSlots,
+  DiscoveryOwnerKey,
   DiscoveryOwnerMetadataSummary,
   DiscoveryReadContext,
   DiscoveryMetadataKind,
   DiscoveryMetadataProducer,
   DiscoveryMetadataProducers,
+  DiscoveryMetadataRecord,
 } from '../search/index.ts';
 import { DiscoveryPopulationCutChangedError, DiscoveryProducerCoverageError } from '../search/index.ts';
-import type { SecondScopeDiscoveryKey, SecondScopeDiscoveryRecord } from '../search/discovery-documents.ts';
 
 export type DiscoveryOwnerAdapters = DiscoveryOwnerAdapterSlots &
   Readonly<{
@@ -87,7 +88,7 @@ const DISCOVERY_OWNER_METADATA = {
 function metadataKey(owner: 'commerce' | 'content', kind: 'collection' | 'review' | 'realm', id: string) {
   const route = routeOf(id);
   if (route === null) throw new TypeError(`Invalid native ${kind} identity`);
-  return { owner, kind, route, id } as SecondScopeDiscoveryKey;
+  return { owner, kind, route, id } as DiscoveryOwnerKey;
 }
 
 function requestedKeys(
@@ -95,7 +96,7 @@ function requestedKeys(
   kind: 'collection' | 'review' | 'realm',
   partition: number,
   ids: readonly string[],
-): SecondScopeDiscoveryKey[] {
+): DiscoveryOwnerKey[] {
   if (!Array.isArray(ids) || ids.length > 100) throw new RangeError(`Native ${kind} read exceeds 100 identities`);
   const unique = [...new Set(ids)];
   const keys = unique.map((id) => metadataKey(owner, kind, id));
@@ -105,7 +106,7 @@ function requestedKeys(
 }
 
 function collectionRecords(items: readonly CollectionDiscoveryItem[]) {
-  const records: SecondScopeDiscoveryRecord[] = [];
+  const records: DiscoveryMetadataRecord[] = [];
   for (const item of items) {
     if (item.status === 'unavailable') throw new CollectionDiscoveryReadinessError('unavailable', item.reason);
     if (item.status !== 'indexable') continue;
@@ -122,7 +123,7 @@ function collectionRecords(items: readonly CollectionDiscoveryItem[]) {
 }
 
 function reviewRecords(partition: number, position: bigint, reviews: readonly IndexedReview[]) {
-  const records: SecondScopeDiscoveryRecord[] = [];
+  const records: DiscoveryMetadataRecord[] = [];
   for (const review of reviews) {
     const key = metadataKey('content', 'review', review.id);
     if (partitionOf(key.route) !== partition) throw new TypeError('Review source returned a foreign partition key');
@@ -147,7 +148,7 @@ function reviewRecords(partition: number, position: bigint, reviews: readonly In
 }
 
 function realmRecords(partition: number, position: bigint, realms: readonly IndexedRealm[]) {
-  return realms.map((realm): SecondScopeDiscoveryRecord => {
+  return realms.map((realm): DiscoveryMetadataRecord => {
     const key = metadataKey('content', 'realm', realm.id);
     if (partitionOf(key.route) !== partition) throw new TypeError('Realm source returned a foreign partition key');
     return {

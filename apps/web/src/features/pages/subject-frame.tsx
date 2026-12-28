@@ -6,8 +6,8 @@ import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/ind
 import { BookReviewsContext } from './subject-community-view';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
-import { literaryReaderType } from '../catalogue/literary-reader/model';
-import { relatedWorkDirectory } from '@rezics/composition';
+import { literaryGrain } from '../catalogue/literary-reader/model';
+import { literaryReaderType, relatedWorkDirectory } from '@rezics/composition';
 import { CreditRoleDirectory, SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
@@ -63,7 +63,6 @@ import { DetailContext } from './subject-encyclopedia';
 import type { ViewNavigation } from './view-tabs';
 import { typeExtends } from '@rezics/definitions/contract';
 import { isSeriesReturn } from '../catalogue/literary-reader/navigation';
-import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
 import { profileRelationWindows, type ViewTab } from './views';

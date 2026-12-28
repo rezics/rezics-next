@@ -3,7 +3,7 @@ import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor
 import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 import type { Anchored, AnchoredPosition, Page, ReadContext } from './model.ts';
 import type { ItemView, PostEntry, RevisionView } from './reads.ts';
-import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
+import { measurePostHistoryPhase } from '../request/post-history-phase.ts';
 
 type RevisionKey = Readonly<{ at: string; id: string }>;
 

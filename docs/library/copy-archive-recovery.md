@@ -39,9 +39,10 @@ duplicate JSON names, invalid UTF-8, unsupported versions, inconsistent totals a
 Expired export capture timestamps do not invalidate a previously completed local file. They never set command time.
 
 Every admitted holding retains its original copy and Subject UUID/reference, all three nullable profile pins,
-kind/status text, source/location, acquired/disposed dates, note, revision and audit timestamps. Missing native
-holding operands are malformed; null means unstored. Native v1 uses full SQL calendar dates, so partial dates are
-rejected rather than widened or guessed. Old vocabulary remains raw evidence beside its original pins.
+kind/status text, [purchase answer](export.md), source/location, acquired/disposed dates, note, revision and audit
+timestamps. The `purchase` field must contain `purchased`, `other` or `null`. Missing native holding operands are
+malformed. Null means unstored. Native v1 requires full SQL calendar dates and rejects partial dates.
+Old vocabulary remains raw evidence beside its original pins.
 No current identity, profile meaning or copy admission is inferred by inspection.
 
 Section coverage counts records and encoded record bytes actually present. Byte counts absent on older retained
@@ -55,8 +56,8 @@ Every holding row returns `resolution:"unresolved"`; its page returns `effectsSu
 `fullRestoration:false`. Two copies with equal Subject, note or dates remain independent rows. There is no duplicate
 search or current-copy enumeration. Archive UUIDs, pins, timestamps and revisions never authorize native effects.
 
-Decision: the Copy adapter uses the shared canonical Library archive decoder and manifest. It validates all 23
-sections and their exact totals before selecting holdings and progress. Provider rows and personal annotations,
+The Copy adapter uses the shared canonical Library archive decoder and manifest. It validates all
+[export sections](export.md#canonical-inventory-and-omissions) and their exact totals before selecting holdings and progress. Provider rows and personal annotations,
 provenance and journals contribute only unsupported coverage counts/bytes. Journal assessment is not adopted by
 this journey and creates no votes or dates-to-progress effects. No completed artifact is relabelled or rebuilt
 in the browser, and no alternate manifest parser is installed.

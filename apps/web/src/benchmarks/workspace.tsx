@@ -21,6 +21,7 @@ import { PublicationSummary, retryPublicationLabel } from './publication-summary
 import { ReportEditor } from './report-editor';
 import { ReportDetail, ReportDirectory } from './reports';
 import { Version, useResultSelection } from './version';
+import { BenchmarkUsage } from './usage';
 import { help, href, link, row, type Send } from './shared';
 
 type Address = Omit<BenchmarkQuery, 'cursor'> & {
@@ -95,6 +96,7 @@ export function Benchmarks({ session, search }: { session: BrowserSession; searc
             }
           />
         )}
+        {accountId && !search.view && !search.publish && <BenchmarkUsage key={accountId} accountId={accountId} />}
       </header>
       {session.state === 'unavailable' ? (
         <div className={row}>

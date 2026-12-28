@@ -1,4 +1,5 @@
 import { downloadLocalBlob } from '../shell/local-download';
+import { calendarTextLine, dayBeforeAlarm, foldContentLine } from '../library/calendar-lines';
 import * as v from 'valibot';
 import { readReadingSchedule, type ReadingScheduleEntry } from './reading-schedule';
 
@@ -13,33 +14,10 @@ export function calendarSelection(realmId: string | null, meetings: readonly Age
   return { realmId, meetings: meetings.map(({ id, date, title, reading }) => ({ id, date, title, reading })) };
 }
 
-function calendarText(value: string) {
-  return value
-    .replaceAll('\\', '\\\\')
-    .replace(/\r\n?|[\n\u0085\u2028\u2029]/gu, '\\n')
-    .replace(/\p{Cc}/gu, ' ')
-    .replace(/[,;]/gu, '\\$&');
-}
-
-const encoder = new TextEncoder();
-
-// RFC 5545 §3.1 counts the continuation space in the next line's 75 octets.
-function fold(line: string) {
-  let output = '';
-  let bytes = 0;
-  for (const character of line) {
-    const size = encoder.encode(character).length;
-    if (bytes + size > 75) {
-      output += '\r\n ';
-      bytes = 1;
-    }
-    output += character;
-    bytes += size;
-  }
-  return output;
-}
-
-export function downloadAgenda({ realmId, meetings }: NonNullable<ReturnType<typeof calendarSelection>>) {
+export function readingAgendaFile(
+  { realmId, meetings }: NonNullable<ReturnType<typeof calendarSelection>>,
+  reminder?: string,
+) {
   const created = new Date()
     .toISOString()
     .replace(/[-:]/g, '')
@@ -48,17 +26,22 @@ export function downloadAgenda({ realmId, meetings }: NonNullable<ReturnType<typ
   for (const { id, date, title, reading } of meetings) {
     lines.push(
       'BEGIN:VEVENT',
-      `UID:reading-${realmId}-${id}@rezics.com`,
+      foldContentLine(`UID:reading-${realmId}-${id}@rezics.com`),
       `DTSTAMP:${created}`,
       `DTSTART;VALUE=DATE:${date.replaceAll('-', '')}`,
-      `SUMMARY:${calendarText(title)}`,
-      ...(reading ? [`DESCRIPTION:${calendarText(reading)}`] : []),
+      calendarTextLine('SUMMARY', title, ' '),
+      ...(reading ? [calendarTextLine('DESCRIPTION', reading, ' ')] : []),
       'CLASS:PRIVATE',
       'TRANSP:TRANSPARENT',
+      ...(reminder ? dayBeforeAlarm(reminder) : []),
       'END:VEVENT',
     );
   }
   lines.push('END:VCALENDAR', '');
-  const file = new Blob([lines.map(fold).join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  return lines.join('\r\n');
+}
+
+export function downloadAgenda(calendar: NonNullable<ReturnType<typeof calendarSelection>>, reminder?: string) {
+  const file = new Blob([readingAgendaFile(calendar, reminder)], { type: 'text/calendar;charset=utf-8' });
   downloadLocalBlob(file, 'reading-agenda.ics');
 }

@@ -1,5 +1,6 @@
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
+import { isCopyPurchase, type CopyPurchase } from './contract/index.ts';
 import { exportSections, type LibraryArchiveManifest } from './library-export-format.ts';
 import { decodeLibraryArchive, type LibraryArchive } from './library-archive.ts';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
@@ -25,6 +26,7 @@ export type ArchivedHolding = {
   subject_id_reference: { id: string; href: string };
   kind: string | null;
   status: string;
+  purchase: CopyPurchase;
   library_profile_pin: LibraryProfilePin | null;
   kind_profile_pin: LibraryProfilePin | null;
   status_profile_pin: LibraryProfilePin | null;
@@ -181,6 +183,7 @@ function holding(value: Record<string, unknown>): ArchivedHolding {
     'subject_id_reference',
     'kind',
     'status',
+    'purchase',
     'library_profile_pin',
     'kind_profile_pin',
     'status_profile_pin',
@@ -200,6 +203,7 @@ function holding(value: Record<string, unknown>): ArchivedHolding {
     !uuid(value.subject_id) ||
     !(value.kind === null || text(value.kind, 200)) ||
     !text(value.status, 200) ||
+    !isCopyPurchase(value.purchase) ||
     !Number.isInteger(value.revision) ||
     Number(value.revision) < 1 ||
     Number(value.revision) > 2_147_483_647 ||

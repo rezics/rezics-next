@@ -1,7 +1,7 @@
 import {
   authenticatedContentBenefitBinding,
   type AuthenticatedContentBenefit,
-} from '../access/authenticated-benefit.ts';
+} from '../access/content-benefit.ts';
 import { routeOf } from '../route/contract.ts';
 import { sameCapturedContentBenefit } from './benefit.ts';
 import type { CheckoutSnapshot, Entitlement, Order } from './model.ts';

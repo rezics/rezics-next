@@ -128,6 +128,15 @@ export function ReadingPeriod({
           </h2>
         </div>
         <nav aria-label={m.library_diary_period_navigation()} className="flex min-w-0 flex-wrap gap-x-4">
+          {address.year !== undefined && typeof month === 'number' ? (
+            <Link
+              className={monthLink}
+              to="/library/insights"
+              search={{ year: String(address.year), month: String(month) }}
+            >
+              {m.library_insights_title()}
+            </Link>
+          ) : null}
           {!allTimeSelected && month !== undefined ? (
             <Link
               className={buttonVariants({

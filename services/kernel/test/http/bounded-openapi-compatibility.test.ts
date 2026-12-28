@@ -2,7 +2,7 @@ import { afterAll, expect, spyOn, test } from 'bun:test';
 import { toOpenAPISchema } from '@elysia/openapi';
 import { RELEASE_FORMAT, RELEASE_LIMITS, validateRelease } from '@rezics/definitions';
 import canonicalize from 'canonicalize';
-import { ADMISSION_LIMITS } from '../../src/http/admission.ts';
+import { ADMISSION_LIMITS } from '../../src/http/admission-limits.ts';
 import { t } from 'elysia';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createPool } from '../../src/database/pool.ts';

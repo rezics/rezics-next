@@ -1030,6 +1030,8 @@ function RealmHome({
                 schedule={readingSchedule}
                 locale={locale}
                 currentHref={localizedHref}
+                manage={nativeReader && nativeManageAdmitted && !managementRestricted}
+                polls={navigation?.polls === true}
                 discussion={
                   nativeReader &&
                   !waitingForReader &&

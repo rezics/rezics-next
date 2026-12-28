@@ -153,6 +153,9 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
           EXISTS(SELECT 1 FROM content.manuscript WHERE route=$1 AND author_account_id=$2
             AND (NOT author_erased OR availability<>'erased')) OR
           EXISTS(SELECT 1 FROM content.manuscript_title_locator WHERE route=$1 AND editor_id=$2) OR
+          EXISTS(SELECT 1 FROM content.benchmark_sponsor_call WHERE account_id=$2) OR
+          EXISTS(SELECT 1 FROM content.benchmark_sponsor_call WHERE operator_id=$2) OR
+          EXISTS(SELECT 1 FROM content.benchmark_sponsor_day WHERE scope_id=$2) OR
           EXISTS(SELECT 1 FROM content.knowledge_memo_views WHERE route=$1 AND owner_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.knowledge_memo WHERE route=$1 AND owner_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.knowledge_table WHERE route=$1 AND owner_account_id=$2) OR

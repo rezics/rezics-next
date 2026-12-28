@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, notFound } from '@tanstack/react-router';
 import { preparePrivatePage } from '../../kernel/client';
 import { yearlyGoalSearch } from '../../library/activity/statistics/yearly-goal-address';
 import { CurrentYearlyGoal } from '../../library/activity/statistics/yearly-goal-current';
@@ -12,14 +12,19 @@ export const Route = createFileRoute('/library/goals')({
     preparePrivatePage();
     await requirePrivatePageAccess(context);
   },
-  validateSearch: (search: Record<string, unknown>) => ({ year: yearlyGoalSearch(search).year?.toString() }),
+  validateSearch: (search: Record<string, unknown>) => {
+    const { year, metric } = yearlyGoalSearch(search);
+    if (metric === 'invalid') throw notFound();
+    return { year: year?.toString(), ...(metric && { metric }) };
+  },
   staleTime: 0,
   gcTime: 0,
   head: ({ match }) =>
     pageHead({ title: m.library_yearly_goal_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: function YearlyGoalRoute() {
-    const search = yearlyGoalSearch(Route.useSearch());
+    const address = Route.useSearch();
+    const search = yearlyGoalSearch(address);
     const year = search.year === 'invalid' ? undefined : (search.year ?? new Date().getUTCFullYear());
-    return <CurrentYearlyGoal year={year} />;
+    return <CurrentYearlyGoal year={year} metric={address.metric} />;
   },
 });

@@ -28,7 +28,8 @@ const { sessionQuery } = await import('../src/session/query');
 const { SettingsSessionOwner, SettingsSessionContext } = await import('../src/settings/settings-session-owner');
 const { WatchesSection } = await import('../src/settings/watches');
 const { SettingsWatchesOwner } = await import('../src/settings/settings-page');
-const { SettingsNavigationProvider, useSettingsNavigationDraft } = await import('../src/settings/reading-navigation');
+const { SettingsNavigationProvider } = await import('../src/settings/reading-navigation');
+const { useSettingsNavigationDraft } = await import('../src/settings/ports/navigation-draft');
 const { createBrowserHistory, createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
 const { m } = await import('../src/paraglide/messages.js');

@@ -4,6 +4,35 @@
 
 Price the private session independently of its hosted reader, current presentation and optional public log.
 
+## Reading feedback
+
+A [reader's answer](../../../../docs/library/reading-signals.md) costs one indexed owner
+lookup by route, account and Subject. One change adds a conditional write, the owner
+admission, receipt, account lock and native fence. The JSON answer is at most 4 KiB.
+Choice lists reject duplicates and stop at 14 moods, 3 focus areas and 11 warnings.
+Pace, difficulty and reason for stopping are single choices. A new or shared answer
+also reads and rechecks one current Subject. One declaration checks one account's
+verified public representation twice, one exact credit twice and the current book
+and author, with at most one verified redirect. Cross-home checks release their reads
+before owner checkout.
+
+At most 32 counters describe one reader. The 67 possible keys cover 14 moods, 3 paces,
+3 difficulties, 3 focus areas, 9 reasons, 33 category-intensity pairs, the contributor
+count and explicit absence. A shared change updates one source row and folds at most
+67 + 32 + 32 keys. A private-only change skips that work. A wake carries the partition
+and Subject. Delivery reads the current source revision and counters in a released
+snapshot. One receiving statement replaces the older partition contribution and
+adjusts one of 16 shards, folding at most 201 keys. Duplicate or stale deliveries
+cannot re-add a contribution. The last withdrawal keeps an empty version fence.
+
+A public read checks one current Subject twice, scans at most 16 indexed shards
+(1,072 keys) and reads one declaration pointer. A live pointer requires two indexed
+source checks and the same verification as publication. A declaration wake checks
+one current source revision and conditionally updates one pointer. One Subject
+retains at most 4,096 source rows, 4,096 mirrors, 16 shards and one pointer,
+independent of the number of readers. These are structural bounds. Independent
+access, disclosure, worker and command costs still apply.
+
 ## Private Fic records
 
 [Five owner operations](../../../../docs/library/fic.md) share the reading progress gate. The reader pays for
@@ -71,18 +100,50 @@ moves an indexed Post reference and verifies owner isolation and replay.
 
 ## Session start
 
-- Touches: Per-attempt trusted preparation calls `readLibraryProfileSource` for the original and optional version
-  subject at native T, releasing each source/Global connection before owner checkout. It charges account admission,
-  subject resolution, native Access, anchored source/partition reads, primary type and active immutable release
-  lookup. Owner authorization and exact receipt lookup precede fresh capability validation. The body ensures the
-  exact owner/subject `progress_head`, inserts one pinned session, touches that head and raises an existing entry's
-  activity. Entry absence does not create an entry. The event subject is the account id.
-- Bound: Body `S` 4, `R` `O(1)`, `B` `O(L(N))`, plus preparation, authorization and the envelope. Session insertion
-  and a changed entry each pay their own `fact_source_head` trigger upsert (one fixed owner point per changed row).
-  All helper and nested trigger statements are charged; there is no owner/history walk or free metadata work.
-- Growth check: `test/library/session-shelf-activity.test.ts` measures the actual prepared start/record/complete/
-  start/abandon journey with `checkGrowth`, explicit `rule: series`, at 64/512/4096 unrelated same-owner sessions,
-  heads and history rows. The capture includes Core, Access, source/profile, helpers and nested trigger SQL.
+An empty preview can become stale when another reader session starts before import confirmation.
+For a first occurrence, send `onlyIfNoHistory: true` to `POST /v1/progressSessions`. This requires
+`progress_session:list` alongside `progress_session:create`, including on replay. The flag participates
+in the receipt digest. An exact authorized retry returns the original start even after completion.
+Omit the flag for ordinary rereads.
+
+Preparation observes and rechecks the Subject and any distinct version, including current disclosure,
+identity and accepted profile. Release each source and Global connection before owner checkout.
+After owner authorization and receipt lookup, a fresh guarded start rejects redirects and compares
+each distinct incoming ID with both `subject_id` and `version_subject_id` on this account. A single
+active, abandoned or completed match yields `409 conflict`. A work with a recorded edition and a
+session directly on that edition therefore block each other. A relationship in the catalogue alone
+does not link [different original IDs](../../../../docs/library/records.md#personal-facts-and-profile-meaning).
+
+For imports, send `onlyIfNoOtherHistory: true` on completion and journal PATCH. Require
+`progress_session:list` and update permission even for replay. This flag also participates in each
+receipt digest. Fresh writes check the locked session's stored IDs and exclude only its own ID.
+Guarded journal writes additionally require a completed session. A replayed start or completion
+can recover its receipt after another reading arrives, but the next fresh mutation will conflict.
+
+All starts, completions and guarded journal writes lock the same account's `shelf_writer_owner`
+row before taking session locks. Work and version may have different progress heads.
+Each session insert and effective update advances the same account's `fact_source_head` in
+the serializable transaction. A stale snapshot after waiting for a concurrent writer therefore
+cannot commit a new effect against the previous generation.
+
+The body locks the head, inserts one pinned session and its accepted meanings, refreshes current progress,
+touches the head and raises activity on an existing Entry. These six statements take `O(1)` rows and
+`O(L(N))` blocks. Each guard adds one [history statement](progress-store-session-history.sql) per
+distinct ID, at most two. Each statement seeks `progress_session_live_source` and
+`progress_session_live_version` by route, owner and exact ID. Each existence probe stops at the
+first match and can skip at most the one excluded session key. Price both seeks even when empty
+and at most four candidate rows per statement. The optional `checkHistory=VERSION` on the
+[session page](#session-page) adds one such statement in the same snapshot and returns only
+`hasVersionHistory` alongside the unchanged direct page. For 1,000 distinct unversioned imports,
+the page, start, complete and journal guards add 4,000 statements and 8,000 seeks before retries.
+Guarded journal edits include the owner lock and the session point lock and read. Charge the extra
+partial index on session mutations and include [per-attempt preparation, authorization, shelf
+admission, nested triggers and command costs](cost-personal.md#execution-derivation) on every retry.
+
+[Mounted start cases](../../test/library/profile-session-command.test.ts) cover competing starts, redirects
+and replay with changed scopes. [Activity growth](../../test/library/session-shelf-activity.test.ts)
+measures ordinary starts, records, completions, rereads and abandonment at 64, 512 and 4,096 unrelated
+same-owner sessions, heads and history rows.
 
 ## Session record
 
@@ -245,6 +306,73 @@ without shifting durable phase numbers; its native probe includes the new store.
 and is reclaimed in place or by cancellation/terminal cleanup. Shared erasure closure remains with its owners.
 See `test/library/diary.test.ts` and `test/library/diary-continuity.test.ts` for focused scenarios.
 Verify native three-scale behavior and the mounted journey independently.
+
+## Private reading reports
+
+[`GET /v1/libraryReadingReport`](reading-report-routes.ts) requires the signed owner, `reading_progress`
+and `progress_session:list`. Planned and owned pages also require `personal_library` with
+`library_entry:list` and `copy:list` respectively. Score comparison adds `personal_library` and
+`rating:vote`. [Each page](reading-report.ts) repeats admission, account lock, lifecycle, authentication
+epoch, active partition and [owner generation](reading-report-generation.sql) checks in two repeatable-read
+transactions around independent enrichment. Completed reads also verify reported-year coverage.
+The sealed 15-minute cursor binds caller, scopes, options, home epoch, generation and last examined key.
+Restart on stale data. The generation covers Library writes. Catalogue and rating observations are current
+per read and may change across pages.
+
+Use the smallest applicable page limit `k`. Catalogue allows 2 rows, shelf or score comparison 16, titles
+32 and other reads 64. Seek `k + 1` source rows before filtering. Stop before the fifth version selection
+or edition caption candidate and resume after the last examined tuple. For a stable population of `n`
+source rows each nonterminal step examines at least `min(4, k)` rows. Continue to a null cursor,
+including after a page with no eligible books.
+
+- [Completed](reading-report-read.sql) seeks `progress_session_reported_year_diary` by reported finish year,
+  then exact start timestamp and session. Check up to eight pinned measures per candidate. Optional repeat
+  classification probes `reading_report_certain` and `reading_report_possible` for another completion of the
+  same stored Subject across years. Overlapping dates can leave the result unknown.
+- [Abandoned](reading-report-abandoned.sql) seeks `reading_report_abandoned` by session across all years.
+- [Planned](reading-report-planned.sql) seeks `entry_pkey` by Subject and resolves the accepted state role.
+- [Owned](reading-report-owned.sql) seeks `copy_live_raw_source` by Subject and copy. Verify the accepted
+  status and carry the last counted Subject across pages. For each distinct candidate use the Copy
+  [purchase plan](copy-operation-bounds.ts) and its two index probes on `copy_account_subject_purchase`.
+  Each checks all live owned copies for the same Subject independent of the report page.
+
+With matching indexes, charge `O((k + 1) L(N))` owner blocks plus up to `k` distinct shelf release reads.
+[Feedback](reading-report-feedback.sql) batches at most `k` owner keys, including unshared feedback.
+Optional titles batch up to `k` authorized summaries. At most four edition candidates use a single
+[Copy/work disclosure](../semantic/docs/releases.md#copy-and-release-work-disclosure-cost) batch.
+Only a single direct current Global statement matching that authorized observation can join a Book.
+[Catalogue](reading-report-catalogue.ts) reads up to two holders per catalogue row or one holder per
+edition caption or version on lighter pages. Each uses Global Subject disclosure, up to six 13-key
+relation probes, 74 summary keys and closing checks. A thirteenth relation withholds that field. Configured
+[publication evidence](../semantic/book-lifecycle.md) can add eight public Subject reads per Work.
+[Scores](reading-report-scores.ts) pair at most 16 direct counted Work votes with ready Global figures
+and recheck both sources.
+
+The private, no-store response is capped at 128 KiB and may contain selected Subject keys, catalogue IDs
+and captions, assessments and feedback codes. It omits journal reflections. No report, navigation row or
+public log is written. The [client](../../../../packages/client/src/reading-report.ts) accumulates groups
+and distinct finish days in memory. Ownership comparisons retain selected keys and optional title review
+retains per-occurrence contributions until the walk is discarded.
+
+## Reading days
+
+[GET /v1/libraryReadingDays](reading-day-routes.ts) reuses both [owner snapshots](reading-observation.ts)
+and checks the current reading gate and list scope. Seek up to 129 raw candidates and consume at most
+128 per response. [Check-ins](reading-day-page.sql) seek the calendar date in `reading_day_pkey`.
+[Journal dates](reading-day-journal.sql) seek the session ID in `progress_session_live_owner` before
+interpreting the pinned profile and exact dates. Each candidate yields zero to two dates.
+The 32 KiB response contains at most 256 date rows and one cursor bound to the generation, owner,
+caller, scopes, source and partition epoch. Each source costs `max(1, ceil(n / 128))` pages.
+The [SDK](../../../../packages/client/src/reading-days.ts) retains one entry per distinct date in
+the visit and sorts these dates after both sources drain. A changed generation invalidates the walk.
+
+[PUT](reading-day-commands.ts) requires `progress_session:update`. One own-account command checks
+today in the specified time zone against authoritative command time. Insert, move or delete performs
+one indexed mutation. A move and deletion require the exact current revision. A successful change
+advances the owner generation and emits an empty private event. Replays return the original receipt.
+Private export uses the check-in seek. Account [erasure](erasure-owned-reading-day.sql) deletes at most
+100 dates per step, then drains any recreated source fence. See the [guide](../../../../docs/library/reading-days.md)
+for date semantics, corrections, archive review and agent usage.
 
 ## Session page
 

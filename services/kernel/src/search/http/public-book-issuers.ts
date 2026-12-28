@@ -1,4 +1,5 @@
-import { requireLiveJob, type Admission, type JobContext } from '../../http/admission.ts';
+import { requireLiveJob, type JobContext } from '../../http/job.ts';
+import type { Admission } from '../../http/request.ts';
 import { BookTurns, type BookTurn } from './book-turn.ts';
 
 // The first published page is not a reusable answer. Only a real reader can

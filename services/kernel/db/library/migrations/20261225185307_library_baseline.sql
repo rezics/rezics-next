@@ -2403,6 +2403,17 @@ CREATE FUNCTION library.reported_finish_valid(y integer, m integer, d integer) R
       WHEN m IN (4,6,9,11) THEN 30 ELSE 31 END)), false)
 $$;
 
+-- Dates compare as YYYYMMDD. An unknown date overlaps every reported interval.
+CREATE FUNCTION library.reading_finish_edge(y integer, m integer, d integer, upper_edge boolean) RETURNS integer
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  SELECT CASE
+    WHEN NOT library.reported_finish_valid(y,m,d) THEN CASE WHEN upper_edge THEN 100000000 ELSE 0 END
+    WHEN upper_edge THEN y*10000 + COALESCE(m,12)*100 + COALESCE(d,31)
+    ELSE y*10000 + COALESCE(m,1)*100 + COALESCE(d,1)
+  END
+$$;
+
 CREATE FUNCTION library.reported_year_apply(r integer, a uuid, s uuid, y integer, b smallint, delta integer, unknown_delta integer, month_delta integer, day_delta integer) RETURNS void
     LANGUAGE plpgsql
     AS $$
@@ -3656,6 +3667,7 @@ CREATE TABLE library.copy (
     platform_account text,
     location text,
     source text,
+    purchase text,
     acquired_on date,
     disposed_on date,
     note text,
@@ -3685,6 +3697,7 @@ CREATE TABLE library.copy (
     CONSTRAINT copy_note_check CHECK (((note IS NULL) OR (char_length(note) <= 1000))),
     CONSTRAINT copy_packaging_condition_check CHECK (library.copy_condition_observation_valid(packaging_condition)),
     CONSTRAINT copy_platform_account_check CHECK (((platform_account IS NULL) OR ((platform_id IS NOT NULL) AND (char_length(platform_account) BETWEEN 1 AND 200)))),
+    CONSTRAINT copy_purchase_check CHECK (purchase IN ('purchased', 'other')),
     CONSTRAINT copy_retention_episode CHECK ((((deletion_id IS NULL) AND (deleted_at IS NULL) AND (restore_until IS NULL)) OR ((deletion_id IS NOT NULL) AND (deleted_at IS NOT NULL) AND (restore_until IS NOT NULL) AND (restore_until = (deleted_at + '720:00:00'::interval))))),
     CONSTRAINT copy_revision_check CHECK ((revision >= 1)),
     CONSTRAINT copy_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -5117,7 +5130,7 @@ CREATE TABLE library.library_archive_merge_item (
     CONSTRAINT library_archive_merge_item_result_check CHECK (((result IS NULL) OR (octet_length((result)::text) <= 8192))),
     CONSTRAINT library_archive_merge_item_review_check CHECK (((review IS NULL) OR (octet_length((review)::text) <= 16384))),
     CONSTRAINT library_archive_merge_item_review_revision_check CHECK ((review_revision >= 0)),
-    CONSTRAINT library_archive_merge_item_section_check CHECK ((section = ANY (ARRAY['entries'::text, 'labels'::text, 'assignments'::text, 'sessions'::text, 'holdings'::text, 'collections'::text, 'collectionPins'::text, 'bangumiUploads'::text, 'bangumiEvidence'::text, 'malImports'::text, 'units'::text, 'history'::text, 'occurrences'::text, 'malEvidence'::text, 'annotations'::text, 'journals'::text, 'provenance'::text, 'vndbUploads'::text, 'vndbEvidence'::text, 'anilistUploads'::text, 'anilistEvidence'::text, 'hostedReading'::text]))),
+    CONSTRAINT library_archive_merge_item_section_check CHECK ((section = ANY (ARRAY['entries'::text, 'labels'::text, 'assignments'::text, 'sessions'::text, 'holdings'::text, 'collections'::text, 'collectionPins'::text, 'bangumiUploads'::text, 'bangumiEvidence'::text, 'malImports'::text, 'units'::text, 'history'::text, 'occurrences'::text, 'malEvidence'::text, 'annotations'::text, 'journals'::text, 'provenance'::text, 'vndbUploads'::text, 'vndbEvidence'::text, 'anilistUploads'::text, 'anilistEvidence'::text, 'hostedReading'::text, 'fic'::text, 'readingDays'::text]))),
     CONSTRAINT library_archive_merge_item_status_check CHECK ((status = ANY (ARRAY['unresolved'::text, 'unsupported'::text, 'create'::text, 'already_equal'::text, 'current_conflict'::text, 'mapped'::text, 'preserved'::text, 'applying'::text, 'acknowledged'::text]))),
     CONSTRAINT library_archive_merge_item_pkey PRIMARY KEY (route, account_id, upload_id, ordinal)
 );
@@ -6670,17 +6683,31 @@ CREATE TABLE library.vndb_label_adoption_item (
     CONSTRAINT vndb_label_adoption_item_pkey PRIMARY KEY (route, account_id, upload_id, item_no)
 );
 
+CREATE TABLE library.reading_day (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    day date NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT reading_day_route_check CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
+    CONSTRAINT reading_day_date_check CHECK (day BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
+    CONSTRAINT reading_day_pkey PRIMARY KEY (route, account_id, day),
+    CONSTRAINT reading_day_revision_key UNIQUE (route, revision)
+);
+
 CREATE TABLE library.yearly_completion_goal (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     year integer NOT NULL,
+    metric text NOT NULL,
     target integer,
     revision bigint NOT NULL,
     changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     CONSTRAINT yearly_completion_goal_revision_check CHECK ((revision > 0)),
-    CONSTRAINT yearly_completion_goal_target_check CHECK ((target BETWEEN 1 AND 1000)),
+    CONSTRAINT yearly_completion_goal_metric_check CHECK (metric IN ('completed_consumption_occurrences', 'books', 'pages', 'seconds')),
+    CONSTRAINT yearly_completion_goal_target_check CHECK (target BETWEEN 1 AND CASE metric
+      WHEN 'pages' THEN 1000000 WHEN 'seconds' THEN 36000000 ELSE 1000 END),
     CONSTRAINT yearly_completion_goal_year_check CHECK ((year BETWEEN 1 AND 9999)),
-    CONSTRAINT yearly_completion_goal_pkey PRIMARY KEY (route, account_id, year)
+    CONSTRAINT yearly_completion_goal_pkey PRIMARY KEY (route, account_id, year, metric)
 );
 
 ALTER TABLE ONLY library.hosted_reading ALTER COLUMN activity_sequence SET DEFAULT nextval('library.hosted_reading_activity_sequence'::regclass);
@@ -6847,6 +6874,8 @@ CREATE INDEX copy_account_subject_created ON library.copy (route, account_id, su
 CREATE INDEX copy_account_subject_kind_created ON library.copy (route, account_id, subject_id, kind, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
 
 CREATE INDEX copy_account_subject_kind_status_created ON library.copy (route, account_id, subject_id, kind, status, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
+
+CREATE INDEX copy_account_subject_purchase ON library.copy (route, account_id, subject_id, purchase) WHERE deletion_id IS NULL AND status = 'owned';
 
 CREATE INDEX copy_account_subject_status_created ON library.copy (route, account_id, subject_id, status, created_at, copy_id) WHERE (deletion_id IS NULL);
 
@@ -7163,11 +7192,31 @@ CREATE INDEX progress_session_live_page ON library.progress_session (route, acco
 
 CREATE INDEX progress_session_live_source ON library.progress_session (route, account_id, subject_id, session_id) WHERE (state <> 'retired'::text);
 
+CREATE INDEX progress_session_live_version ON library.progress_session (route, account_id, version_subject_id, session_id) WHERE ((state <> 'retired'::text) AND (version_subject_id IS NOT NULL));
+
 CREATE INDEX progress_session_owner_seek ON library.progress_session (route, account_id, session_id);
 
 CREATE INDEX progress_session_raw_source ON library.progress_session (route, account_id, subject_id, session_id);
 
 CREATE INDEX progress_session_reported_bucket_diary ON library.progress_session (route, account_id, journal_finish_year, COALESCE((journal_finish_month)::integer, 13), started_at DESC, session_id DESC) WHERE ((state = 'completed'::text) AND library.reported_finish_valid(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer));
+
+-- A first-read proof and a reread proof each need at most one other session in range.
+CREATE INDEX reading_report_possible ON library.progress_session
+  (route,account_id,subject_id,
+   library.reading_finish_edge(journal_finish_year,journal_finish_month,journal_finish_day,false),session_id)
+  WHERE state='completed' AND (
+    (library_profile_pin->>'acceptingType'='schema:Book' AND library_profile_pin->>'profileId'='book.reading') OR
+    (library_profile_pin->>'acceptingType'='bf:Instance' AND library_profile_pin->>'profileId'='book.edition'));
+
+CREATE INDEX reading_report_certain ON library.progress_session
+  (route,account_id,subject_id,
+   library.reading_finish_edge(journal_finish_year,journal_finish_month,journal_finish_day,true),session_id)
+  WHERE state='completed' AND (
+    (library_profile_pin->>'acceptingType'='schema:Book' AND library_profile_pin->>'profileId'='book.reading') OR
+    (library_profile_pin->>'acceptingType'='bf:Instance' AND library_profile_pin->>'profileId'='book.edition'));
+
+CREATE INDEX reading_report_abandoned ON library.progress_session
+  (route,account_id,session_id) WHERE state='abandoned';
 
 CREATE INDEX progress_session_reported_year_diary ON library.progress_session (route, account_id, journal_finish_year, started_at DESC, session_id DESC) WHERE ((state = 'completed'::text) AND library.reported_finish_valid(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer));
 
@@ -7569,6 +7618,9 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
     FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.published_log
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.reading_day
     FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 CREATE TRIGGER owner_index_activity_insert BEFORE INSERT ON library.owner_member_index

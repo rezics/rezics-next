@@ -102,6 +102,7 @@ export function readRealmIdentity(
   );
 }
 
+/** Observe the head and lifecycle on the caller's snapshot. This point supplies no read authority. */
 export async function readRealmIdentityAt(client: AccessClient, realmId: string, at: string) {
   const route = routeOf(realmId);
   if (route === null) return null;

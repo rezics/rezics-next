@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { languageName } from '../../subject/language';
 import { subjectHref } from '../../subject/subject-href';
-import { isRecord, pageText, type PageLink, type Related } from '../pages/shared';
+import { isRecord, pageText } from '../pages/reading-values';
+import type { PageLink, Related } from '../pages/shared';
 import type { SourceFact, SourceField } from './subject-sources';
 
 type Props = {

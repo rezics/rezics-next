@@ -472,6 +472,7 @@ test('copies remain independent and conceal missing and foreign rows before revi
     revision: 1,
     location: null,
     source: null,
+    purchase: null,
     acquiredOn: null,
     disposedOn: null,
     note: 'Shelf',
@@ -526,6 +527,48 @@ test("copy list filters by subject without exposing another account's copies", a
   expect(
     (await request('DELETE', `/v1/copies/${otherCopy.id}?revision=${otherCopy.revision}`, undefined, 'other')).status,
   ).toBe(204);
+});
+
+test('only an explicit live owned purchase counts beyond the first page of this exact subject', async () => {
+  const subjectId = await subject();
+  const first = await copy(subjectId);
+  const url = '/v1/copies?view=BASIC&status=owned&limit=1&purchaseSummary=true&subjectId=' + subjectId;
+  const read = async () => json(await request('GET', url));
+  const second = (
+    await json(
+      await request('POST', '/v1/copies', {
+        subjectId,
+        kind: 'physical',
+        status: 'owned',
+        source: 'Bookshop',
+        acquiredOn: '2026-01-09',
+        purchase: 'other',
+      }),
+      201,
+    )
+  ).copy;
+  expect((await read()).purchased).toBeNull();
+  const edit = (revision: number, purchase: 'other' | 'purchased' | null) =>
+    request('PATCH', '/v1/copies/' + second.id, { revision, purchase });
+  const bought = (await json(await edit(second.revision, 'purchased'))).copy;
+  expect(await read()).toMatchObject({ copies: [{ id: first.id, purchase: null }], purchased: true });
+  expect((await json(await request('GET', url, undefined, 'other'))).purchased).toBe(false);
+  await problem(await edit(second.revision, null), 409, 'conflict');
+  const cleared = (await json(await edit(bought.revision, null))).copy;
+  expect(cleared.purchase).toBeNull();
+  expect((await read()).purchased).toBeNull();
+  const other = (
+    await json(await request('PATCH', '/v1/copies/' + first.id, { revision: first.revision, purchase: 'other' }))
+  ).copy;
+  await json(await edit(cleared.revision, 'other'));
+  expect((await read()).purchased).toBe(false);
+  const marked = (
+    await json(await request('PATCH', '/v1/copies/' + first.id, { revision: other.revision, purchase: 'purchased' }))
+  ).copy;
+  expect((await request('DELETE', '/v1/copies/' + first.id + '?revision=' + marked.revision)).status).toBe(204);
+  expect((await read()).purchased).toBe(false);
+  await problem(await request('GET', url + '&kind=physical'), 400, 'invalid_request');
+  await problem(await request('GET', url.replace('BASIC', 'FULL')), 400, 'invalid_request');
 });
 
 test('inferred subject and Collection follows return either state but list only following', async () => {

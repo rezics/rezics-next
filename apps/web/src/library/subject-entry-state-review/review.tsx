@@ -11,7 +11,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rezics/ui/shadcn/select';
-import { ChevronDownIcon, GlobeIcon, LockKeyholeIcon, Loader2Icon, Pencil, SettingsIcon } from 'lucide-react';
+import {
+  BookCheckIcon,
+  ChevronDownIcon,
+  GlobeIcon,
+  LockKeyholeIcon,
+  Loader2Icon,
+  Pencil,
+  SettingsIcon,
+} from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { AccountActionDialog } from '../../session/account-action-dialog';
@@ -76,6 +84,7 @@ export function SubjectEntryTrigger({
 
 const unknownStateValue = '__library_unknown_received_state__';
 const visibilityValue = '__library_status_visibility__';
+const readingValue = '__library_finish_reading__';
 const manageValue = '__library_manage_entry__';
 
 export type EntryStateBasis = {
@@ -148,6 +157,8 @@ type Props = {
   conflict: EntryStateConflictIntent | null;
   onSave: (review: ReviewedEntryState) => Promise<SubjectLibraryMutationResponse | undefined>;
   onManage?: () => void;
+  onReading?: ((trigger: HTMLElement | null) => void) | undefined;
+  privacy?: ((current: () => boolean, close: () => void) => ReactNode) | undefined;
   onDismissConflict: () => void;
 };
 
@@ -162,6 +173,8 @@ function LibraryStateSelect({
   draft,
   stateOptions,
   manageLabel,
+  reading,
+  privacy,
   targetScope,
   placeholder,
   audience,
@@ -178,6 +191,8 @@ function LibraryStateSelect({
   draft: ReviewedEntryState | null;
   stateOptions: readonly LibraryStateChoice[];
   manageLabel: string | undefined;
+  reading?: boolean;
+  privacy?: boolean;
   targetScope?: string | undefined;
   placeholder?: string | undefined;
   audience?: RecordAudience | undefined;
@@ -263,8 +278,14 @@ function LibraryStateSelect({
                 className="sticky top-0 z-10 rounded-lg bg-popover pe-3 text-muted-foreground"
               >
                 {shownAudience === 'public' ? <GlobeIcon aria-hidden /> : <LockKeyholeIcon aria-hidden />}
-                <span className="min-w-0 whitespace-normal wrap-anywhere">{m.library_subject_entry_visibility()}</span>
-                <span className="ms-auto font-medium text-foreground">{audienceLabel(shownAudience)}</span>
+                <span className="min-w-0 whitespace-normal wrap-anywhere">
+                  {privacy ? m.reading_finish_review() : m.library_subject_entry_visibility()}
+                </span>
+                <span className="ms-auto min-w-0 whitespace-normal wrap-anywhere font-medium text-foreground">
+                  {privacy && !entry
+                    ? m.library_entry_review_absent()
+                    : (privacy ? m.library_subject_entry() + ' · ' : '') + audienceLabel(shownAudience)}
+                </span>
                 <Pencil aria-hidden />
               </SelectItem>
               <SelectSeparator />
@@ -282,6 +303,15 @@ function LibraryStateSelect({
               <span className="min-w-0 whitespace-normal wrap-anywhere">{choice.label}</span>
             </SelectItem>
           ))}
+          {reading && (
+            <>
+              <SelectSeparator />
+              <SelectItem value={readingValue}>
+                <BookCheckIcon aria-hidden />
+                <span className="min-w-0 whitespace-normal wrap-anywhere">{m.reading_finish_action()}</span>
+              </SelectItem>
+            </>
+          )}
           {manageLabel ? (
             <>
               <SelectSeparator />
@@ -364,6 +394,8 @@ function EntryStateEditor({
   conflict,
   onSave,
   onManage,
+  onReading,
+  privacy,
   onDismissConflict,
 }: Props) {
   const firstEdition = mode === 'save' && subject.type === 'bf:Instance' && !entry;
@@ -460,6 +492,10 @@ function EntryStateEditor({
 
   function choose(value: string, audience: RecordAudience = draft?.audience ?? savedAudience) {
     if (!current()) return;
+    if (value === readingValue) {
+      onReading?.(control.current);
+      return;
+    }
     if (mode === 'quick' && value === visibilityValue) {
       if (!entry) setFirstAudience(audience);
       setEditingVisibility(true);
@@ -618,6 +654,8 @@ function EntryStateEditor({
             bookLayout={bookLayout && mode !== 'manage'}
             withReader={withReader}
             progressAction={progressAction}
+            reading={!!onReading && !draft && !conflict}
+            privacy={!!privacy}
             disabled={locked}
             busy={mode === 'quick' && (busy || saving)}
             entry={entry}
@@ -637,11 +675,11 @@ function EntryStateEditor({
               onOpenChange={(open) => {
                 if (!open) closeEditor();
               }}
-              title={m.library_subject_entry()}
+              title={privacy ? m.reading_finish_review() : m.library_subject_entry()}
               description={[subject.label, targetScope].filter(Boolean).join(' · ')}
               closeLabel={m.library_entry_reading_close()}
               finalFocus={() => control.current ?? false}
-              className="sm:max-w-sm"
+              className={privacy ? 'sm:max-w-lg' : 'sm:max-w-sm'}
             >
               {editingVisibility && (
                 <div className="grid gap-4 pb-2 text-sm">
@@ -676,6 +714,7 @@ function EntryStateEditor({
                     </Button>
                     {saveButton}
                   </div>
+                  {privacy?.(current, closeEditor)}
                 </div>
               )}
             </ResponsiveDialog>

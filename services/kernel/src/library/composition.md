@@ -231,7 +231,7 @@ replacement work before capture while reporting the current phase and bounded po
 
 Progress HTTP fixtures build Access through Kernel's post-catalogue factory, preserving mounted Subject resource declarations and native composition ports; Subject creation requires both bearer scope and an ordinary identity grant on Global Context.
 
-Progress HTTP mode coverage compiles a separate `ex:ProgressHttpSubject` with `fixture.progress-http` admitting scalar `minute`, `chapter` and `volume` with optional totals, cursor `page`, and completed units `volume`, `chapter` and `episode`; mounted Subject creation verifies native initialization, stored session pins identify that release/profile/type, and `schema:Book` remains page-only.
+Progress HTTP mode coverage compiles a separate `ex:ProgressHttpSubject` with `fixture.progress-http` admitting scalar `minute`, `chapter` and `volume` with optional totals, cursor `page`, and completed units `volume`, `chapter` and `episode`; mounted Subject creation verifies native initialization, stored session pins identify that release/profile/type, and Book and Edition retain [their released scalar measures](../../../../docs/library/progress-measures.md#listening-and-percent).
 
 `shelf-contract.ts` re-exports the callable `createShelfReads` and `admitShelfRead`. The default kernel installs
 `createDefaultShelfReads`: six fixed native date orders, one selected-page active-session batch, exact owner-private

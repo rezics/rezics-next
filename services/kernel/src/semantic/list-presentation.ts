@@ -15,7 +15,7 @@ import {
   anonymousSubjectRead,
   type AnonymousSubjectDecision,
   type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
+} from '../access/subject-read-observation.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
 import { hasQueryAccounting, withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';

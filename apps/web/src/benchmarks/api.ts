@@ -134,6 +134,60 @@ export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
     }
   });
 
+const day = v.pipe(
+  v.string(),
+  v.isoDate(),
+  v.check((value) => Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value),
+);
+const quantity = v.pipe(v.string(), v.regex(/^[0-9]{1,38}$/));
+const usageRequest = v.strictObject({ accountId: id, before: v.exactOptional(day) });
+const usagePage = v.strictObject({
+  days: v.pipe(
+    v.array(
+      v.strictObject({
+        day,
+        calls: quantity,
+        held: quantity,
+        released: quantity,
+        inputTokens: quantity,
+        outputTokens: quantity,
+        costPicoUsd: quantity,
+        heldPicoUsd: quantity,
+      }),
+    ),
+    v.maxLength(30),
+  ),
+  nextBefore: v.exactOptional(day),
+});
+export type BenchmarkUsagePage = v.InferOutput<typeof usagePage>;
+
+export const readBenchmarkUsage = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => v.parse(usageRequest, input))
+  .handler(async ({ data: { accountId, before } }): Promise<Outcome<BenchmarkUsagePage>> => {
+    const session = await connect(accountId);
+    if (!session.ok) return session;
+    try {
+      const result = await session.client.accounts({ accountId }).benchmarks.usage.get({
+        query: before ? { before } : {},
+        fetch: session.fetch,
+      });
+      if (result.status !== 200 || result.error) return refusal(result.status);
+      // A private aggregate cannot carry provider identities or individual blind-match records.
+      const parsed = v.safeParse(usagePage, result.data);
+      if (!parsed.success) return fail('unavailable');
+      const { days, nextBefore } = parsed.output;
+      let boundary = before;
+      for (const row of days) {
+        if (boundary && row.day >= boundary) return fail('unavailable');
+        boundary = row.day;
+      }
+      if (nextBefore && (days.length !== 30 || nextBefore !== days.at(-1)?.day)) return fail('unavailable');
+      return { ok: true, value: parsed.output };
+    } catch (error) {
+      return fail(isPlatformClosedError(error) ? 'denied' : 'unavailable');
+    }
+  });
+
 const command = createServerFn({ method: 'POST', strict: false })
   .validator((value: unknown) => v.parse(write, value))
   .handler(async ({ data }): Promise<Outcome<{ id: string }>> => {

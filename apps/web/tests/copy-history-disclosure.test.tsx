@@ -135,7 +135,9 @@ test('many unresolved copies share one explanation while each closed disclosure 
         onKey={() => {}}
       />,
     );
-    expect(editor).not.toContain('<select');
+    expect(editor).not.toContain('name="status"');
+    expect(editor).not.toContain('name="kind"');
+    expect(editor).toContain(m.library_copy_purchase());
     expect(editor).not.toContain('Renamed today');
     expect(editor).not.toContain('Loaned today');
     expect(editor).toContain(m.library_copy_status_unavailable());

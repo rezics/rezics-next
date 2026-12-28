@@ -1,6 +1,7 @@
-import { createRealmCategories } from './realm-category-identity.ts';
+import { REALM_CATEGORY_KEYS } from './realm-categories.ts';
+import { categoryId } from './realm-category-derivation.ts';
 import { realmRecord, voteMap } from './realm-record.ts';
-import { RealmInputError } from './contract/index.ts';
+import { RealmInputError, type RealmContinuity } from './contract/index.ts';
 export { RealmInputError } from './contract/index.ts';
 export {
   readRealm,
@@ -43,8 +44,8 @@ import {
 import type { Access, AccessContext, Actor, Resource } from '../request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { readableRealmContext } from './container-lifecycle.ts';
-import { ensureRealmMemberGrant } from './participation.ts';
-import { realmGovernanceAuthorization, type RealmContinuity } from './realm-governance.ts';
+import { ensureRealmMemberGrant } from './realm-member-grant.ts';
+import { realmGovernanceAuthorization } from './realm-governance.ts';
 import type { RealmVotes } from './realm-votes.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { emptyRealmPresentation, realmPresentation, type RealmPresentation } from './presentation.ts';
@@ -210,6 +211,17 @@ function withContextChoice(deps: RealmDependencies & CommunityAmbient, contextId
       };
     },
   };
+}
+
+/** Seed the three identities only on first Context selection, in the Realm command. */
+async function createRealmCategories(tx: CommandTransaction, realm: Readonly<{ route: number; id: string }>) {
+  const ids = REALM_CATEGORY_KEYS.map((key) => categoryId(realm.id, key, realm.route));
+  await tx.query(
+    `INSERT INTO community.realm_category (route, category_id, realm_id, category_key)
+     SELECT $1, category_id, $2, category_key
+     FROM unnest($3::uuid[], $4::text[]) AS categories(category_id, category_key)`,
+    [realm.route, realm.id, ids, REALM_CATEGORY_KEYS],
+  );
 }
 
 export async function createRealm(

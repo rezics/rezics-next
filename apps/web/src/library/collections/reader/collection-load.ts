@@ -259,6 +259,7 @@ export type EditableCollectionPage = Omit<CollectionPageData, 'memberCount'> &
     listPresentations?: CollectionListPresentations;
     comparisonDefinitions?: CollectionComparisonDefinitions;
     viewerActions?: CollectionViewerActions;
+    readNext?: true;
     memberState?: 'ready' | 'preparing' | 'unavailable' | 'failed';
     retryAfterMs?: number;
     filteredMembers?: (DynamicCollectionPage['members'][number] & { viewerRowKey?: string })[];
@@ -691,6 +692,9 @@ export async function loadEditableCollectionPage(
     updatedAt: curatedCollection.updatedAt,
     curator: accountOf(curatedCollection.curator),
     visibility: owner ? curatedCollection.visibility : null,
+    ...(owner && 'readNext' in nativeCollection && nativeCollection.readNext === true
+      ? { readNext: true as const }
+      : {}),
     ...(reading ? { reading } : {}),
     ...(currentStep ? { currentStep } : {}),
     ...(typeof copiedFrom.id === 'string' &&

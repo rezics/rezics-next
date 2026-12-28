@@ -1,3 +1,5 @@
+import { bookTransferBytes, libraryCsvRecords, parseBookTransfer } from '@rezics/client/book-transfer';
+import { BookTransfer } from './books/transfer';
 import { CustomShelves } from './custom-shelves';
 import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { PageContent } from '../../shell/page-content';
@@ -21,7 +23,7 @@ import {
 import { ImportJourney, ImportReturn, ImportUploadPanel, ReviewedChoices } from '../personal-list-import/presentation';
 import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
-import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS, GOODREADS_PAGE_SIZE } from './limits';
+import { GOODREADS_CSV_BYTES, GOODREADS_PAGE_SIZE } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
 import { useGoodreadsPort } from './port';
 import { GoodreadsReviewRow, type GoodreadsChoice, type GoodreadsDisposition } from './row';
@@ -138,6 +140,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const [outcomes, setOutcomes] = useState<GoodreadsOutcome[]>([]);
   const [uncertain, setUncertain] = useState(false);
   const [mustRefresh, setMustRefresh] = useState(false);
+  const [books, setBooks] = useState<ReturnType<typeof parseBookTransfer> | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [savedFile, setSavedFile] = useState<File | null>(null);
   const [invalidProgress, setInvalidProgress] = useState(false);
@@ -190,6 +193,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
 
   function closeSource() {
     source.current = null;
+    setBooks(null);
     setEvidence(null);
     positions.retire();
     setComparison(null);
@@ -215,13 +219,13 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     return true;
   }
 
-  function preview(event: FormEvent) {
+  function preview(event: FormEvent, bulk = false) {
     event.preventDefault();
     if (!file) return;
     const selected = file;
     void run(async () => {
-      if (selected.size > GOODREADS_CSV_BYTES) {
-        setNotice('size');
+      if (selected.size > (bulk ? bookTransferBytes : GOODREADS_CSV_BYTES)) {
+        setNotice(bulk ? 'format' : 'size');
         return;
       }
       let csv: string;
@@ -233,6 +237,23 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       }
       if (!visit.current()) return;
       if (!csv.trim()) {
+        setNotice('format');
+        return;
+      }
+      try {
+        if (bulk) {
+          setBooks(parseBookTransfer(csv));
+          setFile(null);
+          return;
+        }
+        // Page-by-page review sends the entire Goodreads file to native preview.
+        // Never send a StoryGraph export through that path.
+        const header = libraryCsvRecords(csv, 64).next();
+        if (header.done || header.value.some((name) => name.trim().toLowerCase() === 'read status')) {
+          setNotice('format');
+          return;
+        }
+      } catch {
         setNotice('format');
         return;
       }
@@ -466,6 +487,17 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       <CustomShelves source={evidence} decisions={decisions} visit={visit} disabled={busy} lock={lockFollowup} />
     ) : null;
   if (notice === 'denied') return <GoodreadsUnavailable />;
+  if (books)
+    return (
+      <BookTransfer
+        source={books}
+        visit={visit}
+        onClose={() => {
+          closeSource();
+          setRevision((value) => value + 1);
+        }}
+      />
+    );
   const fileError =
     notice === 'file'
       ? m.library_vndb_file_read_error()
@@ -499,13 +531,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     >
       <header className="space-y-4">
         <PageHeading>{m.library_goodreads_title()}</PageHeading>
-        <ImportJourney
-          stage={stage}
-          allowSourceChange={!busy}
-          help={[m.library_goodreads_private_help(), m.library_goodreads_batch({ count: GOODREADS_PAGE_SIZE })].join(
-            ' ',
-          )}
-        />
+        <ImportJourney stage={stage} allowSourceChange={!busy} help={m.book_transfer_help()} />
       </header>
       {notice && !fileError && notice !== 'file' && notice !== 'target' && notice !== 'review' ? (
         <p role="alert" className="border-l-2 border-primary pl-4 text-sm">
@@ -513,18 +539,30 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         </p>
       ) : null}
       {stage === 'upload' ? (
-        <form onSubmit={preview}>
+        <form onSubmit={(event) => preview(event, !savedFile)}>
           <ImportUploadPanel
             action={
-              <Button type="submit" disabled={!file || busy}>
-                {m.library_goodreads_preview()}
-              </Button>
+              <>
+                {!savedFile && (
+                  <Button type="submit" disabled={!file || busy}>
+                    {m.book_transfer_match()}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant={savedFile ? 'default' : 'outline'}
+                  disabled={!file || busy}
+                  onClick={(event) => preview(event)}
+                >
+                  {m.library_goodreads_preview()}
+                </Button>
+              </>
             }
           >
             <ImportFileField
               ref={fileInput}
               label={m.library_goodreads_file()}
-              guidance={m.library_goodreads_file_help({ rows: GOODREADS_MAX_ROWS })}
+              guidance={m.book_transfer_file()}
               accept=".csv,text/csv"
               disabled={busy}
               {...(fileError ? { error: fileError } : {})}
@@ -533,6 +571,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                 setNotice(null);
               }}
             />
+            <p className="text-sm text-muted-foreground">{m.book_transfer_manual()}</p>
             <NativeDisclosure label={savedFile?.name ?? m.library_goodreads_resume()} className="min-w-0 wrap-anywhere">
               <ImportFileField
                 ref={progressInput}

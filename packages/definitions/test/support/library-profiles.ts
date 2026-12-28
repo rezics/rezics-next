@@ -17,6 +17,16 @@ const stateWords = {
   'zh-Hant': ['計劃', '進行中', '已完成', '暫停', '放棄'],
 };
 const unitWords: Record<string, readonly string[]> = {
+  second: [
+    'Hörbuchzeit',
+    'Audiobook time',
+    'Tiempo de audiolibro',
+    'Temps d’écoute',
+    'オーディオブックの再生時間',
+    '오디오북 재생 시간',
+    '有声书播放时间',
+    '有聲書播放時間',
+  ],
   page: ['Seite', 'page', 'página', 'page', 'ページ', '쪽', '页', '頁'],
   chapter: ['Kapitel', 'chapter', 'capítulo', 'chapitre', '章', '장', '章', '章'],
   episode: ['Folge', 'episode', 'episodio', 'épisode', 'エピソード', '에피소드', '集', '集'],

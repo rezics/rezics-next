@@ -2,7 +2,8 @@ import { expect, mock, test } from 'bun:test';
 import { PROFILE_FORMAT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { Pool } from 'pg';
 import * as accounts from '../../src/access/account-discovery-source.ts';
-import * as content from '../../src/content/review-discovery.ts';
+import { zoneBookContent } from '../../src/composition/zone-books.ts';
+import * as zoneMedia from '../../src/content/zone-presentation-media.ts';
 import { createApp } from '../../src/http/app.ts';
 import { SESSION_HEADER } from '../../src/http/headers.ts';
 import { ProblemError } from '../../src/http/problem.ts';
@@ -16,6 +17,7 @@ import {
 import * as summaries from '../../src/semantic/summaries.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import * as classification from '../../src/zones/book-classification.ts';
+import type { RecentReviewSource } from '../../src/zones/book-content-port.ts';
 import {
   bindZoneCollectionPort,
   peekZoneCollectionPort,
@@ -134,7 +136,7 @@ test.each([
   const originalMembership = { ...membership };
   const originalSummaries = { ...summaries };
   const originalClassifications = { ...classification };
-  const originalContent = { ...content };
+  let bookContent = zoneBookContent;
   const originalAccounts = { ...accounts };
   const nativeReads: Parameters<typeof membership.createZoneMembership>[1][] = [];
   let configured = reviews ? reviewPage : books ? bookPage : document;
@@ -287,7 +289,7 @@ test.each([
         workId: index === 100 || index === 101 || index >= 200 ? first : third,
         publishedAt: '2026-11-28T12:30:59.000001Z',
       }));
-      const source: content.RecentReviewSource = {
+      const source: RecentReviewSource = {
         async recentCandidates(after, limit) {
           seeks.push(after?.threadId ?? null);
           expect(limit).toBeLessThanOrEqual(101);
@@ -304,10 +306,7 @@ test.each([
             }));
         },
       };
-      mock.module('../../src/content/review-discovery.ts', () => ({
-        ...originalContent,
-        createReviewDiscoverySource: () => source,
-      }));
+      bookContent = { ...zoneBookContent, reviews: () => source };
       mock.module('../../src/access/account-discovery-source.ts', () => ({
         ...originalAccounts,
         readAccountDiscoverySummaries: async () =>
@@ -342,10 +341,11 @@ test.each([
     const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32)]]) };
     const common = { pool, tokens, clock: () => new Date(at), routeKey: new Uint8Array(32) };
     const mounted = http
-      ? zoneRoutes(createApp({ ...common, access }) as unknown as Parameters<typeof zoneRoutes>[0], {
-          ...common,
-          access: () => access,
-        }).compile()
+      ? zoneRoutes(
+          createApp({ ...common, access }) as unknown as Parameters<typeof zoneRoutes>[0],
+          { ...common, access: () => access },
+          { media: zoneMedia, books: bookContent },
+        ).compile()
       : undefined;
     const body: ZonePageRequest = {
       target: { route },
@@ -391,6 +391,7 @@ test.each([
           clientAction: 'zone:read',
           deadline: Date.now() + 5_000,
         },
+        bookContent,
       );
     }
 
@@ -584,6 +585,7 @@ test.each([
             clientAction: 'zone:read',
             deadline: Date.now() + 5_000,
           },
+          bookContent,
         ),
       ).rejects.toMatchObject({ code: 'invalid_cursor' });
       releaseDigest = 'replacement-release';
@@ -632,9 +634,6 @@ test.each([
     mock.module('../../src/semantic/summaries.ts', () => originalSummaries);
     mock.module('../../src/zones/membership.ts', () => originalMembership);
     if (books) mock.module('../../src/zones/book-classification.ts', () => originalClassifications);
-    if (reviews) {
-      mock.module('../../src/content/review-discovery.ts', () => originalContent);
-      mock.module('../../src/access/account-discovery-source.ts', () => originalAccounts);
-    }
+    if (reviews) mock.module('../../src/access/account-discovery-source.ts', () => originalAccounts);
   }
 });

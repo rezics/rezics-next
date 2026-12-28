@@ -1,7 +1,6 @@
 import type { UploadAttachment, UploadedImage } from '@rezics/editor';
 import { ReplyImageUploadRecovery, type ReplyUploadContext } from '../media-upload-recovery';
-import { replyImageLimit } from '../upload';
-import { UploadRefusal, type AttachmentObservation } from '../upload-vocabulary';
+import { replyImageLimit, UploadRefusal, type AttachmentObservation } from '../upload-vocabulary';
 
 type Occurrence = {
   file: File;

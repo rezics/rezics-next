@@ -62,6 +62,17 @@ const participantRoutes = [
   'POST /v1/economy/prediction/:marketId/orders',
 ] as const;
 
+const bookGiveawayRoutes = [
+  'GET /v1/bookGiveaways',
+  'GET /v1/bookGiveaways/stock',
+  'POST /v1/bookGiveaways/publish',
+  'POST /v1/bookGiveaways/draw',
+  'POST /v1/bookGiveaways/enter',
+  'POST /v1/bookGiveaways/withdraw',
+  'POST /v1/bookGiveaways/claim',
+  'POST /v1/bookGiveaways/download',
+] as const;
+
 const assetShopRoutes = [
   'GET /v1/assetShop',
   'GET /v1/assetShop/sales',
@@ -342,6 +353,7 @@ const typed = [
   'POST /v1/economy/market/trades/:tradeId/$repair',
   ...testFundingRoutes,
   ...participantRoutes,
+  ...bookGiveawayRoutes,
   ...assetShopRoutes,
   ...assetWorkspaceRoutes,
   'POST /v1/subjects/:id/candidates',
@@ -483,6 +495,9 @@ const typed = [
   'GET /v1/libraryEntries',
   'GET /v1/libraryRecords',
   'GET /v1/workAudience',
+  'GET /v1/readingMatches',
+  'GET /v1/readingMatchChoices',
+  'PUT /v1/readingMatches',
   'GET /v1/followedLibraryRecords',
   'GET /v1/accounts/:accountId/libraryRecords',
   'POST /v1/libraryExports',
@@ -689,6 +704,10 @@ const typed = [
   'GET /v1/libraryReadingInsightsAssessments',
   'GET /v1/libraryReadingInsightsProfiles',
   'GET /v1/libraryYearlyCompletionGoal',
+  'GET /v1/subjects/:id/readingSignals',
+  'GET /v1/libraryReadingFeedback/:id',
+  'PUT /v1/libraryReadingFeedback/:id',
+  'DELETE /v1/libraryReadingFeedback/:id',
   'GET /v1/libraryFic',
   'GET /v1/libraryFic/:id',
   'POST /v1/libraryFic',
@@ -1083,6 +1102,7 @@ test('the Eden contract covers all supported routes and the default kernel omits
     ...testFundingRoutes,
     ...participantRoutes,
     'GET /v1/economy/inventory/items',
+    ...bookGiveawayRoutes,
     ...assetShopRoutes,
     ...assetWorkspaceRoutes,
     'POST /v1/economy/market/trades/:tradeId/$repair',

@@ -21,7 +21,7 @@ import {
   type ViewerFactsPage,
   type PreparedViewerFacts,
 } from '../library/index.ts';
-import { observePublicFigureViews, readPublicFigureViews } from '../rating/public-figure-http.ts';
+import { observePublicFigureViews, readPublicFigureViews } from '../rating/public-figure-views.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { snapshotReadActor, type AccessClient, type AccountActor } from '../request/access.ts';
 import { SearchUnavailableError } from './opensearch.ts';
@@ -54,11 +54,8 @@ import {
 } from './discovery-service.ts';
 import type { DiscoverySubjectRefusal, SubjectHomePositionObservation } from './discovery-current.ts';
 import type { BookRankDisclosureRefusal } from './book-rank-window-reader.ts';
-import {
-  openPreparedBookCardPage,
-  type BookCardPublicationReader,
-  type PreparedBookCardOpening,
-} from './book-card-opening.ts';
+import { openPreparedBookCardPage, type PreparedBookCardOpening } from './book-card-opening.ts';
+import type { BookCardPublicationReader } from './native-ports.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
 import { bookRangeProperties, isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
 import { defaultHomeDiscoveryPlan } from './discovery-candidate-coverage.ts';
@@ -89,7 +86,7 @@ import type { SearchDisclosureApplication } from './disclosure-application.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { createFreshness } from './freshness.ts';
 import { createBookOwnerReadiness } from './book-owner-readiness.ts';
-import type { AdmissionYield } from '../http/admission.ts';
+import type { AdmissionYield } from '../http/job.ts';
 import type { StockBookRankBorrow } from './stock-book-rank-window.ts';
 import { searchObservation } from './search-context.ts';
 import type {

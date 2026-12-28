@@ -1,7 +1,30 @@
+import type { Pool } from 'pg';
+import type { OpenSearch } from './opensearch.ts';
 import { claimCataloguePage } from './http/catalogue-search.ts';
 import { createSearchService, type SearchServiceOptions } from './service.ts';
 import { createRealmRatingNativeSource, withNativeRealmPage } from './realm-rating-native.ts';
 import { installRealmPages } from './realm-rating-page.ts';
+import { createBookRankReceiver, type BookRankReceiverKeys } from './book-rank-receiver.ts';
+import { createBookRankWindowReader } from './book-rank-window-reader.ts';
+
+export type InstalledBookRankConfig = { keys: BookRankReceiverKeys; lifetime: string };
+
+/** The listener always needs a window reader, even without a signed rank receiver. */
+export function createInstalledBookRank(
+  pool: Pool,
+  config: { routeKey: Uint8Array; bookRank?: InstalledBookRankConfig },
+  search: OpenSearch,
+) {
+  const receiver = config.bookRank && createBookRankReceiver(search, config.bookRank.keys);
+  const readBookRankWindow = createBookRankWindowReader(
+    pool,
+    config.routeKey,
+    receiver,
+    search,
+    config.bookRank?.lifetime,
+  );
+  return { readBookRankWindow, subjectLiteralStep: receiver?.subjectLiteralStep };
+}
 
 /** Bind only the native HTTP service, with the same fenced source for both
  * the ordered windows and Search's final disclosure. */

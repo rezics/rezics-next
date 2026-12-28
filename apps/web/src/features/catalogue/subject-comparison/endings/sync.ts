@@ -1,4 +1,5 @@
-import { SyncCapacityError, syncLimits, type SyncAdapter } from '../../../../account-sync';
+import { SyncCapacityError, type SyncAdapter } from '@rezics/account-sync/core';
+import { syncLimits } from '@rezics/operations/account-sync';
 import { subjectId } from '../address';
 import { labels, type Labels } from './copy';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -65,7 +66,7 @@ export function writeShelf(key: string, raw: string | null) {
   return localStorage.getItem(key) === raw;
 }
 
-export function endingAdapter(owner: string, current: () => boolean, t: Labels): SyncAdapter {
+export function endingAdapter(owner: string, current: () => boolean, t: Labels): SyncAdapter<typeof endingArea> {
   const key = shelfKey(owner);
   function admitted(signal: AbortSignal) {
     return subjectId.test(owner) && !signal.aborted && current();

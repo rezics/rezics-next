@@ -1,5 +1,6 @@
 import { collectionTargetSchema } from '../resource/schemas.ts';
 import { FicItemSchema } from '@rezics/operations/fic';
+import { OwnReadingFeedbackSchema } from '@rezics/operations/reading-signals';
 import { hostedReadingFields as readingFields } from './hosted-reading-schema.ts';
 import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -228,7 +229,16 @@ function exportRecord() {
       closed,
     ),
     t.Object({ section: t.Literal('fic'), ...FicItemSchema.properties }, closed),
+    t.Object({ section: t.Literal('readingFeedback'), ...OwnReadingFeedbackSchema.properties }, closed),
     hostedReadingRecord,
+    t.Object(
+      {
+        section: t.Literal('readingDays'),
+        day: t.String({ pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }),
+        revision: t.String({ format: 'uuid' }),
+      },
+      closed,
+    ),
     annotationRecord,
     provenanceRecord,
     journalRecord,

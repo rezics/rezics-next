@@ -1,4 +1,4 @@
-import { requireLiveJob, type JobContext } from '../http/admission.ts';
+import { requireLiveJob, type JobContext } from '../http/job.ts';
 import { AdmissionRefusal } from '../http/problem-error.ts';
 
 export async function waitForDetail<T>(outcome: Promise<T>, job: JobContext) {

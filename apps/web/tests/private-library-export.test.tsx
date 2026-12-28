@@ -27,6 +27,7 @@ import {
   type ExportStatus,
   type ExportSectionTotals,
   encodedRecordBytes,
+  isExportRecord,
   isExportStatus,
 } from '../src/library/private-export/contract';
 import type { ReactNode } from 'react';
@@ -777,7 +778,7 @@ test('mixed captures and section totals refuse the final artifact', async () => 
   expect(terminalSnap.hasArtifact).toBe(false);
 });
 
-test('canonical export includes private Fic sessions and rejects superseded coverage', () => {
+test('canonical export includes private Fic sessions and reading feedback and rejects superseded coverage', () => {
   const producer = exportRecording();
   expect(producer.status.sections).toEqual([...EXPORT_SECTIONS]);
   const final = producer.pages.at(-1)!.manifest!;
@@ -785,6 +786,15 @@ test('canonical export includes private Fic sessions and rejects superseded cove
   expect(EXPORT_SECTIONS.slice(17, 21).map((section) => final.sectionTotals[section].rows)).toEqual([1, 2, 1, 1]);
   expect(final.sectionTotals.hostedReading.rows).toBe(1);
   expect(final.sectionTotals.fic.rows).toBe(1);
+  expect(producer.pages.flatMap((page) => page.records).find((record) => record.section === 'holdings')).toMatchObject({
+    kind: 'physical',
+    status: 'owned',
+    purchase: 'purchased',
+  });
+  expect(final.sectionTotals.readingFeedback.rows).toBe(1);
+  expect(
+    producer.pages.flatMap((page) => page.records).find((record) => record.section === 'readingFeedback'),
+  ).toMatchObject({ feedback: { moods: ['lighthearted'], warnings: [] }, shared: false });
   expect(producer.pages.flatMap((page) => page.records).find((record) => record.section === 'fic')).toMatchObject({
     note: 'Read again in spring',
     warnings: [],
@@ -798,6 +808,10 @@ test('canonical export includes private Fic sessions and rejects superseded cove
     document_block_id: 'chapter-text',
     document_offset: 12,
   });
+  const checkins = producer.pages.flatMap((page) => page.records).filter((record) => record.section === 'readingDays');
+  expect(checkins).toEqual([{ section: 'readingDays', day: '2024-02-29', revision: expect.any(String) }]);
+  expect(isExportRecord({ ...checkins[0], day: '2023-02-29' })).toBe(false);
+  expect(isExportRecord({ ...checkins[0], accountId: producer.status.exportId })).toBe(false);
   const installed: LibraryExportStatus = producer.status;
   expect(isExportStatus(installed)).toBe(true);
   for (const status of [

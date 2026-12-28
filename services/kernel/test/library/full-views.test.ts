@@ -26,6 +26,7 @@ const scopes = [
   'library_entry:read',
   'library_entry:list',
   'library_entry:update',
+  'library_entry:delete',
   'copy:create',
   'copy:read',
   'copy:list',
@@ -671,6 +672,56 @@ test('live state collections independently disclose records and withdraw without
   expect((await json(await request('GET', profile + '?scope=everything', undefined, 'anonymous'))).records).toEqual([]);
 });
 
+test('an exact plan clear cannot erase another state, and a replay preserves a replacement plan', async () => {
+  const original = await subject('Original');
+  const translation = await subject('Translation');
+  const address = '/v1/libraryEntries/' + original;
+  const selected = '/v1/libraryRecords?scope=tracked&limit=1&subjectId=' + original;
+  const completed = (await json(await request('PUT', address, { state: 'completed' }), 201)).libraryEntry;
+  await json(await request('PUT', '/v1/libraryEntries/' + translation, { state: 'planned' }), 201);
+  const clear = (entry: typeof completed) =>
+    address + '?expectedState=planned&revision=' + entry.revision + '&incarnationId=' + entry.incarnationId;
+  expect((await request('DELETE', clear(completed))).status).toBe(409);
+  expect(await json(await request('GET', selected))).toMatchObject({
+    records: [{ subjectId: original, state: 'completed' }],
+    next: null,
+  });
+  expect(await json(await request('GET', selected, undefined, 'other'))).toEqual({ records: [], next: null });
+  expect((await request('GET', selected + '&audience=private')).status).toBe(400);
+  const planned = (
+    await json(
+      await request('PUT', address, {
+        state: 'planned',
+        revision: completed.revision,
+        incarnationId: completed.incarnationId,
+      }),
+    )
+  ).libraryEntry;
+  const page = await json(await request('GET', '/v1/libraryRecords?limit=1&state=planned'));
+  expect(page.records).toHaveLength(1);
+  expect(typeof page.next).toBe('string');
+  const next = await json(
+    await request('GET', '/v1/libraryRecords?limit=1&state=planned&cursor=' + encodeURIComponent(page.next)),
+  );
+  expect(next.records[0].subjectId).not.toBe(page.records[0].subjectId);
+  const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
+  const apply = () => request('DELETE', clear(planned), undefined, 'owner', headers);
+  const cleared = await apply();
+  expect(cleared.status).toBe(204);
+  expect(await json(await request('GET', selected))).toEqual({ records: [], next: null });
+  const replacement = (await json(await request('PUT', address, { state: 'planned' }), 201)).libraryEntry;
+  expect((await apply()).headers.get('Library-Entry-Deletion-Id')).toBe(
+    cleared.headers.get('Library-Entry-Deletion-Id'),
+  );
+  expect(await json(await request('GET', selected))).toMatchObject({
+    records: [{ incarnationId: replacement.incarnationId }],
+  });
+  expect(await json(await request('GET', '/v1/libraryRecords?subjectId=' + translation))).toMatchObject({
+    records: [{ subjectId: translation, state: 'planned' }],
+    next: null,
+  });
+});
+
 test('work audience counts only public, visible statuses and keeps Follow selection private', async () => {
   const agent = await ensureAccountAgent(db.pool, {
     account: accounts.owner,
@@ -735,6 +786,46 @@ test('work audience counts only public, visible statuses and keeps Follow select
     }),
   );
   expect(await guest()).toEqual(empty);
+});
+
+test('reading partners require both choices, honor profile privacy and reject stale opt-ins after withdrawal', async () => {
+  const subjectId = await subject('Reading partner');
+  const path = '/v1/readingMatches';
+  const read = async (as: Persona) => {
+    const response = await request('GET', path + '?subjectId=' + subjectId, undefined, as);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    return json(response);
+  };
+  const seek = { subjectId, seeking: true, expectedRevision: '0' };
+  const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
+  await json(await request('PUT', '/v1/libraryEntries/' + subjectId, { state: 'planned', audience: 'public' }), 201);
+  await json(await request('PUT', path, seek, 'other'));
+  expect((await read('other')).records).toEqual([]);
+  expect((await read('owner')).records).toEqual([]);
+  const started = await json(await request('PUT', path, seek, 'owner', headers));
+  expect((await read('other')).records).toEqual([
+    { accountId: account.id, handle: account.handle, displayName: account.displayName },
+  ]);
+  await db.admin.query(
+    `UPDATE access.account SET public_views=public_views || '{"collections":false}'::jsonb WHERE account_id=$1`,
+    [accounts.owner],
+  );
+  try {
+    expect((await read('other')).records).toEqual([]);
+    expect(await read('owner')).toMatchObject({ seeking: true, eligible: false, records: [] });
+    const { choices } = await json(await request('GET', '/v1/readingMatchChoices'));
+    expect(choices).toContainEqual({ subjectId, revision: started.revision, title: 'Reading partner' });
+    await json(await request('PUT', path, { subjectId, seeking: false, expectedRevision: started.revision }));
+  } finally {
+    await db.admin.query(
+      `UPDATE access.account SET public_views=public_views || '{"collections":true}'::jsonb WHERE account_id=$1`,
+      [accounts.owner],
+    );
+  }
+  expect(await json(await request('PUT', path, seek, 'owner', headers))).toEqual(started);
+  expect((await request('PUT', path, seek)).status).toBe(409);
+  expect(await read('owner')).toMatchObject({ seeking: false, records: [] });
+  expect((await read('other')).records).toEqual([]);
 });
 
 test('a private record cannot create another audience page and a public cursor cannot change roles', async () => {

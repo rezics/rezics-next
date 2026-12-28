@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { readPublicFigureViews } from '../rating/public-figure-http.ts';
-import { createPublicRatingSource, readBookIndexCohortPublicRatings } from '../rating/public-rating-source.ts';
+import { readPublicFigureViews } from '../rating/public-figure-views.ts';
+import { createPublicRatingSource, readBookIndexCohortPublicRatings } from '../rating/search-rating-reads.ts';
 import type { BookOrderRatings } from './book-orders.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 

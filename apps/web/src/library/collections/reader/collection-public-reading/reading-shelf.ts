@@ -1,3 +1,4 @@
+import { challengeId, challengeOf, readChallenges, writeChallenge, type SavedChallenge } from './challenge-shelf';
 import * as v from 'valibot';
 import { m } from '../../../../paraglide/messages.js';
 import { SyncCapacityError, syncChanged, type SyncAdapter } from '../../../../account-sync';
@@ -22,6 +23,12 @@ function safeText(text: string) {
   return !/(?:https?:)?\/\/\S+[?#]|[?&#](?:token|sig|signature|x-amz-[\w-]+|x-goog-[\w-]+|access_token|key-pair-id)=/i.test(
     text,
   );
+}
+
+function challenge(value: unknown) {
+  const row = challengeOf(value);
+  if (!safeText(row.title)) throw new Error('Unsafe challenge');
+  return row;
 }
 
 function reading(value: unknown) {
@@ -65,6 +72,7 @@ export function readingAdapter(owner: string): SyncAdapter {
         if (!rows) throw new Error('Unreadable reading shelf');
         const records = new Map<string, string>();
         for (const row of rows) records.set(readingId(row), JSON.stringify(reading(row)));
+        for (const row of readChallenges(owner)) records.set(challengeId(row), JSON.stringify(challenge(row)));
         for (const [collectionId, plan] of Object.entries(accountPlans(owner))) {
           records.set(planId(collectionId), JSON.stringify(calendar({ collectionId, plan })));
           if (records.size > 4096) throw new SyncCapacityError();
@@ -75,6 +83,9 @@ export function readingAdapter(owner: string): SyncAdapter {
     async apply(id, expected, next, signal) {
       return locked(owner, signal, () => {
         try {
+          if (id.startsWith('challenge_')) {
+            return writeChallenge(owner, id, expected, next === null ? null : challenge(JSON.parse(next)));
+          }
           if (id.startsWith('plan_')) {
             const collectionId = v.parse(uuid, id.slice(5));
             const current = currentPlan(owner, collectionId);
@@ -103,6 +114,12 @@ export function readingAdapter(owner: string): SyncAdapter {
     describe(id, text) {
       try {
         const value = JSON.parse(text);
+        if (id.startsWith('challenge_')) {
+          const row = challenge(value);
+          return [row.title, row.minimum + '/' + row.members.length, ...row.members.map((id) => id.slice(-8))].join(
+            ' · ',
+          );
+        }
         if (id.startsWith('plan_')) {
           const { plan } = calendar(value);
           return plan.entries
@@ -183,5 +200,32 @@ export async function saveCalendar(
     return saved;
   } catch {
     return false;
+  }
+}
+
+export async function saveChallenge(
+  owner: string | null,
+  previous: SavedChallenge | undefined,
+  next: SavedChallenge | null,
+  signal: AbortSignal,
+) {
+  try {
+    const row = previous ?? next;
+    if (!row) return 'changed';
+    signal.throwIfAborted();
+    const commit = () =>
+      writeChallenge(
+        owner,
+        challengeId(row),
+        previous ? JSON.stringify(previous) : null,
+        next && (owner ? challenge(next) : challengeOf(next)),
+      );
+    const saved = owner ? await locked(owner, signal, commit) : commit();
+    if (!saved) return 'changed';
+    refreshShelf();
+    if (owner) syncChanged(owner, area);
+    return 'saved';
+  } catch (error) {
+    return error instanceof SyncCapacityError ? 'full' : 'storage';
   }
 }

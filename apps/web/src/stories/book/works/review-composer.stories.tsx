@@ -4,6 +4,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { communityRegionAnchor, subjectPublicationHref } from '../../../features/pages/subject-community-navigation';
 import { reviewMembership } from '../../support/review-membership';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareReadingSignals } from '../../../kernel/fake/reading-signals';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import memberships from '../../../kernel/recorded/my-realms.json';
 import publicClub from '../../../kernel/recorded/realm.json';
@@ -73,13 +75,28 @@ async function composerReady({ canvasElement }: { canvasElement: HTMLElement }) 
   return back;
 }
 
+function withFeedback(prepare: typeof prepareClassicBookFixture) {
+  return () => {
+    const requests = prepareStoryServerRequests();
+    const release = prepare();
+    const feedback = prepareReadingSignals(work.id, 'empty');
+    return () => {
+      feedback();
+      release();
+      requests();
+    };
+  };
+}
+const prepareRatedReview = withFeedback(prepareChamberReview);
+const prepareUnratedReview = withFeedback(prepareClassicBookFixture);
+
 function BookReview({ unrated = false }: { unrated?: boolean }) {
   return (
     <PageStory
       visitor="Signed In"
       accountId={accounts.accounts[0]!.id}
       credentialMode="session"
-      prepareFixture={unrated ? prepareClassicBookFixture : prepareChamberReview}
+      prepareFixture={unrated ? prepareUnratedReview : prepareRatedReview}
       ratingsFixture="subject-ratings-global"
       path={reviewVisit().path}
     />

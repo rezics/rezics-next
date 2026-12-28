@@ -6,6 +6,8 @@ import type { PersonDefinitions } from './model';
 
 export const personReaderAnchor = 'person-biography';
 
+export type PersonDefinitionsLoader = (locale: string) => Promise<PersonDefinitions | null>;
+
 export type ProfileReading = {
   public: SubjectRead;
   selection?: SelectedContext | undefined;

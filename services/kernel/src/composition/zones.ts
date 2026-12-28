@@ -1,7 +1,8 @@
-/** Bind Library Collection work and the Zone resource Access producer onto Zone ports. */
+/** Bind Library Collection work, Content media and the Access producer onto Zone ports. */
 
 import { createZoneCollectionAdapter } from '../library/zone-collection-adapter.ts';
 import { createZoneResourceAccessProducer } from '../access/zone-resource-adapter.ts';
+import * as zoneMedia from '../content/zone-presentation-media.ts';
 import { createZoneResourceAccess } from '../zones/adapters/index.ts';
 import { bindZoneCollectionPort, peekZoneCollectionPort, type ZoneCollectionPort } from '../zones/collection-port.ts';
 import {
@@ -20,7 +21,7 @@ export function composeZoneCollection(): ZoneCollectionPort {
 export function composeZoneResource(): ZoneResourceApplication {
   if (tryZoneResourceApplication()) return tryZoneResourceApplication()!;
   const access = bindZoneResourceAccess(createZoneResourceAccess(createZoneResourceAccessProducer()));
-  return bindZoneResourceApplication(createZoneResourceApplication(access));
+  return bindZoneResourceApplication(createZoneResourceApplication(access, zoneMedia));
 }
 
 export function composeZones(): ZoneResourceApplication {

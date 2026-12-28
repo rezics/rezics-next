@@ -10,6 +10,7 @@ import {
   productionOwnership,
 } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
+import { sourceImportReview } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { capacityTerms, findJourneys, inJourneyTopic, journeyPath, journeyTopics } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
@@ -86,13 +87,29 @@ function ownerContext(path: string, all: boolean) {
   let referencedBy;
   try {
     const references = directory ? [] : acceptanceReferences(root, [file]);
-    if (references.length) referencedBy = references.map(({ inventory, line, rows }) => ({ inventory, line, rows }));
+    if (references.length)
+      referencedBy = references.map(({ inventory, line, rows, stories }) => ({
+        inventory,
+        line,
+        rows,
+        stories: all ? stories : stories?.slice(0, 12),
+        ...(!all && stories && stories.length > 12 && { more: 'Use --all for every cited story export.' }),
+      }));
   } catch {
     referencedBy = 'Unavailable outside a readable Git checkout.';
+  }
+  let directImports;
+  if (production && !production.issue && existsSync(join(root, file))) {
+    try {
+      directImports = sourceImportReview(root, manifest, file, all);
+    } catch {
+      directImports = 'Could not read direct imports or the boundary baseline. Ownership is still available.';
+    }
   }
   return {
     path: file,
     referencedBy,
+    directImports,
     documents: [...documents],
     handbook: handbook(documents, file),
     growth: 'docs/architecture.md#bounded-operations',
@@ -200,7 +217,7 @@ if (import.meta.main) {
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
-    console.log('Use --all for the full entry and dependency lists of large modules.');
+    console.log('Use --all for all cited story exports, module entries and dependencies.');
     console.log('bun run guide journeys [topic, task or story ID]');
     console.log('bun run guide capacity [topic, task or story ID] [--path <caller>]');
     console.log('bun run guide journeys time loop');

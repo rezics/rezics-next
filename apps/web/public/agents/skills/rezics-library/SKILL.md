@@ -1,9 +1,9 @@
 ---
 name: rezics-library
-description: Find where to resume in a private REZICS Library or inspect one page of a confirmed personal export with a trusted host.
+description: Compare book editions, manage reading plans and Read next, resume reading or inspect a confirmed private export with a trusted host.
 ---
 
-# Resume reading or inspect a private Library export
+# Review a private Library
 
 Start with `rezics_capabilities`. The host must explicitly select the `library` topic and bind one
 account and its token. Only proceed if the owner wants this host and any connected model to see
@@ -26,9 +26,72 @@ Each call reads one page and leaves progress untouched.
   `versionSubjectId`, revision, units and exact recorded position. A merged Subject or different
   edition can have a distinct stored ID. Never infer an unread chapter or substitute zero for a missing value.
 
+## Compare a linked reader
+
+These tools exist only on a separate, owner-approved reader host. A link selects one edition,
+session and measure. It can read Audiobookshelf or a Kobo Utilities position already saved
+in a local calibre library. The last reading time can predate activity on the device.
+Never ask for a local path, provider token, command or export.
+
+- On request call `reader_sync_status` then `reader_sync_preview` with `{}` to compare the
+  two values. Report the source time, saved value and proposed value in the agreed unit.
+- To update the linked reading when authorized, use `reader_sync_step` once with `{}`.
+  Stop on a review request. Only the owner may approve a correction, new link or policy.
+- For an interrupted update, consult status and respect `retryAt` before requesting
+  `reader_sync_retry` with `{}`. Keep the original link. A reading position never proves a finish.
+
+## Choose a book or compare editions
+
+Call `library_books` with `{"language":"en"}` for one page of books in Everything. Add an exact
+`subjectId` to compare the work and its verified editions. For owned or planned choices, use
+`library_book_candidates` with the same language. Pass each non-null `next` as `cursor` with the
+same selection, even on empty pages. Report `unavailable` rows and say when coverage is partial.
+
+- Group by a verified `workId` only. Keep each `subjectId`, language, status, character count and
+  reading history separate. A work can be finished while a translation is still planned. A missing
+  character count stays unknown even when a word count is available.
+- For more sessions or owned copies, call `library_book_sessions` or `library_book_holdings` with
+  that exact `subjectId` and its `sessionsNext` or `holdingsNext` as `cursor`. Continue each stream
+  with its own `next`. A null list means unavailable. Keep rereads separate by session ID and retain
+  `versionSubjectId`. A null `read` cannot establish that a book is unread. A session can
+  establish `started` even before a first update. Check `entryKnown` before interpreting
+  `planned: false`. A null `started` leaves earlier reading unresolved.
+- Use `purchased` for the owner's answer across all owned copies of the exact book. True means
+  at least one explicit purchase. Null means unknown. Never infer a purchase from possession,
+  source text or payment activity. For a bought book the reader has yet to start, require
+  `purchased: true` and `started: false`.
+
+## Record how the owner got a copy
+
+Use `library_book_holdings` to review the exact copy's `id`, `revision` and private `purchase`.
+With a write grant and the owner's confirmation, send `copyId`, `revision`, a fresh UUID `key`
+and `confirmed: true` to `library_copy_purchase` with `purchase` set to `purchased` or `other`.
+To leave it unanswered, use `library_copy_purchase_clear` without `purchase`. This requires
+`allowDiscard`. Review conflicts again. Retry an uncertain action only with its original key and input.
+
+## Manage plans and Read next
+
+Read `library_read_next` with `{}` for the private queue and follow non-null `next` as `cursor`.
+Each placement has its own member `id`. Two placements can have the same `subjectId`.
+
+For a change, use a write grant, a fresh UUID `key` and `confirmed: true` after the owner confirms
+the exact action. Clearing and removing also require the host's `allowDiscard` grant.
+
+- Keep existing translation plans unless asked to change one. Use `library_book_plan` with a
+  `subjectId` for a new private plan. To clear a planned status, call `library_book_plan_clear`
+  with its exact `subjectId`, `revision` and `incarnationId` from `library_books`.
+- Use the reviewed queue `revision` for each queue change. Append a `subjectId` with
+  `library_read_next_add`, using revision 0 before creation. For `library_read_next_move`,
+  set `memberId` to the placement ID. Pass another placement ID as `after`, use null for the
+  front or omit it for the end. For `library_read_next_remove`, confirm the `memberId` and
+  deletion of any note with `removeNoteConfirmed: true`, even if the last read showed no note.
+
+Read the book or queue again after a change. Review a conflict before issuing a new command.
+Retry an uncertain write only with the original payload, account and key.
+
 ## Inspect one export page
 
-For a reading question, use Continue alone. Export can disclose notes, journals, progress, holdings
+Prefer the focused tools above for reading questions. Export can disclose notes, journals, progress, holdings
 and imported evidence across the Library. It covers supported native facts only. Review `sections`,
 `omissions` and `fullExport: false`. The host must separately enable Library export and grant at least
 `draft` access for all four export tools. Each tool makes one request to the configured Kernel.

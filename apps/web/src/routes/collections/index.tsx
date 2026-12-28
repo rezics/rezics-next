@@ -22,7 +22,7 @@ import { ReadingPlanPage, planCopy } from '../../library/reading-plan';
 import { FicPage } from '../../library/fic';
 import { ficAddress, type FicStart } from '../../library/fic/address';
 import { ListsStart } from '../../library/collections/collection-lists-start';
-import { PublicCollectionDiscoveryPage } from '../../library/public-collection-discovery/page';
+import { PublicCollectionDiscoveryPage } from './-discovery-page';
 import { publicCollectionDiscoveryQueryOptions } from '../../library/public-collection-discovery/query';
 import {
   collectionWindowHref,

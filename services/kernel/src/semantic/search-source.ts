@@ -70,6 +70,10 @@ import { orderedStatementDigests } from './definition-release-read.ts';
 export { readPartition, inSearchSnapshot, readBookIndexCohortHeaders };
 export { readSearchCanonicalGeneration, readSearchCanonicalGenerationSql } from './search-snapshot.ts';
 
+// Search selects these signatures for its port. Composition binds the producers.
+export type SearchSubjectEnrollmentOperations = typeof import('./search-subject-enrollment.ts');
+export type SearchBookCardOperations = typeof import('./search-book-cards.ts');
+
 type FactRow = {
   entry_kind: 'term' | 'compact' | 'expanded';
   route: number;

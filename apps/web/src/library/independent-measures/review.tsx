@@ -1,3 +1,4 @@
+import { measureText } from '../activity/progress/elapsed-time';
 import { ResourceDetails } from '../../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -34,13 +35,21 @@ export function IndependentMeasuresReview({
                 {edit
                   ? edit.kind === 'clear'
                     ? m.library_progress_measures_review_clear({ unit: measure.label })
-                    : m.library_progress_measures_review_amount({ unit: measure.label, amount: edit.amount ?? '' })
+                    : m.library_progress_measures_review_amount({
+                        unit: measure.label,
+                        amount: measureText(edit.amount ?? '', measure.dimension),
+                      })
                   : onConfirm
                     ? m.library_progress_measures_review_unchanged({ unit: measure.label })
                     : measure.label}
               </dt>
               <dd className="text-sm text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
-                {m.library_progress_current_total({ value: measure.amount ?? m.library_progress_measure_absent() })}
+                {m.library_progress_current_total({
+                  value:
+                    measure.amount === null
+                      ? m.library_progress_measure_absent()
+                      : measureText(measure.amount, measure.dimension),
+                })}
               </dd>
             </div>
           );

@@ -614,29 +614,6 @@ function figureFromRow(row: Omit<PublicFigureRow, 'lifecycleState' | 'lifecycleR
   };
 }
 
-/** Compute consumer readiness from the published count, never from pending votes or shard totals. */
-export function publicFigureState(
-  figure: Pick<PublicFigure, 'count'> | null,
-  grain: string,
-  pending: boolean,
-): 'ready' | 'insufficient_data' | 'updating' {
-  let threshold: number;
-  switch (grain) {
-    case 'work':
-    case 'release':
-      threshold = 5;
-      break;
-    case 'episode':
-    case 'character':
-      threshold = 10;
-      break;
-    default:
-      throw new TypeError('Unknown rating question grain');
-  }
-  if ((figure?.count ?? 0) >= threshold) return 'ready';
-  return pending ? 'updating' : 'insufficient_data';
-}
-
 /** Point-read the pending mark, including an unpublished row; no vote or aggregate data is read. */
 export async function readPublicFigurePending(
   client: Queryable,

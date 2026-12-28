@@ -2,6 +2,7 @@ import { isCanonicalPublicHandle } from '../public-profile/handle';
 import { serverSettingsTimer } from '../../settings/adapters/ambient';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
+import { routedIdSchema } from '../../kernel/routed-id';
 import {
   admitProfileLinks,
   createEditableProfileSource,
@@ -18,7 +19,7 @@ import {
   type ProfilePatch,
 } from '../../settings/ports/profile-editor';
 
-const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
+const id = routedIdSchema();
 export const selection = v.strictObject({ accountId: id, viewerId: id });
 const text = v.nullable(v.pipe(v.string(), v.maxLength(4096)));
 const patch = v.strictObject({

@@ -4,6 +4,8 @@ import {
   PROBLEMS,
   ProblemError,
   truncateDetail,
+  isLostCommandReply,
+  lostCommandReplyError,
   type ProblemCode,
   type FieldError,
 } from './problem-error.ts';
@@ -90,10 +92,8 @@ function safeFieldErrors(errors: readonly FieldError[] | undefined): FieldError[
 
 // Loss of an internal executor's reply tells the socket owner nothing
 // about the outcome. It cannot report either a rollback or a COMMIT.
-let lostReply: ProblemError | undefined;
 export function lostCommandReply(): Response {
-  lostReply ??= new ProblemError('internal_error');
-  return problemResponse(lostReply, { method: 'POST', id: Bun.randomUUIDv7() });
+  return problemResponse(lostCommandReplyError(), { method: 'POST', id: Bun.randomUUIDv7() });
 }
 
 function effectStatus(
@@ -113,7 +113,7 @@ function effectStatus(
     return error.effectStatus;
   if (readOnly) return 'not_applicable';
   if (['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) return 'not_applicable';
-  return (lostReply !== undefined && error === lostReply) || isUnconfirmedCommandCommit(error)
+  return isLostCommandReply(error) || isUnconfirmedCommandCommit(error)
     ? 'unknown'
     : 'not_applied';
 }

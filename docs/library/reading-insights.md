@@ -1,10 +1,13 @@
 # Private reading insights
 
-This owner document covers the retained-profile distribution, private assessment coverage and current-progress
-projections. New native sessions capture accepting unit meaning and assessment presence, while old rows without
-captured unit meaning remain unavailable for dimensional interpretation. The complete private insights journey still
-needs mounted Web acceptance; the generated client now includes the overview route. Existing all-time/year counts,
-month navigation, journal reads and commands, and diary allocation remain authoritative and unchanged.
+Open [My reading](reading-report.md) for the private, dated book report, filters, comparisons,
+share preview and personal agent API. The [yearly goals](yearly-goals.md) view uses its full-year
+book, page and listening totals. The overview panels below cover all media. The [diary](../../apps/web/src/library/activity/private-diary/README.md)
+owns finish corrections and date allocation.
+
+New native sessions capture accepting unit meaning and assessment presence. Older rows without
+captured unit meaning remain unavailable for dimensional interpretation. The report and the overview
+share a mounted Web page and have independent source checks.
 
 Decision: Group historical completions by the entire immutable accepting profile pin, including release and accepting
 Type; show profile identity with historical labels unavailable until accepted descriptors are retained, never infer books
@@ -149,8 +152,7 @@ unknowns, repeated completion, cross-year correction, original receipt replay, c
 restoration, last-source cleanup, ranked remainder, partial initialization, bounded backfill and independent
 64/512/4096 retained-source populations. No existing test or frozen acceptance is edited. The typed mounted producer
 is in `reading-insights-routes.ts`; Content owns generated client/declaration/root-export publication. No generator,
-raw-fetch Web adapter or handwritten client delivery is added. The generated client is installed; rendered evidence
-remains pending.
+raw-fetch Web adapter or handwritten client delivery is added. The generated client is installed.
 
 Current progress is maintained per retained owner from each session's captured accepting descriptors and native
 operands. Active sessions and abandoned backlog sessions are separate; completed and retired sessions are excluded.
@@ -165,4 +167,4 @@ idempotent, source deletion removes the final owner projection, and owner genera
 and physical cost measurements remain controller-owned; the added statements and row work remain within the original
 writer or admitted maintenance transaction and do not introduce a new scheduler, receipt or funding protocol.
 
-The generated client publication is installed. Mounted Web and frozen native and growth acceptance remain required.
+The Web page mounts the overview beside the book report. Native and growth acceptance are independent of the Web fixtures.

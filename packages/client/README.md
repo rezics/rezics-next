@@ -36,6 +36,12 @@ The CLI and MCP expose this projection under `error`. Private details and extens
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
 
+[Pick a book](../../docs/library/reading-choice.md) uses `@rezics/client/reading-choice`. Use
+`topics: ['reading']` to let a personal model interpret the request and inspect authorized
+evidence. The separate `@rezics/client/inference` client requires a host-reviewed
+[quote and exact approval](../../services/kernel/src/ai/README.md#calling-sequence).
+There is no model-callable spending tool.
+
 Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/client/agent` to offer
 a host-selected set of tools. It uses one viewer's typed Kernel client. The MCP host reads guides
 from the public site sources and exposes the same schemas as the CLI. Select `topics: ['feeds']`
@@ -66,7 +72,14 @@ through `rezics_destinations` and viewer-specific discovery through `rezics_oper
 `rezics_operation`. Use the [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md)
 for continuations and recovery.
 
-Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md).
+Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md) and
+[Books by work and Read next](../../docs/library/reading-shelf.md).
+
+Use [`finishReading`](../../docs/library/consumption-diary.md#finish-a-book) from
+`@rezics/client/reading-finish` with the acting reader’s authorized client. Keep the confirmed
+session, journal revision and keys across retries. The [shelf and publication audiences](../../docs/library/visibility.md#check-a-book-or-edition)
+require separate decisions.
+
 For [private exports](../../docs/library/export.md), additionally set `allowLibraryExport: true`
 and select `draft` or `publish` access only in a host approved to receive those records.
 The [Library guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md) covers page recovery and cancellation.

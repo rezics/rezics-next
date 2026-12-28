@@ -1,3 +1,5 @@
+import { allowedWebsiteScope } from '@rezics/auth-contract';
+
 /** Selected private sales scope; it must come from the real mounted action catalogue. */
 export const creatorSalesScope = 'commerce_sale:list';
 
@@ -7,7 +9,7 @@ export function websiteRegistrationScopes(mountedActions: Iterable<string>): str
     'openid',
     'offline_access',
     ...[...new Set(mountedActions)]
-      .filter((name) => name !== 'openid' && name !== 'offline_access' && name !== 'publishing_grant:claim')
+      .filter((name) => name !== 'openid' && name !== 'offline_access' && allowedWebsiteScope(name))
       .sort(),
   ];
 }
@@ -18,7 +20,7 @@ export function websiteRequestedScopes(configured: string): string {
     ...new Set([
       'openid',
       'offline_access',
-      ...configured.split(/\s+/).filter((name) => name && name !== 'publishing_grant:claim'),
+      ...configured.split(/\s+/).filter((name) => name && allowedWebsiteScope(name)),
     ]),
   ].join(' ');
 }

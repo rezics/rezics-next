@@ -15,6 +15,7 @@ import {
   createSubjectScopeEvidence,
 } from '../semantic/adapters/index.ts';
 import { bindContextAccess } from '../semantic/context-access-port.ts';
+import * as zoneMedia from '../content/zone-presentation-media.ts';
 import { createZoneResourceAccess } from '../zones/adapters/index.ts';
 import {
   bindZoneResourceAccess,
@@ -32,6 +33,7 @@ import {
 } from '../command/receipt-key.ts';
 import { randomBytes } from 'node:crypto';
 import { zoneViewerActionResource } from '../zones/index.ts';
+import { zoneBookContent } from '../composition/zone-books.ts';
 import { ProblemError } from './problem.ts';
 import { accessActionCatalogue, assertInternalActionDeclarations, createAccess } from '../access/factory.ts';
 import { assertDeclaredResourceTypes } from '../access/resource-roles.ts';
@@ -69,7 +71,9 @@ import type { KernelDependencies } from './kernel.ts';
 export function prepareKernel(dependencies: KernelDependencies) {
   bindOrdinaryContentLifecycle(nativeContentLifecycle());
   bindContextAccess(nativeContextAccess());
-  bindZoneResourceApplication(createZoneResourceApplication(bindZoneResourceAccess(createZoneResourceAccess())));
+  bindZoneResourceApplication(
+    createZoneResourceApplication(bindZoneResourceAccess(createZoneResourceAccess()), zoneMedia),
+  );
   bindPageApplication(createPageApplication(createNativePagePorts()));
   const contentRuntime = ensureContentApplication({
     ...(dependencies.clock ? { clock: dependencies.clock } : {}),
@@ -259,6 +263,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
     workClient,
     tokens,
     contentRuntime,
+    zoneContent: { media: zoneMedia, books: zoneBookContent },
     communityAmbient,
     communityHttp,
     resolveAccess,

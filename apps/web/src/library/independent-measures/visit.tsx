@@ -1,3 +1,5 @@
+import { measureText } from '../activity/progress/elapsed-time';
+import { ReaderPositionFile } from '../activity/progress/reader-position';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { usePublicationNoteDraftNavigation } from '../publication-note-draft-navigation';
@@ -270,6 +272,36 @@ export function IndependentMeasuresVisit({
         {...(visit.retry && !busy && visit.kind !== 'stale' ? { onRetry: () => void retry() } : {})}
         {...(!refreshing ? { onRefresh: () => void refresh() } : {})}
       />
+      {visit.kind === 'ready' && visit.revision === session.revision && !visit.retry ? (
+        <ReaderPositionFile
+          session={session}
+          disabled={unavailable || refreshFailed || refreshing || independentDirty(visit)}
+          stage={(changes) => {
+            if (!current() || refreshingRef.current) return;
+            setValidationSubmitted(false);
+            setVisit((latest) => {
+              if (
+                latest.sessionId !== session.id ||
+                latest.kind !== 'ready' ||
+                latest.retry ||
+                independentDirty(latest) ||
+                changes.some((change) => change.revision !== latest.revision)
+              )
+                return latest;
+              return changes.reduce(
+                (draft, change) =>
+                  editMeasure(draft, change.measureId, {
+                    text: measureText(
+                      change.amount,
+                      draft.measures.find((item) => item.unit === change.measureId)?.dimension,
+                    ),
+                  }),
+                latest,
+              );
+            });
+          }}
+        />
+      ) : null}
       {visit.kind === 'review' || visit.kind === 'stale' || visit.kind === 'submitting' ? (
         <IndependentMeasuresReview
           revision={visit.revision}

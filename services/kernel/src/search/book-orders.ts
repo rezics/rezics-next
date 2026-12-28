@@ -4,7 +4,7 @@ import type { HostedChapterRelease, HostedChapterReleasePage } from '../content/
 import { HOSTED_PAGE_LIMIT } from '../content/contract/hosted-chapters-limits.ts';
 import type { BookLifecycle, FirstBookListing } from '../semantic/index.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
-import type { PublicFigureView } from '../rating/public-figure-http.ts';
+import type { PublicFigureView } from '../rating/index.ts';
 import { routeOf } from '../route/route.ts';
 import { SEARCH_GLOBAL_CONTEXT } from './global-context.ts';
 import { SearchOperationError } from './operation-outcomes.ts';

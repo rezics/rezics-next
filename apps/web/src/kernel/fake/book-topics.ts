@@ -1,7 +1,9 @@
 import { parsePublicPageFilter, pickText } from '@rezics/composition';
 import type { FakeRoute } from '../fake-modules';
-import { catalogue, entryById } from '../fixtures/zone-catalogue';
-import { matches, searchHit } from '../fixtures/zone-catalogue-read';
+import { catalogue, dreamLine, entryById, summer } from '../fixtures/zone-catalogue';
+import { exampleSubjectRead, matches, searchHit } from '../fixtures/zone-catalogue-read';
+import { seriesBooks } from '../fixtures/zone-examples';
+import { exampleReadingSignals } from './reading-signals';
 import { isRecord, languageList } from './languages';
 
 // Use the same fictional works as the Zone. An exact intersection can be empty.
@@ -15,7 +17,15 @@ type Hold = {
   firstTopic?: Promise<void>;
   otherTopics?: Promise<void>;
 };
-let visit: { plain: boolean; pending: Set<string>; hold: Hold; works: typeof works; started?: Set<string> } | undefined;
+// The same length examples as the picker stories. Other titles have no reported count.
+const characters = new Map([
+  [seriesBooks[0]!.id, 114_300],
+  [summer.id, 200_000],
+  [dreamLine.id, 200_001],
+]);
+let visit:
+  | { plain: boolean; pending: Set<string>; hold: Hold; works: typeof works; started?: Set<string>; picks: Set<string> }
+  | undefined;
 export function prepareBookTopics(
   mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' | 'shuffle' | 'recover' | 'usable' = 'catalogue',
   hold: Hold = {},
@@ -30,6 +40,7 @@ export function prepareBookTopics(
   const owner = (visit = {
     plain: mode === 'plain' || mode === 'cold' || mode === 'limited',
     pending,
+    picks: new Set<string>(),
     hold,
     works:
       mode === 'usable'
@@ -44,7 +55,30 @@ export function prepareBookTopics(
   };
 }
 
+function subjectPage<T>(rows: T[], { limit, cursor }: Record<string, unknown>) {
+  const size = typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 ? limit : 20;
+  const start = cursor === undefined ? 0 : Number(/^topics-(\d+)$/.exec(String(cursor))?.[1]);
+  if (!Number.isSafeInteger(start) || start > rows.length) return { status: 409, code: 'search_restart_required' };
+  return {
+    status: 200,
+    subjects: rows.slice(start, start + size),
+    next: start + size < rows.length ? 'topics-' + (start + size) : null,
+    as_of: '2026-12-01T00:00:00.000Z',
+  };
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([a-f0-9-]+)(\/readingSignals)?$/,
+    story: ({ request, match }) => {
+      const id = match![1]!;
+      if (!visit?.picks.has(id)) return;
+      if (match![2]) return { status: 200, ...exampleReadingSignals(id) };
+      const locale = new URL(request.url).searchParams.get('language') ?? 'en';
+      return { status: 200, ...exampleSubjectRead(entryById.get(id)!, locale, characters.get(id)) };
+    },
+  },
   {
     method: 'POST',
     path: '/v1/subjects:facets',
@@ -98,13 +132,13 @@ export const routes: FakeRoute[] = [
       )
         return { status: 422, code: 'unsupported_query' };
       const byTitle = day !== undefined || input.sort === 'name';
+      const query = typeof input.text === 'string' ? input.text.toLowerCase() : '';
       if (owner.plain) {
         // This public catalogue admits only a direct Type lookup and optional literal text.
         if (input.representation || input.spoilerThreshold !== undefined) return { status: 403 };
         const { classicBooks, classicSummary } = await import('../fixtures/classic-books');
         const { seriesVolumes, bookSummary } = await import('../fixtures/book-showcase');
         const locale = languageList(input.languages)[0] ?? 'en';
-        const query = typeof input.text === 'string' ? input.text.toLowerCase() : '';
         if (owner.pending.delete(query || 'all')) {
           if (query) return { status: 429, code: 'rate_limited', headers: { 'retry-after': '4' } };
           return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '4' } };
@@ -121,23 +155,37 @@ export const routes: FakeRoute[] = [
               a.label.value.localeCompare(b.label.value, locale) ||
               (byTitle ? a.id.localeCompare(b.id) : 0),
           );
-        return {
-          status: 200,
-          subjects: results.map((summary) => ({
+        return subjectPage(
+          results.map((summary) => ({
             id: summary.id,
             type: summary.type,
             summary,
             labels: { [summary.label.language]: summary.label.value },
           })),
-          next: null,
-          as_of: '2026-12-01T00:00:00.000Z',
-        };
+          input,
+        );
       }
-      if (input.text) return;
+      // The picker sends literal text with a two-type filter. Leave ordinary search to its own fixture.
+      const kinds = isRecord(input.filter.type) ? input.filter.type.in : undefined;
+      const picker =
+        input.emptyRecovery === false &&
+        !input.representation &&
+        Array.isArray(kinds) &&
+        kinds.length === 2 &&
+        kinds.includes('schema:Book') &&
+        kinds.includes('bf:Instance');
+      if (input.text && !picker) return;
       const filter = parsePublicPageFilter(input.filter);
       const locale = languageList(input.languages)[0] ?? 'en';
       const results = owner.works
         .filter((entry) => matches(entry, filter))
+        .filter(
+          (entry) =>
+            !query ||
+            [entry.labels, entry.descriptions].some((values) =>
+              pickText(values, locale).text.toLowerCase().includes(query),
+            ),
+        )
         .sort(
           (a, b) =>
             pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale) ||
@@ -145,10 +193,9 @@ export const routes: FakeRoute[] = [
         );
       if (!input.representation && owner.pending.delete('all'))
         return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '2' } };
-      if (!input.representation)
-        return {
-          status: 200,
-          subjects: results.map((entry) => {
+      if (!input.representation) {
+        const page = subjectPage(
+          results.map((entry) => {
             const { id, type, labels, summary } = searchHit(entry, locale);
             // Two sample works share a tag. One has a genre with exactly the same name.
             if (
@@ -168,9 +215,13 @@ export const routes: FakeRoute[] = [
             );
             return { id, type, labels, summary, facts };
           }),
-          next: null,
-          as_of: '2026-12-01T00:00:00.000Z',
-        };
+          input,
+        );
+        if (picker) {
+          for (const { id } of page.subjects ?? []) if (characters.has(id)) owner.picks.add(id);
+        }
+        return page;
+      }
       if (JSON.stringify(input.filter).includes('schema:keywords') && owner.pending.delete('sample-search')) {
         owner.pending.add('facets');
         return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '1' } };

@@ -1,4 +1,4 @@
-import { sameResource } from '@rezics/operations/resource';
+import { readingStop, sameReadingStop, sameResource } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -27,10 +27,12 @@ export function guideQuestions(guide: GuideReview, selection: CollectionCopySele
     if (destination && (destination.state !== 'available' || destination.originUnavailable)) continue;
     const assignment = readingTarget(pair.current.note);
     if (!assignment) continue;
+    const stop = readingStop(selection.sourceCollectionId, { ...pair.current, target }, assignment);
     const saved = sessions.find((row) => row.collectionId === selection.sourceCollectionId && row.id === id);
     if (
-      saved?.target === target.family + '/' + target.id &&
-      saved.chapter === assignment.chapter &&
+      stop &&
+      saved &&
+      sameReadingStop(stop, saved) &&
       saved.day === assignment.day &&
       saved.question.trim() &&
       !saved.question.includes('\0')

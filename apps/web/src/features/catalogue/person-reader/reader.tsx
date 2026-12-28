@@ -23,21 +23,16 @@ import { factControl as control, PeopleFacts, ProfileFactDetails } from '../peop
 import { ProfileDetailsLink } from '../../pages/showcase-people/presentation';
 import { SubjectDetailContext } from '../../pages/reading-overview';
 import { OverviewSection } from '../../pages/overview-section';
-import { personReaderAnchor, type ProfileReading } from './contract';
+import { personReaderAnchor, type PersonDefinitionsLoader, type ProfileReading as Reading } from './contract';
 import { personCreditOrigin } from './credit-origin';
 import { profileMessageOptions as options } from './profile-fact';
 
-export { ProfileFact } from './profile-fact';
-export { personReaderAnchor };
 const title = (kind: 'biography' | 'occupations' | 'languages', locale: string) =>
   kind === 'biography'
     ? m.people_biography_title({}, options(locale))
     : kind === 'occupations'
       ? m.people_occupations_title({}, options(locale))
       : m.people_languages_title({}, options(locale));
-
-export type { ProfileReading } from './contract';
-type Reading = ProfileReading;
 
 /** Character traits and Person facts share the existing document, qualifier and citation presentation. */
 export function ProfileFields({ fields, reading }: { fields: ReturnType<typeof profileFields>; reading: Reading }) {
@@ -237,7 +232,6 @@ function PersonFacts(reading: Reading) {
   );
 }
 
-export type PersonDefinitionsLoader = (locale: string) => Promise<PersonDefinitions | null>;
 const loadDefinitions: PersonDefinitionsLoader = (locale) => loadPersonDefinitions({ data: locale });
 
 /** Definitions recovery never retains another source's fields or starts per-row reads. */

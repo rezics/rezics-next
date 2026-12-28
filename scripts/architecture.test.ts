@@ -20,6 +20,7 @@ import {
   MODULE_MAP_TRUNCATION,
   modulesForPaths,
   parseArchitectureArguments,
+  sourceImportReview,
   validateBaseline,
   validateManifest,
   writeGraphCache,
@@ -173,6 +174,19 @@ describe('architecture boundaries', () => {
     expect(report).toContain('rule 1: src/orphan.ts:');
     expect(report).toContain('rule 7: packages/foo/src/index.ts:');
     expect(report).toContain('apps/web/src/main.ts');
+    // The recorded private entry and the unapproved dependency share an import.
+    const file = 'src/main/a.ts';
+    const violations = result.violations.filter((row) => row.file === file && row.rule === 'rule 2');
+    const main = { owner: 'platform', reason: 'pre-boundary code', violations };
+    put(root, 'docs/architecture/boundary-baseline.json', JSON.stringify({ version: 1, modules: { main } }));
+    const direct = sourceImportReview(root, current, file);
+    expect(direct?.recordedExceptions).toEqual([
+      'src/main/a.ts:1 — main -> peer via src/peer/private.ts (private entry)',
+    ]);
+    expect(direct?.review).toEqual([
+      'src/main/a.ts:1 — main -> peer via src/peer/private.ts (peer is not an allowed dependency)',
+    ]);
+    expect(sourceImportReview(root, current, 'apps/web/src/main.ts')).toBeUndefined();
     const peer = current.modules.find(({ id }) => id === 'peer')!;
     peer.compositionEntries!.push('src/peer/*');
     expect(validateManifest(current).join('\n')).toContain('composition entry must be an exact source path');

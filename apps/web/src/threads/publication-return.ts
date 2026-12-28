@@ -1,5 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { classificationDestination } from '../community/realm-community/managed-address';
+import { isRealmReadingScheduleHash, realmReadingReturn } from '../community/realm-reading-return';
 import { boardReplyStatus } from './board-question-status';
 import { discussionQuery, discussionSort } from './discussion-filter-values';
 import { isPublicationScopeId } from './publication-scope';
@@ -16,9 +17,20 @@ export function admittedPublicationReturn(value: unknown): string | undefined {
   } catch {
     return undefined;
   }
-  if (url.origin !== origin || url.hash) return undefined;
+  if (url.origin !== origin) return undefined;
   const [, locale = '', section, id, child, extra] = url.pathname.split('/');
   if (!supportedLocale.test(locale) || extra !== undefined) return undefined;
+  if (url.hash) {
+    if (
+      section === 'realms' &&
+      child === undefined &&
+      isPublicationScopeId(id) &&
+      id !== PAGE_GLOBAL_CONTEXT &&
+      isRealmReadingScheduleHash(url.hash)
+    )
+      return realmReadingReturn(value, locale);
+    return undefined;
+  }
   if (section === 'realms' && isPublicationScopeId(id) && id !== PAGE_GLOBAL_CONTEXT) {
     if (child === undefined)
       return url.search ? classificationDestination(url.pathname, url.searchParams) : url.pathname;

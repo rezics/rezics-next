@@ -1,7 +1,8 @@
 import { createContext, createElement, useContext, type ComponentProps, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { sessionQuery, useSession } from '../../session';
-import { isSessionQueryKey, personalRead, SESSION_QUERY_KEY } from '../ports/vocabulary';
+import { installedSession, sessionQueryData } from '../ports/session';
+import { personalRead } from '../ports/vocabulary';
 import type {
   SettingsAppearanceControls,
   SettingsOperationAdmission,
@@ -56,18 +57,12 @@ function refreshSession(client: QueryClient): Promise<SettingsSessionObservation
 /** Bind the installed session query. Composition supplies appearance, heading, subject address and exposure. */
 export function createSettingsShellPort(bindings: SettingsShellBindings = {}): SettingsShellPort {
   return {
-    sessionQueryKey: SESSION_QUERY_KEY,
+    ...installedSession,
     personalRead,
     useSession: bindings.useSession ?? useSession,
     refreshSession,
-    sessionQueryState: (client) => client.getQueryState(sessionQuery.queryKey),
-    sessionQueryData: (client) => client.getQueryData(sessionQuery.queryKey),
+    sessionQueryData,
     sessionCacheRecord: (client, hash) => client.getQueryCache().get(hash(sessionQuery.queryKey)),
-    subscribeSessionQuery: (client, onChange) =>
-      client.getQueryCache().subscribe(({ query }) => {
-        if (isSessionQueryKey(query.queryKey)) onChange();
-      }),
-    isSessionQuery: isSessionQueryKey,
     sessionQueryHash: (hash) => hash(sessionQuery.queryKey),
     useOperation: bindings.useOperation ?? closedOperation,
     useOperationAdmission: bindings.useOperationAdmission ?? unknownAdmission,

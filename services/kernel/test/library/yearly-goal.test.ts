@@ -108,18 +108,35 @@ test('target edits keep the revision fence while native repeated and undated occ
   });
 }, 120_000);
 
-test('year and target operands reject coercion, fractions, and out-of-range values', async () => {
-  for (const query of ['', '?year=0', '?year=10000', '?year=2026.5', '?year=2026&year=2027', '?year=2026&owner=x'])
-    expect((await request(owner, 'GET', path + query)).status).toBe(400);
-  for (const body of [
-    { year: 2026, metric, target: 1.5, expectedRevision: null },
-    { year: 2026, metric, target: '2', expectedRevision: null },
-    { year: 2026, metric, target: 1001, expectedRevision: null },
-    { year: 2026.5, metric, target: 2, expectedRevision: null },
-    { year: 2026, metric, target: null, expectedRevision: null },
-  ])
-    expect((await request(owner, 'PUT', path, body)).status).toBe(400);
-  expect((await request(null, 'GET', `${path}?year=2026`)).status).toBe(401);
+test('one owner can revise a goal without changing the other measurements in the same year', async () => {
+  const year = 2033;
+  const goals = [
+    ['books', 24],
+    ['pages', 12500],
+    ['seconds', 91800],
+  ] as const;
+  const key = crypto.randomUUID();
+  expect((await change(year, 24, null, key)).response.status).toBe(200);
+  expect(
+    (await request(owner, 'PUT', path, { year, metric: 'books', target: 24, expectedRevision: null }, key)).status,
+  ).toBe(422);
+  for (const [metric, target] of goals) {
+    const put = await call('PUT', path, { year, metric, target, expectedRevision: null });
+    expect(put.response.status).toBe(200);
+    expect(put.value).toEqual({ year, metric, target, revision: '1' });
+  }
+  const cleared = await call('PUT', path, { year, metric: 'pages', target: null, expectedRevision: '1' });
+  expect(cleared.value).toEqual({ year, metric: 'pages', target: null, revision: '2' });
+  for (const [metric, target] of goals) {
+    const result = await call('GET', `${path}?year=${year}&metric=${metric}`);
+    expect(result.value).toMatchObject({
+      year,
+      metric,
+      progress: { state: 'reading_report' },
+      target: metric === 'pages' ? { state: 'none', revision: '2' } : { state: 'set', target, revision: '1' },
+    });
+  }
+  expect(await read(year)).toMatchObject({ metric, target: { state: 'set', target: 24, revision: '1' } });
 }, 120_000);
 
 test('correction moves the occurrence between reported years without changing either goal revision', async () => {
@@ -178,8 +195,8 @@ test('summary unavailability keeps an installed target readable and editable; ta
       owner.accountId,
     ]);
     await native.db.pool.query(
-      `INSERT INTO library.yearly_completion_goal(route,account_id,year,target,revision)
-       SELECT $1,$2,year,1,1 FROM generate_series(1,$3::integer) AS years(year)`,
+      `INSERT INTO library.yearly_completion_goal(route,account_id,year,metric,target,revision)
+       SELECT $1,$2,year,'completed_consumption_occurrences',1,1 FROM generate_series(1,$3::integer) AS years(year)`,
       [ownerRoute, owner.accountId, size],
     );
     expect(await read(size)).toMatchObject({ target: { state: 'set', target: 1, revision: '1' } });
@@ -188,6 +205,42 @@ test('summary unavailability keeps an installed target readable and editable; ta
     ownerRoute,
     owner.accountId,
   ]);
+}, 120_000);
+
+test('HTTP boundary requires an owner and rejects noncanonical years and coercive goal commands', async () => {
+  const valid = { year: 2060, metric, target: 4, expectedRevision: null };
+  expect((await request(null, 'GET', `${path}?year=2060`)).status).toBe(401);
+  expect((await request(null, 'PUT', path, valid)).status).toBe(401);
+
+  for (const query of [
+    '',
+    'year=02060',
+    'year=10000',
+    'year=2060.5',
+    'year=0',
+    'year=2060&year=2061',
+    'year=2060&owner=x',
+    'year=2060&metric=',
+    'year=2060&metric=minutes',
+    'year=2060&metric=books&metric=pages',
+  ])
+    expect((await request(owner, 'GET', `${path}?${query}`)).status).toBe(400);
+
+  const invalidBodies = [
+    { ...valid, year: '2060' },
+    { ...valid, year: 2060.5 },
+    { ...valid, target: '2' },
+    { ...valid, target: 4.5 },
+    { ...valid, target: 1001 },
+    { ...valid, expectedRevision: 0 },
+    { ...valid, metric: 'completed_sessions' },
+    { ...valid, metric: 'books', target: 1001 },
+    { ...valid, metric: 'pages', target: 1000001 },
+    { ...valid, metric: 'seconds', target: 36000001 },
+    { ...valid, extra: true },
+    { ...valid, target: null, expectedRevision: null },
+  ];
+  for (const body of invalidBodies) expect((await request(owner, 'PUT', path, body)).status).toBe(400);
 }, 120_000);
 
 test('foreign owners see only their own goal state and account retirement erases goal rows', async () => {
@@ -228,20 +281,29 @@ test('foreign owners see only their own goal state and account retirement erases
         ),
       ],
     );
+  // A page can end between two metrics of a single year. Each metric consumes one deletion slot.
+  const ownerRoute = routeOf(owner.accountId)!;
+  await native.db.pool.query(
+    `INSERT INTO library.yearly_completion_goal(route,account_id,year,metric,target,revision)
+     SELECT $1,$2,year,metric,1,1 FROM generate_series(2050,2083) AS years(year)
+     CROSS JOIN unnest(ARRAY['books','pages','seconds']) AS metrics(metric)`,
+    [ownerRoute, owner.accountId],
+  );
   const receiptBefore = await receipt();
   expect(receiptBefore.rows).toHaveLength(1);
   await deletePersona(native.options, owner);
   expect((await originalCommand()).status).toBe(401);
-  const ownerRoute = routeOf(owner.accountId)!;
-  const erased = await purgeOwnedGraphPage(native.db.pool, {
-    accountId: owner.accountId,
-    kind: 'yearly_completion_goals',
-    parent: null,
-    after: null,
-    ordinal: 0,
-    segment: 0,
-  });
-  expect(erased.removed).toBeGreaterThan(0);
+  const erase = (ordinal: number) =>
+    purgeOwnedGraphPage(native.db.pool, {
+      accountId: owner.accountId,
+      kind: 'yearly_completion_goals',
+      parent: null,
+      after: null,
+      ordinal,
+      segment: 0,
+    });
+  expect(await erase(0)).toMatchObject({ removed: 100, hasMore: true });
+  expect((await erase(1)).removed).toBeGreaterThan(0);
   expect(
     (
       await native.db.pool.query(
@@ -253,23 +315,3 @@ test('foreign owners see only their own goal state and account retirement erases
   const receiptAfter = await receipt();
   expect(receiptAfter.rows).toEqual(receiptBefore.rows);
 }, 120_000);
-
-test('HTTP boundary requires an owner and rejects noncanonical years and coercive goal commands', async () => {
-  const valid = { year: 2060, metric, target: 4, expectedRevision: null };
-  expect((await request(null, 'GET', `${path}?year=2060`)).status).toBe(401);
-  expect((await request(null, 'PUT', path, valid)).status).toBe(401);
-
-  for (const query of ['year=02060', 'year=0', 'year=2060&year=2061', 'year=2060&extra=1'])
-    expect((await request(owner, 'GET', `${path}?${query}`)).status).toBe(400);
-
-  const invalidBodies = [
-    { ...valid, year: '2060' },
-    { ...valid, target: 4.5 },
-    { ...valid, target: 1001 },
-    { ...valid, expectedRevision: 0 },
-    { ...valid, metric: 'completed_sessions' },
-    { ...valid, extra: true },
-    { ...valid, target: null, expectedRevision: null },
-  ];
-  for (const body of invalidBodies) expect((await request(owner, 'PUT', path, body)).status).toBe(400);
-});

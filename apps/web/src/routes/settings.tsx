@@ -1,8 +1,6 @@
 import { SettingsWorkspacePage } from './-settings-workspace';
-import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
+import { SettingsAccounts } from './-settings-accounts';
 import { NativeVerificationProvider } from '../settings/adapters/verification-view.tsx';
-import { PublishedProfile } from '../accounts/public-profile/reader-presentation/published-profile';
-import { accountProfileHref } from '../accounts/profile-editor/address';
 import { requirePrivatePageAccess } from '../session/guard';
 import { loadPrivatePage } from '../session/private-page';
 import { pageHead } from '../shell/head';
@@ -66,7 +64,7 @@ function SettingsRoute() {
   const data = Route.useLoaderData();
   const { page, requestSession } = data;
   return (
-    <NativeAccountsProvider PublishedProfile={PublishedProfile} profileHref={accountProfileHref}>
+    <SettingsAccounts>
       <NativeVerificationProvider>
         <RecordReviewNavigation.Provider value={review}>
           <SettingsWorkspacePage
@@ -79,6 +77,6 @@ function SettingsRoute() {
           />
         </RecordReviewNavigation.Provider>
       </NativeVerificationProvider>
-    </NativeAccountsProvider>
+    </SettingsAccounts>
   );
 }

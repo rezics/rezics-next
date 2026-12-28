@@ -19,6 +19,7 @@ type SharedCollectionSummary = { id: string; title: string; revision: number };
 export type SharedCollectionMember = {
   collection: SharedCollectionSummary;
   member: CollectionMember;
+  readingWorkId?: string;
 };
 
 export type SharedCollectionContext = {
@@ -90,16 +91,17 @@ function sharedMemberOf(member: RawMember): CollectionMember {
   return row;
 }
 
-type SharedPoint = { collection: SharedCollectionSummary; member: RawMember };
+type SharedPoint = { collection: SharedCollectionSummary; member: RawMember; readingWorkId?: string };
 
 function checkedPoint(
-  { collection, member }: SharedPoint,
+  { collection, member, readingWorkId }: SharedPoint,
   data: v.InferOutput<typeof address>,
 ): SharedCollectionMember {
   if (member?.id !== data.memberId) throw notFound();
   return {
     collection: sharedCollectionOf(collection, data.collectionId),
     member: sharedMemberOf(member),
+    ...(v.is(operand, readingWorkId) ? { readingWorkId } : {}),
   };
 }
 

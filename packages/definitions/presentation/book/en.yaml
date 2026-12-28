@@ -3,6 +3,7 @@ types:
   schema:Book: book
   bf:Instance: edition
 properties:
+  schema:countryOfOrigin: 'country of origin'
   rezics:chapterKind: 'Chapter type'
   rezics:chapterPlacement: 'Chapter placement'
   rezics:chapter: 'chapter'
@@ -35,6 +36,8 @@ libraryProfiles:
           countForms:
             one: 'page'
             other: 'pages'
+        second: 'Audiobook time'
+        percent: 'percent'
     copyKinds:
       physical: 'Physical'
       digital: 'Digital'
@@ -58,6 +61,8 @@ libraryProfiles:
           countForms:
             one: 'page'
             other: 'pages'
+        second: 'Audiobook time'
+        percent: 'percent'
     copyKinds:
       physical: 'Physical'
       digital: 'Digital'

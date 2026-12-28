@@ -61,6 +61,11 @@ recipient's credit receipt with the wallet read scope. The Wallet funding sectio
 and `apps/web/src/stories/commerce/economy/wallet-funding.stories.tsx#ReopenWithdrawalReceipt`. The [Economy capability evidence](../../../../docs/areas/economy.capabilities.md) links the
 mounted API and scheduled worker scenarios.
 
+On the same route, `apps/web/src/stories/commerce/economy/wallet-inference.stories.tsx#Usage`
+shows synthetic AI requests, held balances and measured charges. Open a timestamp to inspect the
+approved maximum, price version and quote ID. `apps/web/src/stories/commerce/economy/wallet-inference.stories.tsx#FindHeldRequest`
+follows the next page to a hold under review and returns with the statement position intact.
+
 ## Offer detail
 
 Review the price and what the buyer can use before starting checkout. Visitors are signed out.

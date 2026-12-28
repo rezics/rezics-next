@@ -2,10 +2,8 @@ import { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
 import { checkoutCurrentVisit } from '../session/index';
 import { WorkAudienceProvider, workAudienceFixtures } from './support/work-audience-fixture';
 import { StorySavedResources } from './support/story-saved-resources';
-import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
+import { SettingsAccounts } from '../routes/-settings-accounts';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
-import { PublishedProfile } from '../accounts/public-profile/reader-presentation/published-profile';
-import { accountProfileHref } from '../accounts/profile-editor/address';
 import { selectHomeFeedStory, type HomeFeedStory } from '../kernel/fake/home-feed-stories';
 import { prepareZoneFollow } from '../kernel/fake/zone-follow';
 import { setLabelCatalogueStory } from '../kernel/fake/library-labels';
@@ -381,9 +379,9 @@ export function PatternStory({
     <PatternChildren.Provider value={children}>
       <QueryClientProvider client={queryClient}>
         <DefaultReaderProvider>
-          <NativeAccountsProvider PublishedProfile={PublishedProfile} profileHref={accountProfileHref}>
+          <SettingsAccounts>
             <RouterProvider router={router} />
-          </NativeAccountsProvider>
+          </SettingsAccounts>
         </DefaultReaderProvider>
       </QueryClientProvider>
     </PatternChildren.Provider>

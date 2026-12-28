@@ -28,3 +28,14 @@ in the same units as your balance, without thousands separators. Check the
 account, asset and amount before confirming. If the response is interrupted, retry the
 same request and inspect its receipt. Starting over can create a second transfer.
 Follow a related charge or release from its statement entry to understand a changed balance.
+
+## Check a hosted AI charge
+
+When **Hosted AI usage** is available, open it to see your requests across all wallet assets.
+Each row names the task and model. A completed request shows its input and output tokens and
+the actual cost. Open the timestamp to compare the approved maximum, price version and quote ID.
+
+**Held** means that the maximum has been set aside. **Held for review** means the outcome is
+still uncertain. Keep the quote ID and check the same request again before approving another one.
+**No charge** means the hold was released. Use **Next page** to find older requests without
+losing your place in the asset statement.

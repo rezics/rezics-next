@@ -1,5 +1,6 @@
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { getLocale } from '../../../../paraglide/runtime.js';
+import { clubLabels } from '../../club-labels';
 import { discussionHref } from '../../reading-discussion';
 import { readingDate, readingTarget } from '../../reading-schedule';
 import { memberTitle } from '../../collection-resource';
@@ -63,7 +64,15 @@ function formatNote(value: string | null): string {
   const target = readingTarget(value);
   if (!target) return value;
   const deadline = m.collection_lists_reading_by({ date: readingDate(target.day, getLocale()) });
-  return [target.chapter, deadline, target.discussion && discussionHref(target.discussion, getLocale()), target.prompt]
+  const { passage, challenge } = target;
+  return [
+    target.chapter,
+    deadline,
+    target.discussion && discussionHref(target.discussion, getLocale()),
+    passage && [m.library_pair_position(), passage.index + '/' + passage.total, passage.href].join(' · '),
+    challenge && [clubLabels().club, clubLabels().rule + ' ' + challenge.minimum, ...challenge.members].join(' · '),
+    target.prompt,
+  ]
     .filter(Boolean)
     .join('\n');
 }

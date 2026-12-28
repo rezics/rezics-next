@@ -1,6 +1,6 @@
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
-import { AccountPreview } from '../accounts/preview/account-preview';
+import { AccountPreview } from './post-author-preview';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { initials } from '@rezics/ui/avatar-initials';
 import { cn } from '@rezics/ui/utils';

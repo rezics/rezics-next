@@ -1,4 +1,9 @@
-import { isSignInAuthenticationMethods, LAUNCHER_DEVICE_SCOPES, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import {
+  allowedWebsiteScope,
+  isSignInAuthenticationMethods,
+  LAUNCHER_DEVICE_SCOPES,
+  WEBSITE_CLIENT_ID,
+} from '@rezics/auth-contract';
 import { WEBSITE_ORIGIN_LIMIT } from '../../../packages/auth-contract/src/website-origins.ts';
 import { nativeProtocolClient } from './erasure-attribution.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -453,7 +458,7 @@ export function websiteRoutes(input: {
       scopes.some((s) => typeof s !== 'string' || s.length > 128 || !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(s)) ||
       (clientId === VAULT_WEB_CLIENT_ID
         ? scopes.length !== 1 || scopes[0] !== 'openid'
-        : ![...protocolScopes, 'media:complete'].every((s) => scopes.includes(s)))
+        : !scopes.every(allowedWebsiteScope) || ![...protocolScopes, 'media:complete'].every((s) => scopes.includes(s)))
     )
       deny('invalid_request');
     if (options.siteActions && scopes.some((s) => !protocolScopes.includes(s) && !options.siteActions!.has(s)))

@@ -155,22 +155,6 @@ export function useSettingsNavigationCurrent(csrfToken: string | null) {
   return useSettingsCurrent(csrfToken, true);
 }
 
-export function useSettingsNavigationDraft(
-  kind: DraftKind,
-  dirty: boolean,
-  needsDecision: () => boolean,
-  owner?: object,
-) {
-  const navigation = useSettingsNavigationOwner();
-  const latest = useRef(needsDecision);
-  latest.current = needsDecision;
-  useLayoutEffect(
-    () => navigation?.register({ kind, needsDecision: () => latest.current() }),
-    [kind, navigation, owner],
-  );
-  useLayoutEffect(() => navigation?.refresh(), [dirty, navigation]);
-}
-
 const leaveTitles = {
   publishing: m.access_leave_title,
   reading: m.settings_reading_leave_title,

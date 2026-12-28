@@ -247,7 +247,11 @@ export function TuneFeed({
           },
     );
     setPendingIntent(false);
-    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() => {
+      const result = previewRef.current;
+      result?.focus({ preventScroll: true });
+      result?.scrollIntoView({ block: 'nearest' });
+    });
   }
   async function commit() {
     if (!save || locked) return;
@@ -289,7 +293,7 @@ export function TuneFeed({
         if (!open && !writing) close();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto scroll-pb-32 sm:max-w-xl">
+      <DialogContent className="group/tune max-h-[90dvh] overflow-y-auto scroll-pb-32 max-sm:has-[[data-model-assist][open]]:scroll-pb-4 sm:max-w-xl">
         <DialogTitle>
           {duplicate ? m.feeds_tune_new() : review ? m.feeds_tune_review() : m.feeds_tune_open()}
           {existing && !duplicate ? ' · ' + existing.title : ''}
@@ -491,7 +495,14 @@ export function TuneFeed({
                 </div>
               </NativeDisclosure>
               {items.length > 0 && page && (
-                <div ref={previewRef} aria-live="polite" className="grid scroll-mb-16 gap-1 border-t pt-3">
+                <div
+                  ref={previewRef}
+                  tabIndex={-1}
+                  role="region"
+                  aria-label={m.editor_preferences_preview()}
+                  aria-live="polite"
+                  className="grid scroll-mb-16 gap-1 border-t pt-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-1">
                     <strong>{m.editor_preferences_preview()}</strong>
                     <span className="text-xs text-muted-foreground">
@@ -562,7 +573,7 @@ export function TuneFeed({
                 </Button>
               )}
             </div>
-            <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4">
+            <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4 max-sm:group-has-[[data-model-assist][open]]/tune:static">
               {overlaps.length > 0 && (
                 <Button
                   type="button"

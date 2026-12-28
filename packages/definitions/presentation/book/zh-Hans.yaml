@@ -3,6 +3,7 @@ types:
   schema:Book: '书籍'
   bf:Instance: '版本'
 properties:
+  schema:countryOfOrigin: '作品来源国'
   rezics:chapterKind: '章节类型'
   rezics:chapterPlacement: '目录条目'
   rezics:chapter: '章节'
@@ -38,6 +39,8 @@ libraryProfiles:
           label: '页'
           countForms:
             other: '页'
+        second: '有声书播放时间'
+        percent: '百分比'
     copyKinds:
       physical: '实体'
       digital: '数字'
@@ -60,6 +63,8 @@ libraryProfiles:
           label: '页'
           countForms:
             other: '页'
+        second: '有声书播放时间'
+        percent: '百分比'
     copyKinds:
       physical: '实体'
       digital: '数字'

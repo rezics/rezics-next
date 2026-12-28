@@ -1,3 +1,4 @@
+import { measureText } from './elapsed-time';
 import { m } from '../../../paraglide/messages.js';
 import { isLocale, type Locale } from '../../../paraglide/runtime.js';
 import type { LibraryCountForms } from '@rezics/definitions';
@@ -69,6 +70,14 @@ export function progressView(progress: ProgressLabelInput | null, locale: string
   );
   const total = amountOf(progress.total);
   const totalText = total === null ? '' : exact(progress.total!);
+  if (progress.dimension === 'elapsed_seconds' && progress.mode === 'scalar_amount' && progress.amount !== null) {
+    const elapsed = measureText(progress.amount, progress.dimension);
+    const duration = progress.total === null ? null : measureText(progress.total, progress.dimension);
+    return {
+      text: duration === null ? elapsed : `${elapsed} / ${duration}`,
+      percent: total === null || total <= 0 ? null : Math.min(100, (amount / total) * 100),
+    };
+  }
   const percent = progress.dimension === 'percent';
   const withTotal = total !== null && !percent ? `${amountText} / ${totalText}` : null;
   const unitCount = withTotal === null ? amount : total!;

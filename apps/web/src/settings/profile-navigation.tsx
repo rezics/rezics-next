@@ -7,11 +7,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  SettingsNavigationProvider,
-  useSettingsNavigationDraft,
-  useSettingsNavigationOwner,
-} from './reading-navigation';
+import { SettingsNavigationProvider, useSettingsNavigationOwner } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { profileChanges } from './profile-model';
 import type { ProfileAvatarUpload } from './profile-avatar-upload';
 import type { ProfileEditor, ProfileEditorState, ProfileScope } from './profile-write';

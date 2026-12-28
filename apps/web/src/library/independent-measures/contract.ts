@@ -1,3 +1,4 @@
+import { measureInput, measureText } from '../activity/progress/elapsed-time';
 import {
   PROGRESS_MEASURE_CAP,
   type ProgressMeasureView,
@@ -21,6 +22,7 @@ export type IndependentDescriptor = {
   unit: string;
   primary: boolean;
   label: string;
+  dimension?: string;
   total: string | null;
   meaning: 'known' | 'unknown' | 'unavailable';
   recording: MeasureRecording;
@@ -122,6 +124,7 @@ export function toIndependentMeasure(measure: ProgressMeasureView): IndependentM
     unit: measure.unit,
     primary: measure.primary,
     label: descriptorLabel(measure),
+    ...(measure.dimension ? { dimension: measure.dimension } : {}),
     total: measure.total,
     meaning: measure.meaning ?? 'unavailable',
     recording: recordingOf(measure),
@@ -151,7 +154,7 @@ export function sessionHasIndependentMeasures(session: Pick<ProgressSessionView,
 }
 
 export function draftFor(measure: IndependentMeasure): MeasureDraft {
-  return { unit: measure.unit, text: measure.amount ?? '', clear: false };
+  return { unit: measure.unit, text: storedText(measure), clear: false };
 }
 
 export function draftsFrom(measures: IndependentMeasure[]): MeasureDraft[] {
@@ -159,7 +162,7 @@ export function draftsFrom(measures: IndependentMeasure[]): MeasureDraft[] {
 }
 
 export function storedText(measure: IndependentMeasure): string {
-  return measure.amount ?? '';
+  return measureText(measure.amount ?? '', measure.dimension);
 }
 
 export function draftDirty(measure: IndependentMeasure, draft: MeasureDraft): boolean {
@@ -174,7 +177,7 @@ export function collectEdits(measures: IndependentMeasure[], drafts: MeasureDraf
     if (!draft || !draftDirty(measure, draft)) continue;
     if (draft.clear) edits.push({ unit: measure.unit, kind: 'clear' });
     else if (measure.recording === 'supported')
-      edits.push({ unit: measure.unit, kind: 'amount', amount: draft.text.trim() });
+      edits.push({ unit: measure.unit, kind: 'amount', amount: measureInput(draft.text, measure.dimension) });
   }
   return edits;
 }

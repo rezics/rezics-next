@@ -1,5 +1,5 @@
 import { CommandUnavailableError } from '../access/unavailable.ts';
-import { allowRealmRead } from '../community/realm.ts';
+import { allowRealmRead } from '../community/realm-read.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartitions } from '../partition/partition.ts';
 import type { AccessClient, ReadDecisions } from '../request/access.ts';

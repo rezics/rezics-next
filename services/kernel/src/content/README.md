@@ -51,6 +51,9 @@ storage. [Disclosure](benchmark-reports/disclosure.ts) decides which results a r
 [Routes](benchmarks/routes.ts) dispatch both report and task operations. They share
 [authorization](benchmark-shared/change.ts), [Subject checks](benchmark-shared/disclosure.ts) and
 [continuation](benchmark-shared/cursor.ts). Only task execution needs the [worker](benchmarks/worker.ts).
+[Sponsored execution](../../docs/benchmark-providers.md#account-for-a-call) records the target and
+each opponent or judge independently. [Private usage and recovery](benchmarks/usage-routes.ts) remain
+available after execution is disabled.
 
 ## Resolve reports and deliver notices
 

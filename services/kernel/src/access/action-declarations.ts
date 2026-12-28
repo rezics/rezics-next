@@ -51,17 +51,29 @@ export function accessActionCatalogue(declared: ActionCatalogue) {
   return actions;
 }
 
+export const ACCOUNT_INFERENCE_MOUNTS = {
+  recovery: ['economy-inference'],
+  hosted: ['economy-inference', 'hosted-inference'],
+} as const;
+
 /** Trusted release artifact only. Keep the declaration boundary independent of HTTP and SQL.
  * Resource resolution and user-specific decisions still belong to native Access. */
-export function declaredAccountActions(): ActionCatalogue {
+export function declaredAccountActions(inference?: keyof typeof ACCOUNT_INFERENCE_MOUNTS): ActionCatalogue {
+  const mounts: readonly string[] = inference === undefined ? [] : ACCOUNT_INFERENCE_MOUNTS[inference];
+  const missing = new Set(mounts);
   const rows: unknown = JSON.parse(
     readFileSync(new URL('../../../../contracts/actions.json', import.meta.url), 'utf8'),
   );
   if (!Array.isArray(rows) || !rows.length) throw new Error('Missing action declarations');
   const actions = new Map<string, ActionMetadata>();
   for (const row of rows) {
-    if (!Array.isArray(row) || row.length !== 2) throw new Error('Invalid action declaration');
-    const [name, metadata] = row;
+    if (!Array.isArray(row) || (row.length !== 2 && row.length !== 3)) throw new Error('Invalid action declaration');
+    const [name, metadata, mount] = row;
+    if (row.length === 3) {
+      if (typeof mount !== 'string' || !mount) throw new Error('Invalid Account action mount');
+      if (!mounts.includes(mount)) continue;
+      missing.delete(mount);
+    }
     if (
       typeof name !== 'string' ||
       !/^[a-z][a-z_]*:[a-z][a-z_]*$/.test(name) ||
@@ -82,5 +94,6 @@ export function declaredAccountActions(): ActionCatalogue {
       throw new Error('Invalid action declaration');
     actions.set(name, metadata);
   }
+  if (missing.size) throw new Error('Missing configured Account actions');
   return actions;
 }

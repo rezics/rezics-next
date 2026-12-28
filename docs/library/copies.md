@@ -5,6 +5,22 @@ different grades, locations and [loans](loans.md). A digital copy can sit alongs
 has its own revision, status and accepted kind. Removing one preserves the others and all independent
 [Library records](records.md).
 
+## How you got a copy
+
+Only the owner can record an acquisition answer. Private Copy reads, including BASIC, return
+`purchase` as `purchased`, `other` or `null` for unanswered. A new Copy defaults to unanswered.
+A revisioned patch keeps an omitted answer and clears it on explicit null. A source, date, price,
+gift description, order or refund never supplies or changes the answer. It grants no entitlement.
+
+On the first owner page of `GET /v1/copies`, request `view=BASIC`, an exact `subjectId`,
+`status=owned` and `purchaseSummary=true` with no other filters. The optional page field
+`purchased` covers every live owned copy of that Subject, even beyond the page. One explicit
+purchase gives true. Otherwise any missing answer gives null. All other cases give false,
+including no owned copies. A different edition cannot supply the answer.
+
+The answer follows its Copy through [export](export.md), [archive review](copy-archive-recovery.md),
+deletion, restore and final erasure. Public pages never receive it.
+
 ## Platform holdings
 
 In Library → Copies, select a work or edition, an admitted kind and a status. A digital or physical copy can
@@ -20,9 +36,23 @@ retention and list windows. [Owner filters](owner-queries.md) define matching in
 
 ## Check a book by ISBN
 
-In **Copies → Check ISBN**, Enter resolves one valid ISBN through the existing
+In **Copies → Check ISBN**, type or paste an ISBN, use a keyboard scanner or choose
+**Scan barcode**. Only that button requests [camera access](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
+The [Web app policy](../../apps/web/src/security/headers.ts) allows a same-origin request on a secure page.
+Line up one barcode with the guide. Frames stay on the device. The
+[scanner](../../apps/web/src/library/shelf-scan/barcode.ts) prefers a browser
+[EAN-13 detector](https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector/getSupportedFormats_static).
+Where unavailable it reads seven horizontal lines of up to 1,280 pixels using the
+[GS1 pattern](https://ref.gs1.org/standards/genspecs/#page=325). Both paths check the
+ISBN prefix and check digit before filling the editable field. Stop, Escape, returning
+to the field, leaving the page, a successful read or a one-minute timeout releases
+the camera. Missing permission or a failed scan leaves manual entry and retry available.
+
+**Look up** or Enter sends the checked number through the existing
 [Books lookup](../../apps/web/src/books/catalogue/README.md#discovery-and-reading).
-No camera, external catalogue, saved scan file or private inventory URL is needed.
+Personal agents can submit a reader-supplied ISBN-13 with `client.subjects.isbn.get({ query: { isbn } })`.
+Check `complete` and confirm the Edition before requesting the owner’s physical holdings with
+`client.copies.get` filtered by `subjectId` and `kind: 'physical'`. Follow the returned cursor.
 A complete single match opens in place. Compare multiple matches two at a time
 by binding, date and distinct ID. Check each visible Edition’s current global ISBN
 and show the selected Edition’s publication facts before reading

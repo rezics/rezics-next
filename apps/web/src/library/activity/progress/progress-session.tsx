@@ -1,3 +1,7 @@
+import { measureInput, measureText } from './elapsed-time';
+import { ReaderPositionFile } from './reader-position';
+import { ProgressReadingAction, completionLabel } from '../reading-finish/action';
+import { bookSessionSubject } from '../reading-finish/target';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
@@ -699,20 +703,25 @@ function progressHistoryPreview(session: ProgressSessionView, change: ProgressCh
   if (!change.cleared && !values.some((value) => value !== null) && !change.add.length && !change.remove.length)
     return null;
   const unit = historyMeasureLabel(session, change.measureId);
+  const measure =
+    !change.measureId || session.unit === change.measureId
+      ? session
+      : session.measures?.find((item) => item.unit === change.measureId);
+  const shown = change.amount === null ? change : { ...change, amount: measureText(change.amount, measure?.dimension) };
   const expandable =
     values.some((value) => value !== null && longHistoryText(value)) ||
     [change.add, change.remove].some((units) => units.length > historyUnitLimit || units.some(longHistoryText));
-  if (!expandable) return <ProgressHistoryFacts change={change} unit={unit} />;
+  if (!expandable) return <ProgressHistoryFacts change={shown} unit={unit} />;
   return (
     <div className={historyPreviewClass}>
       <div data-history-preview>
-        <ProgressHistoryFacts change={change} unit={unit} preview />
+        <ProgressHistoryFacts change={shown} unit={unit} preview />
       </div>
       <details className="min-w-0 space-y-3">
         <LibraryDisclosureSummary className={historyDisclosureClass}>
           {m.library_progress_history_reader_change_details({ number: occurrence })}
         </LibraryDisclosureSummary>
-        <ProgressHistoryFacts change={change} unit={unit} />
+        <ProgressHistoryFacts change={shown} unit={unit} />
       </details>
     </div>
   );
@@ -1174,7 +1183,7 @@ function SessionEditor({
     const recording = retry && retry.kind !== 'finish' ? retry.data : undefined;
     if (!draftOpened) {
       const baseline = {
-        amount: recording?.amount ?? session.amount ?? '',
+        amount: measureText(recording?.amount ?? session.amount ?? '', session.dimension),
         locator: recording?.locator ?? session.locator ?? '',
         position: recording?.position ?? session.position ?? '',
         addText: recording?.add?.join('\n') ?? '',
@@ -1460,9 +1469,9 @@ function SessionEditor({
     setValidateRecord(true);
     if (session.mode === 'cursor_position') {
       if (progressLocatorIssue(locator) || progressDecimalIssue(position, session.inputRules)) return;
-    } else if (progressDecimalIssue(amount, session.inputRules)) return;
+    } else if (progressDecimalIssue(amountInput, session.inputRules)) return;
     const intent =
-      session.mode === 'cursor_position' ? { locator, position: position.trim() } : { amount: amount.trim() };
+      session.mode === 'cursor_position' ? { locator, position: position.trim() } : { amount: amountInput };
     const checked = parseRecord(
       session.mode,
       intent,
@@ -1597,7 +1606,8 @@ function SessionEditor({
   const ratio = rowRatio([session.subject, session.versionSubjectId ? session.versionSubject : session.subject]);
   const progress = progressRecord(session, getLocale());
   const currentAmount = scalarRecordingValue(session, session.amount, getLocale());
-  const resultingAmount = scalarRecordingValue(session, amount, getLocale());
+  const amountInput = measureInput(amount, session.dimension);
+  const resultingAmount = scalarRecordingValue(session, amountInput, getLocale());
   const sessionTotal = scalarRecordingValue(session, session.total, getLocale());
   const multi = editing && editingMeasures;
   const checklist = (
@@ -1733,8 +1743,9 @@ function SessionEditor({
                   </label>
                   <ProgressDecimalInput
                     id={amountId}
+                    dimension={session.dimension}
                     rules={session.inputRules}
-                    issue={validateRecord ? progressDecimalIssue(amount, session.inputRules) : null}
+                    issue={validateRecord ? progressDecimalIssue(amountInput, session.inputRules) : null}
                     required
                     aria-describedby={amountHint}
                     value={amount}
@@ -1749,6 +1760,22 @@ function SessionEditor({
                     ? m.library_progress_total_preview_empty()
                     : m.library_progress_resulting_total({ value: resultingAmount })}
                 </p>
+                {!review && (
+                  <ReaderPositionFile
+                    session={session}
+                    disabled={busy || pendingCommand || draftDirty}
+                    stage={(changes) => {
+                      const change = changes[0];
+                      if (
+                        change &&
+                        change.revision === session.revision &&
+                        change.measureId === session.unit &&
+                        !draftDirty
+                      )
+                        editRecord(() => setAmount(measureText(change.amount, session.dimension)));
+                    }}
+                  />
+                )}
                 {sessionTotal !== null ? (
                   <p className="text-sm text-muted-foreground">
                     {m.library_progress_session_total({ value: sessionTotal })}
@@ -1859,7 +1886,7 @@ function SessionEditor({
     measure && session.mode === 'scalar_amount'
       ? measure.amount === null
         ? m.library_progress_unrecorded()
-        : measure.amount
+        : measureText(measure.amount, measure.dimension)
       : progress.text;
   const editorContent = (
     <>
@@ -1867,6 +1894,7 @@ function SessionEditor({
         <section className="mt-5 space-y-4">
           <ProgressCorrectionReview
             data={review.data}
+            dimension={measure?.dimension}
             measureLabel={historyMeasureLabel(session, review.data.measureId)}
             busy={busy}
             retry={retrying}
@@ -2113,11 +2141,12 @@ function SessionEditor({
     </>
   );
 
+  const book = bookSessionSubject(session);
   const taskActions = confirming ? (
     <Exposure operation={confirming.action === 'complete' ? 'progress_session.complete' : 'progress_session.abandon'}>
       {retrying ? (
         <span className="font-medium">
-          {confirming.action === 'complete' ? m.library_progress_complete() : m.library_progress_abandon()}
+          {confirming.action === 'complete' ? completionLabel(session) : m.library_progress_abandon()}
         </span>
       ) : null}
       {conflict ? (
@@ -2125,11 +2154,15 @@ function SessionEditor({
           {m.library_progress_finish_recovery_review()}
         </Button>
       ) : (
-        <Button className="ui-control" disabled={busy} onClick={() => confirmFinish(confirming)}>
+        <Button
+          className={book ? 'ui-control h-auto whitespace-normal' : 'ui-control'}
+          disabled={busy}
+          onClick={() => confirmFinish(confirming)}
+        >
           {retrying
             ? m.library_progress_measures_retry()
             : confirming.action === 'complete'
-              ? m.library_progress_confirm_complete()
+              ? completionLabel(session, true)
               : m.library_progress_confirm_abandon()}
         </Button>
       )}
@@ -2161,9 +2194,21 @@ function SessionEditor({
               </Button>
             </Exposure>
           ) : null}
+          {completeAllowed && book && !pendingCommand && !editing && !conflict && (
+            <ProgressReadingAction
+              subject={book}
+              session={session}
+              current={() => readerIsCurrent() && (commandGuards.complete?.isCurrent() ?? true)}
+              refresh={() => void refreshHistory()}
+            />
+          )}
           {completeAllowed ? (
-            <Button className="ui-control" variant="outline" onClick={() => beginFinish('complete')}>
-              {m.library_progress_complete()}
+            <Button
+              className={book ? 'ui-control h-auto whitespace-normal' : 'ui-control'}
+              variant="outline"
+              onClick={() => beginFinish('complete')}
+            >
+              {completionLabel(session)}
             </Button>
           ) : null}
           {abandonAllowed ? (

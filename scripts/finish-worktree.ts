@@ -10,8 +10,8 @@ import {
   type DirectoryLease,
 } from './directory-lease.ts';
 import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
-import { publishedImportIssues } from './architecture.ts';
-import { acceptanceReferences } from './acceptance-references.ts';
+import { reviewPublishedImports } from './architecture.ts';
+import { publishedAcceptanceAdvice } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 import { parseSharedMigrations } from '../services/kernel/scripts/migration-versions.ts';
 
@@ -532,6 +532,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     const { base, tip } = publishedChange;
     const added: string[] = [];
     const removed: string[] = [];
+    const edited: string[] = [];
     const sources: string[] = [];
     const migrations: [string, string][] = [];
     const documents: [string, string][] = [];
@@ -549,20 +550,20 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
       ).split('\0');
       for (let i = 0; i + 1 < fields.length; i += 2) {
         const file = fields[i + 1]!;
+        if (fields[i] === 'M') edited.push(file);
         if (fields[i] === 'A') added.push(file);
         if (fields[i] === 'D') removed.push(file);
-        else if (/\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
+        else if (file === MANIFEST_PATH || /\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
         if (file.startsWith('services/')) migrations.push([fields[i]!, file]);
         if (!file.startsWith('.temp/') && /(?:\.md|\.capabilities\.[^/]*)$/.test(file))
           documents.push([fields[i]!, file]);
       }
-      const stale = acceptanceReferences(root, removed, { commit: tip, env });
-      for (const { source, inventory, line } of stale.slice(0, 8)) {
-        console.warn(`Review ${inventory}:${line} — still cites removed ${source}`);
-      }
-      if (stale.length > 8) console.warn(`${stale.length - 8} more references. Use bun run guide --path <old-path>.`);
+      const notices = publishedAcceptanceAdvice(root, env, base, tip, removed, edited);
+      for (const notice of notices.slice(0, 8)) console.warn(notice.slice(0, 320).replace(/[\x00-\x1f\x7f]/g, '?'));
+      if (notices.length > 8)
+        console.warn(`${notices.length - 8} more references. Use bun run guide --path <file> --all.`);
     } catch {
-      console.warn('Could not locate references to removed files. Publication and retirement succeeded.');
+      console.warn('Could not locate acceptance references. Publication and retirement succeeded.');
     }
     try {
       reportMigrationChanges(root, tip, migrations);
@@ -597,12 +598,28 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
           if (++issues <= 8) console.warn(`Review ${MANIFEST_PATH} for ${file} — ${issue}`);
         }
         if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <file>.`);
-        if (sources.length) {
+        if (sources.length || removed.length) {
           const review = `bun scripts/architecture.ts --imports ${base} ${tip}`;
           try {
-            const imports = publishedImportIssues(root, manifest, sources, base, tip, env, 1024);
-            for (const issue of imports.slice(0, 8)) console.warn('Review ' + issue);
-            if (imports.length > 8) console.warn(`${imports.length - 8} more import issues. See all with ${review}`);
+            const { issues, outsideRoots, initializers, exceptions } = reviewPublishedImports(
+              root,
+              manifest,
+              sources,
+              base,
+              tip,
+              env,
+              1024,
+              removed,
+            );
+            const notices = [
+              ...issues.map((issue) => 'Review ' + issue),
+              ...initializers.map((notice) => 'Review ' + notice),
+              ...outsideRoots.map((path) => 'Check whether this code ships: ' + path),
+              ...exceptions,
+            ];
+            for (const notice of notices.slice(0, 8))
+              console.warn(notice.slice(0, 320).replace(/[\x00-\x1f\x7f]/g, '?'));
+            if (notices.length > 8) console.warn(`${notices.length - 8} more import notices. See all with ${review}`);
           } catch {
             console.warn(
               `Direct import review unavailable. Publication and retirement succeeded. Inspect with ${review}`,

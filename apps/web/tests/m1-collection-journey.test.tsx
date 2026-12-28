@@ -30,7 +30,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
   FormData: window.FormData,
 });
 const { readPublicCollectionPage } = await import('../src/search/public-collection-directory/read');
-const { PublicCollectionDiscoveryPage } = await import('../src/library/public-collection-discovery/page');
+const { PublicCollectionDiscoveryPage } = await import('../src/routes/collections/-discovery-page');
 const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
 const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
 const { DynamicCollectionPage } = await import('../src/library/collections/reader/dynamic-collection-page');

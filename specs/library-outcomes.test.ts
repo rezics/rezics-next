@@ -261,6 +261,7 @@ async function copy(subjectId: string) {
     status: 'owned',
     location: 'Study',
     source: 'Bookshop',
+    purchase: null,
     acquiredOn: '2030-01-01',
     note: 'First copy',
     disposedOn: null,

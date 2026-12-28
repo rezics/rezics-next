@@ -46,7 +46,7 @@ import {
 import { useSettingsCurrent, useSettingsReadCurrent, useSettingsSessionOwner } from './settings-session-owner';
 import { ShelfTypeDefaults } from './shelf-type-defaults/editor';
 import type { ShelfTypesCurrentRead } from './ports/library';
-import { useSettingsNavigationDraft } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { preferenceRetryDeadline, usePreferenceRetry } from './preference-failure-retry';
 import { withManagedReadDeadline } from './managed-read-deadline';

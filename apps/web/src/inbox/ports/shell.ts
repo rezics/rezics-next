@@ -1,10 +1,6 @@
 import type { QueryClient, QueryState } from '@tanstack/react-query';
-import {
-  SESSION_QUERY_KEY,
-  personalRead,
-  readQueryKey,
-  type ReadCredentialMode,
-} from '../../settings/ports/vocabulary';
+import type { installedSession } from '../../settings/ports/session';
+import { personalRead, readQueryKey, type ReadCredentialMode } from '../../settings/ports/vocabulary';
 
 export type InboxSessionObservation = {
   state: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
@@ -20,7 +16,7 @@ export type InboxSessionCacheEvent = { query: { queryKey: readonly unknown[] } }
  * observation; the port does not start another fetch or cache.
  */
 export type InboxShellPort = {
-  readonly sessionQueryKey: typeof SESSION_QUERY_KEY;
+  readonly sessionQueryKey: typeof installedSession.sessionQueryKey;
   readonly personalRead: typeof personalRead;
   readQueryKey: (key: readonly unknown[], mode: ReadCredentialMode) => readonly unknown[];
   useSession: () => InboxSessionObservation;

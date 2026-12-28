@@ -20,6 +20,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -39,6 +41,7 @@ import { diaryPeriodTitle } from './reading-period';
 import { useOperation } from '../../application';
 import { useSession } from '../../application';
 import type { ProgressSessionView } from '../progress/progress-reads';
+import { bookSessionSubject } from '../reading-finish/target';
 import {
   correctOccurrenceJournal,
   readOccurrenceJournal,
@@ -55,6 +58,10 @@ import {
   selectedJournalFields,
   usePrivateJournalDraftNavigation,
 } from './draft-navigation';
+
+const ReadingFeedbackTarget = lazy(() =>
+  import('../reading-finish/feedback').then(({ ReadingFeedbackTarget }) => ({ default: ReadingFeedbackTarget })),
+);
 
 type JournalBody = JournalPatch;
 type JournalCommand = {
@@ -245,6 +252,12 @@ function OccurrenceControls({
   const createAllowed = useOperation('progress_session.create');
   const film = session.subject?.type === 'schema:Movie';
   const viewing = film && session.state === 'completed';
+  const reading = session.state === 'completed' && !!bookSessionSubject(session);
+  const editLabel = film
+    ? m.library_diary_film_edit()
+    : reading
+      ? m.reading_finish_correct()
+      : m.library_journal_edit_entry();
   const readAllowed = useOperation('progress_session.read');
   const journalReadAllowed = useOperation('progress_session_journal.read');
   const journalUpdateAllowed = useOperation('progress_session_journal.update');
@@ -316,6 +329,19 @@ function OccurrenceControls({
   const focusSaved = useRef(false);
   const editField = useRef<JournalField | null>(null);
   const returningToRead = useRef(false);
+  // The private read can mount after the browser has already looked for the fragment.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!reading || arrived.current || !enabled || !journal || location.hash?.replace(/^#/, '') !== 'reading-journal')
+      return;
+    const button = editButton.current;
+    if (!button || button.disabled) return;
+    arrived.current = true;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.id !== 'main-content' && active.id !== 'reading-journal') return;
+    button.focus({ preventScroll: true });
+    button.scrollIntoView?.({ block: 'center' });
+  }, [reading, enabled, journal, location.hash]);
   function focusJournalField(field: JournalField) {
     const group = journalForm.current?.querySelector<HTMLElement>(`[data-journal-field="${field}"]`);
     group?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
@@ -811,7 +837,10 @@ function OccurrenceControls({
     ) : null;
 
   return (
-    <section className="@container/journal min-w-0 space-y-4 border-t pt-4 [overflow-wrap:anywhere]">
+    <section
+      id={reading ? 'reading-journal' : undefined}
+      className="@container/journal min-w-0 scroll-mt-24 space-y-4 border-t pt-4 [overflow-wrap:anywhere]"
+    >
       <div>
         <h2 className="text-lg font-semibold">
           {film ? m.library_diary_film_heading() : m.library_occurrence_heading()}
@@ -865,17 +894,17 @@ function OccurrenceControls({
             ref={editButton}
             type="button"
             variant="outline"
-            className="ui-control w-full sm:w-auto"
+            className={reading ? 'ui-control h-auto w-full whitespace-normal sm:w-auto' : 'ui-control w-full sm:w-auto'}
             disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
             onClick={() => {
               if (!enabled || !isCurrent() || rejected) return;
               setConflictRevision(null);
               reactionEntry.current = false;
-              editField.current = fields[0];
+              editField.current = reading ? 'finishDate' : fields[0];
               setEditing(true);
             }}
           >
-            {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
+            {editLabel}
           </Button>
           {film && (
             <Button
@@ -897,11 +926,14 @@ function OccurrenceControls({
           )}
         </div>
       ) : null}
+      {reading && enabled && journal && !editing && !busy && !rejected && (
+        <Suspense fallback={<p role="status">{m.library_occurrence_loading()}</p>}>
+          <ReadingFeedbackTarget {...session} />
+        </Suspense>
+      )}
       {journal && editing ? (
         <form ref={journalForm} className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
-          <h3 ref={editorHeading} className="scroll-mt-24 text-lg font-semibold">
-            {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
-          </h3>
+          <h3 ref={editorHeading} className="scroll-mt-24 text-lg font-semibold">{editLabel}</h3>
           <JournalTarget session={session} />
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
           <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import type { Pool } from 'pg';
+import * as zoneMedia from '../../src/content/zone-presentation-media.ts';
 import { composeZoneResource } from '../../src/composition/zones.ts';
 import {
   bindZoneResourceAccess,
@@ -104,7 +105,7 @@ test('resource application constructs commands and reads through a fake Access p
   const calls: string[] = [];
   const port = fakePort(calls);
   bindZoneResourceAccess(port);
-  const application = createZoneResourceApplication(port);
+  const application = createZoneResourceApplication(port, zoneMedia);
   const runtime = application.runtime({
     pool: {} as Pool,
     access: {},

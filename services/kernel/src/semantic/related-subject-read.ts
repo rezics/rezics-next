@@ -1,8 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
-import {
-  anonymousSubjectObservationSql,
-  type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
+import type { AnonymousSubjectReadObservation } from '../access/subject-read-observation.ts';
+import { anonymousSubjectObservationSql } from './anonymous-subject-observation.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Item } from './contract/item-values.ts';

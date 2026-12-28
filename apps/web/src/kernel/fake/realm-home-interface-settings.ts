@@ -5,6 +5,7 @@ import type { NativeRealmHomePage } from '../../community/realm-home-native';
 import { boardPinAdviceInput } from '../../threads/board-pins/advice';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
+import { readingClub } from './realm-club';
 import { interfaceRealmHome, interfaceRealmId, participationAccountId } from './realm-home-interface';
 
 const home = interfaceRealmHome(true);
@@ -90,7 +91,7 @@ export const routes: FakeRoute[] = [
       if (!ownerRequest(request)) return;
       const base = interfaceRealmHome(true, new URL(request.url).searchParams.getAll('languages'));
       if (base.actions.state !== 'current') throw new Error('The Settings fixture requires current Realm actions.');
-      const presentation = { ...base.presentation, readingSchedule };
+      const presentation = { ...base.presentation, readingSchedule: readingClub()?.schedule ?? readingSchedule };
       const page: NativeRealmHomePage = {
         ...base,
         presentation,

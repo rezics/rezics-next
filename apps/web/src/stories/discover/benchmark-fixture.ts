@@ -1,8 +1,9 @@
-import { prepareStoryServerRequests } from '../../../.storybook/react-start';
+import { prepareStoryServerRequests, storyAccountId } from '../../../.storybook/react-start';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { compareBenchmarkReports, reportOrigin, type BenchmarkReport } from '@rezics/document/benchmark-reports';
 import type { BenchmarkCommand, BenchmarkPage } from '@rezics/document/benchmarks';
 import type { BenchmarkRanking, BenchmarkRun } from '@rezics/document/benchmark-tasks';
+import { benchmarkUsageFixture } from './benchmark-usage-fixture';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 
 const id = (n: number) => '019db901-17dc-7b92-bde8-' + String(n).padStart(12, '0');
@@ -335,6 +336,7 @@ export function prepareBenchmarks(
     | 'retry'
     | 'extended'
     | 'submission'
+    | 'usage'
     | 'limits'
     | 'reports'
     | 'decision'
@@ -363,7 +365,8 @@ export function prepareBenchmarks(
   const positions = new Map<string, { scope: string; start: number; sparse: boolean; seen?: boolean }>();
   const canReport = scenario === 'reports' || scenario === 'reportRetry' || scenario === 'expiredReports';
   const review = scenario === 'withdrawals' || scenario === 'blindWithdrawal' || scenario === 'versionRetry';
-  const release = scenario === 'submission' || canReport || review ? prepareStoryServerRequests() : undefined;
+  const release =
+    scenario === 'submission' || scenario === 'usage' || canReport || review ? prepareStoryServerRequests() : undefined;
   // The shared-paper case has no free-text locator on either side. The directory keeps its table citations.
   const overrides =
     scenario === 'translation'
@@ -417,7 +420,7 @@ export function prepareBenchmarks(
       /^\/v1\/accounts\/[^/]+\/application-data\/sync\/benchmarks$/.test(url.pathname)
     )
       return previous(input, init);
-    if (review && url.origin === storyKernelOrigin && request.method !== 'GET') {
+    if ((review || scenario === 'usage') && url.origin === storyKernelOrigin && request.method !== 'GET') {
       // Nothing leaves the story. An interrupted publication has no confirmed receipt.
       return Response.json({}, { status: 503 });
     }
@@ -483,6 +486,12 @@ export function prepareBenchmarks(
       return Response.json({ id: timetable });
     }
     if (url.origin === storyKernelOrigin && request.method === 'GET') {
+      if (url.pathname === `/v1/accounts/${storyAccountId()}/benchmarks/usage`) {
+        if (!request.headers.has('authorization')) return Response.json({}, { status: 403 });
+        return Response.json(
+          scenario === 'usage' ? benchmarkUsageFixture(url.searchParams.get('before')) : { days: [] },
+        );
+      }
       if (url.pathname === '/v1/benchmarks') {
         const filters = new URLSearchParams(url.searchParams);
         const cursor = filters.get('cursor');
@@ -515,6 +524,9 @@ export function prepareBenchmarks(
           return Response.json({}, { status: 503 });
         }
         const page = await fixture(url.searchParams, scenario === 'extended', scenario === 'limits', select, added);
+        if (page?.detail?.id === timetable && scenario === 'usage') {
+          page.providers = [{ releaseId: kestrel, provider: 'Cloud Nine', outputType: 'text' }];
+        }
         if (page?.detail?.id === timetable && scenario === 'withdrawals') {
           page.detail.owned = true;
           for (const run of page.detail.runs) run.owned = run.provider === 'Cloud Nine';

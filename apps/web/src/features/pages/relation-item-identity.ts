@@ -1,4 +1,4 @@
-import { isRecord } from './shared';
+import { isRecord } from './reading-values';
 import { relationSummaryId } from '../../subject/relation-summary';
 
 /** Admit the whole native page before a preview limit can hide a foreign identity. */

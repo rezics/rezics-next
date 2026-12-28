@@ -15,14 +15,13 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronRight, Pencil, Plus, Settings, Star, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { AccountChoiceLabel } from '../accounts/account-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading } from '../shell/page-heading';
 import { useNameReturn } from './name-return';
 import { pathHref, pathManagerHref, selectedTarget, type PathSearch } from './address';
-import { PathEditor, accessName, type Editing, type OpenEditor } from './editor';
+import { PathEditor, accessName, type Editing, type OpenEditor, type PathAccounts } from './editor';
 import { AddressLookup, policyName } from './target-fields';
 import { changePath, type PathCommand, type PathWorkspace } from './server';
 import { headingClass, linkClass, PageLinks, PathLink, TargetIdentity } from './shared';
@@ -400,11 +399,15 @@ function SelectedTarget({ target, search }: { target: PathTarget; search: PathSe
 }
 
 function NamespaceDetail({
+  AccountChoiceLabel,
   data,
   search,
   open,
   navigate,
-}: Visit & { data: Extract<PathWorkspace, { kind: 'namespace' }> }) {
+}: Visit & {
+  AccountChoiceLabel: PathAccounts['AccountChoiceLabel'];
+  data: Extract<PathWorkspace, { kind: 'namespace' }>;
+}) {
   const { namespace, bindings, entrances } = data;
   const root = entrances?.items.find((item) => item.primary)?.path;
   const target = data.selected ?? selectedTarget(search);
@@ -511,10 +514,12 @@ function NamespaceDetail({
 }
 
 export function PathsWorkspace({
+  people,
   data,
   search,
   navigate,
 }: {
+  people: PathAccounts;
   data: PathWorkspace;
   search: PathSearch;
   navigate: (search: PathSearch) => Promise<void>;
@@ -580,10 +585,11 @@ export function PathsWorkspace({
       ) : data.kind === 'inventory' ? (
         <NamespaceList data={data} {...visit} />
       ) : (
-        <NamespaceDetail data={data} {...visit} />
+        <NamespaceDetail AccountChoiceLabel={people.AccountChoiceLabel} data={data} {...visit} />
       )}
       {editing && data.kind !== 'organizations' && (
         <PathEditor
+          people={people}
           accounts={data.accounts}
           viewer={data.viewer}
           editing={editing}

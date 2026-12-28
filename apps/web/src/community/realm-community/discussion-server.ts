@@ -6,7 +6,7 @@ import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { readWithin } from '../../kernel/read-deadline';
 import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
-import { discussionListReader } from '../../threads/discussion-reader-session';
+import { discussionListReader } from '../../threads/discussion-list-reader';
 import { discussionFilters, discussionSort } from '../../threads/discussion-filter-values';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { readRealmDiscussions, type RealmDiscussionPage } from './discussion-reader';

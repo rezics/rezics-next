@@ -21,9 +21,11 @@ the same bounded presentation and conditional Subject point read. No per-session
 ## List and selected-session presentation
 
 Supplied work/version identity and start time lead each session. Discovery groups work, typed filters and Apply
-in one disclosure that opens for an applied filter. Active sessions have a shortcut. Starting a session has its
-own disclosure. Signed-in list recovery keeps the
-selected filters and distinguishes unavailable from empty. Discovery follows read authority independently of
+in one disclosure. Starting a session has its own disclosure. On a first, empty active list for an exact
+work that supports [audiobook time](../../../../../../docs/library/progress-measures.md#listening-and-percent),
+show the Active filter in its summary and open Start tracking for a reader who can create. The work remains
+selected. A separate page-based start in Reader keeps its original chapter source. Signed-in list recovery
+keeps the selected filters and distinguishes unavailable from empty. Discovery follows read authority independently of
 permission to create a session. Only the
 admitted page supplies rows. Recording choices use the shared labelled select, and native details remain
 inspectable without placing mode IDs or permission diagnostics in the normal reading path.

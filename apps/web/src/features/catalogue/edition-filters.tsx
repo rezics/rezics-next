@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import { languageName } from '../../subject/language';
 import { timePresentation, readingDateText } from '../../subject/time-presentation';
-import { spoilerLevel } from '../pages/shared';
+import { spoilerLevel } from '../pages/reading-values';
 import { admitWorkReleaseCards } from './work-release-cards';
 
 // A missing field is a separate choice. A withheld or unreadable field never supplies a filter.

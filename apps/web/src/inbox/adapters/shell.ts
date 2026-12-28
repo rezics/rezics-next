@@ -1,7 +1,8 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { browserObservation, sessionQuery, useSession } from '../../session';
-import { isSessionQueryKey, personalRead, readQueryKey, SESSION_QUERY_KEY } from '../../settings/ports/vocabulary';
+import { installedSession } from '../../settings/ports/session';
+import { personalRead, readQueryKey } from '../../settings/ports/vocabulary';
 import type { InboxSessionObservation, InboxShellPort } from '../ports/shell';
 
 function refreshSession(client: QueryClient): Promise<InboxSessionObservation> {
@@ -11,17 +12,11 @@ function refreshSession(client: QueryClient): Promise<InboxSessionObservation> {
 /** Bind the installed session query and browser observation. Inbox adds no second cache. */
 export function createInboxShellPort(): InboxShellPort {
   return {
-    sessionQueryKey: SESSION_QUERY_KEY,
+    ...installedSession,
     personalRead,
     readQueryKey,
     useSession,
     refreshSession,
-    sessionQueryState: (client) => client.getQueryState(sessionQuery.queryKey),
-    subscribeSessionQuery: (client, onChange) =>
-      client.getQueryCache().subscribe(({ query }) => {
-        if (isSessionQueryKey(query.queryKey)) onChange();
-      }),
-    isSessionQuery: isSessionQueryKey,
     observeSessionCache: (client, listener) => browserObservation(client).subscribeCache(listener),
     publishSessionObservation: (client, notify) => browserObservation(client).publish(notify),
   };

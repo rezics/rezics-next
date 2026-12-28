@@ -1,10 +1,8 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useHydrated, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { PreviewScope } from '../../threads/subject-boards/preview-scope';
-import { CuratorFilter, CatalogueField, usePublicAccountName } from '../library-identity-fields';
 import { CatalogueFilterForm, CatalogueFilterTextField } from '../../search/catalogue-filter-form';
 import { useSearchRetryFocus } from '../../search/search-retry-focus';
 import { PublicResultWindow } from '../../search/public-result-window';
@@ -67,20 +65,7 @@ function PresentationFilter({ locale, current }: { locale: string; current: stri
   );
 }
 
-export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
-  state,
-  renderCollection,
-  locale,
-  selection = {},
-  cursor,
-  continuation = cursor !== undefined,
-  retrying = false,
-  onRetry,
-  onSelect,
-  headingRef,
-  start,
-  navigation,
-}: {
+export type PublicCollectionDiscoveryProps<Row extends { id: string }> = {
   state: PublicCollectionDiscoveryState<Row>;
   renderCollection: (collection: Row, locale: string) => ReactNode;
   locale: string;
@@ -99,6 +84,28 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
     href: (coordinate: Coordinate) => string;
     move: (event: MouseEvent<HTMLAnchorElement>, movement: Movement, coordinate: Coordinate) => void;
   };
+};
+
+export function PublicCollectionDiscoveryView<Row extends { id: string }>({
+  state,
+  renderCollection,
+  locale,
+  selection = {},
+  cursor,
+  continuation = cursor !== undefined,
+  retrying = false,
+  onRetry,
+  onSelect,
+  headingRef,
+  start,
+  navigation,
+  curator,
+  subject,
+  renderIdentityFilters,
+}: PublicCollectionDiscoveryProps<Row> & {
+  curator: ReactNode;
+  subject: ReactNode;
+  renderIdentityFilters: (curatorLabel: string, subjectLabel: string) => ReactNode;
 }) {
   const router = useRouter({ warn: false });
   const recovery = useSearchRetryFocus(
@@ -164,7 +171,8 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       {label}
     </a>
   );
-  const curator = usePublicAccountName(selection.curator);
+  const curatorLabel = m.collection_discovery_curator_label({}, options);
+  const subjectLabel = m.collection_discovery_subject_label({}, options);
   const filtersApplied =
     selection.presentationKind !== undefined || selection.curator !== undefined || selection.subject !== undefined;
   const refinement = (
@@ -183,18 +191,11 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
         data-slot="public-collection-discovery-identity-filters"
         className="min-w-0 sm:col-span-full"
       >
-        <LibraryDisclosureSummary className="h-auto rounded-md py-2 text-sm font-medium">
-          {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
-        </LibraryDisclosureSummary>
+        <NativeDisclosureSummary className="ui-control content-center h-auto rounded-md py-2 text-sm font-medium">
+          {curatorLabel} · {subjectLabel}
+        </NativeDisclosureSummary>
         <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
-          <CuratorFilter label={m.collection_discovery_curator_label({}, options)} current={selection.curator}>
-            {curator}
-          </CuratorFilter>
-          <CatalogueField
-            name="subject"
-            label={m.collection_discovery_subject_label({}, options)}
-            current={selection.subject}
-          />
+          {renderIdentityFilters(curatorLabel, subjectLabel)}
         </div>
       </details>
     </CatalogueFilterForm>
@@ -303,19 +304,18 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
     );
 
   return (
-    <PreviewScope identity={selection.subject}>
-      <PublicCollectionDiscoveryWorkspace
-        curator={curator}
-        locale={locale}
-        selection={selection}
-        {...(headingRef === undefined ? {} : { headingRef })}
-        start={start}
-        results={results}
-        filterPanel={filterPanel}
-        resultRegion={recovery.regionRef}
-        onSelect={onSelect}
-        refinement={refinement}
-      />
-    </PreviewScope>
+    <PublicCollectionDiscoveryWorkspace
+      curator={curator}
+      subject={subject}
+      locale={locale}
+      selection={selection}
+      {...(headingRef === undefined ? {} : { headingRef })}
+      start={start}
+      results={results}
+      filterPanel={filterPanel}
+      resultRegion={recovery.regionRef}
+      onSelect={onSelect}
+      refinement={refinement}
+    />
   );
 }

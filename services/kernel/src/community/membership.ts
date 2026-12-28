@@ -60,7 +60,7 @@ import type { AccessCommandAuthorization, Access, AccessClient } from '../reques
 import { partitionOf, routeOf } from '../route/route.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { unseal, type KeyRing } from '../tokens/seal.ts';
-import { ensureRealmMemberGrant } from './participation.ts';
+import { ensureRealmMemberGrant } from './realm-member-grant.ts';
 import realmActive from './membership-realm.sql';
 import openMembership from './membership-open.sql';
 import closeMembership from './membership-close.sql';

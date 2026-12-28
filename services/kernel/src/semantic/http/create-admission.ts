@@ -1,5 +1,6 @@
 import { channel } from 'node:diagnostics_channel';
-import { requireEntry, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { requireEntry, type AdmissionYield, type JobContext } from '../../http/job.ts';
+import type { Admission } from '../../http/request.ts';
 import { AdmissionRefusal } from '../../http/problem-error.ts';
 
 type Waiter = {

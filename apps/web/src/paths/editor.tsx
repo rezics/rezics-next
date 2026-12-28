@@ -20,8 +20,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Plus, Trash2 } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { AccountChoiceLabel, AccountPicker, type AccountChoice } from '../accounts/account-picker';
+import { useId, useLayoutEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
+import type { AccountChoiceLabelProps, AccountPickerProps } from '../accounts/picker-contract';
+import type { AccountIdentity as AccountChoice } from '../accounts/reference';
 import { coverSrc } from '../media/cover-src';
 import { ResourceIdentifier } from '../resource-identifier';
 import { searchSubjectChoices } from '../subject/choice-search';
@@ -80,9 +81,14 @@ export function pathFailure(status: number) {
 const labelClass = 'grid min-w-0 gap-1.5 text-sm font-medium';
 const helpClass = 'text-sm font-normal text-muted-foreground';
 
-type AccountContext = { viewer: string; accounts: Record<string, AccountChoice> };
+export type PathAccounts = {
+  AccountPicker: ComponentType<AccountPickerProps>;
+  AccountChoiceLabel: ComponentType<AccountChoiceLabelProps>;
+};
+type AccountContext = { viewer: string; accounts: Record<string, AccountChoice>; people: PathAccounts };
 
 function NamespaceFields({
+  people: { AccountPicker, AccountChoiceLabel },
   namespace,
   viewer,
   accounts,
@@ -234,7 +240,9 @@ function SubjectTarget() {
   );
 }
 
-function TargetFields({ viewer, choice }: { viewer: string; choice: EditorChoice }) {
+type TargetContext = { viewer: string; choice: EditorChoice; AccountPicker: PathAccounts['AccountPicker'] };
+
+function TargetFields({ viewer, choice, AccountPicker }: TargetContext) {
   const [family, setFamily] = useState<PathFamily>('subject');
   return (
     <>
@@ -268,7 +276,7 @@ function acceptedName(edit: NameEdit, raw: string) {
   return rootPathFamily(value) === family ? value : null;
 }
 
-function AddressFields({ edit, viewer, choice }: { edit: NameEdit; viewer: string; choice: EditorChoice }) {
+function AddressFields({ edit, viewer, choice, AccountPicker }: TargetContext & { edit: NameEdit }) {
   const binding = 'binding' in edit ? edit.binding : null;
   const target = 'target' in edit ? edit.target : edit.binding.target;
   const [name, setName] = useState(binding?.path ?? (!edit.namespace && target?.family === 'zone' ? 'z/' : ''));
@@ -281,7 +289,11 @@ function AddressFields({ edit, viewer, choice }: { edit: NameEdit; viewer: strin
   const display = edit.root ? edit.root + '/' + value : value;
   return (
     <>
-      {target ? <TargetIdentity target={target} /> : <TargetFields viewer={viewer} choice={choice} />}
+      {target ? (
+        <TargetIdentity target={target} />
+      ) : (
+        <TargetFields viewer={viewer} choice={choice} AccountPicker={AccountPicker} />
+      )}
       {(edit.action === 'claim' || edit.action === 'rename') && (
         <label className={labelClass}>
           {m.library_label_name()}
@@ -352,6 +364,7 @@ function commandFor(edit: Edit, form: FormData): PathCommand | undefined {
 }
 
 export function PathEditor({
+  people,
   editing,
   viewer,
   accounts,
@@ -407,7 +420,7 @@ export function PathEditor({
       description={
         edit.action === 'create' && edit.ownerId ? (
           accounts[edit.ownerId] ? (
-            <AccountChoiceLabel account={accounts[edit.ownerId]!} />
+            <people.AccountChoiceLabel account={accounts[edit.ownerId]!} />
           ) : (
             <ResourceIdentifier value={edit.ownerId} />
           )
@@ -423,11 +436,17 @@ export function PathEditor({
       <form className="grid min-w-0 gap-4" onSubmit={submit} onChange={choice.onValueChange}>
         <fieldset disabled={busy} className="grid min-w-0 gap-4">
           {edit.action === 'create' ? (
-            <NamespaceFields choice={choice} accounts={accounts} viewer={viewer} />
+            <NamespaceFields people={people} choice={choice} accounts={accounts} viewer={viewer} />
           ) : edit.action === 'update' ? (
-            <NamespaceFields choice={choice} namespace={edit.namespace} accounts={accounts} viewer={viewer} />
+            <NamespaceFields
+              people={people}
+              choice={choice}
+              namespace={edit.namespace}
+              accounts={accounts}
+              viewer={viewer}
+            />
           ) : (
-            <AddressFields choice={choice} edit={edit} viewer={viewer} />
+            <AddressFields AccountPicker={people.AccountPicker} choice={choice} edit={edit} viewer={viewer} />
           )}
         </fieldset>
         {failure && (

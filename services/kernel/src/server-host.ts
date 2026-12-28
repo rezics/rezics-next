@@ -4,8 +4,11 @@ import { createGeoProjection, readGeoServiceConfig, type GeoServiceConfig } from
 import { composeBirthCanonicalCoverage, composeRatingDependencies } from './composition/rating.ts';
 import { createNativeRatingCapabilities } from './rating/module.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from './commerce/money.ts';
+import { openAIProvider, supportsInferenceModel, validProviderKey, type InferenceProvider } from './ai/provider.ts';
 import { isEconomyBookId } from './economy/contract.ts';
 import { enqueueMarketRepair } from './economy/storage/market-repair.ts';
+import { readEconomyInferenceConfig } from './composition/economy-inference.ts';
+import { bindEconomyInference } from './composition/economy-inference-binding.ts';
 import { createNativeEconomyInventory, createNativeEconomyWallet } from './composition/economy.ts';
 import { createNativeEconomySpot } from './composition/economy-spot.ts';
 import { withCommittedSpotWake } from './composition/economy-spot-wake.ts';
@@ -17,6 +20,7 @@ import {
 } from './composition/economy-market.ts';
 import { createNativeEconomyMarketRepair } from './composition/economy-market-repair.ts';
 import { bindEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
+import { bindGiveaways, readGiveawayConfig } from './composition/giveaways.ts';
 import { bindAssetShop, readAssetShopConfig } from './composition/asset-shop.ts';
 import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
 import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
@@ -58,7 +62,11 @@ import type { Access } from './request/access.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { setupPresentation } from './presentation/setup.ts';
 import { createRatedSubjectSource } from './search/rated-source.ts';
-import { createInstalledSearchService } from './search/installed-service.ts';
+import {
+  createInstalledBookRank,
+  createInstalledSearchService,
+  type InstalledBookRankConfig,
+} from './search/installed-service.ts';
 import { setupSemantic } from './semantic/setup.ts';
 import { readRelease } from './semantic/definitions.ts';
 import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
@@ -68,8 +76,6 @@ import { createOpenSearch } from './search/opensearch.ts';
 import { observeSearchIdentityEpoch } from './search/canonical-keyset.ts';
 import { readSearchConfig, type SearchConfig } from './search/work.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
-import { createBookRankReceiver, type BookRankReceiverKeys } from './search/book-rank-receiver.ts';
-import { createBookRankWindowReader } from './search/book-rank-window-reader.ts';
 import type { AuthenticationConfig } from './access/authenticate.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntime } from './search/public-runtime.ts';
 import { createPublicPreparationStore } from './search/public-preparation-store.ts';
@@ -82,7 +88,7 @@ import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
 import { receiveSubjects, subjectDispatch } from './http/subject-dispatch.ts';
-import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission.ts';
+import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission-limits.ts';
 import {
   createListenerAdmission,
   listenerPorts,
@@ -93,7 +99,7 @@ import {
 } from './http/listeners.ts';
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
-import type { BookCardPublicationReader } from './search/book-card-opening.ts';
+import type { BookCardPublicationReader } from './search/native-ports.ts';
 import { readPublishedBookCards } from './semantic/book-card-publication-store.ts';
 import type { KernelRuntimeDefaults } from './composition/runtime-defaults.ts';
 
@@ -125,6 +131,7 @@ export type ServerConfig = {
   /** In-process diagnostic only. No environment or request setting enables it. */
   observeHttp?: (pool: Pool) => (request: Request, handle: () => Response | Promise<Response>) => Promise<Response>;
   receiptKeys?: KeyRing;
+  inferenceProvider?: InferenceProvider;
   commerce: CommerceConfig | null;
   /** Explicit isolated-rail wiring for a test host. Environment config never sets this. */
   buyerPaymentMethods?: Readonly<{
@@ -133,17 +140,19 @@ export type ServerConfig = {
   }>;
   economyBookId?: string;
   economyNode?: string;
+  economyInference?: NonNullable<ReturnType<typeof readEconomyInferenceConfig>>;
   economyItemHomeId?: string;
   economyMarket?: NonNullable<ReturnType<typeof readEconomyMarketConfig>>;
   economyAuction?: NonNullable<ReturnType<typeof readEconomyAuctionConfig>>;
   economyTestFunding?: NonNullable<ReturnType<typeof readEconomyTestFundingConfig>>;
+  giveaways?: NonNullable<ReturnType<typeof readGiveawayConfig>>;
   assetShop?: NonNullable<ReturnType<typeof readAssetShopConfig>>;
   workspaceNode?: string;
   economyPrediction?: NonNullable<ReturnType<typeof readEconomyPredictionConfig>>;
   firstPostTrial?: FirstPostTrialConfig;
   content: ContentRuntime & { shelfTitleInputs?: ReturnType<typeof composeNativeContentShelfTitleInputs> };
   search?: SearchConfig;
-  bookRank?: { keys: BookRankReceiverKeys; lifetime: string };
+  bookRank?: InstalledBookRankConfig;
   writeRate?: WriteRateLimiter;
   rateAttribution?: WriteRateStageOptions;
   auth?: AuthenticationConfig;
@@ -171,17 +180,26 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const economyNode = env.KERNEL_ECONOMY_NODE;
   if (economyNode !== undefined && (!economyNode.trim() || economyNode.length > 255))
     throw new ConfigError('KERNEL_ECONOMY_NODE');
+  const economyInference = readEconomyInferenceConfig(env);
   const economyItemHomeId = readEconomyItemHome(env);
   const economyMarket = readEconomyMarketConfig(env);
   const economyAuction = readEconomyAuctionConfig(env, economyMarket);
   const economyTestFunding = readEconomyTestFundingConfig(env);
+  const giveaways = readGiveawayConfig(env);
   const assetShop = readAssetShopConfig(env);
   const workspaceNode = env.NODE_ENV === 'development' ? env.KERNEL_TEST_LIBRARY_WORKSPACE_NODE : undefined;
   if (workspaceNode !== undefined && (!workspaceNode.trim() || workspaceNode.length > 255))
     throw new ConfigError('KERNEL_TEST_LIBRARY_WORKSPACE_NODE');
   const economyPrediction = readEconomyPredictionConfig(env);
   const firstPostTrial = readFirstPostTrialConfig(env);
-  const requiresEconomyOwner = economyItemHomeId || economyTestFunding || economyPrediction;
+  const requiresEconomyOwner = economyInference || economyItemHomeId || economyTestFunding || economyPrediction;
+  const providerKey = env.KERNEL_INFERENCE_OPENAI_API_KEY;
+  const pricing = economyInference && economyInference !== 'recovery' ? economyInference : undefined;
+  if (pricing && providerKey !== undefined) {
+    if (!validProviderKey(providerKey)) throw new ConfigError('KERNEL_INFERENCE_OPENAI_API_KEY');
+    if (!supportsInferenceModel(pricing.model, pricing.maxOutputTokens) || pricing.reviewSeconds < 60)
+      throw new ConfigError('KERNEL_ECONOMY_INFERENCE');
+  }
   if (requiresEconomyOwner && economyBookId === undefined) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   if (requiresEconomyOwner && economyNode === undefined) throw new ConfigError('KERNEL_ECONOMY_NODE');
   if ((economyPrediction || economyAuction) && !economyBookId?.startsWith('test:'))
@@ -201,10 +219,13 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     commerce,
     ...(economyBookId === undefined ? {} : { economyBookId }),
     ...(economyNode === undefined ? {} : { economyNode }),
+    ...(economyInference === undefined ? {} : { economyInference }),
     ...(economyItemHomeId === undefined ? {} : { economyItemHomeId }),
+    ...(pricing && providerKey ? { inferenceProvider: openAIProvider(providerKey) } : {}),
     ...(economyMarket === undefined ? {} : { economyMarket }),
     ...(economyAuction === undefined ? {} : { economyAuction }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+    ...(giveaways === undefined ? {} : { giveaways }),
     ...(assetShop === undefined ? {} : { assetShop }),
     ...(workspaceNode === undefined ? {} : { workspaceNode }),
     ...(economyPrediction === undefined ? {} : { economyPrediction }),
@@ -300,9 +321,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           boundBookPit: true,
           ...((searchConfig.primaryShards ?? 1) === 1 && { discoveryReaderLease: true as const }),
         });
-  const rankReceiver = openSearch && config.bookRank && createBookRankReceiver(openSearch, config.bookRank.keys);
-  const bookRankWindowReader =
-    openSearch && createBookRankWindowReader(pool, config.routeKey, rankReceiver, openSearch, config.bookRank?.lifetime);
+  const bookRank = openSearch && createInstalledBookRank(pool, config, openSearch);
   let app: Pick<Kernel, 'fetch'> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
@@ -406,6 +425,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
       config.economyBookId === undefined || config.economyNode === undefined
         ? undefined
         : { bookId: config.economyBookId, node: config.economyNode };
+    const inference = bindEconomyInference(pool, config);
     const economyMarketBinding =
       economyConfig === undefined || config.economyMarket === undefined
         ? undefined
@@ -415,6 +435,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         ? undefined
         : createNativeEconomyAuction(pool, { ...config.economyAuction, ...economyConfig }).port;
     const economyTestFunding = bindEconomyTestFunding(pool, config, process.env.NODE_ENV);
+    const giveaways = bindGiveaways(pool, config, process.env.NODE_ENV);
     const assetShop = bindAssetShop(pool, config, process.env.NODE_ENV);
     const assetWorkspace =
       process.env.NODE_ENV === 'development' && config.workspaceNode
@@ -438,6 +459,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
       ...(geoSpatial ? { geoSpatial } : {}),
       ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
       ...(contributionTrialView === undefined ? {} : { contributionTrialView }),
+      ...inference,
       ...(economyConfig === undefined
         ? {}
         : {
@@ -458,8 +480,10 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             economyMarket: createNativeEconomyMarket(pool, economyMarketBinding).port,
             economyMarketRepair: createNativeEconomyMarketRepair(pool, economyMarketBinding, enqueueMarketRepair),
           }),
+      ...(config.inferenceProvider && { inferenceProvider: config.inferenceProvider }),
       ...(economyAuction === undefined ? {} : { economyAuction }),
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+      ...(giveaways === undefined ? {} : { giveaways }),
       ...(assetShop === undefined ? {} : { assetShop }),
       ...(assetWorkspace === undefined ? {} : { assetWorkspace }),
       ...(economyPrediction === undefined ? {} : { economyPrediction }),
@@ -499,7 +523,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             prefix: searchConfig.prefix,
             clock: defaults.clock,
             facetAccess: defaults.facetAccess,
-            ...(rankReceiver && { subjectLiteralStep: rankReceiver.subjectLiteralStep }),
+            ...(bookRank?.subjectLiteralStep && { subjectLiteralStep: bookRank.subjectLiteralStep }),
             ...(searchConfig.subjectSubscriptionProtocol === 1 ? { subjectSubscriptionProtocol: 1 } : {}),
             ...(creditSearch === undefined ? {} : { creditSearch }),
           });
@@ -517,7 +541,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               realmEntryActions: viewerActions,
               bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
               ...(searchConfig.homeOrderedView && { homeOrderedView: true }),
-              ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),
+              ...(bookRank && { readBookRankWindow: bookRank.readBookRankWindow }),
               ...(config.bookRank && { signedBookRank: true }),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,
@@ -626,7 +650,15 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         port: listener?.port ?? config.port,
         reusePort: listener !== undefined,
         maxRequestBodySize: MAX_HTTP_BODY_LIMIT(),
-        fetch: (request, transport) => handle(request, transport.requestIP(request)?.address),
+        fetch: (request, transport) => {
+          if (
+            config.inferenceProvider &&
+            request.method === 'POST' &&
+            new URL(request.url).pathname === '/v1/inference/run'
+          )
+            transport.timeout(request, 40);
+          return handle(request, transport.requestIP(request)?.address);
+        },
       });
   const boot = initialize();
   if (internal) receiveSubjects(listener.ports!, handle);

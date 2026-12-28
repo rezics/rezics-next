@@ -188,18 +188,23 @@ function connect(address: string, options: AgentOptions) {
       const target = new URL(input instanceof Request ? input.url : String(input));
       if (target.origin !== url.origin) throw new AgentError('Unexpected origin.');
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      // A bounded source can stop sibling lookups, including during host authentication.
+      const caller = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      caller?.throwIfAborted();
       if (typeof token === 'function') {
         const value = await token();
+        caller?.throwIfAborted();
         if (!value) throw new AgentError('Account authentication required.');
         headers.set('authorization', 'Bearer ' + value);
       }
+      const timeout = AbortSignal.timeout(30000);
       return transport(input, {
         ...init,
         headers,
         cache: 'no-store',
         redirect: 'error',
         credentials: 'omit',
-        signal: AbortSignal.timeout(30000),
+        signal: caller ? AbortSignal.any([caller, timeout]) : timeout,
       });
     }) as typeof fetch,
   });

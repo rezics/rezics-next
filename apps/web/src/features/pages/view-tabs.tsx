@@ -167,6 +167,7 @@ export function ViewTabs({
   account = false,
   workLanguage,
   shelfType,
+  shelfSubjectId,
   ...navigation
 }: ViewNavigation & {
   active: View | 'classification';
@@ -176,6 +177,7 @@ export function ViewTabs({
   book?: boolean;
   account?: boolean;
   shelfType?: string | undefined;
+  shelfSubjectId?: string | undefined;
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
 }) {
   const { tabs, locale, labels } = navigation;
@@ -282,7 +284,7 @@ export function ViewTabs({
               {secondary.map((tab) => destination(navigation, active, tab, 'list'))}
               {shelfType && (
                 <li className="[&_a]:w-full [&_a]:justify-start [&_a]:px-2 [&_a]:text-popover-foreground">
-                  <BookShelfLink locale={locale} type={shelfType} />
+                  <BookShelfLink locale={locale} type={shelfType} subjectId={shelfSubjectId} />
                 </li>
               )}
               {workLanguage && (

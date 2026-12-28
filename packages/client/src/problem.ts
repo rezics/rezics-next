@@ -98,3 +98,9 @@ export function parseRetryAfterDeadline(value: string | null, now: number): numb
   const at = /^\d+$/.test(text) ? now + Number(text) * 1000 : Date.parse(text);
   return Number.isFinite(at) && at <= 8.64e15 ? Math.max(now, at) : undefined;
 }
+
+export function retryAfterSeconds(value: string | null): number | undefined {
+  const now = Date.now();
+  const at = parseRetryAfterDeadline(value, now);
+  return at && at > now ? Math.ceil((at - now) / 1000) : undefined;
+}

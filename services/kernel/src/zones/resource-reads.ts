@@ -25,7 +25,7 @@ import {
   type ZoneHead,
   zoneOwnerIsActive,
 } from './resource-store.ts';
-import { zoneImages } from './adapters/presentation-media.ts';
+import { zoneImages, type ZonePresentationMediaPort } from './adapters/presentation-media.ts';
 import {
   zoneResourceAccess,
   type ZoneAccessHandle,
@@ -146,7 +146,7 @@ export type ZoneReadDependencies = ZoneResourceRuntimeDependencies & {
 };
 
 /** Current metadata, configuration, owner listing and authorized page descriptors. Access is the bound port. */
-export function createZoneReads(dependencies: ZoneReadDependencies) {
+export function createZoneReads(dependencies: ZoneReadDependencies, media: ZonePresentationMediaPort) {
   const { pool, access, tokens, clock } = dependencies;
   const ports = dependencies.ports ?? zoneResourceAccess();
   /** A primary name affects every authored page. A delegated editor needs the current owner role too. */
@@ -205,7 +205,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
     if (configuration) requireZoneAccount(actor);
     if (!configuration)
       return withPublicZone(actor, id, deadline, async (client, row) => ({
-        zone: { ...zonePublic(row), ...(await zoneImages(client, row)) },
+        zone: { ...zonePublic(row), ...(await zoneImages(media, client, row)) },
       }));
     const identity = zoneIdentity(id);
     const resource = { ...identity, eligibility: zoneReadEligibility(identity) };
@@ -233,7 +233,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
         // Stored configuration carries the retained originals of any takedown; only the owner reads it then.
         if (!owner && hasWithholding(row)) throw new ProblemError('forbidden');
         return {
-          zone: { ...zoneOwned(row), ...(await zoneImages(client, row)) },
+          zone: { ...zoneOwned(row), ...(await zoneImages(media, client, row)) },
           configuration: row.configuration,
           mounts: row.mounts,
         };
@@ -336,7 +336,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
             !(await hasZoneOwnerRole(client, route, key.id, actor.accountId, at))
           )
             continue;
-          zones.push({ ...zoneOwned(row), ...(await zoneImages(client, row)) });
+          zones.push({ ...zoneOwned(row), ...(await zoneImages(media, client, row)) });
         }
         const last = considered.at(-1);
         return {
@@ -370,7 +370,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
       // Direct targets prove Zone authority here; runtime admits source execution separately.
       const configured = route === null ? null : publicZonePage(row, { path: route });
       const document = configured?.document ?? null;
-      const zone = { ...zonePublic(row), ...(await zoneImages(client, row)) };
+      const zone = { ...zonePublic(row), ...(await zoneImages(media, client, row)) };
       zone.appearance = {
         ...zone.appearance,
         ...(document?.root.props.appearance as ZonePublic['appearance'] | undefined),

@@ -2,14 +2,12 @@ import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
+import { routedIdSchema } from '../../kernel/routed-id';
 import type { ChapterOrder } from './chapter-number';
 import { sameBookBody } from './source';
 
 /** Validate the third-party wire boundary against Content's installed response contract. */
-export const hostedId = v.pipe(
-  v.string(),
-  v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
-);
+export const hostedId = routedIdSchema();
 const digest = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
 const language = v.pipe(
   v.string(),

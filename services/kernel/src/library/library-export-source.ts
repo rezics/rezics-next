@@ -1,10 +1,15 @@
 import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
+import { isReadingDay } from '@rezics/operations/reading-day';
+import readingDayPage from './reading-day-page.sql';
 import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import type { FicItem } from '@rezics/operations/fic';
+import type { OwnReadingFeedback } from '@rezics/operations/reading-signals';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { presentFic } from './fic.ts';
 import ficExport from './fic-export.sql';
+import { presentReadingFeedback } from './reading-feedback.ts';
+import readingFeedbackExport from './reading-feedback-export.sql';
 import { readHostedReadingExportPage } from './hosted-reading.ts';
 import { exportSections, LIBRARY_EXPORT_LIMITS, type LibraryExportSection } from './library-export-format.ts';
 export { exportSections } from './library-export-format.ts';
@@ -28,6 +33,7 @@ type ExistingExportRecord = Record<string, unknown> & {
   section: Exclude<
     LibraryExportSection,
     | 'occurrences'
+    | 'readingDays'
     | 'annotations'
     | 'provenance'
     | 'journals'
@@ -36,6 +42,7 @@ type ExistingExportRecord = Record<string, unknown> & {
     | 'anilistUploads'
     | 'anilistEvidence'
     | 'fic'
+    | 'readingFeedback'
     | 'hostedReading'
   >;
 };
@@ -119,8 +126,10 @@ export type ExportRecord =
   | AnnotationExportRecord
   | ProvenanceExportRecord
   | JournalExportRecord
+  | { section: 'readingDays'; day: string; revision: string }
   | ProviderExportRecord
   | ({ section: 'fic' } & FicItem)
+  | ({ section: 'readingFeedback' } & OwnReadingFeedback)
   | HostedReadingExportRecord;
 type SourceRow = Record<string, unknown> & { key: string };
 export type ExportSeek = {
@@ -182,7 +191,7 @@ function queries(): Partial<Record<LibraryExportSection, string>> {
     started_at::text,completed_at::text,last_changed_at::text
     FROM library.progress_session WHERE state <> 'retired' AND route=$1 AND account_id=$2 AND session_id > $3::uuid
     ORDER BY session_id LIMIT ${FETCH_ROWS()}`,
-    holdings: `SELECT copy_id::text AS key,copy_id,subject_id,kind,status,library_profile_pin,kind_profile_pin,
+    holdings: `SELECT copy_id::text AS key,copy_id,subject_id,kind,status,purchase,library_profile_pin,kind_profile_pin,
     status_profile_pin,platform_id,external_item_id,platform_account,location,source,acquired_on::text,disposed_on::text,note,revision,created_at::text,updated_at::text
     FROM library.copy WHERE route=$1 AND account_id=$2 AND deletion_id IS NULL AND copy_id > $3::uuid
     ORDER BY copy_id LIMIT ${FETCH_ROWS()}`,
@@ -300,7 +309,18 @@ export async function readExportSourcePage(
   const fetchRows = FETCH_ROWS();
 
   let rows: { value: SourceRow | null }[];
-  if (section === 'fic') {
+  if (section === 'readingDays') {
+    const page = await nativeSourceQuery(client, readingDayPage, {
+      route,
+      account_id: accountId,
+      after_day: seek.after || '-infinity',
+      cap: fetchRows,
+    });
+    rows = page.map(({ day, revision }) => {
+      if (!isReadingDay(day)) throw new TypeError('Invalid reading day');
+      return { value: { key: day, day, revision } };
+    });
+  } else if (section === 'fic') {
     const page = await nativeSourceQuery(client, ficExport, {
       route,
       account_id: accountId,
@@ -308,6 +328,14 @@ export async function readExportSourcePage(
       limit: fetchRows,
     });
     rows = page.map((row) => ({ value: { key: row.id, ...presentFic(row) } }));
+  } else if (section === 'readingFeedback') {
+    const page = await nativeSourceQuery(client, readingFeedbackExport, {
+      route,
+      account_id: accountId,
+      after_id: seek.after || ZERO,
+      limit: fetchRows,
+    });
+    rows = page.map((row) => ({ value: { key: row.subject_id, ...presentReadingFeedback(row) } }));
   } else if (section === 'hostedReading') {
     rows = (await readHostedReadingExportPage(client, route, accountId, seek.after || ZERO, FETCH_ROWS())).map(
       (value) => ({ value }),
@@ -519,9 +547,11 @@ export async function readExportSourcePage(
   if (scanned === rows.length && rows.length < fetchRows) {
     if (
       Object.hasOwn(queries(), section) ||
+      section === 'readingDays' ||
       section === 'journals' ||
       section === 'hostedReading' ||
-      section === 'fic'
+      section === 'fic' ||
+      section === 'readingFeedback'
     ) {
       seek.section++;
       seek.after = '';

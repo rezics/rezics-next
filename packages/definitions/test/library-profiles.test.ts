@@ -575,7 +575,14 @@ test('book anime game visual novel and recipe library profiles are configuration
   for (const [group, , type, id, unit] of launchProfiles) {
     expect(referenceOf(release, type)).toEqual({ profileId: id });
     const p = profileOf(release, type)!;
-    const expected = compiledProfile(libraryProfile(id, unit));
+    const source = libraryProfile(id, unit);
+    if (group === 'book') {
+      source.progress.allowed[0].units.push(
+        { ...unitData('second'), dimension: 'elapsed_seconds', precision: 0 },
+        { ...unitData('percent'), precision: 2, totalPolicy: 'forbidden' },
+      );
+    }
+    const expected = compiledProfile(source);
     labelsByGroup[group].forEach((en, index) => {
       expected.entryStateSet.states[index].labels = expect.objectContaining({ en });
     });

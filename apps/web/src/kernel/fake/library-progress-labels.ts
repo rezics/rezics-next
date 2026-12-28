@@ -82,7 +82,13 @@ export function recordedProgressPresentation(
   unit: string,
   reader: Request | string,
   recording: NativeProgressPresentation['recording'] = { state: 'unavailable' },
-  profileId: 'fixture.reading' | 'anime.series' | 'anime.film' | 'game.playing' | 'game.release' = 'fixture.reading',
+  profileId:
+    | 'fixture.reading'
+    | 'book.reading'
+    | 'anime.series'
+    | 'anime.film'
+    | 'game.playing'
+    | 'game.release' = 'fixture.reading',
 ): NativeProgressPresentation {
   const profile =
     profileId === 'fixture.reading' ? recordedReadingProfile : (profiles[profileId] as unknown as LibraryProfile);

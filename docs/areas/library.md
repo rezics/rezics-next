@@ -21,6 +21,14 @@ or either placement. They decide which individual records or selections to publi
   units. Follow a personal count to the underlying occurrences. Page through every saved hosted
   Book across independent Subject homes and open the exact saved chapter from any page.
   The list reveals only current permitted metadata.
+- **Choose a book.** The [reader and their agent](../library/reading-choice.md) can compare
+  an exact edition with a gift, a known purchase and a book already started. Explicit avoidance
+  and missing evidence remain distinct. A Library grant alone can neither dispatch a paid
+  model nor confirm a change to Read next.
+- **Reflect on a reading.** Keep [optional feedback](../library/reading-signals.md), rating,
+  status and dated session independently correctable. Follow a [report](../library/reading-report.md)
+  from a time period to a group and an explicitly selected image. Withholding a book removes
+  its contribution to every displayed number on that image.
 - **Make a list.** Curated and built-in Collections share identity, visibility, member filtering,
   following, export and mounted use. Keep order and notes where supported. Duplicate curated
   occurrences stay independently editable. Unmounting the Collection cannot delete it.

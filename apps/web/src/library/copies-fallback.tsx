@@ -8,6 +8,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { copyConditionChoices, kindAdmitsCondition } from './copy-condition';
+import { copyPurchaseChoices } from './copy-purchase';
 import { getLocale } from '../paraglide/runtime.js';
 import { displayLibraryTitle } from './title';
 
@@ -132,6 +133,21 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                     </Field>
                   ))}
                   <p className="text-sm text-muted-foreground">{m.library_copy_platform_private()}</p>
+                  <Field>
+                    <FieldLabel htmlFor={kindId + '-purchase'}>{m.library_copy_purchase()}</FieldLabel>
+                    <select
+                      className={fallbackSelect}
+                      id={kindId + '-purchase'}
+                      name="purchase"
+                      defaultValue=""
+                    >
+                      {copyPurchaseChoices().map(({ id, label }) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
                   {kindAdmitsCondition(kind.condition)
                     ? [
                         { name: 'mediaCondition', label: m.library_copy_condition_media() },

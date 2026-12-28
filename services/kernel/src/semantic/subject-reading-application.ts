@@ -12,7 +12,7 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 import { readSummaryWitness, summaryPositionRegion } from './summary-currentness.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
-import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/anonymous-subject-read.ts';
+import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/subject-read-observation.ts';
 import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { publicationDate } from './publication-date.ts';
@@ -47,7 +47,7 @@ import type { ContextRecord } from './context.ts';
 import { FencePending, fencedIds, fenceKey, withoutFencedEntries, type CandidateSource } from './fences.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { accessRoot } from '../access/derived-access.ts';
-import { takeBookDetailCheck } from '../access/subject-detail-permission-clock.ts';
+import { takeBookDetailCheck } from '../access/subject-detail-read.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import {

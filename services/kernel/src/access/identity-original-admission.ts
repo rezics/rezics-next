@@ -229,6 +229,17 @@ async function deferSelectedJob(tx: CommandTransaction, jobId: string) {
   ]);
 }
 
+/** Each dispatch has a separate reservation. Callers can only settle the full charge. */
+export function dispatchIndependentHistoryWork(
+  reservationId: 'selected-history-admission' | 'semantic-link-history',
+  remaining: WorkDimensions,
+  deadline: number,
+): () => void {
+  const work = new NativeCollectionWork({ reservationId, remaining }, deadline).reserve(remaining);
+  work.dispatch();
+  return () => work.settle();
+}
+
 /** The trusted worker is the only producer. Selection is bounded before checkout; native
  * command identity and position commit before the capability can escape to its callback. */
 export async function withSelectedHistoryOriginal<T>(
@@ -246,13 +257,8 @@ export async function withSelectedHistoryOriginal<T>(
   // Reserve the entire available finite envelope BEFORE the first discovery/control IO.
   // This local ledger is never exposed as child capacity; the immutable native admission
   // below must commit before any capability can leave this producer.
-  const envelope = new NativeCollectionWork(
-    { reservationId: 'selected-history-admission', remaining: allocation.total },
-    deadline,
-  );
-  const prepaid = envelope.reserve(allocation.total);
-  prepaid.dispatch();
-  prepaid.settle();
+  const settleAdmission = dispatchIndependentHistoryWork('selected-history-admission', allocation.total, deadline);
+  settleAdmission();
   // Released point discovery does not lease or authorize the selected native job.
   const candidate = await withConnection(deps.pool, async (tx) => {
     if (Date.now() >= deadline) throw new IdentityOriginalUnavailable('identity-history-original-expired');

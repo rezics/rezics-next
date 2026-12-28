@@ -114,6 +114,10 @@ an invitation for that viewer. Store only the explicitly saved reference and dis
 name in that account’s browser storage. Recheck the native grant when choosing an author.
 General Settings visits and authors with no saved invitation need no recipient lookup.
 
+The [route binding](../routes/-settings-accounts.tsx) installs the [Accounts panel](../accounts/publishing/settings.tsx)
+for Settings and its connected examples. Settings owns [draft departure](ports/navigation-draft.ts)
+and supplies the current session owner. The panel owns grant review and commands.
+
 The [reference format](../accounts/publishing/contract.ts), [saved invitations](../accounts/publishing/saved.ts)
 and [pairing fragment](../accounts/publishing/pairing.ts) work without a profile lookup.
 Use the [browser adapter](../accounts/publishing/browser.ts) for site links and requests.

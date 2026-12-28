@@ -42,6 +42,7 @@ function fixture() {
     revision: 1,
     createdAt: '2026-11-01T00:00:00.000Z',
     status: 'owned',
+    kind: 'physical',
     location: null,
     disposedOn: null,
   };
@@ -160,6 +161,7 @@ function fixture() {
     decodeCursor: () => ({ ok: true, epoch: 4, after: [copy.createdAt, copyId] }),
     encodeCursor: () => 'cursor',
     page: async () => [],
+    ownedPurchase: async () => null,
     inventoryValues: async () => ['owned'],
     inventory: async () => ({ kinds: ['physical'] }),
   };

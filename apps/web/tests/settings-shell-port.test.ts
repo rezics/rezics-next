@@ -10,7 +10,6 @@ import {
   PlatformClosedError,
   personalRead,
   readQueryKey,
-  SESSION_QUERY_KEY,
 } from '../src/settings/ports/vocabulary';
 import { authManagementPageHref } from '../src/settings/auth-management';
 import { authManagementPageHref as sessionAuthManagementPageHref } from '../src/session/auth-page-routes';
@@ -18,9 +17,8 @@ import { sessionQuery, useSession } from '../src/session';
 
 test('Settings observes the installed session query without minting another cache', () => {
   const port = createSettingsShellPort();
-  expect(port.sessionQueryKey).toEqual(SESSION_QUERY_KEY);
-  expect(SESSION_QUERY_KEY).toEqual(['session']);
-  expect(port.sessionQueryKey).toEqual(sessionQuery.queryKey);
+  expect(port.sessionQueryKey).toEqual(['session']);
+  expect(port.sessionQueryKey).toBe(sessionQuery.queryKey);
   expect(port.useSession).toBe(useSession);
   expect(port.personalRead).toEqual(personalRead);
   expect(readQueryKey(['notifications', 'inbox'], 'session')).toEqual(['notifications', 'inbox', 'session']);

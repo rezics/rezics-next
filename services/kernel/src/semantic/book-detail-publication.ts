@@ -3,11 +3,12 @@ import { inlineProjectionSuffixSql, inlineProjectionUnaffected, type InlineProje
 import { detailLinksUnaffected } from './link-projection-inputs.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
-import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
+import { preparePublicSubjectObservation } from '../access/subject-read-observation.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { hasPretransactionReadSession, hasQueryAccounting } from '../database/pool.ts';
-import { requireLiveJob, type Admission, type JobContext } from '../http/admission.ts';
-import { ReadArrivals } from '../http/read-arrivals.ts';
+import { requireLiveJob, type JobContext } from '../http/job.ts';
+import type { Admission } from '../http/request.ts';
+import { ReadArrivals } from './book-detail-arrivals.ts';
 import { AdmissionRefusal } from '../http/problem-error.ts';
 import { observePublicBody, PublicRepresentations, type PublicRepresentation } from '../http/public-representation.ts';
 import type { Access, Actor } from '../request/access.ts';

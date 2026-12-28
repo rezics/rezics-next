@@ -12,7 +12,8 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
 | [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
-| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Resume reading or create, page, recover and cancel a private export. |
+| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, [sync Kobo through calibre](../../docs/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |
+| [Reading](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) | Choose books with a personal model, including confirmed copies and unfamiliar editions. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Openings](../../apps/web/public/agents/skills/rezics-openings/SKILL.md) | [Review an opening](#review-an-opening) and a private reply to a date poll. |
@@ -69,7 +70,7 @@ protocol errors. Inspect `error.next` before retrying. The
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
-| `REZICS_AGENT_TOPICS` | Comma-separated selection of `api`, `feeds`, `subjects`, `benchmarks`, `openings`, `conversations`, `publishing`, `knowledge` and `library`. Select `library` explicitly for private Continue, or `openings` for private venue requests. Local guides remain discoverable. |
+| `REZICS_AGENT_TOPICS` | Comma-separated selection of `api`, `feeds`, `subjects`, `benchmarks`, `openings`, `conversations`, `publishing`, `knowledge`, `reading` and `library`. Select `reading` for model-independent book selection, `library` explicitly for private Continue, or `openings` for private venue requests. Local guides remain discoverable. |
 | `REZICS_AGENT_OPENING_SELECTION_FILE` | Private host file for one reviewed change. Use [the review example](#review-an-opening) with the `openings` topic alone and `draft` access. |
 | `REZICS_AGENT_ALLOW_LIBRARY_EXPORT=1` | Permit private export delivery only with an explicit `library` topic, bound account, token and write grant. Review which host and model may see those records before creating a capture. |
 | `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit confirmed trash of a private memo or discard of an unpublished Conversation under a write grant. |
@@ -80,6 +81,42 @@ The host fixes the origin, refuses redirects and checks the same allowlist on di
 These local grants control what the agent can attempt. Native access controls still decide each call.
 Use separate sessions for different accounts. The agent can see prompts and returned tool data.
 Run the local CLI first when the unredacted source must stay out of a remote model's context.
+
+## Pick a book with a personal agent
+
+Use the [Reading guide](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) from a trusted
+local host. It works with the host’s model. The planning tool is local, including with no
+Kernel origin or model key configured.
+
+```sh
+export REZICS_AGENT_TOPICS=reading REZICS_AGENT_ACCESS=read
+echo '{}' | bun examples/agents/cli.ts reading_plan
+echo '{"topic":"reading"}' | bun examples/agents/cli.ts rezics_guide
+```
+
+To serve a reader without receiving a REZICS credential, use the [prompt exchange](../../docs/ai.md#choose-a-provider).
+The reader can copy the displayed request or share its exact text from a supported device.
+Return a single JSON object with the supplied ticket. For a plan, send the complete `plan`
+from the example, including any `unresolved` conditions. For an introduction, send a short
+plain-text `preview` based only on the supplied facts. Keep a separate service's prices
+and approvals in that service. Web verifies the reply and does the private lookup in the
+reader's own session. A ticket confers no REZICS access.
+
+For a public search configure the Kernel origin. For a private selection bind the reader's
+account and token in the host. Use `library_entry:list`, `library_entry:read`, `collection:read`,
+`copy:list` and `progress_session:list` for the relevant private evidence. Check availability
+with `rezics_capabilities`. The native viewer and individual gates remain authoritative.
+
+Pass the reviewed JSON example in the guide to `reading_choices`. Compare at most five matches
+and keep uncertain books separate. Show the best fit for each verified `book.workId` before
+adding other editions. Keep unlinked records distinct. A missing rating, language or ending cannot be inferred
+from a title. The [SDK](../../packages/client/src/reading-choice.ts) offers the same operations
+and a cancellable, fixed-memory summary of private reading patterns. To compare multiple pages,
+call `startReadingChoices()` once and pass each `readReadingChoices` result to `mergeReadingChoices`.
+Honor the page's retry delay. Continue with the returned cursor until `ended` is true or the reader stops.
+Discard the accumulator on a change of account or criteria. The `reading` tools grant
+no Wallet access. To add an edition to Read next, separately opt into `library` with draft
+access and confirm the exact change and queue revision.
 
 ## Review an opening
 

@@ -204,6 +204,16 @@ function account(actor: Actor, action: string): AccountActor {
   return actor;
 }
 
+function historyGuard(owner: AccountActor, input: unknown) {
+  const value = retainSessionOperands(input);
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, 'onlyIfNoOtherHistory'))
+    return { value, guarded: false };
+  const { onlyIfNoOtherHistory, ...rest } = value as Record<string, unknown>;
+  if (onlyIfNoOtherHistory !== true) throw new ProgressInvalidError('onlyIfNoOtherHistory');
+  account(owner, 'progress_session:list');
+  return { value: rest, guarded: true };
+}
+
 function revisionInput(input: unknown): { revision: number; record: Record<string, unknown> } {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new ProgressInvalidError('revision');
   const { revision, ...record } = input as Record<string, unknown>;
@@ -262,6 +272,21 @@ export function createSessionCommands(config: Dependencies) {
       () => heads.ensure(write, subjectId),
     );
   }
+  // Call after enterShelfWrite inside the fresh command. A Work and its version can have
+  // different progress heads, but every start uses the same owner serialization row.
+  async function requireNoOtherHistory(
+    write: { client: Client; route: number; accountId: string },
+    subjectId: string,
+    versionSubjectId: string | null,
+    excludeSessionId: string | null,
+  ) {
+    const ids = versionSubjectId && versionSubjectId !== subjectId ? [subjectId, versionSubjectId] : [subjectId];
+    for (const id of ids) {
+      const prior = await store.sessionHistory(write.client, write.route, write.accountId, id, excludeSessionId);
+      if (prior.subjectHistory !== false || prior.versionHistory !== false) throw new ProgressConflictError();
+    }
+  }
+
   function touchActivity(write: Parameters<typeof activity.touch>[0], touch: Parameters<typeof activity.touch>[1]) {
     return consumeSessionWork(
       'activity',
@@ -318,13 +343,14 @@ export function createSessionCommands(config: Dependencies) {
   ) {
     const owner = account(actor, 'progress_session:create');
     const retained = retainSessionOperands(input);
-    const operands =
-      retained && typeof retained === 'object' && !Array.isArray(retained) && Object.hasOwn(retained, 'hostedSource')
-        ? (retained as Record<string, unknown>)
-        : undefined;
-    const { hostedSource: rawSource, ...sessionInput } = operands ?? {};
-    const hostedSource = operands ? validateHostedProgressSource(rawSource) : undefined;
-    const parsed = valid(parseSessionCreate(operands ? sessionInput : retained, 'syntax'));
+    if (!retained || typeof retained !== 'object' || Array.isArray(retained)) throw new ProgressInvalidError('session');
+    const { hostedSource: rawSource, onlyIfNoHistory, ...sessionInput } = retained as Record<string, unknown>;
+    const hostedSource = Object.hasOwn(retained, 'hostedSource') ? validateHostedProgressSource(rawSource) : undefined;
+    if (Object.hasOwn(retained, 'onlyIfNoHistory')) {
+      if (onlyIfNoHistory !== true) throw new ProgressInvalidError('onlyIfNoHistory');
+      account(owner, 'progress_session:list');
+    }
+    const parsed = valid(parseSessionCreate(sessionInput, 'syntax'));
     const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
     await admitComposedEntryProgress({ actor: owner, subjectId: parsed.subjectId, deadline });
     return runner.ownAccountPrepared(
@@ -337,6 +363,7 @@ export function createSessionCommands(config: Dependencies) {
         requestKey,
         input: {
           ...parsed,
+          ...(onlyIfNoHistory === true ? { onlyIfNoHistory } : {}),
           ...(archive === undefined ? {} : { archive }),
           ...(hostedSource === undefined ? {} : { hostedSource }),
         },
@@ -376,6 +403,12 @@ export function createSessionCommands(config: Dependencies) {
         if ('error' in prepared) throw prepared.error;
         const { source, version, admittedHostedSource } = prepared;
         if (!source || (parsed.versionSubjectId !== null && !version)) throw new LibraryNotFoundError();
+        if (
+          onlyIfNoHistory &&
+          (source.subjectId !== parsed.subjectId ||
+            (parsed.versionSubjectId !== null && version?.subjectId !== parsed.versionSubjectId))
+        )
+          throw new ProgressConflictError();
         if (source.kind !== 'supported') throw new ProblemError('unsupported_library_profile');
         const acceptedDescriptor = descriptor(source.profile, parsed);
         valid(parseSessionCreate(parsed, acceptedDescriptor));
@@ -391,6 +424,7 @@ export function createSessionCommands(config: Dependencies) {
           enterShelfWrite(write),
         );
         await ensureHead(write, source.subjectId);
+        if (onlyIfNoHistory) await requireNoOtherHistory(write, source.subjectId, version?.subjectId ?? null, null);
         const time = authoritativeTimeValue(command.time);
         const session = await store.insertSession(
           tx,
@@ -425,7 +459,9 @@ export function createSessionCommands(config: Dependencies) {
   ) {
     const owner = account(actor, 'progress_session:update');
     const route = sameAccountRoute(owner.accountId, sessionId);
-    const { revision, record } = revisionInput(retainSessionOperands(input));
+    const { value, guarded } = historyGuard(owner, input);
+    if (guarded && action !== 'complete') throw new ProgressInvalidError('onlyIfNoOtherHistory');
+    const { revision, record } = revisionInput(value);
     const measureId = action === 'record' && Object.hasOwn(record, 'measureId') ? record.measureId : undefined;
     if (measureId !== undefined && (typeof measureId !== 'string' || measureId.length < 1 || measureId.length > 64))
       throw new ProgressInvalidError('measureId');
@@ -445,7 +481,13 @@ export function createSessionCommands(config: Dependencies) {
           action === 'reopen' || action === 'retire' || Boolean(expected) || (action === 'record' && !clearing),
         deadline,
         requestKey,
-        input: { sessionId, revision, ...record, ...(archive ? { archive } : {}) },
+        input: {
+          sessionId,
+          revision,
+          ...record,
+          ...(guarded && { onlyIfNoOtherHistory: true }),
+          ...(archive ? { archive } : {}),
+        },
         async prepare(attempt) {
           try {
             if (action === 'reopen' || action === 'retire' || (expected && (action !== 'record' || clearing))) {
@@ -503,6 +545,7 @@ export function createSessionCommands(config: Dependencies) {
         if (!fact || fact.session.accountId !== owner.accountId) throw new LibraryNotFoundError();
         const current = fact.session;
         if (current.state === 'retired') throw new LibraryNotFoundError();
+        if (guarded) await requireNoOtherHistory(write, current.subjectId, current.versionSubjectId, sessionId);
         if (expected) {
           // Prepared profile and identity were checked against the reviewed binding before effects.
           // Record's original compatibility check remains below.
@@ -671,7 +714,8 @@ export function createSessionCommands(config: Dependencies) {
   ) {
     const owner = account(actor, 'progress_session:update');
     const route = sameAccountRoute(owner.accountId, sessionId);
-    const parsed = parseProgressSessionJournalPatch(retainSessionOperands(input));
+    const { value, guarded } = historyGuard(owner, input);
+    const parsed = parseProgressSessionJournalPatch(value);
     if (!parsed.ok) throw new ProgressInvalidError(parsed.field);
     const patch = parsed.value;
     return runner.ownAccountPrepared(
@@ -684,7 +728,7 @@ export function createSessionCommands(config: Dependencies) {
         requestKey,
         // Retain the public receipt shape. Private import admission is execution
         // evidence, not part of the caller's journal command identity.
-        input: { sessionId, patch, admission: null },
+        input: { sessionId, patch, admission: null, ...(guarded && { onlyIfNoOtherHistory: true }) },
         async prepare() {
           try {
             await admission?.prepare?.();
@@ -696,11 +740,20 @@ export function createSessionCommands(config: Dependencies) {
       },
       async (tx, _command, prepared) => {
         if ('error' in prepared) throw prepared.error;
-        if (admission) {
+        const write = { client: tx, route, accountId: owner.accountId };
+        if (guarded)
+          await consumeSessionWork('shelf-owner', sessionShelfWork(route, owner.accountId, true), () =>
+            enterShelfWrite(write),
+          );
+        if (admission || guarded) {
           await sessionLockPlan({ route, session_id: sessionId }).run(tx);
           const fact = await store.readSessionFact(tx, route, sessionId);
           if (!fact || fact.session.accountId !== owner.accountId || fact.session.state === 'retired')
             throw new LibraryNotFoundError();
+          if (guarded) {
+            if (fact.session.state !== 'completed') throw new ProgressConflictError();
+            await requireNoOtherHistory(write, fact.session.subjectId, fact.session.versionSubjectId, sessionId);
+          }
         }
         await admission?.assert(tx);
         const current = await store.lockSessionJournal(tx, route, owner.accountId, sessionId);
@@ -868,7 +921,7 @@ export function createSessionCommands(config: Dependencies) {
     };
   }
 
-  async function listSessions(actor: Actor, subjectId: string, options: Page = {}) {
+  async function listSessions(actor: Actor, subjectId: string, options: Page & { checkHistory?: 'VERSION' } = {}) {
     requireRoute(subjectId);
     const owner = account(actor, 'progress_session:list');
     options = retainSessionOperands(options);
@@ -895,7 +948,15 @@ export function createSessionCommands(config: Dependencies) {
             }),
           (row) => [row.cursorStartedAt, row.session.id],
         );
-        return { sessions: result.rows.map(({ session }) => session), next: result.next };
+        const history =
+          options.checkHistory === 'VERSION'
+            ? await store.sessionHistory(client, requireRoute(owner.accountId), owner.accountId, subjectId, null)
+            : null;
+        return {
+          sessions: result.rows.map(({ session }) => session),
+          next: result.next,
+          ...(history && { hasVersionHistory: history.versionHistory !== false }),
+        };
       }),
     );
   }

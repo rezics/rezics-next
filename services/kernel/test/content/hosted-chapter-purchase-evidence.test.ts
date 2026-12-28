@@ -1,7 +1,7 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { fromPlainText } from '@rezics/document';
-import { contentPostBenefitForPost, type AuthenticatedContentBenefit } from '../../src/access/authenticated-benefit.ts';
+import { contentPostBenefitForPost, type AuthenticatedContentBenefit } from '../../src/access/content-benefit.ts';
 import { createNativeWorkProgrammeReader } from '../../src/commerce/work-programme-assignment.ts';
 import { withEditionReadTime } from '../../src/content/edition-store.ts';
 import { createHostedChapterPurchaseReader } from '../../src/content/hosted-chapter-purchase-evidence.ts';
