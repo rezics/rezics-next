@@ -15,6 +15,7 @@ import { createBackup, libraryVersion } from '../../capture/backup';
 import { annotated, highlighted, discussions, realms, saved, subjects, template } from './fixtures';
 import { passageFile, queuePlace } from '../../capture/reading';
 import { carry } from '../../capture/snapshots';
+import { keptHighlights, resolveHighlights, checkSelection, type KeptHighlights } from '../../capture/kept-highlights';
 import { createTab } from './tab';
 
 interface Options {
@@ -28,6 +29,7 @@ interface Options {
 export function createCapture(record: (message: string) => void, options: Options = {}): CaptureServices {
   const { readPage, locate, pickField } = options.tab ?? createTab();
   const clips = new Map((options.clips ?? saved).map((clip) => [clip.id, clip]));
+  const selections = new Map<string, KeptHighlights>();
   const sets = new Map((options.sets ?? []).map((set) => [set.key, set]));
   let failRead = options.failReadOnce;
   const templates: Record<string, ClipTemplate> = { 'clip-template:coast': template };
@@ -46,6 +48,25 @@ export function createCapture(record: (message: string) => void, options: Option
     },
     locate,
     pickField,
+    async listSelections(after) {
+      const ordered = [...selections.values()]
+        .filter(({ key }) => !after || key > after)
+        .sort((a, b) => (a.key < b.key ? -1 : 1));
+      return { items: ordered.slice(0, setPageSize), more: ordered.length > setPageSize };
+    },
+    async saveSelection(name, picks) {
+      const row = keptHighlights(name, picks);
+      if (selections.has(row.key)) throw Error('This name is in use. Choose another name.');
+      resolveHighlights(row.refs, clips, picks);
+      selections.set(row.key, row);
+    },
+    async reopenSelection(row) {
+      return resolveHighlights(checkSelection(row, selections.get(row.key)).refs, clips);
+    },
+    async forgetSelection(row) {
+      checkSelection(row, selections.get(row.key));
+      selections.delete(row.key);
+    },
     async listSets(after) {
       const ordered = [...sets.values()]
         .filter(({ key }) => !after || key > after)

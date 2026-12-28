@@ -4,12 +4,13 @@ import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowRight, Expand, HardDrive, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Bookmark, Expand, HardDrive, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Check } from '../controls';
 import type { ClipCursor, ClipFilters, Entry, SavedClip } from './saved';
 import { setLimit } from './selection';
 import { SetList, SetReview, unchanged, type Selection } from './sets';
 import { FindCopies } from './find-copies';
+import { SavedSelections } from './saved-selections';
 import { HighlightReview } from './highlight-review';
 import { pickedHighlight, type PickedHighlight } from './reading-note';
 import { Backups } from './backups';
@@ -90,6 +91,9 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const { listClips, getClip } = useCapture();
   const [picks, pick] = useState<PickedHighlight[]>([]);
   const [note, compose] = useState(false);
+  const [kept, showSelections] = useState(false);
+  const [origin, setOrigin] = useState('');
+  const selectionsButton = useRef<HTMLButtonElement>(null);
   const [selection, change] = useState<Selection>({ ids: [] });
   const [resume, resumeAt] = useState<string>();
   const [finding, find] = useState(false);
@@ -129,10 +133,10 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const combined = ids.length + entries.length - visible;
 
   useEffect(() => {
-    if (!active || review || backup || editing || note) {
+    if (!active || review || backup || editing || note || kept) {
       if (!active) reviewing(false);
       select(undefined);
-      if (!review && !backup && !note) focus.current = 'return';
+      if (!review && !backup && !note && !kept) focus.current = 'return';
       setResult(undefined);
       wait(true);
       return;
@@ -160,7 +164,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       controller.abort();
       clearTimeout(timer);
     };
-  }, [active, editing, listClips, query, filters, history, version, returnId, review, backup, note]);
+  }, [active, editing, listClips, query, filters, history, version, returnId, review, backup, note, kept]);
 
   useLayoutEffect(() => {
     if (!focus.current || loading || !active || editing || !result) return;
@@ -253,13 +257,32 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   }
 
   if (!active || editing) return null;
+  if (kept)
+    return (
+      <SavedSelections
+        count={picks.length}
+        open={(name, restored) => {
+          pick(restored);
+          setOrigin(name);
+          showSelections(false);
+          compose(true);
+          window.scrollTo(0, 0);
+        }}
+        back={() => {
+          showSelections(false);
+          requestAnimationFrame(() => selectionsButton.current?.focus());
+        }}
+      />
+    );
   if (note)
     return (
       <HighlightReview
+        origin={origin}
         picks={picks}
         change={pick}
         webOrigin={webOrigin}
         back={() => {
+          setOrigin('');
           focus.current = 'review';
           compose(false);
         }}
@@ -506,6 +529,20 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           />
         </div>
         <div className="stack clip-results">
+          {highlights && (
+            <div className="row justify-between">
+              <small>Check up to {setLimit} highlights for a reading note.</small>
+              <Button
+                ref={selectionsButton}
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                onClick={() => showSelections(true)}
+              >
+                <Bookmark aria-hidden /> Saved selections
+              </Button>
+            </div>
+          )}
           {!!count && (
             <SelectionBar
               ariaLabel={highlights ? 'Selected highlights' : 'Selected clips'}
@@ -613,9 +650,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           )}
           {result && !!entries.length && (
             <div>
-              {highlights ? (
-                <small>Check up to {setLimit} highlights for a reading note.</small>
-              ) : (
+              {!highlights && (
                 <div className="row justify-between clip-page">
                   <Check
                     checked={visible === entries.length}
