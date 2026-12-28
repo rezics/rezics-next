@@ -631,7 +631,8 @@
         "kernel-platform",
         "kernel-search",
         "kernel-semantic",
-        "kernel-semantic-contract"
+        "kernel-semantic-contract",
+        "operations"
       ],
       "capabilities": ["access"],
       "postgresPaths": ["services/kernel/src/access/**"]
@@ -701,7 +702,7 @@
         "services/kernel/src/economy/settlement/funding.ts",
         "services/kernel/src/economy/settlement/posting.ts"
       ],
-      "allowedDependencies": ["kernel-economy-contract"],
+      "allowedDependencies": ["kernel-economy-contract", "money"],
       "capabilities": ["economy-matching", "economy-prediction-resolution", "economy-promotion-pricing"]
     },
     {
@@ -735,7 +736,12 @@
         "services/kernel/src/economy/storage/item-custody.ts",
         "services/kernel/src/economy/storage/spot-store.ts"
       ],
-      "allowedDependencies": ["kernel-economy-contract", "kernel-economy-core", "kernel-platform"],
+      "allowedDependencies": [
+        "kernel-economy-contract",
+        "kernel-economy-core",
+        "kernel-platform",
+        "kernel-route-contract"
+      ],
       "capabilities": ["economy-ledger", "economy-auctions", "economy-predictions", "economy-reward-issuance"],
       "postgresPaths": [
         "services/kernel/src/economy/ledger.ts",
@@ -758,6 +764,7 @@
         "services/kernel/src/commerce/work-module.ts"
       ],
       "allowedDependencies": [
+        "definitions",
         "distribution-solver",
         "kernel-access",
         "kernel-content",
@@ -767,6 +774,7 @@
         "kernel-history-contract",
         "kernel-memoized",
         "kernel-platform",
+        "kernel-route-contract",
         "kernel-semantic",
         "money"
       ],
@@ -876,13 +884,15 @@
         "kernel-memoized",
         "kernel-platform",
         "kernel-rating",
+        "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
         "narrata",
         "operations",
         "operations-resource",
         "kernel-search-contract",
-        "kernel-semantic-contract"
+        "kernel-semantic-contract",
+        "search-text"
       ],
       "capabilities": ["content"],
       "postgresPaths": ["services/kernel/src/content/**"]
@@ -893,7 +903,7 @@
       "owner": "content",
       "paths": ["services/kernel/src/content/contract/**"],
       "publicEntries": ["services/kernel/src/content/contract/index.ts"],
-      "allowedDependencies": ["kernel-library-contract", "kernel-semantic-contract"],
+      "allowedDependencies": ["definitions", "kernel-library-contract", "kernel-semantic-contract"],
       "capabilities": ["content-vocabulary"]
     },
     {
@@ -957,6 +967,7 @@
       "allowedDependencies": [
         "auth-contract",
         "document",
+        "filter",
         "kernel-access",
         "kernel-commerce",
         "kernel-community-application",
@@ -1024,6 +1035,7 @@
         "services/kernel/src/rating/standard-question.ts"
       ],
       "allowedDependencies": [
+        "definitions",
         "kernel-access",
         "kernel-community",
         "kernel-content",
@@ -1065,7 +1077,7 @@
       "owner": "commerce",
       "paths": ["services/kernel/src/library/core/**"],
       "publicEntries": ["services/kernel/src/library/core/index.ts"],
-      "allowedDependencies": ["bounds", "kernel-library-contract"],
+      "allowedDependencies": ["bounds", "definitions", "kernel-library-contract"],
       "capabilities": ["library-rules"]
     },
     {
@@ -1152,6 +1164,7 @@
         "kernel-memoized",
         "kernel-platform",
         "kernel-rating",
+        "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
         "kernel-semantic-contract",
@@ -1230,9 +1243,11 @@
         "filter",
         "geo-contract",
         "kernel-access",
+        "kernel-access-contract",
         "kernel-commerce",
         "kernel-community",
         "kernel-content",
+        "kernel-content-contract",
         "kernel-geo",
         "kernel-history-application",
         "kernel-history-contract",
@@ -1241,7 +1256,9 @@
         "kernel-memoized",
         "kernel-platform",
         "kernel-rating",
+        "kernel-route-contract",
         "kernel-semantic",
+        "kernel-work-contract",
         "search-text",
         "kernel-search-contract",
         "kernel-identity-core",
@@ -1351,6 +1368,7 @@
         "document",
         "filter",
         "kernel-access",
+        "kernel-access-contract",
         "kernel-content",
         "kernel-history-application",
         "kernel-history-contract",
@@ -1360,11 +1378,13 @@
         "kernel-memoized",
         "kernel-platform",
         "kernel-rating",
+        "kernel-route-contract",
         "kernel-search",
         "kernel-semantic-application",
         "kernel-semantic-contract",
         "kernel-semantic-core",
-        "kernel-zones"
+        "kernel-zones",
+        "operations-resource"
       ],
       "capabilities": ["semantic", "canonical-identity-native"],
       "postgresPaths": ["services/kernel/src/semantic/**"],
@@ -1394,6 +1414,8 @@
       ],
       "allowedDependencies": [
         "composition",
+        "definitions",
+        "definitions-compiler",
         "filter",
         "geo-contract",
         "kernel-access",
@@ -1405,7 +1427,9 @@
         "kernel-memoized",
         "kernel-platform",
         "kernel-search",
-        "kernel-semantic"
+        "kernel-search-contract",
+        "kernel-semantic",
+        "kernel-semantic-contract"
       ],
       "capabilities": ["zones"],
       "postgresPaths": ["services/kernel/src/zones/**"]
@@ -1621,7 +1645,7 @@
       "owner": "content",
       "paths": ["services/kernel/src/atlas/**", "services/kernel/db/atlas/**"],
       "publicEntries": ["services/kernel/src/atlas/events.ts", "services/kernel/src/atlas/routes.ts"],
-      "allowedDependencies": ["kernel-platform", "kernel-community", "kernel-access", "document"],
+      "allowedDependencies": ["document-schema", "kernel-platform", "kernel-community", "kernel-access", "document"],
       "capabilities": ["atlas-publication"],
       "postgresPaths": ["services/kernel/src/atlas/**"]
     },
@@ -1673,7 +1697,6 @@
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts",
         "services/kernel/src/telemetry.ts",
-        "services/kernel/src/memoized.ts",
         "services/kernel/db/migrations/**",
         "services/kernel/db/application_data/**",
         "services/kernel/db/paths/**",
@@ -1685,7 +1708,6 @@
         "services/kernel/src/work/contract/**",
         "services/kernel/src/work/core/**",
         "services/kernel/src/work/application/**",
-        "services/kernel/src/memoized.ts",
         "services/kernel/src/route/contract.ts"
       ],
       "publicEntries": [
@@ -1769,6 +1791,7 @@
         "definitions-compiler",
         "definitions-compiler-adapter",
         "distribution-artifacts",
+        "document-schema",
         "kernel-access",
         "kernel-access-contract",
         "kernel-achievement",
@@ -1794,6 +1817,7 @@
         "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
+        "kernel-semantic-contract",
         "kernel-strict-json",
         "kernel-templates",
         "kernel-work-application",
@@ -1841,6 +1865,7 @@
       ],
       "publicEntries": [],
       "allowedDependencies": [
+        "auth-contract",
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
@@ -2274,7 +2299,7 @@
       "owner": "search",
       "paths": ["apps/web/src/features/pages/public-reaction-recovery/**"],
       "publicEntries": ["apps/web/src/features/pages/public-reaction-recovery/index.tsx"],
-      "allowedDependencies": [],
+      "allowedDependencies": ["ui"],
       "capabilities": ["subject-public-reaction-recovery"]
     },
     {
@@ -2456,6 +2481,7 @@
         "apps/web/src/accounts/management/window-route.tsx"
       ],
       "allowedDependencies": [
+        "auth-contract",
         "browser-reader-lifetime",
         "client",
         "composition",
@@ -2544,7 +2570,9 @@
         "apps/web/src/settings/managed-read-deadline.ts"
       ],
       "allowedDependencies": [
+        "auth-contract",
         "client",
+        "composition",
         "editor",
         "editor-preferences",
         "ui",
@@ -2681,6 +2709,9 @@
         "apps/web/src/threads/subject-boards/rank-sync.ts"
       ],
       "allowedDependencies": [
+        "auth-contract",
+        "document-schema",
+        "filter",
         "operations-resource",
         "browser-reader-lifetime",
         "client",
@@ -2850,6 +2881,7 @@
         "editor",
         "filter",
         "kernel-zones",
+        "subject-catalogue-metadata",
         "ui",
         "web-app",
         "web-content",
@@ -2857,7 +2889,8 @@
         "web-search",
         "distribution",
         "distribution-artifacts",
-        "distribution-solver"
+        "distribution-solver",
+        "web-search-contract"
       ],
       "capabilities": ["semantic-pages"]
     },
@@ -2883,6 +2916,9 @@
       "allowedDependencies": [
         "browser-reader-lifetime",
         "composition",
+        "definitions",
+        "document-schema",
+        "subject-catalogue-metadata",
         "ui",
         "web-accounts",
         "web-app",
@@ -2893,6 +2929,7 @@
         "web-openings",
         "web-performance",
         "web-public-collection-discovery",
+        "web-public-collection-discovery-contract",
         "web-search",
         "web-search-contract",
         "subject-canonical-lifetime",
@@ -3159,6 +3196,9 @@
         "auth-contract",
         "benchmark-reports",
         "benchmark-tasks",
+        "document-schema",
+        "money",
+        "operations",
         "operations-resource",
         "browser-reader-lifetime",
         "client",
@@ -3172,6 +3212,7 @@
         "editor-preferences",
         "filter",
         "narrata",
+        "subject-catalogue-metadata",
         "ui",
         "web-commerce",
         "web-content",
@@ -3179,7 +3220,9 @@
         "web-library",
         "web-openings",
         "web-performance",
+        "web-performance-verification-contract",
         "web-search",
+        "web-search-contract",
         "web-semantic",
         "conversation-export",
         "geo-contract",
@@ -3775,6 +3818,7 @@
         "packages/document/src/schema-builders.ts",
         "packages/document/src/benchmark-fields.ts",
         "packages/document/src/snapshot.ts",
+        "packages/document/src/atlas.ts",
         "packages/document/src/atlas-reference.ts",
         "packages/document/src/published-schema.ts",
         "packages/document/src/schema.ts",
@@ -3787,10 +3831,10 @@
         "packages/document/src/schema-builders.ts",
         "packages/document/src/benchmark-fields.ts",
         "@rezics/document/snapshot",
-        "packages/document/src/atlas-reference.ts"
+        "@rezics/document/atlas"
       ],
       "allowedDependencies": [],
-      "capabilities": ["document-snapshot"]
+      "capabilities": ["document-snapshot", "atlas-schema"]
     },
     {
       "id": "benchmark-reports",
@@ -3821,6 +3865,7 @@
         "packages/document/src/benchmark-reports.ts",
         "packages/document/src/benchmark-tasks.ts",
         "packages/document/src/snapshot.ts",
+        "packages/document/src/atlas.ts",
         "packages/document/src/atlas-reference.ts",
         "packages/document/src/published-schema.ts",
         "packages/document/src/schema.ts",
@@ -3831,7 +3876,6 @@
       ],
       "publicEntries": [
         "@rezics/document",
-        "@rezics/document/atlas",
         "@rezics/document/benchmarks",
         "@rezics/document/conversation",
         "@rezics/document/conversation-context",
@@ -3934,6 +3978,7 @@
         "composition",
         "conversation-export",
         "definitions",
+        "document-schema",
         "geo-contract",
         "launcher-contract",
         "source-rating-contract",
@@ -4030,7 +4075,7 @@
       "owner": "web",
       "paths": ["packages/narrata/src/**"],
       "publicEntries": ["@rezics/narrata", "@rezics/narrata/storm-ledger"],
-      "allowedDependencies": ["document"],
+      "allowedDependencies": ["document", "document-schema"],
       "capabilities": ["gamebook-execution"]
     },
     {
@@ -4130,6 +4175,7 @@
         "kernel-library-contract",
         "kernel-memoized",
         "kernel-platform",
+        "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
         "kernel-zones"
