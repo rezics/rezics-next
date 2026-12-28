@@ -24,7 +24,7 @@ import {
 } from './checkpoint-api';
 import { DeviceCheckpointReview, type DeviceCheckpointChoice } from './device-checkpoint-review';
 import { subscribeOfflineBookChanges } from './download-host';
-import { readDeviceCheckpoint, type DeviceCheckpointObservation } from './native-offline';
+import { readDeviceCheckpoint, type DeviceCheckpointObservation } from './device-checkpoint-read';
 import { offlineBookHref } from './offline-source';
 import {
   captureCheckpointIntent,

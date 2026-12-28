@@ -218,7 +218,7 @@ the copy intact. Downloads are shared by origin on Android. Viewer-specific posi
 | `{ state: 'expired' }` | Start a new preview. One preview lasts up to 60 seconds. Another valid preview, cancellation, successful export, page or history navigation, pause or recreation ends it. |
 
 After a lost reply, preview again. To resume reading, open the returned `href` in the admitted
-reader at the same site. Its existing [local read](../web/src/books/reader/native-offline.tsx)
+reader at the same site. Its existing [local read](../web/src/books/reader/offline-visit.ts)
 calls `readExactChapter({ href })`. Offline it validates the local manifest again. Online it
 requests a fresh Website read. A metadata export grants no right to the text and cannot override
 a refusal or restore a removed copy.

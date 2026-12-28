@@ -1,3 +1,11 @@
+import type { HostedDiscoveryPage } from './discovery';
+
+// A single visible row on a sparse or later page is still a choice.
+export function solePublication(page: HostedDiscoveryPage, cursor?: string) {
+  const [book] = page.items;
+  return !cursor && !page.nextCursor && page.items.length === 1 && book?.sourceRevisionId ? book : null;
+}
+
 export const BOOK_CATALOGUE_PREDECESSORS = 8;
 
 /** Public discovery operands only; the route binds their Subject, locale and credential lifetime. */

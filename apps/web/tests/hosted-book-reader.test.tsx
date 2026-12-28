@@ -2059,7 +2059,8 @@ test('a new native host incarnation can reopen the same address after pagehide w
 });
 
 test('Subject discovery keeps sparse continuation and a current publication link in the existing reader route', async () => {
-  const { readHostedDiscovery, solePublication } = await import('../src/books/reader/discovery');
+  const { readHostedDiscovery } = await import('../src/books/reader/discovery');
+  const { solePublication } = await import('../src/books/reader/catalogue-navigation');
   const { HostedBookVisitView, hostedBookSubjectHref } = await import('../src/books/reader/route');
   const requests: Request[] = [];
   const controller = new AbortController();
