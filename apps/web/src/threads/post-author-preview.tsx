@@ -1,11 +1,11 @@
 import { ProfilePreview } from '@rezics/ui/profile-preview';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { PostAuthorFollow } from '../../threads/post-author-follow';
+import { PostAuthorFollow } from './post-author-follow';
 import type { ReactElement } from 'react';
-import { ProfileCard, type ProfileCardProps } from './profile-card';
-import { readProfilePreview } from './read';
-import { useProfileArtwork } from './artwork';
-import { isCanonicalPublicHandle } from '../public-profile/handle';
+import { ProfileCard, type ProfileCardProps } from '../accounts/preview/profile-card';
+import { readProfilePreview } from '../accounts/preview/read';
+import { useProfileArtwork } from '../accounts/preview/artwork';
+import { isCanonicalPublicHandle } from '../accounts/public-profile/handle';
 
 type Props = ProfileCardProps & { handle: string; beside?: boolean; previewOnTouch?: boolean };
 
