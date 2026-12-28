@@ -244,7 +244,13 @@ export function ComparisonDialog({
               </PassageNavigation>
             )}
             <div className="comparison" data-result>
-              <WholeText key={position} label="Draft after applying" source={draft.text} selection={decision} />
+              <WholeText
+                key={position}
+                label="Draft after applying"
+                source={draft.text}
+                selection={decision}
+                revealOnResize
+              />
             </div>
             {issue && (
               <p role="alert" className="text-destructive">
