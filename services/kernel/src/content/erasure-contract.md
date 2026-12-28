@@ -87,6 +87,7 @@ The retention inventory follows.
 | `content.operation` | Clear every party field naming the account after its workflow is terminal. | The bound identity and any terminal receipt survive without the erased party. | Party-locator page. |
 | `content.reaction` and `content.reaction_liked_version` | Delete the account's reaction rows first; delete its exact source-version row only after the indexed reaction existence probe is empty. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
 | `content.knowledge_memo`, `content.knowledge_memo_tag`, `content.knowledge_memo_revision` and `content.knowledge_memo_relation` | Drain revisions with their private text, digests, excerpts and Subject links. Remove references in both directions. Delete the head, folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) or the Knowledge participant. |
+| `content.knowledge_memo_views` | [Delete the ordered set](memos/erase-views.sql) by owner and route, including a version left after the last removal. | No view name, criteria or set version remains in Content. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
 
 One content acknowledgement covers authored items, uploads, reactions, reports and moderation records. `none` means
 every bounded phase found no data; otherwise it is `erased`. A recent moderation statement adds the single
