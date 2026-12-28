@@ -2,17 +2,12 @@ import { pickZoneName, platformRegistry, walkStructuralContent, type Composition
 import { pageText } from '../features/pages/reading-values';
 import { m } from '../paraglide/messages.js';
 import type { ZonePublic } from './appearance';
+import { zoneRouteHeading } from './route-heading';
 
 export function zoneLabel(zone: ZonePublic, locale: string): { text: string; lang?: string } | undefined {
   const label = pickZoneName(zone, locale);
   if (!label.text) return;
   return { text: label.text, ...(label.lang ? { lang: label.lang } : {}) };
-}
-
-export function zoneRouteHeading(route: string, locale: string): string {
-  if (!route) return m.zone_home();
-  const segment = route.split('/').at(-1) ?? route;
-  return segment.replaceAll('-', ' ').replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase(locale));
 }
 
 // Only the current document is disclosed. Keep path context for links outside their parent menu.
@@ -46,7 +41,10 @@ export function zoneHeadline(document: CompositionDocument, locale: string) {
 }
 
 export function zonePageTitle(zone: ZonePublic, route: string, locale: string, headline?: string): string {
-  const title = zoneLabel(zone, locale)?.text ?? m.zone_home();
+  return zoneShareTitle(zoneLabel(zone, locale)?.text ?? m.zone_home(), route, locale, headline);
+}
+
+export function zoneShareTitle(title: string, route: string, locale: string, headline?: string): string {
   if (!route) return title;
   return `${headline && headline !== title ? headline : zonePathLabel(route, locale)} · ${title}`;
 }

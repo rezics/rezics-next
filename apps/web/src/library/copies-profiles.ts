@@ -1,6 +1,7 @@
 import type { Release } from '../subject/definitions';
 import type { LibraryProfile } from '@rezics/definitions';
-import { libraryProfile, libraryCopyKindLabel, libraryCopyStatusLabel } from './profiles';
+import { libraryCopyKindLabel, libraryCopyStatusLabel } from './profiles';
+import { libraryProfile } from './released-profile';
 import { m } from '../paraglide/messages.js';
 import type { LibrarySubject } from './subject-summary';
 

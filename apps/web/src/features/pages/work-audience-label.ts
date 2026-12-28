@@ -1,5 +1,5 @@
+import { pickText } from '@rezics/composition/display';
 import type { LibraryProfile } from '@rezics/definitions';
-import { localizedLibraryLabel } from '../../library/profiles';
 import { m } from '../../paraglide/messages.js';
 import type { AudiencePage } from './work-audience-action';
 
@@ -41,7 +41,7 @@ export function audienceLabel(profile: LibraryProfile, group: AudienceGroup, loc
   const count = new Intl.NumberFormat(locale).format(group.count);
   const labels = activities.get(profile.id)?.[group.role];
   if (labels) return labels[group.count === 1 ? 1 : 0]({ count }, { locale: locale as never });
-  const state = profile.entryStateSet?.states.find((state) => state.role === group.role);
-  const label = localizedLibraryLabel(state?.labels, locale);
-  return label ? `${label.text} · ${count}` : count;
+  const stateLabels = profile.entryStateSet?.states.find((state) => state.role === group.role)?.labels;
+  const label = stateLabels && pickText(stateLabels, locale);
+  return label?.text && label.lang !== null ? `${label.text} · ${count}` : count;
 }

@@ -11,7 +11,7 @@ import {
 } from './definition-guide-comparison';
 
 export type GuideRelease = Pick<Release, 'types' | 'properties' | 'libraryProfiles'> & { digest: string };
-export type GuideLocale = 'de' | 'en' | 'es' | 'fr' | 'ja' | 'ko' | 'zh-Hans' | 'zh-Hant';
+export type GuideLocale = (typeof guideLocales)[number];
 export type GuideAddress = {
   type?: string | undefined;
   property?: string | undefined;
@@ -60,7 +60,7 @@ export function isGuideDigest(value: unknown): value is string {
 }
 export const guidePageSize = 20;
 export const guideIdentifierLimit = 4_194_304;
-export const guideLocales: readonly GuideLocale[] = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
+export const guideLocales = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const;
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const textMap = (value: unknown) => record(value) && Object.values(value).every((text) => typeof text === 'string');
@@ -111,19 +111,6 @@ function requireDirectorySuccess(status: number, exact = false): void {
   if (status === 409) throw new DefinitionReadError('stale');
   requireSuccess(status);
 }
-
-type KernelResult = { status: number; data?: unknown };
-type TypeDirectoryClient = {
-  definitionTypes: {
-    get(options: {
-      query: { locale: GuideLocale; limit: number; query?: string; cursor?: string };
-      headers?: Record<string, string>;
-    }): Promise<KernelResult>;
-    (params: { typeId: string }): {
-      get(options: { query: { locale: GuideLocale }; headers?: Record<string, string> }): Promise<KernelResult>;
-    };
-  };
-};
 
 function typeSummary(value: unknown): value is GuideTypeSummary {
   return (
@@ -205,8 +192,7 @@ export async function fetchGuideDirectory(
   headers: Record<string, string> = {},
 ): Promise<GuideDirectoryPage> {
   if (query.length > 512 || (cursor !== undefined && cursor.length > 4096)) throw new DefinitionReadError('invalid');
-  const directory = (client as unknown as TypeDirectoryClient).definitionTypes;
-  const response = await directory.get({
+  const response = await client.definitionTypes.get({
     query: { locale, limit: guidePageSize, query, ...(cursor === undefined ? {} : { cursor }) },
     headers,
   });
@@ -259,8 +245,7 @@ export async function fetchGuideType(
   headers: Record<string, string> = {},
 ): Promise<GuideTypeDescriptor> {
   if (typeId.length === 0 || typeId.length > guideIdentifierLimit) throw new DefinitionReadError('invalid');
-  const route = (client as unknown as TypeDirectoryClient).definitionTypes({ typeId });
-  const response = await route.get({ query: { locale }, headers });
+  const response = await client.definitionTypes({ typeId }).get({ query: { locale }, headers });
   requireDirectorySuccess(response.status, true);
   if (!typeDescriptor(response.data) || response.data.typeId !== typeId) throw new DefinitionReadError('invalid');
   return completeGuideQualifiers(client, response.data, headers);

@@ -107,7 +107,7 @@ import { WorkAudienceStatus } from './work-audience';
 import { readingBylineProperty } from '@rezics/operations/reading-signals';
 import { ReadingSignalsPanel } from '../../library/reading-signals/panel';
 import { ReadingMatches } from './reading-matches';
-import { libraryProfile } from '../../library/profiles';
+import { libraryProfile } from '../../library/released-profile';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview, useSeriesReturn } from '../catalogue/literary-reader/series-preview';

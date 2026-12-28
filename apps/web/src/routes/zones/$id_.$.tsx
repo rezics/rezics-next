@@ -3,7 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneRouteError, ZoneRouteNotFound } from '../../zones/selection-recovery';
 import { ZoneComposedPage, ZoneReadBoundary } from '../../zones/zone-shell';
-import { zoneHeadline, zonePageTitle } from '../../zones/zone-title';
+import { zoneRouteTitle } from '../../zones/route-title';
 import {
   zoneConfiguredRoute,
   zoneLocationSearch,
@@ -47,21 +47,12 @@ export const Route = createFileRoute('/zones/$id_/$')({
       });
     },
   },
-  head: ({ loaderData, params }) => ({
-    meta: [
-      {
-        title:
-          loaderData?.kind === 'page'
-            ? zonePageTitle(
-                loaderData.page.zone,
-                loaderData.page.template.key ?? routeOf(params._splat),
-                getLocale(),
-                zoneHeadline(loaderData.page.document, getLocale())?.text,
-              )
-            : m.not_found_heading(),
-      },
-    ],
-  }),
+  head: ({ loaderData, params }) => {
+    if (loaderData?.kind !== 'page') return { meta: [{ title: m.not_found_heading() }] };
+    const { page } = loaderData;
+    const route = page.template.key ?? routeOf(params._splat);
+    return { meta: [{ title: zoneRouteTitle(page, getLocale(), route) }] };
+  },
   component: ConfiguredZoneRoute,
   notFoundComponent: ZoneRouteNotFound,
   errorComponent: ZoneRouteError,

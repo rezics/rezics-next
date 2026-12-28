@@ -1,6 +1,7 @@
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { collection } from '../../../kernel/recorded/library-collection.json';
 import { posts } from '../../../kernel/recorded/thread-posts.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
@@ -129,6 +130,10 @@ export const ManageFavorites: StoryObj = {
       nativeFavorites
     />
   ),
+  async play({ canvasElement }) {
+    const source = await within(canvasElement).findByRole('link', { name: collection.title });
+    await expect(source).toHaveAttribute('href', `/${getLocale()}/collections/${collection.id}`);
+  },
 };
 function olderSaves() {
   return readingList('archive');
