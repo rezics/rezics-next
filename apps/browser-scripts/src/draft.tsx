@@ -12,7 +12,7 @@ import {
 import { bundledNamespace, sameRelease, starter, type Release } from './release';
 
 export type Draft = { origin?: Release; initial: string; text: string };
-export type Reset = 'clear' | 'discard' | Release;
+export type Reset = 'clear' | 'discard' | 'starter' | Release;
 
 export function startDraft(origin?: Release): Draft {
   const text =
@@ -38,14 +38,28 @@ function position(field: HTMLTextAreaElement) {
 }
 
 // The manager also unmounts the editor during non-destructive visits to the catalogue.
-export function useEditorPosition(reviewing: boolean) {
+export function useEditorPosition(draft: Draft | undefined, reviewing: boolean) {
   const field = useRef<HTMLTextAreaElement>(null);
   const saved = useRef<ReturnType<typeof position> | null>(null);
   const remember = useCallback(() => {
     if (field.current) saved.current = position(field.current);
   }, []);
+  function begin() {
+    saved.current = {
+      start: 0,
+      end: 0,
+      direction: 'none',
+      top: 0,
+      left: 0,
+      page: field.current ? window.scrollY : 0,
+    };
+  }
 
   useLayoutEffect(() => {
+    if (!draft) {
+      saved.current = null;
+      return;
+    }
     const input = field.current;
     const place = saved.current;
     if (!input || input.disabled || !place || reviewing) return;
@@ -60,7 +74,7 @@ export function useEditorPosition(reviewing: boolean) {
     return () => cancelAnimationFrame(frame);
   });
 
-  return { field, remember, forget: () => (saved.current = null) };
+  return { field, remember, begin };
 }
 
 export function DraftName({ origin }: { origin: Release }) {
@@ -85,8 +99,21 @@ export function DraftDecision({
   confirm: () => void;
 }) {
   const keep = useRef<HTMLButtonElement>(null);
-  const clear = action === 'clear';
-  const target = typeof action === 'object' ? action : undefined;
+  const choice =
+    typeof action === 'object'
+      ? {
+          label: 'Discard and open',
+          detail: (
+            <>
+              Open <DraftName origin={action} /> instead?
+            </>
+          ),
+        }
+      : {
+          clear: { label: 'Clear editor', detail: 'The editor will be empty.' },
+          starter: { label: 'Use starter', detail: 'The starter will replace your draft.' },
+          discard: { label: 'Discard draft', detail: 'Saved releases stay in your catalogue.' },
+        }[action];
   return (
     <AlertDialog open onOpenChange={(open) => !open && cancel()}>
       <AlertDialogContent
@@ -96,11 +123,15 @@ export function DraftDecision({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {missing ? 'Release no longer available' : clear ? 'Clear the editor?' : 'Discard unsaved changes?'}
+            {missing
+              ? 'Release no longer available'
+              : action === 'clear'
+                ? 'Clear the editor?'
+                : 'Discard unsaved changes?'}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {missing ? (
-              'Your draft is still here. Return to the catalogue to choose another release.'
+              'Your draft is still here. You can choose a different release later.'
             ) : (
               <>
                 {origin ? (
@@ -108,18 +139,9 @@ export function DraftDecision({
                     Your changes to <DraftName origin={origin} />
                   </>
                 ) : (
-                  'Your unsaved text'
+                  'Your unsaved changes'
                 )}{' '}
-                will be lost.{' '}
-                {target ? (
-                  <>
-                    Open <DraftName origin={target} /> instead?
-                  </>
-                ) : clear ? (
-                  'The editor will be empty.'
-                ) : (
-                  'Saved releases stay in your catalogue.'
-                )}
+                will be lost. {choice.detail}
               </>
             )}
           </AlertDialogDescription>
@@ -130,7 +152,7 @@ export function DraftDecision({
           </AlertDialogCancel>
           {!missing && (
             <AlertDialogAction className="ui-control" variant="destructive" onClick={confirm}>
-              {target ? 'Discard and open' : clear ? 'Clear editor' : 'Discard draft'}
+              {choice.label}
             </AlertDialogAction>
           )}
         </AlertDialogFooter>
