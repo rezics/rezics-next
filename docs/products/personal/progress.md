@@ -65,6 +65,21 @@ For a named paragraph, open **Account bookmarks** on **Continue**. This also wor
 for a [book without a catalogue entry](../applications/reader.md#read-and-return).
 Opening a bookmark leaves your saved position and sessions unchanged.
 
+## Finish a book or log an earlier read
+
+Open the status menu on a book or edition and choose **Finish or log a reading**.
+You can also start in **Progress**. Check the edition and start time to pick the
+right session. For a different read, choose **Log a past reading**.
+
+Enter the year you finished. Add the month or day only if you know it.
+Your reflection and score stay private. Leave the shelf as it is, or choose a
+status and who can see it. **Book privacy** lets you check separate likes,
+follows, ratings and publications that can still show the title.
+
+After saving, open **Reading Insights** for that year or **Write or revise your
+journal** to correct the entry. If the reading saved but the shelf change is
+uncertain, retry the shelf change from the same review.
+
 ## Review what happened
 
 Use Library history to revisit a reading event and correct a mistake. A diary or annual goal

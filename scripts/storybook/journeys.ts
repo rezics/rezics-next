@@ -542,6 +542,19 @@ export const journeys: Journey[] = [
   },
   {
     topic: 'library',
+    title: 'Finish a book or log a past reading',
+    capacity: 'A second page holds the 21st reading. A shelf change can fail after the reading is saved.',
+    terms: ['reread', 'book', 'private score', 'finish date', '重读', '讀完', '阅读记录', '閱讀紀錄'],
+    task: 'Keep a zero score on the illustrated edition at page 200. Record a past reading with only its year, then recover a lost reply and an interrupted shelf change.',
+    steps: [
+      { label: 'Choose the later session', story: 'library-progress-finish-a-book--repeat' },
+      { label: 'Log a past reading', story: 'library-progress-finish-a-book--past' },
+      { label: 'Retry the same reading', story: 'library-progress-finish-a-book--lost-reply' },
+      { label: 'Retry just the status', story: 'library-progress-finish-a-book--interrupted-shelf' },
+    ],
+  },
+  {
+    topic: 'library',
     title: 'Fill gaps in a reading goal',
     terms: ['statistics', 'year', 'completion', '读完', '阅读目标', '统计', '閱讀目標', '統計', '讀完'],
     task: 'Record November 2026 for the paperback. Compare the monthly and annual counts after saving another finish with just a year.',

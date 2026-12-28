@@ -1,3 +1,4 @@
+import { ProgressReadingAction, bookReading, useReadingAction } from '../reading-finish/action';
 import { CompareViewing, ViewingDateComparison, ViewingDates, useViewingDates } from './film-dates';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { plannedFilms, ViewingFilters, ViewingVersions } from './film-viewings';
@@ -1369,6 +1370,13 @@ function ProgressIndexPageContent({
               </span>
               {film && <ResourceIdentifier value={page.subjectId} label={m.library_progress_subject()} />}
             </div>
+            {bookReading(page.selectedSubject.type) && page.selectedSubject.id === page.subjectId && (
+              <ProgressReadingAction
+                subject={page.selectedSubject}
+                current={() => authority?.isCurrent() !== false && !loading && !pending}
+                refresh={() => windowActions?.refresh?.(false)}
+              />
+            )}
             {film && (
               <Exposure operation="library_entry.list">
                 <Link
@@ -2136,6 +2144,21 @@ function SessionRow({
       }
     }
   }
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const reading = useReadingAction({
+    admitted: readable && completable && !confirming && !pending && !reviewing && !needsReview.current,
+    subject:
+      session.subject && bookReading(session.subject.type)
+        ? {
+            id: session.subject.id,
+            type: session.subject.type,
+            label: displayLibraryTitle(session.subject.label, getLocale()).text,
+          }
+        : null,
+    session,
+    current: () => rowCurrent('complete') && !intent.current && !complete.pending && !abandon.pending,
+    refresh: () => refreshWindow?.(false),
+  });
   const entries: MenuEntry[] = [
     ...(readable && session.allowedActions?.edit.allowed === true
       ? [
@@ -2158,6 +2181,15 @@ function SessionRow({
               },
               getLocale(),
             ).href,
+          },
+        ]
+      : []),
+    ...(reading
+      ? [
+          {
+            type: 'item' as const,
+            label: m.reading_finish_action(),
+            onSelect: () => reading.start(menuTrigger.current),
           },
         ]
       : []),
@@ -2272,6 +2304,7 @@ function SessionRow({
               menu={
                 <ListRowControl className="pointer-events-auto max-md:p-2.5 pointer-coarse:p-2.5">
                   <ResourceDetails
+                    triggerRef={menuTrigger}
                     label={m.library_progress_details()}
                     className="text-sm"
                     renderMenu={(details, triggerRef) => (
@@ -2323,6 +2356,7 @@ function SessionRow({
               }
             />
           </div>
+          {reading?.dialog}
           {viewing && readable && session.state === 'completed' ? (
             <CompareViewing row={session} label={[record.text, started].join(' · ')} />
           ) : null}
