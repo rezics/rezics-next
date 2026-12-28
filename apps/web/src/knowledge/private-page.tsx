@@ -1468,7 +1468,7 @@ function PrivateKnowledgeEditor({
       if (active.current && readSequence.current === sequence) {
         readBusyRef.current = false;
         setReadBusy(false);
-        if (purpose === 'readback' && privateRevision) focusAfterReadback.current = true;
+        if (purpose === 'readback' && (privateRevision || section)) focusAfterReadback.current = true;
       }
     }
   }
@@ -1917,13 +1917,16 @@ function PrivateKnowledgeEditor({
   }
 
   // Re-read on Save, too. The child is independent and may have changed during preview.
-  async function confirmSection(change: SectionChange) {
+  async function confirmSection(change: SectionChange, replay?: RevisionIntent) {
     if (!head || !draft || !sameDraft(draft, { ...copyDraft(head), ...change.next })) return false;
     commandInFlight.current = true;
     setPending(true);
     try {
       const parent = await readPage(head.documentId);
-      if (!parent) return false;
+      if (!parent || draftRef.current !== draft) return false;
+      // A replay against a superseded head can only recover the receipt or conflict.
+      // If the original head is still current the retry could perform the first write.
+      if (replay && parent.head.revisionId !== replay.expectedHeadRevisionId) return true;
       const child = await readPage(change.receipt.documentId);
       return active.current && draftRef.current === draft && matchesSectionCopy(head, parent.head, child?.head, change);
     } catch {
@@ -1943,6 +1946,7 @@ function PrivateKnowledgeEditor({
     event?.preventDefault();
     if (commandInFlight.current || publicationBusy || transferLocked || !active.current || revisionIntentRef.current)
       return;
+    if (section && (sectionFailed || readBusyRef.current || draftRef.current !== draft)) return;
     if (privateRevision && !destination) {
       if (draft && draftRef.current === draft && !editorPendingRef.current) setSaveReview(draft);
       return;
@@ -1965,6 +1969,11 @@ function PrivateKnowledgeEditor({
   async function replayRevision() {
     const intent = revisionIntentRef.current;
     if (!intent || commandInFlight.current || publicationBusy || lifecycle.locked || !active.current) return;
+    if (section && !(await confirmSection(section, intent))) {
+      if (active.current) refuseSection();
+      return;
+    }
+    setSectionFailed(false);
     await sendRevision(intent);
   }
 
@@ -2032,7 +2041,7 @@ function PrivateKnowledgeEditor({
     } finally {
       commandInFlight.current = false;
       if (active.current) setPending(false);
-      if (intent.unsharedDestination && !readBusyRef.current) focusRevisionResult();
+      if ((intent.unsharedDestination || section) && !readBusyRef.current) focusRevisionResult();
     }
   }
 
@@ -3410,7 +3419,7 @@ function PrivateKnowledgeEditor({
               {!access.collaborationRole && head.sha256 && access.revise === 'available' &&
                 access.read === 'available' && !editingReference && !editorPending && !readBusy &&
                 !lifecycle.locked && !transferLocked && !publicationBusy && !pending &&
-                (dirty || canRestoreVersion) && (
+                !section && (dirty || canRestoreVersion) && (
                   <DraftRecovery
                     key={head.revisionId}
                     head={head}
@@ -3508,10 +3517,10 @@ function PrivateKnowledgeEditor({
                     capture={() => passage.current?.(draft.body) ?? null}
                     read={readPage}
                     stage={(change, source) => {
-                      if (!currentPassage() || !sameDraft(draft, copyDraft(head))) return false;
+                      if (!source.placement || !currentPassage() || !sameDraft(draft, copyDraft(head))) return false;
                       setSection(change);
                       setSectionFailed(false);
-                      setHead(source);
+                      setHead({ ...head, placement: source.placement });
                       recoveredBlock.current = change.excerpt.anchor;
                       setDraft({ ...draft, ...change.next });
                       setEditorGeneration((version) => version + 1);
@@ -3545,19 +3554,19 @@ function PrivateKnowledgeEditor({
                     {m.editor_undo({}, options)}
                   </Button>
                 ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={`${controlClass} min-w-11`}
-                  title={preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
-                  disabled={!preview && (editorPending || referenceIssues(draft).length > 0)}
-                  onClick={() => setPreview((value) => !value)}
-                >
-                  {preview ? <Pencil aria-hidden /> : <Eye aria-hidden />}
-                  <span className={preview ? undefined : 'max-sm:sr-only'}>
-                    {preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
-                  </span>
-                </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={`${controlClass} min-w-11`}
+                    title={preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
+                    disabled={!preview && (editorPending || referenceIssues(draft).length > 0)}
+                    onClick={() => setPreview((value) => !value)}
+                  >
+                    {preview ? <Pencil aria-hidden /> : <Eye aria-hidden />}
+                    <span className={preview ? undefined : 'max-sm:sr-only'}>
+                      {preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
+                    </span>
+                  </Button>
                 )}
                 <Button type="submit" className={controlClass} disabled={!canSave || (privateRevision && !target)}>
                   {revisionBusy ? m.knowledge_private_saving({}, options) : m.knowledge_private_save({}, options)}
@@ -3567,11 +3576,11 @@ function PrivateKnowledgeEditor({
           </ActionBar>
           {section && (
             <div ref={sectionNotice} tabIndex={-1} className="space-y-1 text-sm [overflow-wrap:anywhere]">
-              {sectionFailed && <p role="alert">{labels.changed}</p>}
+              {sectionFailed && <p role="alert">{revisionIntent ? labels.unconfirmed : labels.changed}</p>}
               {!sectionFailed && !revisionIntent && <p role="status">{labels.staged}</p>}
               <a className={knowledgeActionLink} target="_blank" rel="noreferrer"
                 href={privateDocumentHref(locale, section.receipt.notebookId, section.receipt.documentId)}>
-                {m.knowledge_private_open_document({}, options)} · <bdi>{section.title}</bdi>
+                <span>{m.knowledge_private_open_document({}, options)} · <bdi>{section.title}</bdi></span>
               </a>
             </div>
           )}

@@ -7,6 +7,8 @@ const en = {
   apply: 'Replace in draft',
   staged: 'Save the revision to keep just the heading and link. Undo restores the section. The child page stays saved.',
   changed: 'The pages changed or could not be verified. The original was not saved. Check both pages before continuing.',
+  unconfirmed: 'Both pages need verification before another attempt. Your previous save is still unconfirmed.',
+  anchored: 'A reference uses a block that would be removed. Keep the text or move the reference first.',
   blocked: 'This section cannot be removed safely. Check the references and the document size.',
 };
 
@@ -19,6 +21,8 @@ export const sectionLabels: Record<Locale, typeof en> = {
     apply: 'Im Entwurf ersetzen',
     staged: 'Speichere die Version, um nur Überschrift und Link zu behalten. Rückgängig stellt den Abschnitt wieder her. Die Unterseite bleibt gespeichert.',
     changed: 'Die Seiten haben sich geändert oder konnten nicht geprüft werden. Das Original wurde nicht gespeichert. Prüfe beide Seiten.',
+    unconfirmed: 'Vor einem weiteren Versuch müssen beide Seiten geprüft werden. Die vorherige Speicherung ist noch unbestätigt.',
+    anchored: 'Ein Verweis ist an einen betroffenen Block gebunden. Behalte den Text oder verschiebe zuerst den Verweis.',
     blocked: 'Dieser Abschnitt lässt sich nicht sicher entfernen. Prüfe die Verweise und die Dokumentgröße.',
   },
   es: {
@@ -28,6 +32,8 @@ export const sectionLabels: Record<Locale, typeof en> = {
     apply: 'Reemplazar en el borrador',
     staged: 'Guarda la revisión para conservar solo el título de sección y el enlace. Deshacer restaura la sección. La subpágina seguirá guardada.',
     changed: 'Las páginas cambiaron o no se pudieron verificar. No se guardó el original. Revisa ambas páginas.',
+    unconfirmed: 'Hay que verificar ambas páginas antes de reintentar. El guardado anterior sigue sin confirmarse.',
+    anchored: 'Una referencia usa un bloque que se eliminaría. Conserva el texto o mueve primero la referencia.',
     blocked: 'No se puede quitar esta sección de forma segura. Revisa las referencias y el tamaño del documento.',
   },
   fr: {
@@ -37,6 +43,8 @@ export const sectionLabels: Record<Locale, typeof en> = {
     apply: 'Remplacer dans le brouillon',
     staged: 'Enregistrez la révision pour garder uniquement le titre de section et le lien. Annuler rétablit la section. La sous-page reste enregistrée.',
     changed: 'Les pages ont changé ou la vérification a échoué. L’original n’a pas été enregistré. Vérifiez les deux pages.',
+    unconfirmed: 'Vérifiez les deux pages avant de réessayer. Le dernier enregistrement reste à confirmer.',
+    anchored: 'Une référence utilise un bloc qui serait supprimé. Conservez le texte ou déplacez d’abord la référence.',
     blocked: 'Impossible de retirer cette section sans risque. Vérifiez les références et la taille du document.',
   },
   ja: {
@@ -46,6 +54,8 @@ export const sectionLabels: Record<Locale, typeof en> = {
     apply: '下書きで置き換える',
     staged: '版を保存すると見出しとリンクだけが残ります。元に戻すとセクションが復元されます。子ページは保存されたままです。',
     changed: 'ページが変更されたか、確認できませんでした。元のページは保存されていません。両方のページを確認してください。',
+    unconfirmed: '再試行する前に両方のページの確認が必要です。前回の保存結果は未確認です。',
+    anchored: '削除対象のブロックに参照があります。本文を残すか、先に参照を移動してください。',
     blocked: 'このセクションを安全に削除できません。参照と文書のサイズを確認してください。',
   },
   ko: {
@@ -55,6 +65,8 @@ export const sectionLabels: Record<Locale, typeof en> = {
     apply: '초안에서 바꾸기',
     staged: '수정본을 저장하면 제목과 링크만 남습니다. 실행 취소로 섹션을 복원할 수 있습니다. 하위 페이지는 그대로 저장됩니다.',
     changed: '페이지가 변경되었거나 확인할 수 없습니다. 원본은 저장되지 않았습니다. 두 페이지를 확인하세요.',
+    unconfirmed: '다시 시도하기 전에 두 페이지를 확인해야 합니다. 이전 저장 결과는 아직 확인되지 않았습니다.',
+    anchored: '삭제할 블록에 참조가 연결되어 있습니다. 본문을 유지하거나 먼저 참조를 옮기세요.',
     blocked: '이 섹션을 안전하게 삭제할 수 없습니다. 참조와 문서 크기를 확인하세요.',
   },
   'zh-Hans': {
@@ -64,6 +76,8 @@ export const sectionLabels: Record<Locale, typeof en> = {
     apply: '在草稿中替换',
     staged: '保存修订后只保留小节标题和链接。撤销可恢复该小节。子页面仍会保留。',
     changed: '页面已更改或无法验证。原文未保存。请检查两个页面。',
+    unconfirmed: '重试前需核实两个页面。上次保存的结果仍未确认。',
+    anchored: '有引用关联到将被移除的内容块。请保留原文或先移动引用。',
     blocked: '无法安全移除此小节。请检查引用和文档大小。',
   },
   'zh-Hant': {
@@ -73,6 +87,8 @@ export const sectionLabels: Record<Locale, typeof en> = {
     apply: '在草稿中取代',
     staged: '儲存修訂後只保留小節標題和連結。復原可還原該小節。子頁面仍會保留。',
     changed: '頁面已變更或無法驗證。原文未儲存。請檢查兩個頁面。',
+    unconfirmed: '重試前需確認兩個頁面。上次儲存的結果仍未確認。',
+    anchored: '有參照連結到將被移除的內容區塊。請保留原文或先移動參照。',
     blocked: '無法安全移除此小節。請檢查參照和文件大小。',
   },
 };
