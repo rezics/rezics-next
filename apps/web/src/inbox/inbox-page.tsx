@@ -388,7 +388,7 @@ export function InboxRows({
               data-kind={item.reportId ? 'report_outcome' : item.kind}
               data-actor-id={actor.actorId ?? undefined}
               data-current={current || undefined}
-              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-lg px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring data-current:bg-muted sm:px-3 sm:py-3"
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-lg px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring data-current:bg-muted data-current:scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)] sm:px-3 sm:py-3"
             >
               <article className="relative grid min-h-11 min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 sm:gap-x-3">
                 <div data-content-item-slot="visual" className="relative flex w-8 justify-center self-start">
@@ -429,7 +429,9 @@ export function InboxRows({
                           <InboxActorLabel actor={actor} />
                         </span>
                       ) : null}
-                      {kind ? <span className="min-w-0 wrap-anywhere">{kind}</span> : null}
+                      {kind && !(watch && kind === m.inbox_kind_thread_activity()) ? (
+                        <span className="min-w-0 wrap-anywhere">{kind}</span>
+                      ) : null}
                       {delegate && <span>{delegate}</span>}
                     </span>
                     <span aria-hidden="true" className="text-xs">
@@ -844,7 +846,12 @@ export function ViewerInboxPage({
     );
   const watchCopy = watchedReplies[getLocale()];
   const watching = appliedKind === 'thread_watch';
-  const firstWatch = watching && triagePage ? visibleItems.find(readableWatchReply) : undefined;
+  const firstWatch =
+    watching && triagePage
+      ? inboxCatchUpEntries(visibleItems, true)
+          .flatMap((entry) => ('notices' in entry ? entry.notices : [entry]))
+          .find(readableWatchReply)
+      : undefined;
   const watchBusy = pageQuery.isFetching || noticeAttemptView !== null || markingPending || checkingAccess;
 
   function openWatchedReply(noticeId: string) {
@@ -1174,6 +1181,15 @@ export function ViewerInboxPage({
       } else boundary.current?.focus();
     }
   });
+
+  // The returned row grows after focus restoration to show its continuation controls.
+  useLayoutEffect(() => {
+    if (!watching || !returnNoticeId || triage?.intent !== pageIntent || triage.noticeId !== returnNoticeId) return;
+    const row = noticeList.current?.querySelector<HTMLElement>('[data-current="true"][data-notice-id]');
+    if (row?.dataset.noticeId === returnNoticeId && row.contains(row.ownerDocument.activeElement)) {
+      row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+  }, [watching, returnNoticeId, triage, pageIntent]);
 
   useEffect(() => {
     if (returnDataUpdateCount.current === null) return;
