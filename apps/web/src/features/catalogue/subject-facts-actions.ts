@@ -1,4 +1,5 @@
-import { countCommandInput, saveBookCounts, type CountResponse } from './book-counts';
+import { countCommandInput, saveBookCounts } from './book-count-submission';
+import type { CountResponse } from './book-counts';
 import { candidateAuthorization } from '../../subject/candidate-admission';
 import { originalReaderInput } from './editor-reader-input';
 import { createServerFn } from '@tanstack/react-start';
