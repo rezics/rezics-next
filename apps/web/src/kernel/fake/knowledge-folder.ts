@@ -1,5 +1,5 @@
 import { manualDigest } from '../../knowledge/manual-file';
-import { fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
+import { fromPlainText, normalizeDocument, parseDocument, serializeDocument, withDocumentIds } from '@rezics/document';
 import {
   admitReferenceManifest,
   writeReference,
@@ -34,6 +34,7 @@ type Fixture = {
     | 'normal'
     | 'changes'
     | 'export'
+    | 'formatted-export'
     | 'removed'
     | 'granted'
     | 'revised'
@@ -49,7 +50,7 @@ const exampleId = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(300 + n).pa
 let active: Fixture | undefined;
 export function prepareFolderExample(scenario: Fixture['scenario']) {
   const fixture: Fixture = { saved: [], structureRevisionId: exampleId(0), scenario, exports: 0 };
-  if (['export', 'removed', 'granted', 'revised', 'partial'].includes(scenario)) {
+  if (['export', 'formatted-export', 'removed', 'granted', 'revised', 'partial'].includes(scenario)) {
     const names = ['North / Quay', 'Index', 'Index', 'South: 夜', 'Index', 'Crew ledger'];
     const parents = [null, 0, 0, null, 3, null];
     const notes = [
@@ -60,16 +61,70 @@ export function prepareFolderExample(scenario: Fixture['scenario']) {
       '雪 on the rails.',
       'This page stays behind.',
     ];
+    if (scenario === 'formatted-export') names[0] = 'Field log';
     fixture.saved = names.map((title, i) => {
       const body = structuredClone(fromPlainText(notes[i]!, 'blocks'));
+      if (scenario === 'formatted-export' && i === 0) {
+        const line = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+        const crossing = () => ({
+          type: 'heading',
+          attrs: { level: 2 },
+          content: [{ type: 'text', text: 'Crossing' }],
+        });
+        body.doc = withDocumentIds({
+          type: 'doc',
+          content: [
+            crossing(),
+            {
+              type: 'bulletList',
+              content: [
+                {
+                  type: 'listItem',
+                  content: [
+                    line('Day'),
+                    {
+                      type: 'taskList',
+                      content: [
+                        { type: 'taskItem', attrs: { checked: true }, content: [line('Read the gauge')] },
+                        { type: 'taskItem', attrs: { checked: false }, content: [line('Send the reading')] },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            line('- [x] Example only'),
+            crossing(),
+            {
+              type: 'orderedList',
+              attrs: { start: 3 },
+              content: ['At the ferry', 'On the pier'].map((text) => ({ type: 'listItem', content: [line(text)] })),
+            },
+            {
+              type: 'codeBlock',
+              attrs: { language: 'mermaid' },
+              content: [{ type: 'text', text: 'sample()\n```\n[example](Index.md)\n- [x] sample' }],
+            },
+            { type: 'blockquote', content: [line('Wind from the west.')] },
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: '---', marks: [{ type: 'bold' }] },
+                { type: 'text', text: ' [[Index]] <i> [plain](Index.md)' },
+              ],
+            },
+          ],
+        });
+      }
       let draft: ReferenceDraft = { body, references: [] };
       if (i === 0) {
-        body.doc.content![0]!.content!.push({
+        body.doc.content!.at(-1)!.content!.push({
           type: 'text',
           text: 'Concealed coordinates',
           marks: [{ type: 'spoiler' }],
         });
-        for (const target of [1, 2, 4, 5])
+        if (scenario === 'formatted-export') draft = { body: normalizeDocument(body), references: [] };
+        for (const target of scenario === 'formatted-export' ? [1] : [1, 2, 4, 5])
           draft = writeReference(
             draft,
             { id: 'ref-' + target, role: 'cites', target: { kind: 'document', documentId: exampleId(10 + target) } },

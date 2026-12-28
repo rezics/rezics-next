@@ -54,6 +54,7 @@ export const AlreadyShared = example('shared');
 export const ChangedNotebook = example('changes');
 
 export const ExportPages = example('export');
+export const FormattedExport = example('formatted-export');
 export const RemovedAfterReview = example('removed');
 export const RevisedAfterReview = example('revised');
 export const SharedDuringExport = example('granted');

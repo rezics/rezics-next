@@ -301,13 +301,16 @@ function ExportSession(props: Props & { describe: (step: Step) => void; close: (
       {review ? (
         <div className="space-y-3">
           <ol className="max-h-[38dvh] divide-y overflow-y-auto">
-            {review.rows.map(({ path, excerpt, omitted, links }) => (
+            {review.rows.map(({ path, excerpt, omitted, links, structure }) => (
               <li className="space-y-1 py-2 wrap-anywhere" key={path}>
                 <bdi className="font-medium">{path}</bdi>
                 {excerpt && (
                   <p className="truncate text-muted-foreground" dir="auto">
                     {excerpt}
                   </p>
+                )}
+                {(structure.headings > 0 || structure.tasks > 0 || structure.code > 0) && (
+                  <p>{m.knowledge_out_structure(structure)}</p>
                 )}
                 {(links.length > 0 || omitted > 0) && (
                   <p className="text-muted-foreground">{m.knowledge_out_counts({ links: links.length, omitted })}</p>
