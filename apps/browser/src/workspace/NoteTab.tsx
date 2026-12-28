@@ -4,9 +4,10 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowUpRight, Paperclip, Unlink, X } from 'lucide-react';
+import { ArrowUpRight, Paperclip, Search, Unlink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './common';
 import { SavedTabs } from './SavedTabs';
@@ -87,6 +88,10 @@ export function NoteTab({ id }: { id: string }) {
   const canSave = !!draft && !!space && !pending && !empty;
   const links = new Map(space?.items.map((item) => [item.id, item]));
   const available = space?.items.filter((item) => !note?.references.includes(item.id)) ?? [];
+
+  useEffect(() => {
+    if (dialog === 'find' && (!space || active?.id !== space.id)) show(undefined);
+  }, [dialog, space, active]);
 
   useEffect(() => {
     document.title = (current ? noteDisplay(current).title : 'Research note') + ' · REZICS Browser';
@@ -237,6 +242,20 @@ export function NoteTab({ id }: { id: string }) {
                 onChange={(event) => change({ body: event.target.value })}
               />
             </Label>
+            {canFind && (
+              <Button
+                className="ui-control justify-self-start"
+                variant="outline"
+                aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
+                title="Find saved tabs (Ctrl or Command + Shift + F)"
+                onClick={() => show('find')}
+              >
+                <Search /> Find saved tabs
+                <Kbd aria-hidden="true" className="max-md:hidden">
+                  Ctrl Shift F
+                </Kbd>
+              </Button>
+            )}
           </section>
           <section className="min-w-0" aria-label="References">
             <div className="section-head">
@@ -247,17 +266,6 @@ export function NoteTab({ id }: { id: string }) {
                 </Button>
               )}
             </div>
-            {canFind && (
-              <Button
-                className="ui-control mb-2"
-                variant="outline"
-                aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
-                title="Find saved tabs (Ctrl or Command + Shift + F)"
-                onClick={() => show('find')}
-              >
-                Find saved tabs
-              </Button>
-            )}
             {!note.references.length && (
               <p>
                 {available.length

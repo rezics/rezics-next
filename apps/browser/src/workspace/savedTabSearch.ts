@@ -13,8 +13,9 @@ import {
 import { readLibrary, type Layout, type Workspace } from './store';
 import { createWorkspaceTab, isMember, readMembership, TabAlreadyOpened } from './tabMembership';
 
-type Position = { layout: Layout; slot: number };
-export type SavedTab = Position & {
+export type SavedTab = {
+  layout: Layout;
+  slot: number;
   item?: LayoutItem;
   address?: string;
   searchText: string;
@@ -79,9 +80,18 @@ export type SavedTabsIndex = Awaited<ReturnType<typeof readSavedTabs>>;
 // Every word must match this position. Two separate tabs in one layout cannot supply half a hit each.
 export function savedTabsPage(index: SavedTabsIndex, query: string, start = 0) {
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const matches = index.entries.filter(({ layout, searchText }) =>
-    words.every((word) => layout.name.toLowerCase().includes(word) || searchText.includes(word)),
-  );
+  // A long saved note can occur in many layouts. Search its body once per word.
+  const hits = new Map<string, boolean[]>();
+  const matches = index.entries.filter(({ layout, searchText, item }) => {
+    const name = layout.name.toLowerCase();
+    if (item && !hits.has(item.id))
+      hits.set(
+        item.id,
+        words.map((word) => searchText.includes(word)),
+      );
+    const itemHits = item && hits.get(item.id);
+    return words.every((word, i) => name.includes(word) || itemHits?.[i]);
+  });
   const page = matches.slice(start, start + layoutLimit).map((entry) => {
     const note = entry.item;
     const word =
@@ -97,7 +107,8 @@ type Created = { entry: SavedTab; id?: number };
 export type TabReceipt = { created: Created[]; remaining: SavedTab[]; error?: string };
 
 export async function openSavedTabs(index: SavedTabsIndex, selected: SavedTab[]): Promise<TabReceipt> {
-  const rows = index.entries.filter((entry) => selected.includes(entry));
+  const choices = new Set(selected);
+  const rows = index.entries.filter((entry) => choices.has(entry));
   if (
     !rows.length ||
     rows.length > layoutLimit ||
@@ -111,15 +122,24 @@ export async function openSavedTabs(index: SavedTabsIndex, selected: SavedTab[])
   for (const entry of rows) {
     try {
       const { data, current, live } = await scopedWindow(index.space, index.windowId);
-      currentSpace(data, index.space, entry.layout);
-      const item = entry.item!;
-      checkItems(current, [item]);
-      const url = destination(item);
-      if (entry.layout.itemIds[entry.slot - 1] !== item.id || url !== entry.address)
-        throw new Error('A saved tab changed. Review the tabs again.');
-      if (live.some((tab) => (tab.pendingUrl || tab.url) === url))
-        throw new Error('This destination is now open. Check your tabs before continuing.');
-      const tab = await createWorkspaceTab(current.id, { windowId: index.windowId, url, active: false });
+      // Refuse a stale selection before the first creation. Check each later choice again in turn.
+      const verify = created.length ? [entry] : rows;
+      checkItems(
+        current,
+        verify.map((row) => row.item!),
+      );
+      for (const row of verify) {
+        currentSpace(data, index.space, row.layout);
+        if (row.layout.itemIds[row.slot - 1] !== row.item!.id || destination(row.item!) !== row.address)
+          throw new Error('A saved tab changed. Review the tabs again.');
+        if (live.some((tab) => (tab.pendingUrl || tab.url) === row.address))
+          throw new Error('This destination is now open. Check your tabs before continuing.');
+      }
+      const tab = await createWorkspaceTab(current.id, {
+        windowId: index.windowId,
+        url: entry.address!,
+        active: false,
+      });
       created.push({ entry, id: tab.id });
       if (tab.id == null) throw new Error('The browser did not return a tab number. Check your tabs.');
     } catch (error) {
@@ -131,16 +151,19 @@ export async function openSavedTabs(index: SavedTabsIndex, selected: SavedTab[])
   return { created, remaining: [] };
 }
 
-// Tab creation is a receipt, not proof that the requested page loaded. Do not expose a redirect target.
+export type TabStatus = { state: 'missing' } | { state: 'changed' | 'loading' | 'created'; position: number };
+
+// A created tab may still show an error page. Keep redirected addresses out of the result.
 export async function checkSavedTabs(index: SavedTabsIndex, receipt: TabReceipt) {
   const { live } = await scopedWindow(index.space, index.windowId);
-  return receipt.created.map(({ entry, id }) => {
+  return receipt.created.map(({ entry, id }): TabStatus => {
     const tab = id == null ? undefined : live.find((t) => t.id === id);
-    if (!tab) return 'Check the tab strip';
+    if (!tab) return { state: 'missing' };
     const address = tab.pendingUrl || tab.url;
-    const label = 'Tab ' + (tab.index + 1);
-    if (address && address !== entry.address) return label + ' · Address changed';
-    return label + (tab.pendingUrl || tab.status === 'loading' ? ' · Loading' : ' · Created');
+    const position = tab.index + 1;
+    if (!address) return { state: 'missing' };
+    if (address !== entry.address) return { position, state: 'changed' };
+    return { position, state: tab.pendingUrl || tab.status === 'loading' ? 'loading' : 'created' };
   });
 }
 
@@ -155,7 +178,8 @@ export function remainingSavedTabs(index: SavedTabsIndex, receipt: TabReceipt) {
           previous.slot === entry.slot &&
           previous.item?.id === entry.item?.id &&
           previous.address === entry.address &&
-          previous.layout.name === entry.layout.name,
+          JSON.stringify(previous.layout) === JSON.stringify(entry.layout) &&
+          JSON.stringify(previous.item) === JSON.stringify(entry.item),
       ),
   );
 }
