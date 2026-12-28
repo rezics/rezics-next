@@ -12,7 +12,7 @@ import { createDefaultReaderQueryClient } from './shell/default-reader';
 import { createReadingHistory } from './shell/reading-history';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { ClosedErrorPage } from './shell/closed';
-import { NotFoundPage } from './shell/shell';
+import { NotFoundPage } from './shell/route-state';
 import { PendingPage } from './shell/pending';
 import { routeTree } from './routeTree.gen';
 import { deLocalizeUrl, localizeUrl } from './paraglide/runtime.js';

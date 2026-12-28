@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenCurrentVisitRecovery } from '../../../features/catalogue/screen-profile-session';
 import { ScreenProfileReader } from '../../../features/catalogue/screen-profile-reader';
-import { ScreenReadingBoundary } from '../../../features/pages/data';
+import { ScreenReadingBoundary } from '../../../features/pages/screen-reading-boundary';
 import {
   screenCurrentGlobalHref,
   screenCurrentReturnHref,

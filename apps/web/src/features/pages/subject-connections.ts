@@ -6,7 +6,7 @@ import type { GuideRelease } from './semantic-render-port';
 import { subjectBody } from './subject-read';
 import type { SubjectPageData } from './page-model';
 import { isRecord } from './reading-values';
-import type { OverviewValue, Section } from './overview';
+import type { OverviewValue, Section } from './overview-context';
 import { creditVisit, type CreditVisit } from '../catalogue/credit-inspection/model';
 import { characterWorkStream } from '../catalogue/character-reading-port';
 import { isCastProperty, CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../subject/cast';

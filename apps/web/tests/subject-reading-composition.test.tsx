@@ -19,7 +19,7 @@ import { parseFactsPublicVisit } from '../src/features/catalogue/facts-public-vi
 import { parseRelationPublicVisit } from '../src/features/catalogue/relation-public-visit';
 import { parseTermsPublicVisit } from '../src/features/catalogue/terms-public-visit';
 import { screenProfileFixture } from '../src/kernel/fake/catalogue-screen-profile';
-import { ScreenReadingBoundary } from '../src/features/pages/data';
+import { ScreenReadingBoundary } from '../src/features/pages/screen-reading-boundary';
 import { readingOverviewExample } from '../src/kernel/fake/reading-overview';
 import { ratingsFixtures } from '../src/kernel/fake/ratings';
 import { suppliedRatingSources } from '../src/features/pages/subject-ratings';

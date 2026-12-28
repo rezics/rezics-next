@@ -1,10 +1,9 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { linkedModel } from '../../../kernel/fake/realm-discovery';
-import { classificationHref } from '../../../community/realm-community/linked-subject-address';
 import { prepareChangedDiscussionForm, prepareMissingSection } from '../../../kernel/fake/discussion-form';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { comparingEditions } from '../../../kernel/fake/managed-classification';
-import { managedHref } from '../../../community/realm-community/managed-address';
+import { classificationHref, managedHref } from '../../../community/realm-community/managed-address';
 import type { Meta } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';

@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BookOverviewAuthor } from '../src/features/pages/book-overview-author';
-import { OverviewContext } from '../src/features/pages/overview-context';
-import type { OverviewValue } from '../src/features/pages/overview';
+import { OverviewContext, type OverviewValue } from '../src/features/pages/overview-context';
 import { bookAuthor, bookCoauthor, bookSummary } from '../src/kernel/fixtures/book-showcase';
 
 test('the first author has no replacement when the first credit is withheld', () => {

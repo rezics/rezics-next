@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/agent-page.json';
 import type { AccountViewerActions } from '../src/features/pages/account-read';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -39,7 +39,7 @@ mock.module('../src/features/pages/account-read', () => ({
 }));
 const { createRoot } = await import('react-dom/client');
 const { AccountIdentity } = await import('../src/features/pages/account');
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { sessionQuery } = await import('../src/session/query');
 const client = new QueryClient();
 const body = Object.values(recording.reads).find((read) => 'accounts' in read.body)!.body;

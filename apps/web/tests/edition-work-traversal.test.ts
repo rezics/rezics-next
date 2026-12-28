@@ -14,7 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { SubjectPageData } from '../src/features/pages/subject';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 import { relationDefinitions } from '../src/subject/relations';
 import { defaultReader } from '../src/subject/reader';
 import {

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { CoverList } from '../../../features/pages/cover-list';
-import type { Item, RowValue } from '../../../features/pages/overview';
+import type { Item, RowValue } from '../../../features/pages/overview-context';
 import { releasedListPresentation } from '../../../media/type-presentation';
 import { ResultList, type ResultHit } from '../../../search/results';
 import { PatternStory } from '../../page';

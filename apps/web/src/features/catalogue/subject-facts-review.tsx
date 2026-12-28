@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { quantityText } from '../../subject/quantity-presentation';
 import { catalogueReturnFocus } from './catalogue-return-focus';
 import { candidateContext } from './candidate-context';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { StatementReadingProvider, useStatementReading, type StatementReadingPort } from './statement-reading';
 import { factChoices, FactDistinction } from './fact-choices';
 import { StatementSummary } from './statement-summary';

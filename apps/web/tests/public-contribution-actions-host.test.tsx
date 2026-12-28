@@ -135,7 +135,7 @@ const liveContributionActions = {
 };
 const accountProfilePageBinding = bindAccountProfilePage(liveContributionActions);
 const { AccountPosts } = await import('../src/features/pages/account');
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const {
   observeContributionActionsRows,
   ContributionActionsHost,

@@ -13,7 +13,7 @@ import { EditionCopies } from './copies';
 import { EditionValue } from './edition-value';
 import { useWorkPublicationStatements } from '../../pages/overview-context';
 import { MusicFact, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
-import { CandidateValue } from '../../pages/data';
+import { CandidateValue } from '../../pages/scalar-value';
 import { subjectHref } from '../../../subject/subject-href';
 import { contextHref } from '../../pages/context-navigation';
 import { ValueExplanationEntry } from '../value-explanation-entry';

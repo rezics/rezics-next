@@ -40,11 +40,11 @@ import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
 import type { DiscussionStarters } from './discussion-starters';
 import { RealmDiscussionSubjects } from './discussion-subjects';
-import { classificationHref } from './linked-subject-address';
 import { directoryPaging } from './linked-subject-directory';
 import { useSubjectTrail } from './linked-subject-trail';
 import { BrowseFieldsLink, FieldDirectory } from './field-directory';
 import {
+  classificationHref,
   fieldsAddress,
   fieldsHref,
   managedAddress,

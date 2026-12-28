@@ -19,7 +19,7 @@ import { m } from '../../paraglide/messages.js';
 import { DraftTargetLabel } from './draft-target-reading';
 import { targetChoices } from './credit-fields';
 import { useCatalogueTargetSearch } from './relation-editor-search';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { presentStatementViolations } from './statement-validation-presentation';
 import { PartValue, StatementFields, type StatementFieldsRead } from './statement-editor-view';
 import {

@@ -1,15 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { FolderOpen, Star, Tags, Users } from 'lucide-react';
-import {
-  categories,
-  type Entry,
-  type LabelKind,
-  type LibraryFilter,
-  type OrganizationChange,
-  type Scope,
-  type View,
-} from '@rezics/vault';
-import { organization, type Label as SavedLabel, type OrganizationView } from '@rezics/vault/view';
+import type { Entry, LabelKind, LibraryFilter, OrganizationChange, Scope, View } from '@rezics/vault';
+import { categories, organization, type Label as SavedLabel, type OrganizationView } from '@rezics/vault/view';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';

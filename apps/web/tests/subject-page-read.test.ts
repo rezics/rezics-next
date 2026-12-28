@@ -8,7 +8,7 @@ import { memberContinuationDocument } from '../src/kernel/fake/composed-member-l
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
 import { loadSubjectPage, SubjectPage, subjectPageTitle } from '../src/features/pages/subject.tsx';
-import type { PageMessages } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { renderSubject } from './helpers/subject-render';
 
 const kokoro = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';

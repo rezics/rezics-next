@@ -23,7 +23,8 @@ import { partitionReadClient } from '../database/read-snapshot.ts';
 import { withReadTransaction } from './dependencies.ts';
 import readQuestionScale from './question-read.sql';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import { ratingQuestionIdentity, realmRankQuestionEligible } from './question-directory.ts';
+import { realmRankQuestionEligible } from './question-directory.ts';
+import { ratingQuestionIdentity } from './question-view.ts';
 import {
   assertPostgresBigint,
   isStoredRatingUnit,

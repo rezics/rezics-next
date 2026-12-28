@@ -20,7 +20,6 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import {
-  ratingQuestionView,
   questionDirectoryAuthority,
   readSelectedQuestionDirectory,
   readVisibleRatingQuestion,
@@ -28,6 +27,7 @@ import {
   type QuestionMetadata,
   requireRealmQuestionView,
 } from './question-directory.ts';
+import { ratingQuestionView } from './question-view.ts';
 import generationRead from './question-lifecycle-generation-read.sql';
 import questionRead from './question-read.sql';
 

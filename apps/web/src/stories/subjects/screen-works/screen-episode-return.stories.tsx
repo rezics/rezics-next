@@ -9,7 +9,7 @@ import {
 } from '../../../features/catalogue/screen-episode-reader/navigation';
 import { useScreenEpisodeVisit } from '../../../features/catalogue/screen-episode-reader/visit/owner';
 import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
-import { ScreenReadingBoundary } from '../../../features/pages/data';
+import { ScreenReadingBoundary } from '../../../features/pages/screen-reading-boundary';
 
 const seriesId = '00000000-0000-4000-8000-000000000901';
 const seasonId = '00000000-0000-4000-8000-000000000902';

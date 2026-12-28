@@ -5,8 +5,14 @@ import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEv
 import { operationIsAdmitted, publicDiscussionExposureKey, publicDiscussionOpen } from '../../kernel/exposure';
 import { viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
 import { browserObservation, type BrowserReader, type BrowserObservationSnapshot } from '../../reader/lifetime/index';
-import { managedAddress, managedHref, sharedManagedHref, type ManagedFilters } from './managed-address';
-import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
+import {
+  classificationHref,
+  managedAddress,
+  managedHref,
+  sharedManagedHref,
+  type ManagedFilters,
+} from './managed-address';
+import { linkedSubjectAddress, type LinkedSubjectAddress } from './linked-subject-address';
 
 const depth = 8;
 export type SubjectView = { order: 'original' | 'title'; query: string };

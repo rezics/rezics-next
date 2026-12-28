@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { compile } from 'tailwindcss';
 import type { ListPresentation } from '@rezics/ui/cover';
-import type { Item, RowValue } from '../src/features/pages/overview';
+import type { Item, RowValue } from '../src/features/pages/overview-context';
 import type { Fact } from '../src/search/results';
 
 const app = join(import.meta.dir, '..');

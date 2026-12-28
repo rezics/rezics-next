@@ -33,9 +33,10 @@ import {
 } from '@rezics/composition';
 import { type CoverRatio } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { TypeList, TypeListContext } from './type-list';
+import { TypeList } from './type-list';
+import { TypeListContext } from './type-list-context';
 import type { TypeListTarget } from './type-list-model';
-import { Fragment, createContext, useContext, useMemo, type ReactNode } from 'react';
+import { Fragment, useContext, useMemo, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSource, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
@@ -50,7 +51,8 @@ import { statementDocument } from './documents';
 import * as accounts from './account';
 import { accountOf, type AccountProfile } from './account-profile-reading';
 import * as overview from './overview';
-import { ScreenReadingBinding } from './screen-reading-binding';
+import { SourcesSection } from './sources-section';
+import { OverviewContext, type OverviewValue, type Section } from './overview-context';
 import { CharacterReadingBinding } from './character-reading-binding';
 import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
@@ -95,43 +97,15 @@ import { DocumentValue } from './document-value';
 import { LanguageTag, SPOILER_PROPERTY, SpoilerBlur, type ValueLabels } from './values';
 import type { PublicationOverlayReading } from './subject-metadata';
 import { RecordedBookLength } from './recorded-book-length';
-
-type CoreMessages = {
-  unknown: string;
-  none: string;
-  unlabelled: string;
-  sources: string;
-  aliases: string;
-  search: string;
-};
-type SubjectMessages = {
-  cover: string;
-  coverCredit: string;
-  coverReveal: string;
-  coverWithheld: string;
-  coverVia: string;
-  details: string;
-  documentSpoiler: string;
-  licence: string;
-  source: string;
-  spoilerShow: string;
-};
-/** The subject page's own strings are optional so that a host that has none yet still renders the page. */
-export type PageMessages = CoreMessages & Partial<SubjectMessages>;
-const subjectMessages: SubjectMessages = {
-  cover: 'Cover',
-  coverCredit: 'Cover credit',
-  coverReveal: 'Show cover',
-  coverWithheld: 'Sensitive cover',
-  coverVia: 'via',
-  details: 'Details',
-  documentSpoiler: 'Reveal spoiler',
-  licence: 'Licence',
-  source: 'Source',
-  spoilerShow: 'Show spoilers',
-};
-
-export { pageText };
+import { CandidateValue, inlineValue, itemLink, timeText, TAG_PROPERTIES, TAG_PROPERTY_SET } from './scalar-value';
+import {
+  PageContext,
+  subjectMessages,
+  type CoreMessages,
+  type SubjectMessages,
+  type PreparedRead,
+  type PageMessages,
+} from './page-context';
 type Frame = { typeLabel?: string; ratio?: CoverRatio };
 type Options = {
   locale: string;
@@ -193,72 +167,12 @@ type SubjectRead = {
   documents?: unknown;
   summary?: Summary | null;
 };
-type PreparedRead = {
-  header?: ReactNode;
-  groups?: Map<string, ReactNode>;
-  more?: ReactNode[];
-  encyclopedia?: ReactNode;
-  /** The subject's tags, as chips; a tag above the reader's spoiler level waits behind a reveal. */
-  tags?: ReactNode;
-  sources?: Sources;
-};
-
 /** A Zone's `cover` appearance token chooses the frame shared by its rows. */
 const tokenRatios: Record<string, CoverRatio> = {
   portrait: '5:7',
   square: '1:1',
   landscape: '4:3',
 };
-
-const PageContext = createContext<{
-  locale: string;
-  messages: PageMessages;
-  nodes: Map<string, PreparedRead>;
-  ratio?: CoverRatio;
-  subject: string | null;
-  /** Whether the page shows the account's own presentation as its header. */
-  agentHeader: boolean;
-  sources: Sources | null;
-  link: PageLink;
-}>({
-  locale: 'en',
-  messages: {
-    unknown: '',
-    none: '',
-    unlabelled: '',
-    sources: '',
-    aliases: '',
-    search: '',
-    ...subjectMessages,
-  },
-  nodes: new Map(),
-  subject: null,
-  agentHeader: false,
-  sources: null,
-  link: PlainLink,
-});
-
-export function usePageLocale(): string {
-  return useContext(PageContext).locale;
-}
-
-/** Layout-only editor previews use the selected language without acquiring page data or read authority. */
-export function PageLocaleProvider({ locale, children }: { locale: string; children: ReactNode }) {
-  const context = useContext(PageContext);
-  return <PageContext.Provider value={{ ...context, locale }}>{children}</PageContext.Provider>;
-}
-
-export function usePageMessages(): PageMessages {
-  return useContext(PageContext).messages;
-}
-
-export { CandidateValue } from './scalar-value';
-import { CandidateValue, inlineValue, itemLink, timeText, TAG_PROPERTIES, TAG_PROPERTY_SET } from './scalar-value';
-
-/** Fully bound Screen reading adapter for correction routes and isolated readers. */
-export function ScreenReadingBoundary({ children }: { children: ReactNode }) {
-  return <ScreenReadingBinding PageValue={CandidateValue}>{children}</ScreenReadingBinding>;
-}
 
 function PageStatementValue({ snak, related, locale, link }: StatementReadingValueProps) {
   return <CandidateValue snak={snak} related={related} locale={locale} link={link as PageLink} />;
@@ -1553,10 +1467,7 @@ export function PageData({
       account: null,
       ...(context ? { context } : {}),
     });
-    const links = new Map<
-      string,
-      { result: (typeof reads)[string]; section: Extract<overview.Section, { ok: true }> }
-    >();
+    const links = new Map<string, { result: (typeof reads)[string]; section: Extract<Section, { ok: true }> }>();
     for (const [id, key] of Object.entries(plan.nodes)) {
       const read = plan.reads[key];
       const result = Object.hasOwn(reads, key) ? reads[key] : undefined;
@@ -1692,7 +1603,7 @@ export function PageData({
   const token =
     typeof appearance.cover === 'string' && Object.hasOwn(tokenRatios, appearance.cover) ? appearance.cover : '';
   const zoneRatio = token ? tokenRatios[token] : undefined;
-  const sections = new Map<string, overview.Section>();
+  const sections = new Map<string, Section>();
   for (const [id, key] of Object.entries(plan.nodes)) {
     const planned = plan.reads[key];
     const result = Object.hasOwn(reads, key) ? reads[key] : undefined;
@@ -1759,7 +1670,7 @@ export function PageData({
           tags: readingDomain ? null : (aboutRead?.tags ?? null),
         }
       : undefined;
-  const overviewValue: overview.OverviewValue = {
+  const overviewValue: OverviewValue = {
     locale,
     ...(sources && placesPrimary('Summary') ? { hasSynopsis: true } : {}),
     ...(contentLanguage ? { contentLanguage } : {}),
@@ -1889,11 +1800,11 @@ export function PageData({
 /** Keep the public bibliography below the reading and editing controls, even when they are folded. */
 export function SubjectSources() {
   const { sources } = useContext(PageContext);
-  const value = useContext(overview.OverviewContext);
+  const value = useContext(OverviewContext);
   if (!value) return null;
-  if (sources && value.subject) return <overview.SourcesSection value={value} sources={sources} />;
+  if (sources && value.subject) return <SourcesSection value={value} sources={sources} />;
   if (value.account && value.profile?.id === value.account.id && value.profile.avatar?.credit)
-    return <overview.SourcesSection value={value} sources={{ credit: null, records: [] }} />;
+    return <SourcesSection value={value} sources={{ credit: null, records: [] }} />;
   return null;
 }
 
@@ -1918,7 +1829,7 @@ function statementList(read: PreparedRead | undefined, properties: unknown, slot
 function Statements(props: Record<string, unknown>) {
   const read = useNodeRead(props.id);
   // About shows the facts of the first Statements node when the page has a summary.
-  if (useContext(overview.OverviewContext)?.about?.statements === props.id || read?.encyclopedia) return null;
+  if (useContext(OverviewContext)?.about?.statements === props.id || read?.encyclopedia) return null;
   return statementList(read, props.properties, 'subject-facts');
 }
 

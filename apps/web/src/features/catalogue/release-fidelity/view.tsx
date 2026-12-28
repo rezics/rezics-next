@@ -14,7 +14,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ResourceIdentifier } from '../../../resource-identifier';
-import { CandidateValue } from '../../pages/data';
+import { CandidateValue } from '../../pages/scalar-value';
 import { ViewHeading } from '../../pages/view-heading';
 import { OverviewSection } from '../../pages/overview-section';
 import { SourceRecordList } from '../source-record-list';

@@ -3,12 +3,13 @@ import { slug } from '@rezics/definitions/slug';
 import { createElement, useContext } from 'react';
 import { renderToString } from 'react-dom/server';
 import type { CompositionDocument } from '@rezics/composition';
-import { dataComponents, PageData, SubjectSources, type PageMessages } from '../src/features/pages/data.tsx';
+import { dataComponents, PageData, SubjectSources } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { layoutComponents, pageDefinitions, PageRoot } from '../src/features/pages/layout.tsx';
 import { CompositionRender } from '../src/features/pages/render.tsx';
 import { memberContinuationPlan } from '../src/features/pages/member-list-query';
 import { memberContinuationDocument } from '../src/kernel/fake/composed-member-list';
-import { OverviewContext } from '../src/features/pages/overview';
+import { OverviewContext } from '../src/features/pages/overview-context';
 
 const subjectId = '01a1740d-7480-71e4-841f-66c04022d7d0';
 const author = '01a1740d-7480-71e4-841f-66c04022d7d1';

@@ -6,6 +6,7 @@ import { Download, FileDiff, Undo2, Upload } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { ResourceIdentifier } from '../resource-identifier';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { downloadLocalBlob } from '../shell/local-download';
 import { graphemePrefix } from '../threads/prose-prefix';
@@ -14,7 +15,6 @@ import type { ManuscriptEditorVisit } from './manuscript-editor-visit';
 import { exportCopy } from './manuscript-export-copy';
 import { applyReview, chapterCopy, reviewLines, type ReviewEdit } from './manuscript-review-file';
 import { returnCopy } from './manuscript-return-copy';
-import { RevisionReference } from './version-reference';
 
 type Props = {
   state: ReturnType<ManuscriptEditorVisit['snapshot']>;
@@ -90,6 +90,7 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
   const saved = state.saved!;
   const copy = returnCopy[locale];
   const options = { locale };
+  const draftLabel = m.studio_revision_current({}, options);
   const sourceLines = useMemo(() => reviewLines(saved), [saved]);
   const compare = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
@@ -149,10 +150,9 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
         const edits = await source.compare(action, state.working.body);
         if (!current()) return;
         if (typeof edits === 'string') {
-          if (edits === 'mismatch' && descriptions.length) return setIssue(copy.checkDescriptions);
-          return setIssue(
-            edits === 'limit' || edits === 'invalid' || edits === 'mismatch' ? copy[edits] : edits + ' ' + copy.repair,
-          );
+          if (edits === 'mismatch')
+            return setIssue(descriptions.length ? copy.mismatch + ' ' + copy.checkDescriptions : copy.mismatch);
+          return setIssue(edits === 'limit' || edits === 'invalid' ? copy[edits] : edits + ' ' + copy.repair);
         }
         setPage(1);
         setReview({ name: action.name, edits, lines: source.lines });
@@ -167,8 +167,9 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
 
   return (
     <div data-private-writing className="grid min-w-0 gap-3 text-sm wrap-anywhere" aria-busy={busy}>
-      <p className="text-muted-foreground">
-        <RevisionReference value={saved.revisionId} message={m.studio_book_history_version_value} locale={locale} />
+      <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+        {draftLabel}
+        <ResourceIdentifier value={saved.revisionId} label={draftLabel} locale={locale} />
       </p>
       {review ? (
         <>

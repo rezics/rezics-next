@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ContributionLifecycle } from '../../../features/catalogue/contribution-lifecycle-view';
 import { contributionFixture, type ContributionScenario } from '../../../kernel/fake/contribution-lifecycle';
-import { CandidateValue } from '../../../features/pages/data';
+import { CandidateValue } from '../../../features/pages/scalar-value';
 import { SubjectPage, type SubjectPageData } from '../../../features/pages/subject';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import { subjectTabs } from '../../../features/pages/views';

@@ -11,7 +11,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
-import { CandidateValue } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
 import type { LinkProps } from '../pages/shared';
 import type { RecipeRead } from './recipe-editor';
 import { cookingList, portionText } from './recipe-portions';

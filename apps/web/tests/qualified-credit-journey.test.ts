@@ -1,7 +1,7 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import type { RowValue } from '../src/features/pages/overview';
+import type { RowValue } from '../src/features/pages/overview-context';
 
 test('default qualified relation list exposes full readable credit facts and working current subject links', async () => {
   const { Window } = await import('happy-dom');

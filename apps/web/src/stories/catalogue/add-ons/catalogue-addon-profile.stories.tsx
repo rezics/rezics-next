@@ -15,7 +15,7 @@ import {
   addonCreatedId,
   type AddonScenario,
 } from '../../../kernel/fake/catalogue-addon-profile';
-import { pageText } from '../../../features/pages/data';
+import { pageText } from '../../../features/pages/reading-values';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';

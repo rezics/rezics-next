@@ -5,7 +5,7 @@ import { CorrectionIdentityDetails } from './correction-identity-details';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { PartValue, type StatementFieldsRead } from './statement-editor-view';
 import type { SnakInput, StatementInput } from './statement-editor';
 import { gameUuid } from './game-profile';

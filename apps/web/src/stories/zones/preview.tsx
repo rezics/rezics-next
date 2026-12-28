@@ -17,7 +17,7 @@ import { exposureQuery, sessionQuery } from '../../session/query';
 import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '../../../.storybook/react-start';
 import { prepareZoneFollow } from '../../kernel/fake/zone-follow';
 import { StorySavedResources } from '../support/story-saved-resources';
-import { NotFoundPage } from '../../shell/shell';
+import { NotFoundPage } from '../../shell/route-state';
 import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
 import { bindPreviewNavigation } from '../support/preview-navigation';

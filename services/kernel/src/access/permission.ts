@@ -106,7 +106,11 @@ import {
   PLATFORM_RESOURCE,
   recordGovernanceReachUse,
 } from './governance-reach.ts';
-import { prepareAnonymousEligibility, type PreparedEligibilityVerify } from './eligibility.ts';
+import {
+  prepareAnonymousEligibility,
+  type PreparedEligibilityVerify,
+  type ResourceEligibilityVerifyContext,
+} from './eligibility.ts';
 import { readPermissionPoint } from './permission-point.ts';
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -148,6 +152,16 @@ export function withExactReadInverse<T>(body: () => T): T {
 /** Select a query shape only. Each check still observes its own actor, clock and inverse. */
 export function withDiscussionReadPreparation<T>(body: () => T): T {
   return exactReadInverse.run('discussion', body);
+}
+
+/** Only an unmetered direct reader can share the live discussion snapshot for a floor read. */
+export function canShareDiscussionReadSnapshot(context: ResourceEligibilityVerifyContext<unknown>): boolean {
+  return (
+    !context.work &&
+    context.actor.kind === 'account' &&
+    context.actor.requestedBy === null &&
+    isDiscussionReadSnapshot(context.client)
+  );
 }
 
 function discussionAction(action: string) {

@@ -110,7 +110,7 @@ import {
   shelfTypesQuerySchema,
   shelfTypesSchema,
 } from './shelf-schemas.ts';
-import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { readViewerFactsPage } from './viewer-facts.ts';
 import { viewerFactsResponseSchema } from './viewer-facts-schema.ts';
 import { attachCollectionListFacts } from './collection-list-facts.ts';

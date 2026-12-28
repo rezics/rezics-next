@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useContext, type ComponentProps, type ReactNode } from 'react';
-import { dataComponents, PageData, type PageMessages } from './data';
+import { dataComponents, PageData } from './data';
+import type { PageMessages } from './page-context';
 import { homeJsonLd, serializeJsonLd } from './jsonld';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
 import { CompositionRender } from './render';

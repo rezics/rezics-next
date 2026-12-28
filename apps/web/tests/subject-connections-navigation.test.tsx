@@ -18,7 +18,7 @@ import { connectionReturnWindow, subjectVisitReturn } from '../src/features/page
 import { defaultReader, type Reader } from '../src/subject/reader';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { SubjectConnections } = await import('../src/features/pages/subject-connections-view');
 const { subjectBody } = await import('../src/features/pages/subject');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

@@ -7,7 +7,7 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { addonBase, addonFields } from './addon-profile';
 import { addonBaseElementId, addonFactElementId, type AddonCapturedHolder } from './addon-create-address';
 import { addonIncludedBase, addonUnsupportedProperties } from './addon-create-review-model';

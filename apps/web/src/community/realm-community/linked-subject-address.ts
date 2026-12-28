@@ -42,15 +42,6 @@ export function linkedSubjectAddress(params: URLSearchParams): LinkedSubjectAddr
   };
 }
 
-export function classificationHref(path: string, address: RealmDiscussionSubjectsQuery = {}) {
-  const params = new URLSearchParams({ view: 'classification' });
-  if (address.subjectType) params.set('type', address.subjectType);
-  if (address.subjectId) params.set('subject', address.subjectId);
-  if (address.directoryCursor) params.set('directoryCursor', address.directoryCursor);
-  if (address.subjectId && address.threadCursor) params.set('threadCursor', address.threadCursor);
-  return `${path}?${params}`;
-}
-
 export function selectSubject(address: LinkedSubjectAddress, subjectId: string): RealmDiscussionSubjectsQuery {
   const { threadCursor, ...directory } = address;
   return { ...directory, subjectId };

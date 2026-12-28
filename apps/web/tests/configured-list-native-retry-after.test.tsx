@@ -172,10 +172,11 @@ test('outer refusal waits for an explicit same-owner retry and replacement retir
 
 test('a failed TypeList leaf waits on its own hint and restores its exact cursor without fetching on expiry', async () => {
   const dom = await installDom();
-  const [{ createRoot }, { TypeList, TypeListContext }, { OverviewContext }] = await Promise.all([
+  const [{ createRoot }, { TypeList }, { TypeListContext }, { OverviewContext }] = await Promise.all([
     import('react-dom/client'),
     import('../src/features/pages/type-list'),
-    import('../src/features/pages/overview'),
+    import('../src/features/pages/type-list-context'),
+    import('../src/features/pages/overview-context'),
   ]);
   const host = dom.window.document.createElement('div');
   dom.window.document.body.append(host);

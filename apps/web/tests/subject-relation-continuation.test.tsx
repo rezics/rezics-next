@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { act } from 'react';
 import { chromium, type Browser, type Page } from 'playwright';
 import { cleanupAll, ownNodeProcess, type ProcessCustody } from './support/server-custody.ts';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import type { RelationGroupRequest } from '../src/features/pages/relation-stream-query';
 
 // Authored for controller execution. This exercises the real PageStory route/composition and its local page fixtures.

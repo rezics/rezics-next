@@ -423,9 +423,11 @@ Choosing a file never uploads it or resolves its references.
 editor. A compiled manuscript can omit a same-named chapter and project an older outline pin.
 Even one matching heading cannot identify the current draft. The chapter file carries a
 fingerprint of catalogue, document, revision, canonical digest and the selected description
-positions and block IDs in chapter order. This detects a different source without
-disclosing raw IDs. It cannot authenticate the reviewer. Text is untrusted and
-rendered literally. Neither the file nor its name supplies an address or permission.
+positions and block IDs in chapter order. The header omits raw IDs. Require an exact
+match before comparing lines. A trailing space, another revision or a different selection
+can all cause a mismatch. Never infer the returned version or reviewer. The copyable
+revision identifies the open saved draft. Render untrusted text literally. Neither the file
+nor its name supplies an address or permission.
 
 Each UTF-8 file up to 1 MiB contains the header, title and one numbered line per saved
 top-level block. Plain chapters keep the original format. A mixed chapter adds a line of

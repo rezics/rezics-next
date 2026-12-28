@@ -139,14 +139,8 @@ import type { RelationDefinition } from '../../subject/relations';
 import type { Related, Subject, Summary } from '../../subject/read-contract';
 import { accountHref, canonicalRedirect, subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
-import {
-  SubjectCoverCorrection,
-  dataComponents,
-  PageData,
-  PublicationOverlayView,
-  SubjectSources,
-  type PageMessages,
-} from './data';
+import { SubjectCoverCorrection, dataComponents, PageData, PublicationOverlayView, SubjectSources } from './data';
+import type { PageMessages } from './page-context';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
 import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, fieldLabel, pageText, PlainLink, spoilerLevel, type PageLink } from './shared';

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import definitions from '../../../../../../packages/definitions/release/rezics.json';
-import { OverviewContext } from '../../../features/pages/overview';
+import { OverviewContext } from '../../../features/pages/overview-context';
 import { characterStoryOverview } from '../characters/character-story-overview';
 import { SubjectConnections } from '../../../features/pages/subject-connections-view';
 import type { ConnectionRead } from '../../../features/pages/subject-connections-window';

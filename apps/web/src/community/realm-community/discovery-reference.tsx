@@ -6,7 +6,8 @@ import { m } from '../../paraglide/messages.js';
 import type { RealmPublicationCategory } from '../contract/visit';
 import { realmReadingReturn, realmShelfReturn } from '../realm-reading-return';
 import { categories } from './category-presentation';
-import { isSubjectType, isSubjectId, classificationHref } from './linked-subject-address';
+import { isSubjectType, isSubjectId } from './linked-subject-address';
+import { classificationHref } from './managed-address';
 
 /** Rebuild shared links from the localized Realm identity alone, without reader state. */
 function bareRealmPath(path: string) {

@@ -11,7 +11,7 @@ import { catalogueEntries } from '../../catalogue/catalogue-entry';
 import { FactInspectionEntry } from '../../catalogue/people-facts/visit';
 import type { ProfileReading } from '../../catalogue/person-reader/contract';
 import { conceptRequested, type ConceptStatement, type ConceptRead } from '../../catalogue/source-concept-explorer';
-import { CandidateValue } from '../data';
+import { CandidateValue } from '../scalar-value';
 import { spoilerLevel } from '../shared';
 import { SpoilerBlur } from '../values';
 import { linkClass } from './hierarchy';

@@ -1,11 +1,5 @@
 import { env } from 'cloudflare:workers';
-import {
-  configuredHostedEpubOffer,
-  hostedEpubHref,
-  type HostedEpubBinding,
-} from '../books/reader/epub-offer';
-import { hostedEpubMediaType } from '../books/reader/epub-format';
-import { admitsHostedEpubAcquisition } from '../books/reader/epub.server';
+import { configuredEpubAcquisition } from '../books/reader/epub-acquisition.server';
 import { configuredKernelOrigin, kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
@@ -39,7 +33,9 @@ export async function personalOpdsDirectory(request: Request): Promise<Response>
   try {
     return await readWithin(
       async (signal) => {
-        const bindings = env as Partial<SessionEnv> & HostedEpubBinding & { PUBLIC_ORIGIN?: string };
+        const bindings = env as Partial<SessionEnv> & Parameters<typeof configuredEpubAcquisition>[0] & {
+          PUBLIC_ORIGIN?: string;
+        };
         const stale = await prepareSession(request, bindings);
         const authorization = viewerCredential(request);
         if (stale || !authorization) return refused(401);
@@ -85,10 +81,10 @@ export async function personalOpdsDirectory(request: Request): Promise<Response>
         };
         let shelf = await readShelf();
         if (shelf instanceof Response) return shelf;
-        const offer = configuredHostedEpubOffer(bindings);
+        const offer = configuredEpubAcquisition(bindings, locale);
         let admittedAcquisition = false;
         if (offer && shelf.editions.some(({ id }) => id === offer.editionSubjectId)) {
-          admittedAcquisition = await admitsHostedEpubAcquisition(request, offer, locale, signal);
+          admittedAcquisition = await offer.admit(request, signal);
           // Close the private shelf read after Content performs its bounded export admission.
           shelf = await readShelf();
           if (shelf instanceof Response) return shelf;
@@ -116,8 +112,8 @@ export async function personalOpdsDirectory(request: Request): Promise<Response>
             acquiredEdition.edition.link,
             {
               rel: 'acquisition',
-              href: new URL(hostedEpubHref(acquiredEdition.offer, locale), origin).href,
-              type: hostedEpubMediaType,
+              href: new URL(acquiredEdition.offer.href(), origin).href,
+              type: acquiredEdition.offer.mediaType,
             },
           ],
         };

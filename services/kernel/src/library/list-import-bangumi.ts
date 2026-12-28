@@ -9,21 +9,21 @@ import { mintReadTime, type CommandTransaction } from '../command/command.ts';
 import type { KernelClock } from '../clock.ts';
 import { tupleRoute } from '../content/imported-contract.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import {
-  RatingQuestionNotFoundError,
-  RatingQuestionRetiredError,
-  VoteReviewStaleError,
-  VoteReviewUnavailableError,
-  STANDARD_QUESTION_ID,
-  VOTE_SCOPE,
-} from '../rating/votes.ts';
 import type {
   PreparedPutVote,
   VoteCommandAdmission,
-  VoteReviewGuard,
   VoteReviewCurrentVote,
-  createVoteCommands,
-} from '../rating/votes.ts';
+  ReviewedVoteCommands as NativeVotes,
+} from '../rating/provider-votes.ts';
+import {
+  RatingQuestionNotFoundError,
+  RatingQuestionRetiredError,
+  VOTE_SCOPE,
+  VoteReviewStaleError,
+  VoteReviewUnavailableError,
+  type VoteReviewGuard,
+} from '../rating/own-votes-review.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { VoteObservation } from '../rating/vote-observation.ts';
 import { accessCheck } from '../request/access-check.ts';
 import type { Access, Actor, AccountActor } from '../request/access.ts';
@@ -78,10 +78,6 @@ import {
   type BangumiGuard,
 } from './list-import-bangumi-model.ts';
 
-type NativeVotes = Pick<
-  ReturnType<typeof createVoteCommands>,
-  'readVoteReview' | 'readRatingQuestion' | 'putVoteOutcome' | 'preparePutVote' | 'reconcilePutVote'
->;
 type Dependencies = {
   pool: Pool;
   access: Access;

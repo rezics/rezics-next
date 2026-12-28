@@ -1,6 +1,6 @@
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import type { EstimateProperty } from './opening-estimate';
+import type { EstimateProperty } from './estimate-comparison';
 import type { HostedEstimates } from './native-api';
 
 export function contentsEstimate({ chapterCount, characterCount, wordCount }: HostedEstimates, locale: Locale) {

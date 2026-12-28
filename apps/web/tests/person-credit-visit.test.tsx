@@ -9,9 +9,8 @@ import { creditVisit, type CreditVisit } from '../src/features/catalogue/credit-
 import { creditReturn, creditWindowHref } from '../src/features/catalogue/credit-inspection/navigation';
 import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import { personCreditOrigin } from '../src/features/catalogue/person-reader/credit-origin';
-import { OverviewContext } from '../src/features/pages/overview-context';
+import { OverviewContext, type OverviewValue, type RowValue } from '../src/features/pages/overview-context';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
-import type { OverviewValue, RowValue } from '../src/features/pages/overview';
 import { CharacterReadingBinding } from '../src/features/pages/character-reading-binding';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

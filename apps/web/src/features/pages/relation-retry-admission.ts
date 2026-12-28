@@ -1,5 +1,5 @@
 import { parseRetryAfterDeadline } from '../../kernel/retry-after';
-import type { Section } from './overview';
+import type { Section } from './overview-context';
 
 /** Native Retry-After text from outer or leaf headers. Search captures the absolute deadline once. */
 export function relationRetryAfter(headers: unknown): string | undefined {

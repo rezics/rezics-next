@@ -1,7 +1,7 @@
 import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { listKeyFacts } from '../../../media/type-presentation';
-import type { RowValue } from '../overview';
+import type { RowValue } from '../overview-context';
 import { relationTargetHref } from '../edition-work';
 import { catalogueText, type CatalogueContext } from './model';
 

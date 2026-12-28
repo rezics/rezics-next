@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { hostedBookHref } from '../../books/reader/address';
 import { readEditionSerial, type EditionSerial, type SerialChoice } from '../../books/reader/edition-serial-read';
 import { contentsEstimate } from '../../books/reader/estimates';
-import { sameOpeningEstimate } from '../../books/reader/opening-estimate';
+import { sameOpeningEstimate } from '../../books/reader/estimate-comparison';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';

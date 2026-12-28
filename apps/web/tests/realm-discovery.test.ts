@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import {
   RealmDiscoverySection,
-  loadRealmDiscovery,
   type RealmDiscoveryEntry,
   type RealmDiscoverySort,
   type RealmDiscoveryState,
 } from '../src/community/realm-discovery';
+import { loadRealmDiscovery } from '../src/community/realm-discovery/source';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed';
 import realm from '../src/kernel/recorded/board-realm-realm.json';
 import { m } from '../src/paraglide/messages.js';

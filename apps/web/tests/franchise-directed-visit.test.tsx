@@ -7,7 +7,7 @@ import definitions from '../../../packages/definitions/release/rezics.json';
 import { qualifiedRelationsPage } from '../src/kernel/fake/qualified-relations';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
 import type { Subject } from '../src/subject/read-contract';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 import { directedWorkRelations, workDestinations } from '../src/features/pages/showcase-work/model';
 import { createConnectionWindow } from '../src/features/pages/subject-connections-window';
 import {
@@ -22,7 +22,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { readConnectionVisit, connectionStreams } = await import('../src/features/pages/subject-connections');
 const { subjectBody } = await import('../src/features/pages/subject');
 const { loadSubjectPage, selectWorkFranchiseRegion } = await import('../src/features/pages/showcase-work');
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { SubjectConnections } = await import('../src/features/pages/subject-connections-view');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const property = 'wdt:P155';

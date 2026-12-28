@@ -6,7 +6,7 @@ import { fromMarkdown } from '@rezics/document';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import platform from '@rezics/composition/profiles/platform.json';
 import { SubjectPage as SubjectPageContent, type SubjectPageData } from '../src/features/pages/subject.tsx';
-import type { PageMessages } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { RatingsPreviewContext } from '../src/features/pages/subject-ratings-view';
 import { GLOBAL, QUESTION, type RatingSources } from '../src/features/pages/subject-ratings';
 import { m } from '../src/paraglide/messages.js';

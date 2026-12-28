@@ -8,7 +8,7 @@ import { SubjectTermsPage } from '../../../features/catalogue/subject-terms-page
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { editorialEntryFailure, editorialSubject } from '../../../kernel/fake/editorial-entry';
 import { book } from '../../../kernel/fixtures/book-showcase';
-import { pageText } from '../../../features/pages/data';
+import { pageText } from '../../../features/pages/reading-values';
 import { candidateContext } from '../../../features/catalogue/candidate-context';
 import { AppShell } from '../../../shell/shell';
 import { m } from '../../../paraglide/messages.js';

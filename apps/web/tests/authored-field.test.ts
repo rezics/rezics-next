@@ -319,7 +319,7 @@ test('an unavailable or denied current proposal observation keeps public text re
 });
 
 const { authoredState, initialAuthoredState } = await import('../src/features/catalogue/authored-field-state');
-const { CandidateValue } = await import('../src/features/pages/data');
+const { CandidateValue } = await import('../src/features/pages/scalar-value');
 
 test('a native stale rejection retains frozen draft and recovery while exact readable document references reuse authorized current preview and unreadable values stay truthful', async () => {
   const fixture = authoredFixture('stale');

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { defaultReader } from '../../../subject/reader';
-import type { Item, RowValue } from '../../../features/pages/overview';
+import type { Item, RowValue } from '../../../features/pages/overview-context';
 import { PlainLink } from '../../../features/pages/shared';
 import { WorkCastWindow } from '../../../features/catalogue/work-cast/view';
 

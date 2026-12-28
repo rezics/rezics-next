@@ -6,7 +6,7 @@ import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import type { Subject } from '../src/subject/read-contract';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 import type { ProfileRelationWindow } from '../src/features/pages/profile-relation-windows';
 import { workFranchiseGroups } from '../src/features/pages/showcase-work/model';
 import { workFranchiseReturn } from '../src/features/catalogue/work-franchise-reading/navigation';
@@ -15,7 +15,7 @@ import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigati
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { WorkFranchiseOverview } = await import('../src/features/pages/showcase-work/overview');
 const { WorkFranchiseReading, subjectBody, loadSubjectPage } = await import('../src/features/pages/showcase-work');
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const property = 'wdt:P155';
 const definitions = Object.fromEntries(

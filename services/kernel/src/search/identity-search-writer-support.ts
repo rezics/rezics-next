@@ -26,7 +26,10 @@ import { withReadTransaction } from '../semantic/read.ts';
 import { prepareRetainedIdentitySourceProjections, readIdentitySourceProjection } from '../semantic/search-source.ts';
 import { snapshotSearchIdentityReceivingFrontier } from './identity-receiving-native-contract.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';
-import { readSearchIdentityWriterSupportSql } from './identity-search-receiving-directory-sql.ts';
+import {
+  readSearchIdentityWriterCheckpoint,
+  type SearchIdentityWriterSupportPhase as Phase,
+} from './identity-search-writer-checkpoint.ts';
 import { subjectPartition } from './source.ts';
 
 const unavailable = (message: string) => new IdentityEpochStoreError('identity_epoch_unavailable', message);
@@ -39,7 +42,6 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const releaseDigest = /^sha256:[a-f0-9]{64}$/;
 const marker = 'search-writer-support';
 
-type Phase = 'definition' | 'original' | 'terminal' | 'terms';
 type Definition = Readonly<{ transactionId: string; id: string; release: string }>;
 type Projection = Readonly<{
   transactionId: string;
@@ -56,14 +58,14 @@ type Basis = Readonly<{
 
 async function retained(tx: CommandTransaction, basis: Basis, phase: Phase) {
   const row = (
-    await tx.query<{ transaction_id: string; frontier: unknown; proven: boolean }>(readSearchIdentityWriterSupportSql, [
+    await readSearchIdentityWriterCheckpoint(
+      tx,
       subjectPartition(basis.change.original),
-      basis.job.jobId,
-      String(basis.job.epoch),
+      basis.job,
       basis.request,
       phase,
       basis.scope,
-    ])
+    )
   ).rows[0];
   if (!row) return null;
   const frontier = snapshotSearchIdentityReceivingFrontier(row.frontier);

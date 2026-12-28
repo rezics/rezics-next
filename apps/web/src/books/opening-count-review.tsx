@@ -8,7 +8,8 @@ import type { Locale } from '../paraglide/runtime.js';
 import { hostedBookHref } from './reader/address';
 import { readOpeningContents } from './reader/opening-contents-read';
 import { estimateLabel } from './reader/estimates';
-import { sameOpeningEstimate, selectedOpeningEstimate } from './reader/opening-estimate';
+import { sameOpeningEstimate } from './reader/estimate-comparison';
+import { selectedOpeningEstimate } from './reader/opening-estimate';
 
 /** Only a deliberate choice in this browser can request an estimate comparison. */
 export function OpeningCountReview({

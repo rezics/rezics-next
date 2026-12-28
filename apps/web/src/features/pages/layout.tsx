@@ -3,7 +3,8 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
 import { createContext, isValidElement, useContext, type ReactNode } from 'react';
-import { pageText, usePageLocale, usePageMessages } from './data';
+import { pageText } from './reading-values';
+import { usePageLocale, usePageMessages } from './page-context';
 import { m } from '../../paraglide/messages.js';
 import { puckSlotHasContent, SlotContent } from './render';
 

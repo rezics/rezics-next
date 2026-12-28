@@ -15,7 +15,7 @@ test('work reading throws until page composition binds the port', async () => {
 
 test('page composition binds the live CandidateValue surface', async () => {
   const { createPageWorkReadingPort } = await import('../src/features/pages/work-reading-binding');
-  const { CandidateValue } = await import('../src/features/pages/data');
+  const { CandidateValue } = await import('../src/features/pages/scalar-value');
   const { PlainLink } = await import('../src/features/pages/shared');
   const snak = {
     property: { id: 'schema:gamePlatform', data_type: 'wikibase-item' },

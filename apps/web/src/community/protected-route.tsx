@@ -5,7 +5,7 @@ import { useSession } from '../session/query';
 import { browserObservation } from '../reader/lifetime/index';
 import { personalRead } from '../session/reading-policy';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
-import { NotFoundPage } from '../shell/shell';
+import { NotFoundPage } from '../shell/route-state';
 import { PendingPage } from '../shell/pending';
 
 /** An anonymous miss can be retried once by the current browser reader. SSR stays anonymous. */

@@ -11,7 +11,7 @@ import { MusicEditionRows } from './music-edition-rows';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { CandidateValue } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
 import { fieldLabel, pageText, PlainLink, type PageLink, type Stmt } from '../pages/shared';
 import { loadAlbumEditions } from './album-profile-actions';
 import { AlbumProfileEntry } from './album-profile-entry';

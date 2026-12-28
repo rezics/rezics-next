@@ -16,7 +16,7 @@ import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader, type Reader } from '../../../subject/reader';
 import { SpoilerBlur } from '../../pages/values';
-import { CandidateValue } from '../../pages/data';
+import { CandidateValue } from '../../pages/scalar-value';
 import { contextHref } from '../../pages/context-navigation';
 import { addressLease, type AddressLease } from '../../../session';
 import { useArcLifetime } from './reading/use-lifetime';

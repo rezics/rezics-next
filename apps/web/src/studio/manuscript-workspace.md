@@ -313,7 +313,8 @@ numbered lines you want to share. Each shows the exact text, even if a drawing a
 more than once. Only visible top-level images with suitable single-line alt text appear.
 Concealed and decorative images stay hidden. The chapter still needs some editable prose.
 
-Choose **Download .txt** and send it privately. The file contains only the saved chapter.
+Select the ID beside **Current saved draft** to copy the full version ID. Choose **Download .txt**.
+Keep the ID with the original file and send a copy privately. It contains only the saved chapter.
 The manuscript export and paper proof are for reading. They cannot be used for this comparison.
 
 Check the editable paragraph count and any hidden blocks before sending a mixed chapter.
@@ -326,9 +327,11 @@ If Studio flags a number, restore that line from the download and redo just the 
 A new save requires a fresh copy.
 
 Reopen **Chapter review copy** on the same draft. Check the same description lines again
-before choosing **Compare returned file**. Read each change. Check **Use this paragraph**
-or **Use this description** where you want the correction. Studio protects changed or deleted
-blocks and images that moved to another position. **Cancel** clears both sets of choices.
+before choosing **Compare returned file**. If the header differs, follow the
+[first-line check](../../../../docs/products/creation/studio.md#check-a-returned-chapter).
+Read each change. Check **Use this paragraph** or **Use this description** where you want
+the correction. Studio protects changed or deleted blocks and images that moved to another
+position. **Cancel** clears both sets of choices.
 **Apply to draft** brings the selected edits into the editor. Use **Undo** under **Draft actions**
 immediately to restore the previous working draft. Use **Save draft** to keep the result privately.
 [Comparison limits](manuscript-contract.md#review-a-returned-chapter) ·

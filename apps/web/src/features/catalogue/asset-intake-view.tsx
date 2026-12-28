@@ -6,7 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { FileSearch } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { assetCodeLabel, assetFormatLabel } from './asset-codes';
 import { dividedSheet } from './divided-sheet';
 import {

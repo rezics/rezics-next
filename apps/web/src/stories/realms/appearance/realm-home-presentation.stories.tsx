@@ -9,7 +9,7 @@ import { RealmPage } from '../../../session/community-application';
 import type { RealmClaimAdapter } from '../../../community/realm-claim';
 import { readRealmClaim, writeRealmClaim } from '../../../community/realm-claim-native';
 import { isNotFound } from '@tanstack/react-router';
-import { NotFoundPage } from '../../../shell/shell';
+import { NotFoundPage } from '../../../shell/route-state';
 import {
   appearanceAddress,
   appearancePath,

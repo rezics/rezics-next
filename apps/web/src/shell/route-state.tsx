@@ -168,3 +168,14 @@ export function RouteState({
     </section>
   );
 }
+
+export function NotFoundPage() {
+  return <RouteState kind="missing" />;
+}
+
+export function ErrorPage({
+  onRetry,
+  retrying,
+}: { onRetry?: (() => void) | undefined; retrying?: boolean | undefined } = {}) {
+  return <RouteState heading={m.error_heading()} message={m.error_message()} onRetry={onRetry} retrying={retrying} />;
+}

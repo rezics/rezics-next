@@ -20,7 +20,7 @@ import { coverSrc } from '../../media/cover-src';
 import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidates';
 import type { RelationTransport } from '../../subject/relation-candidates';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { ViewHeadingActions } from '../pages/view-heading';
 import type { CreateResult } from './create-subject';
 import { SubjectFacts } from './subject-facts-view';

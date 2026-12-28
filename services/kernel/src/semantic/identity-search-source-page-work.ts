@@ -5,13 +5,10 @@ import { PARTITIONS, partitionOf, routeOf } from '../route/contract.ts';
 import { identityChangeFirstInputsSQL, identityChangeTransformSQL } from './identity-epoch-store-change-transform.ts';
 import inputs from './identity-epoch-store-select-input.sql';
 import originals from './identity-epoch-store-select-original.sql';
-import accepted from '../search/identity-receiving-native-accepted.sql';
 import {
-  sizedSearchIdentityPlanSql,
-  searchIdentityPlanBodyWorkBytes,
-  searchNativeAcceptedBytes,
-  searchNativeReceivingSqlCost,
-} from '../search/identity-receiving-native-work.ts';
+  searchIdentityReceivingPageCosts,
+  type SearchIdentityPageCost as PageCost,
+} from '../search/identity-receiving-page-work.ts';
 import projectionHeads from './public-filter-projection-head-page.sql';
 import projectionHeadUpsert from './public-filter-projection-head-upsert.sql';
 import mappingOwners from './identity-epoch-read-owners.sql';
@@ -36,22 +33,17 @@ import {
   readIdentitySearchIndexTermsSql,
   SEARCH_INDEX_TERM_REPLAY_POINTS,
 } from './identity-search-index-terms.ts';
-import { prepareSearchIdentityOriginalSql } from '../search/identity-search-writer-plan-sql.ts';
-import { retainTypeCollectionRankActionsSql } from '../search/type-collection-rank-intake.ts';
+import {
+  searchIdentityRankItemCost,
+  searchIdentityWriterPreparationCost,
+  searchIdentityWriterEvidenceCosts,
+} from '../search/identity-search-writer-page-work.ts';
 import { bindSemanticProducerRolesSql } from './erasure-producer.ts';
 import {
   anonymousSubjectFormulaBound,
   permissionCheckStatements,
   usesPermissionFormulaBatch,
 } from '../access/permission.ts';
-
-import {
-  readBoundedSearchIdentityActionSql,
-  readBoundedSearchIdentityReceiptSql,
-  retainSearchIdentityWriterReceiptSql,
-  SEARCH_IDENTITY_WRITER_BODY_MAX,
-  searchIdentityWriterBodyBytes,
-} from '../search/identity-search-writer-dispatch-sql.ts';
 
 const uuid = (value: unknown) =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
@@ -83,12 +75,6 @@ function textArray(value: unknown): string[] | undefined {
     .split(',')
     .map((item) => (item.startsWith('"') && item.endsWith('"') ? item.slice(1, -1) : item));
 }
-
-type PageCost = Readonly<{
-  sql: string;
-  work: WorkDimensions;
-  footprint(values: readonly unknown[]): WorkDimensions | undefined;
-}>;
 
 // Search's metadata axis funds full Identity basis sweeps. These reads each use one keyed
 // index seek, so reuse the Identity caller's query costs as native work in this ledger.
@@ -128,34 +114,9 @@ export function identitySearchSourcePageCosts(): readonly PageCost[] {
       bytes: 32768,
       emptySeeks: 1,
     });
-    const rankItemWork = Object.freeze({
-      candidateKeys: 0,
-      identityMetadataRows: 0,
-      nativeRows: 1,
-      nativePoints: 3,
-      witnessKeys: 0,
-      statements: 1,
-      bytes: 10_240,
-      emptySeeks: 1,
-    });
+    const bounds = { declare, maxHome, maxId, partition, uuid };
     return Object.freeze([
-      Object.freeze({
-        sql: retainTypeCollectionRankActionsSql,
-        work: rankItemWork,
-        footprint(values: readonly unknown[]) {
-          // The identity participant settles one original per command; relay batches have their own budget.
-          const payload = values[4];
-          if (values.length !== 5 || typeof payload !== 'string') return;
-          const bytes = Buffer.byteLength(payload);
-          if (bytes > rankItemWork.bytes - 1024) return;
-          try {
-            const rows: unknown = JSON.parse(payload);
-            if (Array.isArray(rows) && rows.length === 1) return { ...rankItemWork, bytes: 1024 + bytes };
-          } catch {
-            return;
-          }
-        },
-      }),
+      searchIdentityRankItemCost(),
       Object.freeze({
         sql: permissionCheckStatements.formula,
         work: Object.freeze({ ...permissionWork, nativeRows: 24 }),
@@ -436,45 +397,7 @@ export function identitySearchSourcePageCosts(): readonly PageCost[] {
           emptySeeks: points,
         });
       }),
-      declare(
-        prepareSearchIdentityOriginalSql,
-        [
-          maxHome,
-          'target',
-          maxId,
-          'physical',
-          1,
-          maxId,
-          '1',
-          maxId,
-          '1',
-          maxId,
-          'a'.repeat(SEARCH_IDENTITY_WRITER_BODY_MAX),
-          null,
-        ],
-        (values) => {
-          const body = values[10];
-          const bytes = typeof body === 'string' ? searchIdentityWriterBodyBytes(Buffer.byteLength(body)) : undefined;
-          if (
-            values.length !== 12 ||
-            !partition(values[0]) ||
-            !uuid(values[2]) ||
-            !uuid(values[9]) ||
-            bytes === undefined
-          )
-            return undefined;
-          return Object.freeze({
-            candidateKeys: 0,
-            identityMetadataRows: 0,
-            nativeRows: 1,
-            nativePoints: 2,
-            witnessKeys: 0,
-            statements: 1,
-            bytes: bytes + 3072,
-            emptySeeks: 1,
-          });
-        },
-      ),
+      searchIdentityWriterPreparationCost(bounds),
       ...(
         [
           [mappingOwners.sql, [partition], 4096, 1, 512, [maxHome]],
@@ -520,101 +443,8 @@ export function identitySearchSourcePageCosts(): readonly PageCost[] {
           },
         ),
       ),
-      declare(sizedSearchIdentityPlanSql(), [maxHome, maxId, 16384], (values) => {
-        const [home, plan, size] = values;
-        const bytes = searchIdentityPlanBodyWorkBytes(size);
-        return values.length === 3 && partition(home) && uuid(plan) && bytes !== undefined
-          ? Object.freeze({
-              candidateKeys: 0,
-              identityMetadataRows: 0,
-              nativeRows: 3,
-              nativePoints: 3,
-              witnessKeys: 0,
-              statements: 1,
-              bytes,
-              emptySeeks: 1,
-            })
-          : undefined;
-      }),
-      Object.freeze({
-        sql: accepted.sql,
-        work: Object.freeze({
-          candidateKeys: 0,
-          identityMetadataRows: 0,
-          nativeRows: 4,
-          nativePoints: 4,
-          witnessKeys: 0,
-          statements: 1,
-          bytes: searchNativeReceivingSqlCost.accepted[2],
-          emptySeeks: 0,
-        }),
-        footprint(values: readonly unknown[]) {
-          const bytes = searchNativeAcceptedBytes(values[8]);
-          return values.length === 11 && bytes !== undefined
-            ? Object.freeze({
-                candidateKeys: 0,
-                identityMetadataRows: 0,
-                nativeRows: 4,
-                nativePoints: 4,
-                witnessKeys: 0,
-                statements: 1,
-                bytes,
-                emptySeeks: 0,
-              })
-            : undefined;
-        },
-      }),
-      declare(
-        retainSearchIdentityWriterReceiptSql,
-        [maxHome, 'target', maxId, maxId, 'a'.repeat(SEARCH_IDENTITY_WRITER_BODY_MAX)],
-        (values) => {
-          const [home, target, document, locator, body] = values;
-          const bytes = typeof body === 'string' ? searchIdentityWriterBodyBytes(Buffer.byteLength(body)) : undefined;
-          return values.length === 5 &&
-            partition(home) &&
-            typeof target === 'string' &&
-            target.length > 0 &&
-            target.length <= 255 &&
-            uuid(document) &&
-            uuid(locator) &&
-            bytes !== undefined
-            ? Object.freeze({
-                candidateKeys: 0,
-                identityMetadataRows: 0,
-                nativeRows: 1,
-                nativePoints: 1,
-                witnessKeys: 0,
-                statements: 1,
-                bytes,
-                emptySeeks: 1,
-              })
-            : undefined;
-        },
-      ),
-      ...[readBoundedSearchIdentityActionSql, readBoundedSearchIdentityReceiptSql].map((sql) =>
-        declare(sql, [maxHome, 'target', maxId, SEARCH_IDENTITY_WRITER_BODY_MAX], (values) => {
-          const [home, target, document, bound] = values;
-          const bytes = searchIdentityWriterBodyBytes(bound);
-          return values.length === 4 &&
-            partition(home) &&
-            typeof target === 'string' &&
-            target.length > 0 &&
-            target.length <= 255 &&
-            uuid(document) &&
-            bytes !== undefined
-            ? Object.freeze({
-                candidateKeys: 0,
-                identityMetadataRows: 0,
-                nativeRows: 1,
-                nativePoints: 1,
-                witnessKeys: 0,
-                statements: 1,
-                bytes,
-                emptySeeks: 1,
-              })
-            : undefined;
-        }),
-      ),
+      ...searchIdentityReceivingPageCosts(bounds),
+      ...searchIdentityWriterEvidenceCosts(bounds),
       declare(identityChangeTransformSQL, [maxHome, maxId, maxEpoch], (values) => {
         const [home, job, epoch] = values;
         if (

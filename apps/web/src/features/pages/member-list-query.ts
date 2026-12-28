@@ -19,8 +19,7 @@ import { requestLanguages } from '../../kernel/languages';
 import { admitMemberPage } from './member-page-admission';
 import { isRecord } from './shared';
 import { validatePageNode, validatePageRealm, validateViewCursor } from './view-cursor';
-import type { Section } from './overview';
-import type { PageRepresentation } from './overview-context';
+import type { Section, PageRepresentation } from './overview-context';
 import { admitMemberRetryAfter } from './member-retry-admission';
 
 export type MemberPageTarget = ({ subject: string; realm?: string } | { account: string } | { route: string }) & {

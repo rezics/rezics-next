@@ -4,7 +4,7 @@ import { pageDocumentReferences, pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader } from '../../../subject/reader';
-import { CandidateValue } from '../../pages/data';
+import { CandidateValue } from '../../pages/scalar-value';
 import { PlainLink, spoilerLevel, linkClass, linkColor } from '../../pages/shared';
 import { LanguageTag, SpoilerBlur } from '../../pages/values';
 import { personEvidenceFits, type PersonStatement } from './model';

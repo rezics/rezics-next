@@ -1,7 +1,6 @@
 import { useContext, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
-import type { OverviewValue, Section } from './overview';
-import { OverviewContext } from './overview-context';
+import { OverviewContext, type OverviewValue, type Section } from './overview-context';
 import { PageReadState } from './page-read-state';
 import { ChevronRight } from 'lucide-react';
 import { formatCount, type Count } from '../count';
@@ -10,7 +9,7 @@ import { PlainLink, type PageLink } from './shared';
 export const headingClass =
   'text-2xl leading-snug font-semibold tracking-tight text-balance in-data-[heading-scale=lg]:text-3xl';
 export const sectionClass = 'min-w-0 space-y-4 in-data-[density=compact]:space-y-3';
-const anchorClass = 'scroll-mt-32';
+export const anchorClass = 'scroll-mt-32';
 const sectionTitleClass = `${headingClass} min-w-0 max-w-full [overflow-wrap:anywhere]`;
 type HeadingProps = {
   headingId: string;

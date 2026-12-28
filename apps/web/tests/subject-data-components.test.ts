@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { fromMarkdown } from '@rezics/document';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { SubjectPage as SubjectPageContent, type SubjectPageData } from '../src/features/pages/subject.tsx';
-import type { PageMessages } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { RatingsContext } from '../src/features/pages/subject-ratings-view.tsx';
 import { GLOBAL } from '../src/features/pages/subject-ratings.ts';
 import { withPageVisitHost } from './helpers/subject-render';

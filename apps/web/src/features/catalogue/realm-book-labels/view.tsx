@@ -7,7 +7,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ExternalLink, UsersRound } from 'lucide-react';
 import type { RealmLabelRead, RealmLabelWrite } from '../../../community/realm-book-label-actions';
-import { classificationHref } from '../../../community/realm-community/linked-subject-address';
+import { classificationHref } from '../../../community/realm-community/managed-address';
 import { useOperationAdmission, usePublicDiscussionAdmission } from '../../../kernel/exposure';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';

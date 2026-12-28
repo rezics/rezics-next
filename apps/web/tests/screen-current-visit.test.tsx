@@ -91,7 +91,7 @@ mock.module('../src/kernel/client', () => ({
   acceptLanguage: () => 'en',
   preparePrivatePage: () => {},
 }));
-const { ScreenReadingBoundary } = await import('../src/features/pages/data');
+const { ScreenReadingBoundary } = await import('../src/features/pages/screen-reading-boundary');
 
 function reading(context = contextId): SubjectRead {
   return {

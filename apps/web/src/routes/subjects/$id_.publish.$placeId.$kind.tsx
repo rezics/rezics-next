@@ -8,7 +8,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
-import { NotFoundPage } from '../../shell/shell';
+import { NotFoundPage } from '../../shell/route-state';
 import { subjectViewHref } from '../../subject/subject-href';
 import { admittedPublicationReturn, publicationReturnForPlace } from '../../threads/publication-return';
 import { subjectTitle } from '../../threads/subjects';

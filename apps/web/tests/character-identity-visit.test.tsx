@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import type { CompositionDocument, SelectedContext } from '@rezics/composition';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 import type {
   ConnectionAddress,
   ConnectionStream,
@@ -21,7 +21,7 @@ const { qualifiedRelationsPage } = await import('../src/kernel/fake/qualified-re
 const { identityProperty } = await import('../src/features/catalogue/character-relationships/reading');
 const { connectionStreams, readConnectionVisit } = await import('../src/features/pages/subject-connections');
 const { connectionReturnWindow, subjectVisitReturn } = await import('../src/features/pages/subject-visit-navigation');
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { SubjectConnections } = await import('../src/features/pages/subject-connections-view');
 const { subjectBody } = await import('../src/features/pages/subject');
 

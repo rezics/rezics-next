@@ -2,7 +2,7 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { m as messages } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, useState } from 'react';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import type { RelationGroupRequest } from '../src/features/pages/relation-stream-query';
 import { qualifiedStatement } from '../src/kernel/fake/qualified-relations';
 import { workCastVisitReturn } from '../src/features/pages/subject-visit-navigation';

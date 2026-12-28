@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test';
-import {
-  managementOrigin,
-  managementSearch,
-  permittedSections,
-  realmReturnPath,
-} from '../src/community/realm-management/address';
+import { managementOrigin, managementSearch, realmReturnPath } from '../src/community/realm-management/address';
+import { permittedSections } from '../src/community/realm-management/sections';
 import { parseRealmView, realmViews } from '../src/community/realm-community/views';
 
 const realm = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000001', address: 'reading' };

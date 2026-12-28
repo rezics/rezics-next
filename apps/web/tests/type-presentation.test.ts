@@ -5,7 +5,7 @@ import { Cover, coverRatio, parseListPresentation, type CoverSummary } from '@re
 import { CoverCard, CoverGrid } from '@rezics/ui/cover-card';
 import { MemberListRow } from '@rezics/ui/list-presentation';
 import { CoverList } from '../src/features/pages/cover-list';
-import type { Item, RowValue } from '../src/features/pages/overview';
+import type { Item, RowValue } from '../src/features/pages/overview-context';
 import { releasedListPresentation } from '../src/media/type-presentation';
 import { ResultList, type Fact, type ResultHit } from '../src/search/results';
 import { readSearchPage } from '../src/search/search-request';

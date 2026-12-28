@@ -15,7 +15,7 @@ import { roleFirst } from '../credit-fields';
 import { visibleCreditQualifier } from '../../../subject/qualified-relations';
 import { MusicFact, MusicList, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
 import { workQuantity } from '../../pages/work-quantity';
-import { CandidateValue } from '../../pages/data';
+import { CandidateValue } from '../../pages/scalar-value';
 import { OverviewContext, useWorkPublicationStatements } from '../../pages/overview-context';
 import { ReadingOverviewContext } from '../../pages/reading-overview';
 import { relationTargetHref } from '../../pages/edition-work';

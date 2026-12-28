@@ -1,5 +1,5 @@
 import { useContext, useMemo, type ComponentType, type ReactNode } from 'react';
-import { OverviewContext } from './overview-context';
+import { OverviewContext, type Item, type OverviewValue, type RowValue } from './overview-context';
 import { holderItems } from './overview-holder-items';
 import { CoverList } from './cover-list';
 import { CandidateValue } from './scalar-value';
@@ -23,7 +23,6 @@ import {
   type CharacterConnectionSection,
   type CharacterConnectionPageState,
 } from '../catalogue/character-reading-port';
-import type { Item, OverviewValue, RowValue } from './overview';
 import type { ConnectionAddress, ConnectionSection } from './subject-connections';
 import type { ConnectionRead as WindowRead } from './subject-connections-window';
 

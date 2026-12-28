@@ -29,7 +29,7 @@ test('uncomposed statement reading uses the isolated value renderer', async () =
 
 test('page composition binds the live CandidateValue surface', async () => {
   const { createPageStatementReadingPort } = await import('../src/features/pages/data');
-  const { CandidateValue } = await import('../src/features/pages/data');
+  const { CandidateValue } = await import('../src/features/pages/scalar-value');
   const { PlainLink } = await import('../src/features/pages/shared');
   const related = {};
   const bound = createPageStatementReadingPort().renderValue({ snak, related, locale: 'en', link: PlainLink });

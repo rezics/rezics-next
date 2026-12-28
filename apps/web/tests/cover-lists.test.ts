@@ -7,7 +7,7 @@ import { slug } from '@rezics/definitions/slug';
 import { agentAccount, demoAgentSubjects } from '../src/kernel/agent-fixtures.ts';
 import { createFakeKernelFetch, type FixtureAccount } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
-import type { PageMessages } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { agentPath, loadAgentPage } from '../src/features/pages/agent.tsx';
 import { RelationsView } from '../src/features/pages/relations-view.tsx';
 import { PlainLink } from '../src/features/pages/shared.tsx';

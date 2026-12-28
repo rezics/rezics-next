@@ -48,7 +48,7 @@ const [
   import('../src/features/pages/subject-ratings-view'),
   import('../src/features/catalogue/game-reader/view'),
   import('../src/features/catalogue/screen-profile-reader'),
-  import('../src/features/pages/data'),
+  import('../src/features/pages/screen-reading-boundary'),
   import('../src/features/pages/work-reading-binding'),
   import('../src/features/pages/subject-reactions-view'),
 ]);

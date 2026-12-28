@@ -3,7 +3,7 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import { readMemberList, type MemberListRequest } from '../src/features/pages/member-list-query';
 import { admitMemberRetry, admitMemberRetryAfter, memberRetryAt } from '../src/features/pages/member-retry-admission';
 import { m } from '../src/paraglide/messages.js';

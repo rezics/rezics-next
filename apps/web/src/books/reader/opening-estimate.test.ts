@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test';
-import {
-  rememberOpeningEstimate,
-  sameOpeningEstimate,
-  selectedOpeningEstimate,
-  type OpeningEstimate,
-} from './opening-estimate';
+import { sameOpeningEstimate } from './estimate-comparison';
+import { rememberOpeningEstimate, selectedOpeningEstimate, type OpeningEstimate } from './opening-estimate';
 
 const source: OpeningEstimate = {
   catalogueId: 'catalogue',

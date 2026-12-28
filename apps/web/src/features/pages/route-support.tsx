@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
-import type { PageMessages } from './data';
+import type { PageMessages } from './page-context';
 import { PlainLink, type LinkProps } from './shared';
 import type { ViewTabLabels } from './view-tabs';
 import { subjectHref } from '../../subject/subject-href';

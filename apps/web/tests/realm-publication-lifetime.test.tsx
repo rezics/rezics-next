@@ -108,6 +108,12 @@ const spaceActions = await import('../src/community/realm-actions');
 const originalHostWrites: { input: PublicationChange; credential: string }[] = [];
 mock.module('../src/community/realm-actions', () => ({
   ...spaceActions,
+  readRealmBoards: async () => ({ kind: 'page', items: [], next: null, unavailable: 0 }),
+  readRealmPublications: async () => ({ kind: 'page', items: [], next: null, unavailable: 0 }),
+}));
+const publicationActions = await import('../src/community/realm-publication-actions');
+mock.module('../src/community/realm-publication-actions', () => ({
+  ...publicationActions,
   changeRealmPublication: async ({
     data,
     headers,
@@ -118,9 +124,7 @@ mock.module('../src/community/realm-actions', () => ({
     originalHostWrites.push({ input: structuredClone(data), credential: headers['X-CSRF-Token'] });
     return new Promise<PublicationOutcome>((resolve) => hostWrites.push({ input: data, resolve }));
   },
-  readRealmBoards: async () => ({ kind: 'page', items: [], next: null, unavailable: 0 }),
   readRealmPublicationPreparation: async () => ({ kind: 'unavailable' }),
-  readRealmPublications: async () => ({ kind: 'page', items: [], next: null, unavailable: 0 }),
 }));
 
 const { createRoot } = await import('react-dom/client');

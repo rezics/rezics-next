@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { subjectHref, subjectUrlForView } from '../../../../subject/subject-href';
-import type { Item, OverviewValue } from '../../../pages/overview';
+import type { Item, OverviewValue } from '../../../pages/overview-context';
 import { relationTargetHref } from '../../../pages/edition-work';
 import { contextHref } from '../../../pages/context-navigation';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../../pages/subject-visit-navigation';

@@ -62,8 +62,8 @@ Private label point, catalogue and assignment selection lock the current account
 An admitted present entry includes its own audience in the private snapshot and final currentness check.
 A vote has a separate audience. Neither can supply the other. Keep unavailable and absent results value-free.
 
-`viewer-facts.ts` composes Content's installed staged counted-own-vote factory from `rating/register.ts` for every
-standard-question requested Subject, including survivors with inherited source votes. `prepareViewerFacts` runs
+`viewer-facts.ts` uses [Rating’s counted vote reader](../rating/own-votes-counted.ts) for the standard
+question on each requested Subject, including survivors with inherited source votes. `prepareViewerFacts` runs
 before the caller checkout; `readViewerFacts` uses the existing account-home repeatable-read client;
 `viewerFactsCurrent` invokes the retained reader's finish after release and rechecks Library's own authority terms.
 Each preparation binds one private snapshot read; retries prepare afresh so another read cannot replace its witness.

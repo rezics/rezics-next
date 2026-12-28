@@ -2,7 +2,7 @@ import {
   createResourcePublicEligibility,
   deadlineClient,
   accessCheck,
-  isDiscussionReadSnapshot,
+  canShareDiscussionReadSnapshot,
 } from './domain-ports.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { correlateSql } from '../database/pg-parameters.ts';
@@ -287,13 +287,7 @@ function readEligibility(
         const binding = { ...resource, at, subject: null };
         // Only these two points share an instant and snapshot. The earlier binding,
         // independent protected ban and later ACL still have their own observations.
-        const compact =
-          !observe &&
-          evidence.unmetered &&
-          !context.work &&
-          actor.kind === 'account' &&
-          actor.requestedBy === null &&
-          isDiscussionReadSnapshot(client);
+        const compact = !observe && evidence.unmetered && canShareDiscussionReadSnapshot(context);
         const identityOnly = projection === 'identity';
         const row =
           compact || identityOnly

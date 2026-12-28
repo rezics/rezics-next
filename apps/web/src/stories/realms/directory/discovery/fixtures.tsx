@@ -2,11 +2,11 @@ import { createKernelClient } from '@rezics/client';
 import { useEffect, useMemo, useState } from 'react';
 import {
   RealmDiscoverySection,
-  loadRealmDiscovery,
   type RealmDiscoveryEntry,
   type RealmDiscoverySort,
   type RealmDiscoveryState,
 } from '../../../../community/realm-discovery';
+import { loadRealmDiscovery } from '../../../../community/realm-discovery/source';
 import realm from '../../../../kernel/recorded/board-realm-realm.json';
 import { getLocale } from '../../../../paraglide/runtime.js';
 

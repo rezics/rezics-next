@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown } from 'lucide-react';
 import { createContext, useContext, useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { CandidateValue } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
 import { FactRow, FactValue } from '../pages/fact-rows';
 import { spoilerLevel, type Snak, type Stmt } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';

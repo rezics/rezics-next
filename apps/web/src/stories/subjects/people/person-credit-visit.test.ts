@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import type { OverviewValue } from '../../../features/pages/overview';
+import type { OverviewValue } from '../../../features/pages/overview-context';
 import type { ConnectionSection, ConnectionStream } from '../../../features/pages/subject-connections';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

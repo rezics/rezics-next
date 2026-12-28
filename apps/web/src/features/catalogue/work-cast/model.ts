@@ -1,4 +1,4 @@
-import type { Item, OverviewValue } from '../../pages/overview';
+import type { Item, OverviewValue } from '../../pages/overview-context';
 
 import { CHARACTER_QUALIFIER, isCastProperty } from '../../../subject/cast';
 export type CastPerformance = {

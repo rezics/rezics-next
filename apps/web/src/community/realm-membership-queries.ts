@@ -60,7 +60,7 @@ export const myRealmsQuery = (cursor?: string, caller?: MyRealmsCaller) =>
       const operation = beginMyRealmsRead(captured, client, signal);
       try {
         operation.assertCurrent();
-        const { readMyRealmsPage } = await import('./realm-actions');
+        const { readMyRealmsPage } = await import('./my-realms-actions');
         operation.assertCurrent();
         const page = await readMyRealmsPage({ data: cursor ? { cursor } : {} });
         operation.assertCurrent();

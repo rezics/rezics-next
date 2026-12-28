@@ -86,8 +86,10 @@ import {
   searchReceivingOwnedPageStatements,
 } from './identity-search-receiving-statements.ts';
 import { snapshotSearchIdentityReceivingFrontier } from '../search/identity-receiving-native-contract.ts';
-import type { SearchNativeReceivingPlan } from '../search/identity-receiving-native-internal.ts';
-import { readSearchIdentityWriterSupportSql } from '../search/identity-search-receiving-directory-sql.ts';
+import {
+  readSearchIdentityWriterCheckpoint,
+  type SearchIdentityWriterAcceptance,
+} from '../search/identity-search-writer-checkpoint.ts';
 
 export type * from './identity-receiving-effects-types.ts';
 export type { SearchReceivingWorkContext, SearchReceivingWorkDeclaration } from './identity-search-receiving-work.ts';
@@ -1710,7 +1712,7 @@ async function releasePublishedSearchPredecessor(pool: Pool, binding: SearchIden
 /** Verify the retained writer request's Source before funding the two control captures in another turn. */
 export async function advanceSearchIdentityReceivingAcceptance(
   pool: Pool,
-  plan: Pick<SearchNativeReceivingPlan, 'selection' | 'source' | 'scopeDigest' | 'references'>,
+  plan: SearchIdentityWriterAcceptance,
   request: string,
   retain: (
     tx: CommandTransaction,
@@ -1731,9 +1733,13 @@ export async function advanceSearchIdentityReceivingAcceptance(
   };
   async function verified(tx: CommandTransaction) {
     const saved = (
-      await tx.query<{ transaction_id: string; frontier: unknown; proven: boolean }>(
-        readSearchIdentityWriterSupportSql,
-        [selection.native.partition, selection.job.jobId, String(selection.job.epoch), request, 'binding', scopeDigest],
+      await readSearchIdentityWriterCheckpoint(
+        tx,
+        selection.native.partition,
+        selection.job,
+        request,
+        'binding',
+        scopeDigest,
       )
     ).rows[0];
     if (!saved) return null;

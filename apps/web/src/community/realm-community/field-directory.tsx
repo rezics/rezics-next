@@ -6,10 +6,9 @@ import { m } from '../../paraglide/messages.js';
 import { optionPath } from './classification-filter';
 import { fullLabel, type ClassificationLabel, type fieldDirectory } from './classification-labels';
 import { CopyRealmLink } from './discovery-reference';
-import { classificationHref } from './linked-subject-address';
 import { useSubjectFilter } from './linked-subject-filter';
 import type { DirectoryFilter } from './linked-subject-lookup';
-import { fieldsHref, managedHref } from './managed-address';
+import { classificationHref, fieldsHref, managedHref } from './managed-address';
 
 type Directory = NonNullable<ReturnType<typeof fieldDirectory>>;
 const action =

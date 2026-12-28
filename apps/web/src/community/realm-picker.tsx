@@ -44,7 +44,7 @@ export const nativeRealms: RealmPickerSource = {
   async page(viewer, cursor, signal) {
     const data = cursor ? { cursor } : {};
     if (viewer !== null) {
-      const { readMyRealmsPage } = await import('./realm-actions');
+      const { readMyRealmsPage } = await import('./my-realms-actions');
       const result = await readMyRealmsPage({ data, signal });
       if (!result.signedIn || result.readerOrigin?.kind !== 'session' || result.readerOrigin.subject !== viewer)
         throw new Error('Changed Realm reader');

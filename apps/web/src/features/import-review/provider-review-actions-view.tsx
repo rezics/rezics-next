@@ -20,7 +20,8 @@ import {
   AlertDialogFooter,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { ReadingDate } from '../pages/reading-date';
-import { CandidateValue, pageText } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
+import { pageText } from '../pages/reading-values';
 import { pickText } from '@rezics/composition';
 import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';

@@ -9,7 +9,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { subjectHref } from '../../subject/subject-href';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { EditorFailure, PartValue, type StatementFieldsRead } from './statement-editor-view';
 import { GameInitialFactRemove, GameStatementFields } from './game-profile-fields';
 import { addonBase, addonFields, addonTarget, addonType, type AddonRead } from './addon-profile';

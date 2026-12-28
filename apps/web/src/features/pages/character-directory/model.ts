@@ -7,7 +7,7 @@ import { LANGUAGE_PROPERTY, languageName } from '../../../subject/language';
 import { relationTargetHref } from '../edition-work';
 import { creditQualifierLabels, visibleCreditQualifier } from '../../../subject/qualified-relations';
 import { ageText, relatedTarget, spoilerLevel, type CharacterProfileExcerpt } from './profile';
-import type { Item, OverviewValue, Section } from '../overview';
+import type { Item, OverviewValue, Section } from '../overview-context';
 import { withSubjectVisitReturn } from '../subject-visit-navigation';
 import { relationItemRows } from '../relation-item-identity';
 import { pageText, isRecord, type Stmt } from '../reading-values';

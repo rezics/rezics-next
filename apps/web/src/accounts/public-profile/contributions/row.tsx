@@ -4,7 +4,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { DocumentValue, readableDocument } from '../../../features/pages/document-value';
-import type { OverviewValue } from '../../../features/pages/overview';
+import type { OverviewValue } from '../../../features/pages/overview-context';
 import { isRecord } from '../../../features/pages/shared';
 import { feedCardKindLabel, feedCardLinkClassName } from '../../../features/feed/card-presentation';
 import { PublicReplyParent, PublicReviewDetails, feedCardTime } from '../../../features/feed/card-attribution';

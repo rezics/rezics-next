@@ -37,6 +37,8 @@ import { produceIdentityRatingVoteChange } from './vote-event.ts';
 import { IdentityRatingAdmissionPendingError, compareVoteIdentityEpochs } from './vote-admission.ts';
 import {
   normalizeVoteReviewGuard,
+  RatingQuestionNotFoundError,
+  RatingQuestionRetiredError,
   ownVoteReviewWitness,
   readVoteReviewSlots,
   VOTE_SCOPE,
@@ -128,21 +130,6 @@ export type VoteReview = Readonly<{
   currentVote: VoteReviewCurrentVote;
   guard: VoteReviewGuard;
 }>;
-
-export class RatingQuestionNotFoundError extends Error {
-  constructor() {
-    super('Rating question not found');
-    this.name = 'RatingQuestionNotFoundError';
-  }
-}
-
-export class RatingQuestionRetiredError extends Error {
-  readonly reason = 'retired' as const;
-  constructor() {
-    super('Rating question is retired');
-    this.name = 'RatingQuestionRetiredError';
-  }
-}
 
 type Dependencies = {
   pool: Pool;

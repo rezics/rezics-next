@@ -24,7 +24,7 @@ const observation = { state: 'signed-out' };
 let ScreenProfileReader: typeof ScreenProfileReaderComponent;
 let useScreenEpisodeVisit: typeof ScreenEpisodeVisitHook;
 let screenEpisodeReturn: typeof ScreenEpisodeReturnFunction;
-let ScreenReadingBoundary: typeof import('../src/features/pages/data').ScreenReadingBoundary;
+let ScreenReadingBoundary: typeof import('../src/features/pages/screen-reading-boundary').ScreenReadingBoundary;
 let subjectVisitReturn: (value: unknown, locale?: string) => string | undefined;
 
 function statement(id: string, parentId: string): NonNullable<ScreenEpisodeEntry['statement']> {
@@ -179,7 +179,7 @@ async function mountedJourney(startHref = initialHref) {
     .useScreenEpisodeVisit;
   screenEpisodeReturn = (await import('../src/features/catalogue/screen-episode-reader/navigation'))
     .screenEpisodeReturn;
-  ScreenReadingBoundary = (await import('../src/features/pages/data')).ScreenReadingBoundary;
+  ScreenReadingBoundary = (await import('../src/features/pages/screen-reading-boundary')).ScreenReadingBoundary;
   subjectVisitReturn = (await import('../src/features/pages/subject-visit-navigation')).subjectVisitReturn;
   const window = new Window({ url: `https://site.invalid${startHref}` });
   const keys = [

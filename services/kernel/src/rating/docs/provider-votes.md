@@ -4,7 +4,12 @@
 
 A reviewed personal vote can change native counts. Bind its review to the current voter, question and Subject. [Source statistics](provider-figures.md) remain independent.
 
-`createVoteCommands({pool, access, clock?}).putVoteOutcome(actor, input, idempotencyKey)` accepts
+Library importers use [`createProviderVoteCommands({pool, access, clock?})`](../provider-votes.ts).
+The factory selects the review, write and reconciliation methods from one [native vote instance](../votes.ts).
+MAL also reads the original vote slot. AniList calls `requireProviderVoteTarget` with the original actor
+and deadline before replaying a reviewed score.
+
+`putVoteOutcome(actor, input, idempotencyKey)` accepts
 `input: {questionId, targetId, units: number | null, guard?: VoteReviewGuard}`. Its success result remains
 `{vote: Vote | null, component: SessionComponent | null}`. Unconditional callers keep their existing writer,
 receipt and matching-no-op behavior. The HTTP vote body remains unchanged; the guard is an internal producer input.
@@ -17,7 +22,7 @@ this callback so an exact receipt replay can settle a lost acknowledgement after
 does not supply question or identity participant fences. With both `guard` and `observation`, current disclosure
 still precedes replay, while exact reviewed question meaning/scale comparison belongs to fresh execution.
 
-`createVoteCommands({pool, access, clock?}).readVoteReview(actor, questionId, targetId)` returns
+`readVoteReview(actor, questionId, targetId)` returns
 `{question: RatingQuestion, currentVote: OwnCountedVoteObservation, guard: VoteReviewGuard}` for the standard
 question. It obtains `currentVote` from the existing `createOwnCountedVoteReader` prepare/read/finish path, so
 counted zero, clear and proven absence stay distinct and current. The returned guard is closed, copied and recursively
@@ -128,7 +133,7 @@ already-started provider command; receipt reconciliation repeats current authori
 fresh review or effect admission. This linkage fits the existing provider owner's 24-hour window and retains no
 provider payload, scrubbed review, units or Library-local vote authority.
 
-`createVoteCommands({pool, access, clock?})` exports these internal native callables from `votes.ts`:
+Use the same [provider vote commands](../provider-votes.ts) for preparation and reconciliation.
 
 - `preparePutVote(actor: Actor, input: PutVoteInput, idempotencyKey: string): PreparedPutVote` returns
   `{input: PutVoteInput, receipt: PutVoteReceipt}`. Use `input` for `putVoteOutcome`; retain only `receipt` after
@@ -199,7 +204,7 @@ deadline and abort. A completed transaction cannot admit again. Preparation crea
 ## Counted own-score reader
 
 Kernel consumers import `OwnCountedVoteReader` and `OwnCountedVoteReaderDependencies` from
-[Rating's native registration](../register.ts). The reader accepts a database client. The SDK exports
+[Rating’s counted vote reader](../own-votes-counted.ts). The reader accepts a database client. The SDK exports
 portable request, preparation, observation and result data through [models.ts](../../../../../packages/client/src/models.ts).
 Consumers use observations only when the result is `current`; `preparing` retries the same reader instance, actor and
 ordered target IDs. Preserve `counted` (including zero), `clear`, `absent` and `unavailable` as distinct states, and

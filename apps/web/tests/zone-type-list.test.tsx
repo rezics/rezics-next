@@ -5,7 +5,7 @@ import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { ZoneDestinationsContext, ZoneTypeList } = await import('../src/features/pages/type-list');
 
 const node = 'books';

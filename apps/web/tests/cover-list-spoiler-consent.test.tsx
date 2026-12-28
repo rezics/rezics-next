@@ -2,7 +2,7 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
-import type { Item } from '../src/features/pages/overview';
+import type { Item } from '../src/features/pages/overview-context';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);

@@ -5,20 +5,7 @@ import { parseRealmView, realmVisit } from '../realm-community/views';
 import { realmReadingReturn } from '../realm-reading-return';
 import { pollDirectoryCursor, pollDirectoryStatus } from '../realm-community/polls-address';
 import { classificationDestination } from '../realm-community/managed-address';
-
-export const sections = [
-  'overview',
-  'community',
-  'bans',
-  'moderation',
-  'publishing',
-  'classification',
-  'schedule',
-  'settings',
-  'appearance',
-  'lifecycle',
-] as const;
-export type Section = (typeof sections)[number];
+import { sections } from './sections';
 
 export function managementSearch(input: Record<string, unknown>) {
   const section = sections.find((value) => value === input.section);
@@ -67,34 +54,4 @@ export function managementOrigin(value: unknown, realm: Identity, locale: string
     if (realmCatalogueReturnHref(byId + value.slice(path.length), locale)) return value;
   }
   if (realmReadingReturn(visit.sourceHref, locale)) return value;
-}
-
-export type RealmPermissions = { manage: boolean; bans: boolean; reports: boolean; discussions: boolean };
-
-export function permittedSections(
-  permissions: RealmPermissions,
-  hasSchedule: boolean,
-  hasCatalogue: boolean,
-  hasClassification = false,
-): Section[] {
-  const { manage, bans, reports, discussions } = permissions;
-  if (!manage && !bans && !reports && !discussions) return [];
-  return sections.filter((section) => {
-    switch (section) {
-      case 'overview':
-        return true;
-      case 'bans':
-        return bans;
-      case 'moderation':
-        return reports || discussions;
-      case 'classification':
-        return manage && hasClassification;
-      case 'publishing':
-        return manage && hasCatalogue;
-      case 'schedule':
-        return manage && hasSchedule;
-      default:
-        return manage;
-    }
-  });
 }

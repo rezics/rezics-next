@@ -5,7 +5,7 @@ import { pagePositions, type PageOrder } from '../page-order';
 import { PageOrderSelect } from '../page-order-select';
 import { CoverList } from './cover-list';
 import { relationTargetHref } from './edition-work';
-import type { Item } from './overview';
+import type { Item } from './overview-context';
 import type { QualifiedNote } from '../../subject/qualified-relations';
 
 export const CreditOrder = createContext<PageOrder>('original');

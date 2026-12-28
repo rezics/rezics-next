@@ -69,6 +69,11 @@ export function exposureClientScope(
   return true;
 }
 
+/** Identify the principal for a separate Geo grant check. The reference proves no grant. */
+export function geoGrantPrincipalId(requestedBy: string): string | undefined {
+  return parseDelegationReference(requestedBy)?.principalId;
+}
+
 /** Use the same native per-account gate proof for request and operation discovery. */
 export async function authorizeExposureGroup(input: {
   access: Access;
@@ -84,9 +89,9 @@ export async function authorizeExposureGroup(input: {
   if (requiresExplicitExposureGrant(group)) {
     let principalId = actor.accountId;
     if (isGeoExposureGroup(group) && actor.requestedBy !== null) {
-      const delegation = parseDelegationReference(actor.requestedBy);
-      if (!delegation) return false;
-      principalId = delegation.principalId;
+      const principal = geoGrantPrincipalId(actor.requestedBy);
+      if (!principal) return false;
+      principalId = principal;
     }
     const read = async (connection: AccessClient) => {
       if (!(await readExplicitExposureGrant(connection, group, actor.accountId, at))) return false;

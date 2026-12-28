@@ -11,12 +11,8 @@ import { websiteSignInHref } from '../../session/return-target';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { captureCandidateSession } from '../../subject/candidate-lifetime';
 import { estimateLabel } from './estimates';
-import {
-  estimateFields,
-  rememberOpeningEstimate,
-  type EstimateProperty,
-  type OpeningEstimate,
-} from './opening-estimate';
+import { estimateFields, type EstimateProperty } from './estimate-comparison';
+import { rememberOpeningEstimate, type OpeningEstimate } from './opening-estimate';
 import { subjectHref } from '../../subject/subject-href';
 import { bookSubjectPageSize, readBookSubjects, type BookSubject } from '../book-subjects-read';
 import { dismissReadingDisclosure } from './reader-workspace';

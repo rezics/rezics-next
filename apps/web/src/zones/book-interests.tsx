@@ -2,7 +2,7 @@ import type { SidebarSettings } from '@rezics/client';
 import { isBookList, pickZoneName, type CompositionNode } from '@rezics/composition';
 import { useContext } from 'react';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
-import { OverviewContext, type Section } from '../features/pages/overview';
+import { OverviewContext, type Section } from '../features/pages/overview-context';
 import { isRecord, pageText } from '../features/pages/reading-values';
 import { pinnedBookPlans } from '../feeds/pinned-book-plans';
 import { BookInterests } from '../feeds/book-discovery';

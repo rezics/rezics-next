@@ -8,7 +8,7 @@ import type { View } from '@rezics/composition';
 import { agentAccount, avatarSummary, demoAgentSubjects } from '../src/kernel/agent-fixtures.ts';
 import { createFakeKernelFetch, type FixtureAccount } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
-import type { PageMessages } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { agentPath, continueAgentList, loadAgentPage, loadAgentPages } from '../src/features/pages/agent.tsx';
 import { SubjectPage as SubjectPageContent, type SubjectPageData } from '../src/features/pages/subject.tsx';
 import { subjectTabs } from '../src/features/pages/views.ts';

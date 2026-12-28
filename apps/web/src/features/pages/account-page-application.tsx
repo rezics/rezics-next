@@ -4,7 +4,7 @@ import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { viewIsPublic, accountPublicationSource } from './account-profile-reading';
 export { accountCollectionWindowReading } from './account-profile-reading';
-import type { OverviewValue } from './overview';
+import type { OverviewValue } from './overview-context';
 import { Failed, Preview, sectionClass, useOverview, viewHref } from './overview-section';
 import { isRecord, linkClass, linkColor } from './shared';
 import {

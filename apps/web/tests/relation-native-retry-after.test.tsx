@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import type { RelationGroupRequest } from '../src/features/pages/relation-stream-query';
 import {
   admitRelationRetryAt,

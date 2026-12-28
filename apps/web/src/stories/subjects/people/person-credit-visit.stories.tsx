@@ -8,7 +8,8 @@ import { CharacterReadingBinding } from '../../../features/pages/character-readi
 import { creditAssertion, type CreditVisit } from '../../../features/catalogue/credit-inspection/model';
 import { creditReturn } from '../../../features/catalogue/credit-inspection/navigation';
 import { CoverList } from '../../../features/pages/cover-list';
-import { holderItems, type RowValue } from '../../../features/pages/overview';
+import { holderItems } from '../../../features/pages/overview';
+import type { RowValue } from '../../../features/pages/overview-context';
 import { relationFixture, relationActor, relationProperty } from '../../../kernel/fake/catalogue-relations';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { defaultReader } from '../../../subject/reader';

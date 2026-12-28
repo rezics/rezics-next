@@ -33,7 +33,7 @@ import { editorConfig, fromComposition, toComposition } from '../src/features/pa
 
 // These render-only previews do not use the request environment or load page data.
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { PageLocaleProvider } = await import('../src/features/pages/data');
+const { PageLocaleProvider } = await import('../src/features/pages/page-context');
 const { layoutComponents } = await import('../src/features/pages/layout');
 
 const document = (name: string): CompositionDocument => ({

@@ -311,11 +311,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/commands.ts",
-          "edge": "value import \"../rating/question-scale-read.sql\" #1 => services/kernel/src/rating/question-scale-read.sql"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/discovery-mutation.ts",
           "edge": "value import \"../community/discovery-source.ts\" #1 => services/kernel/src/community/discovery-source.ts"
         },
@@ -351,16 +346,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/history-page-context.ts",
-          "edge": "type import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/history-page-context.ts",
-          "edge": "value import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/media.ts",
           "edge": "value import \"../access/account-read.sql\" #1 => services/kernel/src/access/account-read.sql"
         },
@@ -368,16 +353,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/reads.ts",
           "edge": "value import \"../community/ban-current.sql\" #1 => services/kernel/src/community/ban-current.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/reads.ts",
-          "edge": "value import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/reads.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
         },
         {
           "rule": "rule 2",
@@ -403,11 +378,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/reports.ts",
           "edge": "value import \"../community/report-targets.ts\" #1 => services/kernel/src/community/report-targets.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/review-context-eligibility.ts",
-          "edge": "value import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
         },
         {
           "rule": "rule 3",
@@ -469,11 +439,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/collection-list-facts.ts",
           "edge": "type import \"../search/hits.ts\" #1 => services/kernel/src/search/hits.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/collection-reads.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
         },
         {
           "rule": "rule 2",
@@ -542,41 +507,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-anilist.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-bangumi-routes.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-bangumi.ts",
-          "edge": "type import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-bangumi.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-mal-routes.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-mal.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-vndb.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/library/owner-filter-native-binding.ts",
           "edge": "type import \"../search/public-filter-consumer-contract.ts\" #1 => services/kernel/src/search/public-filter-consumer-contract.ts"
         },
@@ -588,47 +518,12 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/personal-routes.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/personal-routes.ts",
           "edge": "value import \"../search/http/routes.ts\" #1 => services/kernel/src/search/http/routes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/shelf-contract.ts",
-          "edge": "type import \"../rating/personal-score.ts\" #1 => services/kernel/src/rating/personal-score.ts"
         },
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/shelf-schemas.ts",
           "edge": "value import \"../search/http/routes.ts\" #1 => services/kernel/src/search/http/routes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/shelf-score.ts",
-          "edge": "value import \"../rating/personal-score.ts\" #1 => services/kernel/src/rating/personal-score.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/viewer-facts.ts",
-          "edge": "value import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/viewer-facts.ts",
-          "edge": "value import \"../rating/register.ts\" #1 => services/kernel/src/rating/register.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/viewer-facts.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/viewer-personal-actions.ts",
-          "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
         },
         {
           "rule": "rule 3",
@@ -771,11 +666,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/own-votes-schemas.ts",
           "edge": "value import \"../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/personal-score.ts",
-          "edge": "type import \"../library/shelf-contract.ts\" #1 => services/kernel/src/library/shelf-contract.ts"
         },
         {
           "rule": "rule 2",
@@ -1036,16 +926,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/semantic/identity-receiving-effects-types.ts",
-          "edge": "type import \"../search/identity-receiving-native-contract.ts\" #1 => services/kernel/src/search/identity-receiving-native-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/identity-receiving-effects-types.ts",
-          "edge": "type import \"../search/identity-receiving-native-contract.ts\" #2 => services/kernel/src/search/identity-receiving-native-contract.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/semantic/identity-receiving-effects.ts",
           "edge": "type import \"../search/identity-receiving-native.ts\" #1 => services/kernel/src/search/identity-receiving-native.ts"
         },
@@ -1053,11 +933,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/identity-receiving-effects.ts",
           "edge": "type import \"../search/identity-receiving-native.ts\" #2 => services/kernel/src/search/identity-receiving-native.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/identity-receiving-effects.ts",
-          "edge": "value import \"../search/identity-receiving-native-contract.ts\" #1 => services/kernel/src/search/identity-receiving-native-contract.ts"
         },
         {
           "rule": "rule 2",
@@ -1284,11 +1159,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/accounts/public-profile/contributions/row.tsx",
-          "edge": "type import \"../../../features/pages/overview\" #1 => apps/web/src/features/pages/overview.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/contributions/row.tsx",
           "edge": "value import \"../../../features/feed/card-attribution\" #1 => apps/web/src/features/feed/card-attribution.tsx"
         },
         {
@@ -1480,11 +1350,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/checkout/orders-current.tsx",
-          "edge": "value import \"../shell/shell\" #1 => apps/web/src/shell/shell.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/checkout/subject-offers.ts",
           "edge": "value import \"../session/cookies\" #1 => apps/web/src/session/cookies.ts"
         },
@@ -1523,16 +1388,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/__root.tsx",
           "edge": "value import \"../shell/error-state\" #1 => apps/web/src/shell/error-state.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/__root.tsx",
-          "edge": "value import \"../shell/locale-navigation/context\" #1 => apps/web/src/shell/locale-navigation/context.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/__root.tsx",
-          "edge": "value import \"../shell/shell\" #1 => apps/web/src/shell/shell.tsx"
         },
         {
           "rule": "rule 2",
@@ -2486,11 +2341,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/presentation-preview-view.tsx",
-          "edge": "value import \"../../shell/feature-slots\" #1 => apps/web/src/shell/feature-slots.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/relation-stream.tsx",
           "edge": "value import \"../catalogue/work-cast/model\" #1 => apps/web/src/features/catalogue/work-cast/model.ts"
         },
@@ -2712,11 +2562,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-slots.tsx",
-          "edge": "value import \"../../shell/feature-slots\" #1 => apps/web/src/shell/feature-slots.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-slots.tsx",
           "edge": "value import \"../catalogue/character-relationships/entry\" #1 => apps/web/src/features/catalogue/character-relationships/entry.tsx"
         },
         {
@@ -2921,43 +2766,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/search/realm-discovery-loader.ts",
-          "edge": "type import \"../community/realm-discovery\" #1 => apps/web/src/community/realm-discovery/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/search/realm-discovery-loader.ts",
-          "edge": "value import \"../community/realm-discovery/source\" #1 => apps/web/src/community/realm-discovery/source.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/search/realm-discovery-owner.ts",
-          "edge": "type import \"../community/realm-discovery\" #1 => apps/web/src/community/realm-discovery/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/search/realm-discovery-section.tsx",
-          "edge": "type import \"../community/realm-discovery\" #1 => apps/web/src/community/realm-discovery/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/search/realm-discovery-section.tsx",
-          "edge": "value import \"../community/realm-discovery\" #1 => apps/web/src/community/realm-discovery/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/search/realm-discovery.tsx",
-          "edge": "value import \"../community/realm-discovery\" #1 => apps/web/src/community/realm-discovery/index.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/search/review-context-details.tsx",
           "edge": "value import \"../threads/revision-provenance-view\" #1 => apps/web/src/threads/revision-provenance-view.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/search/search.tsx",
-          "edge": "type import \"../community/realm-discovery\" #1 => apps/web/src/community/realm-discovery/index.ts"
         },
         {
           "rule": "rule 3",
@@ -3007,16 +2817,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/character-identity-visit/reading.ts",
-          "edge": "type import \"../../pages/overview\" #1 => apps/web/src/features/pages/overview.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/character-identity-visit/view.tsx",
-          "edge": "type import \"../../pages/overview\" #1 => apps/web/src/features/pages/overview.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/character-identity-visit/view.tsx",
           "edge": "value import \"../../pages/cover-list\" #1 => apps/web/src/features/pages/cover-list.tsx"
         },
@@ -3044,11 +2844,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/identity-intake-server.ts",
           "edge": "value import \"../../search/suggestions\" #2 => apps/web/src/search/suggestions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/literary-reader/entry.tsx",
-          "edge": "value import \"../../pages/overview\" #1 => apps/web/src/features/pages/overview.tsx"
         },
         {
           "rule": "rule 2",
@@ -3108,11 +2903,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/subject-sources-page.tsx",
-          "edge": "value import \"../pages/overview\" #1 => apps/web/src/features/pages/overview.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/subject-sources-page.tsx",
           "edge": "value import \"../pages/route-support\" #1 => apps/web/src/features/pages/route-support.tsx"
         },
         {
@@ -3134,16 +2924,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/value-explanation-actions.ts",
           "edge": "value import \"../../subject/load-reader\" #1 => apps/web/src/subject/load-reader.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/work-cast/model.ts",
-          "edge": "type import \"../../pages/overview\" #1 => apps/web/src/features/pages/overview.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/work-cast/view.tsx",
-          "edge": "type import \"../../pages/overview\" #1 => apps/web/src/features/pages/overview.tsx"
         },
         {
           "rule": "rule 2",
@@ -3239,11 +3019,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/zones/zone-shell.tsx",
           "edge": "value import \"../library/subject-slot\" #1 => apps/web/src/library/subject-slot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-shell.tsx",
-          "edge": "value import \"../shell/shell\" #1 => apps/web/src/shell/shell.tsx"
         },
         {
           "rule": "rule 2",
