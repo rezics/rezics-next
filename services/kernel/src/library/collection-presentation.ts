@@ -1,3 +1,5 @@
+import { COLLECTION_TYPE, collectionProfile, type CollectionCapability, type Release } from '@rezics/definitions';
+import { collectionCapabilities } from './collection-capabilities.ts';
 import type { Pool } from 'pg';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -7,7 +9,11 @@ import { libraryActorOf, type CollectionPresentation, type LibraryCoverSummary }
 import { peekLibraryDomain } from './domain-binding.ts';
 import { collectionKind } from './collection-kind.ts';
 
-export type PresentationSelection = { presentationKind?: string | null; coverMediaId?: string | null };
+export type PresentationSelection = {
+  capabilities?: readonly CollectionCapability[];
+  presentationKind?: string | null;
+  coverMediaId?: string | null;
+};
 export type { CollectionPresentation };
 export type PresentationDependencies = {
   pool: Pool;
@@ -26,6 +32,7 @@ export function presentationSelection(input: PresentationSelection): Presentatio
   )
     throw new ProblemError('invalid_request');
   return {
+    ...(input.capabilities === undefined ? {} : { capabilities: collectionCapabilities(input.capabilities) }),
     ...(input.presentationKind === undefined ? {} : { presentationKind: input.presentationKind }),
     ...(input.coverMediaId === undefined ? {} : { coverMediaId: input.coverMediaId }),
   };
@@ -57,10 +64,11 @@ export async function preparePresentationSelection(
   deadline: number,
   reviewedReleaseDigest?: string,
 ): Promise<ProblemError | null> {
-  if (selection.presentationKind == null && selection.coverMediaId == null) return null;
+  if (selection.presentationKind == null && selection.coverMediaId == null && !selection.capabilities?.length)
+    return null;
   const domain = peekLibraryDomain();
   if (!domain) return new ProblemError('dependency_unavailable');
-  if (selection.presentationKind != null) {
+  if (selection.presentationKind != null || selection.capabilities?.length) {
     const active = await domain.identityDisclosure.readActiveRelease(dependencies.pool);
     if (reviewedReleaseDigest !== undefined && active?.digest !== reviewedReleaseDigest)
       return new ProblemError('conflict');
@@ -68,7 +76,10 @@ export async function preparePresentationSelection(
       active && typeof active.release === 'object' && active.release && 'types' in active.release
         ? (active.release as { types: object }).types
         : null;
-    if (!active || !types || !Object.hasOwn(types, selection.presentationKind))
+    if (!active || !types || (selection.presentationKind != null && !Object.hasOwn(types, selection.presentationKind)))
+      return new ProblemError('invalid_request');
+    const profile = collectionProfile(active.release as Release, COLLECTION_TYPE);
+    if (selection.capabilities?.some((capability) => !profile?.capabilities.includes(capability)))
       return new ProblemError('invalid_request');
   }
   if (selection.coverMediaId != null) {

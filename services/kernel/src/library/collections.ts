@@ -17,7 +17,13 @@ import {
   startPlan,
   type ReadingUpdate,
 } from './collection-reading.ts';
-import { isCollectionTarget, type CollectionTarget, type ReadingDestination } from '@rezics/operations/resource';
+import {
+  collectionTargetIdentity,
+  isCatalogueTarget,
+  isCollectionTarget,
+  type CollectionTarget,
+  type ReadingDestination,
+} from '@rezics/operations/resource';
 import { readableMemberTargets, sameMemberTarget } from './member-target.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { writeCollectionMemberApplication } from './collection-member-applications.ts';
@@ -516,6 +522,7 @@ export function createCollectionCommands(config: {
     const description = draft.description === undefined ? null : optionalText(draft.description, DESCRIPTION_LIMIT);
     const visibility = visibilityOf(draft.visibility);
     const selection = presentationSelection(draft);
+    if (draft.membershipKind === 'dynamic' && selection.capabilities !== undefined) throw invalid();
     const rule = draft.membershipKind === 'dynamic' ? parseCollectionRule(draft.rule) : null;
     if (rule?.geo && visibility !== 'private') throw new ProblemError('unsupported_query');
     const copy =
@@ -1074,6 +1081,7 @@ export function createCollectionCommands(config: {
         visibility: visibility !== undefined,
       },
     };
+    if (revision === 0 && selection.capabilities !== undefined) throw invalid();
     if (revision === 0 && actor.kind === 'account' && actor.scopes.includes('collection:update')) {
       const route = routeOf(id);
       if (route !== null && routeOf(actor.accountId) === route) {
@@ -1134,6 +1142,7 @@ export function createCollectionCommands(config: {
       input,
       async (tx, command, route) => {
         const current = await activeCollection(tx, route, id);
+        if (current.membershipKind !== 'curated' && selection.capabilities !== undefined) throw invalid();
         // Built-in membership becomes shareable only through the explicit publication workflow.
         if (
           visibility &&
@@ -1147,6 +1156,7 @@ export function createCollectionCommands(config: {
           title: title ?? current.title,
           description: description === undefined ? current.description : description,
           visibility: visibility ?? current.visibility,
+          capabilities: selection.capabilities ?? current.capabilities ?? [],
           presentationKind:
             selection.presentationKind === undefined ? current.presentationKind : selection.presentationKind,
           coverMediaId: selection.coverMediaId === undefined ? current.coverMediaId : selection.coverMediaId,
@@ -1271,13 +1281,13 @@ export function createCollectionCommands(config: {
   ): Promise<CommandOutcome<CollectionMember & { collectionRevision?: number }>> {
     const note = draft.note === undefined ? null : optionalText(draft.note, NOTE_LIMIT);
     const destination = draft.destination === undefined ? undefined : destinationOf(draft.destination);
-    if (destination && draft.target?.family !== 'subject') throw invalid();
+    if (destination && !isCatalogueTarget(draft.target)) throw invalid();
     const position = positionOf(draft.after);
     const route = collectionRoute(collectionId);
     const owner = accountActor(actor);
     if (!isCollectionTarget(draft.target)) throw invalid();
-    const target = { family: draft.target.family, id: draft.target.id };
-    if (target.family === 'collection' && target.id === collectionId.toLowerCase()) throw invalid();
+    const target = collectionTargetIdentity(draft.target);
+    if (target.family === 'subject' && target.id === collectionId.toLowerCase()) throw invalid();
     let admitted = false;
     let exactSubject = false;
     const input = {
@@ -1306,7 +1316,7 @@ export function createCollectionCommands(config: {
             if (draft.expectedVisibility !== undefined && current.visibility !== draft.expectedVisibility)
               throw new ProblemError('conflict');
             if (
-              target.family === 'subject' &&
+              isCatalogueTarget(target) &&
               !exactSubject &&
               isReadNextCollection(current.id, current.curatorAccountId)
             )
@@ -1353,7 +1363,7 @@ export function createCollectionCommands(config: {
           },
           undefined,
           async (time) => {
-            if (target.family === 'subject') {
+            if (isCatalogueTarget(target)) {
               const subject = await resolveSubject(config, owner, target.id, time);
               exactSubject = subject?.subjectId === target.id;
               admitted = exactSubject || subject?.requestedSubjectId === target.id;
@@ -1678,7 +1688,7 @@ export function createCollectionCommands(config: {
       async (time) => {
         const saved = await readMemberDeletion(pool, route, collectionId, memberId);
         if (!saved || saved.deletionId !== deletion.deletionId) return;
-        if (saved.target.family === 'subject') {
+        if (isCatalogueTarget(saved.target)) {
           const subject = await resolveSubject(config, accountActor(actor), saved.target.id, time);
           readableOriginal =
             subject && (subject.subjectId === saved.target.id || subject.requestedSubjectId === saved.target.id)

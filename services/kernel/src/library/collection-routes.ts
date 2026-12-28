@@ -23,7 +23,7 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { ResourceReader } from '../resource/reader.ts';
-import { languageRanges } from '@rezics/definitions';
+import { COLLECTION_CAPABILITIES, COLLECTION_TYPE, languageRanges } from '@rezics/definitions';
 import { FactSchema } from '../search/http/routes.ts';
 import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/contract/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -52,6 +52,7 @@ import { assertMemberPageCurrent } from './member-viewer-currentness.ts';
 import { withCollectionRetentionDeclaration } from './collection-retention-bounds.ts';
 
 type Dependencies = {
+  exposeSubjects?: (reader: () => ReturnType<typeof createCollectionReads>) => void;
   readFavorites?: FavoriteCollectionReader;
   readResources?: ResourceReader;
   pool: Pool;
@@ -69,11 +70,18 @@ const id = t.String();
 const nullableString = t.Union([t.String(), t.Null()]);
 const visibility = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
 const revision = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+const capabilities = t.Array(t.Enum(COLLECTION_CAPABILITIES), {
+  maxItems: COLLECTION_CAPABILITIES.length,
+  uniqueItems: true,
+});
 export function collectionSchema() {
   return memoizedValue(collectionSchema, () =>
     t.Object(
       {
         id,
+        type: t.Literal(COLLECTION_TYPE),
+        subjectOwner: t.Literal('library'),
+        capabilities,
         membershipKind: t.Literal('curated'),
         curatorAccountId: t.Union([id, t.Null()]),
         title: t.String(),
@@ -175,6 +183,9 @@ function dynamicMetadata() {
   return memoizedValue(dynamicMetadata, () =>
     (() => {
       const {
+        type: _type,
+        subjectOwner: _subjectOwner,
+        capabilities: _capabilities,
         memberCount: _count,
         orderEpoch: _order,
         createdAt: _created,
@@ -338,6 +349,7 @@ const metadataHistoryField = t.Union([
   t.Literal('description'),
   t.Literal('visibility'),
   t.Literal('presentationKind'),
+  t.Literal('capabilities'),
   t.Literal('coverMediaId'),
 ]);
 const metadataHistoryBasis = t.Object(
@@ -369,7 +381,7 @@ const metadataHistoryPageResponse = t.Object(
         {
           revision,
           recordedAt: t.String(),
-          changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 5 }),
+          changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 6 }),
         },
         closed,
       ),
@@ -397,6 +409,7 @@ function historicalSnapshot() {
         description: nullableString,
         visibility,
         presentationKind: nullableString,
+        capabilities,
         cover: historicalCover(),
       },
       closed,
@@ -410,7 +423,7 @@ function metadataHistoryChangeResponse() {
         collectionId: id,
         revision,
         recordedAt: t.String(),
-        changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 5 }),
+        changedFields: t.Array(metadataHistoryField, { minItems: 1, maxItems: 6 }),
         before: historicalSnapshot(),
         after: historicalSnapshot(),
         basis: metadataHistoryBasis,
@@ -692,6 +705,9 @@ function collectionView(value: Collection, actor: Actor) {
     title,
     description,
     visibility,
+    type: COLLECTION_TYPE as typeof COLLECTION_TYPE,
+    subjectOwner: 'library' as const,
+    capabilities: [...(value.capabilities ?? [])],
     membershipKind: 'curated' as const,
     revision,
     memberCount: canManageUnavailable(actor, curatorAccountId) ? memberCount : null,
@@ -852,6 +868,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       ...(dependencies.workClient ? { workClient: dependencies.workClient } : {}),
       ...(dependencies.search ? { search: dependencies.search } : {}),
     }));
+  dependencies.exposeSubjects?.(read);
   const history = () =>
     (structureHistory ??= createCollectionStructureHistory({
       pool,
@@ -1086,7 +1103,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         headers: headers(),
         body: strict(
           t.Union([
-            t.Object(createMetadata, closed),
+            t.Object({ ...createMetadata, capabilities: t.Optional(capabilities) }, closed),
             t.Object(
               {
                 title: createMetadata.title,
@@ -1100,6 +1117,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                 title: createMetadata.title,
                 description: createMetadata.description,
                 visibility: t.Literal('private'),
+                capabilities: t.Optional(capabilities),
                 plan: planSchema(),
               },
               closed,
@@ -1109,6 +1127,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                 title: createMetadata.title,
                 description: createMetadata.description,
                 visibility: t.Literal('private'),
+                capabilities: t.Optional(capabilities),
                 copy: t.Object(
                   {
                     ...copySelectionBody,
@@ -1504,6 +1523,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               title: t.Optional(t.String()),
               description: t.Optional(nullableString),
               visibility: t.Optional(visibility),
+              capabilities: t.Optional(capabilities),
               presentationKind: t.Optional(nullableString),
               coverMediaId: t.Optional(t.Union([t.String({ format: 'uuid' }), t.Null()])),
             },

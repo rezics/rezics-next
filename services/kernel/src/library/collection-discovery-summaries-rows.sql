@@ -2,7 +2,7 @@
 SELECT c.collection_id::text AS id, c.route, c.title, c.description, c.visibility, c.state,
        c.membership_kind AS "membershipKind", c.revision, c.member_count AS "memberCount",
        c.order_epoch AS "orderEpoch", c.source_generation::text AS "sourceGeneration",
-       c.presentation_kind AS "presentationKind", c.cover_media_id::text AS "coverMediaId",
+       c.capabilities, c.presentation_kind AS "presentationKind", c.cover_media_id::text AS "coverMediaId",
        c.created_at::text AS "createdAt", c.updated_at::text AS "updatedAt",
        CASE WHEN c.membership_kind='curated'
          THEN trunc(extract(epoch FROM c.updated_at) * 1000000)::text END AS "updatedAtEpochMicros",

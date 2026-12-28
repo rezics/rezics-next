@@ -1,3 +1,5 @@
+import { COLLECTION_TYPE, type CollectionCapability } from '@rezics/definitions';
+import { collectionCapabilities } from './collection-capabilities.ts';
 import { createHmac } from 'node:crypto';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
@@ -66,7 +68,7 @@ import {
   collectionDirectoryRowPlan,
 } from './collection-directory-bounds.ts';
 import memberContext from './collection-reads-member-context.sql';
-import { readingDay, readingTarget, type CollectionReading } from '@rezics/operations/resource';
+import { isCatalogueTarget, readingDay, readingTarget, type CollectionReading } from '@rezics/operations/resource';
 import calendarPage from './collection-reads-calendar.sql';
 import memberPage from './collection-reads-members.sql';
 import copySelectionMembers from './collection-private-copy-selection.sql';
@@ -134,9 +136,11 @@ type MemberRow = Awaited<ReturnType<typeof memberPage.run>>[number];
 type Sink = CollectionReadObservation;
 export type CollectionView = CollectionPresentation &
   Partial<CollectionPreview> & {
-    // Older internal callers may construct the curated presentation without wire-only fields.
-    membershipKind?: 'curated';
-    orderEpoch?: number;
+    type: typeof COLLECTION_TYPE;
+    subjectOwner: 'library';
+    capabilities: CollectionCapability[];
+    membershipKind: 'curated';
+    orderEpoch: number;
     id: string;
     curatorAccountId: string | null;
     title: string;
@@ -157,14 +161,19 @@ export type CollectionView = CollectionPresentation &
     copiedFrom?: { id: string; title: string; canReview?: boolean; review?: CopyReview };
   };
 
-export type CuratedCollectionView = CollectionView & {
-  membershipKind: 'curated';
-  orderEpoch: number;
-};
-
 export type SavedDynamicCollectionView = Omit<
   CollectionView,
-  'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt' | 'copiedFrom' | 'reading' | 'readNext'
+  | 'type'
+  | 'subjectOwner'
+  | 'capabilities'
+  | 'membershipKind'
+  | 'memberCount'
+  | 'orderEpoch'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'copiedFrom'
+  | 'reading'
+  | 'readNext'
 > & {
   membershipKind: 'dynamic';
   builtinKind?: BuiltinCollectionView['builtinKind'];
@@ -176,7 +185,7 @@ export type CollectionResourceView =
       allowedVisibilityActions?: ('private' | 'unlisted' | 'public')[];
     });
 
-/** Check the required wire fields without expanding the older curated caller guarantee. */
+/** Keep the two native page shapes explicit at the wire boundary. */
 export function collectionReadView(value: CollectionResourceView) {
   if ('membershipKind' in value && value.membershipKind === 'dynamic') {
     const { allowedVisibilityActions, ...view } = value;
@@ -260,6 +269,7 @@ function collectionView(row: {
   title: string;
   description: string | null;
   visibility: string;
+  capabilities: readonly (string | null)[];
   presentationKind: string | null;
   membershipKind?: string;
   builtinKind?: string | null;
@@ -268,7 +278,7 @@ function collectionView(row: {
   orderEpoch: number;
   createdAt: string;
   updatedAt: string;
-}): CuratedCollectionView | SavedDynamicCollectionView {
+}): CollectionView | SavedDynamicCollectionView {
   if (row.visibility !== 'private' && row.visibility !== 'unlisted' && row.visibility !== 'public') throw notFound();
   if (row.membershipKind === 'dynamic')
     return {
@@ -286,6 +296,9 @@ function collectionView(row: {
     };
   return {
     ...collectionPresentation(row),
+    type: COLLECTION_TYPE,
+    subjectOwner: 'library',
+    capabilities: collectionCapabilities(row.capabilities),
     membershipKind: 'curated',
     id: row.id,
     curatorAccountId: row.curatorAccountId,
@@ -378,6 +391,8 @@ export function createCollectionReads(
 
   return {
     readCollection,
+    readStoredHeader: loadCollection,
+    readCollectionSubject,
     readCollectionSummary,
     readPrivateCopySelection,
     readCollectionMetadataHistory,
@@ -537,6 +552,21 @@ export function createCollectionReads(
     work?: AccessWorkAccounting,
   ): Promise<StoredCollection | null> {
     return withReadableCollection(viewer, id, deadline, async (_client, row) => row, observation, work);
+  }
+
+  // The Subject identity uses the same native record as the editor. No catalogue
+  // stub, copied title, membership mirror or private count is published.
+  async function readCollectionSubject(viewer: Actor, id: string, deadline: number) {
+    const row = await loadCollection(viewer, id, deadline);
+    if (!row || row.membershipKind !== 'curated') return null;
+    return {
+      id: row.id,
+      type: COLLECTION_TYPE,
+      title: row.title,
+      description: row.description,
+      revision: row.revision,
+      capabilities: collectionCapabilities(row.capabilities),
+    } as const;
   }
 
   /** Following needs the authorized title, without unrelated cover/editor presentation. */
@@ -784,11 +814,11 @@ export function createCollectionReads(
     const publicVisibility = await readableMemberTargets(
       dependencies,
       ANONYMOUS,
-      targets.filter((target) => target.family === 'subject'),
+      targets.filter(isCatalogueTarget),
       deadline,
     );
     if (publicVisibility.some((value) => !value)) throw notFound();
-    const native = targets.filter((target) => target.family !== 'subject');
+    const native = targets.filter((target) => !isCatalogueTarget(target));
     const summaries = await memberResources(dependencies, ANONYMOUS, native, deadline);
     if (summaries.some((value) => !value)) throw notFound();
     const available = await discloseDestinations(dependencies, ANONYMOUS, before.members, deadline, languages, viewer);
@@ -824,7 +854,7 @@ export function createCollectionReads(
         ...(destination ? { destination } : {}),
         target,
         subjectId: row.subjectId,
-        ...(target.family === 'subject' ? {} : { resource: summaries[nativeIndex++]! }),
+        ...(isCatalogueTarget(target) ? {} : { resource: summaries[nativeIndex++]! }),
       };
     });
     return {
@@ -1068,6 +1098,7 @@ export function createCollectionReads(
         title: snapshot.title,
         description: snapshot.description,
         visibility: snapshot.visibility,
+        capabilities: [...(snapshot.capabilities ?? [])],
         presentationKind: snapshot.presentationKind,
         cover,
       };
@@ -1092,7 +1123,7 @@ export function createCollectionReads(
     },
     deadline = deadlineFor(WORK_STEP_DEADLINE_MS),
     ownerManagement = false,
-  ): Promise<CuratedCollectionView | SavedDynamicCollectionView> {
+  ): Promise<CollectionView | SavedDynamicCollectionView> {
     const owner = ownerManagement && viewer.kind === 'account' && viewer.accountId === row.curatorAccountId;
     const cover =
       row.coverMediaId === null
@@ -1868,18 +1899,20 @@ export function createCollectionReads(
     collectionId: string,
     options: { cursor?: string | null; limit?: number } = {},
     deadline: number = deadlineFor(WORK_STEP_DEADLINE_MS),
-    projection: 'all' | 'subjects' = 'all',
+    projection: 'all' | 'subjects' | 'disclosed' = 'all',
     languages?: readonly string[],
+    subjectBinding?: { release: string; revision: number },
   ): Promise<{ members: MemberView[]; next: string | null }> {
     const page = pageRequest(options, ['cursor', 'limit']);
     const binding: CursorBinding = {
-      operation: 'library.collection.members',
-      parameters: { collectionId },
+      operation: subjectBinding ? 'subject.members' : 'library.collection.members',
+      parameters: { collectionId, ...subjectBinding },
     };
     async function capture() {
       const result = await withReadableCollection(viewer, collectionId, deadline, async (client, collection) => {
         if (collection.membershipKind === 'dynamic') throw new ProblemError('unsupported_query');
         const route = routeOf(collectionId)!;
+        if (subjectBinding && collection.revision !== subjectBinding.revision) throw new ProblemError('stale_cursor');
         const position = memberPosition(
           unseal(cursorToken(page.cursor), binding),
           route,
@@ -1903,6 +1936,15 @@ export function createCollectionReads(
     const { collection, rows } = original;
     const considered = rows.slice(0, page.limit);
     const hasMore = rows.length > page.limit;
+    let revalidated = false;
+    const revalidate = async () => {
+      // Check the entire admitted prefix including the lookahead after foreign reads.
+      const current = await capture();
+      if (JSON.stringify(current) !== JSON.stringify(original)) throw new ProblemError('stale_cursor');
+      revalidated = true;
+    };
+    const { routeKey } = dependencies;
+    if (projection === 'disclosed' && !routeKey) throw new ProblemError('dependency_unavailable');
     const members = await discloseOccurrences(
       dependencies,
       viewer,
@@ -1910,12 +1952,12 @@ export function createCollectionReads(
       projection === 'subjects' ? considered.filter((row) => row.targetFamily === 'subject') : considered,
       deadline,
       projection === 'all' && canManageUnavailable(viewer, collection.curatorAccountId),
-      undefined,
+      projection === 'disclosed' && routeKey
+        ? { routeKey, revalidate, ...(languages ? { languages } : {}) }
+        : undefined,
       languages,
     );
-    // Recheck the entire admitted prefix, including the lookahead, after resolving all targets.
-    const current = await capture();
-    if (JSON.stringify(current) !== JSON.stringify(original)) throw new ProblemError('stale_cursor');
+    if (!revalidated) await revalidate();
     const last = considered.at(-1);
     return nativeMemberPage(
       members,

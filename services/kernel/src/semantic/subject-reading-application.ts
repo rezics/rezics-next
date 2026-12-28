@@ -13,7 +13,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { readSummaryWitness, summaryPositionRegion } from './summary-currentness.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
 import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/subject-read-observation.ts';
-import type { Release } from '@rezics/definitions';
+import { collectionProfile, type CollectionProfile, type Release } from '@rezics/definitions/contract';
 import type { Source } from '@rezics/definitions/bulk';
 import { publicationDate } from './publication-date.ts';
 import type { Pool, PoolClient } from 'pg';
@@ -269,6 +269,7 @@ export type SubjectReadingPageRequest = {
 };
 export type SubjectReadingPageAnswer = {
   subject: Item;
+  collection?: CollectionProfile;
   maintainedWordCount?: string;
   selectedSynopsis?: SelectedSynopsisResult;
   reviewedIdentity?: ReviewedPersonEndpoint | null;
@@ -2156,10 +2157,13 @@ async function readSubjectNative(
             // The bulk preview covers all Global relation properties, and this reader has no private links.
             if (publicGlobal && !globalPages.has(property)) continue;
             const groupedSelection = group?.selected.get(property);
-            const { selected, facts: current, complete } =
-              groupedSelection && groupedFacts
-                ? { selected: groupedSelection, facts: groupedFacts, complete: true }
-                : await readProperty(property);
+            const {
+              selected,
+              facts: current,
+              complete,
+            } = groupedSelection && groupedFacts
+              ? { selected: groupedSelection, facts: groupedFacts, complete: true }
+              : await readProperty(property);
             const start = statementFacts.length;
             for (const entry of selected) {
               const fact = current.get(
@@ -3052,8 +3056,10 @@ async function readAdmittedSubjectPage(
     })),
     result.component,
   ];
+  const collection = collectionProfile(release, result.subject.type);
   const answer: SubjectReadingPageAnswer = {
     subject: result.subject,
+    ...(collection ? { collection } : {}),
     ...(result.maintainedWordCount ? { maintainedWordCount: result.maintainedWordCount } : {}),
     ...(result.selectedSynopsis ? { selectedSynopsis: result.selectedSynopsis } : {}),
     ...(input.reviewIdentity ? { reviewedIdentity: result.reviewedIdentity ?? null } : {}),

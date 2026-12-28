@@ -847,6 +847,8 @@ BEGIN
   IF OLD.curator_account_id IS DISTINCT FROM NEW.curator_account_id THEN
     DELETE FROM library.collection_structure_history_head
      WHERE route = NEW.route AND collection_id = NEW.collection_id;
+    DELETE FROM library.collection_designation
+     WHERE route = NEW.route AND target_id = NEW.collection_id AND NOT catalogue;
   END IF;
   RETURN NEW;
 END;
@@ -2920,6 +2922,7 @@ CREATE TABLE library.collection (
     builtin_state_id text,
     source_generation bigint DEFAULT 0 NOT NULL,
     presentation_kind text,
+    capabilities text[] DEFAULT '{}'::text[] NOT NULL,
     cover_media_id uuid,
     deletion_id uuid,
     rule_filter jsonb,
@@ -2945,6 +2948,7 @@ CASE membership_kind
     ELSE false
 END),
     CONSTRAINT collection_builtin_kind_check CHECK ((builtin_kind = ANY (ARRAY['everything'::text, 'state'::text]))),
+    CONSTRAINT collection_capabilities_check CHECK (((cardinality(capabilities) <= 5) AND (capabilities <@ ARRAY['playlist'::text, 'album'::text, 'series'::text, 'reading'::text, 'gallery'::text]) AND ((membership_kind = 'curated'::text) OR (cardinality(capabilities) = 0)))),
     CONSTRAINT collection_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
     CONSTRAINT collection_check1 CHECK ((route = ((get_byte(uuid_send(curator_account_id), 10) * 256) + get_byte(uuid_send(curator_account_id), 11)))),
     CONSTRAINT collection_copy_selection_check CHECK (copy_selection IS NULL OR
@@ -3068,6 +3072,26 @@ CREATE TABLE library.collection_archive_recovery_record (
     CONSTRAINT collection_archive_recovery_record_ordered_count_check CHECK ((ordered_count >= 0)),
     CONSTRAINT collection_archive_recovery_record_record_kind_check CHECK ((record_kind = ANY (ARRAY['collection'::text, 'occurrence'::text]))),
     CONSTRAINT collection_archive_recovery_record_pkey PRIMARY KEY (route, account_id, upload_id, record_kind, collection_id, source_id)
+);
+
+CREATE TABLE library.collection_designation (
+    route integer NOT NULL,
+    target_id uuid NOT NULL,
+    catalogue boolean NOT NULL,
+    revision_id uuid NOT NULL,
+    target_revision integer NOT NULL,
+    purpose text,
+    issuer_id uuid,
+    curated_id uuid GENERATED ALWAYS AS (
+CASE
+    WHEN catalogue THEN NULL::uuid
+    ELSE target_id
+END) STORED,
+    CONSTRAINT collection_designation_issuer CHECK (((purpose IS NULL) OR catalogue) = (issuer_id IS NULL)),
+    CONSTRAINT collection_designation_purpose CHECK ((purpose = ANY (ARRAY['collection'::text, 'playlist'::text, 'series'::text, 'album'::text, 'release'::text, 'order'::text]))),
+    CONSTRAINT collection_designation_revision CHECK ((target_revision > 0)),
+    CONSTRAINT collection_designation_route CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
+    CONSTRAINT collection_designation_pkey PRIMARY KEY (route, target_id, catalogue)
 );
 
 CREATE TABLE library.collection_kind_audience_origin (
@@ -3309,14 +3333,16 @@ CREATE TABLE library.collection_metadata_history (
     after_description text,
     before_visibility text NOT NULL,
     after_visibility text NOT NULL,
+    before_capabilities text[] NOT NULL,
+    after_capabilities text[] NOT NULL,
     before_presentation_kind text,
     after_presentation_kind text,
     before_cover_media_id uuid,
     after_cover_media_id uuid,
     CONSTRAINT collection_metadata_history_after_visibility_check CHECK ((after_visibility = ANY (ARRAY['private'::text, 'unlisted'::text, 'public'::text]))),
     CONSTRAINT collection_metadata_history_before_visibility_check CHECK ((before_visibility = ANY (ARRAY['private'::text, 'unlisted'::text, 'public'::text]))),
-    CONSTRAINT collection_metadata_history_changed_fields_check CHECK ((cardinality(changed_fields) BETWEEN 1 AND 5)),
-    CONSTRAINT collection_metadata_history_changed_fields_check1 CHECK ((changed_fields <@ ARRAY['title'::text, 'description'::text, 'visibility'::text, 'presentationKind'::text, 'coverMediaId'::text])),
+    CONSTRAINT collection_metadata_history_changed_fields_check CHECK ((cardinality(changed_fields) BETWEEN 1 AND 6)),
+    CONSTRAINT collection_metadata_history_changed_fields_check1 CHECK ((changed_fields <@ ARRAY['title'::text, 'description'::text, 'visibility'::text, 'presentationKind'::text, 'capabilities'::text, 'coverMediaId'::text])),
     CONSTRAINT collection_metadata_history_revision_check CHECK ((revision >= 2)),
     CONSTRAINT collection_metadata_history_pkey PRIMARY KEY (route, collection_id, revision)
 );
@@ -6788,6 +6814,8 @@ CREATE INDEX collection_deletion_due ON library.collection (route, purge_after, 
 
 CREATE INDEX collection_deletion_pending_legacy ON library.collection (route, collection_id) WHERE ((state = 'deleted'::text) AND (deleted_at IS NULL));
 
+CREATE INDEX collection_designation_parent ON library.collection_designation (route, curated_id) WHERE (curated_id IS NOT NULL);
+
 CREATE INDEX collection_destination_kind ON library.collection (route, curator_account_id, COALESCE("left"(presentation_kind, 129), ''::text) COLLATE "C", updated_at DESC, collection_id DESC) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
 
 CREATE INDEX collection_destination_recent ON library.collection (route, curator_account_id, updated_at DESC, collection_id DESC) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
@@ -7804,6 +7832,9 @@ ALTER TABLE library.canonical_source_state
     ADD CONSTRAINT canonical_source_state_route_collection_id_fkey
     FOREIGN KEY (route, collection_id)
     REFERENCES library.collection(route, collection_id);
+
+ALTER TABLE library.collection_designation
+    ADD CONSTRAINT collection_designation_curated_parent FOREIGN KEY (route, curated_id) REFERENCES library.collection(route, collection_id) ON DELETE CASCADE;
 
 ALTER TABLE library.collection_kind_audience_origin
     ADD CONSTRAINT collection_kind_audience_orig_route_collection_id_audience_fkey

@@ -29,10 +29,16 @@ function memberChangedEvent() {
       {
         collectionId: id,
         memberId: id,
-        target: Type.Object(
-          { family: Type.Union(COLLECTION_TARGET_FAMILIES.map((family) => Type.Literal(family))), id },
-          { additionalProperties: false },
-        ),
+        target: Type.Union([
+          Type.Object(
+            { family: Type.Union(COLLECTION_TARGET_FAMILIES.map((family) => Type.Literal(family))), id },
+            { additionalProperties: false },
+          ),
+          Type.Object(
+            { family: Type.Literal('subject'), id, subjectOwner: Type.Literal('library') },
+            { additionalProperties: false },
+          ),
+        ]),
       },
       { additionalProperties: false },
     ),
@@ -41,6 +47,10 @@ function memberChangedEvent() {
 
 /** Closed library events. Private updates identify the changed item without exposing its state. Collection events carry the collection id; a member fact carries its occurrence and native target. */
 export const LIBRARY_EVENTS = {
+  'com.rezics.library.collection.designation.changed.v1': Type.Object(
+    { targetId: id, catalogue: Type.Boolean() },
+    { additionalProperties: false },
+  ),
   'com.rezics.library.reading-feedback.changed.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.reading-totals.changed.v1': Type.Object(
     { subjectId: id, partition: Type.Integer({ minimum: 0, maximum: 4095 }) },

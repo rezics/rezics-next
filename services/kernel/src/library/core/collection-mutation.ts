@@ -6,7 +6,11 @@ export function collectionMetadataChangedFields(
   before: CollectionMetadataSnapshot,
   after: CollectionMetadataSnapshot,
 ): CollectionMetadataField[] {
-  return COLLECTION_METADATA_FIELDS.filter((field) => before[field] !== after[field]);
+  return COLLECTION_METADATA_FIELDS.filter((field) =>
+    field === 'capabilities'
+      ? (before.capabilities ?? []).join() !== (after.capabilities ?? []).join()
+      : before[field] !== after[field],
+  );
 }
 
 export function collectionMetadataMutationPlan(before: Collection, after: Collection) {

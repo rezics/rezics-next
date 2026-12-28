@@ -1,3 +1,12 @@
+import { COLLECTION_CAPABILITIES } from '@rezics/definitions/contract';
+import { collectionTargetSchema, resourceSummarySchema } from '../../resource/schemas.ts';
+import type { ManagedCollectionReader } from '../contract/collection-subject.ts';
+import {
+  managedOccurrence,
+  editorialOccurrences,
+  managedSubjectResponse,
+  membershipProfile,
+} from '../collection-members.ts';
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import { requireLiveJob, type AdmissionYield, type JobContext } from '../../http/job.ts';
 import { runSubjectCreation } from './create-admission.ts';
@@ -58,6 +67,7 @@ import { httpWriteSessions, withBoundedReadConnection, withBoundedReadOnlyTransa
 import { isRelationProperty, relationSlotForApi, SubjectInputError } from '../item.ts';
 import { createSubject, SubjectAccessDeniedError, subjectRoute, subjectTarget } from '../subject.ts';
 import { DATA_TYPES, isCastCreditProperty, MAX_SLOT_SELECTION, type DataType, type Release } from '@rezics/definitions';
+import { admitGroup } from '../../access/gates/admission.ts';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization, type AuthorizationAnchor } from '../../access/resource-authorization.ts';
 import { createResourceCreationManifest } from '../../access/creation-manifest.ts';
@@ -95,6 +105,7 @@ import {
   relatedReadEligibility,
   prepareSubjectDetailCheck,
   subjectReadEligibility,
+  readAuthorizedSubjectIdentity,
 } from '../eligibility.ts';
 import { listSubjectLinks, listSubjectRelations, waitForSubjectLinks } from '../links.ts';
 import { waitForRelatedSubjectLinks } from '../link-freshness.ts';
@@ -434,11 +445,19 @@ const viewerActionEntry = t.Object(
   },
   { additionalProperties: false },
 );
+const membershipDirection = t.Union([t.Literal('forward'), t.Literal('inverse')]);
+const membershipProfileFields = {
+  property: t.String(),
+  direction: membershipDirection,
+  capabilities: t.Array(t.Enum(COLLECTION_CAPABILITIES)),
+  subjectOwner: t.Optional(t.Literal('library')),
+};
 function readResponse() {
   return memoizedValue(readResponse, () =>
     t.Object(
       {
         subject: ItemSchema(),
+        collection: t.Optional(t.Object(membershipProfileFields, { additionalProperties: false })),
         maintainedWordCount: t.Optional(t.String({ format: 'uuid' })),
         selectedSynopsis: t.Optional(
           t.Union([
@@ -750,6 +769,7 @@ function reactionCountResponse() {
   );
 }
 type SubjectRouteDependencies = {
+  collectionSubjects?: () => ManagedCollectionReader<Actor> | undefined;
   pool: Pool;
   routeKey: Uint8Array;
   tokens: KeyRing;
@@ -822,9 +842,25 @@ function moderationError(error: unknown): never {
 
 function subjectRoutes(
   app: ReturnType<typeof createApp>,
-  { pool, routeKey, tokens, access, clock, viewerActionBindings, reading, checkIntroduction }: SubjectRouteDependencies,
+  {
+    pool,
+    routeKey,
+    tokens,
+    access,
+    clock,
+    viewerActionBindings,
+    reading,
+    checkIntroduction,
+    collectionSubjects,
+  }: SubjectRouteDependencies,
 ) {
   const { AdoptionBody, adoptionResponse } = adoptionSchemas();
+  async function managedReader(actor: Actor, deadline: number) {
+    await admitGroup({ pool, access, actor, deadline, clock, group: 'collections', clientAction: 'collection:read' });
+    const reader = collectionSubjects?.();
+    if (!reader) throw new ProblemError('not_found');
+    return reader;
+  }
   const subjectReading = reading ?? nativeSubjectReadingApplication();
   const writeSlots = httpWriteSessions(pool);
   // Only a queue hint. Leave preflight and invalid-key errors in the
@@ -1511,6 +1547,7 @@ function subjectRoutes(
         query: t.Object({
           context: t.Optional(EditorialBodyContext),
           language: t.Optional(t.String()),
+          subjectOwner: t.Optional(t.Literal('library')),
           includeViewerActions: t.Optional(t.Boolean()),
           includeCountMaintenance: t.Optional(t.Boolean()),
           includeDocuments: t.Optional(t.Boolean()),
@@ -1530,10 +1567,16 @@ function subjectRoutes(
           308: withHeaders(redirectResponse, { location: t.String() }),
           400: problemSchema('invalid_request'),
           401: unauthorized(),
-          403: problemSchema('forbidden'),
+          403: problemSchema('forbidden', 'platform_closed'),
           404: problemSchema('not_found'),
           409: problemSchema('conflict'),
-          503: problemSchema('semantic_not_ready', 'overloaded', 'deadline_exceeded'),
+          503: problemSchema(
+            'semantic_not_ready',
+            'dependency_unavailable',
+            'partition_unavailable',
+            'overloaded',
+            'deadline_exceeded',
+          ),
         },
         detail: {
           operationId: 'subject.get',
@@ -1572,6 +1615,31 @@ function subjectRoutes(
           throw new ProblemError('invalid_request');
         if (routeOf(params.id) === null) throw new ProblemError('not_found');
         const languages = languageRanges(request.headers.get('accept-language'), query.language);
+        if (query.subjectOwner === 'library') {
+          set.headers['cache-control'] = 'private, no-store';
+          if (
+            (query.context ?? GLOBAL_CONTEXT) !== GLOBAL_CONTEXT ||
+            reviewIdentity ||
+            selectedSynopsis ||
+            query.includeViewerActions ||
+            query.includeCountMaintenance ||
+            query.includeDocuments
+          )
+            throw new ProblemError('invalid_request');
+          const { active, row } = await admission.run('normal', job, async () => {
+            const reader = await managedReader(actor, job.deadline);
+            const active = await effectiveRelease(pool, GLOBAL_CONTEXT, false, job.deadline);
+            if (!active) throw new ProblemError('semantic_not_ready');
+            return { active, row: await reader.readCollectionSubject(actor, params.id, job.deadline) };
+          });
+          if (!row) throw new ProblemError('not_found');
+          set.headers.etag = `"${row.revision}"`;
+          try {
+            return managedSubjectResponse(row, active.release, active.digest);
+          } catch (error) {
+            return candidateError(error);
+          }
+        }
         let bindings: ViewerActionBindings | undefined;
         if (query.includeViewerActions) {
           try {
@@ -3254,6 +3322,201 @@ function subjectRoutes(
             set.headers.location = `/v1/subjects/${error.to}/links${new URL(request.url).search}`;
             return { redirect: { from: error.from, to: error.to } };
           }
+          return candidateError(error);
+        }
+      },
+    )
+    .get(
+      '/v1/subjects/:id/members',
+      {
+        params: t.Object({ id: t.String() }),
+        query: t.Object(
+          {
+            ...pageQuery,
+            subjectOwner: t.Optional(t.Literal('library')),
+            property: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
+            direction: t.Optional(membershipDirection),
+            context: t.Optional(EditorialBodyContext),
+            language: t.Optional(t.String({ pattern: '^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$' })),
+          },
+          { additionalProperties: false },
+        ),
+        response: {
+          200: withHeaders(
+            t.Object(
+              {
+                collection: t.Object(
+                  {
+                    ...membershipProfileFields,
+                    id: t.String({ format: 'uuid' }),
+                    type: t.String(),
+                    revision: t.Integer({ minimum: 1 }),
+                    release: t.String(),
+                    context: t.String({ format: 'uuid' }),
+                  },
+                  { additionalProperties: false },
+                ),
+                members: t.Array(
+                  t.Object(
+                    {
+                      id: t.String({ format: 'uuid' }),
+                      holder: t.String({ format: 'uuid' }),
+                      target: t.Union([collectionTargetSchema(), t.Null()]),
+                      summary: t.Union([SubjectSummarySchema, t.Null()]),
+                      statement: t.Optional(StatementSchema()),
+                      related: t.Optional(t.Record(t.String(), RelatedSubjectSummarySchema)),
+                      external: t.Optional(t.Union([t.String(), t.Null()])),
+                      resource: t.Optional(t.Union([resourceSummarySchema(), t.Null()])),
+                      note: t.Optional(t.Union([t.String(), t.Null()])),
+                      addedAt: t.Optional(t.String({ format: 'date-time' })),
+                    },
+                    { additionalProperties: false },
+                  ),
+                  { maxItems: 100 },
+                ),
+                next: t.Union([t.String(), t.Null()]),
+                count: t.Optional(t.Object({ value: t.Integer({ minimum: 0 }), exact: t.Boolean() })),
+                partial: t.Optional(t.Boolean()),
+                freshness: t.Optional(
+                  t.Object(
+                    {
+                      consistency: t.Literal('eventual'),
+                      target_seconds: t.Literal(10),
+                      caught_up: t.Boolean(),
+                    },
+                    { additionalProperties: false },
+                  ),
+                ),
+              },
+              { additionalProperties: false },
+            ),
+            cacheControl,
+          ),
+          308: withHeaders(redirectResponse, { location: t.String() }),
+          ...listingErrors(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed'),
+          409: problemSchema('stale_cursor'),
+          503: problemSchema(
+            'semantic_not_ready',
+            'dependency_unavailable',
+            'partition_unavailable',
+            'overloaded',
+            'deadline_exceeded',
+          ),
+        },
+        detail: {
+          operationId: 'subject.members',
+          'x-exposure': 'public',
+          'x-action': 'subject:read',
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ params, query, actor, authorize, admission, job, session, set, request }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const id = params.id;
+        const route = routeOf(id);
+        if (route === null) throw new ProblemError('not_found');
+        const context = query.context ?? GLOBAL_CONTEXT;
+        if (routeOf(context) === null || (query.subjectOwner && context !== GLOBAL_CONTEXT))
+          throw new ProblemError('invalid_request');
+        const active = await effectiveRelease(pool, context, false, job.deadline);
+        if (!active) throw new ProblemError('semantic_not_ready');
+        const selection = { id, context, release: active.digest };
+        const page = { limit: query.limit ?? 20, ...(query.cursor === undefined ? {} : { cursor: query.cursor }) };
+        const languages = languageRanges(request.headers.get('accept-language'), query.language);
+        try {
+          if (query.subjectOwner === 'library') {
+            return await admission.run('normal', job, async () => {
+              const reader = await managedReader(actor, job.deadline);
+              const row = await reader.readCollectionSubject(actor, id, job.deadline);
+              if (!row) throw new ProblemError('not_found');
+              const profile = membershipProfile(active.release, row.type, query);
+              const { members, next } = await reader.listMembers(
+                actor,
+                id,
+                page,
+                job.deadline,
+                'disclosed',
+                languages,
+                { release: active.digest, revision: row.revision },
+              );
+              return {
+                collection: {
+                  ...selection,
+                  ...profile,
+                  type: row.type,
+                  revision: row.revision,
+                  subjectOwner: 'library' as const,
+                  capabilities: row.capabilities,
+                },
+                members: members.map((member) => managedOccurrence(id, member)),
+                next,
+              };
+            });
+          }
+          const resource = { route, id };
+          const prepare = (permit?: AdmissionYield) =>
+            authorize({ ...resource, eligibility: subjectReadEligibility(resource) }, permit);
+          const check = await prepare();
+          const identity = await admission.run('normal', job, () =>
+            withReadTransaction(
+              pool,
+              (client) => readAuthorizedSubjectIdentity(pool, client, route, id, check),
+              job.deadline,
+            ),
+          );
+          if (!identity) throw new SubjectNotFoundError();
+          if (identity.redirect) throw new SubjectRedirectError(id, identity.redirect);
+          if (!identity.revision) throw new SubjectNotFoundError();
+          const collection = { type: identity.type, revision: identity.revision };
+          const profile = membershipProfile(active.release, collection.type, query);
+          const seen = [...session.components];
+          const caughtUp = await admission.run('normal', job, () =>
+            waitForRelatedSubjectLinks(pool, seen, id, job.deadline),
+          );
+          const current = await prepare();
+          const result = await admission.run('normal', job, (permit) =>
+            readStatementAs(pool, access(), actor, job.deadline, async () => {
+              const options = {
+                ...page,
+                subject: id,
+                context,
+                collection,
+                property: profile.property,
+                routeKey,
+                languages,
+                release: active.release,
+                releasePin: active.digest,
+                deadline: job.deadline,
+                authorizeSummary: relatedAuthorization(actor, authorize, admission, job, permit),
+                authorize: current,
+                prepareAuthorization: () => prepare(permit),
+                seen,
+                caughtUp,
+              };
+              return profile.direction === 'forward'
+                ? listSubjectRelations(pool, tokens, options)
+                : listSubjectLinks(pool, tokens, { ...options, includeLabels: true });
+            }),
+          );
+          session.record(result.component);
+          return {
+            collection: { ...selection, ...collection, ...profile },
+            members: editorialOccurrences(id, result),
+            next: result.next,
+            freshness: result.freshness,
+            ...(result.count ? { count: result.count } : {}),
+            ...('partial' in result && result.partial ? { partial: true } : {}),
+          };
+        } catch (error) {
+          if (error instanceof SubjectRedirectError) {
+            set.status = 308;
+            set.headers.location = `/v1/subjects/${error.to}/members${new URL(request.url).search}`;
+            return { redirect: { from: error.from, to: error.to } };
+          }
+          if (error instanceof PageCursorError)
+            throw new ProblemError(error.reason === 'stale' ? 'stale_cursor' : 'invalid_cursor');
           return candidateError(error);
         }
       },

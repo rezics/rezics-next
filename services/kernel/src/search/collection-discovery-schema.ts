@@ -1,3 +1,4 @@
+import { COLLECTION_CAPABILITIES, COLLECTION_TYPE } from '@rezics/definitions/contract';
 import { memoizedValue } from '../memoized.ts';
 /** Shared closed Collection wire schema. Keep this module independent of Search runtime assembly. */
 import { t } from 'elysia';
@@ -55,6 +56,12 @@ function collectionCard() {
           curator: CollectionCuratorSchema,
           preview: CollectionPreviewSchema(),
           membershipKind: t.Literal('curated'),
+          type: t.Literal(COLLECTION_TYPE),
+          subjectOwner: t.Literal('library'),
+          capabilities: t.Array(t.Enum(COLLECTION_CAPABILITIES), {
+            maxItems: COLLECTION_CAPABILITIES.length,
+            uniqueItems: true,
+          }),
           memberCount: t.Union([t.Integer({ minimum: 0 }), t.Null()]),
           orderEpoch: t.Integer({ minimum: 0 }),
           createdAt: t.String({ format: 'date-time' }),

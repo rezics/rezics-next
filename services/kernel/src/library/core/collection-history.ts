@@ -1,3 +1,4 @@
+import { COLLECTION_CAPABILITIES, type CollectionCapability } from '@rezics/definitions/contract';
 /** Pure plans over producer-measured statement sizes. No SQL loader or runtime adapter is evaluated here. */
 import { declareBound, sumBounds, withinCeiling, type Bound } from '@rezics/bounds';
 import type { CollectionMetadataHistorySqlPlan, CollectionMetadataHistoryCapturePlan } from '../contract/index.ts';
@@ -11,10 +12,17 @@ export type CollectionMetadataSnapshotInput = Readonly<{
   title: string;
   description: string | null;
   visibility: 'private' | 'unlisted' | 'public';
+  capabilities?: readonly CollectionCapability[];
   presentationKind: string | null;
   coverMediaId: string | null;
 }>;
-export type CollectionMetadataFieldInput = 'title' | 'description' | 'visibility' | 'presentationKind' | 'coverMediaId';
+export type CollectionMetadataFieldInput =
+  | 'title'
+  | 'description'
+  | 'visibility'
+  | 'presentationKind'
+  | 'capabilities'
+  | 'coverMediaId';
 
 function ZERO() {
   return declareBound({
@@ -108,7 +116,7 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
       revision: 2_147_483_647,
       transactionId: 'f'.repeat(36),
       recordedAt: 'x'.repeat(64),
-      changedFields: ['presentationKind', 'coverMediaId', 'description', 'visibility', 'title'],
+      changedFields: ['capabilities', 'presentationKind', 'coverMediaId', 'description', 'visibility', 'title'],
     },
     { recordedAt: 64 },
   );
@@ -117,13 +125,15 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
       revision: 2_147_483_647,
       transactionId: 'f'.repeat(36),
       recordedAt: 'x'.repeat(64),
-      changedFields: ['presentationKind', 'coverMediaId', 'description', 'visibility', 'title'],
+      changedFields: ['capabilities', 'presentationKind', 'coverMediaId', 'description', 'visibility', 'title'],
       beforeTitle: 'x',
       afterTitle: 'x',
       beforeDescription: 'x',
       afterDescription: 'x',
       beforeVisibility: 'unlisted',
       afterVisibility: 'unlisted',
+      beforeCapabilities: COLLECTION_CAPABILITIES,
+      afterCapabilities: COLLECTION_CAPABILITIES,
       beforePresentationKind: 'x',
       afterPresentationKind: 'x',
       beforeCoverMediaId: 'f'.repeat(36),
@@ -210,6 +220,7 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
         title: input.before.title,
         description: input.before.description,
         visibility: input.before.visibility,
+        capabilities: Object.freeze([...(input.before.capabilities ?? [])]),
         presentationKind: input.before.presentationKind,
         coverMediaId: input.before.coverMediaId,
       }),
@@ -217,6 +228,7 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
         title: input.after.title,
         description: input.after.description,
         visibility: input.after.visibility,
+        capabilities: Object.freeze([...(input.after.capabilities ?? [])]),
         presentationKind: input.after.presentationKind,
         coverMediaId: input.after.coverMediaId,
       }),
@@ -278,7 +290,9 @@ export function createCollectionHistoryPlans(statements: CollectionHistoryStatem
         after_description: input.after.description,
         before_visibility: input.before.visibility,
         after_visibility: input.after.visibility,
+        before_capabilities: [...(input.before.capabilities ?? [])],
         before_presentation_kind: input.before.presentationKind,
+        after_capabilities: [...(input.after.capabilities ?? [])],
         after_presentation_kind: input.after.presentationKind,
         before_cover_media_id: input.before.coverMediaId,
         after_cover_media_id: input.after.coverMediaId,

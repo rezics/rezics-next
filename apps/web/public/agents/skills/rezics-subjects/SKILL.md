@@ -22,6 +22,17 @@ An alias, a page slug or a vendor identifier alone cannot establish identity.
 3. Give the user the chosen UUID, label, Type and the evidence that distinguishes it. If uncertain,
    keep the original text, describe the ambiguity and leave the link open.
 
+### Read a Collection, album or Series
+
+Use `subject_members` with the Subject ID. For managed Subjects enable the Library topic
+with an account and credential, then preserve `subjectOwner` in this call and in `subject_inspect`.
+The primary property and direction come from the Type's collection profile. For another
+ordered stream supply both fields. Keep the same arguments with each `nextCursor`,
+including after empty pages. Use the occurrence ID to distinguish repeats. A statement
+belongs to its `holder`, which can be the listed work for an inverse Series membership.
+Keep the native target when linking a Post or another Collection. Never infer authority
+from the Type, a capability, a tag or the fact that an item appears in the list.
+
 ### Check all credits or another relationship
 
 When `subject_describe` marks a property with `relation: true`, call `subject_inspect` with

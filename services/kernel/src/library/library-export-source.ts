@@ -197,7 +197,7 @@ function queries(): Partial<Record<LibraryExportSection, string>> {
     ORDER BY copy_id LIMIT ${FETCH_ROWS()}`,
     collections: `SELECT c.collection_id::text AS key,c.collection_id,c.title,c.description,c.visibility,
     c.revision,c.membership_kind,c.builtin_kind,c.builtin_release_digest,c.builtin_profile_id,c.builtin_state_set_id,
-    c.builtin_state_id,c.presentation_kind,c.rule_filter,c.rule_geo,c.rule_sort,c.rule_release_digest,c.rule_revision::text,
+    c.builtin_state_id,c.capabilities,c.presentation_kind,c.rule_filter,c.rule_geo,c.rule_sort,c.rule_release_digest,c.rule_revision::text,
     c.created_at::text,c.updated_at::text
     FROM library.collection c
     WHERE c.route=$1 AND c.curator_account_id=$2 AND c.state='active' AND c.collection_id > $3::uuid
@@ -437,7 +437,10 @@ export async function readExportSourcePage(
              WHERE route=$1 AND session_id=$2 AND EXISTS (SELECT 1 FROM library.progress_session p WHERE p.route=$1 AND p.account_id=$4
                AND p.session_id=$2 AND p.state <> 'retired') AND change_no>$3::integer ORDER BY change_no LIMIT ${fetchRows}`
               : `SELECT member_id::text AS key,member_id,collection_id,subject_id,
-               jsonb_build_object('family',target_family,'id',target_id) AS target,note,ordinal_key,member_revision::text,added_at::text
+               CASE WHEN target_family = 'collection'
+                 THEN jsonb_build_object('family','subject','id',target_id,'subjectOwner','library')
+                 ELSE jsonb_build_object('family',target_family,'id',target_id)
+               END AS target,note,ordinal_key,member_revision::text,added_at::text
              FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND deletion_id IS NULL
              AND EXISTS (SELECT 1 FROM library.collection c WHERE c.route=$1 AND c.collection_id=$2
                AND c.curator_account_id=$4 AND c.state='active' AND c.membership_kind='curated')

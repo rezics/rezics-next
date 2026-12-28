@@ -40,12 +40,16 @@ export type CollectionReading = { revision: number; currentMemberId: string | nu
 export type ReadingChoice = 'skip' | 'done';
 export const COLLECTION_PLAN_LIMIT = 13;
 
-/** Withheld occurrences keep their own identity for private management. */
-export type CollectionMembership = {
+/** The occurrence ID names an assertion or managed placement. Repeated targets stay distinct. */
+export type CollectionOccurrence = {
   id: string;
   target: CollectionTarget | null;
-  subjectId: string | null;
   resource?: ResourceSummary | null;
+};
+
+/** Withheld occurrences keep their own identity for private management. */
+export type CollectionMembership = CollectionOccurrence & {
+  subjectId: string | null;
   destination?: PresentedReadingDestination;
   readingChoice?: ReadingChoice;
   addedAt: string;

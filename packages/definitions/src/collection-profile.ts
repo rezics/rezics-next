@@ -5,6 +5,13 @@ export const COLLECTION_MEMBER = 'rezics:member';
 export const COLLECTION_CAPABILITIES = ['playlist', 'album', 'series', 'reading', 'gallery'] as const;
 export type CollectionCapability = (typeof COLLECTION_CAPABILITIES)[number];
 
+// Return a canonical set for metadata comparison, review, history and idempotent replay.
+export function parseCollectionCapabilities(value: unknown): CollectionCapability[] | null {
+  if (!Array.isArray(value) || value.length > COLLECTION_CAPABILITIES.length) return null;
+  const selected = COLLECTION_CAPABILITIES.filter((capability) => value.includes(capability));
+  return selected.length === value.length ? selected : null;
+}
+
 /** The primary stream of a Subject. Direction is relative to the listed Subject. */
 export type CollectionProfile = {
   property: string;

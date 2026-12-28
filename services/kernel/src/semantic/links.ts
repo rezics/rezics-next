@@ -35,6 +35,7 @@ import { readSoftwareReleaseHistory, type SoftwareReleaseInfo } from './software
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { releaseDigest, type Release } from '@rezics/definitions';
+import { PageCursorError } from './page.ts';
 import { linkPageBinding } from './link-page-binding.ts';
 import { activeRelease, readBaseReleases, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
@@ -2285,6 +2286,7 @@ export async function listSubjectLinks(
     subject: string;
     context?: string;
     property: string | null;
+    collection?: { type: string; revision: number };
     inverse?: Parameters<typeof takePublicInverseSet>[0];
     limit: number;
     filter?: string;
@@ -2356,6 +2358,11 @@ export async function listSubjectLinks(
         const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
         if (!identity) throw new SubjectNotFoundError();
         if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
+        if (
+          options.collection &&
+          (identity.type !== options.collection.type || identity.revision !== options.collection.revision)
+        )
+          throw new PageCursorError('stale');
         if (assertReady) await assertReady();
         const cursor = linkCursor(ring, binding, await statementAudience(client), identity.epoch);
         const after =
@@ -2790,6 +2797,7 @@ export type SubjectRelationsPage = {
 };
 
 type SubjectRelationsOptions = {
+  collection?: { type: string; revision: number };
   routeKey: Uint8Array;
   subject: string;
   property: string;
@@ -2841,6 +2849,11 @@ export async function listSubjectRelations(
       const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
       if (!identity) throw new SubjectNotFoundError();
       if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
+      if (
+        options.collection &&
+        (identity.type !== options.collection.type || identity.revision !== options.collection.revision)
+      )
+        throw new PageCursorError('stale');
       if (assertReady) await assertReady();
       const cursor = linkCursor(ring, binding, await statementAudience(client), identity.epoch);
       const caughtUp =

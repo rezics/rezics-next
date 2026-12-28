@@ -507,6 +507,49 @@ test('metadata history keeps addressed private revisions owner-only, bounded and
   ).toHaveLength(50);
 });
 
+test('a managed Subject preserves occurrence identity, applies Library visibility and separates capabilities from authority', async () => {
+  const draft = { title: 'A personal album', visibility: 'private', capabilities: ['album', 'playlist'] };
+  const { collection: shelf } = await json<{ collection: CollectionView }>(
+    await request('POST', '/v1/collections', draft),
+    201,
+  );
+  const resource = `/v1/subjects/${shelf.id}`;
+  const query = '?subjectOwner=library';
+  const list = `${resource}/members${query}`;
+  const a = await add(shelf.id, { note: 'First cut' });
+  const b = await add(shelf.id, { note: 'Reprise' });
+  const header = await request('GET', resource + query);
+  expect(header.headers.get('cache-control')).toBe('private, no-store');
+  expect(await json(header)).toMatchObject({
+    subject: { id: shelf.id, type: 'rezics:Collection', labels: { und: draft.title } },
+    collection: { property: 'rezics:member', direction: 'forward', capabilities: ['playlist', 'album'] },
+  });
+  for (const url of [resource + query, list]) {
+    for (const viewer of ['anonymous', 'other'] as const)
+      await problem(await request('GET', url, undefined, viewer), 404, 'not_found');
+  }
+  await problem(await request('GET', resource), 404, 'not_found');
+  await problem(await request('GET', list + '&property=schema:track&direction=forward'), 400, 'invalid_request');
+  const page = await json<{ collection: { revision: number }; members: { id: string; note: string }[] }>(
+    await request('GET', list),
+  );
+  expect(page.members.map(({ id, note }) => [id, note])).toEqual([
+    [a.id, 'First cut'],
+    [b.id, 'Reprise'],
+  ]);
+  const revision = page.collection.revision;
+  const cleared = await json<{ collection: CollectionView }>(
+    await request('PATCH', path(shelf.id), { revision, capabilities: [] }),
+  );
+  expect(cleared.collection.capabilities).toEqual([]);
+  const change = await json(await request('GET', `${path(shelf.id)}/metadata-history/${cleared.collection.revision}`));
+  expect(change).toMatchObject({
+    changedFields: ['capabilities'],
+    before: { capabilities: ['playlist', 'album'] },
+    after: { capabilities: [] },
+  });
+});
+
 test('curator creates replays updates conflicts and deletes with only the contracted public view', async () => {
   const key = randomUUID();
   const draft = { title: 'First', visibility: 'private' };
@@ -519,6 +562,9 @@ test('curator creates replays updates conflicts and deletes with only the contra
     id: expect.any(String),
     curatorAccountId: owner,
     title: 'First',
+    type: 'rezics:Collection',
+    subjectOwner: 'library',
+    capabilities: [],
     description: null,
     presentationKind: null,
     presentationKindSource: 'mixed',

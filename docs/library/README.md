@@ -22,6 +22,7 @@ decision below.
 | How can I keep a private recommendation without a catalogue match? | [Private Fic records](fic.md) |
 | Which work, edition or platform does someone hold? | [Copies, condition and personal assets](copies.md), [loans](loans.md), [Inventory](../inventory.md) |
 | What puts a work in Everything, a status list or Liked? | [Built-in membership](collections.md#built-in-membership), [labels](labels.md), [Liked](liked.md), [owner queries](owner-queries.md) |
+| How do albums, series and mixed lists share membership? | [Collections as Subjects](collection-subjects.md), [official designations](collection-designation.md) |
 | Can a list show the same item twice? | [Collections and occurrences](collections.md), [presentation and editing](collection-presentation.md), [dynamic membership](dynamic-collections.md), [Collection Source](collection-source.md) |
 | How does a reader keep a question when a guide changes? | [Matching readings and reviewing the private copy](guide-adaptation.md) |
 | Can a guest search inside a shared Collection? | [Search within one list](../search/sources.md#search-within-one-collection), [source selection](collection-source.md#scoped-subject-search-integration) and [guest acceptance](../areas/search.capabilities.md#guest-collection-search) |

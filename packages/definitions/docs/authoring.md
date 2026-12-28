@@ -124,7 +124,7 @@ an admitted target. A book series reads `wdt:P179` in reverse, so each book has 
 for its place in that series. The default stream leaves other ordered properties available.
 
 Read the active profile with `collectionProfile(release, type)` from
-`@rezics/definitions/portable`. Use `isCollectionMembership(release, type, property, direction)`
+`@rezics/definitions/contract`. Use `isCollectionMembership(release, type, property, direction)`
 to check a specific stream, including secondary ones such as chapters on a comic series.
 The distinct capabilities `playlist`, `album`, `series`, `reading` and `gallery` describe available
 features. An empty list keeps the ordered stream alone.

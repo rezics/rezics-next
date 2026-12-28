@@ -1,3 +1,4 @@
+import type { ManagedCollectionReader } from '../semantic/contract/collection-subject.ts';
 import { canCiteIntroduction } from '../content/about-post.ts';
 import { initializeEventTypes } from '../events/catalogue.ts';
 import {
@@ -52,7 +53,7 @@ import { bindHostedReadingPort } from '../library/hosted-reading-bind.ts';
 import { createNativeHostedReadingPort } from '../content/adapters/hosted-reading.ts';
 import { createNativePagePorts } from '../presentation/adapters/semantic-page.ts';
 import { bindPageApplication, createPageApplication } from '../presentation/page-application.ts';
-import type { Access, AccessConfig } from '../request/access.ts';
+import type { Access, AccessConfig, Actor } from '../request/access.ts';
 import { searchRoutes } from '../search/http/routes.ts';
 import { configureDefinitionCatalogue } from '../semantic/definition-catalogue.ts';
 import { subjectRoutes } from '../semantic/http/subjects.ts';
@@ -154,10 +155,15 @@ export function prepareKernel(dependencies: KernelDependencies) {
       tokens,
       clock,
     });
+  let collectionSubjects: (() => ManagedCollectionReader<Actor>) | undefined;
+  function exposeCollectionSubjects(reader: () => ManagedCollectionReader<Actor>) {
+    collectionSubjects = reader;
+  }
   function subjects(prepareJsonBodies: readonly string[] = []) {
     const app = application(prepareJsonBodies);
     subjectRoutes(app, {
       ...dependencies,
+      collectionSubjects: () => collectionSubjects?.(),
       clock,
       tokens,
       access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
@@ -273,6 +279,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
     },
     realmRoleReader,
     subjects,
+    exposeCollectionSubjects,
     search,
     bindReading,
     viewerResources,

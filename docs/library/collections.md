@@ -6,7 +6,9 @@ can show the work once without creating a third placement.
 
 ## One Collection abstraction
 
-Each Collection has a stable identity. The owner chooses what to include, who can see it and how to present it.
+A curated [Collection is a Subject](collection-subjects.md). Albums and Series use the same
+ordered membership interface. The owner chooses what to include, who can see it and how to present it.
+An [official designation](collection-designation.md) records who endorsed a particular revision and why.
 A Book, a game, a Series, a Post, a Thread, a Realm, a Zone, a public Conversation or another Collection can
 occupy the same list. The [resource contract](../architecture.md#reusing-the-common-index) determines the native
 target. A Post can refer to any number of Subjects, including none. Its membership is independent of its topics.

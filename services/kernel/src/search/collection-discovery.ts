@@ -298,6 +298,9 @@ function summaries(value: PublicCollectionDiscoveryResult, ids: readonly string[
       byId.set(card.id, {
         ...common,
         membershipKind: 'curated',
+        type: card.type,
+        subjectOwner: card.subjectOwner,
+        capabilities: card.capabilities,
         memberCount: card.memberCount,
         orderEpoch: card.orderEpoch,
         createdAt: card.createdAt,
