@@ -116,23 +116,6 @@ END $$;
 
 
 --
--- Name: auth_assign_traversal_ordinal(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.auth_assign_traversal_ordinal() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP='INSERT' THEN
-    NEW.traversal_ordinal := nextval('public.auth_traversal_ordinal');
-  ELSIF NEW.traversal_ordinal IS DISTINCT FROM OLD.traversal_ordinal THEN
-    RAISE EXCEPTION 'Auth traversal ordinal is immutable' USING ERRCODE='23514';
-  END IF;
-  RETURN NEW;
-END $$;
-
-
---
 -- Name: auth_authenticator_owner_admission(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1477,6 +1460,22 @@ BEGIN
   IF EXISTS (SELECT 1 FROM auth_email_change WHERE new_email=lower(NEW.email) AND state='applying'
       AND (account_id<>NEW.id OR operation_id::text IS DISTINCT FROM apply_context)) THEN
     RAISE EXCEPTION 'Auth email address unavailable' USING ERRCODE='23505';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: auth_keep_traversal_ordinal(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_keep_traversal_ordinal() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- PostgreSQL allows SET column = DEFAULT on identity columns. A cursor must never move.
+  IF NEW.traversal_ordinal IS DISTINCT FROM OLD.traversal_ordinal THEN
+    RAISE EXCEPTION 'Auth traversal ordinal is immutable' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
 END $$;
@@ -4185,6 +4184,20 @@ CREATE TABLE public.auth_consent_erasure (
 
 
 --
+-- Name: auth_consent_traversal_ordinal_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.auth_consent ALTER COLUMN traversal_ordinal ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.auth_consent_traversal_ordinal_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: auth_copy_artifact; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5328,18 +5341,6 @@ CREATE UNLOGGED TABLE public.auth_social_flow (
 
 
 --
--- Name: auth_traversal_ordinal; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.auth_traversal_ordinal
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
 -- Name: auth_vault_review; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5678,6 +5679,20 @@ CREATE TABLE public."user" (
     connect_subject_seed uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT inert_profile CHECK (((name = ''::text) AND (image IS NULL))),
     CONSTRAINT user_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1])))
+);
+
+
+--
+-- Name: user_traversal_ordinal_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public."user" ALTER COLUMN traversal_ordinal ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.user_traversal_ordinal_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -8513,7 +8528,7 @@ CREATE TRIGGER auth_cap_temporary_session BEFORE UPDATE OF "expiresAt" ON public
 -- Name: auth_consent auth_consent_ordinal_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER auth_consent_ordinal_guard BEFORE INSERT OR UPDATE OF traversal_ordinal ON public.auth_consent FOR EACH ROW EXECUTE FUNCTION public.auth_assign_traversal_ordinal();
+CREATE TRIGGER auth_consent_ordinal_guard BEFORE UPDATE OF traversal_ordinal ON public.auth_consent FOR EACH ROW EXECUTE FUNCTION public.auth_keep_traversal_ordinal();
 
 
 --
@@ -8898,7 +8913,7 @@ CREATE TRIGGER auth_signup_passkey_admit BEFORE INSERT OR UPDATE ON public.auth_
 -- Name: user auth_user_ordinal_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER auth_user_ordinal_guard BEFORE INSERT OR UPDATE OF traversal_ordinal ON public."user" FOR EACH ROW EXECUTE FUNCTION public.auth_assign_traversal_ordinal();
+CREATE TRIGGER auth_user_ordinal_guard BEFORE UPDATE OF traversal_ordinal ON public."user" FOR EACH ROW EXECUTE FUNCTION public.auth_keep_traversal_ordinal();
 
 
 --

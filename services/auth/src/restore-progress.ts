@@ -7,6 +7,7 @@ import type {
   KindConsentInvalidationReceiver,
 } from '@rezics/auth-contract';
 import type { Pool, PoolClient } from 'pg';
+import { lockNativeErasureFrontier } from './erasure-phases.ts';
 
 export type AuthRestorePendingCode =
   | 'database-owner-unavailable'
@@ -283,6 +284,7 @@ export async function importProgress(
         String(Math.max(1, deadline - Date.now())),
       ]);
     }
+    await lockNativeErasureFrontier(connection);
     await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-erasure:${accountId}`]);
     const source = progress.source;
     const deletion = progress.userDeletion.state === 'established' ? progress.userDeletion : null;
@@ -415,7 +417,7 @@ export async function importProgress(
     await connection.query('ROLLBACK');
     throw error;
   } finally {
-    connection.release();
+    await connection.release();
   }
 }
 
@@ -565,9 +567,9 @@ export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
     const wait = Number(remaining());
     let timer: ReturnType<typeof setTimeout> | undefined;
     let expired = false;
-    const acquiring = database.connect().then((client) => {
+    const acquiring = database.connect().then(async (client) => {
       if (expired) {
-        client.release();
+        await client.release();
         fail('native-replay-pending');
       }
       return client;
@@ -631,7 +633,8 @@ export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
             await client.query('ROLLBACK');
             throw error;
           } finally {
-            client.release();
+            // A producer lease resets its markers asynchronously before the owner can verify its pool.
+            await client.release();
           }
         };
       const value = Reflect.get(target, property);

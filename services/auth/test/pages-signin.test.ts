@@ -4,6 +4,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { testDatabase } from '../scripts/database.ts';
+import { mountedWebsiteConfiguration } from '../scripts/website-composition.ts';
+import { declaredAccountActions } from '../../kernel/src/access/action-declarations.ts';
+import { websiteRequestedScopes } from '../../../apps/web/src/session/website-scopes.ts';
 import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
 import {
   createAuthHost,
@@ -17,9 +20,12 @@ import {
 } from '../src/index.ts';
 
 const clientId = 'rezics-website';
+// Follow redirects manually. The registered Website has its own HTTPS origin and receives no network calls.
+const websiteOrigin = 'https://website.rezics.test';
+const redirectUri = `${websiteOrigin}/auth/callback`;
 const audience = 'https://api.rezics.test';
 const password = 'correct horse battery staple';
-const scopes = ['openid', 'offline_access', 'media:create', 'media:read', 'media:complete'];
+const website = mountedWebsiteConfiguration(declaredAccountActions());
 const person = '00000000-0000-7000-8000-1234000000a1';
 const accounts = new Map<string, AccessAccount>();
 const approvals = new Set<string>();
@@ -31,7 +37,6 @@ let options: AuthServiceOptions;
 let clientKey: Awaited<ReturnType<typeof generateKeyPair>>;
 let publicJwks: PublicJwks;
 let issuer: string;
-let redirectUri: string;
 
 const unused = async (): Promise<never> => {
   throw new Error('Pages sign-in must not call Access');
@@ -61,7 +66,6 @@ beforeAll(async () => {
     fetch: (request) => service.handler(request),
   });
   issuer = `http://127.0.0.1:${server.port}`;
-  redirectUri = `${issuer}/website/callback`;
   const signingKey = {
     ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
     kid: 'pages-issuer-signing',
@@ -124,12 +128,12 @@ async function readSignInPage(query: string, session = '') {
 }
 function authorizeQuery(extra: Record<string, string> = {}) {
   const verifier = randomBytes(32).toString('base64url');
-  const state = randomBytes(24).toString('base64url');
+  const state = randomBytes(32).toString('base64url');
   const fields = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
-    scope: scopes.join(' '),
+    scope: websiteRequestedScopes(website.WEBSITE_SCOPES),
     state,
     nonce: state,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
@@ -230,8 +234,8 @@ test('pages sign in with the login client resumes authorization and replaces the
   await service.internal.registerWebsiteClient({
     publicJwks,
     redirectUris: [redirectUri],
-    postLogoutRedirectUris: [`${issuer}/`],
-    scopes,
+    postLogoutRedirectUris: [`${websiteOrigin}/`],
+    scopes: website.scopes,
   });
   await service.internal.registerClient({ clientId: 'login', firstParty: true, scopes: [] });
   const account: AccessAccount = {
@@ -250,6 +254,20 @@ test('pages sign in with the login client resumes authorization and replaces the
   const anonymous = await authorize(signedOut.fields);
   expect([302, 303]).toContain(anonymous.response.status);
   expect(anonymous.target.pathname).toBe('/login');
+  // Read exactly the issuer's redirect, including its envelope and the full deployed scope list.
+  const continuation = new URLSearchParams(anonymous.target.search);
+  for (const [name, value] of signedOut.fields) {
+    if (name === 'unused' || name === 'empty') continue;
+    const received = continuation.getAll(name);
+    expect(received.length === 1 && received[0] === value, `login preserves ${name}`).toBe(true);
+  }
+  for (const field of ['sig', 'exp', 'prompt']) continuation.delete(field);
+  const anonymousPage = await readSignInPage(anonymous.target.search);
+  expect(anonymousPage.status).toBe(200);
+  const advice = await anonymousPage.json();
+  expect(advice.viewer).toEqual({ kind: 'signed-out' });
+  expect(advice.continuation.requires_sign_in).toBe(true);
+  expect(advice.continuation.href === `/authorize?${continuation}`).toBe(true);
 
   const first = await signIn({ email: `${person}@example.test`, password });
   expect(first.status).toBe(200);
@@ -264,8 +282,6 @@ test('pages sign in with the login client resumes authorization and replaces the
     viewer: { kind: 'signed-in', account_id: person, email: `${person}@example.test` },
     continuation: { href: '/authorize?client_id=rezics-website&scope=media%3Aread', requires_sign_in: true },
   });
-  const anonymousPage = await readSignInPage('');
-  expect((await anonymousPage.json()).viewer).toEqual({ kind: 'signed-out' });
   const enumeratingPage = await fetch(`${issuer}/signin/page`, {
     method: 'POST',
     headers: { origin: issuer, 'content-type': 'application/json' },
