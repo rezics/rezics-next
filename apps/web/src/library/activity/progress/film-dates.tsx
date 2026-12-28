@@ -8,6 +8,7 @@ import { ResourceIdentifier } from '../../../resource-identifier';
 import { fullDateTime } from '../../../threads/byline-time';
 import { useLibraryWorkspaceAdmission } from '../../workspace/library-workspace-admission';
 import { readOccurrenceJournal } from '../private-diary/occurrence-server';
+import type { ProgressIndexWindowTarget } from './progress-index-windows';
 import type { ProgressIndex } from './progress-reads';
 import { displayLibraryTitle } from '../../title';
 
@@ -22,7 +23,20 @@ type Choice = {
   date: string;
   cursor: string | null;
 };
+// Paging remounts the route. Pass only the two explicit selections through the staged
+// move object in this runtime. The URL, browser history and query data stay date-free.
+const moving = new WeakMap<
+  ProgressIndexWindowTarget,
+  {
+    choices: Choice[];
+    observation: object;
+    admitted: () => boolean;
+  }
+>();
+
 type Comparison = {
+  stage: (target: ProgressIndexWindowTarget | undefined) => void;
+  hasAnother: boolean;
   choices: Choice[];
   heading: RefObject<HTMLHeadingElement | null>;
   visible: (id: string) => boolean;
@@ -52,6 +66,7 @@ export function useViewingDates(
   page: ProgressIndex | undefined,
   cursor: string | null,
   visit: string,
+  move: ProgressIndexWindowTarget | undefined,
   current: () => boolean,
 ): Comparison | null {
   const { store, value } = useLibraryWorkspaceAdmission(reads);
@@ -68,7 +83,17 @@ export function useViewingDates(
     !page.cursorRestarted
       ? JSON.stringify([visit, value.viewer, value.dispatch])
       : null;
-  const [saved, save] = useState<{ scope: string | null; choices: Choice[] }>({ scope, choices: [] });
+  const [saved, save] = useState<{ scope: string | null; choices: Choice[] }>(() => {
+    const incoming = move && move.to === cursor ? moving.get(move) : undefined;
+    return {
+      scope,
+      choices:
+        scope && incoming && incoming.observation === value.observation && incoming.admitted() ? incoming.choices : [],
+    };
+  });
+  useLayoutEffect(() => {
+    if (move && move.to === cursor) moving.delete(move);
+  }, [move, cursor]);
   const visible = (id: string) => page?.sessions.some((row) => row.id === id) ?? false;
   const choices =
     scope && saved.scope === scope && page
@@ -86,6 +111,15 @@ export function useViewingDates(
   if (scope !== saved.scope || choices.length !== saved.choices.length) save({ scope, choices });
   if (!scope || !page || !token) return null;
   return {
+    stage(target) {
+      if (target && choices.length && value.observation && current()) {
+        moving.set(target, { choices, observation: value.observation, admitted: () => store.read() === value });
+      }
+    },
+    hasAnother:
+      !!cursor ||
+      !!page.next ||
+      page.sessions.some((row) => eligible(row, page.subjectId) && row.id !== choices[0]?.id),
     choices,
     heading,
     visible,
@@ -176,7 +210,7 @@ export function CompareViewing({ row, label }: { row: Row; label: string }) {
         data-viewing-date={row.id}
         aria-label={[action, label].join(' · ')}
         aria-busy={status === 'pending'}
-        disabled={status === 'pending'}
+        aria-disabled={status === 'pending'}
         onClick={inspect}
       >
         {status === 'pending' ? m.library_film_dates_loading() : action}
@@ -190,7 +224,11 @@ export function ViewingDateComparison() {
   const count = comparison?.choices.length ?? 0;
   const previous = useRef(count);
   useLayoutEffect(() => {
-    if (count > previous.current && comparison) reveal(comparison.heading.current);
+    if (count > previous.current && comparison) {
+      const heading = comparison.heading.current;
+      heading?.focus({ preventScroll: true });
+      heading?.parentElement?.scrollIntoView({ block: 'center' });
+    }
     previous.current = count;
   }, [comparison, count]);
   if (!comparison || !count) return null;
@@ -204,14 +242,14 @@ export function ViewingDateComparison() {
       >
         {m.library_diary_reported_finish()}
       </h3>
-      {count === 1 ? (
+      {count === 1 && comparison.hasAnother ? (
         <p className="text-sm">{m.library_film_dates_another()}</p>
       ) : first?.version && second?.version ? (
         <p className="text-sm">
           {first.version === second.version ? m.library_film_dates_same() : m.library_film_dates_different()}
         </p>
       ) : null}
-      <ol className="grid gap-3 sm:grid-cols-2">
+      <ol className={count === 2 ? 'grid gap-3 sm:grid-cols-2' : undefined}>
         {comparison.choices.map((choice) => {
           const started = fullDateTime(choice.startedAt, getLocale());
           const label = [choice.label, choice.date, started].join(' · ');
@@ -245,7 +283,9 @@ export function ViewingDateComparison() {
                     comparison.remove(choice.id);
                     reveal(
                       document.querySelector<HTMLElement>(`[data-viewing-date="${CSS.escape(choice.id)}"]`) ??
-                        comparison.heading.current,
+                        (count > 1
+                          ? comparison.heading.current
+                          : document.getElementById('progress-index-sessions-heading')),
                     );
                   }}
                 >
