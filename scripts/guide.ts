@@ -88,7 +88,8 @@ function ownerContext(path: string, all: boolean) {
   try {
     const references = directory ? [] : acceptanceReferences(root, [file]);
     if (references.length)
-      referencedBy = references.map(({ inventory, line, rows, stories }) => ({
+      referencedBy = references.map(({ inventory, line, rows, stories, via }) => ({
+        via,
         inventory,
         line,
         rows,

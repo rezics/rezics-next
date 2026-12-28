@@ -119,16 +119,22 @@ test('a moved story identifies the still-cited path at publication without chang
   const f = fixture();
   const old = 'apps/web/src/old.stories.tsx';
   const edited = 'apps/web/src/shelf.stories.tsx';
+  const input = 'apps/web/src/stories/label.ts';
+  const cases = ['library', 'reader'].map((name) => `apps/web/src/${name}.stories.tsx`);
   const shelf = (page: number) =>
-    `const title = '📚 Reader’s shelf'; export const Guest = { title }, Member = { page: ${page} };`;
+    `import type { Label } from './stories/label';
+    const title: Label = '📚 Reader’s shelf'; export const Guest = { title }, Member = { page: ${page} };`;
   const inventory = 'apps/web/.storybook/coverage/library.md';
-  mkdirSync(join(f.work, 'apps/web/src'), { recursive: true });
+  mkdirSync(join(f.work, 'apps/web/src/stories'), { recursive: true });
   mkdirSync(join(f.work, 'apps/web/.storybook/coverage'), { recursive: true });
+  f.commit(f.work, input, "export type Label = string; export const title = 'Books';");
+  for (const file of cases)
+    f.commit(f.work, file, "import { title } from './stories/label'; export const Guest = { title };");
   f.commit(f.work, old, 'export const Guest = {}');
   f.commit(f.work, edited, shelf(1));
   const retired = 'apps/web/src/retired.tsx';
   f.commit(f.work, retired, 'export const page = true;');
-  f.commit(f.work, inventory, `| ${old}#Guest |\n| ${edited}#Guest |\n| ${edited}#Member |`);
+  f.commit(f.work, inventory, `| ${old}#Guest |\n| ${edited}#Guest |\n| ${edited}#Member |\n| ${cases.join(' | ')} |`);
   const shared = 'access/migrations/20261025100000_shared.sql';
   const sql = 'services/kernel/db/' + shared;
   const mainDump = 'services/kernel/db/access/schema.sql';
@@ -141,6 +147,7 @@ test('a moved story identifies the still-cited path at publication without chang
   f.commit(f.work, sql, '-- migrate:up\nselect 1;');
   git(f.work, 'push', 'origin', 'HEAD:dev');
   f.commit(f.work, edited, shelf(2));
+  f.commit(f.work, input, "export type Label = string; export const title = 'New books';");
   git(f.work, 'rm', mainDump);
   mkdirSync(join(f.work, 'services/auth/db'), { recursive: true });
   writeFileSync(join(f.work, authDump), '-- auth schema');
@@ -168,6 +175,8 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(result.message).toContain(inventory + ':1');
   expect(result.message.indexOf(inventory + ':3 #Member')).toBeGreaterThan(result.message.indexOf(inventory + ':1'));
   expect(result.message).not.toContain(inventory + ':2');
+  expect(result.message).toContain(inventory + ':4 — 2 cited files');
+  expect(result.message).toContain(`bun run guide --path '${input}' --all`);
   expect(result.message).toContain(
     `Review Main, Platform migration inputs at ${tip}. 1 edited in place (20261025100000).`,
   );
@@ -255,7 +264,7 @@ test('an ordinary edit reports new private imports and code outside production r
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
-test('moving an existing Kernel import into an initializer is visible even with a dirty local dependency', () => {
+test('published Kernel initializers and removed native bindings stay visible with a dirty local dependency', () => {
   const f = fixture();
   const dir = 'services/kernel/src';
   mkdirSync(join(f.work, dir), { recursive: true });
@@ -271,18 +280,30 @@ test('moving an existing Kernel import into an initializer is visible even with 
   );
   const provider = dir + '/provider.ts';
   const caller = dir + '/consumer.ts';
-  f.commit(f.work, provider, 'export const count = Number("2");');
+  const native = 'apps/web/tests/native/stack.ts';
+  mkdirSync(join(f.work, 'apps/web/tests/native'), { recursive: true });
+  const setup = '../../../../services/kernel/src/provider.ts';
+  f.commit(
+    f.work,
+    native,
+    `const { readSetup: start } = await import('${setup}');\n// import { sample } from '${setup}'`,
+  );
+  const definition = 'export const count = Number("2");';
+  f.commit(f.work, provider, definition + ' export const readSetup = () => count; export const sample = 1;');
   f.commit(f.work, dir + '/limits.ts', 'export const limit = 1;');
   const imports = "import { count } from './provider';\nimport { limit } from './limits';\n";
   const base = f.commit(f.work, caller, imports + 'export function size() { return count + limit; }');
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.root, 'merge', '--ff-only', base);
-  writeFileSync(join(f.root, provider), 'export const count = 1;');
+  writeFileSync(join(f.root, provider), 'export const count = 1; export const readSetup = () => count;');
+  f.commit(f.work, provider, definition);
   const tip = f.commit(f.work, caller, imports + 'export const size = count + limit;');
   const result = f.finish(branch, f.work);
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain('size reads count from ./provider at load time');
   expect(result.message).not.toContain('reads limit');
+  expect(result.message).toContain(`Review ${native}:1 — ${provider} no longer exports readSetup`);
+  expect(result.message).not.toContain('no longer exports sample');
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
