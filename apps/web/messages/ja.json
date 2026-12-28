@@ -3762,6 +3762,7 @@
   "conversation_lookup_choose": "別の下書きから比較する箇所を選んでください。",
   "conversation_lookup_compare": "選んだ箇所を比較",
   "conversation_lookup_empty": "この下書きの表示可能なメッセージに一致するものはありません。",
+  "conversation_lookup_replace": "選択を変更",
   "conversation_lookup_scope": "このページから下書きを3件まで選んでください。選択した下書きだけを読み込み、すべての分岐で表示可能な本文を検索します。",
   "conversation_lookup_title": "メッセージ内を検索",
   "conversation_lookup_updated": "下書きが変更されたため、更新後の内容を検索しました。",

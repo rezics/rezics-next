@@ -17,6 +17,7 @@ export type DraftPick = PickedTurn & {
   draftId: string;
   revisionId: string;
   focus: Required<ArchiveFocus>;
+  hit: number;
   occurrence: number;
   total: number;
 };
@@ -89,6 +90,9 @@ export function DraftChoices({
   const destination = useRef<DraftPick | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (picks.length === 2) trigger.current?.focus({ preventScroll: true });
+  }, [picks.length]);
   async function compare() {
     if (
       controller.current ||
@@ -129,11 +133,16 @@ export function DraftChoices({
               type="button"
               className="ui-control shrink"
               variant="secondary"
-              aria-label={m.condition_remove() + ' · ' + choiceLabel(pick)}
+              aria-label={m.library_copy_compare_remove() + ' · ' + choiceLabel(pick)}
               onClick={() => remove(pick)}
             >
-              {pickLabel(pick)}
-              {pick.total > 1 && ' · ' + (pick.occurrence + 1) + '/' + pick.total}
+              <span>
+                <span className="sm:hidden">
+                  #{pick.index + 1} · #{pick.turn + 1}
+                </span>
+                <span className="hidden sm:inline">{pickLabel(pick)}</span>
+                {pick.total > 1 && ' · ' + (pick.occurrence + 1) + '/' + pick.total}
+              </span>
               <X aria-hidden />
             </Button>
           ))}
@@ -172,8 +181,8 @@ export function DraftChoices({
               <ComparisonReadings
                 answers={review.answers}
                 picks={review.picks}
-                details={(pick) => {
-                  const excerpt = review.answers![review.picks.indexOf(pick)]!.excerptAtMatch;
+                details={(pick, answer) => {
+                  const excerpt = answer.excerptAtMatch;
                   return (
                     <>
                       <div className={row + ' text-sm'}>

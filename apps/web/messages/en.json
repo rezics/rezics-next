@@ -3762,6 +3762,7 @@
   "conversation_lookup_choose": "Choose a passage from another draft.",
   "conversation_lookup_compare": "Compare passages",
   "conversation_lookup_empty": "No matching visible messages in this draft.",
+  "conversation_lookup_replace": "Replace choice",
   "conversation_lookup_scope": "Choose up to three drafts on this page. Search loads only those drafts and checks visible text on all their branches.",
   "conversation_lookup_title": "Find in messages",
   "conversation_lookup_updated": "This draft changed. The search used the updated version.",
