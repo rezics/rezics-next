@@ -29,8 +29,8 @@ test('native private favorites preserve the owner’s notes and order through cu
       body: { note?: string | null; expectedNote?: string | null; moveToFirst?: true },
       key?: string,
     ) => call(actor, 'PATCH', `${favorites}/${id}`, body, key);
-    const remove = (actor: string, id: string, key?: string) =>
-      call(actor, 'DELETE', `${favorites}/${id}`, undefined, key);
+    const remove = (actor: string, id: string, key?: string, expectedNote: string | null = null) =>
+      call(actor, 'POST', `${favorites}/${id}/remove`, { expectedNote }, key);
     const page = async (actor: string, query = ''): Promise<FavoritePage> => {
       const response = await get(actor, favorites + query);
       expect(response.status, JSON.stringify(response.value)).toBe(200);
@@ -209,7 +209,28 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await saveConversation(published.publicId)).status).toBe(404);
     expect((await remove(owner, bookmark.value.id)).status).toBe(409);
     expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, note: 'Revisit' });
-    expect((await call(owner, 'DELETE', favorites + '/' + bookmark.value.id + '?removeNote=true')).status).toBe(200);
+    // The other device changes the note after the first confirmation opened, even on a withdrawn target.
+    const review = '?favoriteId=' + bookmark.value.id;
+    expect((await page(peer, review)).entries).toEqual([]);
+    expect((await get(owner, favorites + review + '&limit=1')).status).toBe(400);
+    const replacementNote = 'Revisit\nSecond edition ';
+    expect((await change(owner, bookmark.value.id, { note: replacementNote, expectedNote: 'Revisit' })).status).toBe(
+      200,
+    );
+    const stale = await remove(owner, bookmark.value.id, undefined, 'Revisit');
+    expect(stale.status).toBe(409);
+    expect(JSON.stringify(stale.value)).not.toContain('Second edition');
+    expect(await page(owner, review)).toMatchObject({
+      entries: [{ id: bookmark.value.id, target: null, note: replacementNote }],
+      nextCursor: null,
+    });
+    const removal = favorites + '/' + bookmark.value.id + '/remove';
+    expect((await call(owner, 'POST', removal, {})).status).toBe(400);
+    expect((await call(owner, 'POST', removal, { expectedNote: null, removeNote: true })).status).toBe(400);
+    const consent = crypto.randomUUID();
+    expect((await remove(owner, bookmark.value.id, consent, replacementNote)).status).toBe(200);
+    expect((await remove(owner, bookmark.value.id, consent, replacementNote)).status).toBe(200);
+    expect((await remove(owner, bookmark.value.id, consent, 'Revisit')).status).toBe(422);
 
     expect((await remove(owner, saved.value.id)).status).toBe(200);
     expect((await state(owner)).value).toEqual({ available: true, favorite: null, posts: [] });
@@ -487,6 +508,7 @@ test('native private favorites preserve the owner’s notes and order through cu
       200,
     );
     expect((await page(owner)).entries[0]?.note).toBeNull();
+    expect((await remove(owner, replyId, undefined, 'Updated after loss of access')).status).toBe(409);
     const removeKey = crypto.randomUUID();
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
