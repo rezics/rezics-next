@@ -249,6 +249,7 @@ function relationMemos(relations: MemoRelations) {
 type Scenario =
   | 'checklists'
   | 'unchecked'
+  | 'rounds'
   | 'task-duet'
   | 'task-rewritten'
   | 'task-tags'
@@ -437,7 +438,20 @@ function setup(mode: Scenario) {
   const relations = new MemoRelations();
   if (mode === 'relations' || mode === 'relation-retry' || mode === 'relation-changed')
     items.splice(0, items.length, ...relationMemos(relations));
-  if (mode === 'unchecked') items.splice(0, items.length, ...uncheckedMemos());
+  if (mode === 'unchecked' || mode === 'rounds') items.splice(0, items.length, ...uncheckedMemos());
+  if (mode === 'rounds') {
+    const north = items[0]!;
+    north.memoId = 'fdfc77a7-482f-4101-a1cd-5a9925e61eb6';
+    north.tags = ['North bank', 'Team A'];
+    north.revisions[0]!.body = fromMarkdownWithTasks(
+      'Weekend survey · North bank\n\n- [x] Dawn ferry: private result 17\n  - [ ] Call **Robin**\n  - [ ] Call **Robin**\n- [x] Dusk ferry\n  - [ ] Check the gate\n\nNotes: private landing point',
+      'text',
+    ).body;
+    items[1]!.tags = ['Estuary'];
+    items[2]!.tags = ['Mooring'];
+    items[3]!.tags = ['Packing'];
+    items[4]!.tags = ['Rookery'];
+  }
   if (mode === 'checklists') items.splice(0, items.length, ...surveyMemos());
   const survey = taskConflict(mode);
   if (survey) items.splice(0, items.length, survey.memo);
@@ -505,7 +519,7 @@ function setup(mode: Scenario) {
     tagDelay: mode === 'tags',
     slow: mode === 'find',
     changedMatch:
-      mode === 'unchecked'
+      mode === 'unchecked' || mode === 'rounds'
         ? items[2]?.memoId
         : mode === 'find'
           ? items[1152]?.memoId

@@ -14,7 +14,7 @@ export type PausedMemo = {
   body: DocumentSnapshot;
   position: EditorEditPosition | undefined;
   organization: OrganizationDraft;
-  copied: boolean | 'form';
+  copied: boolean | 'form' | 'round';
   recovered: boolean;
 };
 

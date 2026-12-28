@@ -1,7 +1,7 @@
 import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import { documentChecklist, documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToolbarButton } from '@rezics/ui/toolbar';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -28,6 +28,7 @@ import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { useMemoWriting } from './memo-passage';
 import { MemoConflict } from './memo-conflict';
 import { MemoTagBatch } from './memo-tag-batch';
+import { roundCopy } from './memo-round-copy';
 import { MemoTemplates, TemplatePicker } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
 import { PausedDraft, usePausedMemo, type PausedMemo } from './memo-pause';
@@ -220,7 +221,7 @@ export function MemoWorkspace({
   const [organization, setOrganization] = useState(() => organize());
   const timelineRef = useRef<HTMLDivElement>(null);
   const [undo, setUndo] = useState<MemoReceipt>();
-  const [copied, setCopied] = useState<boolean | 'form'>(false);
+  const [copied, setCopied] = useState<PausedMemo['copied']>(false);
   const [blank, setBlank] = useState<MemoHit['passage']>();
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
@@ -684,8 +685,9 @@ export function MemoWorkspace({
     if (pending.current || dirty || locked.current || blocked || body.current !== base.current || !operations.current())
       return false;
     reset(value);
-    setBlank(findSnapshotPassages(value, '___', 0, 1).passages[0]);
-    setCopied('form');
+    const round = documentChecklist(value.doc).total > 0;
+    setBlank(round ? undefined : findSnapshotPassages(value, '___', 0, 1).passages[0]);
+    setCopied(round ? 'round' : 'form');
     setOrganization({ ...organize(), tags });
     setChoosing(false);
     focusEditor();
@@ -800,7 +802,7 @@ export function MemoWorkspace({
           )}
           {!head && copied && !blocked && (
             <p className="text-sm text-muted-foreground" role="status">
-              {copied === 'form' ? m.notes_form_draft() : m.notes_daily_hint()}
+              {copied === 'round' ? roundCopy().draft : copied === 'form' ? m.notes_form_draft() : m.notes_daily_hint()}
             </p>
           )}
           {!head && !paused && !blocked && resume && !copied && operations.can('read') && (

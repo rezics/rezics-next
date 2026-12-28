@@ -5,11 +5,21 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
+import { getLocale } from '../paraglide/runtime.js';
+import { OutlineFields } from './blank-outline-fields';
+import { outlineCopy } from './blank-outline-copy';
+import { roundCopy } from './memo-round-copy';
 import { memoDate } from './memo-list';
 import { localStamp, templateHeading, type Prompt, type Template } from './memo-template';
 import { knowledgeControl } from './workspace';
 
-export type TemplateChoice = { fields: Prompt[]; heading: string; tags: string[]; download: boolean };
+export type TemplateChoice = {
+  fields: Prompt[];
+  tasks?: Template['tasks'];
+  heading: string;
+  tags: string[];
+  download: boolean;
+};
 
 export function TemplateReview({
   template,
@@ -28,11 +38,13 @@ export function TemplateReview({
 }) {
   const [stamp, setStamp] = useState(() => localStamp());
   const [included, setIncluded] = useState(() => template.fields.map(({ blank }) => blank));
+  const [tasks, setTasks] = useState(template.tasks);
   const [tags, setTags] = useState<string[]>([]);
   const start = useRef<HTMLButtonElement>(null);
   const heading = templateHeading(stamp);
   const fields = template.fields.filter((_, i) => included[i]);
-  const disabled = busy || !fields.length;
+  const count = tasks ? tasks.filter((task) => task.selected).length : fields.length;
+  const disabled = busy || !count;
   useLayoutEffect(() => {
     start.current?.focus({ preventScroll: true });
     start.current?.scrollIntoView({ block: 'start' });
@@ -64,9 +76,9 @@ export function TemplateReview({
           onChange={(e) => setStamp(e.currentTarget.value)}
         />
       </label>
-      <p className="text-muted-foreground">{m.notes_form_help()}</p>
+      <p className="text-muted-foreground">{tasks ? roundCopy().help : m.notes_form_help()}</p>
       <fieldset className="border-y border-border py-2" disabled={busy}>
-        <legend className="sr-only">{m.notes_form_fields()}</legend>
+        <legend className="sr-only">{tasks ? m.notes_tasks_title() : m.notes_form_fields()}</legend>
         {heading ? (
           <h3 className="mb-1 text-lg font-semibold tabular-nums" dir="ltr">
             {heading}
@@ -74,19 +86,28 @@ export function TemplateReview({
         ) : (
           <p role="alert">{m.notes_form_invalid()}</p>
         )}
-        {template.fields.map(({ label }, index) => (
-          <label key={index} className="flex min-h-11 cursor-pointer items-center gap-3">
-            <Checkbox
-              checked={!!included[index]}
-              disabled={busy}
-              onCheckedChange={(value) => setIncluded(included.map((x, i) => (i === index ? value : x)))}
-            />
-            <bdi className="font-semibold">{label}:</bdi>{' '}
-            <span aria-hidden className="text-muted-foreground">
-              ___
-            </span>
-          </label>
-        ))}
+        {tasks ? (
+          <OutlineFields
+            outline={{ rows: tasks, step: 'choose' }}
+            copy={outlineCopy[getLocale()]}
+            disabled={busy}
+            change={(next) => setTasks(next.rows)}
+          />
+        ) : (
+          template.fields.map(({ label }, index) => (
+            <label key={index} className="flex min-h-11 cursor-pointer items-center gap-3">
+              <Checkbox
+                checked={!!included[index]}
+                disabled={busy}
+                onCheckedChange={(value) => setIncluded(included.map((x, i) => (i === index ? value : x)))}
+              />
+              <bdi className="font-semibold">{label}:</bdi>{' '}
+              <span aria-hidden className="text-muted-foreground">
+                ___
+              </span>
+            </label>
+          ))
+        )}
       </fieldset>
       {!!template.tags.length && (
         <fieldset className="flex flex-wrap items-center gap-2" disabled={busy}>
@@ -110,19 +131,25 @@ export function TemplateReview({
       <div className="space-y-1 border-t border-border bg-popover py-2">
         {notice && <p role="status">{notice}</p>}
         <div className="flex flex-wrap items-center justify-between gap-1">
-          <Button
-            className={knowledgeControl}
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => apply({ fields, heading: '', tags: [], download: true })}
-          >
-            <Download aria-hidden />
-            {m.notes_form_download()}
-          </Button>
+          {tasks ? (
+            <span role="status" className="text-muted-foreground">
+              {m.notes_tasks_title()} · {count} / {tasks.length}
+            </span>
+          ) : (
+            <Button
+              className={knowledgeControl}
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => apply({ fields, heading: '', tags: [], download: true })}
+            >
+              <Download aria-hidden />
+              {m.notes_form_download()}
+            </Button>
+          )}
           <Button
             className={knowledgeControl}
             disabled={disabled || !heading}
-            onClick={() => heading && apply({ fields, heading, tags, download: false })}
+            onClick={() => heading && apply({ fields, tasks, heading, tags, download: false })}
           >
             {m.notes_week_start()}
           </Button>
