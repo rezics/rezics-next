@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "Hors de la liste de tâches",
   "notes_find_task_parent": "Sous « {parent} »",
   "notes_find_task_jump": "Voir la tâche à faire au résultat {number}",
+  "notes_find_task_more": "Chercher des tâches à faire dans les résultats suivants",
   "notes_find_inspect": "Ouvrez le mémo pour lire ce texte.",
   "notes_find_missed": "La dernière version du mémo est ouverte. Le passage choisi est introuvable.",
   "notes_workspace_add": "Ajouter une étiquette",

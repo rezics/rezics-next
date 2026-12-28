@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "Außerhalb der Checkliste",
   "notes_find_task_parent": "Unter „{parent}“",
   "notes_find_task_jump": "Offene Aufgabe bei Treffer {number} anzeigen",
+  "notes_find_task_more": "Nächste Treffer auf offene Aufgaben prüfen",
   "notes_find_inspect": "Öffne das Memo, um den Text zu lesen.",
   "notes_find_missed": "Das aktuelle Memo wurde geöffnet. Die gewählte Stelle wurde nicht gefunden.",
   "notes_workspace_add": "Schlagwort hinzufügen",
