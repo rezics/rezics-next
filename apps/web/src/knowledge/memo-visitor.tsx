@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
-import { Check, Download } from 'lucide-react';
+import { Check, Download, Monitor, Plus, Trash2 } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
@@ -13,6 +13,10 @@ import { MemoFileLinks } from './memo-file-links';
 import { visitorDocument } from './memo-text-file';
 import { CopyDelivery, type ReviewActions } from './memo-visitor-delivery';
 import { MemoComposer } from './memo-composer';
+import { getLocale } from '../paraglide/runtime.js';
+import { deviceCopy } from './memo-device-copy';
+import { DeviceList, type DeviceSelection } from './memo-device-list';
+import { useDeviceDraft } from './memo-device-draft';
 import { prepareVisitorMemoExport, type VisitorMemoCopy, type VisitorMemoExport } from './memo-visitor-export';
 import { selectionFallbackFocus } from './public-selection';
 import { knowledgeControl } from './workspace';
@@ -21,9 +25,14 @@ type Visit = { locale: string; current: () => boolean };
 
 export function MemoVisitor(props: Visit) {
   const [departed, setDeparted] = useState(false);
+  const [editor, setEditor] = useState<{ key: number; selection?: DeviceSelection; deleted?: boolean }>({ key: 0 });
   useLayoutEffect(() => {
     // A page restored from the back-forward cache starts with a new, empty editor.
-    const hide = () => flushSync(() => setDeparted(true));
+    const hide = () =>
+      flushSync(() => {
+        setDeparted(true);
+        setEditor({ key: 0 });
+      });
     const restore = () => setDeparted(false);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restore);
@@ -35,22 +44,58 @@ export function MemoVisitor(props: Visit) {
   if (departed) return null;
   return (
     <AuthoringDepartureBoundary sessionBound={false} fallbackFocus={selectionFallbackFocus}>
-      <VisitorDraft {...props} />
+      <VisitorDraft
+        key={editor.key}
+        {...props}
+        editor={editor}
+        replace={(selection, deleted) => {
+          if (props.current())
+            setEditor({ key: editor.key + 1, ...(selection && { selection }), ...(deleted && { deleted }) });
+        }}
+      />
     </AuthoringDepartureBoundary>
   );
 }
 
-function VisitorDraft({ locale, current }: Visit) {
-  const [draft, setDraft] = useState(() => fromPlainText(''));
+function VisitorDraft({
+  locale,
+  current,
+  editor,
+  replace,
+}: Visit & {
+  editor: { key: number; selection?: DeviceSelection; deleted?: boolean };
+  replace: (selection?: DeviceSelection, deleted?: boolean) => void;
+}) {
+  const copy = deviceCopy[getLocale()];
+  const selection = editor.selection;
+  const [draft, setDraft] = useState(() => selection?.note.body ?? fromPlainText(''));
+  const [panel, setPanel] = useState<'open' | 'keep' | 'delete'>();
+  const [removed, setRemoved] = useState(!!editor.deleted);
   const [changing, setChanging] = useState(false);
   const [kept, setKept] = useState(false);
   const [review, setReview] = useState(false);
   const pending = useRef(false);
   const requested = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const remove = useRef<HTMLButtonElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!editor.key) return;
+    const frame = requestAnimationFrame(() => composer.current?.querySelector<HTMLElement>('.ProseMirror')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [editor.key]);
   const text = useMemo(() => documentText(draft), [draft]);
   const valid = !!text.trim();
-  const dirty = changing || (valid && !kept);
+  const device = useDeviceDraft(
+    selection && { head: selection.entry, body: selection.note.body },
+    draft,
+    !changing && valid,
+    current,
+  );
+  const dirty = changing || device.busy || (!kept && !device.stored && (valid || !!device.saved));
+  const warning = device.saved ? copy.leave : m.notes_visitor_leave();
   const { requestNavigation } = useAuthoringDeparture(
     () => pending.current || dirty,
     false,
@@ -60,55 +105,186 @@ function VisitorDraft({ locale, current }: Visit) {
       requested.current = false;
     },
     undefined,
-    { title: m.knowledge_note_leave_title(), unsaved: m.notes_visitor_leave(), pending: m.notes_visitor_leave() },
+    { title: m.knowledge_note_leave_title(), unsaved: warning, pending: warning },
     ({ pathname, search }) => JSON.stringify([pathname, search]),
   );
   const invalidate = () => {
     pending.current = true;
     requested.current = false;
     setChanging(true);
+    setRemoved(false);
     setKept(false);
     setReview(false);
+    setPanel(undefined);
   };
-  const open = () => {
-    if (!current()) return;
+  const shortcut = () => {
+    if (!current() || device.busy) return;
     if (pending.current) requested.current = true;
-    else setReview(true);
+    else if (valid && (!device.saved || device.failure === 'changed')) setPanel('keep');
+    else if (valid && device.failure) void device.save();
   };
+  function switchMemo(next?: DeviceSelection) {
+    setPanel(undefined);
+    requestNavigation(() => replace(next));
+  }
   const reviewing = review && valid && !changing;
   return (
-    <div className="min-w-0 space-y-4">
-      <p className="text-pretty text-muted-foreground">{m.notes_visitor_notice()}</p>
-      <div className="max-lg:[&_[data-reply-mode]:not([data-reply-mode=full])_.ProseMirror]:min-h-40!">
+    <div className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          ref={list}
+          variant="outline"
+          className={knowledgeControl}
+          aria-haspopup="dialog"
+          disabled={device.busy}
+          onClick={() => setPanel('open')}
+        >
+          <Monitor aria-hidden />
+          {copy.open}
+        </Button>
+        {(device.saved || valid) && (
+          <Button variant="ghost" className={knowledgeControl} disabled={device.busy} onClick={() => switchMemo()}>
+            <Plus aria-hidden />
+            {m.knowledge_memo_new()}
+          </Button>
+        )}
+        <p role="status" className="min-w-0 text-sm text-muted-foreground sm:ms-auto">
+          {removed
+            ? copy.deleted
+            : device.busy
+              ? copy.saving
+              : device.saved
+                ? changing || !device.stored
+                  ? device.failure || !valid
+                    ? ''
+                    : copy.saving
+                  : copy.saved
+                : copy.temporary}
+        </p>
+      </div>
+      <div ref={composer} className="max-lg:[&_[data-reply-mode]:not([data-reply-mode=full])_.ProseMirror]:min-h-40!">
         <MemoComposer
           value={draft}
           locale={locale}
-          onShortcut={open}
+          onShortcut={shortcut}
           onSnapshotPending={invalidate}
           onSnapshotError={invalidate}
           onChange={(value) => {
             pending.current = false;
             setDraft(value);
             setChanging(false);
-            setReview(requested.current);
+            if (requested.current && !device.saved && documentText(value).trim()) setPanel('keep');
             requested.current = false;
           }}
           actions={
-            <Button
-              type="button"
-              ref={trigger}
-              className={knowledgeControl}
-              aria-expanded={reviewing}
-              aria-haspopup="dialog"
-              disabled={!valid || changing}
-              onClick={open}
-            >
-              <Download aria-hidden />
-              {m.notes_visitor_keep()}
-            </Button>
+            <>
+              <Button
+                type="button"
+                ref={trigger}
+                variant="ghost"
+                className={knowledgeControl}
+                aria-expanded={reviewing}
+                aria-haspopup="dialog"
+                disabled={!valid || changing}
+                onClick={() => {
+                  if (!pending.current && current()) setReview(true);
+                }}
+              >
+                <Download aria-hidden />
+                {m.notes_visitor_keep()}
+              </Button>
+              {!device.saved || device.failure === 'changed' ? (
+                <Button
+                  type="button"
+                  ref={keep}
+                  className={knowledgeControl}
+                  aria-haspopup="dialog"
+                  disabled={!valid || changing || device.busy}
+                  onClick={() => setPanel('keep')}
+                >
+                  {device.saved ? copy.another : copy.keep}
+                </Button>
+              ) : device.failure ? (
+                <Button
+                  className={knowledgeControl}
+                  disabled={!valid || changing || device.busy}
+                  onClick={() => void device.save()}
+                >
+                  {m.knowledge_private_retry_save()}
+                </Button>
+              ) : null}
+            </>
           }
         />
       </div>
+      {device.failure && (
+        <p role="alert" className="text-sm text-destructive">
+          {copy[device.failure]}
+        </p>
+      )}
+      {device.saved && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span>{!changing && !valid ? copy.leave : new Date(device.saved.head.updated).toLocaleString(locale)}</span>
+          <Button
+            ref={remove}
+            variant="ghost"
+            className={knowledgeControl}
+            aria-haspopup="dialog"
+            disabled={device.busy || changing || device.failure === 'changed'}
+            onClick={() => setPanel('delete')}
+          >
+            <Trash2 aria-hidden />
+            {copy.remove}
+          </Button>
+        </div>
+      )}
+      <ResponsiveDialog
+        open={!!panel}
+        onOpenChange={(next) => {
+          if (!next) setPanel(undefined);
+        }}
+        title={panel === 'delete' ? copy.remove : panel === 'keep' ? copy.keep : copy.open}
+        description={panel === 'delete' ? copy.confirm : copy.risk}
+        finalFocus={() => keep.current ?? remove.current ?? list.current ?? false}
+        closeLabel={m.editor_workbench_close()}
+      >
+        {panel === 'open' ? (
+          <DeviceList current={current} locale={locale} open={switchMemo} />
+        ) : (
+          panel && (
+            <div className="space-y-3">
+              {panel === 'delete' && dirty && <p className="text-sm">{copy.leave}</p>}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="outline" className={knowledgeControl} onClick={() => setPanel(undefined)}>
+                  {m.editor_cancel()}
+                </Button>
+                {panel === 'delete' ? (
+                  <Button
+                    variant="destructive"
+                    className={knowledgeControl}
+                    onClick={() => {
+                      setPanel(undefined);
+                      void device.remove(() => replace(undefined, true));
+                    }}
+                  >
+                    {copy.remove}
+                  </Button>
+                ) : (
+                  <Button
+                    className={knowledgeControl}
+                    onClick={() => {
+                      setPanel(undefined);
+                      if (!pending.current) void device.save(true);
+                    }}
+                  >
+                    {device.saved ? copy.another : copy.keep}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )
+        )}
+      </ResponsiveDialog>
       {kept && (
         <p role="status" className="flex items-center gap-2 text-sm">
           <Check className="size-4 shrink-0" aria-hidden />
@@ -137,9 +313,7 @@ function VisitorDraft({ locale, current }: Visit) {
       </ResponsiveDialog>
       <section className="space-y-3 border-t border-border pt-5">
         <h2 className="text-lg font-semibold">{m.notes_visitor_account()}</h2>
-        <p className="max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground">
-          {m.notes_visitor_import({ transfer: m.notes_transfer_title(), files: m.notes_transfer_import() })}
-        </p>
+        <p className="max-w-prose text-pretty text-sm leading-relaxed text-muted-foreground">{copy.handoff}</p>
         <div
           className="flex flex-wrap gap-2"
           onClick={(event) => {
