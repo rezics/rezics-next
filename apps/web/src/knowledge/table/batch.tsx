@@ -85,7 +85,7 @@ export function SelectionBar({
           </span>
         )}
       </div>
-      <div className="grid w-full grid-cols-3 gap-1 @max-md:[&_button]:px-1 @md:flex @md:w-auto @md:flex-wrap">
+      <div className="grid w-full grid-cols-3 gap-1 @max-md:[&_button]:px-2 @max-md:[&_button]:text-center @md:flex @md:w-auto @md:flex-wrap">
         <Button className={knowledgeControl} variant="ghost" onClick={clear}>
           {m.library_selection_clear()}
         </Button>

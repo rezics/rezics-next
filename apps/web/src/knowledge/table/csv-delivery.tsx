@@ -88,7 +88,7 @@ export function CsvDelivery({
       <div className="space-y-2">
         {!!values.length && (
           <p role="status" className="tabular-nums text-muted-foreground">
-            {copy.records} {start + 1}–{start + preview.length} / {values.length}
+            {selection ? words.local : copy.records} {start + 1}–{start + preview.length} / {values.length}
           </p>
         )}
         {selection && (
