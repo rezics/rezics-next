@@ -34,8 +34,9 @@ export function issueQueue(
   cursor: string | undefined,
   filter: QueueFilter,
   read: Read,
+  signal: AbortSignal,
 ) {
-  if (filter === 'starred') return starredIssues(reader, authors, cursor, read);
+  if (filter === 'starred') return starredIssues(reader, authors, cursor, read, signal);
   return withMarks(async (db) => {
     const starts: Start[] = cursor ? JSON.parse(cursor) : authors.map(() => ({ cursor: null, recent: [] }));
     const sources: Source[] = authors.map((accountId, index) => ({
@@ -73,10 +74,7 @@ export function issueQueue(
             accountId,
             key: issueKey(reader, accountId, item.threadId),
           }));
-        const marks = await readMarks(
-          db,
-          rows.map((row) => row.key),
-        );
+        const marks = await readMarks(db, reader, rows, signal);
         writer.items = rows.flatMap((row, index) => {
           const item = { ...row, mark: marks[index] };
           if (filter === 'changed') return compareVersion(item) === 'changed' ? [item] : [];
@@ -135,14 +133,17 @@ export function issueQueue(
 }
 
 // A direct thread link alone cannot establish that the author's list is still open.
-async function starredIssues(reader: string, authors: string[], cursor: string | undefined, read: Read) {
+async function starredIssues(
+  reader: string,
+  authors: string[],
+  cursor: string | undefined,
+  read: Read,
+  signal: AbortSignal,
+) {
   return withMarks(async (db) => {
     const { items, next } = await savedReferences(db, reader, authors, cursor);
     const { rows, unavailable } = await resolveReferences(items, read);
-    const marks = await readMarks(
-      db,
-      rows.map((row) => row.key),
-    );
+    const marks = await readMarks(db, reader, rows, signal);
     return {
       rows: rows.map((row, i) => ({ ...row, mark: marks[i], starred: true })),
       unavailable,
@@ -151,12 +152,17 @@ async function starredIssues(reader: string, authors: string[], cursor: string |
   });
 }
 
-export async function reopenIssue(ref: IssueRef, read: Read): Promise<QueueRow | undefined> {
+export async function reopenIssue(
+  reader: string,
+  ref: IssueRef,
+  signal: AbortSignal,
+  read: Read,
+): Promise<QueueRow | undefined> {
   const { rows } = await resolveReferences([ref], read);
   const row = rows[0];
   if (!row) return;
   return withMarks(async (db) => {
-    const [mark] = await readMarks(db, [row.key]);
+    const [mark] = await readMarks(db, reader, [row], signal);
     const [starred] = await readStars(db, [row.key]);
     return { ...row, mark, starred: starred! };
   });

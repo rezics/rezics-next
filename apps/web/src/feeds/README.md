@@ -30,6 +30,38 @@ Show author, developer and publisher roles only for a confirmed credit or the au
 An empty source page with more candidates offers continuation. A quiet set of sources leads to Sources.
 A partial or failed read keeps its own recovery. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
 
+## Syncing Author updates marks
+
+[Reading queue](../../../../docs/feeds.md#reading-queue) mounts the account control in the
+queue and **Up next**. The [Miniflux source review](../../../../docs/research/product-visits/issuequeue.md#what-miniflux-keeps)
+informed the separate user and entry scopes and independent star writes. The
+[FreshRSS review](../../../../docs/research/product-visits/changedissue.md#what-happens-to-a-correction-elsewhere)
+informed the choice to retain an explicit revision baseline through sync. REZICS
+can compare the reader’s mark without retaining an article or fetching one for sync.
+
+The [mark store](issue-marks.ts) uses a compound key of kind, reader fingerprint
+and issue fingerprint. The owner range doubles as the sync journal. A local
+change commits there before notifying account sync. The shared control owns
+per-device consent for this account and area, application data access, retries,
+tombstones and conflict review. A record carries only the issue fingerprint and
+a reviewed revision fingerprint or `true` for an unknown version. A delete makes
+the issue unread. No lookup of a received key can touch an unindexed mark, a
+different reader, a star or an author checkpoint.
+
+Only [currently admitted openings](social.ts) can identify bare keys left by
+an earlier browser version. Recompute the key from the signed-in reader,
+writer and thread, then move a match into that reader’s range atomically.
+Keep an indexed revision if present and prefer a known revision to an unknown
+flag. Never infer the reviewed version from the current post. One native
+page requires up to five pairs of key lookups. There is no whole-store scan.
+
+Read at most 4,097 owner entries in one snapshot. Beyond 4,096, report capacity
+and keep local editing available. A truncated list would falsely imply removals.
+Incoming changes compare the saved value in the same transaction as the write.
+A completed batch reopens the current page under current access. During page
+review, wait for submit or cancel. A changed selection fails its whole write
+and offers reload. Search drafts, the page trail and picks remain in the visit.
+
 ## Reading Book updates
 
 Follow a book to see its direct editions, or a series to see its direct volumes. A single edition

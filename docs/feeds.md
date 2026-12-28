@@ -122,8 +122,9 @@ Keep changed rows in place for individual reversal. Reapply the filter on the ne
 read. **Read** finds marked posts again for **Mark unread**. Opening a post, moving a
 saved place and changing a subscription never mark anything. [Why keep both views?](research/product-visits/issuequeue.md)
 
-[Device marks](../apps/web/src/feeds/issue-marks.ts) use one IndexedDB key per read
-opening, a fingerprint of reader, subscribed account and thread IDs. On explicit
+[Read marks](../apps/web/src/feeds/issue-marks.ts) use one IndexedDB key per read
+opening in the reader’s own range, with a fingerprint of reader, subscribed account
+and thread IDs. On explicit
 **Mark read** or page confirmation, store a fingerprint of that key and the admitted
 opening revision ID. A boolean `true` means read without a comparable version.
 Never backfill on a visit. **Mark unread** deletes the key. Compare each observed
@@ -132,6 +133,16 @@ to reload the page. Only a committed write changes the button. Marks survive
 reloads and resubscription in this browser until site data is cleared.
 A storage failure offers recovery without reporting an empty queue. No stored text,
 time, credential or authority travels with a mark.
+
+**Use a second device.** In Reading queue, enable account sync for read marks
+on each device that should participate. This includes existing marks from this
+account. Open the queue on the second device to pick up changes. A read mark
+can also carry the reviewed version into **Changed**. **Mark unread** removes
+the mark. Sync leaves stars, saved places, searches and **Up next** alone.
+Without consent or access to private application data, keep using the local copy.
+Clearing site data removes that copy. Earlier marks stored without an account
+index become eligible only as the same reader encounters those openings again.
+[How the Web queue attributes marks](../apps/web/src/feeds/README.md#syncing-author-update-marks)
 
 **Changed** is the subset of **Read** with a different comparable opening revision.
 Apply the same access, oldest-first scan and search limits. Show current visible text
@@ -143,7 +154,7 @@ places alone. A missing or withdrawn opening supplies no comparison or action.
 The third subscription can contain the oldest post. Recheck the directory on each move and
 [merge](../apps/web/src/feeds/issue-queue.ts) the next matching openings across up to
 16 writers, two writers at a time. One move reads at most three pages of five per writer
-(48 requests and 240 read lookups). Compare creation times at millisecond precision,
+(48 requests and 240 opening checks, each with two local key lookups). Compare creation times at millisecond precision,
 preserving each native sequence and breaking cross-author ties by subscription order.
 Check stars for up to 15 output rows. When a writer still needs another page to find
 a match, the last admitted creation time in this move bounds the rest of that list.
@@ -164,7 +175,7 @@ snapshot is implied. Refresh starts over for new posts and changes in another ta
 
 Use the star beside an opening in the queue or a subscribed author’s archive.
 [Stars](../apps/web/src/feeds/issue-stars.ts) are independent of read status and saved
-places. They share the browser and account limits of read marks. Unsubscribing hides
+places. They stay in this browser for this account even with read mark sync enabled. Unsubscribing hides
 that writer’s stars. Resubscribing restores them subject to current access.
 [Why review a page and keep stars separately?](research/product-visits/authorqueue.md)
 

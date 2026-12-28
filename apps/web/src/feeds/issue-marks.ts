@@ -1,3 +1,4 @@
+import { SyncCapacityError, syncChanged, type SyncAdapter } from '../account-sync';
 import { isPublicationScopeId } from '../threads/publication-scope';
 import { positionKey } from './position-key';
 
@@ -50,49 +51,180 @@ export function compareVersion(item: Opening & { mark: ReadMark }) {
   return version === item.mark ? 'same' : 'changed';
 }
 
-export async function readMarks(db: IDBDatabase, keys: string[]) {
-  const flags = await lookupMarks(db, keys, (rows, key) => rows.get(key));
-  return flags.map((flag: unknown): ReadMark => {
-    if (flag === undefined || flag === true || (typeof flag === 'string' && /^[a-f0-9]{64}$/u.test(flag))) return flag;
-    throw new MarksUnavailable();
+type Admitted = Opening & { accountId: string; threadId: string };
+const fingerprint = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
+const validMark = (value: unknown): value is true | string => value === true || fingerprint(value);
+const prefix = (reader: string) => ['read', positionKey(reader)];
+const markKey = (reader: string, id: string) => [...prefix(reader), id];
+const confirmed = (reader: string, item: Admitted) => issueKey(reader, item.accountId, item.threadId) === item.key;
+
+function editMarks(db: IDBDatabase, edit: (rows: IDBObjectStore) => void, signal?: AbortSignal) {
+  return new Promise<boolean>((resolve) => {
+    signal?.throwIfAborted();
+    const tx = db.transaction(store, 'readwrite');
+    const abort = () => {
+      try {
+        tx.abort();
+      } catch {
+        // The transaction has already committed.
+      }
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+    const finish = (ok: boolean) => {
+      signal?.removeEventListener('abort', abort);
+      resolve(ok);
+    };
+    tx.oncomplete = () => finish(true);
+    tx.onabort = () => finish(false);
+    try {
+      edit(tx.objectStore(store));
+    } catch {
+      abort();
+    }
   });
 }
 
+// Only a fresh native read can attribute an old, unindexed fingerprint. Never
+// use an incoming sync ID to look up or delete one of those bare keys.
+export async function readMarks(db: IDBDatabase, reader: string, items: Admitted[], signal: AbortSignal) {
+  if (!items.length) return [];
+  const marks: ReadMark[] = [];
+  let adopted = false;
+  const ok = await editMarks(
+    db,
+    (rows) => {
+      items.forEach((item, index) => {
+        if (!confirmed(reader, item)) throw new MarksUnavailable();
+        const key = markKey(reader, item.key);
+        const prior = rows.get(item.key);
+        const scoped = rows.get(key);
+        scoped.onsuccess = () => {
+          const older: unknown = prior.result;
+          const current: unknown = scoped.result;
+          if ((older !== undefined && !validMark(older)) || (current !== undefined && !validMark(current)))
+            return rows.transaction.abort();
+          // Prefer an explicit revision over an unknown baseline. An indexed
+          // revision already reviewed on another device stays authoritative.
+          const mark = typeof current === 'string' ? current : (older ?? current);
+          marks[index] = mark;
+          if (older === undefined) return;
+          if (mark !== current) {
+            rows.put(mark, key);
+            adopted = true;
+          }
+          rows.delete(item.key);
+        };
+      });
+    },
+    signal,
+  );
+  signal.throwIfAborted();
+  if (!ok) throw new MarksUnavailable();
+  if (adopted && isPublicationScopeId(reader)) syncChanged(reader, 'issue-marks');
+  return marks;
+}
+
 export function writeMarks(current: () => boolean, edit: (rows: IDBObjectStore) => void) {
-  return withMarks(async (db) => {
-    if (!current()) return false;
-    return new Promise<boolean>((resolve) => {
-      const tx = db.transaction(store, 'readwrite');
-      tx.oncomplete = () => resolve(true);
-      tx.onabort = () => resolve(false);
-      try {
-        edit(tx.objectStore(store));
-      } catch {
-        tx.abort();
-      }
-    });
-  }).catch(() => false);
+  return withMarks(async (db) => current() && editMarks(db, edit)).catch(() => false);
 }
 
 // Compare and replace inside one transaction. A conflicting tab cancels the
 // whole selection, including writes already queued for earlier rows.
-export async function setIssuesRead(items: (Opening & { mark: ReadMark })[], read: boolean, current: () => boolean) {
+export async function setIssuesRead(
+  reader: string,
+  items: (Admitted & { mark: ReadMark })[],
+  read: boolean,
+  current: () => boolean,
+) {
+  if (!items.length || items.some((item) => !confirmed(reader, item))) return false;
   let conflict = false;
   const ok = await writeMarks(current, (rows) => {
     for (const item of items) {
-      const prior = rows.get(item.key);
+      const key = markKey(reader, item.key);
+      const prior = rows.get(key);
       prior.onsuccess = () => {
         if (!current()) return rows.transaction.abort();
         if (prior.result !== item.mark) {
           conflict = true;
           return rows.transaction.abort();
         }
-        if (read) rows.put(versionMark(item), item.key);
-        else rows.delete(item.key);
+        if (read) rows.put(versionMark(item), key);
+        else rows.delete(key);
       };
     }
   });
+  if (ok && isPublicationScopeId(reader)) syncChanged(reader, 'issue-marks');
   return conflict ? ('conflict' as const) : ok;
+}
+
+const limit = 4096;
+const serialize = (mark: string | true) => JSON.stringify({ mark });
+
+function decode(value: string): ReadMark {
+  if (value.length > 80) return;
+  try {
+    const mark: unknown = JSON.parse(value)?.mark;
+    if (validMark(mark) && serialize(mark) === value) return mark;
+  } catch {
+    return;
+  }
+}
+
+export function issueMarkAdapter(owner: string): SyncAdapter {
+  if (!isPublicationScopeId(owner)) throw new MarksUnavailable();
+  const scope = prefix(owner);
+  return {
+    owner,
+    area: 'issue-marks',
+    read: (signal) =>
+      withMarks(async (db) => {
+        signal.throwIfAborted();
+        const rows = db.transaction(store).objectStore(store);
+        const range = IDBKeyRange.bound(scope, [...scope, []], false, true);
+        const keys = rows.getAllKeys(range, limit + 1);
+        const values = rows.getAll(range, limit + 1);
+        await new Promise<void>((resolve, reject) => {
+          rows.transaction.oncomplete = () => resolve();
+          rows.transaction.onabort = () => reject(new MarksUnavailable());
+        });
+        signal.throwIfAborted();
+        if (keys.result.length > limit) throw new SyncCapacityError();
+        const snapshot = new Map<string, string>();
+        for (const [i, key] of keys.result.entries()) {
+          const mark: unknown = values.result[i];
+          if (!Array.isArray(key) || key.length !== 3 || !fingerprint(key[2]) || !validMark(mark))
+            throw new MarksUnavailable();
+          snapshot.set(key[2], serialize(mark));
+        }
+        return snapshot;
+      }),
+    async apply(id, expected, next, signal) {
+      if (!fingerprint(id)) return false;
+      const mark = next === null ? undefined : decode(next);
+      if (next !== null && mark === undefined) return false;
+      const key = markKey(owner, id);
+      return withMarks((db) =>
+        editMarks(
+          db,
+          (rows) => {
+            const prior = rows.get(key);
+            prior.onsuccess = () => {
+              const current: unknown = prior.result;
+              if (
+                signal.aborted ||
+                (current !== undefined && !validMark(current)) ||
+                (current === undefined ? null : serialize(current)) !== expected
+              )
+                return rows.transaction.abort();
+              if (mark === undefined) rows.delete(key);
+              else rows.put(mark, key);
+            };
+          },
+          signal,
+        ),
+      );
+    },
+  };
 }
 
 export function lookupMarks<T>(
