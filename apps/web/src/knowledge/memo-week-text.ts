@@ -3,10 +3,11 @@ import type { MemoDetail } from './memo';
 
 export type WeekTaskLabels = { done: string; open: string };
 
-type Branch = { path: string; children: number };
+export type WeekTask = { path: string; lines: string[]; parent: string };
+type Branch = { path: string; children: number; item?: WeekTask };
 
 // A weekly account can describe a checklist. It must never instantiate one.
-export function weekPassage(detail: MemoDetail, labels?: WeekTaskLabels) {
+export function weekPassage(detail: MemoDetail, labels?: WeekTaskLabels, open?: WeekTask[]) {
   const { body } = detail;
   if (body.profile !== 'text') return null;
 
@@ -26,13 +27,17 @@ export function weekPassage(detail: MemoDetail, labels?: WeekTaskLabels) {
         const path = (parent.path ? parent.path + '.' : '') + ++parent.children;
         const status = node.attrs?.checked === true ? labels.done : labels.open;
         prefixes.set(first.attrs.id, path + ' · ' + status + ' — ');
-        parent = { path, children: 0 };
+        // Preserve the occurrence even for identical children. Parent wording stays in the picker.
+        const item: WeekTask = { path, lines: [], parent: parent.item?.lines[0] ?? '' };
+        if (node.attrs?.checked !== true) open?.push(item);
+        parent = { path, children: 0, item };
         break;
       }
       case 'paragraph':
       case 'heading':
       case 'codeBlock': {
         // A continuation can come after a nested list. Keep its original parent.
+        if (open && parent.item) parent.item.lines.push(paragraphs[cursor]!.text);
         cursor++;
         const id = node.attrs?.id;
         if (parent.path && typeof id === 'string' && !prefixes.has(id)) prefixes.set(id, parent.path + ' ↳ ');
