@@ -6220,6 +6220,7 @@
   "game_reader_package_also": "还需要",
   "game_reader_package_changed": "无法确认此软件包是否针对该发行版。请重试或将其移出对比。",
   "game_reader_package_compare": "对比",
+  "game_reader_package_evidence": "展开各项可查看来源。版本符合要求并不代表兼容。",
   "game_reader_package_match": "游戏版本 {version} 符合版本要求",
   "game_reader_package_mismatch": "游戏版本 {version} 不符合版本要求",
   "game_reader_package_next": "请在本页或其他页面再选一个软件包。",

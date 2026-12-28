@@ -6220,6 +6220,7 @@
   "game_reader_package_also": "Also requires",
   "game_reader_package_changed": "Couldn’t confirm this package for this release. Retry or remove it from the comparison.",
   "game_reader_package_compare": "Compare",
+  "game_reader_package_evidence": "Expand a value to see its sources. A version match alone does not confirm compatibility.",
   "game_reader_package_match": "Game version {version} meets the requirement",
   "game_reader_package_mismatch": "Game version {version} falls outside the requirement",
   "game_reader_package_next": "Choose another package here or on a different page.",

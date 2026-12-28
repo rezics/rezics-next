@@ -6220,6 +6220,7 @@
   "game_reader_package_also": "還需要",
   "game_reader_package_changed": "無法確認此套件是否適用於該發行版。請重試或從比較中移除。",
   "game_reader_package_compare": "比較",
+  "game_reader_package_evidence": "展開各項即可查看來源。版本符合需求並不代表相容。",
   "game_reader_package_match": "遊戲版本 {version} 符合版本要求",
   "game_reader_package_mismatch": "遊戲版本 {version} 不符合版本要求",
   "game_reader_package_next": "請在本頁或其他頁面再選一個套件。",

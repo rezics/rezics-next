@@ -6220,6 +6220,7 @@
   "game_reader_package_also": "Benötigt auch",
   "game_reader_package_changed": "Das Paket konnte für diese Ausgabe nicht bestätigt werden. Versuche es erneut oder entferne es aus dem Vergleich.",
   "game_reader_package_compare": "Vergleichen",
+  "game_reader_package_evidence": "Klappe einen Wert auf, um die Quellen zu sehen. Eine passende Version allein bestätigt keine Kompatibilität.",
   "game_reader_package_match": "Spielversion {version} erfüllt die Anforderung",
   "game_reader_package_mismatch": "Spielversion {version} erfüllt die Anforderung nicht",
   "game_reader_package_next": "Wähle hier oder auf einer anderen Seite ein weiteres Paket.",
