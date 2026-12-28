@@ -235,6 +235,37 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+.session-links {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rail .session:has(.session-link-failure) {
+  max-height: max(26vh, 23rem);
+}
+#game-link-failure {
+  padding: 8px 4px 2px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.session-links:focus-visible,
+#game-link-failure:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: -2px;
+}
+.session-link-failure {
+  color: var(--foreground);
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-weight: 650;
+}
+.session-link-failure svg {
+  width: 15px;
+  height: 15px;
+  color: var(--destructive);
+}
 .rail-popup,
 .library-dialog {
   max-height: min(90vh, var(--available-height, 90vh));
@@ -911,6 +942,7 @@
 .game-card:hover strong {
   color: var(--tint);
 }
+.launcher-top .show-session-links,
 .launcher-top .rail-toggle {
   display: none;
 }
@@ -928,6 +960,19 @@
     grid-column: 1/-1;
     justify-content: space-around;
     padding: 0;
+  }
+  .launcher-top .show-session-links {
+    grid-column: 1/-1;
+    display: block;
+  }
+  .show-session-links button {
+    width: 100%;
+    height: auto;
+    min-height: 36px;
+    flex-wrap: wrap;
+    padding-block: 5px;
+    color: var(--destination);
+    font-size: 12px;
   }
   .launcher-top .rail-toggle {
     display: flex;
@@ -958,46 +1003,5 @@
   }
   .shelf-heading .actions button {
     padding-inline: 6px;
-  }
-}
-
-.session-links {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.rail .session:has(.session-link-failure) {
-  max-height: max(26vh, 210px);
-}
-#game-link-failure {
-  padding: 3px 4px;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.session-link-failure {
-  color: var(--foreground);
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  font-weight: 650;
-}
-.session-link-failure svg {
-  width: 15px;
-  height: 15px;
-  color: var(--destructive);
-}
-.launcher-top .show-session-links {
-  display: none;
-}
-@media (width < 680px) {
-  .launcher-top .show-session-links {
-    grid-column: 1/-1;
-    display: flex;
-    height: auto;
-    min-height: 36px;
-    flex-wrap: wrap;
-    padding-block: 5px;
-    color: var(--destination);
-    font-size: 12px;
   }
 }

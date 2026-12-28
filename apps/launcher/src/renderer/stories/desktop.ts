@@ -229,7 +229,9 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     listOverlayExtensions: async () => [],
     listPackages: async () => ({ items: [], nextCursor: null }),
     async openDestination(sessionId, destination) {
-      if (!session || session.sessionId !== sessionId) throw new Error('This session has ended.');
+      if (session?.sessionId !== sessionId || !session.destinations.some((link) => link.id === destination)) {
+        throw new Error('Could not open this game link.');
+      }
       if (destination === 'atlas') {
         session = { ...session, destinations: session.destinations.filter(({ id }) => id !== destination) };
         sessions.publish(session);

@@ -35,6 +35,12 @@ process. Choosing by PID alone could activate the wrong one. Windows can [deny a
 There is no forced activation, game injection or pause guarantee. Missing sessions and unavailable shortcuts
 leave the panel hidden. [Player guide](../../docs/products/applications/overlay.md)
 
+After a permitted link request hides the panel, Launcher owns
+[recovery for the current game](../../docs/research/product-visits/guiderecovery.md).
+A failed browser handoff leaves the shortcut and attachment alone. The desktop
+reports the destination name beside the current choices. Keep raw browser errors
+and addresses out of this feedback.
+
 ### Reference decisions
 
 Both overlay shells are closed source. These official samples and public SDKs show the integration boundary.

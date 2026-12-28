@@ -96,9 +96,13 @@ export function OverlayPreferencePanel({
   );
 }
 
-export function useOverlayStatus(api: Pick<DesktopApi, 'overlayStatus' | 'onOverlayStatus'>) {
+export function useOverlayStatus(
+  api: Pick<DesktopApi, 'overlayStatus' | 'onOverlayStatus'>,
+  sessionId: string | undefined,
+) {
   const [status, setStatus] = useState<DesktopOverlayStatus>();
   useEffect(() => {
+    if (!sessionId) return;
     let active = true;
     let received = false;
     const unsubscribe = api.onOverlayStatus((value) => {
@@ -115,7 +119,7 @@ export function useOverlayStatus(api: Pick<DesktopApi, 'overlayStatus' | 'onOver
       active = false;
       unsubscribe();
     };
-  }, [api]);
+  }, [api, sessionId]);
 
   return status;
 }

@@ -363,7 +363,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
       get: (target, key) => Reflect.get(target, key) ?? (() => unexpected(String(key))),
     });
     function ActiveOverlay() {
-      return <OverlayControls api={api} sessionId="session" status={useOverlayStatus(api)} />;
+      return <OverlayControls api={api} sessionId="session" status={useOverlayStatus(api, 'session')} />;
     }
     const panels = bundledGamePanels(instance);
     await act(async () =>

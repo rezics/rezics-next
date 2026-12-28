@@ -289,8 +289,9 @@ function Launcher({ account }: { account: ReactNode }) {
   const runningTasks = activePreparations.length + hub.count;
   const attention = hub.needsAttention;
   const [session, setSession] = useState<Session | null>(null);
-  const overlay = useOverlayStatus(api);
-  const failedLink = session && overlay?.failedLink?.sessionId === session.sessionId ? overlay.failedLink.destination : undefined;
+  const overlay = useOverlayStatus(api, session?.sessionId);
+  const failedLink =
+    session && overlay?.failedLink?.sessionId === session.sessionId ? overlay.failedLink.destination : undefined;
   const libraryAction = useAction();
   useEffect(() => {
     let active = true;
@@ -501,18 +502,19 @@ function Launcher({ account }: { account: ReactNode }) {
           </Button>
         </div>
         {failedLink && !railOpen && (
-          <Button
-            className="show-session-links"
-            variant="ghost"
-            aria-controls="library-rail"
-            onClick={() => {
-              flushSync(() => setRailOpen(true));
-              document.getElementById('game-link-failure')?.focus();
-            }}
-          >
-            <LinkFailure destination={failedLink} />
-            Show active game
-          </Button>
+          <div className="show-session-links" role="alert">
+            <Button
+              variant="ghost"
+              aria-controls="library-rail"
+              onClick={() => {
+                flushSync(() => setRailOpen(true));
+                document.getElementById('game-link-failure')?.focus();
+              }}
+            >
+              <LinkFailure destination={failedLink} />
+              Show active game
+            </Button>
+          </div>
         )}
       </header>
       <aside className="rail" id="library-rail">
