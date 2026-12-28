@@ -14,8 +14,10 @@ conversion. Images, executable content and form values are excluded.
 Article mode looks for article markup, then a main region and finally visible page text. A template can select
 a more precise body. Selection mode stores a normalized quotation with up to 64 characters of adjacent text
 on each side. Find passage works only on the source address after the user grants access there. The page sees
-a normal text selection. A unique match can move. Repetitions require a unique best context match. Missing
-and tied matches keep the offline copy available. Capture is limited to the main document, 250,000 characters
+a normal text selection. A unique match can move. Repetitions require a unique best context match.
+If a single match survives but neither saved side matches, return `contextDiffers` with the selection.
+This flag requires some saved context. No neighboring page text travels back with a find result.
+Missing and tied matches keep the offline copy available. Capture is limited to the main document, 250,000 characters
 for an article including link addresses, 32,768 for a passage and one million for its search window.
 
 Each saved clip lives in the extension profile's IndexedDB. An edit or deletion checks the saved revision in
@@ -49,7 +51,8 @@ and active links. For Chromium acceptance, use a synthetic article served over H
 
 - Put the same sentence in two paragraphs with different neighbors. Save the second with a note and reopen
   offline. Move the paragraph and wrap part of the sentence in a span. Find passage should highlight only the
-  original sentence. Duplicate the entire context or edit the sentence and check the unresolved states.
+  original sentence. Edit just that occurrence. The surviving sentence should be selected with a warning
+  when neither side matches. Duplicate the entire context or remove both occurrences to check the unresolved states.
 - Pick the article container, author and title. Preview, save, export, delete and import the template.
   A second host or two matches must stop the preview. Switch tabs during a pick to check cancellation.
 - Try a page with a password field and a cross-frame selection. Neither should produce a clip.

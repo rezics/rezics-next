@@ -79,9 +79,9 @@ async function visit(command: PageCommand, tabId?: number, source?: string) {
       .catch(() => {
         throw Error(denied);
       });
+    const result = await frame?.result;
     const current = await currentTab(tab.tabId);
     if (retired || current.url.href !== tab.url.href || frame?.frameId !== 0) throw Error(changed);
-    const result = await frame.result;
     if (!result) throw Error(denied);
     if (result.kind === 'error') throw Error(result.message);
     return { result, address: tab.url.href };
@@ -107,4 +107,5 @@ export async function pickField(tabId?: number) {
 export async function locate(source: string, quote: Quote) {
   const { result } = await visit({ kind: 'find', quote }, undefined, source);
   if (result.kind !== 'found') throw Error(changed);
+  return result;
 }
