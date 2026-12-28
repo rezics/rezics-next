@@ -75,7 +75,18 @@ opening before it is next, including across empty pages and timestamp ties. Neve
 the newest post when the boundary is missing. A withdrawn list, missing place, interrupted
 search, empty archive and a reader at the latest issue need distinct outcomes.
 
-Only saving a place moves it. Back reopens the same group and rechecks the links.
+[Review a place change](../apps/web/src/feeds/place-change.tsx) in Catch up or the archive.
+Show the handle and both openings, with distinct references for matching titles. At review
+and confirmation, read the account subscription, writer, newest list page and up to two
+exact openings. Require the same marker, access and comparison before the versioned write.
+An unavailable old place can be explicitly cleared or replaced with a warning. Never restore
+an unavailable post. [Why compare the two letters?](research/product-visits/placechange.md)
+
+Offer Undo only after confirmation. Keep up to four previous IDs or empty places per writer
+in this mounted view. Drop them when the subscription, current marker or session no longer
+matches. A failed acknowledgement calls for a fresh read. Never replay a move from that read.
+
+Back reopens the same group and rechecks the links.
 Keep one in-memory return per router, bound to the reader, locale and history entry.
 The author picker opens the full archive, including unsubscribe for an unavailable account.
 [Compare this reading model with newsletters and unread queues](research/product-visits/issueflow.md).

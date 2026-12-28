@@ -8,9 +8,11 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import {
   conversationDiscussion,
+  conversationDiscussionReplies,
   conversationLong,
   conversationUntitled,
   discussionAuthors,
+  discussionReaderId,
   globalBoardRow,
   globalDiscussionWindows,
   largeConversationThread,
@@ -29,7 +31,7 @@ import { discussionWindowHref } from '../../../threads/publication-discussions';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { threadLocation } from '../../../threads/thread-href';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
-import { setStoryRequestContext } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { sessionQuery } from '../../../session/query';
 
 const activeCursor = 'translation group/active+next==';
@@ -196,6 +198,83 @@ export const GlobalAnswers: Story = {
     accountId: globalAnswerModerator,
   },
 };
+
+// Exercise the private endpoints through the ordinary discussion list. An empty
+// disclosed page can still have a continuation on either tab.
+function readingPlaces(interrupted: boolean) {
+  return () => {
+    const releaseDirectory = directory('normal')();
+    const releaseRequests = prepareStoryServerRequests();
+    const previous = globalThis.fetch;
+    let pending = interrupted;
+    const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const { origin, pathname, searchParams } = new URL(request.url);
+      const saved = pathname === '/v1/me/thread-reading-positions';
+      if (
+        origin !== storyKernelOrigin ||
+        request.method !== 'GET' ||
+        (!saved && pathname !== '/v1/me/thread-read-frontiers')
+      )
+        return previous(input, init);
+      if (!request.headers.has('authorization')) return Response.json({}, { status: 401 });
+      const cursors = [null, 'quiet', 'winter', 'lines'];
+      const page = cursors.indexOf(searchParams.get('cursor'));
+      if (page < 0) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      if (pending && page === 2) {
+        pending = false;
+        // Leave the reader a chance to stop before the delayed rejection arrives.
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        return Response.json({}, { status: 503 });
+      }
+      const threads = [[conversationDiscussion, conversationUntitled], [], [conversationLong], [questionThread]][page]!;
+      return Response.json({
+        next: cursors[page + 1] ?? null,
+        items: threads.map((thread) => {
+          const heading = { threadId: thread.id, title: thread.title, kind: 'discussion' };
+          const postId =
+            thread.id === questionThread.id
+              ? questionReplies[1]!.id
+              : thread.id === conversationDiscussion.id
+                ? conversationDiscussionReplies[0]!.id
+                : undefined;
+          if (saved) return { ...heading, position: postId ? { state: 'saved', postId } : { state: 'restart' } };
+          return {
+            ...heading,
+            frontier: {
+              state: 'marked',
+              version: thread.id,
+              mark: { postId: thread.firstPost.id, edge: 'through' },
+              next: postId ? { state: 'unread', postId } : { state: 'caught_up' },
+            },
+          };
+        }),
+      });
+    }) as typeof fetch;
+    globalThis.fetch = recorded;
+    return () => {
+      if (globalThis.fetch === recorded) globalThis.fetch = previous;
+      releaseRequests();
+      releaseDirectory();
+    };
+  };
+}
+
+export const ReadingPlaces: Story = {
+  name: 'Find the translation question on a later page',
+  args: {
+    visitor: 'Signed In',
+    credentialMode: 'session',
+    accountId: discussionReaderId,
+    prepareFixture: readingPlaces(false),
+  },
+};
+
+export const InterruptedPlaces: Story = {
+  name: 'Retry at the interrupted discussion page',
+  args: { ...ReadingPlaces.args, prepareFixture: readingPlaces(true) },
+};
+
 export const HotDiscussions: Story = {
   name: 'Popular discussions as a member',
   args: { visitor: 'Signed In', credentialMode: 'session', path: '/discussions?sort=hot' },
