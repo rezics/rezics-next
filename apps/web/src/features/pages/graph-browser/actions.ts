@@ -1,11 +1,11 @@
 import { expectedCandidateReader } from '../visit-host-port';
+import { hasUuidShape } from '../reading-values';
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { fetchGuideRelease } from '../../catalogue/definition-guide';
 import {
   GRAPH_LIMIT,
   graphQueryOf,
-  isExploreId,
   readSubjectGraphPage,
   type GraphRead,
   type GraphSelection,
@@ -17,7 +17,7 @@ function address(value: unknown) {
   const input = value as Record<string, unknown>;
   if (
     typeof input.id !== 'string' ||
-    !isExploreId(input.id) ||
+    !hasUuidShape(input.id) ||
     typeof input.locale !== 'string' ||
     input.locale.length > 35
   )
@@ -30,14 +30,14 @@ function address(value: unknown) {
     direction: typeof input.direction === 'string' ? input.direction : undefined,
     depth: typeof input.depth === 'number' || typeof input.depth === 'string' ? input.depth : undefined,
   });
-  const node = typeof input.node === 'string' && isExploreId(input.node) ? input.node : undefined;
+  const node = typeof input.node === 'string' && hasUuidShape(input.node) ? input.node : undefined;
   const edge =
     typeof input.edge === 'string' &&
-    isExploreId(input.edge) &&
+    hasUuidShape(input.edge) &&
     typeof input.from === 'string' &&
-    isExploreId(input.from) &&
+    hasUuidShape(input.from) &&
     typeof input.to === 'string' &&
-    isExploreId(input.to) &&
+    hasUuidShape(input.to) &&
     typeof input.edgeProperty === 'string'
       ? {
           kind: 'edge' as const,
@@ -51,7 +51,7 @@ function address(value: unknown) {
     input.expansion && typeof input.expansion === 'object' ? (input.expansion as GraphTruncation) : undefined;
   if (
     expansion &&
-    (!isExploreId(expansion.node) ||
+    (!hasUuidShape(expansion.node) ||
       typeof expansion.property !== 'string' ||
       (expansion.direction !== 'out' && expansion.direction !== 'in') ||
       typeof expansion.cursor !== 'string' ||

@@ -1,6 +1,6 @@
 import { expectedCandidateReader } from '../../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
-import { isExploreId } from '../../pages/graph-browser';
+import { hasUuidShape } from '../../pages/reading-values';
 import { exploreContext } from '../../pages/graph-browser/actions';
 import { readQuotationPage, type QuotationRead } from './index';
 
@@ -10,12 +10,12 @@ export const readSubjectQuotations = createServerFn({ method: 'POST', strict: fa
     const input = value as Record<string, unknown>;
     if (
       typeof input.id !== 'string' ||
-      !isExploreId(input.id) ||
+      !hasUuidShape(input.id) ||
       typeof input.locale !== 'string' ||
       input.locale.length > 35
     )
       throw new Error('Invalid quotation address');
-    if (input.quote !== undefined && (typeof input.quote !== 'string' || !isExploreId(input.quote)))
+    if (input.quote !== undefined && (typeof input.quote !== 'string' || !hasUuidShape(input.quote)))
       throw new Error('Invalid quotation address');
     if (input.cursor !== undefined && (typeof input.cursor !== 'string' || input.cursor.length > 8192))
       throw new Error('Invalid quotation address');
@@ -52,7 +52,7 @@ export const readSubjectQuotations = createServerFn({ method: 'POST', strict: fa
 /** The overview lists public titles only. The quotation reader owns body and evidence disclosure. */
 export const readPublicQuoteTitles = createServerFn({ method: 'GET' })
   .validator((id: string) => {
-    if (typeof id !== 'string' || !isExploreId(id)) throw new Error('Invalid quotation source');
+    if (typeof id !== 'string' || !hasUuidShape(id)) throw new Error('Invalid quotation source');
     return id;
   })
   .handler(async ({ data: id }) => {
@@ -68,5 +68,5 @@ export const readPublicQuoteTitles = createServerFn({ method: 'GET' })
     if (!page.data || page.status !== 200) return null;
     return page.data.entries
       .slice(0, 3)
-      .flatMap((row) => (row.kind === 'quotation' && isExploreId(row.id) ? [{ id: row.id, label: row.label }] : []));
+      .flatMap((row) => (row.kind === 'quotation' && hasUuidShape(row.id) ? [{ id: row.id, label: row.label }] : []));
   });

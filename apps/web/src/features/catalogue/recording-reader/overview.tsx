@@ -3,7 +3,7 @@ import { pickText, type SelectedContext } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { loadRecordingRelease } from './actions';
-import type { ProfileBound } from '../music-reader';
+import type { ProfileBound } from '../../pages/page-model';
 import type { PageLink } from '../../pages/shared';
 import { RecordingReader } from './view';
 import { useRecordingRelease, type RecordingReleaseLoader } from './review/release';

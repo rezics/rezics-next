@@ -27,16 +27,16 @@ export function subjectRead(page: SubjectPageData): { subject: Subject; body: Re
   return { subject: result.body.subject as Subject, body: result.body };
 }
 
+type SubjectBody = {
+  subject: Subject;
+  account?: SubjectRead['account'];
+  related: Related;
+  documents?: unknown;
+  summary?: Summary | null;
+};
+
 /** The subject read planned for this page, with the related data its body consumers require. */
-export function subjectBody(page: SubjectPageData):
-  | {
-      subject: Subject;
-      account?: SubjectRead['account'];
-      related: Related;
-      documents?: unknown;
-      summary?: Summary | null;
-    }
-  | undefined {
+export function subjectBody(page: SubjectPageData): SubjectBody | undefined {
   const read = subjectRead(page);
   if (!read || !isRecord(read.body.related)) return;
   return {
@@ -47,6 +47,16 @@ export function subjectBody(page: SubjectPageData):
     ...(Object.hasOwn(read.body, 'summary')
       ? { summary: (read.body.summary as Summary | null | undefined) ?? null }
       : {}),
+  };
+}
+
+/** Give catalogue readers the admitted Subject and related data without page-only documents. */
+export function composedSubjectRead(read: SubjectBody): SubjectRead {
+  return {
+    subject: read.subject,
+    related: read.related,
+    account: read.account ?? null,
+    summary: read.summary ?? null,
   };
 }
 

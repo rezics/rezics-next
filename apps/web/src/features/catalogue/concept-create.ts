@@ -1,9 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
 import type { SessionEnv } from '../../session/client';
-import { typeExtends } from '../pages/graph-browser';
 import {
   editableScalar,
   creationStatement,
@@ -154,7 +153,7 @@ export function conceptCreateFields(release: Release, type: string): string[] {
 
 export function conceptTargetAdmitted(release: Release, property: string, type: string): boolean {
   const targets = release.properties[property]?.targets ?? [];
-  return targets.some((target) => type === target || typeExtends(release, type, target));
+  return targets.some((target) => typeExtends(release, type, target));
 }
 
 export function conceptCreateEmptyFact(

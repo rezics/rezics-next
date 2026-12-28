@@ -1,6 +1,6 @@
 import { expectedCandidateReader } from '../../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
-import { isExploreId } from '../../pages/graph-browser';
+import { hasUuidShape } from '../../pages/reading-values';
 import { exploreContext } from '../../pages/graph-browser/actions';
 import { readMusicLocation, type MusicLocationAddress, type MusicLocationRead } from './model';
 
@@ -14,9 +14,9 @@ function validate(value: unknown): ReadInput {
   const input = value as Record<string, unknown>;
   if (
     typeof input.id !== 'string' ||
-    !isExploreId(input.id) ||
+    !hasUuidShape(input.id) ||
     typeof input.context !== 'string' ||
-    !isExploreId(input.context) ||
+    !hasUuidShape(input.context) ||
     typeof input.type !== 'string' ||
     input.type.length > 256 ||
     typeof input.revision !== 'number' ||

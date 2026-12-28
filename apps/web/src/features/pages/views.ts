@@ -13,7 +13,7 @@ import { countFromLinks, sumCounts, type Count } from '../count';
 import { bestRank, isRecord, type Stmt } from './shared';
 import { relationPreviewCount } from './subject-relations-preview';
 import { communityWindowCount, type SubjectCommunity } from './subject-community';
-import type { ProfileBound } from '../catalogue/music-reader';
+import type { ProfileBound, ProfileRelationPage } from './page-model';
 import { m } from '../../paraglide/messages.js';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
@@ -50,15 +50,6 @@ export function isWorkCharacterList(node: Node) {
 export function isWorkCharacterPreview(node: Node) {
   return isWorkCharacterList(node) && !node.props.paged;
 }
-
-/** One finite relation page already included in the ordinary composed read. */
-export type ProfileRelationPage = {
-  property: string;
-  direction: 'forward' | 'inverse';
-  rows: readonly unknown[];
-  next?: string;
-  complete: boolean;
-};
 
 /** A relation node in the current composition, including its failed or withheld read state. */
 export type ProfileRelationWindow = ProfileRelationPage & {
@@ -116,17 +107,19 @@ export function profileWorkStream(type: string | undefined, property: unknown) {
   return typeof property === 'string' && roles.includes(property) ? `credit-${property.replace(':', '-')}` : undefined;
 }
 
+type ProfilePage = {
+  subject: string | null;
+  context?: SelectedContext | undefined;
+  continuation?: PageContinuation | undefined;
+  streams?: { selected?: string } | undefined;
+  account?: { id: string; handle: string } | undefined;
+  document: unknown;
+  reads: Record<string, Read>;
+};
+
 /** Relation rows already disclosed by this composed read. No target hydration or follow-up read is implied. */
 export function profileRelationWindows(
-  page: {
-    subject: string | null;
-    context?: SelectedContext | undefined;
-    continuation?: PageContinuation | undefined;
-    streams?: { selected?: string } | undefined;
-    account?: { id: string; handle: string } | undefined;
-    document: unknown;
-    reads: Record<string, Read>;
-  },
+  page: ProfilePage,
   options: { includeAliases?: boolean } = {},
 ): ProfileRelationWindow[] {
   const document = page.document as CompositionDocument;
@@ -190,45 +183,20 @@ export function profileRelationWindows(
   return pages;
 }
 
-/** Successfully admitted relation pages; existing readers retain their previous failure handling. */
-export function profileRelationPages(page: {
-  subject: string | null;
-  context?: SelectedContext | undefined;
-  continuation?: PageContinuation | undefined;
-  streams?: { selected?: string } | undefined;
-  account?: { id: string; handle: string } | undefined;
-  document: unknown;
-  reads: Record<string, Read>;
-}): ProfileRelationPage[] {
-  return profileRelationWindows(page)
-    .filter((window) => window.status === 200 && window.valid)
-    .map(({ node: _node, status: _status, valid: _valid, count: _count, ...window }) => window);
-}
-
-/** Loaded relation pages on this composed read. A following page never implies a complete list. */
-export function boundedProfileRelations(page: {
-  subject: string | null;
-  context?: SelectedContext | undefined;
-  continuation?: PageContinuation | undefined;
-  streams?: { selected?: string } | undefined;
-  account?: { id: string; handle: string } | undefined;
-  document: unknown;
-  reads: Record<string, Read>;
-}): ProfileBound[] {
+/** Use the same admitted windows for file associations and the first visible bound per property. */
+export function profileRelationPages(page: ProfilePage) {
+  const relationPages: ProfileRelationPage[] = [];
+  const bounds: ProfileBound[] = [];
   const seen = new Set<string>();
-  return profileRelationPages(page).flatMap(({ property, rows, next, complete }) => {
-    const identity = property;
-    if (seen.has(identity)) return [];
-    seen.add(identity);
-    return [
-      {
-        property,
-        loaded: rows.length,
-        ...(next ? { next } : {}),
-        complete,
-      },
-    ];
-  });
+  for (const { node: _node, status, valid, count: _count, ...window } of profileRelationWindows(page)) {
+    if (status !== 200 || !valid) continue;
+    relationPages.push(window);
+    const { property, rows, next, complete } = window;
+    if (seen.has(property)) continue;
+    seen.add(property);
+    bounds.push({ property, loaded: rows.length, ...(next ? { next } : {}), complete });
+  }
+  return { relationPages, bounds };
 }
 
 /** The view a data component previews. Components that preview no view return nothing. */

@@ -1,14 +1,14 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
-import { releaseUuid, admittedProperty, isA, dateReading, selectedStatements } from '../release-fidelity/model';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
+import { releaseUuid, admittedProperty, dateReading, selectedStatements } from '../release-fidelity/model';
 import type { GuideRelease } from '../definition-guide';
 import { partLabels, type PartRow, type PartStream } from '../work-parts';
 
 type Definitions = Pick<Release, 'types' | 'properties'>;
 export const musicReleaseType = 'schema:MusicRelease';
 export function isMusicRelease(release: Definitions, type: string) {
-  return !!release.types[type] && !!release.types[musicReleaseType] && isA(release, type, musicReleaseType);
+  return !!release.types[type] && !!release.types[musicReleaseType] && typeExtends(release, type, musicReleaseType);
 }
 export function musicReleaseEntry(type: string, types?: readonly string[]) {
   return type === musicReleaseType || !!types?.includes(musicReleaseType);
@@ -199,16 +199,16 @@ export function musicReleaseStreams(release: Definitions, type: string, locale: 
     if (!property.relation || property.datatype !== 'wikibase-item') continue;
     const targets = property.targets ?? [];
     const musicTarget = targets.some(
-      (target) => !!release.types[target] && kinds.some((kind) => isA(release, target, kind)),
+      (target) => !!release.types[target] && kinds.some((kind) => typeExtends(release, target, kind)),
     );
     const forward = admittedProperty(release, type, id) && musicTarget;
     const inverse =
       property.relation.inverse &&
       property.relation.inverse !== 'none' &&
-      targets.some((target) => isA(release, type, target)) &&
+      targets.some((target) => typeExtends(release, type, target)) &&
       Object.entries(release.types).some(
         ([source, descriptor]) =>
-          kinds.some((kind) => isA(release, source, kind)) && descriptor.properties.includes(id),
+          kinds.some((kind) => typeExtends(release, source, kind)) && descriptor.properties.includes(id),
       );
     // Containment has its canonical direction; other explicit music-to-music relations may expose both.
     for (const direction of ['forward', 'inverse'] as const) {
@@ -245,7 +245,9 @@ function factsFor(read: SubjectRead, release: Definitions, locale: string): Musi
     if (!descriptor || ['schema:name', 'schema:description', 'schema:alternateName'].includes(property)) return [];
     const album =
       albumProperties.includes(property) &&
-      descriptor.targets?.some((target) => !!release.types[target] && isA(release, target, 'schema:MusicAlbum'));
+      descriptor.targets?.some(
+        (target) => !!release.types[target] && typeExtends(release, target, 'schema:MusicAlbum'),
+      );
     return [
       {
         property,
@@ -335,7 +337,9 @@ export async function readMusicRelease(
       ([property, descriptor]) =>
         admittedProperty(release, current.data.subject.type, property) &&
         descriptor.relation &&
-        descriptor.targets?.some((target) => !!release.types[target] && isA(release, target, 'rezics:MusicMedium')),
+        descriptor.targets?.some(
+          (target) => !!release.types[target] && typeExtends(release, target, 'rezics:MusicMedium'),
+        ),
     );
     const unreleasedGrains = admitted
       ? !release.types['rezics:MusicMedium']

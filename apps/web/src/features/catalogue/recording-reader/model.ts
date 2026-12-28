@@ -1,7 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
-import type { ProfileBound } from '../music-reader';
+import type { ProfileBound } from '../../pages/page-model';
 
 export const recordingType = 'schema:MusicRecording';
 
