@@ -389,6 +389,27 @@ admitted reading. Withdrawn assertions remain visible for reconciliation; sealed
 original sender, credentials, key and operands. A hidden reading does not construct a review session.
 Creation readback and this correction holder stay independent.
 
+### Plan a track list
+
+On an existing MusicRelease, open **Add track** in Global. Before entering anything, choose **Plan track list**.
+This option requires the current track definition and permission to propose on that pressing. Check the
+edition name and identifier against your booklet. The worksheet holds up to 32 entries during this visit.
+
+1. Enter a position from 1 to 9999, choose the exact recording or composition, and identify the line or
+   page on that edition’s track list. For a repeated track choose a placement Concept even on its first use.
+   **Stage track** puts the entry in numerical order. Gaps are fine.
+2. Use **Repeat track** on a keyed entry to keep only the target. Supply a fresh position, a different
+   placement Concept and the second source location. If the first entry is still a draft without a placement,
+   edit it first. A printed number alone cannot distinguish two appearances of the same recording.
+3. Choose **Review this change** for one row. Verify the full target and placement identifiers and the
+   edition being cited. **Submit proposal** sends only this entry for review. Check the receipt on that row.
+   Continue with any other row independently. **Retry confirmation** keeps the original request intact.
+
+The worksheet checks duplicates within the plan and reads the exact candidate slot during review. It does
+not survey every position on the release. For an occupied slot inspect the existing relation. For a changed
+target edit the choice and review it again. Use **Single track** when there is no unfinished work to return
+to the regular editor, including for other kinds of evidence. Leaving the worksheet ends the local plan.
+
 ### Review corrections on the selected album
 
 Correction reuses the scalar multi-field staging and per-field partial results, exact candidate review, qualified
