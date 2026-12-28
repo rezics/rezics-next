@@ -918,10 +918,11 @@ export const DownloadedChapterRecovery: Story = {
     await userEvent.click(summary);
     await expect(summary.parentElement).not.toHaveAttribute('open');
     await userEvent.click(summary);
-    await expect(await list.findByRole('link', { name: 'Dawn / 黎明 The keeper of the eastern sky' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('bodySha256='),
-    );
+    await expect(
+      await list.findByRole('link', {
+        name: `Dawn / 黎明 The keeper of the eastern sky ${m.book_reader_language_unknown()}`,
+      }),
+    ).toHaveAttribute('href', expect.stringContaining('bodySha256='));
     await userEvent.click(summary);
     await expect(summary).toHaveFocus();
     await expect(summary.parentElement).not.toHaveAttribute('open');
