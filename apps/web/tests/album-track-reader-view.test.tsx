@@ -193,7 +193,7 @@ test('a missing or mismatched artist summary cannot supply a destination for the
     const mounted = await ui();
     try {
       const fixture = albumTrackExample();
-      const related = fixture.first.links[2]!.related!;
+      const related = fixture.first.members[2]!.related!;
       if (missing) delete related[exampleArtist];
       else related[exampleArtist]!.id = exampleRecording;
       const initial = await fixture.read();
@@ -258,7 +258,7 @@ test('a withheld album member has no inferred position, inspection, correction o
   const mounted = await ui();
   try {
     const fixture = albumTrackExample();
-    const withheld = fixture.first.links[0]!;
+    const withheld = fixture.first.members[0]!;
     withheld.summary = null;
     await mounted.render({
       ...exampleAddress,
@@ -271,8 +271,8 @@ test('a withheld album member has no inferred position, inspection, correction o
     const row = mounted.host.querySelector('[data-slot="album-track-row"]')!;
     expect(row.textContent).toContain(m.work_parts_unresolved());
     expect(row.querySelector('button, a, [data-slot="music-listing-position"]')).toBeNull();
-    expect(row.outerHTML).not.toContain(withheld.statement);
-    expect(row.outerHTML).not.toContain(withheld.subject);
+    expect(row.outerHTML).not.toContain(withheld.id);
+    expect(row.outerHTML).not.toContain(withheld.holder);
   } finally {
     await mounted.close();
   }

@@ -98,7 +98,7 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
     ...snak(property, workPartsId, 'wikibase-item'),
     id: secondStatementId,
     rank: 'normal',
-    qualifiers: noPosition ? [] : [snak('schema:position', 'S2.5')],
+    qualifiers: noPosition ? [] : [snak('schema:position', initialScenario === 'partial' ? '10' : 'S2.5')],
     references: [
       { hash: 'second-one', parts: [snak('schema:url', 'https://example.org/contents/two', 'url')] },
       { hash: 'second-two', parts: [snak('schema:url', 'https://example.org/contents/two/b', 'url')] },
@@ -114,7 +114,7 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
       ...structuredClone(anchor.subject),
       id: otherPart,
       type: noPosition ? 'schema:Episode' : 'schema:Book',
-      labels: { en: 'Volume Special' },
+      labels: { en: initialScenario === 'partial' ? 'Volume Ten' : 'Volume Special' },
       statements: { [property]: [structuredClone(secondOriginal)] },
     },
     related: { [workPartsId]: { type: anchor.subject.type, labels: anchor.subject.labels } },
@@ -169,13 +169,15 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
           related: secondHolder.related,
         },
       ];
+    const entry = second ? secondHolder : holder;
+    const statement = entry.subject.statements[property]![0]!;
     return [
       {
-        holder: second ? otherPart : workPartId,
-        statementId: holder.subject.statements[property]![0]!.id,
-        ...(scenario === 'missing-assertion' ? {} : { statement: holder.subject.statements[property]![0]! }),
-        summary: summary(second ? otherPart : workPartId, second ? 'Volume Ten' : 'Volume Two'),
-        related: holder.related,
+        holder: entry.subject.id,
+        statementId: statement.id,
+        ...(scenario === 'missing-assertion' ? {} : { statement }),
+        summary: summary(entry.subject.id, entry.subject.labels.en!),
+        related: entry.related,
       },
     ];
   }
@@ -231,6 +233,35 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
       if (request.method === 'GET' && url.pathname === `/v1/subjects/${workPartsId}`) return json(anchor);
       if (request.method === 'GET' && url.pathname === `/v1/subjects/${workPartId}`) return json(holder);
       if (request.method === 'GET' && url.pathname === `/v1/subjects/${otherPart}`) return json(secondHolder);
+      if (url.pathname.endsWith('/members')) {
+        const second = url.searchParams.get('cursor') === 'native-next';
+        const { id, type, revision, context, release } = anchor.subject;
+        const selected = url.searchParams.get('property');
+        const shown = selected === property ? rows(second) : [];
+        return json({
+          collection: {
+            id,
+            type,
+            revision,
+            context,
+            release,
+            direction: url.searchParams.get('direction'),
+            property: selected,
+            capabilities: bundledRelease.types[type]?.collection?.capabilities ?? [],
+          },
+          members: shown.map((row) => ({
+            id: row.statementId,
+            holder: row.holder,
+            statement: row.statement,
+            target: { family: 'subject', id: row.holder },
+            summary: row.summary,
+            related: { [id]: { ...summary(id, anchor.subject.labels.en!), type, types: [type] } },
+          })),
+          next: scenario === 'partial' && !second ? 'native-next' : null,
+          count: { value: scenario === 'partial' ? 2 : rows().length, exact: scenario !== 'partial' },
+          freshness: { consistency: 'eventual', target_seconds: 10, caught_up: scenario !== 'pending' },
+        });
+      }
       if (url.pathname.endsWith('/links')) {
         if (url.searchParams.get('property') !== property)
           return json({

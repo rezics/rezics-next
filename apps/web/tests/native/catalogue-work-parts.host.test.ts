@@ -92,7 +92,7 @@ describe('native catalogue work-parts correction', () => {
       await playExpect(page.getByRole('heading', { name: lastBook.label, exact: true })).toBeVisible();
       await playExpect(page.getByRole('heading', { name: fixture.books[0]!.label, exact: true })).not.toBeVisible();
 
-      const linkReadsBeforeMore = requests(`/v1/subjects/${fixture.series.id}/links`, 'GET');
+      const linkReadsBeforeMore = requests(`/v1/subjects/${fixture.series.id}/members`, 'GET');
       const continued = linkReadsBeforeMore.at(-1);
       expect(continued?.responseStatus).toBe(200);
       const continuation = new URLSearchParams(continued?.url.split('?')[1] ?? '').get('cursor');
@@ -106,7 +106,7 @@ describe('native catalogue work-parts correction', () => {
 
       await fixture.stack.injectKernelFailureOnce({
         method: 'GET',
-        path: `/v1/subjects/${fixture.series.id}/links`,
+        path: `/v1/subjects/${fixture.series.id}/members`,
         status: 503,
         body: JSON.stringify({
           type: 'https://rezics.com/problems/overloaded',
@@ -119,13 +119,13 @@ describe('native catalogue work-parts correction', () => {
       await reload().click();
       await playExpect(page.getByRole('alert')).toBeVisible();
       await fixture.stack.syncKernelRequests();
-      expect(requests(`/v1/subjects/${fixture.series.id}/links`, 'GET').at(-1)?.responseStatus).toBe(503);
+      expect(requests(`/v1/subjects/${fixture.series.id}/members`, 'GET').at(-1)?.responseStatus).toBe(503);
       await playExpect(page.getByRole('heading', { name: lastBook.label, exact: true })).not.toBeVisible();
       await reload().click();
       await playExpect(page.getByRole('heading', { name: lastBook.label, exact: true })).toBeVisible();
       await playExpect(position).toHaveValue('22');
       await fixture.stack.syncKernelRequests();
-      expect(requests(`/v1/subjects/${fixture.series.id}/links`, 'GET').at(-1)?.responseStatus).toBe(200);
+      expect(requests(`/v1/subjects/${fixture.series.id}/members`, 'GET').at(-1)?.responseStatus).toBe(200);
 
       await confirm(page, m.relation_propose());
       await playExpect(page.getByText(m.relation_proposed(), { exact: true })).toBeVisible();
@@ -173,11 +173,11 @@ describe('native catalogue work-parts correction', () => {
       await playExpect(page.getByText(m.candidate_accepted(), { exact: true })).toBeVisible();
       await review.getByRole('button', { name: m.candidate_reload(), exact: true }).click();
       await review.getByRole('button', { name: m.candidate_adopt(), exact: true }).waitFor({ state: 'visible' });
-      const streamReadsBeforeSelection = requests(`/v1/subjects/${fixture.series.id}/links`, 'GET').length;
+      const streamReadsBeforeSelection = requests(`/v1/subjects/${fixture.series.id}/members`, 'GET').length;
       await confirm(page, m.candidate_adopt());
       await playExpect(page.getByRole('status').filter({ hasText: m.candidate_selected() })).toBeVisible();
       await fixture.stack.syncKernelRequests();
-      const streamReads = requests(`/v1/subjects/${fixture.series.id}/links`, 'GET');
+      const streamReads = requests(`/v1/subjects/${fixture.series.id}/members`, 'GET');
       expect(streamReads.length).toBeGreaterThan(streamReadsBeforeSelection);
       const selectedRead = streamReads.at(-1)!;
       expect(selectedRead.responseStatus).toBe(200);

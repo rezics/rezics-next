@@ -194,6 +194,33 @@ export function musicReleaseExample(scenario: MusicReleaseExample = 'admitted', 
         url.searchParams.get('property') === unavailableStream
       )
         return json({}, 503);
+      if (url.pathname.endsWith('/members')) {
+        const page = response ?? (url.searchParams.has('cursor') ? last : first);
+        if (!response && url.searchParams.has('cursor') && !available) return json({}, 503);
+        if (!('relations' in page)) return json({}, 400);
+        const { relations, ...meta } = page;
+        const { id, type, context, release, revision } = publicRead.subject;
+        return json({
+          ...meta,
+          collection: {
+            id,
+            type,
+            context,
+            release,
+            revision,
+            property: 'schema:track',
+            direction: 'forward',
+            capabilities: ['playlist', 'album'],
+          },
+          members: relations.map(({ statement, target, ...row }) => ({
+            ...row,
+            id: statement.id,
+            holder: id,
+            statement,
+            target: target ? { family: 'subject', id: target } : null,
+          })),
+        });
+      }
       if (response) return json(response);
       if (url.pathname.endsWith('/links')) return json(inverse);
       if (url.searchParams.has('cursor')) return available ? json(last) : json({}, 503);

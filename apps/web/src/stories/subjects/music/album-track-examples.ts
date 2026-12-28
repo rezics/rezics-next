@@ -4,8 +4,7 @@ import { candidateContext } from '../../../subject/candidates';
 import { readAlbumTracks, type AlbumTrackAddress } from '../../../features/catalogue/album-track-reader/model';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
-type Links = NonNullable<Awaited<ReturnType<Endpoint['links']['get']>>['data']>;
-type Forward = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;
+type Members = NonNullable<Awaited<ReturnType<Endpoint['members']['get']>>['data']>;
 export const exampleAlbum = '00000000-0000-4000-8000-00000000a201';
 export const exampleRecording = '00000000-0000-4000-8000-00000000a202';
 export const exampleOtherRecording = '00000000-0000-4000-8000-00000000a203';
@@ -30,6 +29,7 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
     facets: [],
   };
   const property = release.properties['wdt:P361']!;
+  property.targets = ['schema:MusicAlbum'];
   property.qualifiers = ['schema:position', 'wdt:P518', 'schema:byArtist'];
   property.relation = { ...property.relation, group: 'membership', order: 'position', slotKey: 'wdt:P518' };
   const publicRead: SubjectRead = {
@@ -51,7 +51,7 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
     summary: null,
     related: {},
   };
-  const assertion = (n: number, position: string): NonNullable<Links['links'][number]['assertion']> => ({
+  const assertion = (n: number, position: string): NonNullable<Members['members'][number]['statement']> => ({
     id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
     rank: 'normal',
     property: { id: 'wdt:P361', data_type: 'wikibase-item' },
@@ -85,13 +85,11 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
       },
     ],
   });
-  const native = (holder: string, n: number, position: string): Links['links'][number] => ({
-    subject: holder,
-    property: 'wdt:P361',
-    statement: assertion(n, position).id,
-    assertion: assertion(n, position),
-    type: 'schema:MusicRecording',
-    label: 'Harbour',
+  const native = (holder: string, n: number, position: string): Members['members'][number] => ({
+    id: assertion(n, position).id,
+    holder,
+    target: { family: 'subject', id: holder },
+    statement: assertion(n, position),
     summary: {
       id: holder,
       type: 'schema:MusicRecording',
@@ -123,8 +121,19 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
         : {}),
     },
   });
-  const first: Links = {
-    links:
+  const collection: Members['collection'] = {
+    id: exampleAlbum,
+    type: 'schema:MusicAlbum',
+    revision: 1,
+    context: candidateContext,
+    release: publicRead.subject.release,
+    direction: 'inverse',
+    property: 'wdt:P361',
+    capabilities: ['album'],
+  };
+  const first: Members = {
+    collection,
+    members:
       scenario === 'empty'
         ? []
         : [native(exampleRecording, 1, '2'), native(exampleOtherRecording, 2, '1'), native(exampleRecording, 3, '1')],
@@ -132,14 +141,15 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
     freshness: { consistency: 'eventual', target_seconds: 10, caught_up: false },
     next: 'opaque:album/next',
   };
-  const last: Links = {
-    links: [native(exampleOtherRecording, 4, '3')],
+  const last: Members = {
+    collection,
+    members: [native(exampleOtherRecording, 4, '3')],
     freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
     next: null,
   };
   const calls: URL[] = [];
   let continuationAvailable = scenario !== 'continuation-unavailable';
-  let response: Links | Forward | undefined;
+  let response: Members | undefined;
   let status: number | undefined;
   if (scenario === 'unconfigured') delete release.types['schema:MusicAlbum'];
   const exampleFetch: typeof fetch = Object.assign(
@@ -150,7 +160,7 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
       const json = (data: unknown, code = 200) =>
         new Response(JSON.stringify(data), { status: code, headers: { 'content-type': 'application/json' } });
       if (url.pathname === `/v1/subjects/${exampleAlbum}`) return json(publicRead);
-      if (url.pathname.endsWith('/links') || url.pathname.endsWith('/relations')) {
+      if (url.pathname.endsWith('/members')) {
         if (scenario === 'withheld') return json({}, 403);
         if (status !== undefined) return json({}, status);
         if (response) return json(response);
@@ -173,7 +183,7 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
     recover: () => {
       continuationAvailable = true;
     },
-    respond: (page: Links | Forward) => {
+    respond: (page: Members) => {
       response = page;
     },
     fail: (code: number) => {

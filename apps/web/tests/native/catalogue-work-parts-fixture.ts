@@ -69,22 +69,23 @@ async function waitForMemberContinuation(
 ): Promise<{ count: { value: number; exact: boolean }; caughtUp: boolean }> {
   const query = new URLSearchParams({
     property: 'wdt:P179',
+    direction: 'inverse',
     context: candidateContext,
     language: 'en',
     limit: '20',
   });
   const until = Date.now() + 120_000;
   while (Date.now() < until) {
-    const response = await stack.kernel(`/v1/subjects/${series.id}/links?${query}`);
+    const response = await stack.kernel(`/v1/subjects/${series.id}/members?${query}`);
     if (response.status === 200) {
       const page = (await response.json()) as {
-        links?: unknown[];
+        members?: unknown[];
         next?: unknown;
         count?: { value: number; exact: boolean };
         freshness?: { caught_up: boolean };
       };
       if (
-        page.links?.length === 20 &&
+        page.members?.length === 20 &&
         typeof page.next === 'string' &&
         page.next.length > 0 &&
         page.count &&

@@ -1,7 +1,14 @@
+import { readPartPage } from './part-page';
 import { workLinkProperty } from './work-lists';
 import { episodeMembershipAdmission, seriesEpisodeEntry, seasonType } from './screen-episode-membership.ts';
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import type { Release } from '@rezics/definitions';
+import {
+  COLLECTION_TYPE,
+  collectionProfile,
+  isCollectionMembership,
+  type CollectionCapability,
+  type Release,
+} from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
 import { candidateContext, candidateFailure, type CandidateFailure } from '../../subject/candidates';
 import {
@@ -22,6 +29,7 @@ export type PartStream = {
   label: { text: string; lang: string | null };
   positionEditable: boolean;
   slotKey?: string;
+  capabilities?: CollectionCapability[];
 };
 export type PartRow = {
   holder: string;
@@ -48,7 +56,7 @@ export type WorkPartsRead =
       seasonCreate?: boolean;
     };
 
-// These are existing canonical part relations, not their display-only inverse aliases.
+// Scope secondary and unordered editor choices without overriding the primary Collection stream.
 const contained = new Set(['bf:hasPart', 'rezics:storyArc', 'rezics:chapter', 'schema:track']);
 const belongs = new Set(['schema:isPartOf', 'wdt:P179', 'wdt:P1433', 'wdt:P361']);
 
@@ -78,22 +86,36 @@ function isType(release: Definitions, type: string, target: string, seen = new S
 
 /** Directions, admission and editable order come from the current emitted definitions. */
 export function partStreams(release: Definitions, type: string, locale: string): PartStream[] {
-  const priority = (stream: PartStream) => (contained.has(stream.property) || belongs.has(stream.property) ? 0 : 1);
+  // The Library editor owns curated resource membership.
+  if (type === COLLECTION_TYPE) return [];
+  const profile = collectionProfile(release, type);
+  const priority = (stream: PartStream) =>
+    profile?.property === stream.property && profile.direction === stream.direction
+      ? 0
+      : contained.has(stream.property) || belongs.has(stream.property)
+        ? 1
+        : 2;
   return Object.entries(release.properties)
     .flatMap(([id, property]) => {
       const relation = property.relation;
       const ordered = relation?.order === 'position' && relation.slotKey === 'wdt:P642' && workLinkProperty(id);
       if (!relation || (!ordered && relation.group !== 'membership') || property.datatype !== 'wikibase-item')
         return [];
-      const forward = (contained.has(id) || ordered) && release.types[type]?.properties.includes(id);
-      const inverse =
-        belongs.has(id) &&
-        relation.inverse &&
-        relation.inverse !== 'none' &&
-        property.targets?.some((target) => isType(release, type, target));
+      const primary = profile?.property === id;
+      if (primary && !isCollectionMembership(release, type, id, profile.direction)) return [];
+      const forward = primary
+        ? profile.direction === 'forward'
+        : (contained.has(id) || ordered) && release.types[type]?.properties.includes(id);
+      const inverse = primary
+        ? profile.direction === 'inverse'
+        : belongs.has(id) &&
+          relation.inverse &&
+          relation.inverse !== 'none' &&
+          property.targets?.some((target) => isType(release, type, target));
       if (!forward && !inverse) return [];
       return [
         {
+          ...(primary ? { capabilities: profile.capabilities } : {}),
           key: `${forward ? 'forward' : 'inverse'}:${id}`,
           property: id,
           direction: forward ? ('forward' as const) : ('inverse' as const),
@@ -154,10 +176,7 @@ export async function readWorkParts(
     if (current.data.subject.id !== id || current.data.subject.context !== candidateContext)
       return candidateFailure(400);
     const streams = partStreams(definitions, current.data.subject.type, locale);
-    const episodeStream = seriesEpisodeEntry(definitions, current.data.subject.type)
-      ? streams.find((item) => item.direction === 'inverse' && item.property === 'schema:isPartOf')
-      : undefined;
-    const stream = streamKey ? streams.find((item) => item.key === streamKey) : (episodeStream ?? streams[0]);
+    const stream = streamKey ? streams.find((item) => item.key === streamKey) : streams[0];
     if ((streamKey && !stream) || (cursor && !streamKey)) return candidateFailure(400);
     const episodeCreate = seriesEpisodeEntry(definitions, current.data.subject.type);
     const seasonCreate = episodeMembershipAdmission(definitions, current.data.subject.type, seasonType).seriesAdmitted;
@@ -173,46 +192,18 @@ export async function readWorkParts(
         episodeCreate,
         seasonCreate,
       };
-    const query = {
-      property: stream.property,
-      context: candidateContext,
-      language: locale,
-      limit: WORK_PARTS_PAGE_CAP,
-      ...(cursor ? { cursor } : {}),
-    };
-    const result =
-      stream.direction === 'forward'
-        ? await client.subjects({ id }).relations.get({ query, headers })
-        : await client.subjects({ id }).links.get({ query, headers });
-    if (result.status !== 200 || !result.data) return candidateFailure(result.status);
-    const page = result.data;
-    const related = (values: ForwardPage['relations'][number]['related']): SubjectRead['related'] =>
-      Object.fromEntries(
-        Object.entries(values ?? {}).map(([key, summary]) => [
-          key,
-          {
-            type: summary.type,
-            labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
-          },
-        ]),
-      );
-    const rows: PartRow[] =
-      'relations' in page
-        ? page.relations.map((row) => ({
-            holder: id,
-            statementId: row.statement.id,
-            statement: row.statement,
-            summary: row.summary,
-            related: related(row.related),
-          }))
-        : page.links.map((row) => ({
-            holder: row.subject,
-            statementId: row.statement,
-            ...(row.assertion ? { statement: row.assertion } : {}),
-            summary: row.summary,
-            related: related(row.related),
-          }));
-    const token = new Headers(result.headers).get('rezics-session-token');
+    const page = await readPartPage(
+      client,
+      definitions,
+      current.data.subject,
+      stream,
+      locale,
+      WORK_PARTS_PAGE_CAP,
+      cursor,
+      headers,
+    );
+    if (!page.ok) return candidateFailure(page.status);
+    const { rows } = page;
     return {
       ok: true,
       public: current.data,
@@ -222,8 +213,8 @@ export async function readWorkParts(
       labels: partLabels(definitions, rows, locale),
       next: page.next,
       ...(page.count ? { count: page.count } : {}),
-      caughtUp: page.freshness.caught_up,
-      ...(token ? { session: token } : {}),
+      caughtUp: page.caughtUp,
+      ...(page.session ? { session: page.session } : {}),
       episodeCreate,
       seasonCreate,
     };

@@ -1,6 +1,7 @@
-import type { KernelClient, SubjectRead } from '@rezics/client';
+import { readPartPage } from '../part-page';
+import type { KernelClient, SubjectRead, SubjectMembersResponse } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import { typeExtends, type Release } from '@rezics/definitions/contract';
+import { collectionProfile, isCollectionMembership, typeExtends, type Release } from '@rezics/definitions/contract';
 import { releaseUuid, admittedProperty, dateReading, selectedStatements } from '../release-fidelity/model';
 import type { GuideRelease } from '../definition-guide';
 import { partLabels, type PartRow, type PartStream } from '../work-parts';
@@ -10,8 +11,6 @@ type Definitions = Pick<Release, 'types' | 'properties'>;
 export function isMusicRelease(release: Definitions, type: string) {
   return !!release.types[type] && !!release.types[musicReleaseType] && typeExtends(release, type, musicReleaseType);
 }
-type Endpoint = ReturnType<KernelClient['subjects']>;
-type NativePage = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;
 export type MusicReleaseAddress = {
   id: string;
   context: string;
@@ -39,15 +38,13 @@ export type MusicReleaseRead =
       labels: ReturnType<typeof partLabels>;
       types: Record<string, ReturnType<typeof pickText>>;
       next: string | null;
-      count?: NativePage['count'];
+      count?: SubjectMembersResponse['count'];
       caughtUp: boolean;
     };
 export type MusicReleaseTransport = (address: MusicReleaseAddress) => Promise<MusicReleaseRead>;
 export const musicReleaseLimit = 20;
 export const musicReleaseHistoryLimit = 20;
 const cursorLimit = 4096;
-const rowBytes = 128 * 1024;
-const pageBytes = musicReleaseLimit * rowBytes + 64 * 1024;
 
 export function validMusicReleaseAddress(input: MusicReleaseAddress): boolean {
   return (
@@ -191,6 +188,7 @@ export function musicReleaseStreams(release: Definitions, type: string, locale: 
   const kinds = ['schema:MusicRelease', 'rezics:MusicMedium', 'schema:MusicRecording', 'schema:MusicComposition'];
   const belongs = new Set(['schema:isPartOf', 'wdt:P361', 'wdt:P1433']);
   const contains = new Set(['bf:hasPart', 'schema:hasPart']);
+  const profile = collectionProfile(release, type);
   const streams: PartStream[] = [];
   for (const [id, property] of Object.entries(release.properties)) {
     if (!property.relation || property.datatype !== 'wikibase-item') continue;
@@ -210,7 +208,12 @@ export function musicReleaseStreams(release: Definitions, type: string, locale: 
     // Containment has its canonical direction; other explicit music-to-music relations may expose both.
     for (const direction of ['forward', 'inverse'] as const) {
       if (direction === 'forward' ? !forward || belongs.has(id) : !inverse || contains.has(id)) continue;
+      const primary =
+        profile?.property === id &&
+        profile.direction === direction &&
+        isCollectionMembership(release, type, id, direction);
       streams.push({
+        ...(primary ? { capabilities: profile.capabilities } : {}),
         key: `${direction}:${id}`,
         property: id,
         direction,
@@ -325,7 +328,7 @@ export async function readMusicRelease(
       : [];
     const streams = musicReleaseStreams(release, current.data.subject.type, locale);
     if (streams.length > 64) return { ok: false, reason: 'unavailable' };
-    const preferred = streams.find((item) => item.key === 'forward:schema:track');
+    const preferred = streams.find((item) => item.capabilities !== undefined);
     const stream = address.stream
       ? streams.find((item) => item.key === address.stream)
       : (preferred ?? streams.find((item) => item.direction === 'forward'));
@@ -378,81 +381,17 @@ export async function readMusicRelease(
       unreleasedGrains,
     };
     if (!stream) return { ok: true, ...common, streams, rows: [], labels, types: {}, next: null, caughtUp: true };
-    const query = {
-      property: stream.property,
-      context: address.context,
-      language: locale,
-      limit: musicReleaseLimit,
-      ...(address.cursor ? { cursor: address.cursor } : {}),
-    };
-    const result =
-      stream.direction === 'forward'
-        ? await client.subjects({ id: address.id }).relations.get({ query })
-        : await client.subjects({ id: address.id }).links.get({ query });
-    if (result.status !== 200 || !result.data) return failure(result.status);
-    const page = result.data;
-    if ('links' in page && page.links.some((row) => row.property !== stream.property))
-      return { ok: false, reason: 'unavailable' };
-    const nativeRows = 'relations' in page ? page.relations : page.links;
-    if (
-      nativeRows.length > musicReleaseLimit ||
-      bytes(page) > pageBytes ||
-      nativeRows.some((row) => bytes(row) > rowBytes) ||
-      (page.next !== null &&
-        (typeof page.next !== 'string' ||
-          !page.next.length ||
-          page.next.length > cursorLimit ||
-          page.next === address.cursor))
-    )
-      return { ok: false, reason: 'unavailable' };
-    const related = (values: NativePage['relations'][number]['related']): SubjectRead['related'] =>
-      Object.fromEntries(
-        Object.entries(values ?? {})
-          .filter(([id, summary]) => summary.id === id)
-          .map(([id, summary]) => [
-            id,
-            {
-              type: summary.type,
-              labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
-            },
-          ]),
-      );
-    const rows: PartRow[] =
-      'relations' in page
-        ? page.relations.map((row) => ({
-            holder: address.id,
-            statementId: row.statement.id,
-            statement: row.statement,
-            summary: row.summary,
-            related: related(row.related),
-          }))
-        : page.links.map((row) => ({
-            holder: row.subject,
-            statementId: row.statement,
-            ...(row.assertion ? { statement: row.assertion } : {}),
-            summary: row.summary,
-            related: related(row.related),
-          }));
-    const seen = new Set<string>();
-    for (const row of rows) {
-      const key = `${row.holder}:${row.statementId}`;
-      if (
-        seen.has(key) ||
-        !releaseUuid.test(row.holder) ||
-        !releaseUuid.test(row.statementId) ||
-        (row.statement && (row.statement.id !== row.statementId || row.statement.property.id !== stream.property)) ||
-        (row.summary &&
-          (!releaseUuid.test(row.summary.id) ||
-            (stream.direction === 'inverse'
-              ? row.summary.id !== row.holder
-              : row.statement?.value.type !== 'value' || row.statement.value.content !== row.summary.id))) ||
-        (stream.direction === 'inverse' &&
-          row.statement &&
-          (row.statement.value.type !== 'value' || row.statement.value.content !== address.id))
-      )
-        return { ok: false, reason: 'unavailable' };
-      seen.add(key);
-    }
+    const page = await readPartPage(
+      client,
+      release,
+      current.data.subject,
+      stream,
+      locale,
+      musicReleaseLimit,
+      address.cursor,
+    );
+    if (!page.ok) return failure(page.status);
+    const { rows } = page;
     const types = Object.fromEntries(
       rows.flatMap((row) =>
         row.summary ? [[row.summary.type, pickText(release.types[row.summary.type]?.labels ?? {}, locale)]] : [],
@@ -468,7 +407,7 @@ export async function readMusicRelease(
       types,
       next: page.next,
       ...(page.count ? { count: page.count } : {}),
-      caughtUp: page.freshness.caught_up,
+      caughtUp: page.caughtUp,
     };
   } catch {
     return { ok: false, reason: 'unavailable' };
