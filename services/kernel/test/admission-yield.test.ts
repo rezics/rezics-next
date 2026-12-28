@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
-import { Admission, type JobContext } from '../src/http/admission.ts';
+import { Admission } from '../src/http/admission.ts';
+import type { JobContext } from '../src/http/job.ts';
 import { ReadArrivals } from '../src/http/read-arrivals.ts';
 import { runSubjectCreation, shareSubjectWriterHomes } from '../src/semantic/http/create-admission.ts';
 

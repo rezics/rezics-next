@@ -35,7 +35,7 @@ import type { Static } from 'typebox';
 import { Compile } from 'typebox/compile';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
-import { requireLiveJob } from '../../http/admission.ts';
+import { requireLiveJob } from '../../http/job.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, issueBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { customMethod, type createApp } from '../../http/route-metadata.ts';
 import { noteKernelSearchMode } from '../../telemetry.ts';

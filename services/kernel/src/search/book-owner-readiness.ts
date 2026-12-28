@@ -1,5 +1,5 @@
-import type { AdmissionYield, JobContext } from '../http/request.ts';
-import { ADMISSION_LIMITS } from '../http/admission.ts';
+import type { AdmissionYield, JobContext } from '../http/job.ts';
+import { ADMISSION_LIMITS } from '../http/admission-limits.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type { DiscoveryMetadataKind } from './discovery-api.ts';

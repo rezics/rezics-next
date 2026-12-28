@@ -32,7 +32,7 @@ import type { OwnedCollection } from './preferences';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { usePreferenceRetry } from './preference-failure-retry';
 import type { CollectionPrivacyFailure } from './collection-privacy-data';
-import { useSettingsNavigationDraft } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { collectionPrivacyNeedsNavigationDecision } from './settings-draft-state';
 import {
   CollectionPrivacyEditor,

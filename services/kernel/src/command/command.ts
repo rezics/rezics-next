@@ -1,6 +1,7 @@
 import { commandAssignment } from './assignment.ts';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { hasSubjectOpening, subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
+export { bindSubjectOpening } from './subject-opening.ts';
 import {
   IndirectSubjectBirth,
   offerSubjectBirth,

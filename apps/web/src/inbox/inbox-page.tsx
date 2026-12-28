@@ -91,7 +91,7 @@ import {
   type ResolvedInboxPage,
 } from './inbox-read';
 import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
-import { mutedDiscussionsHref } from './discussion-mute-actions';
+import { mutedDiscussionsHref } from '../threads/discussion-mute-actions';
 import { ConversationMute, mutableConversation } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary, noticeDiscussionTitle, noticeSources } from './notice-summary';

@@ -16,6 +16,7 @@ import {
   type ShopResult,
 } from './asset-shop';
 import { assetAmount } from './amount';
+import type { ShopCreatorPicker } from './asset-shop-fields';
 import { ShopOffers } from './asset-shop-offers';
 import { MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
@@ -137,6 +138,7 @@ function canRetry(admission: ShopAdmission, command: ShopCommand) {
 }
 
 export function AssetShop({
+  AccountPicker,
   admission,
   shopSubject,
   subject,
@@ -144,7 +146,7 @@ export function AssetShop({
   request,
   stillOwns,
   refreshWallet,
-}: {
+}: ShopCreatorPicker & {
   admission: ShopAdmission;
   shopSubject: string | undefined;
   subject: string;
@@ -395,7 +397,14 @@ export function AssetShop({
         )}
       </div>
       {view === 'submissions' ? (
-        <ShopSubmissions key={subject} request={request} subject={subject} locale={locale} admission={admission} />
+        <ShopSubmissions
+          key={subject}
+          AccountPicker={AccountPicker}
+          request={request}
+          subject={subject}
+          locale={locale}
+          admission={admission}
+        />
       ) : (
         view &&
         (isPending ? (

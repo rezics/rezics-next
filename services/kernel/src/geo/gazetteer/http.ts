@@ -2,7 +2,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../../access/bootstrap-governance.ts';
 import type { CommandAuthorization, CommandOutcome } from '../../command/command.ts';
-import { requireLiveJob } from '../../http/admission.ts';
+import { requireLiveJob } from '../../http/job.ts';
 import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest } from '../../http/request.ts';

@@ -7,11 +7,12 @@ import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { findAccountChoice, type AccountChoice } from './account-choice';
 import { accountSelector } from './identity-lookup';
+import type { AccountChoiceLabelProps, AccountPickerProps } from './picker-contract';
 import { readWithin } from './management/read-deadline';
 
 export type { AccountChoice };
 
-export function AccountChoiceLabel({ account, peers = [] }: { account: AccountChoice; peers?: readonly string[] }) {
+export function AccountChoiceLabel({ account, peers = [] }: AccountChoiceLabelProps) {
   const name = account.displayName?.trim();
   const handle = account.handle && '@' + account.handle;
   return (
@@ -35,27 +36,12 @@ export function AccountChoiceLabel({ account, peers = [] }: { account: AccountCh
   );
 }
 
-type Props = {
-  viewer: string | null;
-  name: string;
-  label: string;
-  required?: boolean;
-  autoFocus?: boolean;
-  disabled?: boolean;
-  kind?: AccountChoice['kind'];
-  exclude?: readonly string[];
-  onChange?: (account: AccountChoice | null) => void;
-  /** A private resource can require a narrower lookup bound to its reviewed version. */
-  lookup?: (input: string, signal: AbortSignal) => Promise<AccountChoice | null>;
-  missing?: string;
-};
-
 /** Bound a picker or audit lookup to the caller. A resource may supply its own narrower reader. */
 export function lookupAccountChoice(
   viewer: string | null,
   input: string,
   caller: AbortSignal,
-  lookup?: Props['lookup'],
+  lookup?: AccountPickerProps['lookup'],
 ) {
   return readWithin(
     (signal) => (lookup ? lookup(input, signal) : findAccountChoice({ data: { viewer, input }, signal })),
@@ -63,7 +49,7 @@ export function lookupAccountChoice(
   );
 }
 
-export function AccountPicker(props: Props) {
+export function AccountPicker(props: AccountPickerProps) {
   return <ExactAccountField key={JSON.stringify([props.viewer, props.name, props.kind])} {...props} />;
 }
 
@@ -79,7 +65,7 @@ function ExactAccountField({
   onChange,
   lookup,
   missing,
-}: Props) {
+}: AccountPickerProps) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
   const change = useRef<HTMLButtonElement>(null);

@@ -1,19 +1,18 @@
-import { AdmissionRefusal, ProblemError, type AdmissionRefusalDetails } from './problem-error.ts';
+import { abortReason, overloaded } from './admission-failure.ts';
+import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission-limits.ts';
+import {
+  requireEntry,
+  requireLiveJob,
+  type AdmissionYield,
+  type AdmissionYieldOptions,
+  type JobContext,
+} from './job.ts';
+import { AdmissionRefusal, type AdmissionRefusalDetails } from './problem-error.ts';
 import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 
-export const ADMISSION_LIMITS = { permits: 8, reserved: 2, bearer: 4, queue: 32 } as const;
-export const ADMISSION_RETURN_LIMIT = 2;
 const CONTINUATION_INTERVAL = 4;
 
-export type AdmissionLane = 'normal' | 'reserved';
-export type JobContext = {
-  deadline: number;
-  signal?: AbortSignal;
-  /** Last entry time across queues. A funded return keeps the original deadline. */
-  admitBy?: number;
-};
-
-type AdmissionWork = AdmissionLane | 'bearer';
+type AdmissionWork = AdmissionRefusalDetails['lane'];
 
 type HeldNormalJob = { context: JobContext; pending?: Promise<unknown>; member?: { group: JobContext } };
 type Limits = {
@@ -41,33 +40,6 @@ type WaitQueue = { head: Waiter | undefined; tail: Waiter | undefined; size: num
 
 function waitQueue(): WaitQueue {
   return { head: undefined, tail: undefined, size: 0 };
-}
-
-type AdmissionYieldOptions<T> = { reserveReturn: true; ifUnfunded?: () => Promise<T> };
-/** Temporarily releases a permit during an explicit wait, then fairly reacquires it.
- * A wait that cannot reserve a return keeps its permit and takes its supplied alternative.
- */
-export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions<T>) => Promise<T>;
-
-function overloaded(): ProblemError {
-  return new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
-}
-
-function abortReason(signal: AbortSignal): unknown {
-  return signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
-}
-
-export function requireLiveJob(context: JobContext): void {
-  if (context.signal?.aborted) throw abortReason(context.signal);
-  if (context.deadline <= Date.now()) throw overloaded();
-}
-
-export function requireEntry(context: JobContext, lane: AdmissionWork): number {
-  requireLiveJob(context);
-  if (context.admitBy === undefined) return context.deadline;
-  const until = Math.min(context.admitBy, context.deadline);
-  if (!(until > Date.now())) throw new AdmissionRefusal({ lane, stage: 'entry', reason: 'deadline' });
-  return until;
 }
 
 export class Admission {

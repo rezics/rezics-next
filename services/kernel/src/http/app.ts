@@ -25,7 +25,9 @@ import {
 } from '../request/access.ts';
 import { decodeSession, encodeSession, mergeSession, type SessionComponent } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { Admission, ADMISSION_LIMITS, type AdmissionYield } from './admission.ts';
+import { Admission } from './admission.ts';
+import { ADMISSION_LIMITS } from './admission-limits.ts';
+import type { AdmissionYield } from './job.ts';
 import { AdmissionRefusal } from './problem-error.ts';
 import { customMethodPath, customMethodVerb } from './custom-method.ts';
 import { kernelTelemetryEnabled, noteKernelRoute, observeKernelRequest } from '../telemetry.ts';

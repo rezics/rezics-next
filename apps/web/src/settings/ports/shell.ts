@@ -1,6 +1,7 @@
 import type { ComponentProps, ComponentType } from 'react';
 import type { QueryClient, QueryState } from '@tanstack/react-query';
-import { SESSION_QUERY_KEY, personalRead } from './vocabulary';
+import type { installedSession } from './session';
+import { personalRead } from './vocabulary';
 
 export type SettingsSessionObservation = {
   state: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
@@ -31,7 +32,7 @@ export type SettingsAppearanceControls = ComponentType<{ className?: string }>;
  * observations; it does not start another fetch or cache.
  */
 export type SettingsShellPort = {
-  readonly sessionQueryKey: typeof SESSION_QUERY_KEY;
+  readonly sessionQueryKey: typeof installedSession.sessionQueryKey;
   readonly personalRead: typeof personalRead;
   useSession: () => SettingsSessionObservation;
   downloadLocalBlob: ((blob: Blob, filename: string) => void) | null;

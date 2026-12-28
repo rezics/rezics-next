@@ -1,4 +1,4 @@
-import { IndirectSubjectBirth, subjectBirthInstall } from '../../command/subject-birth.ts';
+import { IndirectSubjectBirth, subjectBirthInstall } from '../../command/subject-installation.ts';
 import { HistoryReceiptTooLargeError } from '../contract/errors.ts';
 import { jsonParameter } from '../../database/json.ts';
 import { captureAgentIdentityInventory, finalizeAgentIdentityInventory } from './agent-identity-inventory.ts';

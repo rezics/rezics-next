@@ -2065,7 +2065,11 @@
         "services/kernel/src/partition/read.sql",
         "services/kernel/src/partition/read-batch.sql",
         "services/kernel/src/database/read-snapshot.ts",
-        "services/kernel/src/database/normalize-native-statement.ts"
+        "services/kernel/src/database/normalize-native-statement.ts",
+        "services/kernel/src/command/subject-installation.ts",
+        "services/kernel/src/command/subject-preparation.ts",
+        "services/kernel/src/http/admission-limits.ts",
+        "services/kernel/src/http/job.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
@@ -2576,6 +2580,7 @@
         "apps/web/src/library/labels-address-recovery.tsx",
         "apps/web/src/library/labels-current.tsx",
         "apps/web/src/library/labels-read-route.ts",
+        "apps/web/src/library/library-identity-fields.tsx",
         "apps/web/src/library/loan-exact.tsx",
         "apps/web/src/library/mine-following-page.tsx",
         "apps/web/src/library/opds-directory.server.ts",
@@ -2920,7 +2925,9 @@
         "distribution-artifacts",
         "web-account-reference",
         "web-localization",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-asset-labels",
+        "web-settings-navigation"
       ],
       "capabilities": ["search-pages"]
     },
@@ -2931,12 +2938,14 @@
       "paths": [
         "apps/web/src/accounts/reference.ts",
         "apps/web/src/accounts/public-profile/handle.ts",
-        "apps/web/src/kernel/mention-handles.ts"
+        "apps/web/src/kernel/mention-handles.ts",
+        "apps/web/src/accounts/picker-contract.ts"
       ],
       "publicEntries": [
         "apps/web/src/accounts/reference.ts",
         "apps/web/src/accounts/public-profile/handle.ts",
-        "apps/web/src/kernel/mention-handles.ts"
+        "apps/web/src/kernel/mention-handles.ts",
+        "apps/web/src/accounts/picker-contract.ts"
       ],
       "allowedDependencies": [],
       "capabilities": []
@@ -3008,15 +3017,14 @@
         "apps/web/src/account-verification/deadline.ts",
         "apps/web/src/account-verification/links.ts",
         "apps/web/src/accounts/account-choice.ts",
-        "apps/web/src/accounts/intervention-identity.tsx",
         "apps/web/src/accounts/lifecycle-controls/status.ts",
-        "apps/web/src/accounts/preview/account-preview.tsx",
         "apps/web/src/accounts/publishing/browser.ts",
-        "apps/web/src/accounts/publishing/summary.tsx",
         "apps/web/src/accounts/resource-access/permission-presentation.ts",
         "apps/web/src/accounts/resource-access/session-page.tsx",
-        "apps/web/src/accounts/staff-navigation/links.tsx",
-        "apps/web/src/staff/accounts/page.tsx"
+        "apps/web/src/staff/accounts/page.tsx",
+        "apps/web/src/accounts/preview/artwork.ts",
+        "apps/web/src/accounts/preview/profile-card.tsx",
+        "apps/web/src/accounts/preview/read.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3035,7 +3043,8 @@
         "web-performance-verification-contract",
         "web-account-reads",
         "web-localization",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-settings-session"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -3049,7 +3058,13 @@
         "apps/web/src/accounts/management/read-deadline.ts",
         "apps/web/src/accounts/resource-access/model.ts",
         "apps/web/src/accounts/resource-access/read.ts",
-        "apps/web/src/accounts/resource-access/response.ts"
+        "apps/web/src/accounts/resource-access/response.ts",
+        "apps/web/src/accounts/picker-contract.ts"
+      ],
+      "compositionEntries": [
+        "apps/web/src/accounts/public-profile/reader-presentation/published-profile.tsx",
+        "apps/web/src/accounts/publishing/settings.tsx",
+        "apps/web/src/accounts/staff-navigation/links.tsx"
       ]
     },
     {
@@ -3080,6 +3095,27 @@
       "capabilities": ["settings-verification-use-cases"]
     },
     {
+      "id": "web-settings-navigation",
+      "kind": "UI/transport library",
+      "owner": "performance",
+      "paths": ["apps/web/src/settings/account-safety-links.ts", "apps/web/src/settings/notification-target.ts"],
+      "publicEntries": [
+        "apps/web/src/settings/account-safety-links.ts",
+        "apps/web/src/settings/notification-target.ts"
+      ],
+      "allowedDependencies": ["client", "web-localization"],
+      "capabilities": []
+    },
+    {
+      "id": "web-settings-session",
+      "kind": "UI/transport library",
+      "owner": "performance",
+      "paths": ["apps/web/src/settings/ports/session.ts", "apps/web/src/settings/settings-session-owner.ts"],
+      "publicEntries": ["apps/web/src/settings/ports/session.ts", "apps/web/src/settings/settings-session-owner.ts"],
+      "allowedDependencies": ["browser-reader-lifetime"],
+      "capabilities": []
+    },
+    {
       "id": "web-performance",
       "kind": "UI/transport library",
       "owner": "performance",
@@ -3087,7 +3123,12 @@
       "excludes": [
         "apps/web/src/settings/contract/**",
         "apps/web/src/settings/core/**",
-        "apps/web/src/settings/application/**"
+        "apps/web/src/settings/application/**",
+        "apps/web/src/settings/account-safety-links.ts",
+        "apps/web/src/settings/notification-target.ts",
+        "apps/web/src/settings/ports/session.ts",
+        "apps/web/src/settings/settings-session-owner.ts",
+        "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
         "apps/web/src/inbox/index.ts",
@@ -3102,7 +3143,6 @@
         "apps/web/src/settings/ports/profile-editor-view.ts",
         "apps/web/src/settings/ports/ambient.ts",
         "apps/web/src/settings/ports/verification.ts",
-        "apps/web/src/settings/adapters/accounts-browser.tsx",
         "apps/web/src/settings/adapters/ambient.ts",
         "apps/web/src/settings/adapters/ambient-view.tsx",
         "apps/web/src/settings/adapters/verification.ts",
@@ -3127,9 +3167,14 @@
         "apps/web/src/settings/actions.ts",
         "apps/web/src/settings/reading-preferences.ts",
         "apps/web/src/settings/managed-read-deadline.ts",
-        "apps/web/src/settings/verification-evidence.tsx"
+        "apps/web/src/settings/verification-evidence.tsx",
+        "apps/web/src/settings/ports/navigation-draft.ts"
       ],
-      "compositionEntries": ["apps/web/src/inbox/inbox-notice-detail-page.tsx", "apps/web/src/inbox/inbox-page.tsx"],
+      "compositionEntries": [
+        "apps/web/src/inbox/inbox-notice-detail-page.tsx",
+        "apps/web/src/inbox/inbox-page.tsx",
+        "apps/web/src/settings/adapters/accounts-browser.tsx"
+      ],
       "allowedDependencies": [
         "auth-contract",
         "client",
@@ -3146,7 +3191,9 @@
         "web-account-confirmation",
         "web-publishing-references",
         "web-account-reference",
-        "web-localization"
+        "web-localization",
+        "web-settings-navigation",
+        "web-settings-session"
       ],
       "capabilities": ["account-settings"]
     },
@@ -3205,7 +3252,8 @@
         "apps/web/src/moderation/**",
         "apps/web/src/media/**",
         "apps/web/src/about-post.tsx",
-        "apps/web/src/features/feed/content-preview.tsx"
+        "apps/web/src/features/feed/content-preview.tsx",
+        "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
@@ -3321,7 +3369,10 @@
         "apps/web/src/moderation/case-visit.ts",
         "apps/web/src/moderation/triage-model.ts",
         "apps/web/src/moderation/triage-panel.tsx",
-        "apps/web/src/moderation/workbench-triage/labels.ts"
+        "apps/web/src/moderation/workbench-triage/labels.ts",
+        "apps/web/src/inbox/conversation-mute-transport.ts",
+        "apps/web/src/threads/discussion-mute-actions.tsx",
+        "apps/web/src/threads/post-author-preview.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-recovery-page.tsx",
@@ -3384,7 +3435,9 @@
         "web-publishing-references",
         "web-localization",
         "web-search-contract",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-asset-labels",
+        "web-settings-navigation"
       ],
       "capabilities": ["content-pages"]
     },
@@ -3408,6 +3461,15 @@
         "web-semantic"
       ],
       "capabilities": ["import-pages"]
+    },
+    {
+      "id": "web-asset-labels",
+      "kind": "UI/transport library",
+      "owner": "semantic",
+      "paths": ["apps/web/src/features/catalogue/asset-codes.ts"],
+      "publicEntries": ["apps/web/src/features/catalogue/asset-codes.ts"],
+      "allowedDependencies": ["web-localization"],
+      "capabilities": []
     },
     {
       "id": "web-semantic",
@@ -3654,10 +3716,13 @@
         "web-localization",
         "account-sync",
         "operations-resource",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-asset-labels",
+        "web-settings-session"
       ],
       "capabilities": ["semantic-pages"],
       "excludes": [
+        "apps/web/src/features/catalogue/asset-codes.ts",
         "apps/web/src/features/catalogue/concept-works/actions.ts",
         "apps/web/src/features/catalogue/concept-works/conditions.tsx",
         "apps/web/src/features/catalogue/concept-works/index.ts",
@@ -4160,7 +4225,9 @@
         "web-publishing-references",
         "web-account-reads",
         "web-opening-scenario",
-        "web-localization"
+        "web-localization",
+        "web-asset-labels",
+        "web-settings-navigation"
       ],
       "capabilities": ["web-interface"]
     },

@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react';
+import type { SettingsSessionOwner } from '../settings-session-owner';
 import type { ManagedAccountActionsIO } from '../managed-account-vocabulary';
 import type { DetailRead } from '../managed-account-contract';
 import type { AccountRenameResult } from '../account-rename-actions';
@@ -20,7 +22,9 @@ export interface AccountSessionSource {
   subscribe(changed: (removed: boolean) => void): () => void;
 }
 export interface AccountsCapability {
-  readonly PublishedProfile?: import('react').ComponentType<{ accountId: string; handle: string | null }>;
+  readonly AccountStaffLinks?: ComponentType<{ accountId: string }>;
+  readonly PublishingSettings?: ComponentType<{ owner: SettingsSessionOwner; fragment: string }>;
+  readonly PublishedProfile?: ComponentType<{ accountId: string; handle: string | null }>;
   readonly session: AccountSession;
   readonly sessionSource: AccountSessionSource | undefined;
   readonly profileHref: (accountId: string) => string | null;

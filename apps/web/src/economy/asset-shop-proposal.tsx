@@ -13,7 +13,7 @@ import { formatEconomyAmount, parseEconomyAmount, assetAmount, economyAmountInpu
 import { isShopSubject } from './address';
 import { ResourceIdentifier } from '../resource-identifier';
 import { SubjectField } from '../subject/choice-field';
-import { ShopCreatorFields } from './asset-shop-fields';
+import { ShopCreatorFields, type ShopCreatorPicker } from './asset-shop-fields';
 import { shopProposal } from './asset-shop';
 import { kinds, Terms } from './asset-shop-offers';
 import type { Progress } from './asset-shop-upload';
@@ -165,11 +165,12 @@ export function SaleTerms({
 }
 
 export function ProposalForm({
+  AccountPicker,
   subject,
   locale,
   currency,
   review,
-}: {
+}: ShopCreatorPicker & {
   locale: string;
   subject: string;
   currency: { assetId: string; scale: number };
@@ -233,7 +234,7 @@ export function ProposalForm({
           </FieldLabel>
         ))}
       </div>
-      <ShopCreatorFields subject={subject} />
+      <ShopCreatorFields subject={subject} AccountPicker={AccountPicker} />
       <FieldLabel htmlFor={prefix + 'files'}>{m.economy_shop_pins()}</FieldLabel>
       <Input type="file" id={prefix + 'files'} name="files" multiple required />
       <Button size="sm" type="submit" className="ui-control-sm">

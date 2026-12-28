@@ -1,4 +1,4 @@
-import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
+import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-installation.ts';
 import { isPostgresServerError } from '../database/bounded-read-lifetime.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';

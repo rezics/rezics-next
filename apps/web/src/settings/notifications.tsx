@@ -22,7 +22,7 @@ import {
   type NotificationEditorIO,
 } from './notification-recovery';
 import { preferencePageAllows, usePreferenceRetry, type PreferencePage } from './preferences';
-import { useSettingsNavigationDraft } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { useSettingsCurrent, useSettingsReadCurrent, useSettingsDisposal } from './settings-session-owner';

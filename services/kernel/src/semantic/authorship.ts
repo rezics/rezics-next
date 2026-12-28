@@ -1,4 +1,4 @@
-import { beginSubjectBirthInstall } from '../command/subject-birth.ts';
+import { beginSubjectBirthInstall } from '../command/subject-installation.ts';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
 import { initializeResourceGrants, initializeSubjectBirthGrants } from '../access/resource-initialization.ts';

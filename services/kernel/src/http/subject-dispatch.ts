@@ -2,7 +2,7 @@ import type { MessagePort } from 'node:worker_threads';
 import { memoizedValue } from '../memoized.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { bindDispatchDeadline, httpRequestDeadline } from '../request/deadline.ts';
-import { ADMISSION_LIMITS } from './admission.ts';
+import { ADMISSION_LIMITS } from './admission-limits.ts';
 import {
   bindIngressBodyBudget,
   DEFAULT_BODY_LIMIT,

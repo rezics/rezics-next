@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { currentCommand, currentCommandResources, type CommandTransaction } from '../command/command.ts';
-import type { subjectBirthInstall } from '../command/subject-birth.ts';
+import type { subjectBirthInstall } from '../command/subject-installation.ts';
 import type { Resource } from '../request/access.ts';
 
 const coverage = new WeakMap<Pool, string>();

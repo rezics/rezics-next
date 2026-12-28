@@ -5,6 +5,7 @@ import { commandAccessContext } from './command-admission.ts';
 import { permissionReadClient } from './permission-read-connection.ts';
 import { withPublishingPrincipal, type Publication } from './publishing-principal.ts';
 import { bindSubjectAccount } from './subject-birth-admission.ts';
+export { offerSubjectPreparation } from './subject-birth-admission.ts';
 import { accessEvidence } from './evidence.ts';
 import { requireAccessDeadline } from './unavailable.ts';
 import {

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { bindSubjectAdmission, offerSubjectSession } from '../command/subject-birth.ts';
+import { bindSubjectAdmission, offerSubjectSession } from '../command/subject-preparation.ts';
 import type { AuthoritativeTime, CommandAuthorization } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';

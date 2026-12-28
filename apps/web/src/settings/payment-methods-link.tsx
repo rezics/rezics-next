@@ -1,8 +1,8 @@
 import { ChevronRight } from 'lucide-react';
 import { ContentSection, ContentSectionBody } from '@rezics/ui/content-section';
-import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
-import { useSettingsOperation } from '../../settings/adapters/shell';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { useSettingsOperation } from './adapters/shell';
 
 export function PaymentMethodsLink() {
   const admitted = useSettingsOperation('payment_method.list');

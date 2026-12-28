@@ -10,7 +10,7 @@ import type { InferenceMeter, InferenceOutcome, InferenceReceipt } from '../econ
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import type { Admission, JobContext } from '../http/admission.ts';
+import type { Admission, JobContext } from '../http/request.ts';
 import { inputTokenCeiling, type InferenceProvider } from './provider.ts';
 
 type Caller = { accountId: string; job: JobContext; admission: Admission };

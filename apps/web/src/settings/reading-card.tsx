@@ -33,7 +33,8 @@ import type {
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { usePreferenceRetry } from './preference-failure-retry';
 import { preferenceRetryDeadline, type SettingsAmbient } from './ports/ambient';
-import { readingNeedsNavigationDecision, useSettingsNavigationDraft } from './reading-navigation';
+import { readingNeedsNavigationDecision } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import {
   ownerMayChangeReading,
   readingAdviceReady,

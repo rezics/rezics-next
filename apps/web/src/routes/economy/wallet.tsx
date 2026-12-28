@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { walletSearch } from '../../economy/address';
+import { AccountPicker } from '../../accounts/account-picker';
 import { EconomyCurrent } from '../../economy/current';
 import { preparePrivatePage } from '../../kernel/client';
 import { m } from '../../paraglide/messages.js';
@@ -17,6 +18,12 @@ export const Route = createFileRoute('/economy/wallet')({
   head: ({ match }) =>
     pageHead({ title: m.economy_wallet(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: function EconomyWalletRoute() {
-    return <EconomyCurrent destination={{ kind: 'wallet', search: Route.useSearch() }} locale={getLocale()} />;
+    return (
+      <EconomyCurrent
+        destination={{ kind: 'wallet', search: Route.useSearch() }}
+        locale={getLocale()}
+        AccountPicker={AccountPicker}
+      />
+    );
   },
 });

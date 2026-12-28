@@ -1,6 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { AccountPicker } from '../../../accounts/account-picker';
 import { AssetShop } from '../../../economy/asset-shop-view';
 import type { MembershipPage, ShopOrder, ShopPage } from '../../../economy/asset-shop';
 import { EconomyFrame } from '../../../economy/frame';
@@ -148,6 +149,7 @@ function ShopRecords({ compare = false }: { compare?: boolean }) {
       <AppShell>
         <EconomyFrame current="wallet" locale={locale}>
           <AssetShop
+            AccountPicker={AccountPicker}
             subject={storyViewerId}
             shopSubject={undefined}
             locale={locale}

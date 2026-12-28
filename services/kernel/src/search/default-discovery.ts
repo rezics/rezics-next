@@ -86,7 +86,7 @@ import type { SearchDisclosureApplication } from './disclosure-application.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { createFreshness } from './freshness.ts';
 import { createBookOwnerReadiness } from './book-owner-readiness.ts';
-import type { AdmissionYield } from '../http/admission.ts';
+import type { AdmissionYield } from '../http/job.ts';
 import type { StockBookRankBorrow } from './stock-book-rank-window.ts';
 import { searchObservation } from './search-context.ts';
 import type {

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { Admission, type JobContext } from '../../src/http/admission.ts';
+import { Admission } from '../../src/http/admission.ts';
+import type { JobContext } from '../../src/http/job.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { createBookOwnerReadiness } from '../../src/search/book-owner-readiness.ts';
 

@@ -1,4 +1,4 @@
-import { prepareSubjectBirth } from '../command/subject-birth.ts';
+import { prepareSubjectBirth } from '../command/subject-installation.ts';
 import type { Pool } from 'pg';
 import {
   currentCommand,

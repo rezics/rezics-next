@@ -44,7 +44,7 @@ import {
   type VerificationSnapshot,
 } from './contract/verification';
 import { usePreferenceRetry } from './preference-failure-retry';
-import { useSettingsNavigationDraft } from './reading-navigation';
+import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { verificationNeedsNavigationDecision } from './settings-draft-state';
 import { VerificationSubjectChooser, useVerification } from './adapters/verification-view.tsx';
 import { VerificationLinks, verificationIssueMessage, type VerificationLinkRow } from './verification-links';
