@@ -54,19 +54,19 @@ inherit the sequence. Neither the list nor any passage goes in the address.
 
 ## Keep an order for another day
 
-From **Reading order**, choose **Save on device**, give the order a short
-name and choose **Save a new order**. Use a trusted browser. This account
-can keep eight orders of up to eight chapters here. Clearing the site’s
-data removes them. Names and chapter references are local to the browser
-profile and can be recovered by someone with access to that profile.
+From **Reading order**, choose **Save on device** or **Save order**, give
+the order a short name and choose **Save a new order**. Use a trusted browser.
+This account can keep eight orders of up to eight chapters here. Clearing
+the site’s data removes local copies, including any changes still offline.
 
 On another visit, open **Catch up → Saved orders** and choose **Open**.
 Review the order before opening any chapter. Two chapters from the same
 book may both be unavailable after an edit while the translation between
 them still opens. Choose again where needed. Reordering and removing steps
-change only the tab. To keep the edits, use **Save on device** and confirm
+change only the tab. To keep the edits, open the save panel and confirm
 **Replace** beside the intended name or save under a new name. **Rename**
-keeps the chapters. **Remove** deletes only the named device copy.
+keeps the chapters. **Remove** deletes the named copy, including on other
+devices with sync enabled. It leaves the open order and read marks intact.
 
 The [device copy](reading-order-device.ts) stores a name and ordered
 coordinates under the reader’s account key. It keeps no text, chapter
@@ -80,6 +80,33 @@ that step. Check two choices at a time, without a cursor or intervening scan.
 Check the local version and commit one replacement in a single transaction.
 If another tab changed the orders, refresh before editing.
 [Why keep chapter coordinates?](../../../../../docs/research/product-visits/savedorder.md)
+
+## Use another device
+
+**Reading orders** and **Chapter marks** have independent controls.
+In Catch up, choose **Sync with account** for marks. For named orders,
+open **Saved orders** and use its own control. Confirm **Enable sync**
+on each trusted device. This includes existing copies for that account.
+Unsaved reading orders never travel. The reader ending can also turn on
+chapter marks. A feed or **Reading now** can pick up enabled changes.
+
+Work from the browser copy during a sync interruption. A saved order can
+be renamed or removed here. Reconnection resumes sync. Creating or replacing
+an order and changing a mark in Reader still require current access checks.
+**Stop on this device** keeps its local copy. **Clear account copy** removes
+the entire selected area from the account and stops sync. It leaves local
+copies in place.
+
+A stable ID follows each order through a rename. A short reference separates
+independently created orders with the same name. A rename can combine with
+a chapter change on another device. Two different sequences, conflicting
+names for one order, or a deletion against an edit require **Review changes**.
+If only the name changed, compare the names. When both sequences use
+chapters in the open order, their numbers refer to that list. Otherwise
+compare short references. Keep the intended version. Neither answer
+reorders the open tab. A remote edit leaves an unfinished rename visible.
+Copy the name before cancelling to review the change. At eight orders,
+make room for a new one before retrying. No order is evicted to fit another.
 
 ## Returning to a search
 
@@ -123,8 +150,8 @@ recovers the stored state before another decision. Leaving retires pending work.
 ## Which history survives?
 
 [Browser marks](chapter-marks.ts) belong to the account in this browser profile.
-Use a trusted profile. Clearing site data loses marks. Other devices and tabs do
-not receive live updates. Reopening checks the local record. Store only a boolean
+They stay here unless the reader enables [sync](#use-another-device).
+Reopening checks the local record. Store only a boolean
 keyed by reader, Subject, catalogue, resolved language, occurrence, source kind
 and ID, revision and digest. Republishing unchanged text at that occurrence keeps
 the mark. A different body can disclose that another version was marked. It has
@@ -146,4 +173,13 @@ plus the current cursor per direction for each of these twenty works.
 Switching sides requests only the chosen window. An ordinary read or one
 deliberate mark checks up to six exact keys and six occurrence prefixes in one
 IndexedDB transaction per work. Storage grows by one key per distinct marked
-text. No operation scans other marks or follows.
+text. Ordinary window reads do not scan other marks or follows.
+
+[Synchronizing marks](chapter-mark-sync.ts) reads only this reader’s key
+range, stopping at 4,097 records. Beyond 4,096 keys including account deletion
+records, stop without treating a partial set as complete. Hash exact identities
+in groups of 32. Undo deletes one text’s mark. An older body keeps its history.
+The [order adapter](reading-order-device.ts) reads one bounded account set.
+Each incoming change compares and replaces its own record in one transaction.
+After a batch, refresh visible marks without paging, fetching the publication
+again or moving a saved passage. Recheck the order on opening as usual.
