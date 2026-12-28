@@ -1,13 +1,13 @@
-import { producerHistoryFixture } from '../../../kernel/fake/producer-history';
-import { candidateContext } from '../visit-host-port';
+import { producerHistoryFixture } from './producer-history';
+import { candidateContext } from '../../features/pages/visit-host-port';
 import {
   relationFields,
   type RelationProposal,
   type RelationRead,
   type RelationTransport,
-} from '../../../subject/relation-candidates';
-import type { ProducerHistoryRead } from '../../catalogue/producer-history';
-import type { ProducerHistoryTransport } from '../producer-history';
+} from '../../subject/relation-candidates';
+import type { ProducerHistoryRead } from '../../features/catalogue/producer-history';
+import type { ProducerHistoryTransport } from '../../features/pages/producer-history';
 
 export type RecoveryExample = 'later' | 'failed' | 'retired';
 

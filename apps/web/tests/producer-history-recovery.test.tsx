@@ -3,7 +3,7 @@ import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { producerRecoveryExample } from '../src/features/pages/producer-history-reading/examples';
+import { producerRecoveryExample } from '../src/kernel/fake/producer-history-recovery';
 import { meaningLabel } from '../src/features/pages/producer-history-reading/presentation';
 import type { ProducerHistoryRead, ProducerHistoryStream } from '../src/features/catalogue/producer-history';
 import type { ProducerHistoryTransport } from '../src/features/pages/producer-history';
