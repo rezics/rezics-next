@@ -23,8 +23,14 @@ Two printings switched places. Which did you approve?
 Check IDs after an edit. Open CSV as text to keep the zeros in `000073`.
 
 With History and journal access, save one cut of *Brazil* from a [Letterboxd diary](../product-visits/filmreview.md).
-Before opening it, [download progress](../product-visits/screenexit.md) including filtered drafts.
-Resume with reordered CSV. Which row leads to a session?
+Choose **Open session** with two drafts hidden by a filter.
+[**Download progress**](../product-visits/screenexit.md) includes both drafts.
+
+The [Linux Desktop example](../product-visits/desksave.md) opens the system Save dialog from a simulated History page.
+If you cancel, choose **Download progress** again. Pick a private folder and
+check that `rezics-film-progress.json` arrived before discarding the drafts.
+Keep the CSV with the unencrypted file. Resume with a reordered copy of the CSV.
+Which row leads to a session?
 A log date cannot supply a viewing date.
 
 In Reading Insights or Goals, [review four missing finishes](../product-visits/missingfinish.md) across years.
