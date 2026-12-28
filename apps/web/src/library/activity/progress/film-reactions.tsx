@@ -68,6 +68,8 @@ export function useViewingReactions(reader: Reader | null) {
     if (!reader || !first || !second || pending.current) return;
     const request = new AbortController();
     pending.current = request;
+    // Make room for both readings while the reader is still at the control.
+    trigger.current?.scrollIntoView({ block: 'start' });
     setPair('loading');
     try {
       const journals = await reader.readPair(request.signal);
@@ -98,7 +100,12 @@ export function useViewingReactions(reader: Reader | null) {
   return {
     controls: first && second && (
       <div className="flex flex-wrap items-center gap-x-3">
-        <Button ref={trigger} className="ui-control" variant="outline" onClick={pair === 'loading' ? hide : compare}>
+        <Button
+          ref={trigger}
+          className="ui-control scroll-mt-32 sm:scroll-mt-60"
+          variant="outline"
+          onClick={pair === 'loading' ? hide : compare}
+        >
           {pair === 'loading'
             ? m.library_progress_cancel()
             : pair

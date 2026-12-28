@@ -173,6 +173,15 @@ open a session and establish a return. The two readings stay in memory for this 
 and clear on departure or lost access. No automatic journal reads or writes follow
 from paging.
 
+With two dates selected, [compare private reactions](../research/product-visits/watchnotes.md)
+or refresh them explicitly. Each action reads those two [session journals](occurrence-reflections.md)
+under the same permissions. The original viewing dates stay in place. Flag a newer
+journal revision and show any revised finish with the affected screening. Display its exact
+plain reflection and private half-point score, including zero. A cleared value,
+an empty text and an unavailable journal are distinct. Hide, reselection, paging,
+departure or lost admission dismiss the reactions. Neither text nor scores travel
+with the dates. Open a session on the current page for the existing guarded editor.
+
 [Planned films and viewing history](../research/product-visits/watchlist.md) use separate
 records. A planned Movie entry can coexist with completed sessions. The shelf owns the
 status and audience. Progress owns each version link and completion. A private reaction
