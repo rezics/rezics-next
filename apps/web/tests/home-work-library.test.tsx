@@ -1,12 +1,12 @@
+import { admittedCatalogueWorkId } from '../src/features/feed/home-work-library/catalogue';
 import { installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  admittedCatalogueWorkId,
   admittedFeedWorkId,
-  homeWorkLibraryRow,
+  homeWorkLibraryRows,
   reconcileHomeWorkLibraryAcknowledgement,
   sameHomeWorkLibraryScope,
   type HomeWorkLibraryProjection,
@@ -70,11 +70,18 @@ test('Home admits only an exact disclosed work identity and joins by original oc
       rows: [first, { ...first, rowKey: 'occurrence-2', actions: { state: 'unavailable' as const } }],
     },
   };
-  expect(homeWorkLibraryRow(repeated, 'occurrence-1', 'work-1')?.actions).toEqual({ state: 'current', allowed: [] });
-  expect(homeWorkLibraryRow(repeated, 'occurrence-2', 'work-1')?.actions.state).toBe('unavailable');
-  expect(homeWorkLibraryRow(repeated, 'occurrence-1', 'redirected-work')).toBeUndefined();
-  expect(homeWorkLibraryRow(repeated, undefined, 'work-1')).toBeUndefined();
-  expect(homeWorkLibraryRow(repeated, 'occurrence-3', 'work-1')).toBeUndefined();
+  const lookup = homeWorkLibraryRows(repeated);
+  expect(lookup('occurrence-1', 'work-1')?.actions).toEqual({ state: 'current', allowed: [] });
+  expect(lookup('occurrence-2', 'work-1')?.actions.state).toBe('unavailable');
+  expect(lookup('occurrence-1', 'redirected-work')).toBeUndefined();
+  expect(lookup(undefined, 'work-1')).toBeUndefined();
+  expect(lookup('occurrence-3', 'work-1')).toBeUndefined();
+  const duplicate = homeWorkLibraryRows({
+    ...repeated,
+    page: { ...repeated.page, rows: [...repeated.page.rows, { ...first, subjectId: 'other' }, first] },
+  });
+  expect(duplicate('occurrence-1', 'work-1')).toBeUndefined();
+  expect(duplicate('occurrence-2', 'work-1')?.actions.state).toBe('unavailable');
 });
 
 test('only current acknowledged facts reconcile repeated occurrences; uncertainty and retirement do not change them', () => {
@@ -100,10 +107,11 @@ test('only current acknowledged facts reconcile repeated occurrences; uncertaint
     subjectId: 'work-1',
     entry: { state: 'absent' },
   });
-  expect(homeWorkLibraryRow(after, 'occurrence-1', 'work-1')?.entry).toEqual({ state: 'absent' });
-  expect(homeWorkLibraryRow(after, 'occurrence-2', 'work-1')?.entry).toEqual({ state: 'absent' });
+  const lookup = homeWorkLibraryRows(after);
+  expect(lookup('occurrence-1', 'work-1')?.entry).toEqual({ state: 'absent' });
+  expect(lookup('occurrence-2', 'work-1')?.entry).toEqual({ state: 'absent' });
   expect(after.page.rows.map((row) => row.rowKey)).toEqual(['occurrence-1', 'occurrence-2']);
-  expect(homeWorkLibraryRow(after, 'missing', 'work-1')).toBeUndefined();
+  expect(lookup('missing', 'work-1')).toBeUndefined();
   const withdrawn = { ...before, page: { ...before.page, rows: before.page.rows.slice(1) } };
   expect(
     reconcileHomeWorkLibraryAcknowledgement(withdrawn, {
@@ -147,23 +155,20 @@ test('unavailable or malformed occurrences do not invalidate an unrelated admitt
   const original = projection();
   const row = original.page.rows[0]!;
   const mixed = { ...original, page: { ...original.page, rows: [row, { ...row, rowKey: 'bad', subjectId: 'other' }] } };
-  expect(homeWorkLibraryRow(mixed, 'bad', 'other')).toBeUndefined();
-  expect(homeWorkLibraryRow(mixed, row.rowKey, row.subjectId)).toBe(row);
+  const lookup = homeWorkLibraryRows(mixed);
+  expect(lookup('bad', 'other')).toBeUndefined();
+  expect(lookup(row.rowKey, row.subjectId)).toBe(row);
   expect(
-    homeWorkLibraryRow({ ...original, page: { state: 'unavailable', rows: [] } }, row.rowKey, row.subjectId),
+    homeWorkLibraryRows({ ...original, page: { state: 'unavailable', rows: [] } })(row.rowKey, row.subjectId),
   ).toBeUndefined();
   expect(
-    homeWorkLibraryRow(
-      {
-        ...original,
-        page: {
-          ...original.page,
-          rows: Array.from({ length: 101 }, (_, index) => ({ ...row, rowKey: String(index) })),
-        },
+    homeWorkLibraryRows({
+      ...original,
+      page: {
+        ...original.page,
+        rows: Array.from({ length: 101 }, (_, index) => ({ ...row, rowKey: String(index) })),
       },
-      '0',
-      row.subjectId,
-    ),
+    })('0', row.subjectId),
   ).toBeUndefined();
 });
 
@@ -174,7 +179,8 @@ test('retained completions cannot reconcile after source withdrawal or a reader 
     getSnapshot: () => ({ state: 'signed-in', observation: { subject: scope.reader, id: incarnation } }),
   });
   const retained = { ...initial, lease: admission.lease };
-  expect(homeWorkLibraryRow(retained, 'occurrence-1', 'work-1')).toBeDefined();
+  const lookup = homeWorkLibraryRows(retained);
+  expect(lookup('occurrence-1', 'work-1')).toBeDefined();
   const completion = () =>
     reconcileHomeWorkLibraryAcknowledgement(retained, {
       scope,
@@ -185,13 +191,15 @@ test('retained completions cannot reconcile after source withdrawal or a reader 
       entry: { state: 'absent' },
     });
   incarnation++;
+  expect(lookup('occurrence-1', 'work-1')).toBeUndefined();
   expect(completion()).toBe(retained);
   incarnation = 1;
   expect(completion()).toBe(retained);
   const source = createHomeWorkLibraryAdmission(initial);
   const withdrawn = { ...initial, lease: source.lease };
+  const retainedLookup = homeWorkLibraryRows(withdrawn);
   source.retire();
-  expect(homeWorkLibraryRow(withdrawn, 'occurrence-1', 'work-1')).toBeUndefined();
+  expect(retainedLookup('occurrence-1', 'work-1')).toBeUndefined();
 });
 
 test('private ratings retire with the source or reader while Library navigation stays available', async () => {

@@ -14,8 +14,8 @@ import { TypeListActionContext, TypeListContext, ZoneGeoClusterContext } from '.
 import { PageReadState } from './page-read-state';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-admission';
-import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
-import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
+import { admittedCatalogueWorkId } from '../feed/home-work-library/catalogue';
+import { CatalogueLibrarySignedIn, WorkLibraryAction } from '../feed/home-work-library/action';
 import { PublicResultWindow } from '../../search/public-result-window';
 import {
   TypeListMap,
@@ -87,7 +87,7 @@ export function TypeList({
   const { target, full, cursor, listHref, memberHref, wrapPreview, editionRows } = useContext(TypeListContext);
   const zoneGeoCluster = useContext(ZoneGeoClusterContext);
   const action = useContext(TypeListActionContext);
-  const homeLibraryEnabled = useHomeWorkLibraryEnabled();
+  const homeSignedIn = useContext(CatalogueLibrarySignedIn);
   const id = String(props.id);
   const isFull = full === id;
   const headingId = `${id}-title`;
@@ -101,7 +101,7 @@ export function TypeList({
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
     const label = typeListLabel(hit, value.locale);
     const workId =
-      hit.catalogue.context.target && !memberHref && !value.memberHref && (homeLibraryEnabled || value.viewer)
+      hit.catalogue.context.target && !memberHref && !value.memberHref && (homeSignedIn !== undefined || value.viewer)
         ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary })
         : undefined;
     const title = label.text || value.unlabelled;
@@ -116,9 +116,8 @@ export function TypeList({
       ...(workId
         ? {
             supportSlot: (
-              <HomeWorkLibraryAction
-                subjectId={workId}
-                {...(!homeLibraryEnabled ? { signedIn: value.viewer?.state === 'account' } : {})}
+              <WorkLibraryAction
+                signedIn={homeSignedIn ?? value.viewer?.state === 'account'}
                 title={title}
                 href={href}
                 locale={value.locale}
@@ -292,7 +291,7 @@ function zoneSubjectHref(locale: string, zoneId: string, subjectId: string, view
 export function ZoneTypeList(props: Record<string, unknown>) {
   const value = useContext(OverviewContext);
   const destinations = useContext(ZoneDestinationsContext);
-  const homeLibraryEnabled = useHomeWorkLibraryEnabled();
+  const homeSignedIn = useContext(CatalogueLibrarySignedIn);
   const id = String(props.id);
   const section = value?.sections.get(id);
   const retryWaiting = useRetryWait(section && !section.ok ? section.retryAt : undefined);
@@ -304,7 +303,8 @@ export function ZoneTypeList(props: Record<string, unknown>) {
   const full = destinations.list === id;
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
     const label = typeListLabel(hit, value.locale);
-    const workId = homeLibraryEnabled ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary }) : undefined;
+    const workId =
+      homeSignedIn !== undefined ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary }) : undefined;
     const href = zoneSubjectHref(destinations.locale, destinations.zoneId, hit.id);
     return {
       id: hit.id,
@@ -317,8 +317,8 @@ export function ZoneTypeList(props: Record<string, unknown>) {
       ...(workId
         ? {
             supportSlot: (
-              <HomeWorkLibraryAction
-                subjectId={workId}
+              <WorkLibraryAction
+                signedIn={homeSignedIn === true}
                 title={label.text || value.unlabelled}
                 href={href}
                 locale={value.locale}

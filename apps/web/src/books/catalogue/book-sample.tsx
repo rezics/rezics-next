@@ -3,7 +3,7 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { admittedCatalogueWorkId } from '../../features/feed/home-work-library/contract';
+import { admittedCatalogueWorkId } from '../../features/feed/home-work-library/catalogue';
 import { coverOf } from '../../media/summary';
 import { searchPreviewOptions } from '../../search/search-query-options';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';

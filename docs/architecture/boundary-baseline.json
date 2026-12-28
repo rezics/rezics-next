@@ -2566,16 +2566,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/type-list.tsx",
-          "edge": "value import \"../feed/home-work-library/contract\" #1 => apps/web/src/features/feed/home-work-library/contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/type-list.tsx",
-          "edge": "value import \"../feed/home-work-library/view\" #1 => apps/web/src/features/feed/home-work-library/view.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/search/collection-context/actions.ts",
           "edge": "value import \"../../library/follow-records\" #1 => apps/web/src/library/follow-records.ts"
         },

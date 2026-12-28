@@ -4518,7 +4518,9 @@
         "apps/web/src/favorites/menu.tsx",
         "apps/web/src/favorites/post.ts",
         "apps/web/src/favorites/reader.ts",
-        "apps/web/src/favorites/saved-source.ts"
+        "apps/web/src/favorites/saved-source.ts",
+        "apps/web/src/features/feed/home-work-library/action.tsx",
+        "apps/web/src/features/feed/home-work-library/catalogue.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

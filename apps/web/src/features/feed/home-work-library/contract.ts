@@ -1,3 +1,4 @@
+import { validWorkId } from './catalogue';
 import { QUESTION } from '../../../ratings/question-ids';
 import type { FeedItem, FeedPage } from '../../pages/home-feed-read';
 import type { SubjectOwnRating } from '../../pages/subject-ratings';
@@ -48,19 +49,20 @@ export type HomeWorkLibraryProjection = Readonly<{
   lease: HomeWorkLibraryLease;
 }>;
 
-/** Missing rows stay unavailable. This helper never treats an omitted ID as an absent Entry or score. */
-export function homeWorkLibraryRow(
-  projection: HomeWorkLibraryProjection | undefined,
-  rowKey: string | undefined,
-  subjectId: string,
-): HomeWorkLibraryRow | undefined {
-  if (!projection || !rowKey || !projection.lease.isCurrent() || !isValidProjection(projection)) return;
-  const page = projection.page;
-  if (page.state !== 'ready') return;
-  const matches = page.rows.filter((candidate) => candidate.rowKey === rowKey);
-  if (matches.length !== 1) return;
-  const row = matches[0]!;
-  return row.subjectId === subjectId && validRow(projection, row) ? row : undefined;
+// Build one lookup for this page only. A repeated occurrence key remains
+// ambiguous even if one of its rows is malformed or names a different Subject.
+export function homeWorkLibraryRows(projection: HomeWorkLibraryProjection) {
+  let byKey: Map<string, HomeWorkLibraryRow | null> | undefined;
+  return (rowKey: string | undefined, subjectId: string): HomeWorkLibraryRow | undefined => {
+    if (!rowKey || !projection.lease.isCurrent()) return;
+    if (!byKey) {
+      if (!isValidProjection(projection) || projection.page.state !== 'ready') return;
+      byKey = new Map();
+      for (const row of projection.page.rows) byKey.set(row.rowKey, byKey.has(row.rowKey) ? null : row);
+    }
+    const row = byKey.get(rowKey);
+    return row && row.subjectId === subjectId && validRow(projection, row) ? row : undefined;
+  };
 }
 
 export function sameHomeWorkLibraryScope(left: HomeWorkLibraryScope, right: HomeWorkLibraryScope): boolean {
@@ -99,12 +101,12 @@ export function reconcileHomeWorkLibraryAcknowledgement(
     acknowledgement.state !== 'acknowledged' ||
     !sameHomeWorkLibraryScope(projection.scope, acknowledgement.scope) ||
     !acknowledgement.commandId ||
-    !validIdentity(acknowledgement.subjectId) ||
-    !homeWorkLibraryRow(projection, acknowledgement.rowKey, acknowledgement.subjectId) ||
+    !validWorkId(acknowledgement.subjectId) ||
     (!acknowledgement.entry && !acknowledgement.score)
   )
     return projection;
-  const origin = homeWorkLibraryRow(projection, acknowledgement.rowKey, acknowledgement.subjectId)!;
+  const origin = homeWorkLibraryRows(projection)(acknowledgement.rowKey, acknowledgement.subjectId);
+  if (!origin) return projection;
   if (
     !validRow(projection, {
       ...origin,
@@ -124,7 +126,7 @@ export function reconcileHomeWorkLibraryAcknowledgement(
     };
   });
   const reconciled = changed ? { ...projection, page: { ...projection.page, rows } } : projection;
-  return isValidProjection(reconciled) ? reconciled : projection;
+  return projection.lease.isCurrent() && isValidProjection(reconciled) ? reconciled : projection;
 }
 
 export function isValidProjection(projection: HomeWorkLibraryProjection): boolean {
@@ -135,7 +137,7 @@ export function isValidProjection(projection: HomeWorkLibraryProjection): boolea
 function validRow(projection: HomeWorkLibraryProjection, row: HomeWorkLibraryRow): boolean {
   return (
     row.rowKey.length > 0 &&
-    validIdentity(row.subjectId) &&
+    validWorkId(row.subjectId) &&
     (row.entry.state !== 'present' || row.entry.value.subjectId === row.subjectId) &&
     (row.score.state !== 'present' ||
       (row.score.value.kind === 'ready' && row.score.value.reader === projection.scope.reader))
@@ -153,23 +155,10 @@ export function admittedFeedWorkId(item: FeedItem): string | undefined {
     !record(summary) ||
     summary.creativeWork !== true ||
     summary.id !== destination.id ||
-    !validIdentity(destination.id)
+    !validWorkId(destination.id)
   )
     return;
   return destination.id;
-}
-
-export function admittedCatalogueWorkId(input: {
-  id: string;
-  summary?: { creativeWork?: boolean; id?: string } | null;
-}): string | undefined {
-  return input.summary?.creativeWork === true && input.summary.id === input.id && validIdentity(input.id)
-    ? input.id
-    : undefined;
-}
-
-function validIdentity(value: string): boolean {
-  return value.length > 0 && value.length <= 128 && !/[\u0000-\u001f\u007f]/u.test(value);
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -232,7 +221,8 @@ function actionsFact(actions: NativeRow['actions']): HomeWorkLibraryRow['actions
 
 /** Original occurrence keys and Subjects are kept as delivered: no join, dedupe, reindex or refill. */
 export function homeWorkLibraryPage(native: HomeNativePersonalPage, reader: string): HomeWorkLibraryPage {
-  if (native.state !== 'current') return { state: 'unavailable', rows: [] };
+  if (native.state !== 'current' || native.rows.length > HOME_WORK_LIBRARY_PAGE_SIZE)
+    return { state: 'unavailable', rows: [] };
   return {
     state: 'ready',
     rows: native.rows.map((row) => ({

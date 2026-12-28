@@ -3,7 +3,7 @@ import {
   admittedFeedWorkId,
   homeWorkLibraryFeedProjection,
   homeWorkLibraryPage,
-  homeWorkLibraryRow,
+  homeWorkLibraryRows,
   type HomeNativePersonalPage,
 } from '../src/features/feed/home-work-library/contract';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
@@ -93,10 +93,11 @@ test('native personal facts map by original occurrence and Subject, and never fi
   });
 
   const projection = homeWorkLibraryFeedProjection({ native, scope, lease });
-  expect(homeWorkLibraryRow(projection, 'occurrence-1', 'work-1')?.subjectId).toBe('work-1');
+  const lookup = homeWorkLibraryRows(projection);
+  expect(lookup('occurrence-1', 'work-1')?.subjectId).toBe('work-1');
   // Another occurrence of the same Subject, or the wrong Subject, is not that row.
-  expect(homeWorkLibraryRow(projection, 'occurrence-1', 'work-2')).toBeUndefined();
-  expect(homeWorkLibraryRow(projection, 'occurrence-9', 'work-1')).toBeUndefined();
+  expect(lookup('occurrence-1', 'work-2')).toBeUndefined();
+  expect(lookup('occurrence-9', 'work-1')).toBeUndefined();
 });
 
 test('only the matching work occurrence can show its reader’s recorded rating', () => {
@@ -106,9 +107,10 @@ test('only the matching work occurrence can show its reader’s recorded rating'
   expect(admittedFeedWorkId(work)).toBe(subject);
   expect(admittedFeedWorkId({ ...work, key: { ...work.key, id: 'other' } })).toBeUndefined();
   const projection = homeWorkLibraryFeedProjection({ native: page.viewerPersonalActions!, scope, lease });
-  expect(homeWorkLibraryRow(projection, work.id, subject)?.score).toMatchObject({
+  const lookup = homeWorkLibraryRows(projection);
+  expect(lookup(work.id, subject)?.score).toMatchObject({
     state: 'present',
     value: { units: 16 },
   });
-  expect(homeWorkLibraryRow(projection, work.id, 'other')).toBeUndefined();
+  expect(lookup(work.id, 'other')).toBeUndefined();
 });

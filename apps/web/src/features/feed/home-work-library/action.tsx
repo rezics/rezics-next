@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { pillClass } from '../pill-class';
 import { LibraryIcon } from 'lucide-react';
@@ -6,6 +7,9 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
+
+// Type lists need the Home visitor's sign-in state, never its private facts.
+export const CatalogueLibrarySignedIn = createContext<boolean | undefined>(undefined);
 
 export function WorkLibraryAction({
   href,
