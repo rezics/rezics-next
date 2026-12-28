@@ -56,7 +56,7 @@ import {
 import { openTitleWindow } from './collection-title-window.ts';
 import { openVisitorOrder, visitorReader } from './collection-visit-store.ts';
 import { createCurrentTextMatcher } from './disclosure/current-text.ts';
-import type { CurrentRelationRelease } from './disclosure/check.ts';
+import type { CurrentRelationRelease } from './current-filter-plan.ts';
 import { analyzeInstalledMany } from './engine-analysis.ts';
 import { admitProperties, projectFacts, projectHit } from './hits.ts';
 import { subjectIndexName } from './indices.ts';

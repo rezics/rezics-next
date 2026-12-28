@@ -4,13 +4,8 @@ import { projectCreditSearch, type CreditSearchIndexProjection } from './credit-
 import { SearchUnavailableError } from './operation-outcomes.ts';
 import { ownsBookListingReader, readBookListingCohort } from '../library/listing-counts.ts';
 import { hasQueryAccounting } from '../database/pool.ts';
-import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
-import {
-  BOOK_INDEX_COHORT_WIDTH,
-  type SubjectListingSource,
-  type SubjectSnapshot,
-  type SubjectSource,
-} from './source.ts';
+import { BOOK_INDEX_COHORT_WIDTH, SEARCH_IDENTITY_WRITER_CHUNK } from './contract/indexing.ts';
+import type { SubjectListingSource, SubjectSnapshot, SubjectSource } from './source.ts';
 
 /**
  * Index-only input for credit-successor generations. Ordinary readers never call this: creator projections

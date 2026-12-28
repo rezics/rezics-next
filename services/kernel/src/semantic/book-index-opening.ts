@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { bookIndexRatingAbsenceSql } from '../rating/public-rating-source.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { BOOK_INDEX_COHORT_WIDTH } from '../search/source.ts';
+import { BOOK_INDEX_COHORT_WIDTH } from '../search/contract/indexing.ts';
 import { routeZeroReleasePointer, verifiedBaseRelease } from './definition-release-read.ts';
 import type { WorkHeader } from './credit-search-cut.ts';
 import type { SelectedStatement } from './search-relations.ts';

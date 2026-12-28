@@ -14,7 +14,7 @@ import {
   type CreditSearchSource,
   type CreditSearchWitness,
 } from '../search/credit-search.ts';
-import { SEARCH_IDENTITY_WRITER_CHUNK } from '../search/writer-limits.ts';
+import { SEARCH_IDENTITY_WRITER_CHUNK } from '../search/contract/indexing.ts';
 import {
   canonicalCreators,
   type CreditCreatorObservation,
