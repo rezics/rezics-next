@@ -102,7 +102,10 @@ with `rezics_capabilities`. The native viewer and individual gates remain author
 Pass the reviewed JSON example in the guide to `reading_choices`. Compare at most five matches
 and keep uncertain books separate. A missing rating, language or ending cannot be inferred
 from a title. The [SDK](../../packages/client/src/reading-choice.ts) offers the same operations
-and a cancellable, fixed-memory summary of private reading patterns. The `reading` tools grant
+and a cancellable, fixed-memory summary of private reading patterns. To compare multiple pages,
+call `startReadingChoices()` once and pass each `readReadingChoices` result to `mergeReadingChoices`.
+Honor the page's retry delay. Continue with the returned cursor until `ended` is true or the reader stops.
+Discard the accumulator on a change of account or criteria. The `reading` tools grant
 no Wallet access. To add an edition to Read next, separately opt into `library` with draft
 access and confirm the exact change and queue revision.
 

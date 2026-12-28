@@ -1,8 +1,9 @@
 import {
-  shortlist,
+  startReadingChoices,
+  mergeReadingChoices,
   type ChoiceEvidence,
   type ReadingSelection,
-  type ReadingChoicePage,
+  type ReadingChoiceScan,
   type Criterion,
 } from '@rezics/client/reading-choice';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -167,38 +168,7 @@ function Choices({ rows, port, selection, intent }: Journey & { rows: ChoiceEvid
   );
 }
 
-type Scan = Omit<ReadingChoicePage, 'next' | 'retryAfterSeconds' | 'examinedSubjects'> & {
-  examined: number;
-  cursor?: string;
-  ended: boolean;
-  pausedUntil?: number;
-};
-
-function advance(before: Scan, page: ReadingChoicePage): Scan {
-  const examined = new Set(page.examinedSubjects);
-  const exclusions = { ...before.exclusions };
-  for (const [criterion, count] of Object.entries(page.exclusions)) {
-    const key = criterion as Criterion;
-    exclusions[key] = (exclusions[key] ?? 0) + count;
-  }
-  return {
-    examined: before.examined + page.matches.length + page.uncertain.length + page.rejected,
-    rejected: before.rejected + page.rejected,
-    exclusions,
-    unavailable: before.unavailable + page.unavailable,
-    matches: shortlist(
-      before.matches.filter((row) => !examined.has(row.book.subjectId)),
-      page.matches,
-    ),
-    uncertain: shortlist(
-      before.uncertain.filter((row) => !examined.has(row.book.subjectId)),
-      page.uncertain,
-    ),
-    ended: page.next === null,
-    ...(page.next && { cursor: page.next }),
-    ...(page.retryAfterSeconds && { pausedUntil: Date.now() + page.retryAfterSeconds * 1000 }),
-  };
-}
+type Scan = ReadingChoiceScan & { pausedUntil?: number };
 
 // Keep the two shortlists and the current frontier. A search never truncates a source to a visible page.
 export function PickResults({ edit, ...journey }: Journey & { edit: () => void }) {
@@ -208,15 +178,7 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
   const priorities = [selection.plan.owned, selection.plan.purchased, selection.plan.unread].filter(
     (value) => value === 'prefer',
   ).length;
-  const [scan, update] = useState<Scan>({
-    examined: 0,
-    rejected: 0,
-    exclusions: {},
-    unavailable: 0,
-    matches: [],
-    uncertain: [],
-    ended: false,
-  });
+  const [scan, update] = useState<Scan>(startReadingChoices);
   const [status, setStatus] = useState<'reading' | 'idle' | 'failed' | 'waiting'>('reading');
   const task = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -245,7 +207,9 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
           setStatus('waiting');
           return;
         }
-        next = advance(next, result.page);
+        next = mergeReadingChoices(next, result.page);
+        if (result.page.retryAfterSeconds)
+          next = { ...next, pausedUntil: Date.now() + result.page.retryAfterSeconds * 1000 };
         update(next);
         if (next.pausedUntil) {
           setStatus('waiting');

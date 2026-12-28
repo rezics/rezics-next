@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test';
 import { rezicsAgent } from '@rezics/client/agent';
-import { assessReadingChoice, previewFacts, shortlist, type ChoiceBook } from '@rezics/client/reading-choice';
+import {
+  assessReadingChoice,
+  mergeReadingChoices,
+  previewFacts,
+  shortlist,
+  startReadingChoices,
+  type ChoiceBook,
+  type ReadingChoicePage,
+} from '@rezics/client/reading-choice';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { emptyReadingPlan, type ReadingPlan } from '@rezics/operations/reading-choice';
 import type { ReadingSignals } from '@rezics/operations/reading-signals';
@@ -49,6 +57,35 @@ const signals: ReadingSignals = {
   noWarnings: 2,
   creator: null,
 };
+
+test('a repeated placement can retire a suggestion and a sparse cursor cycle cannot run forever', () => {
+  const sparse: ReadingChoicePage = {
+    matches: [],
+    uncertain: [],
+    examinedSubjects: [],
+    rejected: 0,
+    unavailable: 0,
+    exclusions: {},
+    next: 'a',
+  };
+  const first = mergeReadingChoices(startReadingChoices(), {
+    ...sparse,
+    matches: [assessReadingChoice(book, signals, plan).evidence],
+    examinedSubjects: [edition],
+  });
+  const second = mergeReadingChoices(first, { ...sparse, next: 'b' });
+  expect(second.matches).toHaveLength(1);
+  expect(() => mergeReadingChoices(second, sparse)).toThrow();
+  const latest = mergeReadingChoices(second, {
+    ...sparse,
+    examinedSubjects: [edition],
+    rejected: 1,
+    exclusions: { warnings: 1 },
+    next: null,
+  });
+  expect(latest).toMatchObject({ matches: [], ended: true, rejected: 1, examined: 2 });
+  expect(() => mergeReadingChoices(latest, sparse)).toThrow();
+});
 
 test('the inclusive limit admits the final character, and a later unstarted purchased edition displaces a lower preference', () => {
   const atLimit = assessReadingChoice(book, signals, plan);

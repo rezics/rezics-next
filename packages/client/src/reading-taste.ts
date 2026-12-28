@@ -1,5 +1,6 @@
 import { isReadingReportQuery, type ReadingReportQuery } from '@rezics/operations/reading-report';
 import { readingMoods, readingPaces, type ReadingMood, type ReadingPace } from '@rezics/operations/reading-signals';
+import { readingCheckpoint, type ReadingCheckpoint } from './reading-cursor.ts';
 import type { KernelClient } from './index.ts';
 import { ReadingReportError, readingReportReader } from './reading-report.ts';
 
@@ -22,11 +23,7 @@ type Totals = Pick<ReadingTaste, 'year' | 'basedOn' | 'moodAnswers' | 'paceAnswe
   paceCounts: Counts<ReadingPace>;
 };
 export type ReadingTastePage = Totals & { cursor: string | null };
-export type ReadingTasteAccumulator = Totals & {
-  checkpoint: string | null;
-  interval: number;
-  sinceCheckpoint: number;
-};
+export type ReadingTasteAccumulator = Totals & ReadingCheckpoint;
 
 // Each recognized choice counts once per completion. An unanswered field has no vote.
 function record<T extends string>(choices: readonly T[], counts: Counts<T>, values: readonly string[]) {
@@ -110,6 +107,7 @@ export function mergeReadingTaste(
   )
     throw new ReadingReportError('changed');
   const { year, revision, next, basedOn, moodAnswers, paceAnswers } = page;
+  const step = readingCheckpoint(previous, page.cursor, next);
   const examined = (previous?.examined ?? 0) + page.examined;
   if (
     !Number.isSafeInteger(examined) ||
@@ -122,28 +120,17 @@ export function mergeReadingTaste(
     [basedOn, moodAnswers, paceAnswers].some((n) => !Number.isSafeInteger(n) || n < 0 || n > page.examined) ||
     Math.max(moodAnswers, paceAnswers) > basedOn ||
     moodAnswers + paceAnswers < basedOn ||
-    (next !== null &&
-      (!page.examined ||
-        typeof next !== 'string' ||
-        !next ||
-        next.length > 2048 ||
-        next === page.cursor ||
-        next === previous?.checkpoint))
+    !step ||
+    (next !== null && (!page.examined || typeof next !== 'string' || !next || next.length > 2048))
   )
     throw new ReadingReportError('unavailable');
 
-  // Checkpoint at doubling intervals to catch longer cursor cycles in constant space.
-  const interval = previous?.interval ?? 1;
-  const elapsed = (previous?.sinceCheckpoint ?? 0) + 1;
-  const advance = elapsed === interval;
   return {
     year,
     revision,
     next,
     examined,
-    checkpoint: advance ? next : (previous?.checkpoint ?? null),
-    interval: advance ? interval * 2 : interval,
-    sinceCheckpoint: advance ? 0 : elapsed,
+    ...step,
     basedOn: (previous?.basedOn ?? 0) + basedOn,
     moodAnswers: (previous?.moodAnswers ?? 0) + moodAnswers,
     paceAnswers: (previous?.paceAnswers ?? 0) + paceAnswers,

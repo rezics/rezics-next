@@ -13,7 +13,8 @@ import {
   readChoiceSource,
   type ChoiceSourcePage,
 } from './reading-sources.ts';
-import { assessReadingChoice, type ChoiceEvidence, type Criterion } from './reading-match.ts';
+import { readingCheckpoint, type ReadingCheckpoint } from './reading-cursor.ts';
+import { assessReadingChoice, shortlist, type ChoiceEvidence, type Criterion } from './reading-match.ts';
 
 export {
   ChoiceSourceError,
@@ -164,4 +165,55 @@ export async function readReadingChoices(
     else result.matches.push(evidence);
   }
   return result;
+}
+
+export type ReadingChoiceScan = ReadingCheckpoint &
+  Omit<ReadingChoicePage, 'next' | 'retryAfterSeconds' | 'examinedSubjects'> & {
+    examined: number;
+    cursor?: string;
+    ended: boolean;
+  };
+
+export function startReadingChoices(): ReadingChoiceScan {
+  return {
+    checkpoint: null,
+    interval: 1,
+    sinceCheckpoint: 0,
+    examined: 0,
+    rejected: 0,
+    exclusions: {},
+    unavailable: 0,
+    matches: [],
+    uncertain: [],
+    ended: false,
+  };
+}
+
+/** Retain only the top five in each group and continuation evidence for this account and selection. */
+export function mergeReadingChoices(before: ReadingChoiceScan, page: ReadingChoicePage): ReadingChoiceScan {
+  const step = readingCheckpoint(before, before.cursor ?? null, page.next);
+  if (before.ended || !step) throw new ChoiceSourceError(502);
+  const examined = new Set(page.examinedSubjects);
+  const exclusions = { ...before.exclusions };
+  for (const [criterion, count] of Object.entries(page.exclusions)) {
+    const key = criterion as Criterion;
+    exclusions[key] = (exclusions[key] ?? 0) + count;
+  }
+  return {
+    examined: before.examined + page.matches.length + page.uncertain.length + page.rejected,
+    rejected: before.rejected + page.rejected,
+    exclusions,
+    unavailable: before.unavailable + page.unavailable,
+    matches: shortlist(
+      before.matches.filter((row) => !examined.has(row.book.subjectId)),
+      page.matches,
+    ),
+    uncertain: shortlist(
+      before.uncertain.filter((row) => !examined.has(row.book.subjectId)),
+      page.uncertain,
+    ),
+    ended: page.next === null,
+    ...(page.next && { cursor: page.next }),
+    ...step,
+  };
 }
