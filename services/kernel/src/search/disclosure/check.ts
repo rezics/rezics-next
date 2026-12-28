@@ -34,7 +34,6 @@ import {
   validateRequestSourceSnapshot,
 } from '../request-source-snapshot.ts';
 import {
-  MAX_RELATION_FACET_PROBES,
   subjectPartition,
   type BookSourcePositions,
   type IndexedSubject,
@@ -46,6 +45,7 @@ import {
   type RetainedBookKeywordPage,
   type RetainedRelationFacetPage,
 } from '../source.ts';
+import { MAX_RELATION_FACET_PROBES } from '../subject-candidates.ts';
 import { SearchOperationError } from '../operation-outcomes.ts';
 import type { Hit, FactClause } from './admission.ts';
 export type { Hit, FactClause } from './admission.ts';

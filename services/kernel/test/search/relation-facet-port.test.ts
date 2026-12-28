@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test';
-import {
-  MAX_RELATION_FACET_PROBES,
-  MAX_RELATION_FACET_VALUES,
-  type IndexedSubject,
-  type RelationFacetProbe,
-} from '../../src/search/source.ts';
+import type { IndexedSubject, RelationFacetProbe } from '../../src/search/source.ts';
+import { MAX_RELATION_FACET_PROBES, MAX_RELATION_FACET_VALUES } from '../../src/search/subject-candidates.ts';
 import { createFakeSource } from './support/fake-source.ts';
 
 const id = (n: number, route = '00a0') => `018f0000-0000-7000-8000-${route}${String(n).padStart(8, '0')}`;

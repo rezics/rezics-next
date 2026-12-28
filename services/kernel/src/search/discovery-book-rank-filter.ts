@@ -1,6 +1,6 @@
 import type { SubjectDocument } from './document.ts';
 import type { BookTermCounts } from './book-rank-terms.ts';
-import { MAX_RELATION_FACET_VALUES } from './source.ts';
+import { MAX_RELATION_FACET_VALUES } from './subject-candidates.ts';
 
 const keywords = 'schema:keywords';
 const wordCount = 'schema:wordCount';

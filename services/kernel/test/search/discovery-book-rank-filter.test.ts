@@ -2,7 +2,7 @@ import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { newId } from '../../src/route/route.ts';
 import { discoveryBookRankFilter } from '../../src/search/discovery-book-rank-filter.ts';
-import { MAX_RELATION_FACET_VALUES } from '../../src/search/source.ts';
+import { MAX_RELATION_FACET_VALUES } from '../../src/search/subject-candidates.ts';
 
 test('Book rank bounds retain all possible indexed facet matches and distinguish empty from unknown', () => {
   assert.deepEqual(discoveryBookRankFilter({ statements: [], facts: [] }), { keywords: [], wordCount: [] });

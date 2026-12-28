@@ -4,14 +4,13 @@ import type { CurrentRelationRelease } from './current-filter-plan.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
 import {
-  COLLECTION_CANDIDATE_BATCH,
   subjectPartition,
-  titleCardFields,
   type IndexedSubject,
   type SubjectSnapshot,
   type SubjectSource,
   type TitleCardRecords,
 } from './source.ts';
+import { COLLECTION_CANDIDATE_BATCH, titleCardFields } from './subject-candidates.ts';
 
 function incomplete(): never {
   throw new SearchOperationError('index_not_ready');

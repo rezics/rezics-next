@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { CurrentRelationRelease, FactClause } from './current-filter-plan.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
-import { COLLECTION_CANDIDATE_BATCH, type CollectionCandidateProjection, type SubjectSource } from './source.ts';
+import type { CollectionCandidateProjection, SubjectSource } from './source.ts';
+import { COLLECTION_CANDIDATE_BATCH } from './subject-candidates.ts';
 
 function incomplete(): never {
   throw new SearchOperationError('index_not_ready');

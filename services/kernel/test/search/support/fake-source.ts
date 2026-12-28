@@ -1,11 +1,7 @@
 import { PARTITIONS } from '../../../src/route/route.ts';
 import { holdsCurrentStatements } from '../../../src/search/current-leaf.ts';
-import {
-  MAX_RELATION_FACET_PROBES,
-  subjectPartition,
-  type IndexedSubject,
-  type SubjectSource,
-} from '../../../src/search/source.ts';
+import { subjectPartition, type IndexedSubject, type SubjectSource } from '../../../src/search/source.ts';
+import { MAX_RELATION_FACET_PROBES } from '../../../src/search/subject-candidates.ts';
 
 // Sources isolate their subjects but observe the same partition clock as the file's shared native outbox.
 const positions = new Map<number, bigint>();
