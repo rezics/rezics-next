@@ -138,7 +138,8 @@ function BackupDialog({ visit, state, locale, author, done }: Props & { done: (r
       if (action === 'restore') {
         if (!canRestore || !review?.matches) return;
         const receipt = await visit.restoreChapter(state, review.writing, signal);
-        if (receipt && !signal.aborted && visit.snapshot() === receipt.staged) done(receipt);
+        // Staging itself dismisses the dialog and aborts its reads. Only the staged state owns undo.
+        if (receipt && visit.isCurrent() && visit.snapshot() === receipt.staged) done(receipt);
         else if (current()) setIssue(manuscriptCopy[locale].stale);
         return;
       }
@@ -191,7 +192,7 @@ function BackupDialog({ visit, state, locale, author, done }: Props & { done: (r
             {placement && (
               <>
                 {' '}
-                ·{' '}
+                · {m.studio_draft_point_occurrence({}, options)}{' '}
                 <ResourceIdentifier
                   value={placement.occurrenceId}
                   label={m.studio_draft_point_occurrence({}, options)}
@@ -266,7 +267,13 @@ function BackupDialog({ visit, state, locale, author, done }: Props & { done: (r
                     if (file) void run(file);
                   }}
                 />
-                <Button type="button" className={control} disabled={busy} onClick={() => input.current?.click()}>
+                <Button
+                  type="button"
+                  className={control}
+                  variant={state.dirty ? 'outline' : 'default'}
+                  disabled={busy}
+                  onClick={() => input.current?.click()}
+                >
                   <Upload />
                   {copy.choose}
                 </Button>
@@ -315,7 +322,7 @@ function Preview({ state, review, locale }: Pick<Props, 'state' | 'locale'> & { 
         role="region"
         aria-label={m.thread_portable_preview({}, { locale })}
         tabIndex={0}
-        className="min-w-0 max-h-[32dvh] overflow-auto rounded-md bg-muted/40 p-3"
+        className="min-w-0 max-h-[24dvh] overflow-auto rounded-md bg-muted/40 p-3"
       >
         <DocumentBody document={review.writing.body} locale={locale} />
       </div>
