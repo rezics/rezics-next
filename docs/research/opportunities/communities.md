@@ -724,7 +724,8 @@ Source, Copy and Onscreen as text. Save a private copy of the plan.
 by show code. First substitute the translation-only copy for the evening.
 Then check a replacement against the original plan. A new Copy and an empty
 Onscreen still need a check. **Rows with blank cells** identifies a retained
-answer. Leave the plan alone. Have staff test a spoken line and a sound cue
+answer. If you select the new Copy, **Review changes** keeps the warning
+beside the selected change. Go back. Leave the plan alone. Have staff test a spoken line and a sound cue
 in the room. Stop if a missing observation ever counts as confirmation or
 the venue's current checks work as well.
 

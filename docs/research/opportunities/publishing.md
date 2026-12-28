@@ -351,3 +351,20 @@ Next week add a page before both drawings. Use a fresh copy. Check the name
 is still present after the reveal. Reject a stale return or a moved image.
 Keep Miro if the editor needs to see the art or works as quickly there.
 The text file contains no drawings. This exercise cannot establish accessibility.
+
+## Check a pattern with volunteer testers
+
+### Choose a size for the next test after a gauge correction
+
+**Combine.** [One test knitter](https://www.reddit.com/r/BitchEatingCrafters/comments/1xkqdok/im_done_with_test_knits/) reported working to the wrong gauge
+on a top that came out too wide. [Andrea Rangel](https://www.andrearangel.com/tester-subscribe) pays for feedback
+and communication, with a two-hour cap per tester. Which size still needs
+evidence after changing the target?
+
+In a Research table give each tester an anonymous row, with choices for Size
+and Stitches per 10 cm after blocking. [Group stitches by size](../../knowledge/research-table.md#reconcile-totals).
+Try S at 18 twice, M at 20 and L unknown. No one tried XL. Start with
+a target of 18. Then change it to 20 and add the L result of 20. S has
+two returns but neither now matches. Check XL against the list of planned
+sizes. A missing tester creates no blank record. Ask the designer to check
+fit separately. Stay with the existing call sheet if it finds both needs.

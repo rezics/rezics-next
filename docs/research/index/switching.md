@@ -50,7 +50,8 @@ still in chat. For Apple groups willing to show progress, [Spoilerless](https://
 already gates discussion by chapter and allows one free club per host with up to eight members.
 Count voluntary replies and returns
 [over four weeks](../product-visits/fic.md). If only individuals return, keep
-[the private log](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation). Stop on unexpected disclosure. [Check external permissions](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations)
+[the private log](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation) and try [finding an early impression](../opportunities/reading.md#find-the-note-i-wrote-before-rereading-the-ending) without
+asking a group to move. Stop on unexpected disclosure. [Check external permissions](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations)
 before any commercial discussion.
 
 ### Late comments on a novel
@@ -715,6 +716,30 @@ trip list [find the missing entrance note](../opportunities/transfers.md#check-w
 change nothing. On a later copy omit the entire stop. Keep csv-diff if
 it distinguishes both cases reliably. Stop without stable URLs or an older
 copy. No subscription is needed to try the example.
+
+### A private fanfiction shelf without moving a group
+
+One [Trace reviewer](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345?platform=iphone&see-all=reviews)
+reports buying a year for private notes, ratings and tags. Another describes
+hours of setup before discovering a limit. Show what a file holds and who
+can read it before entering a title. [Keep the reason](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation) for the original
+and a translation. [Retrieve the earlier of two matching notes](../opportunities/reading.md#find-the-note-i-wrote-before-rereading-the-ending).
+[Check a private copy](../opportunities/transfers.md#move-selected-fic-readings-into-a-private-account) without adding duplicates. Count time saved over
+the [reader's usual method](../product-visits/fic.md#try-a-private-shelf-first)
+including export. Ask about renewing a private tool only if the reader
+comes back independently. Keep chat in place. Do not count the return
+as demand for a group product.
+
+### A reader leaving a highlights service
+
+[One reader](https://m.okjike.com/originalPosts/65b0f745a922aa28d0eed270)
+reported saving CNY 350 per year after leaving Readwise and Reader.
+Have them [revisit the third copy](../opportunities/transfers.md#find-a-corrected-highlight-after-a-third-export) after editing the source and
+the archived note. In a draft review [keep an earlier interpretation](../opportunities/learning.md#keep-my-first-impression-without-restoring-a-wrong-quotation)
+without resurrecting the mistaken quotation. Use two new passages next
+time. Compare with Meld and dated Markdown files. A reader trying to end
+a subscription has a good reason to reject another monthly tool. Start
+with the exit guide.
 
 ## When to wait
 

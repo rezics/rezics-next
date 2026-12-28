@@ -346,3 +346,23 @@ The note for CxC can still be current while the intermediate copy contains the e
 Correct vocus, keep its own footer and check again. Verify each destination manually.
 Try a second instalment. Keep Notion and [named Docs versions](https://support.google.com/docs/answer/190843)
 if equally quick. Stop on a wrong copy.
+
+## Return to the editor's first questions
+
+### Report which story problems survived a rewrite
+
+**Combine.** [A beta reader](https://wanderlostborough.wordpress.com/beta-reading-service/services-rates/) offers a second report.
+[One editing service](https://www.irismarshedits.com/developmental-editing) includes a limited reread of up to 10,000 words.
+A rewritten opening cannot settle a question about an unseen ending.
+
+In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json)
+give each concern a code in Title. For one client's first round
+[export only Title and Concern](../../knowledge/research-table.md#send-selected-columns).
+Append those rows. Set **Manuscript version**. Add Outside pass to **Decision**.
+For each question enter a fresh judgment and a reason in Finding.
+Filter the new round for [either field missing](../../knowledge/research-table.md#find-incomplete-sources).
+
+Try thirteen questions on two rewrites. Move the motive past the return
+journey. Withhold one ending. Before preparing the letter, check that nobody
+reused a verdict or claimed to review the missing chapter. Keep the editor's
+own duplicated checklist if faster.

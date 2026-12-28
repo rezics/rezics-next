@@ -20,8 +20,10 @@ Give one version a personal label and save the reason. Add progress and a privat
 Keep a translation separate and start a new reading for a reread. Anyone sharing a browser
 profile can see its local records. Signing in opens a separate shelf.
 
-A [paid template](https://www.etsy.com/listing/4459780816/fanfiction-tracker-ao3-fanfictionnet)
-shows a competing offer. [Trace](https://www.tracefiction.com/) already tracks AO3 and
+[One Trace reviewer](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345?platform=iphone&see-all=reviews)
+reports choosing a year of private tracking. Another objected to learning
+the free limit late. [Compare personal retrieval first](../product-visits/fic.md#try-a-private-shelf-first).
+[Trace](https://www.tracefiction.com/) already tracks AO3 and
 FanFiction.net and offers [shared collections](https://www.tracefiction.com/terms).
 Find last month's recommendation in both tools and in a [simple log](../../../examples/opportunities/fic-log.research-table.json).
 If automatic tracking decides the choice, stop pitching manual entry. A public catalogue
@@ -479,7 +481,8 @@ words, like “Second visit to the pier, after the ferry leaves.” Fic cannot v
 
 Try two invented stories with repeated scenes. Close the tab and edit one story.
 On another device, read the cue in the same account before visiting the site.
-Compare with a plain note and Find. Count wrong scenes and abandoned returns.
+Use [the date and number of each reading](#find-the-note-i-wrote-before-rereading-the-ending)
+to recover a private cue. Compare with a plain note and Find. Count wrong scenes and abandoned returns.
 Keep the simpler method if it works as well.
 
 ## Return to a long catalogue
@@ -510,3 +513,22 @@ page. Choose **Review selected transfer**, the destination and the insertion poi
 After confirming, check notes and relative order. Repeat with six more volumes next week.
 Leave one of two identically titled extras behind. Include setup time. If the files are
 what matters, stay in the reader or [Files](https://support.apple.com/zh-cn/guide/iphone/iphab82e0798/ios).
+
+## Return to a particular reading
+
+### Find the note I wrote before rereading the ending
+
+**Direct.** [An AO3 reader](https://www.reddit.com/r/AO3/comments/1yu9g84/comment/19uq0tpricgg4/)
+keeps private reminders of scenes to reread. In [Fic](../../products/personal/fic.md#find-it-again),
+use an invented version you can already view. Under **My readings** save
+“pier after rain” on the first reading and again on the third, with
+different dates and guesses. Leave those words out of the title and version note.
+
+Later, use **Find fic**. Open the version once. Choose
+[Matching reading notes](../../../apps/web/src/library/fic/discovery/README.md#return-to-a-reading-note)
+and find the earlier guess by number and date. Correct it and search again.
+For a record you changed elsewhere, search afresh. A story still waiting
+for the original stays out of results. Browser-only notes stay in that profile.
+Compare with [a dated note in Keep](https://support.google.com/keep/answer/2888263?hl=en).
+Stop if readers cannot tell the readings apart. The original site's paragraph
+still requires a separate search.

@@ -362,3 +362,82 @@ nib and impressions in Finding. Add Vial and Ink as text. When the host supplies
 In round two, list 06 twice and omit 07. Expect five safe names. Check both unresolved
 cards and all earlier names. Stop on a wrong label, a changed impression or if writing on
 the physical cards is as quick.
+
+## Locate the right sample
+
+### Check the glaze display against a new batch
+
+**Combine.** [A potter](https://www.reddit.com/r/Pottery/comments/1oy4r7d/comment/np1y8n4/) could not explain why a sample and two mugs
+looked different. [Wellington Potters](https://www.wellingtonpotters.org.nz/news/february-2025#block-yui_3_17_2_1_1738305120694_44034)
+describes three bodies per glaze and a new Primo tile for each batch.
+Check the actual marks. A new tile on one hook says nothing about the others.
+
+In a Research table record Expected, Seen and Round as text. For three hooks
+expect P1, W1, S1 and confirm each. Next time add three new rows.
+Only P was renewed. Expect P2, W1, S1. Record P2, S1 and a blank.
+Filter to that round and [compare the two codes](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+One tile is on the wrong hook and one needs checking. Keep the previous round.
+Stop if marks are unreadable or a [numbered chart](https://suemcleodceramics.com/12-tips-for-managing-glazes-at-a-busy-pottery-studio/) is as quick.
+
+### Find the bobbin lent to another embroidery kit
+
+**Combine.** [A stitcher](https://www.reddit.com/r/CrossStitch/comments/1qhzjn0/comment/o0ovig1/) checks kits after borrowing thread.
+[Another](https://www.reddit.com/r/CrossStitch/comments/1regai7/comment/o7cefoz/) records where each colour lives separately from which
+projects need it. Try three kits. Give each physical bobbin its own row.
+Use a Bag choice and a Need or Done choice per project.
+[Save a board](../../knowledge/research-table.md#compare-and-return)
+for each project filtered to Need and grouped by Bag.
+
+Move 310-A from Fox to Moth. Update Bag and close the table. Before packing
+Fox again find A in Moth, leaving Owl's 310-B alone. Check the actual bag.
+A location says nothing about how much thread remains. Stop if a labelled
+card is as quick or try [Thread Organizer](https://play.google.com/store/apps/details?gl=us&hl=en&id=de.isegrim.threadorganizer) for a larger inventory.
+
+### Check that a rejected artwork has come home
+
+**Combine.** [An artist](https://www.reddit.com/r/ArtistLounge/comments/1k1svgu/comment/mo4hg55/) describes missing other opportunities
+while work is tied up. The [2026 Itami domestic rules](https://itami-im.jp/wp/wp-content/uploads/2026/03/2026Itami_International_Craft_Exhibition_JP.pdf#page=2)
+allow for a rejected work to come back with the accepted work in the same
+shipment. The planned returns for separate and combined shipments are
+months apart. [OpenCall](https://www.opencallartist.com/features#conflict-check) already helps check overlapping dates.
+
+Give two pieces the same parcel code in Source, another its own code.
+Save a Decision choice and a Received back text date.
+[Find rejections without a return date](../../knowledge/research-table.md#find-incomplete-sources).
+When the solo piece comes back, offer only that piece for October.
+Reopen after the combined return and record actual receipt before clearing
+the warning. Check custody separately. Keep [Artwork Archive](https://help.artworkarchive.com/en/articles/798956-getting-started-with-locations-in-artwork-archive#add-or-return-inventory-from-a-location-record)
+if the artist already records returns there.
+
+## Revisit an observing night
+
+### Check which comet a past observation belongs to
+
+**Combine.** [An observer](https://support.simulationcurriculum.com/hc/en-us/community/posts/29824816645655-Observing-Lists-Get-Corrupted-Fixed-Only-For-SkySafari-8#community_comment_41373670748823) reported about eighteen observations
+moving between two comets named PANSTARRS. [SkySafari's version notes](https://apps.apple.com/us/app/skysafari-8-pro/id6752672420)
+describe a correction for future updates. Start with older records only
+if the observer has independent designations and a way to match sightings.
+
+For five invented sightings use notebook codes in Source. Add Original and
+Current as text fields. [Compare an export](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code. Try one reassignment, one match, one unknown original, one duplicate
+key and one omission. Apply only unambiguous observations of the current list.
+[Check the two fields](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+Expect one difference and three blanks. Next time resolve all but the unknown
+original. Leave it open. A 200-row sample cannot clear the entire sky log.
+Keep Calc if it highlights the same exceptions as quickly.
+
+### Decide which panel of a sky mosaic needs another exposure
+
+**Combine.** [An astronomy club](https://aaa.org/2025/07/01/the-stone-soup-of-astrophotography-how-the-gateway-telescope-collaboration-transformed-our-imaging/) coordinated a two-panel project
+in Discord. [An imager](https://app.astrobin.com/forum/topic/182923/mosaic/mosaic-how-to-load-acquisition-details-in-astrobin#post-224280) wanted to record panels separately.
+Try two groups of twelve equal exposures. In a private Research table
+give each batch a code. Add Panel as a choice and Kept, A and B as counts.
+After rejecting a cloudy batch, A has eighteen west and six east.
+[Group counts by panel](../../knowledge/research-table.md#reconcile-totals)
+before requesting the next six east frames.
+
+Reopen after that session. B uses twelve of each. Both versions total 24.
+Move B's new six to the rejected batch. The panel totals still agree.
+Inspect the actual input list. A sum cannot prove which frames were used.
+Keep the club log or [per-panel summaries](https://github.com/SteveGreaves/AstroBinUploader#example-4-wbpp-two-panel-mosaic) if they answer both questions.

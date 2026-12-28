@@ -482,3 +482,55 @@ the list in a local Markdown reader. At a second archive can you reach
 the right call number offline? Up to eight saved pages fit. Attachments
 stay behind and omitted targets may leave readable names. Keep a
 [local Obsidian vault](https://obsidian.md/pricing) if field edits must flow back.
+
+## Separate yesterday's words from today's correction
+
+### Keep my first impression without restoring a wrong quotation
+
+**Combine.** [A 微信读书 user](https://sspai.com/post/91586) separates
+quotations from personal responses and revises the latter before writing.
+[Another reader](https://forum-zh.obsidian.md/t/topic/27520) reports losing
+additions on refresh. In an unshared notebook put an invented transcription
+and a guess in separate paragraphs. In a draft review
+[cite the exact passage](../../../apps/web/src/knowledge/public-reading.md#cite-a-passage-in-this-notebook).
+Save both pages before revising.
+
+Change “after the rain” to “before the rain”. Change a guess about shelter
+to one about tides. Next week [recover just the earlier guess](../../../apps/web/src/knowledge/history-recovery.md#recover-one-paragraph)
+from history. Label it as an earlier thought. The corrected quotation should
+survive. The review still cites the old words. Check both before reusing it.
+History requires access. A shared book URL cannot restore private notes.
+Keep a [separate commentary file](https://github.com/zhaohongxuan/obsidian-weread-plugin)
+and dated copies if as quick.
+
+## Prepare a second lesson
+
+### Give a completed passage a different practice goal
+
+**Direct.** [A piano teacher](https://musicbyandrea.com/2020/08/14/onlinepianolessons/) duplicates the previous lesson slide
+and revises the goal for a piece. In a private Notes checklist mark
+“Blue book · Echo bars 5–8: hands separately” done. Leave rhythm from the
+red book open. Save both. Next lesson defer the rhythm exercise.
+Choose [Templates → Use open memo](../../products/personal/knowledge.md#repeat-a-checklist)
+and select only the blue book. In the editor add “hands together” to
+the new unchecked line. Save and check the previous goal remains on the old date.
+
+Next time change the bar numbers too. Keep the shared slide if it is as
+quick to prepare and read. Drop the exercise if yesterday's instruction
+reaches the next lesson.
+
+### Check a dropped word before retiming the whole lesson
+
+**Combine.** [A course author](https://forum.lingq.com/t/a-bug-the-timestamps-for-the-player-in-a-browser-and-in-an-android-do-not-match/2621205/5)
+heard different results on a phone after reviewing sentence times in a browser.
+[A second report](https://forum.lingq.com/t/imported-audio-issues-in-sentence-mode/2623007/5)
+describes different results with WAV and MP3. In the
+[local audio player](../../products/creation/assets.md#repeat-a-phrase),
+compare your own short WAV and MP3 at the same time and normal speed.
+Both should say “not today”. If both do, check playback on the target
+device before changing the lesson.
+
+Next time remove “not” from the export itself. Can the author identify the
+need to restore audio? Local success cannot verify another player.
+Stay with the [lesson editor](https://forum.lingq.com/t/editing-imported-lessons-how-to-use-the-lingq-lesson-editor/2622121)
+if retesting there is quicker.

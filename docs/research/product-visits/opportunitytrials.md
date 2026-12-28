@@ -30,6 +30,11 @@ temporary table. Ask the budget owner which
 subscription or hours this replaces. A quote, a stated preference and a payment are different
 observations. Do not infer a market size from any of these trials.
 
+For fan fiction, [personal retrieval](fic.md#try-a-private-shelf-first)
+can succeed while the groups prefer to stay in chat. Use the short comparison
+for the individual decision and the four-week plan for the group decision.
+Keep the two sets of results separate.
+
 ## Who would cover the second round?
 
 These public offers were checked on 28 December 2026. The buyer and the question in

@@ -9,6 +9,42 @@ This invitation study is a proposal. It records no participants or results.
 The question is whether a reader can save a suggestion without learning the premise and later
 return to the person who offered it. The group may already manage that well with chat and bookmarks.
 
+## Try a private shelf first
+
+One [Trace reviewer](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345?platform=iphone&see-all=reviews) described buying a year after
+trying two other apps because the notes, rating and tags could stay private.
+Another reported discovering the free limit after hours of setup. These
+accounts suggest two questions. Can I get my earlier thought back? Can I
+tell what I am committing to before moving my records?
+
+Let the reader keep both conversations in chat. Before entering a title,
+ask where a record will live and who can read it. Anyone sharing the guest
+browser profile can open its records. Signing in opens another shelf.
+An [export](../../products/personal/fic.md#take-your-records-with-you) holds
+up to 200 versions per file. This is a file limit. Notes, ratings and
+covered titles can be read in the downloaded JSON. Group links stay behind.
+Use invented material only.
+
+1. Compare Fic with the reader's own sheet or bookmarks. Alternate which
+   comes first. Start the clock before setup. Save an original and a
+   translation under the same title. Record a private reason on one.
+2. On readings one and three of the original, put “pier after rain” in
+   different private notes. Give each a date. Keep the phrase out of the
+   version description. Leave another story that uses it covered.
+3. On a later visit find the first impression and explain why it was
+   different from the last. In [Find fic](../../products/personal/fic.md#find-it-again)
+   open **Matching reading notes**. Repeat after correcting the first note.
+   Check that an old result cannot point to a different reading.
+4. Open the diary on the original shelf for comparison without saving.
+   Identify items that match exactly and those that were never compared.
+   If someone must share their private file for the test to work, stop.
+
+Use the [small comparison](opportunitytrials.md#count-the-second-visit)
+for this personal task. Include total setup and correction time. Record
+only whether the reader found the right version and reading, understood
+storage and chose to repeat the task unaided. Keep the old method if it
+does as well. Never count a personal success as a group exchange.
+
 ## Compare two ways to return
 
 [Rehearse the chapter and year checks alone](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
