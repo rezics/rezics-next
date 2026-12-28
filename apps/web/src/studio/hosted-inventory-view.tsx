@@ -44,6 +44,7 @@ import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
 import { ManuscriptResume } from './manuscript-resume';
 import { writingDeskCopy } from './writing-desk-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { OverviewLink } from './manuscript-navigation';
 import { titleCopy } from './manuscript-title-copy';
 import { orderCopy } from './manuscript-order-copy';
 import {
@@ -126,10 +127,18 @@ function BookActions({
         content={
           <div className="ui-menu-list grid min-w-0 gap-1">
             {original ? (
-              <a className="ui-menu-row" href={outline} onClick={onFollow}>
-                <ListTree aria-hidden="true" />
-                {m.studio_draft_point_entry({}, options)}
-              </a>
+              <>
+                <OverviewLink
+                  bookHref={localizeHref(href, options)}
+                  locale={locale}
+                  className="ui-menu-row"
+                  onClick={onFollow}
+                />
+                <a className="ui-menu-row" href={outline} onClick={onFollow}>
+                  <ListTree aria-hidden="true" />
+                  {m.studio_draft_point_entry({}, options)}
+                </a>
+              </>
             ) : null}
             <a
               className="ui-menu-row"

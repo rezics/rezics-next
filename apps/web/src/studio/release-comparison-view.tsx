@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -10,16 +10,20 @@ import { ReaderChapter } from './hosted-release-reader-link-action';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { ResourceIdentifier } from '../resource-identifier';
 import { comparisonCopy } from './release-comparison-copy';
+import { ManuscriptOverview, initialOverview } from './manuscript-overview';
+import { overviewCopy } from './manuscript-overview-copy';
 import {
   chapter,
   Changed,
   Denied,
   ReleaseComparison,
   TranslationComparison,
+  type ComparisonRow,
   type Placement,
 } from './release-comparison';
 
 type Props = {
+  startOverview?: boolean;
   visit: HostedPublicationPointVisit;
   state: Extract<PublicationPointState, { kind: 'active' }>;
   locale: Locale;
@@ -70,8 +74,11 @@ function Translations({ data, locale }: { data: TranslationComparison; locale: L
   );
 }
 
-export function ReleaseComparisonView({ visit, state, locale, open, show }: Props) {
+export function ReleaseComparisonView({ visit, state, locale, open, show, startOverview = false }: Props) {
   const copy = comparisonCopy(locale);
+  const desk = overviewCopy(locale);
+  const [overview, setOverview] = useState(startOverview);
+  const [position, setPosition] = useState(initialOverview);
   const options = { locale };
   const [audit] = useState(() => new ReleaseComparison(visit, state, locale));
   const [status, setStatus] = useState<'ready' | 'busy' | 'failed' | 'changed' | 'denied'>('ready');
@@ -87,7 +94,13 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
   const top = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLParagraphElement>(null);
   const busy = status === 'busy';
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      request.current = null;
+    },
+    [],
+  );
   function focus(node: HTMLElement | null) {
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'center' });
@@ -116,6 +129,24 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
     }
   }
   const scan = () => run((signal) => audit.scan(signal));
+  // Only the explicit manuscript link starts a scan on entry. Returning from
+  // individual review keeps the same filtered list and rechecks the owner.
+  const startScan = useEffectEvent(() => {
+    if (!audit.complete && status !== 'failed') void scan();
+  });
+  useEffect(() => {
+    if (startOverview && open) startScan();
+  }, [startOverview, open]);
+  function review(row: ComparisonRow) {
+    setSelected(row.id);
+    void run(
+      async (signal) => {
+        await audit.verify(signal);
+        await visit.selectComparison(row, state.observation, signal);
+      },
+      () => show(false),
+    );
+  }
   const blocked = status === 'changed' || status === 'denied';
   if (!open)
     return state.phase === 'idle' || state.phase === 'rejected' ? (
@@ -135,9 +166,28 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
           else if (!blocked) void scan();
         }}
       >
-        {audit.complete ? copy.back : copy.compare}
+        {overview ? desk.back : audit.complete ? copy.back : copy.compare}
       </Button>
     ) : null;
+  if (overview)
+    return (
+      <ManuscriptOverview
+        audit={audit}
+        status={status}
+        position={position}
+        setPosition={setPosition}
+        heading={heading}
+        review={review}
+        restore={restore}
+        selected={selected}
+        scan={scan}
+        run={run}
+        compare={() => {
+          setOverview(false);
+          requestAnimationFrame(() => focus(heading.current));
+        }}
+      />
+    );
   const count = (n: number) => n.toLocaleString(locale);
   const matches = (placement?: Placement) =>
     placement &&
@@ -174,11 +224,12 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
             request.current?.abort();
             request.current = null;
             if (busy) setStatus('ready');
-            show(false);
-            requestAnimationFrame(() => focus(top.current));
+            if (startOverview) setOverview(true);
+            else show(false);
+            requestAnimationFrame(() => focus(startOverview ? heading.current : top.current));
           }}
         >
-          {copy.close}
+          {startOverview ? desk.back : copy.close}
         </Button>
       </div>
       {blocked ? (
@@ -303,16 +354,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
                             variant="outline"
                             disabled={busy}
                             ref={selected === id ? restore : undefined}
-                            onClick={() => {
-                              setSelected(id);
-                              void run(
-                                async (signal) => {
-                                  await audit.verify(signal);
-                                  await visit.selectComparison(row, state.observation, signal);
-                                },
-                                () => show(false),
-                              );
-                            }}
+                            onClick={() => review(row)}
                           >
                             {copy[operation]}
                             <span className="sr-only">
@@ -410,7 +452,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
         className={control + ' w-fit'}
         disabled={busy}
         onClick={() => {
-          show(false);
+          if (!startOverview) show(false);
           void visit.refresh();
         }}
       >

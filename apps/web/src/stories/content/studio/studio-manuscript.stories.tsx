@@ -130,6 +130,7 @@ const fixtures = {
   withdrawn: prepareManuscript('share-withdrawn'),
   release: prepareManuscript('release'),
   serial: prepareManuscript('serial'),
+  desk: prepareManuscript('serial-desk'),
   comparison: prepareManuscript('release-audit'),
   partial: prepareManuscript('release-partial'),
   correction: prepareManuscript('correction'),
@@ -480,6 +481,22 @@ export const NextChapter: Story = {
 export const ReleaseAudit: Story = {
   name: 'Compare a serial before correcting one placement',
   render: () => <ManuscriptPage scenario="comparison" />,
+};
+
+export const SerialDesk: Story = {
+  name: 'Sort private drafts and correct one of two placements',
+  render: () => <ManuscriptPage scenario="desk" />,
+};
+
+export const InterruptedOverview: Story = {
+  name: 'Recover the manuscript list before identifying missing chapters',
+  render: () => (
+    <PageStory
+      path={bookPath + '&points=publish#manuscript'}
+      {...manuscriptPreview}
+      prepareFixture={fixtures.partial}
+    />
+  ),
 };
 
 export const InterruptedComparison: Story = {
