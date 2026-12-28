@@ -8,7 +8,6 @@ export type Starter = ReturnType<typeof outline>;
 
 const en = {
   starters: 'Ready to use',
-  personal: 'Your templates',
   everyday: 'Everyday',
   creative: 'Reading and writing',
   tasks: 'Include the checklist',
@@ -107,7 +106,6 @@ const library: Record<Locale, typeof en> = {
   en,
   de: {
     starters: 'Vorlagen zum Einstieg',
-    personal: 'Deine Vorlagen',
     everyday: 'Alltag und Arbeit',
     creative: 'Lesen und Schreiben',
     tasks: 'Checkliste übernehmen',
@@ -217,7 +215,6 @@ const library: Record<Locale, typeof en> = {
   },
   es: {
     starters: 'Listas para usar',
-    personal: 'Tus plantillas',
     everyday: 'Día a día y trabajo',
     creative: 'Lectura y escritura',
     tasks: 'Incluir la lista de tareas',
@@ -319,7 +316,6 @@ const library: Record<Locale, typeof en> = {
   },
   fr: {
     starters: 'Modèles prêts à utiliser',
-    personal: 'Vos modèles',
     everyday: 'Vie quotidienne et travail',
     creative: 'Lecture et écriture',
     tasks: 'Inclure la liste de tâches',
@@ -421,7 +417,6 @@ const library: Record<Locale, typeof en> = {
   },
   ja: {
     starters: 'すぐ使えるテンプレート',
-    personal: '自分のテンプレート',
     everyday: '日常と仕事',
     creative: '読書と創作',
     tasks: 'チェックリストを含める',
@@ -504,7 +499,6 @@ const library: Record<Locale, typeof en> = {
   },
   ko: {
     starters: '추천 템플릿',
-    personal: '내 템플릿',
     everyday: '일상과 업무',
     creative: '독서와 글쓰기',
     tasks: '체크리스트 포함',
@@ -587,7 +581,6 @@ const library: Record<Locale, typeof en> = {
   },
   'zh-Hans': {
     starters: '精选模板',
-    personal: '你的模板',
     everyday: '日常与工作',
     creative: '阅读与写作',
     tasks: '加入待办清单',
@@ -651,7 +644,6 @@ const library: Record<Locale, typeof en> = {
   },
   'zh-Hant': {
     starters: '精選範本',
-    personal: '你的範本',
     everyday: '日常與工作',
     creative: '閱讀與寫作',
     tasks: '加入待辦清單',

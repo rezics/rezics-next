@@ -53,7 +53,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       name: notes + ' · ' + m.notes_form_file({}, o),
       path: productPaths.notes,
       search: { view: 'templates' },
-      next: m.notes_form_title({}, o) + ' → ' + m.notes_form_file({}, o),
+      next: [m.notes_form_title({}, o), m.tpl_gallery_mine({}, o), m.notes_form_file({}, o)].join(' → '),
       privateAction: true,
       format: 'TXT',
       terms: 'memo-template.txt',

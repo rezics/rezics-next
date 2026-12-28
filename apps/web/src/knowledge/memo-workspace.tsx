@@ -782,6 +782,13 @@ export function MemoWorkspace({
     !progress.review.continuing &&
     !progress.review.conflict &&
     (!progress.review.receipt || (!head && !valid && !dirty));
+  const showDraftActions =
+    head ||
+    copied ||
+    waiting ||
+    progress.state === 'missing' ||
+    (checking && progress.review.receipt) ||
+    progress.state === 'conflict';
   const inTasks = tasks && !topic;
   const mode: MemoSection = topic
     ? 'results'
@@ -826,7 +833,7 @@ export function MemoWorkspace({
                 label={productName('notes', getLocale())}
                 current={selectedView?.name ?? memoSections()[mode]}
               />
-              {operations.can('create') && !head && !dirty && (
+              {operations.can('create') && !showDraftActions && !dirty && (
                 <Button
                   type="button"
                   variant="outline"
@@ -940,12 +947,7 @@ export function MemoWorkspace({
               {m.notes_workspace_resume()}
             </Button>
           )}
-          {(head ||
-            copied ||
-            waiting ||
-            progress.state === 'missing' ||
-            (checking && progress.review.receipt) ||
-            progress.state === 'conflict') && (
+          {showDraftActions && (
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               {listAvailable && (
                 <Button variant="ghost" className={knowledgeControl + ' lg:hidden'} onClick={showList}>

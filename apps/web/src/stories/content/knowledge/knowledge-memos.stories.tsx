@@ -129,7 +129,7 @@ export const DailyRounds: Story = {
     docs: {
       description: {
         story:
-          'Reuse North bank via Templates. Select Dawn ferry and both Call Robin tasks. Check the second child in the new draft and save. Reopen both reports. Pick Mooring in Templates to meet a changed source on delivery. Rookery contains a hidden task.',
+          'Reuse North bank via Templates → My templates. Select Dawn ferry and both Call Robin tasks. Check the second child in the new draft and save. Reopen both reports. Pick Mooring in Templates to meet a changed source on delivery. Rookery contains a hidden task.',
       },
     },
   },
@@ -204,8 +204,16 @@ export const JournalSignIn: Story = {
   render: () => <PageStory visitor="Signed Out" path="/knowledge?view=journal" />,
 };
 export const TemplatesStart: Story = {
-  parameters: { ...Recent.parameters },
-  render: screen('forms', '/knowledge?view=templates'),
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Start Meeting decisions with its checklist, type over the first blank and save. Check off an action in My tasks. Open the saved memo again.',
+      },
+    },
+  },
+  render: screen('recent', '/knowledge?view=templates'),
 };
 export const VisitorTemplates: Story = {
   parameters: { admitted: [] },
@@ -233,7 +241,7 @@ export const Templates: Story = {
     docs: {
       description: {
         story:
-          'Open Templates. Retry the first River log, which changes at confirmation. The second has concealed text. On page two compare both field reports, choose Turbidity and one tag, then fill the first blank and save. Reopen the same source by ID or load the downloaded prompts.',
+          'Open Templates → My templates. Retry the first River log, which changes at confirmation. The second has concealed text. On page two compare both field reports, choose Turbidity and one tag, then fill the first blank and save. Reopen the same source by ID or load the downloaded prompts.',
       },
     },
   },

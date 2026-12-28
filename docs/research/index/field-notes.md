@@ -13,12 +13,14 @@ Check each destination before saving or sending anything.
 
 ## Start the morning round
 
+Try [a ready-made outline](../product-visits/starters.md) before signing in.
 Keep several [visitor notes](../../products/personal/knowledge.md#try-notes-before-signing-in)
 in this browser. Copy just two into a personal account. [Save the search](../product-visits/inkhome.md)
 for the North bank team, then [check one call](../product-visits/mytasks.md).
 Which item remains? Name the [research table](../product-visits/tablehome.md) for this survey.
 Keep writing the [private notebook page](../product-visits/livewriting.md) while the previous
-paragraph saves.
+paragraph saves. [Link the right shift report](../product-visits/quicklink.md)
+in the middle of a sentence.
 
 ## Find the right report
 

@@ -98,7 +98,7 @@ export function TemplatePicker(props: Omit<Props, 'editor'>) {
           {copy.starters}
         </TabsTrigger>
         <TabsTrigger value="personal" className="h-auto min-h-11 whitespace-normal">
-          {copy.personal}
+          {m.tpl_gallery_mine()}
         </TabsTrigger>
       </TabsList>
       <TabsContent value="starters" keepMounted={visited.includes('starters')}>

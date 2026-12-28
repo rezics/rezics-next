@@ -19,7 +19,7 @@ in that memo. Naming a colleague assigns them nothing.
 distinguish inserting into the current note from creating a note or to-do.
 Here the second meeting deserves its own draft. Start fresh without
 bringing over yesterday’s decisions, tags or completed tasks. Use
-**Your templates** for [a saved set of questions or a text file](memoform.md)
+**My templates** for [a saved set of questions or a text file](memoform.md)
 and [a reusable checklist](freshlist.md).
 
 [Craft’s reading tracker](https://www.craft.do/templates/reading-tracker)

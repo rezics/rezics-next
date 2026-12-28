@@ -128,12 +128,12 @@ Use **Fill blank** to find the next unanswered question.
 
 As a visitor, choose **Keep in this browser** to use the note again.
 When signed in, choose **Save**. The checklist appears in **My tasks**.
-For a personal template, open **Templates** → **Your templates**.
+For a personal template, open **Templates** → **My templates**.
 
 ## Repeat a field report
 
 Finish your current draft, then open **Templates** in Notes. You can also
-start at `/knowledge?view=templates`. Sign in, open **Your templates** and choose a saved
+start at `/knowledge?view=templates`. Sign in, open **My templates** and choose a saved
 memo with lines like `Weather: sunny`. Use **Filters** or the next
 page for older reports. You can also open a memo first and choose **Use open
 memo**. To find that exact source next time, copy its ID during review and
@@ -623,7 +623,19 @@ Open a result to edit the passage. If the saved page changed, check the new
 version first. **Return to results** checks that group again. Search from the
 start to include edits on earlier pages. Your search lasts only for this visit.
 
-In the editor, choose **References** and **Link a note**. Select a title to check
+### Link another page as you write
+
+Type `[[` and the start of a page title in your notebook. Use the arrows
+and Enter or tap a title. For [two reports with the same title](../../research/product-visits/quicklink.md),
+compare the paths and opening words. Press Escape to leave the typed text
+alone. To finish the link, choose your own wording or keep the numbered
+marker. Choose **Apply reference** and save the revision.
+
+Open the marker to read the current page. On the linked page choose
+**Live links to this page** → **Find live links** → **View context**
+to see the surrounding text in your saved note.
+
+For more options, choose **References** and **Link a note**. Select a title to check
 its opening lines. **Notebook outline** takes you back to the same choices. Use a
 live link to follow later changes or choose a saved revision to keep the citation
 fixed. Only the link text you supply becomes part of your writing. Choose
