@@ -6,6 +6,8 @@ import { useRecord } from '../record';
 import { createTab } from './tab';
 import {
   weeklyHighlights,
+  seminar,
+  courseSets,
   interruptedReading,
   searchCopies,
   searchSets,
@@ -33,6 +35,7 @@ const views = [
   'resume',
   'highlights',
   'weekly',
+  'course',
   'find',
   'tab',
   'interrupted',
@@ -46,6 +49,7 @@ const sampleClips = new Map<string, typeof readLater>([
   ['resume', interruptedReading],
   ['highlights', highlighted],
   ['weekly', weeklyHighlights],
+  ['course', seminar],
   ['find', searchCopies],
 ]);
 
@@ -56,13 +60,15 @@ function Clipper({ view }: { view: (typeof views)[number] }) {
       clips: sampleClips.get(view),
       tab: view === 'resume' ? createTab({ ...wiki, passage: 'Water levels vary from port to port.' }) : undefined,
       sets:
-        view === 'find'
-          ? searchSets
-          : view === 'empty' || view === 'corrected'
-            ? []
-            : view === 'interrupted'
-              ? interrupted
-              : sets,
+        view === 'course'
+          ? courseSets
+          : view === 'find'
+            ? searchSets
+            : view === 'empty' || view === 'corrected'
+              ? []
+              : view === 'interrupted'
+                ? interrupted
+                : sets,
       failReadOnce: view === 'interrupted',
     }),
   );
@@ -147,6 +153,17 @@ export const InterruptedReading: Story = {
       description: {
         story:
           'In Read later, reopen the last repeated line of the sound walk. Finish the draft on the earlier take and jump back to Saved place. Try Find passage on the Wikipedia copy of Tides after the source changed.',
+      },
+    },
+  },
+};
+export const ReadSet: Story = {
+  args: { view: 'course' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Sound seminar under Research sets. Read from clip 2, turn to part 2 and save your place. Compare July with April. Return to the set and resume. Spring seminar has a missing clip at the saved place.',
       },
     },
   },
