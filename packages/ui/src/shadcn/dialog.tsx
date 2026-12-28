@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@rezics/ui/shadcn/button"
+import { CloseLabel } from "../components/close-label"
 import { XIcon } from "lucide-react"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -65,14 +66,14 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-4 right-4"
+                className="ui-touch-target ui-overlay-dismiss"
                 size="icon-sm"
               />
             }
           >
             <XIcon
             />
-            <span className="sr-only">Close</span>
+            <span className="sr-only"><CloseLabel /></span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -109,8 +110,8 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
+        <DialogPrimitive.Close render={<Button variant="outline" className="ui-control" />}>
+          <CloseLabel />
         </DialogPrimitive.Close>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { AccountIdentifier } from './private-account';
 import { startAuthentication, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { LocaleProvider } from '@rezics/ui/locale';
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import qrcode from 'qrcode-generator';
@@ -9,6 +10,7 @@ import { AuthButton as Button } from './button';
 import { deviceRequest } from './device-approval';
 import { createApprover, digest, signInstallation, signApproval } from './installation';
 import { m } from './paraglide/messages.js';
+import { useInterfaceLocale } from './locale-observation';
 
 export type PendingLogin = {
   status: 'installation_required';
@@ -31,6 +33,7 @@ function NewInstallation({
   resolve: (value: unknown) => void;
   isCurrent: () => boolean;
 }) {
+  const locale = useInterfaceLocale();
   const [busy, setBusy] = useState(false);
   const [vault, setVault] = useState(false);
   const [scan, setScan] = useState<{ review: string; scope: Scope; expiry: string } | null>(null);
@@ -84,57 +87,59 @@ function NewInstallation({
     };
   }, [scan, account_id, challenge, isCurrent, resolve]);
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) resolve(null);
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{m.auth_device_new()}</DialogTitle>
-          <DialogDescription>{scan ? m.auth_device_scan() : m.auth_device_choose()}</DialogDescription>
-        </DialogHeader>
-        <AuthNotice>{m.auth_device_compare({ fingerprint: choice.fingerprint })}</AuthNotice>
-        {scan ? (
-          <div className="grid justify-items-center gap-3">
-            <img src={code} width="236" height="236" className="max-w-full rounded-md" alt={m.auth_device_new()} />
-            <p>{powers[scan.scope]()}</p>
-            {vault && scan.scope === 'account' && <p>{m.auth_device_vault_continue()}</p>}
-            <p role="status">{m.auth_device_wait({ time: new Date(scan.expiry).toLocaleTimeString() })}</p>
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {!choice.promotion && (
-              <label className="flex gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={vault}
-                  disabled={busy}
-                  onChange={(event) => setVault(event.target.checked)}
-                />
-                {m.auth_device_vault_request()}
-              </label>
-            )}
-            {(['account', 'approver', 'temporary'] as const)
-              .filter((scope) => (choice.promotion ? scope === 'approver' : !vault || scope === 'account'))
-              .map((scope) => (
-                <Button
-                  key={scope}
-                  variant={scope === 'account' ? 'default' : 'outline'}
-                  disabled={busy}
-                  onClick={() => void request(scope)}
-                >
-                  {powers[scope]()}
-                </Button>
-              ))}
-          </div>
-        )}
-        <Button variant="ghost" onClick={() => resolve(null)}>
-          {m.auth_device_cancel()}
-        </Button>
-      </DialogContent>
-    </Dialog>
+    <LocaleProvider locale={locale}>
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) resolve(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{m.auth_device_new()}</DialogTitle>
+            <DialogDescription>{scan ? m.auth_device_scan() : m.auth_device_choose()}</DialogDescription>
+          </DialogHeader>
+          <AuthNotice>{m.auth_device_compare({ fingerprint: choice.fingerprint })}</AuthNotice>
+          {scan ? (
+            <div className="grid justify-items-center gap-3">
+              <img src={code} width="236" height="236" className="max-w-full rounded-md" alt={m.auth_device_new()} />
+              <p>{powers[scan.scope]()}</p>
+              {vault && scan.scope === 'account' && <p>{m.auth_device_vault_continue()}</p>}
+              <p role="status">{m.auth_device_wait({ time: new Date(scan.expiry).toLocaleTimeString() })}</p>
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              {!choice.promotion && (
+                <label className="flex gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={vault}
+                    disabled={busy}
+                    onChange={(event) => setVault(event.target.checked)}
+                  />
+                  {m.auth_device_vault_request()}
+                </label>
+              )}
+              {(['account', 'approver', 'temporary'] as const)
+                .filter((scope) => (choice.promotion ? scope === 'approver' : !vault || scope === 'account'))
+                .map((scope) => (
+                  <Button
+                    key={scope}
+                    variant={scope === 'account' ? 'default' : 'outline'}
+                    disabled={busy}
+                    onClick={() => void request(scope)}
+                  >
+                    {powers[scope]()}
+                  </Button>
+                ))}
+            </div>
+          )}
+          <Button variant="ghost" onClick={() => resolve(null)}>
+            {m.auth_device_cancel()}
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </LocaleProvider>
   );
 }
 

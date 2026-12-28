@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
@@ -37,13 +38,13 @@ export function AccountActionDialog({
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent {...(finalFocus ? { finalFocus } : {})}>
         {action ? (
-          <div className="min-w-0 space-y-2">
-            <DialogTitle className="pe-8 leading-snug">{action.label}</DialogTitle>
+          <DialogHeader className="min-w-0">
+            <DialogTitle className="leading-snug">{action.label}</DialogTitle>
             <DialogDescription className="max-h-[35dvh] overflow-auto wrap-anywhere">
               <bdi className={action.detail ? 'block font-medium text-foreground' : undefined}>{action.target}</bdi>
               {action.detail}
             </DialogDescription>
-          </div>
+          </DialogHeader>
         ) : (
           <DialogTitle>{m.account_action_dialog_title()}</DialogTitle>
         )}
