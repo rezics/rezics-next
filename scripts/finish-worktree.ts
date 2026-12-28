@@ -663,7 +663,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         if (sources.length || removed.length) {
           const review = `bun scripts/architecture.ts --imports ${base} ${tip}`;
           try {
-            const { issues, outsideRoots, initializers, exceptions } = reviewPublishedImports(
+            const { issues, outsideRoots, initializers, exceptions, incomplete } = reviewPublishedImports(
               root,
               manifest,
               sources,
@@ -674,6 +674,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
               removed,
             );
             const notices = [
+              ...incomplete.map((path) => 'Incomplete import comparison. Check syntax in both revisions of ' + path),
               ...issues.map((issue) => 'Review ' + issue),
               ...initializers.map((notice) => 'Review ' + notice),
               ...outsideRoots.map((path) => 'Check whether this file ships: ' + path),
