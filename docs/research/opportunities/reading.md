@@ -80,7 +80,8 @@ site automation or commercial outreach is needed for the trial.
 advertises a free tier through 100 stories and a US$24.99 annual subscription, including
 advanced statistics. That establishes an asking price.
 [WIP Inbox](https://wipinbox.com/) lists a year recap and CSV export on its free plan.
-It uses forwarded subscription emails. Some readers may prefer to keep their inbox separate.
+Its $24 annual offer bundles custom shelves and notes. It uses forwarded subscription
+emails. Some readers may prefer to keep their inbox separate.
 
 In [My year](../../../apps/web/src/library/fic/discovery/README.md#count-dated-finishes), finish
 the scan of the chosen Fic shelf. Include two versions from different sites, a cross-year

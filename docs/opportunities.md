@@ -77,8 +77,8 @@ proposed comparisons. No one has agreed to buy or run them.
 anyone to switch. A template or a summary alone is easy to reproduce with an assistant. Check whether the next
 person can recover the exact edition, occurrence, audience or earlier decision after a change.
 An assistant can help prepare that check. The group still controls what to trust and share.
-Ask the person who owns the budget about the **second** round. Treat any price as an offer until
-actual payment is observed.
+[Ask who would cover the second round](research/product-visits/opportunitytrials.md#who-would-cover-the-second-round).
+Treat any price as an offer until actual payment is observed.
 
 ## Where to stop
 

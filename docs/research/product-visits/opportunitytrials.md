@@ -28,6 +28,27 @@ person elected to continue, declined or had no second task. Ask the budget owner
 subscription or hours this replaces. A quote, a stated preference and a payment are different
 observations. Do not infer a market size from any of these trials.
 
+## Who would cover the second round?
+
+These public offers were checked on 28 December 2026. The buyer and the question in
+each row are hypotheses. An offer can include far more than the one activity we can
+compare. Check currency, terms, eligibility and the current bundle again before using a price.
+
+| Ask this person | What they can already get | What to ask after a successful return |
+| --- | --- | --- |
+| Club treasurer or rotating host | [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/) maps editions. [Bookclubs Host](https://bookclubs.com/bookclubber) lists $60 per club per year for multiple dates, calendar sync and other benefits. One upcoming meeting is free. | Who currently checks each printing and corrects old dates? Would a second organizer keep both stops in the group after trying the planner? Keep their existing calendar if automatic updates matter. |
+| Individual reader, then volunteer moderator | [WIP Inbox](https://wipinbox.com/) includes the year recap free and lists $24 per year for a bundle including private notes and custom shelves. [Fandom Shelf](https://fandomshelf.com/about) already has clubs. | Ask separately about personal retrieval and keeping the group together. Would the group still exchange recommendations if the recap disappeared? Drop a group plan if only private records matter. Pause any commercial proposal pending [source review](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations). |
+| Author or freelance editor | [BetaBooks](https://betabooks.co/pricing) handles three readers free on one book. [StoryOrigin Standard](https://storyoriginapp.com/pricing) lists $100 per year for a package including beta feedback and marketing. | Which late response caused another paid editing pass? Have the author show the decision using invented text. Drop the idea if freezing one version resolves the problem. |
+| Conference producer | [Sessionize](https://sessionize.com/pricing/) covers eligible free community events for free. The professional offer lists US$499 plus tax per occurrence and includes a complete submission process. | Time the chair and reviewers separately. Would the producer repeat the last meeting this way if nominations, identity checks and scoring stayed elsewhere? Stop if opening the original scores wins. |
+| Student and writing centre, separately | [McMaster](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) supplies an optional log. [LogAI](https://www.logai.com.au/terms) describes limited free access and an AUD 19.99 monthly plan including chat and research. | Does the permitted local handout save tutor time after preparation? Ask who can approve a tool under the actual course rules. Do not price the record as proof of authorship. |
+
+First ask which existing expense, repeated error or volunteer shift would change.
+Ask for a comparable recent example without names or private work. If there is no budget
+owner, keep a useful guide or starter and stop making a revenue case. When there is one,
+record the actual unit they buy, the frequency, the free fallback, who bears support time
+and what would make them switch back. A second use can warrant a better entry point even
+if it never warrants a subscription.
+
 ## Change the date and the host
 
 One club reads Blue through chapter 4 and Gold through chapter 6. A second stop falls halfway

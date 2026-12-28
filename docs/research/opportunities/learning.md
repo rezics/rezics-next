@@ -27,7 +27,7 @@ Give each downloaded `transcript.txt` a distinct local name. Record that name an
 the answer number **inside that file**. Each excerpt starts at #1. Enter the tool
 and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
 the course form.
-[LogAI](https://www.logai.com.au/pricing) already offers a limited free student plan
+[LogAI](https://www.logai.com.au/terms) already offers a limited free student plan
 with a declaration. Try this narrower option for work in existing local exports.
 
 Ask a writing centre to compare two submissions against [McMaster's Word or Excel log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook).
