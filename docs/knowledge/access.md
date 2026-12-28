@@ -65,6 +65,25 @@ sharing has since changed. Changing the condition on that key conflicts. The
 [native cases](../../services/kernel/test/content/knowledge-collaboration.test.ts) cover a concurrent grant,
 receipt recovery and a save after revocation.
 
+### Revise in an unshared notebook
+
+For a protected save, the owner sends `unsharedDestination` with `notebookId`,
+`placementId`, `structureRevisionId` and `metadataRevisionId` alongside
+`expectedHeadRevisionId` on `POST /v1/knowledge/documents/{id}/revisions:revise`.
+All four IDs are required together. The collaboration route does not accept
+the condition. An ordinary revision without this field keeps its usual admission.
+
+The [owner command](../../services/kernel/src/content/knowledge-commands.ts)
+holds the same notebook lock as grant changes and moves, checks the exact head,
+then makes the [installed-grant probe](../../services/kernel/src/access/knowledge-notebook-unshared.sql)
+and one [placement and revision lookup](../../services/kernel/src/content/knowledge-revision-destination.sql)
+before writing. A changed head, notebook metadata or structure requires review.
+An installed grant returns the same `412 notebook_shared` reason as guarded creation.
+No new revision is saved on refusal. The condition is part of the command digest.
+An exact replay under current owner admission can return an existing receipt even
+after a grant. A new command must check again. The condition belongs to the write,
+creates no persistent restriction and cannot prevent later sharing or publication.
+
 ### Private notebook collaboration pilot
 
 The notebook stays in its owner's account home. The owner can share the notebook with an existing account by exact

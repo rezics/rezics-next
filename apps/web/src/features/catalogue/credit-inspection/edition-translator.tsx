@@ -6,11 +6,10 @@ import { pageText, type PageLink, type Stmt } from '../../pages/shared';
 import { SPOILER_PROPERTY } from '../../pages/values';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { literaryGrain, type LiteraryDefinitions } from '../literary-reader/model';
+import { editionTranslatorProperty } from '../literary-reader/presentation';
 import { LiteraryAssertionView, LiteraryStatus } from '../literary-reader/sections';
 import { editionTranslatorReturn } from './destinations';
 import { creditAssertion } from './model';
-
-export const editionTranslatorProperty = 'schema:translator';
 
 export type EditionTranslatorScope = {
   definitions: LiteraryDefinitions;

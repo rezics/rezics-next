@@ -86,6 +86,10 @@ language and history entry. Reread the page on Back and focus the same row if st
 A missing bookmark or withdrawn chapter never redirects to a sibling. An expired page can restart
 at the first page. The jump is independent of Subjects, checkpoints, archives and device bookmarks.
 
+[Write a passage note](../../../../../docs/library/passage-notebook.md#passage-notes)
+to keep a private explanation on one bookmark in this browser. Library checks
+the original edition and paragraph before editing or jumping.
+
 [Compare two passages](../continue/parallel-reading.md) to keep an observation about an ordered
 pair in this browser. Either source can become unavailable without removing the observation.
 

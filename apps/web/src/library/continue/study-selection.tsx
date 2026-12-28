@@ -17,7 +17,7 @@ type Props = {
   held: ReadonlySet<string>;
   sets: StudySet[];
   save: SetWriter;
-  initial?: string[] | undefined;
+  initial?: Practice['selection'];
   now: number;
   locale: Locale;
   busy: boolean;
@@ -137,9 +137,9 @@ export function StudySelection({
   start,
 }: Props) {
   const rows = useMemo(() => choices(cards), [cards]);
-  const [selected, updateSelection] = useState(() => new Set(initial));
+  const [selected, updateSelection] = useState(() => new Set(initial?.keys));
   const [view, setView] = useState<SetView>();
-  const [name, setName] = useState<string>();
+  const [name, setName] = useState(initial?.setName);
   const [notice, setNotice] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef(false);
@@ -203,160 +203,13 @@ export function StudySelection({
     start(
       round(
         items.map(({ key }) => key),
-        { kind, keys: chosen.map(({ key }) => key) },
+        { kind, keys: chosen.map(({ key }) => key), ...(active && !dirty && { setName: active.name }) },
       ),
     );
   }
 
-  return (
+  const actions = (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="min-w-0 scroll-my-36 text-lg font-semibold" tabIndex={-1} ref={heading}>
-          {active ? <bdi>{active.name}</bdi> : m.study_set_choose()}
-        </h3>
-        <Button variant="ghost" onClick={cancel}>
-          {m.action_cancel()}
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {sets.length > 0 && (
-          <Button className={control} size="sm" variant="outline" disabled={busy} onClick={() => setView('list')}>
-            {m.study_group_list({ count: sets.length })}
-          </Button>
-        )}
-        {active && (
-          <Button className={control} size="sm" variant="outline" disabled={busy} onClick={() => setView('edit')}>
-            {m.study_group_edit()}
-          </Button>
-        )}
-        <Button
-          className={control}
-          size="sm"
-          variant="ghost"
-          disabled={busy || !chosen.length}
-          onClick={() => setView('new')}
-        >
-          {m.study_group_new()}
-        </Button>
-      </div>
-      {!!active?.retired && <p>{m.study_group_retired({ count: active.retired })}</p>}
-      {(dirty || notice) && <p role="status">{dirty ? m.study_group_unsaved() : notice}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          className="min-w-0 flex-[1_1_12rem] bg-background"
-          maxLength={promptLimit}
-          autoComplete="off"
-          placeholder={m.study_set_search()}
-          aria-label={m.study_set_search()}
-          value={search}
-          onChange={(event) => {
-            setOnly(false);
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
-        <label className="flex min-h-10 items-center gap-2">
-          <Checkbox
-            checked={only}
-            onCheckedChange={(checked) => {
-              setOnly(checked);
-              setSearch('');
-              setPage(1);
-            }}
-          />
-          {m.library_subject_show_selected()} · {chosen.length}
-        </label>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        {!only && (
-          <Button
-            variant="outline"
-            size="sm"
-            className={control}
-            disabled={!matches.some(({ key }) => !selected.has(key))}
-            onClick={() => setSelected(new Set([...selected, ...matches.map(({ key }) => key)]))}
-          >
-            {m.study_set_matches({ count: matches.length })}
-          </Button>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className={control}
-          disabled={!chosen.length}
-          onClick={() => {
-            setSelected(new Set());
-            setOnly(false);
-            setPage(1);
-          }}
-        >
-          {m.collection_workbench_clear_selection()}
-        </Button>
-      </div>
-      {matches.length ? (
-        <ul
-          key={JSON.stringify([query, only, current])}
-          className="max-h-[32dvh] sm:max-h-[40dvh] divide-y overflow-y-auto rounded-lg border bg-background px-3"
-        >
-          {matches.slice((current - 1) * pageSize, current * pageSize).map(({ card, key, reference, group }) => (
-            <li key={key} className="flex scroll-my-2 flex-wrap items-center gap-x-2 py-2">
-              <label className="flex min-h-11 min-w-0 flex-[1_1_14rem] items-start gap-2 py-1">
-                <Checkbox
-                  className="mt-1"
-                  checked={selected.has(key)}
-                  onCheckedChange={(checked) => {
-                    const next = new Set(selected);
-                    if (checked) next.add(key);
-                    else next.delete(key);
-                    setSelected(next);
-                  }}
-                />
-                <span className="grid min-w-0 gap-0.5">
-                  <bdi className="text-base font-medium">{card.prompt}</bdi>
-                  <span className="text-muted-foreground">{reference}</span>
-                  <span className="text-muted-foreground">
-                    {held.has(key) && <>{m.study_hold_label()} · </>}
-                    {card.due <= now ? m.study_due() : m.study_next({ date: date.format(card.due) })}
-                    {' · '}
-                    {m.study_history({ reviews: card.reviews, misses: card.misses })}
-                  </span>
-                </span>
-              </label>
-              <div className="flex flex-wrap gap-1">
-                {check(card, key)}
-                {group.length > 1 && (
-                  <Button
-                    size="sm"
-                    className={control}
-                    variant="ghost"
-                    disabled={group.every((id) => selected.has(id))}
-                    onClick={() => setSelected(new Set([...selected, ...group]))}
-                  >
-                    {m.study_set_publication({ count: group.length })}
-                  </Button>
-                )}
-              </div>
-              {status(key)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p role="status">{m.search_no_results()}</p>
-      )}
-      {pages > 1 && (
-        <CataloguePageNavigation
-          page={current}
-          pages={pages}
-          onPageChange={setPage}
-          labels={{
-            navigation: m.study_set_choose(),
-            previous: m.library_import_previous_page(),
-            next: m.library_next_page(),
-            page: (number) => m.library_import_numbered_page({ number }),
-          }}
-        />
-      )}
       <p role="status" className="text-muted-foreground">
         {m.study_set_effect()} {held.size > 0 && m.study_hold_practice()}
       </p>
@@ -381,6 +234,168 @@ export function StudySelection({
           {m.study_practice_start({ count: missed.length })}
         </Button>
       </div>
+    </>
+  );
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="min-w-0 scroll-my-36 text-lg font-semibold" tabIndex={-1} ref={heading}>
+          {active ? <bdi>{active.name}</bdi> : m.study_set_choose()}
+        </h3>
+        <Button variant="ghost" disabled={busy} onClick={cancel}>
+          {m.action_cancel()}
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {sets.length > 0 && (
+          <Button className={control} size="sm" variant="outline" disabled={busy} onClick={() => setView('list')}>
+            {m.study_group_list({ count: sets.length })}
+          </Button>
+        )}
+        {active && (
+          <Button className={control} size="sm" variant="outline" disabled={busy} onClick={() => setView('edit')}>
+            {m.study_group_edit()}
+          </Button>
+        )}
+        {!!cards.length && (
+          <Button
+            className={control}
+            size="sm"
+            variant="ghost"
+            disabled={busy || !chosen.length}
+            onClick={() => setView('new')}
+          >
+            {active ? m.study_group_copy() : m.study_group_new()}
+          </Button>
+        )}
+      </div>
+      {!!active?.retired && <p>{m.study_group_retired({ count: active.retired })}</p>}
+      {(dirty || notice) && <p role="status">{dirty ? m.study_group_unsaved() : notice}</p>}
+      {!cards.length ? (
+        <p>{m.study_empty()}</p>
+      ) : (
+        <>
+          {active && actions}
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="search"
+              className="min-w-0 flex-[1_1_12rem] bg-background"
+              maxLength={promptLimit}
+              autoComplete="off"
+              placeholder={m.study_set_search()}
+              aria-label={m.study_set_search()}
+              value={search}
+              onChange={(event) => {
+                setOnly(false);
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+            <label className="flex min-h-10 items-center gap-2">
+              <Checkbox
+                checked={only}
+                onCheckedChange={(checked) => {
+                  setOnly(checked);
+                  setSearch('');
+                  setPage(1);
+                }}
+              />
+              {m.library_subject_show_selected()} · {chosen.length}
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            {!only && (
+              <Button
+                variant="outline"
+                size="sm"
+                className={control}
+                disabled={!matches.some(({ key }) => !selected.has(key))}
+                onClick={() => setSelected(new Set([...selected, ...matches.map(({ key }) => key)]))}
+              >
+                {m.study_set_matches({ count: matches.length })}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className={control}
+              disabled={!chosen.length}
+              onClick={() => {
+                setSelected(new Set());
+                setOnly(false);
+                setPage(1);
+              }}
+            >
+              {m.collection_workbench_clear_selection()}
+            </Button>
+          </div>
+          {matches.length ? (
+            <ul
+              key={JSON.stringify([query, only, current])}
+              className="max-h-[32dvh] sm:max-h-[40dvh] divide-y overflow-y-auto rounded-lg border bg-background px-3"
+            >
+              {matches.slice((current - 1) * pageSize, current * pageSize).map(({ card, key, reference, group }) => (
+                <li key={key} className="flex scroll-my-2 flex-wrap items-center gap-x-2 py-2">
+                  <label className="flex min-h-11 min-w-0 flex-[1_1_14rem] items-start gap-2 py-1">
+                    <Checkbox
+                      className="mt-1"
+                      checked={selected.has(key)}
+                      onCheckedChange={(checked) => {
+                        const next = new Set(selected);
+                        if (checked) next.add(key);
+                        else next.delete(key);
+                        setSelected(next);
+                      }}
+                    />
+                    <span className="grid min-w-0 gap-0.5">
+                      <bdi className="text-base font-medium">{card.prompt}</bdi>
+                      <span className="text-muted-foreground">{reference}</span>
+                      <span className="text-muted-foreground">
+                        {held.has(key) && <>{m.study_hold_label()} · </>}
+                        {card.due <= now ? m.study_due() : m.study_next({ date: date.format(card.due) })}
+                        {' · '}
+                        {m.study_history({ reviews: card.reviews, misses: card.misses })}
+                      </span>
+                    </span>
+                  </label>
+                  <div className="flex flex-wrap gap-1">
+                    {check(card, key)}
+                    {group.length > 1 && (
+                      <Button
+                        size="sm"
+                        className={control}
+                        variant="ghost"
+                        disabled={group.every((id) => selected.has(id))}
+                        onClick={() => setSelected(new Set([...selected, ...group]))}
+                      >
+                        {m.study_set_publication({ count: group.length })}
+                      </Button>
+                    )}
+                  </div>
+                  {status(key)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p role="status">{m.search_no_results()}</p>
+          )}
+          {pages > 1 && (
+            <CataloguePageNavigation
+              page={current}
+              pages={pages}
+              onPageChange={setPage}
+              labels={{
+                navigation: m.study_set_choose(),
+                previous: m.library_import_previous_page(),
+                next: m.library_next_page(),
+                page: (number) => m.library_import_numbered_page({ number }),
+              }}
+            />
+          )}
+          {!active && actions}
+        </>
+      )}
     </>
   );
 }

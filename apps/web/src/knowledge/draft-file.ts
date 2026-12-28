@@ -23,6 +23,7 @@ export type WritingFile = {
   documentId: string;
   revisionId: string;
   sha256: string;
+  requireUnshared?: true;
   edits: Edit[];
 };
 
@@ -41,6 +42,7 @@ function plain(block?: DocumentNode) {
 export function captureWriting(
   head: KnowledgePrivateHead,
   draft: Pick<KnowledgePrivateHead, 'title' | 'body' | 'language' | 'licence' | 'references' | 'subjectIds'>,
+  requireUnshared = false,
 ) {
   const { accountId, notebookId, documentId, revisionId, sha256 } = head;
   const edits: Edit[] = [];
@@ -68,7 +70,10 @@ export function captureWriting(
       if (block.attrs?.textAlign || block.attrs?.lang || block.attrs?.dir) partial = true;
     } else partial = true;
   }
-  const json = JSON.stringify({ format, accountId, notebookId, documentId, revisionId, sha256, edits });
+  const json = JSON.stringify({
+    format, accountId, notebookId, documentId, revisionId, sha256, edits,
+    ...(requireUnshared && { requireUnshared: true }),
+  });
   return { json, partial, file: bytes(json) <= limit ? parseWriting(json, head) : null };
 }
 
@@ -83,7 +88,8 @@ function parseWriting(json: string, head: KnowledgePrivateHead): WritingFile | n
     !isKnowledgeId(file.revisionId) ||
     typeof file.sha256 !== 'string' ||
     !/^[0-9a-f]{64}$/.test(file.sha256) ||
-    Object.keys(file).length !== 7 ||
+    (file.requireUnshared !== undefined && file.requireUnshared !== true) ||
+    Object.keys(file).length !== (file.requireUnshared ? 8 : 7) ||
     !Array.isArray(file.edits) ||
     !file.edits.length ||
     file.edits.length > 10000

@@ -61,7 +61,7 @@ export function StudySets({ view, sets, active, cards, now, held, busy, selected
 
   return (
     <div
-      className="scroll-my-28 space-y-3 focus-visible:outline-none"
+      className="scroll-my-28 space-y-3 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
       ref={panel}
       tabIndex={-1}
       onKeyDown={(event) => {
@@ -141,7 +141,7 @@ export function StudySets({ view, sets, active, cards, now, held, busy, selected
               value={name}
               onChange={(event) => setName(event.target.value)}
               className="bg-background"
-              disabled={busy}
+              readOnly={busy}
               aria-invalid={duplicate}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

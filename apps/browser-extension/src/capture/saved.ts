@@ -27,6 +27,7 @@ export interface ResearchSet {
   name: string;
   revision: string;
   ids: string[];
+  place?: { id: string; part: number };
 }
 
 export interface Entry {
@@ -93,15 +94,15 @@ export function database() {
 async function transaction<T>(
   name: 'clips' | 'sets' | ['clips', 'sets'],
   mode: IDBTransactionMode,
-  work: (store: IDBObjectStore, done: (value: T) => void, fail: (message: string) => void) => void,
+  work: (store: IDBObjectStore, done: (value: T) => void, fail: (message: string | Error) => void) => void,
 ) {
   const db = await database();
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(name, mode);
       let result: T;
-      let failure = 'Could not access clips. Check available storage and try again.';
-      tx.onabort = () => reject(Error(failure));
+      let failure = Error('Could not access clips. Check available storage and try again.');
+      tx.onabort = () => reject(failure);
       tx.oncomplete = () => resolve(result);
       work(
         tx.objectStore(typeof name === 'string' ? name : name[0]),
@@ -109,7 +110,7 @@ async function transaction<T>(
           result = value;
         },
         (message) => {
-          failure = message;
+          failure = typeof message === 'string' ? Error(message) : message;
           tx.abort();
         },
       );
@@ -129,21 +130,28 @@ export function getClip(id: string) {
   });
 }
 
+export class SetChanged extends Error {
+  constructor() {
+    super('This set changed. Choose it again in Research sets to read its current copies.');
+  }
+}
+
 // Read one consistent snapshot, including holes. Never substitute a different clip from the same source.
-export function readSelection(selection: string[] | ResearchSet) {
+export function readSelection(selection: string[] | ResearchSet, member?: string) {
   const ids = Array.isArray(selection) ? selection : selection.ids;
   const stores: 'clips' | ['clips', 'sets'] = Array.isArray(selection) ? 'clips' : ['clips', 'sets'];
   return transaction<Map<string, SavedClip>>(stores, 'readonly', (store, done, fail) => {
-    if (!validSelection(ids)) return fail('Check the selection before reviewing it.');
+    if (!validSelection(ids) || (member !== undefined && !ids.includes(member)))
+      return fail('Check the selection before reviewing it.');
     if (!Array.isArray(selection)) {
       const set = store.transaction.objectStore('sets').get(selection.key);
       set.onsuccess = () => {
         const conflict = setConflict(selection, set.result);
-        if (conflict) fail('This set changed. Choose the set again to read its current copies.');
+        if (conflict) fail(new SetChanged());
       };
     }
     const clips = new Map<string, SavedClip>();
-    for (const id of ids) {
+    for (const id of member === undefined ? ids : [member]) {
       const request = store.get(id);
       request.onsuccess = () => {
         if (request.result) clips.set(id, request.result);
@@ -388,16 +396,38 @@ export function setConflict(previous: ResearchSet | undefined, current: Research
 
 type SetChange = { save: ResearchSet; previous?: ResearchSet } | { remove: ResearchSet };
 
+export function validSetPlace(set: ResearchSet, clip?: SavedClip) {
+  const place = set.place;
+  return (
+    !!place &&
+    clip?.id === place.id &&
+    set.ids.includes(place.id) &&
+    Number.isInteger(place.part) &&
+    place.part >= 0 &&
+    place.part < readingParts(savedText(clip)).length
+  );
+}
+
 export function writeSet(change: SetChange) {
   const previous = 'remove' in change ? change.remove : change.previous;
   const key = 'remove' in change ? change.remove.key : change.save.key;
-  return transaction<void>('sets', 'readwrite', (store, done, fail) => {
-    const request = store.get(key);
+  const place = 'save' in change && change.save.place;
+  return transaction<void>(place ? ['clips', 'sets'] : 'sets', 'readwrite', (store, done, fail) => {
+    const sets = store.transaction.objectStore('sets');
+    const request = sets.get(key);
     request.onsuccess = () => {
       const error = setConflict(previous, request.result);
       if (error) return fail(error);
-      if ('remove' in change) store.delete(key);
-      else store.put(change.save);
+      if ('remove' in change) sets.delete(key);
+      else if (place) {
+        // A clip can disappear without changing its sets. Check membership and the part under the same lock.
+        const target = store.get(place.id);
+        target.onsuccess = () => {
+          if (!validSetPlace(change.save, target.result))
+            return fail('This part is no longer available. Return to the set.');
+          sets.put(change.save);
+        };
+      } else sets.put(change.save);
       done();
     };
   });

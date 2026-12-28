@@ -8,6 +8,7 @@ import type { Related, Subject } from '../../../subject/read-contract';
 import { nativeTime } from '../../../subject/native-time';
 import { isRecord, pageText, type Snak, type Stmt } from '../../pages/reading-values';
 import { literaryGrain, literarySelected, type LiteraryDefinitions } from './selection';
+import { editionTranslatorProperty } from './presentation';
 
 export type EditionCitationInput = {
   subject: Subject;
@@ -141,7 +142,7 @@ export function editionCitation(input: EditionCitationInput) {
     type: 'book' as const,
     title: text(pageText(subject.labels, itemLocale, original).text),
     author: names('schema:author'),
-    translator: names('schema:translator'),
+    translator: names(editionTranslatorProperty),
     illustrator: names('schema:illustrator'),
     editor: names('schema:editor'),
     contributor: names('schema:contributor'),

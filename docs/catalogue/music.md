@@ -207,8 +207,26 @@ cannot confirm the length of the track on this pressing.
 The checks stay in place as you search. **Show in list** returns to the exact
 row and clears filters if they hide it. **Hide details** or Escape inside a check
 also removes that selection. Escape in a populated search field clears it.
-Elsewhere Escape closes the comparison. Opening a title takes you to the full
-edition statement. Its return link starts a fresh album visit.
+Elsewhere in the list Escape closes the comparison.
+
+### Check a track source and return
+
+Open the title in a checked track or either list. Read the edition number,
+placement, source qualifiers and each citation together. **Technical details**
+identifies the holder, track statement and target. Use **Back to comparison**
+or Escape to return to the title. Both checks, the query, the view and the
+pages already read stay in place. Opening a second occurrence to check its
+evidence leaves the first selection intact.
+[Two appearances on one reissue](../research/product-visits/trackback.md)
+
+If the evidence read fails, retry that page or return. A readable track may have
+no citation. Neither case identifies another occurrence as a substitute. A changed
+or withheld listing retires the edition check.
+
+For the full reader, use **Open this track in the edition**. This leaves the
+comparison. The edition can open the recording or an available correction.
+Its return link starts a fresh album visit. The comparison title keeps that
+same exact edition address for copying or opening separately.
 
 ### Track list cost
 
@@ -230,8 +248,14 @@ Each [track check](../../apps/web/src/features/catalogue/music-release-reader/tr
 rereads one exact edition window and verifies the disclosed statement, target
 and listing. An exact recording adds one [Recording overview](#recording-cost)
 under the same reader, Context, Realm and definitions. At most two such checks
-stay mounted. No matching by duration, automatic lookups for every track,
-inventory reads or saved searches.
+stay mounted.
+
+The [source inspector](../../apps/web/src/features/catalogue/music-release-reader/track-inspector.tsx)
+adds at most one active edition window. Opening or retrying it rereads only
+the selected cursor and applies the same checks, without a recording lookup.
+Closing it makes no request. The comparison stays in memory on the album.
+No search text or comparison state enters storage or the edition address.
+No duration matching, automatic lookups for every track or inventory reads.
 
 ## Read a music edition
 

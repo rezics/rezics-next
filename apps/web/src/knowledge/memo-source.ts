@@ -12,6 +12,7 @@ const sourceOperations = [
   'knowledge_memo.search',
   'knowledge_document.create',
   'knowledge_document.private_read',
+  'knowledge_document.revise',
 ] as const;
 
 export type NotebookMemoReader = Pick<MemoOperations, 'current' | 'can' | 'read'> & { key: string };
@@ -22,12 +23,21 @@ export function useNotebookMemoReader(
   csrfToken: string | null | undefined,
   revision: number,
   locale: string,
+  resume: boolean,
 ) {
   const source = readerSessionSource(useQueryClient());
   const { store, value } = useWorkspaceAdmission(sourceOperations);
   return useMemo<NotebookMemoReader | undefined>(() => {
-    const [list, read, , createDocument, readDocument] = value.allowed;
-    if (!viewer || !csrfToken || viewer !== value.subject || !list || !read || !createDocument || !readDocument)
+    const [list, read, , createDocument, readDocument, revise] = value.allowed;
+    if (
+      !viewer ||
+      !csrfToken ||
+      viewer !== value.subject ||
+      !list ||
+      !read ||
+      !(resume ? revise : createDocument) ||
+      !readDocument
+    )
       return undefined;
     const current = () =>
       source.snapshot() === revision &&
@@ -54,5 +64,5 @@ export function useNotebookMemoReader(
         return current() ? result : { state: 'retired' };
       },
     };
-  }, [source, revision, viewer, csrfToken, locale, store, value]);
+  }, [source, revision, viewer, csrfToken, locale, store, value, resume]);
 }

@@ -6,7 +6,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useCapture } from './services';
 import { createSetBackup } from './backup';
 import { Backups } from './backups';
-import { researchSet, sameCapture, type ResearchSet, type SavedClip } from './saved';
+import { SetReader } from './set-reader';
+import { researchSet, sameCapture, SetChanged, type ResearchSet, type SavedClip } from './saved';
 import { defaultInclusion, type ClipExportSource, type Inclusion } from './clip-export';
 import { ClipOptions, ExportPreview } from './export';
 
@@ -109,6 +110,7 @@ export function SetList({
                 {set.name}
                 <small>
                   {set.ids.length} {set.ids.length === 1 ? 'clip' : 'clips'}
+                  {!picking && set.place && ' · Place saved'}
                 </small>
               </span>
               <FolderOpen aria-hidden />
@@ -228,7 +230,9 @@ export function SetReview({
 }) {
   const { readSelection, writeSet } = useCapture();
   const { ids, set } = selection;
-  const [snapshot, load] = useState(ids);
+  const [snapshot, load] = useState<string[] | ResearchSet>(set && unchanged(selection) ? set : ids);
+  const [changed, conflict] = useState(false);
+  const [reading, read] = useState<{ index: number; part: number }>();
   const [clips, show] = useState<Map<string, SavedClip>>();
   const [options, update] = useState(new Map<string, Inclusion>());
   const [error, fail] = useState('');
@@ -247,14 +251,20 @@ export function SetReview({
   useEffect(() => {
     let active = true;
     fail('');
+    report('');
+    conflict(false);
     show(undefined);
     update(new Map());
     void readSelection(snapshot).then(
       (result) => {
         if (active) show(result);
       },
-      () => {
-        if (active) fail('Could not read the selected clips. Your selection is intact.');
+      (error) => {
+        if (!active) return;
+        conflict(error instanceof SetChanged);
+        fail(
+          error instanceof SetChanged ? error.message : 'Could not read the selected clips. Your selection is intact.',
+        );
       },
     );
     return () => {
@@ -285,6 +295,7 @@ export function SetReview({
     report('');
     try {
       const next = researchSet(previousSet?.name ?? name, ids);
+      if (previousSet?.place && ids.includes(previousSet.place.id)) next.place = previousSet.place;
       await writeSet({ save: next, previous: previousSet });
       change({ ids, set: next });
       edit(false);
@@ -334,6 +345,24 @@ export function SetReview({
     fail('');
     requestAnimationFrame(() => create.current?.focus());
   }
+
+  const readable = unchanged(selection) && !editing && !!clips;
+  const resume = set?.place ? ids.indexOf(set.place.id) : -1;
+  if (reading && set)
+    return (
+      <SetReader
+        initial={reading}
+        leave={back}
+        set={set}
+        saved={(set) => change({ ids, set })}
+        back={(index) => {
+          focus.current = index;
+          read(undefined);
+          show(undefined);
+          load({ ...set });
+        }}
+      />
+    );
 
   if (backup)
     return (
@@ -389,10 +418,24 @@ export function SetReview({
           <h1 dir="auto">{set?.name ?? 'Review selection'}</h1>
           <p>
             {ids.length} {ids.length === 1 ? 'clip' : 'clips'} in order
-            {set && !unchanged(selection) && ' · Save changes before backup'}
+            {set && !unchanged(selection) && ' · Update the set before reading or backing up'}
           </p>
         </div>
         <div className="row">
+          {set && readable && (
+            <Button
+              size="sm"
+              className="ui-control-sm"
+              disabled={busy}
+              onClick={() =>
+                read(resume >= 0 && set.place ? { index: resume, part: set.place.part } : { index: 0, part: 0 })
+              }
+            >
+              {resume >= 0 && set.place
+                ? 'Resume clip ' + (resume + 1) + ' · Part ' + (set.place.part + 1)
+                : 'Read set'}
+            </Button>
+          )}
           {set && unchanged(selection) && complete && !editing && (
             <Button
               ref={backupButton}
@@ -442,7 +485,7 @@ export function SetReview({
               onChange={(e) => rename(e.currentTarget.value)}
             />
           </label>
-          <small>Only the name and clip order are saved. Anyone using this profile can read them.</small>
+          <small>New sets start without a reading place. Anyone using this profile can read them.</small>
           <div className="row">
             <Button className="ui-control-sm" type="submit" size="sm" disabled={!name.trim() || busy}>
               Save on device
@@ -456,10 +499,15 @@ export function SetReview({
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       {!clips && !error && <p role="status">Reading selected clips…</p>}
-      {!complete && (clips || error) && (
+      {!complete && !changed && (clips || error) && (
         <div className="row">
           {clips && <p role="alert">Some clips are missing. Retry or remove them before exporting.</p>}
-          <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => load([...ids])}>
+          <Button
+            className="ui-control-sm"
+            size="sm"
+            variant="outline"
+            onClick={() => load(set && unchanged(selection) ? { ...set } : [...ids])}
+          >
             Retry
           </Button>
         </div>
@@ -478,7 +526,10 @@ export function SetReview({
               return (
                 <li key={id} tabIndex={-1}>
                   <div className="row justify-between">
-                    <strong>Clip {index + 1}</strong>
+                    <strong>
+                      Clip {index + 1}
+                      {readable && resume === index && ' · Saved place'}
+                    </strong>
                     <div className="row">
                       <Button
                         className="ui-touch-target"
@@ -519,7 +570,7 @@ export function SetReview({
                     <>
                       <h3 dir="auto">{clip.title}</h3>
                       <small>
-                        {clip.site} · {new Date(clip.captured).toLocaleDateString()}
+                        {clip.site} · {new Date(clip.captured).toLocaleString()}
                       </small>
                       <a href={clip.url} dir="ltr" target="_blank" rel="noreferrer noopener">
                         {clip.url}
@@ -531,6 +582,21 @@ export function SetReview({
                         <blockquote className="clip-passage rounded-e-xl" tabIndex={0} dir="auto">
                           {clip.quote.exact}
                         </blockquote>
+                      )}
+                      {readable && (
+                        <Button
+                          size="sm"
+                          className="ui-control-sm my-2"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => read({ index, part: 0 })}
+                        >
+                          Read from here
+                          <span className="sr-only">
+                            {' '}
+                            · Clip {index + 1} · {clip.title}
+                          </span>
+                        </Button>
                       )}
                       <div role="group" aria-label={'Clip ' + (index + 1) + ' · ' + clip.title}>
                         <ClipOptions

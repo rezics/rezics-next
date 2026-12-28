@@ -222,6 +222,7 @@ type Scenario =
   | 'relations'
   | 'relation-retry'
   | 'relation-changed'
+  | 'append'
   | 'passage'
   | 'pause'
   | 'tag-batch'
@@ -281,6 +282,16 @@ function setup(mode: Scenario) {
               ),
             ),
           );
+  if (mode === 'append') {
+    items[0]!.revisions[0]!.body = fromPlainText(
+      'Tuesday walk\nLook for the fox by the station.\nLook for the fox by the wheat field.\nPrivate travel arrangements.',
+    );
+    const hidden = structuredClone(fromPlainText(
+      'Travel diary\n' + 'Notes on the train journey. '.repeat(8) + '\nPrivate itinerary.',
+    ));
+    hidden.doc.content!.at(-1)!.content![0]!.marks = [{ type: 'spoiler' }];
+    items[1]!.revisions[0]!.body = hidden;
+  }
   if (mode === 'passage') items[1]!.revisions[0]!.body = fromPlainText(examples[0]!);
   items.forEach((memo, index) => {
     if (mode === 'tags') {

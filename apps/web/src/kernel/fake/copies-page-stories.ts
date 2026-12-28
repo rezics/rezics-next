@@ -178,6 +178,11 @@ export const routes: FakeRoute[] = [
     },
   },
   {
+    method: 'PATCH',
+    path: /^\/v1\/copies\/[^/]+$/,
+    story: ({ request }) => (mode === 'walk-move' || mode === 'walk-partial' ? walk?.(request) : undefined),
+  },
+  {
     method: 'DELETE',
     path: /^\/v1\/copies\/[^/]+$/,
     story: () =>

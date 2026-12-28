@@ -129,7 +129,7 @@ export function ManuscriptRecovery({
   const disabled = result?.kind === 'pending' || snapshot === 'pending';
   return (
     <div className="studio-stack" aria-busy={result?.kind === 'pending'}>
-      {conflict ? (
+      {comparison && comparison !== 'loading' && comparison.changes ? null : conflict ? (
         <p role="alert">{manuscriptCopy[locale].conflict}</p>
       ) : (
         <p className="studio-help">{copyDesk.backup}</p>
@@ -153,6 +153,7 @@ export function ManuscriptRecovery({
                 latest={comparison.latest}
                 locale={locale}
                 disabled={stage !== 'ready'}
+                cancel={cancel}
                 apply={(choices) => void apply(choices)}
               />
             ) : (
@@ -165,7 +166,11 @@ export function ManuscriptRecovery({
             {stage === 'reading' && <p role="status">{m.studio_workspace_reading_version({}, options)}</p>}
             {stage === 'expired' && <p role="alert">{edits.expired}</p>}
             <NativeDisclosure
-              label={m.studio_workspace_preview({}, options)}
+              label={
+                comparison.changes
+                  ? edits.latest + ' · ' + m.studio_workspace_preview({}, options)
+                  : m.studio_workspace_preview({}, options)
+              }
               onToggle={(event) => setPreview(event.currentTarget.open)}
             >
               {preview && (
@@ -190,21 +195,23 @@ export function ManuscriptRecovery({
             ) : (
               <p>{copyDesk.replace}</p>
             )}
-            <div className="studio-action-row">
-              {!chapter && (
-                <Button
-                  type="button"
-                  className="ui-control whitespace-normal"
-                  disabled={stage !== 'ready'}
-                  onClick={() => void apply()}
-                >
-                  {copyDesk.keep}
+            {!comparison.changes && (
+              <div className="studio-action-row">
+                {!chapter && (
+                  <Button
+                    type="button"
+                    className="ui-control whitespace-normal"
+                    disabled={stage !== 'ready'}
+                    onClick={() => void apply()}
+                  >
+                    {copyDesk.keep}
+                  </Button>
+                )}
+                <Button type="button" variant="ghost" className="ui-control" onClick={cancel}>
+                  {m.action_cancel({}, options)}
                 </Button>
-              )}
-              <Button type="button" variant="ghost" className="ui-control" onClick={cancel}>
-                {m.action_cancel({}, options)}
-              </Button>
-            </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="studio-action-row">

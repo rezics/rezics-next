@@ -11,10 +11,13 @@ export function literaryVisibleFamily(view: LiteraryView): LiteraryWindowKind | 
   return view === 'contents' ? 'members' : view === 'editions' ? 'editions' : undefined;
 }
 
+// Field lists are evaluated before any credit or subject view has to render.
+export const editionTranslatorProperty = 'schema:translator';
+
 export const literaryEssentialFields = [
   'schema:author',
   'schema:illustrator',
-  'schema:translator',
+  editionTranslatorProperty,
   'schema:publisher',
   'schema:inLanguage',
   'schema:datePublished',

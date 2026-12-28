@@ -103,6 +103,14 @@ acknowledged command followed by failed readback offers a read retry. An
 uncertain command keeps its original intent and key. Opening an earlier revision
 copies only the text into a clean editor until the writer explicitly saves it.
 
+On a stale write, [review both changes](memo-conflict.tsx) against the last
+shared version. [Reconcile](memo-reconcile.ts) only after the writer asks.
+Use block identity and the full document for checkboxes. Combine labels
+by normalized key and require a choice for incompatible edits or overflow.
+Keep an unfinished tag in the input. Applying a proposal updates the local
+baseline to the fresh head. Save still checks that version. Keep confirmed
+writes and uncertain commands out of this comparison.
+
 [Linked memos](memo-relations.tsx) opens one direction of
 [private references](../../../../services/kernel/src/content/knowledge-contract.md#follow-private-memo-references)
 from an active saved memo. Require read and search for browsing. Adding also

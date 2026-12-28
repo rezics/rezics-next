@@ -4,6 +4,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button';
 import { Field, FieldLabel } from '../shadcn/field';
 import { Input } from '../shadcn/input';
+import { RadioGroup, RadioGroupItem } from '../shadcn/radio-group';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '../shadcn/textarea';
 import { dismissed, settled } from '../stories/support';
@@ -15,7 +16,7 @@ const statusItems = [{ value: 'owned', label: 'Owned' }];
 type FilterReviewArgs = ComponentProps<typeof ResponsiveDialog> & {
   title: string;
   description: string;
-  onApply: (minimum: number) => void;
+  onApply: (minimum: number, scope: string) => void;
 };
 
 function FilterReview({
@@ -48,7 +49,7 @@ function FilterReview({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            onApply(Number(minimum));
+            onApply(Number(minimum), String(new FormData(event.currentTarget).get('scope')));
             changeOpen(false);
           }}
           className="grid gap-4"
@@ -65,6 +66,16 @@ function FilterReview({
               onChange={(event) => setMinimum(event.currentTarget.value)}
             />
           </Field>
+          <RadioGroup aria-label="Language" name="scope" required>
+            <label className="flex min-h-11 items-center gap-2">
+              <RadioGroupItem value="all" />
+              All languages
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <RadioGroupItem value="current" />
+              Current language
+            </label>
+          </RadioGroup>
           <Button type="submit">Apply filters</Button>
         </form>
       </ResponsiveDialog>
@@ -120,6 +131,11 @@ export const ReopenDraftAndApply: Story = {
     await userEvent.clear(input);
     await userEvent.type(input, '250');
     await expect(input).toHaveValue(250);
+    await expect(within(dialog).getByRole('radio', { name: 'All languages' })).not.toBeChecked();
+    await userEvent.tab();
+    await expect(within(dialog).getByRole('radio', { name: 'All languages' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(within(dialog).getByRole('radio', { name: 'Current language' })).toBeChecked();
     await userEvent.keyboard('{Escape}');
     await dismissed(dialog);
     const launcher = canvas.getByRole('button', { name: 'Open filter review' });
@@ -129,11 +145,12 @@ export const ReopenDraftAndApply: Story = {
     await userEvent.keyboard('{Enter}');
     const reopened = await settled(await screen.findByRole('dialog', { name: args.title }));
     await expect(within(reopened).getByRole('spinbutton', { name: 'Minimum word count' })).toHaveValue(250);
+    await expect(within(reopened).getByRole('radio', { name: 'Current language' })).toBeChecked();
     await userEvent.click(within(reopened).getByRole('button', { name: 'Apply filters' }));
     await dismissed(reopened);
     await waitFor(() => expect(launcher).toHaveFocus());
     await expect(args.onApply).toHaveBeenCalledTimes(1);
-    await expect(args.onApply).toHaveBeenCalledWith(250);
+    await expect(args.onApply).toHaveBeenCalledWith(250, 'current');
     await expect(args.onOpenChange).toHaveBeenNthCalledWith(1, false);
     await expect(args.onOpenChange).toHaveBeenNthCalledWith(2, true);
     await expect(args.onOpenChange).toHaveBeenNthCalledWith(3, false);

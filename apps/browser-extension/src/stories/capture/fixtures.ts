@@ -293,3 +293,27 @@ export const weeklyHighlights: SavedClip[] = [
   { ...log, id: 'jetty', captured: '2026-08-10T11:27:00Z', site: 'Coast survey', author: 'Mina Park' },
   ...highlighted,
 ];
+
+export const seminar: SavedClip[] = [
+  annotated,
+  highlighted[0]!,
+  {
+    ...highlighted[0]!,
+    id: 'july-recording',
+    captured: '2026-07-11T04:00:00Z',
+    markdown: fieldNotes + '\n\nJuly discussion.',
+    reading: { added: '2026-07-25T04:00:00Z', part: 1 },
+  },
+  saved[2]!,
+];
+
+export const courseSets = [
+  { name: 'Sound seminar', key: 'sound seminar', revision: '1', ids: seminar.map((item) => item.id) },
+  {
+    name: 'Spring seminar',
+    key: 'spring seminar',
+    revision: '2',
+    ids: ['hydrophones', 'missing', 'july-recording'],
+    place: { id: 'missing', part: 0 },
+  },
+];

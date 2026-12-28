@@ -128,9 +128,46 @@ The publication reference stays visible even when the description is missing.
 Opening compares references with up to 255 peers per card. Searching scans up to
 256 local questions and references, renders eight rows per page and sorts the
 selected misses in O(n log n). Even the last page needs no directory reads.
-One explicit check uses one body-free inspection. Only keys, mode and progress
-travel with the [round](study-practice.tsx) on Reader return. No study file changes.
+One explicit check uses one body-free inspection. Card keys, the optional set name,
+mode and progress travel with the [round](study-practice.tsx) in memory on Reader
+return. No study file changes.
 [Why separate selection and grading?](../../../../../docs/research/product-visits/studyscope.md)
+
+## Saved sets
+
+In **Choose cards**, select questions across pages and publications and choose
+**Save selection**. Give the set a distinct name. **Save set** keeps those exact
+cards for this account in this browser. Closing Study, reloading and returning
+tomorrow keep the set. Clearing site data loses it. Transfer files omit sets.
+
+- Open **Saved sets** and choose a name to replace the current picks. Review the
+  selected questions and publication references. Today's due count includes
+  held cards. **Grade due** omits them. **Practice all** can include held and
+  early cards without grading. The same card can appear in several sets. Each
+  has the same schedule and history wherever you grade it.
+- Turn off **Show selected** to add other questions. Change the checkboxes and
+  choose **Edit set** to review the additions and removals, rename the set or
+  both. **Update set** keeps the new membership. **Save as new** makes another
+  set. Starting a round alone leaves the saved set unchanged. **Delete set** asks
+  for confirmation and keeps all cards, bookmarks and grades.
+- A member keeps its place after a question edit. Removing a card, changing
+  its source or replacing it from a file drops that member. The set reports
+  how many were lost since saving, even if none remain. Select replacements
+  yourself. Recreating a question at the same bookmark never adds it back
+  automatically. Undoing the card change restores earlier membership unless
+  you have since updated or deleted that set.
+- A lost member differs from an unavailable passage. **Check bookmark** inspects
+  one source. **Show passage** still checks access before any grade. If a
+  different tab changed the deck, reload before saving or starting the new
+  round. A local write failure leaves the last saved set intact.
+
+The [deck](study-deck.ts) accepts 16 sets per reader with names up to 64 UTF-16
+units. Comparison ignores compatibility variants, case and extra whitespace.
+Each set stores a name, at most 256 unique member keys and a removed count.
+Only current cards can be members. The [list](study-sets.tsx) checks at most
+4,096 memberships against the current deck and holds without reading books.
+Set changes share the versioned local transaction. A selected round checks
+the stored version before starting. [Why keep explicit members?](../../../../../docs/research/product-visits/studyset.md)
 
 ## Practice missed cards
 
@@ -150,7 +187,7 @@ paused. Reopen **Study cards** to resume with the answer hidden. If another tab 
 the deck, refresh to review the new schedule. Closing Account bookmarks, choosing a
 different study card from the directory, reloading or changing readers ends the round.
 
-The [round](study-practice.tsx) keeps only card keys and a count in memory. Starting sorts
+The [round](study-practice.tsx) keeps its selection and progress in memory. Starting sorts
 at most 256 matching cards in O(n log n). Each step scans or copies at most that many keys.
 The first miss beyond the visible directory page costs no extra directory or chapter read
 to include. Only an explicit reveal or repair requests an excerpt.
@@ -161,7 +198,8 @@ to include. Only an explicit reveal or repair requests an excerpt.
 In scheduled review or an empty deck, choose **Transfer cards**. Download the deck
 before clearing site data. Keep the JSON file private. Anyone who can read the file
 can see the account and bookmark IDs, questions and progress. Study never adds
-publication text, titles, answers, credentials, holds, the current practice round or the review log.
+publication text, titles, answers, credentials, holds, saved sets, the current
+practice round or the review log.
 Anything you type in a question travels with it.
 
 1. In the other browser, sign in to the same account. Choose **Transfer cards**

@@ -1,7 +1,14 @@
 import inventory from '../recorded/library-copies.json';
 import { storyAccountId, storyViewerId } from './identities';
 
-export type WalkMode = 'walk' | 'walk-retry' | 'walk-pages' | 'walk-large' | 'walk-restart';
+export type WalkMode =
+  | 'walk'
+  | 'walk-retry'
+  | 'walk-pages'
+  | 'walk-large'
+  | 'walk-restart'
+  | 'walk-move'
+  | 'walk-partial';
 
 export function shelfWalkFixture(mode: WalkMode) {
   const id = (i: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(i).padStart(12, '0');
@@ -26,6 +33,31 @@ export function shelfWalkFixture(mode: WalkMode) {
   };
   const extra = { ...guide, id: id(9103), location: south, note: 'Green dust jacket.' };
   const rows = [original, blue, guide, extra];
+  const partial = mode === 'walk-partial';
+  const receipts = new Map<string, typeof blue>();
+  let retryKey: string | undefined;
+  if (mode === 'walk-move' || partial) {
+    const bindings = [
+      'Red endpapers.',
+      'Owner stamp.',
+      'Deckled edges.',
+      'Foldout map.',
+      'Pale linen.',
+      'Large print.',
+      'Red bookmark.',
+      'Leather corners.',
+      'Marbled cover.',
+      'Black spine.',
+    ].map((note, i) => ({ ...blue, id: id(9800 + i), note }));
+    rows.push(
+      ...bindings.slice(0, 4),
+      { ...blue, id: id(9900), note: 'Keep here.' },
+      ...Array.from({ length: 92 }, (_, i) => ({ ...guide, id: id(9500 + i), kind: 'digital' })),
+      ...bindings.slice(4),
+      // The first continuation still exists after relocation. Its old observations are no longer current.
+      ...Array.from({ length: 8 }, (_, i) => ({ ...guide, id: id(9600 + i), kind: 'digital' })),
+    );
+  }
   if (mode === 'walk-large' || mode === 'walk-restart') {
     // 100 physical, 100 digital, then three more physical copies at the same location.
     rows.push(
@@ -55,7 +87,7 @@ export function shelfWalkFixture(mode: WalkMode) {
   let reads = 0;
   let failLoans = false;
   const failure = { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
-  return (request: Request) => {
+  return async (request: Request) => {
     if (storyAccountId() !== storyViewerId) return { status: 403, code: 'forbidden' };
     const { pathname, searchParams: query } = new URL(request.url);
     if (pathname === '/v1/copy-loans') {
@@ -79,7 +111,41 @@ export function shelfWalkFixture(mode: WalkMode) {
     }
     if (pathname.startsWith('/v1/copies/')) {
       const copy = rows.find((row) => pathname.endsWith('/' + row.id));
-      return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
+      if (!copy || (partial && copy.id === id(9802))) return { status: 404, code: 'not_found' };
+      if (request.method !== 'PATCH') return { status: 200, copy };
+      const key = request.headers.get('idempotency-key');
+      const patch = (await request.json()) as { revision: number; location: string };
+      const invalid = { status: 422, code: 'invalid_request' };
+      const conflict = { status: 409, code: 'conflict' };
+      if (!key || Object.keys(patch).sort().join(',') !== 'location,revision' || !patch.location) return invalid;
+      const saved = receipts.get(key);
+      if (saved)
+        return saved.id === copy.id && saved.location === patch.location && saved.revision === patch.revision + 1
+          ? { status: 200, copy: saved }
+          : conflict;
+      if (partial) {
+        if (copy.id === id(9800) && !interrupted) {
+          interrupted = true;
+          return invalid;
+        }
+        if (copy.id === id(9801) && copy.revision === 1) {
+          copy.revision++;
+          copy.note = 'Stamp removed.';
+        }
+        if (copy.id === id(9803)) {
+          if (!retryKey) {
+            retryKey = key;
+            return failure;
+          }
+          if (key !== retryKey) return conflict;
+        }
+      }
+      if (copy.revision !== patch.revision) return conflict;
+      copy.location = patch.location;
+      copy.revision++;
+      receipts.set(key, { ...copy });
+      if (partial && copy === guide) return failure;
+      return { status: 200, copy };
     }
     if (location === north && mode === 'walk-retry') {
       reads++;

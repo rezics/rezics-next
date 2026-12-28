@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import { CheckIcon } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -14,6 +14,7 @@ import { InventoryLoan, useInventoryLoans } from '../copy-inventory-loans';
 import { LibraryTitle } from '../title';
 
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { MOVE_LIMIT, type Picked } from './move';
 import { outcome, WALK_PAGES, withEntries, type Mark, type Outcome, type Position, type Sheet } from './walk';
 
 function Changed({ origin, id, peers }: { origin: CopiesOrigin; id: string; peers: string[] }) {
@@ -96,6 +97,10 @@ export function Tally({ sheet }: { sheet: Sheet }) {
 
 type Props = {
   origin: CopiesOrigin;
+  picks: Picked[];
+  pick: ((copy: Picked) => void) | null;
+  clear(): void;
+  prepare(current: Sheet): void;
   sheet: Sheet;
   review: boolean;
   toggle(id: string, mark: Mark): void;
@@ -103,7 +108,7 @@ type Props = {
   reset(): void;
 };
 
-export function Checklist({ origin, sheet, review, toggle, move, reset }: Props) {
+export function Checklist({ origin, sheet, review, toggle, move, reset, picks, pick, clear, prepare }: Props) {
   const { copies, next, changed, restarted, pages, index, cursor } = sheet;
   const loans = useInventoryLoans(origin, copies);
   const ids = useMemo(() => copies.map((copy) => copy.id), [copies]);
@@ -135,6 +140,16 @@ export function Checklist({ origin, sheet, review, toggle, move, reset }: Props)
       )}
       {canMove && (
         <>
+          {pick && !!picks.length && (
+            <>
+              <Button className="ui-control" variant="outline" onClick={() => prepare(current)}>
+                {m.library_move_title()} · {picks.length}/{MOVE_LIMIT}
+              </Button>
+              <Button className="ui-control px-0" variant="link" onClick={clear}>
+                {m.library_move_clear()}
+              </Button>
+            </>
+          )}
           <VisitedPageNavigation
             footer={footer}
             section={m.library_walk_check()}
@@ -211,7 +226,16 @@ export function Checklist({ origin, sheet, review, toggle, move, reset }: Props)
       </div>
       <ul className="divide-y border-y">
         {rows.map((row) => (
-          <ChecklistRow key={row.copy.id} {...row} ids={ids} toggle={toggle} review={review} />
+          <ChecklistRow
+            key={row.copy.id}
+            {...row}
+            ids={ids}
+            toggle={toggle}
+            review={review}
+            pick={pick}
+            selected={picks.some((c) => c.id === row.copy.id)}
+            full={picks.length >= MOVE_LIMIT}
+          />
         ))}
       </ul>
       {copies.length > 3 && controls(true)}
@@ -228,6 +252,9 @@ const ChecklistRow = memo(function ChecklistRow({
   ids,
   review,
   toggle,
+  pick,
+  selected,
+  full,
 }: {
   copy: CopyItem;
   mark: Mark | undefined;
@@ -236,11 +263,15 @@ const ChecklistRow = memo(function ChecklistRow({
   ids: string[];
   review: boolean;
   toggle: Props['toggle'];
+  pick: Props['pick'];
+  selected: boolean;
+  full: boolean;
 }) {
   const labels = outcomeLabels();
+  const description = useId();
   return (
     <li className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center sm:gap-5">
-      <div className="min-w-0 space-y-1">
+      <div id={description} className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3">
           <h3 className="font-semibold">
             {copy.subject?.label ? (
@@ -261,6 +292,19 @@ const ChecklistRow = memo(function ChecklistRow({
             {labels[state]}
             {review && mark && mark !== state && <> · {labels[mark]}</>}
           </p>
+        )}
+        {review && pick && (selected || (state === 'here' && copy.subject)) && (
+          <Button
+            className="ui-control"
+            aria-describedby={description}
+            aria-pressed={selected}
+            variant={selected ? 'default' : 'outline'}
+            disabled={full && !selected}
+            onClick={() => pick(copy)}
+          >
+            {selected && <CheckIcon aria-hidden="true" />}
+            {m.library_move_pick()}
+          </Button>
         )}
         {!review && (
           <div

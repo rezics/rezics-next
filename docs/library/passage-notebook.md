@@ -19,6 +19,43 @@ source account, catalogue, publication revision and source bookmark ID. Subseque
 renames and deletions. An existing recipient bookmark at the exact passage stays in place. Neither the source
 account nor its bookmark ID addresses a write. Recipient account erasure removes its private import provenance.
 
+## Passage notes
+
+In **Library → Continue → Account bookmarks**, choose one bookmark and
+check its chapter. Select **Write passage note**, write your explanation
+and choose **Save**. The note belongs to this account in this browser.
+The short bookmark name stays in the account. The saved note has its own
+pencil marker and never fills in a reading report comment.
+
+On a later visit, select **Passage note** at that bookmark or use **Find a
+passage note** to search all your local notes by wording or reference.
+Check the publication, bookmark and § block. **Open in Reader** checks the
+source and jumps to that paragraph. **Back to account bookmarks** returns
+to the directory. Use **Edit** and **Save** to revise the note. To erase
+it, choose **Delete** and confirm. The bookmark and any saved pair stay.
+
+- If the bookmark moved, disappeared or lost its readable chapter, you can
+  read your own words against their original reference and remove them.
+  Use **Retry** after access returns. The note never follows a moved
+  bookmark. If the position changes during editing, copy your changes or
+  retry saving after the original position returns.
+- Account denial closes the private view. Copy unsaved changes before
+  leaving or reloading. If another tab changed the note, copy your edits
+  before discarding the draft and reopening the current version.
+- Use a trusted browser profile. Clearing site data removes the notes.
+  They do not sync or enter the bookmark archive, pair transfers, Study
+  cards or reports. Keep a separate private copy of important writing.
+
+[Passage notes](../../apps/web/src/library/continue/passage-notes.ts)
+keep up to 128 entries of 1,200 UTF-16 units per account in the existing
+browser note store. Only the bookmark identity, frozen address, personal
+text and edit version are stored. Opening, saving and jumping each use
+one exact directory check with the chapter bound described below. Deletion
+requires a current directory read. The finder searches local entries without
+fetching every source.
+
+[Why a visible paragraph can still be the wrong target](../research/product-visits/singlepassage.md)
+
 ## Reading report
 
 For one private memo, go to **Library → Continue → Account bookmarks**.

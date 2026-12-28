@@ -26,7 +26,7 @@ import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } fr
 import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { useMemoWriting } from './memo-passage';
-import { DocumentBody } from '../document-body';
+import { MemoConflict } from './memo-conflict';
 import { MemoTagBatch } from './memo-tag-batch';
 import { MemoTemplates, TemplatePicker } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
@@ -38,7 +38,7 @@ import { m } from '../paraglide/messages.js';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
-import { MemoCaptureTimes, memoDate, MemoHistory, MemoLinks, MemoRows } from './memo-list';
+import { MemoCaptureTimes, MemoHistory, MemoLinks, MemoRows } from './memo-list';
 import { RelatedMemos, type LinkVisit } from './memo-relations';
 import type {
   MemoChange,
@@ -257,8 +257,8 @@ export function MemoWorkspace({
   // A prefix typed to find a tag must never become one on Save or Ctrl+Enter.
   const tagReader = operations.can('search') ? operations : undefined;
   const tag = tagReader && organization.input.trim() ? null : pendingTag(organization);
-  const tagsChanged =
-    !!organization.input.trim() || JSON.stringify(organization.tags) !== JSON.stringify(head?.tags ?? []);
+  const labelsChanged = JSON.stringify(organization.tags) !== JSON.stringify(head?.tags ?? []);
+  const tagsChanged = !!organization.input.trim() || labelsChanged;
   const pinChanged = organization.pinned !== (head?.pinned ?? false);
   const unresolved = progress.state === 'saving' || progress.state === 'uncertain';
   const checking = progress.state === 'reading' || progress.state === 'failed';
@@ -1071,53 +1071,54 @@ export function MemoWorkspace({
             </div>
           )}
           {progress.state === 'conflict' && (
-            <section className="space-y-3 border-t border-border pt-3">
-              {progress.acknowledged && <p role="status">{m.knowledge_private_readback_confirmed()}</p>}
-              <p role="alert">{m.knowledge_private_conflict()}</p>
-              <h2 className="font-semibold">
-                {m.knowledge_private_native_version()} · {memoDate(progress.current.savedAt, locale)}
-              </h2>
-              <DocumentBody document={progress.current.body} locale={locale} />
-              <MemoLabels value={progress.current} />
-              <MemoLinks detail={progress.current} locale={locale} />
-              <p className="text-sm">{m.knowledge_private_draft_retained()}</p>
-              <div className="flex flex-wrap gap-2">
-                {dirty && operations.can('revise') && (
-                  <Button
-                    className={knowledgeControl}
-                    onClick={() => {
-                      if (!textDirty) replaceBody(progress.current.body);
-                      else base.current = progress.current.body;
-                      setOrganization({
-                        pinned: !progress.acknowledged && pinChanged ? organization.pinned : progress.current.pinned,
-                        tags: !progress.acknowledged && tagsChanged ? organization.tags : progress.current.tags,
-                        input: progress.acknowledged ? '' : organization.input,
-                      });
-                      setHead(progress.current);
-                      setProgress({ state: 'idle' });
-                      moveFocus();
-                    }}
-                  >
-                    {m.knowledge_memo_keep()}
-                  </Button>
-                )}
-                <Button
-                  className={knowledgeControl}
-                  variant="outline"
-                  onClick={() =>
-                    requestNavigation(() => {
-                      replaceBody(progress.current.body);
-                      setOrganization(organize(progress.current));
-                      setHead(progress.current);
-                      setProgress({ state: 'idle' });
-                      moveFocus();
-                    })
-                  }
-                >
-                  {m.knowledge_memo_use_saved()}
-                </Button>
-              </div>
-            </section>
+            <MemoConflict
+              key={progress.current.versionId}
+              base={head}
+              mine={{ body: draft, pinned: organization.pinned, tags: organization.tags }}
+              saved={progress.current}
+              acknowledged={progress.acknowledged}
+              editable={dirty && operations.can('revise')}
+              busy={changing}
+              locale={locale}
+              apply={(next) => {
+                if (
+                  pending.current ||
+                  locked.current ||
+                  !operations.current() ||
+                  !operations.can('revise') ||
+                  body.current !== draft
+                )
+                  return;
+                if (next.body !== draft) replaceBody(next.body);
+                base.current = progress.current.body;
+                setOrganization({ pinned: next.pinned, tags: next.tags, input: organization.input });
+                setHead(progress.current);
+                setProgress({ state: 'idle' });
+                moveFocus();
+              }}
+              keep={() => {
+                if (pending.current || locked.current || !operations.current() || !operations.can('revise')) return;
+                if (!textDirty) replaceBody(progress.current.body);
+                else base.current = progress.current.body;
+                setOrganization({
+                  pinned: !progress.acknowledged && pinChanged ? organization.pinned : progress.current.pinned,
+                  tags: !progress.acknowledged && labelsChanged ? organization.tags : progress.current.tags,
+                  input: progress.acknowledged ? '' : organization.input,
+                });
+                setHead(progress.current);
+                setProgress({ state: 'idle' });
+                moveFocus();
+              }}
+              useSaved={() =>
+                requestNavigation(() => {
+                  replaceBody(progress.current.body);
+                  setOrganization(organize(progress.current));
+                  setHead(progress.current);
+                  setProgress({ state: 'idle' });
+                  moveFocus();
+                })
+              }
+            />
           )}
           {head && !blocked && (
             <div className="space-y-1 border-t border-border pt-1" key={head.versionId}>

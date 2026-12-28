@@ -592,6 +592,8 @@ function reviseInput(value: unknown): Omit<KnowledgeRevisionCommand, 'authorizat
   credential: string;
 } {
   if (!record(value) || !isKnowledgeId(value.documentId)) throw new Error('Invalid Knowledge revision command');
+  const guard = value.unsharedDestination;
+  if (guard !== undefined && !record(guard)) throw new Error('Invalid Knowledge revision destination');
   const expected = expectedSession(value);
   if (!Array.isArray(value.subjectIds) || value.subjectIds.length > 64 || !value.subjectIds.every(isKnowledgeId))
     throw new Error('Invalid Knowledge revision subjects');
@@ -603,6 +605,14 @@ function reviseInput(value: unknown): Omit<KnowledgeRevisionCommand, 'authorizat
     credential: credential(value.credential),
     idempotencyKey: commandKey(value.idempotencyKey),
     documentId: value.documentId,
+    ...(guard && {
+      unsharedDestination: {
+        notebookId: boundedId(guard.notebookId, 'notebook'),
+        placementId: boundedId(guard.placementId, 'placement'),
+        structureRevisionId: boundedId(guard.structureRevisionId, 'structure revision'),
+        metadataRevisionId: boundedId(guard.metadataRevisionId, 'metadata revision'),
+      },
+    }),
     expectedHeadRevisionId: boundedId(value.expectedHeadRevisionId, 'head revision'),
     title: boundedText(value.title, 512, 'document title'),
     language: language(value.language),
@@ -1461,6 +1471,7 @@ export const readKnowledgeCollaborativeHead = createServerFn({ method: 'POST' })
 export const reviseKnowledgeCollaborativeHead = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
     if (!record(value)) throw new Error('Invalid collaborative Knowledge revision');
+    if (value.unsharedDestination !== undefined) throw new Error('Owner destination required');
     return { ...reviseInput(value), notebookId: boundedId(value.notebookId, 'notebook') };
   })
   .handler(async ({ data }) => {

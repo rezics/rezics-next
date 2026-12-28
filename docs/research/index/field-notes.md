@@ -1,0 +1,153 @@
+# How do field notes become a notebook page?
+
+[Current contract](../../products/personal/knowledge.md#write-in-a-notebook)
+
+A surveyor has a memo for each stop. The Monday report is already a page.
+On Tuesday she saw the fox again. She wants one sentence in Monday’s report,
+a working checklist on its original day and a private copy for the next trip.
+
+Start with [an older report](#find-the-right-report), [a disputed save](#recover-the-right-draft)
+or [an open notebook page](#add-one-passage). These visits draw on public manuals, source and local examples.
+The personal examples assume the same signed-in writer.
+Check each destination before saving or sending anything.
+
+## Find the right report
+
+Open the extracted [flomo HTML](../product-visits/flomo.md) in Notes. Two sightings differ only in time.
+Keep times as text and photos separately. Without time zones both appear
+under today in [Journal](../product-visits/datemap.md). Save one, skip one and [resume](../product-visits/importrecord.md).
+If you deduplicate by wording, you lose a sighting.
+
+Use the clues you trust. In [Memos](../../../ref/web/memo-entry.md), clearing just 1 December brought back
+*watchlist* tagged *movies*. In [Notes filters](../../products/personal/knowledge.md#find-a-thought-again), keep a phrase, pin or date
+while looking for a label absent from the text. If one date hides the report,
+remove just that constraint and check that the draft survived.
+
+- [Find a survey tag](../product-visits/tagdesk.md) by prefix. To [replace it](../product-visits/tagbatch.md) across pages,
+  choose up to 20 reports. Recheck changed reports. Retry the same save if its reply is lost.
+- Combine Estuary and [Also tagged](../product-visits/twolabels.md) Correction. Correction alone includes Harbor.
+  Correction/2025 is a different tag. Try **Continue search**.
+  Compare short codes when excerpts and dates tie.
+- In **Show match**, [find “Ring the bell”](../product-visits/nextmatch.md) after Dusk. Only that instruction needs “twice”.
+  **12 / 12+** leaves more to read. A phrase spanning paragraphs can explain
+  a match without selecting editable words.
+
+Two reports begin “Weekend survey”. From a correction, [link the south bank](../product-visits/memolinks.md).
+Open the report and check incoming links independently of its Subjects.
+Edit the report and follow the link again. It follows the latest available save.
+Trash hides the target. The source can still remove the link. Memo exports omit it.
+
+## Check what is still open
+
+[Import a Memos checklist](../product-visits/tasktransfer.md). “Charge recorder” is checked under “Walk the ridge”.
+“Parking is free” stays an ordinary bullet. Try `- [ ]` in code or a numbered example.
+With the survey tag, [find unfinished tasks](../product-visits/checklist.md). A checked parent can have an open child.
+Compare **All tasks done** with **With any checklist**.
+
+Clear the tag and search “call Robin” under **With unfinished tasks**.
+The river crew has called but still needs to wash its boots.
+[Find the open call](../product-visits/taskmatch.md) in **Show match**. For the ferry crew, skip the prose and the completed
+call. The third match sits under a checked parent. Open the line and edit it.
+If the first thirteen calls are checked, **Check next matches for unfinished tasks**
+can reach the fourteenth.
+
+In Journal (`/knowledge?view=journal`), [review up to ten memos](../product-visits/journal.md) for the week
+ending December 26, 2026. [Compare both North bank surveys](../product-visits/weekchecks.md). On the 25th Robin received
+the count. On the 26th step 1.1 was still open at review. Save the weekly note today.
+Check the task on its original day. That leaves the weekly note unchanged.
+
+In [Templates](../product-visits/memoform.md) (`/knowledge?view=templates`), reuse the questions.
+Check the labels and tags. Carrying yesterday’s answer forward would invent a reading.
+
+## Recover the right draft
+
+[Set a new memo aside](../product-visits/memoreturn.md) to check the pilot’s drawing.
+Edit the pilot memo and [switch drafts](../../products/personal/knowledge.md#check-another-memo-while-writing). Save both before leaving or reloading.
+If a reply goes missing, [keep separate text copies](../product-visits/draftcopy.md) and [retry the same save](../../products/personal/knowledge.md#keep-a-copy-when-a-memo-wont-save).
+Starting over could duplicate a memo that reached the server.
+
+Two tasks say “Call Robin”. Check the north bank on a laptop and add the North tag.
+Check the south bank by phone, add South and save there first.
+[Review both changes](../product-visits/taskduet.md) and compare tags. Independent checks can coexist when the lists
+still match. For competing rewrites, choose a whole text with its checks.
+**Apply to draft**, then **Save**. If the phone reopens one task in the meantime,
+inspect the fresh preview before deciding again.
+
+## Add one passage
+
+Check [who has access](../../knowledge/access.md#check-whether-a-notebook-is-shared).
+For a personal passage, use an unshared notebook you own. A colleague with
+editing rights cannot make this transfer.
+
+**A new note.** [Start from a saved memo](../product-visits/passmemo.md) tagged Research or [write a sentence first](../product-visits/firstpassage.md) and select two words.
+Two memos ask the same pilot question. [Append a passage](../product-visits/assemble.md) from each.
+Keep your words between them, undo just the second addition and choose
+a line about the night train. **Back to saved memo** opens the original.
+Later edits there leave the quotations alone.
+
+**An existing note.** Open Monday’s page in the Blocks editor and change the title.
+Choose **Add a memo passage** beside **Save revision**.
+Tuesday’s fox appears twice. [Choose the sentence about the wheat field](../product-visits/appendmemo.md).
+Check the page, both titles and the words. **Add to end of draft** keeps your
+earlier edits and selected words intact. The saved memo stays unchanged. Undo removes the addition.
+
+Review the destination again at **Save revision**. Confirm to send the change.
+If a reply goes missing, retry the save without appending again. If another session shared
+the notebook, keep the draft and [check access](../../knowledge/access.md#revise-in-an-unshared-notebook).
+For a public observation, write directly in the shared report if you have permission.
+Sharing the personal notebook later can expose the saved passage.
+
+## Check the source of a sentence
+
+The second *Crossing* is the ferry. Compare [a title prefix](../product-visits/findpage.md) with
+[saved text](../product-visits/pagebody.md). [Arrange sections](../product-visits/pagecraft.md) or [move a checked task](../product-visits/blockwrite.md) with its steps.
+When a word repeats in the open editor, [check the highlighted sentence](../product-visits/revealfind.md)
+before **Replace**. Change the middle *beacon* to *brass beacon*.
+The next match should be the third one. Undo to verify the original.
+The same Find control works in Studio. The read-only editor offers no replacement.
+
+In **References → Add reference**, choose a note in this notebook.
+Try [Find text for “brass key”](../product-visits/findcitation.md) across branches. Continue past an empty page.
+Three pages named *Shift report* mention it. The winter porter and summer
+supervisor have different instructions. **Choose a passage** and check paragraph 29.
+Apply it to the draft before saving. Search needs access and misses unsaved edits.
+
+Both shifts say the gate stayed open. [Cite the paragraph after 23:10](../product-visits/chooseblock.md). The 18:00 entry repeats the words.
+[Check backlinks](../../knowledge/references.md#check-and-repair-a-passage) to [two uses of that citation](../product-visits/notepath.md) and **Return to draft**.
+For tomorrow’s crew use **Link a note** to follow the changing report.
+In **Saved revisions**, [find live links](../product-visits/liveuses.md) in one notebook you own, 20 sources per page.
+Try **More** on an empty page. The citation still requests last night’s version.
+
+## Prepare the next trip
+
+[Copy the second *Crossing* timetable](../product-visits/extractpage.md) to a child page.
+Close the survey before linking it. Can you still open the child?
+For next week, [start a blank outline](../product-visits/blankoutline.md) from a saved heading. Keep “Who will read?” without
+“Sam volunteered.” Tasks start unchecked. “Sam’s concerns” still names
+someone in a heading. Link the child in a separate save.
+
+For the trip report, [export up to 100 memos](../../products/personal/knowledge.md#move-selected-writing) as Notes JSON, ten per file.
+In New York, select 23 reports tagged `trip/2025` from October 29, 2026 onward.
+[Preview the second file](../product-visits/memoarchive.md). Why do ten entries span logs 16 to 29? Import that file alone.
+Text imports one entry per file. [Browser backups](../../../apps/web/src/knowledge/memo-import.md#keep-browser-notes-separate) keep memos separate.
+[Resume](../../../apps/web/src/knowledge/memo-import.md#leave-and-resume-later) with the source and latest private progress file.
+
+[Export selected pages](../product-visits/notebookout.md) as Markdown. Choose *North / Quay* and both children named *Index*.
+Omit the crew ledger. Does the second link work? Without the ZIP, copy
+**View Markdown** files with numbered paths. In Local Editor select *flood tide*
+in the parent. Use [**File links**](../product-visits/linkedfile.md) for the second *Index*. Compare file numbers.
+For two `Index.md` files sharing a heading, verify the folder in the system picker.
+Can you return to *flood tide*?
+
+## Bring back a change
+
+After [importing a folder](../product-visits/vaultimport.md), check the [links](../reading-and-writing/references.md) again. Keep the Markdown and private
+[folder transfer record](../product-visits/vaultreturn.md). It exposes even unselected paths. Move the parent and try linking again.
+With the record downloaded after saving, [compare a revised file](../product-visits/folderchanges.md) at `North/Index.md`.
+The meeting place and buoy check changed. Copy just the dawn line into the saved
+page so *Start* still leads there. If both changed, inspect page history.
+
+[Recover a saved paragraph](../product-visits/revisiondesk.md) when an old instruction matters.
+If Save stalled, [download the changed writing](../product-visits/noterescue.md) before closing. Compare with the current note.
+Keep the blue flag and recover the lantern reminder. History alone cannot supply
+words the server never received. The file alone cannot confirm a save.

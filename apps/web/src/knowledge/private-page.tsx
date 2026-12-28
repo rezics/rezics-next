@@ -1,3 +1,4 @@
+import { revisionAudience } from './revision-audience';
 import { verifyWritingBase } from './draft-file';
 import { DraftRecovery } from './draft-recovery';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -8,6 +9,7 @@ import { ImportNotebookPage } from './notebook-page-import';
 import { ManualSuccession } from './manual-succession';
 import type { ManualOperations } from './manual-operations';
 import { NotebookHandover } from './notebook-handover';
+import { ReviewPrivateRevision, type DestinationCheck } from './revision-destination';
 import { InsertSavedMemo } from './memo-insert';
 import { fitsMemoAppend } from './memo-selection';
 import { useMemoPassage } from './memo-passage';
@@ -152,6 +154,7 @@ import {
   type KnowledgePrivateAddress,
   type KnowledgePrivateHead,
   type KnowledgeRevisionReceipt,
+  type UnsharedDestination,
 } from './private-knowledge';
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
@@ -287,6 +290,7 @@ type NavigationRead<T> =
   | { state: 'unavailable'; status?: number };
 type RevisionIntent = Readonly<
   DocumentDraft & {
+    unsharedDestination?: UnsharedDestination;
     documentId: string;
     expectedHeadRevisionId: string;
     idempotencyKey: string;
@@ -543,6 +547,8 @@ function statusText(state: string, locale: string): string {
       return m.knowledge_private_denied({}, options);
     case 'not-found':
       return m.knowledge_private_not_found({}, options);
+    case 'shared':
+      return revisionAudience(locale).shared;
     case 'conflict':
       return m.knowledge_private_conflict({}, options);
     case 'stale':
@@ -859,6 +865,7 @@ function PrivateKnowledgeEditor({
   const [preview, setPreview] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);
   const saveIssue = useRef<HTMLElement>(null);
+  const saveStatus = useRef<HTMLParagraphElement>(null);
   const previewArticle = useRef<HTMLElement>(null);
   const writingField = useRef<HTMLElement | null>(null);
   const backToDocument = useRef<HTMLButtonElement>(null);
@@ -906,6 +913,9 @@ function PrivateKnowledgeEditor({
   const [readBusy, setReadBusy] = useState(false);
   const readBusyRef = useRef(false);
   const [revisionIntent, setRevisionIntent] = useState<RevisionIntent | null>(null);
+  // Keep the restriction through Undo/Redo, conflicts, recovery and successive saves of this visit.
+  const [privateRevision, setPrivateRevision] = useState(false);
+  const [saveReview, setSaveReview] = useState<DocumentDraft | null>(null);
   const [revisionState, setRevisionState] = useState('idle');
   const [revisionReceipt, setRevisionReceipt] = useState<KnowledgeRevisionReceipt | null>(null);
   const [acknowledgedDraft, setAcknowledgedDraft] = useState<DocumentDraft | null>(null);
@@ -1445,6 +1455,7 @@ function PrivateKnowledgeEditor({
       if (active.current && readSequence.current === sequence) {
         readBusyRef.current = false;
         setReadBusy(false);
+        if (purpose === 'readback' && privateRevision) focusRevisionResult();
       }
     }
   }
@@ -1793,6 +1804,7 @@ function PrivateKnowledgeEditor({
         result.receipt.notebookId === intent.notebookId
       ) {
         setDocumentReceipt(result.receipt);
+        if (intent.requireUnshared && lastMemoId) setPrivateRevision(true);
         setDocumentIntent(null);
         documentIntentRef.current = null;
         setDocumentCreateState('acknowledged');
@@ -1839,13 +1851,21 @@ function PrivateKnowledgeEditor({
     }
   }
 
-  function startRevisionIntent(): RevisionIntent | null {
+  function startRevisionIntent(destination?: UnsharedDestination): RevisionIntent | null {
     const currentAddress = resumeAddress();
     const writing = draftRef.current;
     if (
       !currentAddress ||
       !head ||
       !writing ||
+      (privateRevision &&
+        (!destination ||
+          access.collaborationRole ||
+          access.metadata !== 'available' ||
+          writing !== saveReview ||
+          destination.notebookId !== head.notebookId ||
+          destination.placementId !== head.placement?.placementId ||
+          destination.structureRevisionId !== head.placement?.structureRevisionId)) ||
       !writing.title.trim() ||
       editorPendingRef.current ||
       sameDraft(writing, copyDraft(head)) ||
@@ -1859,6 +1879,7 @@ function PrivateKnowledgeEditor({
       return null;
     const next = immutable({
       ...structuredClone(writing),
+      ...(destination && { unsharedDestination: destination }),
       documentId: currentAddress.documentId,
       expectedHeadRevisionId: head.revisionId,
       idempotencyKey: crypto.randomUUID(),
@@ -1870,11 +1891,16 @@ function PrivateKnowledgeEditor({
     return next;
   }
 
-  async function submitRevision(event?: FormEvent<HTMLFormElement>) {
+  async function submitRevision(event?: FormEvent<HTMLFormElement>, destination?: UnsharedDestination) {
     event?.preventDefault();
     if (commandInFlight.current || publicationBusy || transferLocked || !active.current || revisionIntentRef.current)
       return;
-    const intent = startRevisionIntent();
+    if (privateRevision && !destination) {
+      if (draft && draftRef.current === draft && !editorPendingRef.current) setSaveReview(draft);
+      return;
+    }
+    const intent = startRevisionIntent(destination);
+    setSaveReview(null);
     if (!intent) return;
     setVersionRestored(false);
     setRevisionReceipt(null);
@@ -1924,6 +1950,11 @@ function PrivateKnowledgeEditor({
           setRevisionIntent(null);
           revisionIntentRef.current = null;
         }
+        if (result.state === 'conflict' && result.reason === 'notebook_shared' && intent.unsharedDestination) {
+          setRevisionState('shared');
+          setUnresolved(false);
+          return;
+        }
         if (result.state === 'conflict') {
           setRequiresHeadReview(true);
           setConflictReadFailure(null);
@@ -1940,7 +1971,17 @@ function PrivateKnowledgeEditor({
     } finally {
       commandInFlight.current = false;
       if (active.current) setPending(false);
+      if (intent.unsharedDestination && !readBusyRef.current) focusRevisionResult();
     }
+  }
+
+  // The review closes into a disabled Save button. Keep Tab in this document
+  // unless the writer has already moved elsewhere.
+  function focusRevisionResult() {
+    requestAnimationFrame(() => {
+      if (active.current && document.activeElement === document.body)
+        (saveIssue.current ?? saveStatus.current)?.focus();
+    });
   }
 
   function acceptReviewedHead() {
@@ -3037,8 +3078,84 @@ function PrivateKnowledgeEditor({
     setVersionRestored(true);
     return true;
   }
-  const currentPassage = () => active.current && !editorPendingRef.current && !commandInFlight.current &&
-    !readBusyRef.current && !revisionIntentRef.current && draftRef.current === draft;
+  const currentPassage = () =>
+    active.current &&
+    !editorPendingRef.current &&
+    !commandInFlight.current &&
+    !readBusyRef.current &&
+    !revisionIntentRef.current &&
+    draftRef.current === draft;
+  const target =
+    head.placement &&
+    head.sha256 &&
+    !access.collaborationRole &&
+    access.read === 'available' &&
+    access.revise === 'available' &&
+    access.metadata === 'available' &&
+    operations.readNotebook
+      ? { head: { ...head, placement: head.placement }, title: draft.title.trim(), subjectIds: draft.subjectIds }
+      : null;
+  const canAppend =
+    target &&
+    draft.body.profile === 'blocks' &&
+    !preview &&
+    !editingReference &&
+    !formLocked &&
+    !editorPending &&
+    !readBusy &&
+    !requiresHeadReview &&
+    !publicationBusy &&
+    !acknowledgedDraft &&
+    !pending;
+  async function checkTarget(): Promise<DestinationCheck> {
+    if (!target || !operations.readNotebook || !currentPassage()) return 'failed';
+    const { notebookId, documentId, placement, revisionId, sha256 } = target.head;
+    const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
+    const info = await operations.readNotebook(notebookId, expected);
+    if (!currentPassage()) return 'failed';
+    if (info.state !== 'ready') {
+      if (info.state === 'retired' || info.state === 'signed-out') retire(info.state);
+      return 'failed';
+    }
+    const { metadata } = info;
+    if (metadata.notebookId !== notebookId || !isKnowledgeId(metadata.metadataRevisionId)) return 'failed';
+    if (metadata.unshared !== true) return 'shared';
+    const address = { notebookId, documentId };
+    const result = admitVisitRead(await operations.read(address, expected), access, address);
+    if (!currentPassage()) return 'failed';
+    if (result.state !== 'ready') {
+      if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied')
+        retire(result.state);
+      else if (result.state === 'not-found') setReadState('not-found');
+      return 'failed';
+    }
+    const fresh = result.head;
+    if (
+      fresh.revisionId !== revisionId ||
+      fresh.sha256 !== sha256 ||
+      fresh.placement?.placementId !== placement.placementId ||
+      fresh.placement.structureRevisionId !== placement.structureRevisionId ||
+      fresh.placement.notebookTitle !== placement.notebookTitle ||
+      fresh.placement.notebookSubjectId !== placement.notebookSubjectId ||
+      metadata.title !== placement.notebookTitle ||
+      metadata.subjectId !== placement.notebookSubjectId
+    )
+      return 'conflict';
+    return {
+      notebookId,
+      placementId: placement.placementId,
+      structureRevisionId: placement.structureRevisionId,
+      metadataRevisionId: metadata.metadataRevisionId,
+    };
+  }
+  function changedDestination() {
+    focusRevisionResult();
+    setSaveReview(null);
+    setRevisionState('conflict');
+    setRequiresHeadReview(true);
+    setConflictReadFailure(null);
+    setReadbackState('idle');
+  }
   const succession = (operations === nativeOperations || operations.manual || access.collaborationRole === 'editor') && (
     <ManualSuccession
       key={head.revisionId}
@@ -3186,6 +3303,8 @@ function PrivateKnowledgeEditor({
               )}
               {status && (
                 <p
+                  ref={saveStatus}
+                  tabIndex={-1}
                   role="status"
                   className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}
                 >
@@ -3202,6 +3321,7 @@ function PrivateKnowledgeEditor({
                     draft={draft}
                     locale={locale}
                     clean={canRestoreVersion}
+                    requireUnshared={privateRevision}
                     check={async (file, current) => {
                       const address = resumeAddress();
                       if (!address || !canRestoreVersion || !currentPassage()) return 'unavailable';
@@ -3234,9 +3354,10 @@ function PrivateKnowledgeEditor({
                         return 'unavailable';
                       }
                     }}
-                    apply={(writing, first) => {
+                    apply={(writing, first, guarded) => {
                       if (!canRestoreVersion || !currentPassage() || !sameDraft(draftRef.current, copyDraft(head)))
                         return false;
+                      if (guarded) setPrivateRevision(true);
                       recoveredBlock.current = first ?? '';
                       setJump(null);
                       setDraft({ ...draft, ...writing });
@@ -3257,6 +3378,34 @@ function PrivateKnowledgeEditor({
               <span className="text-sm text-muted-foreground">{m.knowledge_collaboration_read_only({}, options)}</span>
             ) : (
               <div className="flex min-w-0 flex-wrap gap-2">
+                {target && access.memoReader && !preview && (
+                  <InsertSavedMemo
+                    key={JSON.stringify([access.memoReader.key, head.revisionId])}
+                    reader={access.memoReader}
+                    locale={locale}
+                    target={target}
+                    retire={retire}
+                    draft={draft.body}
+                    lastMemoId={lastMemoId}
+                    disabled={!canAppend}
+                    checkDestination={async () => {
+                      const result = await checkTarget();
+                      if (typeof result !== 'string') return;
+                      if (result === 'conflict') {
+                        if (currentPassage()) changedDestination();
+                        return 'location';
+                      }
+                      return result;
+                    }}
+                    insert={(passage, { memoId }) => {
+                      if (!canAppend || !currentPassage() || !access.memoReader?.current()) return 'draft';
+                      if (!fitsMemoAppend(draft.body, passage)) return 'large';
+                      if (!appendMemoBlocks.current?.(draft.body, passage.doc.content ?? [])) return 'draft';
+                      setPrivateRevision(true);
+                      setLastMemoId(memoId);
+                    }}
+                  />
+                )}
                 {!access.collaborationRole && head.placement && head.sha256 &&
                   access.createDocument === 'available' && access.revise === 'available' && (
                   <ExtractPage key={head.revisionId} head={head} locale={locale}
@@ -3300,13 +3449,30 @@ function PrivateKnowledgeEditor({
                     {preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
                   </span>
                 </Button>
-                <Button type="submit" className={controlClass} disabled={!canSave}>
+                <Button type="submit" className={controlClass} disabled={!canSave || (privateRevision && !target)}>
                   {revisionBusy ? m.knowledge_private_saving({}, options) : m.knowledge_private_save({}, options)}
                 </Button>
               </div>
             )}
           </ActionBar>
-          {requireUnshared && documentReceipt && (
+          {privateRevision && dirty && (
+            <p className="text-sm text-muted-foreground">
+              {target ? revisionAudience(locale).guard : m.knowledge_private_unavailable({}, options)}
+            </p>
+          )}
+          {privateRevision && saveReview === draft && target && canSave && (
+            <ReviewPrivateRevision
+              target={target}
+              locale={locale}
+              close={() => setSaveReview(null)}
+              check={checkTarget}
+              changed={changedDestination}
+              save={(destination) => {
+                if (currentPassage()) void submitRevision(undefined, destination);
+              }}
+            />
+          )}
+          {requireUnshared && documentReceipt && !dirty && (
             <p role="status" className="text-sm text-muted-foreground">
               {m.knowledge_memo_insert_saved({}, options)}
             </p>
@@ -3562,6 +3728,7 @@ function PrivateKnowledgeEditor({
                   ? { head, binding: access.navigationBinding } : undefined}
                 preview={preview}
                 previewArticle={previewArticle}
+                appendBlocks={appendMemoBlocks}
                 passage={passage}
                 replaceBlock={replaceBlock}
                 key={editorGeneration}
@@ -4100,10 +4267,11 @@ export function KnowledgePrivatePage({
 
   const viewer = session.state === 'signed-in' && typeof session.subject === 'string' ? session.subject : null;
   const memoReader = useNotebookMemoReader(
-    address.kind === 'create' ? viewer : null,
+    viewer,
     session.csrfToken,
     sessionRevision,
     locale,
+    address.kind === 'resume',
   );
   let exposureRevision = 'closed';
   if (exposureSnapshot.state === 'signed-in' && exposureSnapshot.observation.subject === viewer) {
