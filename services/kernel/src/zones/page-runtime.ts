@@ -68,6 +68,7 @@ import {
 } from './book-classification.ts';
 import { cataloguePoint, prepareCompleteBookWindow, prepareCompleteEditionWindow } from './complete-book-window.ts';
 import { readBookEditorial } from './book-editorial.ts';
+import type { ZoneBookContentPort } from './book-content-port.ts';
 import { readZoneBookOrder } from './book-orders.ts';
 import { readZoneBookReviews } from './book-reviews.ts';
 
@@ -330,6 +331,7 @@ async function composeZonePage(
     deadline: number;
     clientAction: string;
   },
+  books: ZoneBookContentPort,
 ): Promise<
   | {
       value: ZonePageResponse | GeoClusterPage;
@@ -819,13 +821,17 @@ async function composeZonePage(
       const prior = position.reads[name];
       const basis = zoneDigest({ descriptor, filter });
       if (prior && (prior.basis !== basis || !prior.reviews)) return zoneCursorFailure('stale');
-      const { rows, next } = await readZoneBookReviews(dependencies, {
-        ...base,
-        filter,
-        limit: descriptor.limit,
-        ...(prior?.reviews ? { position: prior.reviews.position, retained: prior.reviews.retained } : {}),
-        ...(languages ? { languages } : {}),
-      });
+      const { rows, next } = await readZoneBookReviews(
+        dependencies,
+        {
+          ...base,
+          filter,
+          limit: descriptor.limit,
+          ...(prior?.reviews ? { position: prior.reviews.position, retained: prior.reviews.retained } : {}),
+          ...(languages ? { languages } : {}),
+        },
+        books,
+      );
       // A bounded seek can finish without filling the preview. Reconfirm every prior locator
       // on resume, and reopen this last seek on replay instead of retaining a disclosed row.
       if (next && rows.length < descriptor.limit) {
@@ -848,7 +854,7 @@ async function composeZonePage(
       page.results[key] = { status: 200, body: { entries: rows } };
       continue;
     }
-    const result = await readZoneBookOrder(dependencies, { ...base, descriptor, filter, position });
+    const result = await readZoneBookOrder(dependencies, { ...base, descriptor, filter, position }, books);
     if (result.status === 202) {
       if (preparation.replay) return zoneCursorFailure('stale');
       return {

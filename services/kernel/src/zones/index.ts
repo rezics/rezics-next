@@ -37,6 +37,7 @@ export {
   type ZoneResourceRuntime,
 } from './resource-application.ts';
 export { createZoneResourceAccess } from './adapters/index.ts';
+export type { ZoneBookContentPort } from './book-content-port.ts';
 export { zoneRoutes } from './http.ts';
 export { zoneViewerActionResource } from './viewer-actions.ts';
 export { zoneIfMatch, createZoneCommands } from './resource-commands.ts';
