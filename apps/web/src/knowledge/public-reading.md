@@ -407,6 +407,36 @@ exports are captured. Before replacement, checking costs at most four exact read
 the original comparison, up to eight admitted 2 MiB bodies in all. Closing the preview
 retires pending results. No automatic storage or background refresh follows.
 
+### Add a section to an existing note
+
+After **Check versions and review**, choose **Add to existing note** under **Private draft**.
+For example, [add the peak flow results to an ongoing paper](../../../../docs/research/product-visits/claimsection.md).
+Choose an unshared notebook you own, page through its notes or paste the private note link.
+Read the saved location and last visible text. Expand **Notebook details** to distinguish
+similar titles. Check the proposed heading, judgments, exact source links and conclusion.
+**Cancel** returns to the comparison with your writing intact.
+
+**Add section to draft** uses every active assessment, even when you selected fewer sources
+for a public download. The [picker](research/section-picker.tsx) checks notebook metadata and
+reads the selected note for preview. Confirmation repeats the metadata read and up to four
+anonymous exact reads. The [editor](private-page.tsx) reads the note again under the same
+owner visit. A changed head, placement or notebook requires a fresh choice. If a reading
+disappears or changes, review it again in Research. A previous judgment cannot confirm it.
+
+The [composer](research/section.ts) appends a level-two heading and the paragraphs and citations
+from the new-note workflow. It retains the paper’s title, language, licence, Subjects, earlier
+blocks, links and reference manifest. Each new `cites` entry uses `sourceBlockId` to identify
+its assessment and keeps the source document, revision, digest and optional passage. Preview
+text stays out of the note. The combined blocks document must fit 2 MiB and 64 references.
+Repeating a complete section with the same text and ordered, anchored citations is blocked.
+The same source may support a different argument.
+
+The paper opens with unsaved changes. **Undo section** restores the original draft before
+your next edit or save attempt. **Save revision** requires another location review and checks
+the expected head and unshared destination at write time. This protection continues after
+undo. A successful save keeps the earlier revision. Later sharing can expose the saved note.
+This operation does not collect unsaved edits from another window or change publication.
+
 ### Prepare a private research draft from a trusted host
 
 Call [`researchDraft`](research/draft.ts) with the writer’s explicit selection. The
