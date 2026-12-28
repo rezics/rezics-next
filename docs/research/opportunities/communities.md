@@ -709,3 +709,52 @@ When someone withdraws, ask B again. [Match a revised CSV](../../knowledge/resea
 by application code to change just the two merchandise rows. Matching by person blocks B.
 Stop if B loses the page, identities leak or the original roster with
 [COUNTIFS](https://support.google.com/docs/answer/3256550) works as well.
+
+## Check what the audience will hear and see
+
+### Check for descriptive subtitles at the correct screening
+
+**Combine.** [A cinema producer](https://www.independentcinemaoffice.org.uk/accessibility-in-cinema-case-study-expanding-the-screen/)
+describes a customer expecting descriptions of speech and sound who
+instead saw translation alone. [Sidecard](https://www.sidecard.co.uk/guides) helps locate versions.
+For two shows of one title, keep an approved table with the show code in
+Source, Copy and Onscreen as text. Save a private copy of the plan.
+
+[Compare projection's report](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by show code. First substitute the translation-only copy for the evening.
+Then check a replacement against the original plan. A new Copy and an empty
+Onscreen still need a check. **Rows with blank cells** identifies a retained
+answer. Leave the plan alone. Have staff test a spoken line and a sound cue
+in the room. Stop if a missing observation ever counts as confirmation or
+the venue's current checks work as well.
+
+### Hear the right film on a returned headset
+
+**Combine.** [A cinema visitor](https://www.reddit.com/r/Blind/comments/1waphye/comment/p8oa03c/) heard narration
+for a different film. [Gloucester's launch](https://www.sightlosscouncils.org.uk/news/audio-description-guildhall-cinema/)
+used the main speakers. Check the individual receivers separately.
+
+On a private [reusable checklist](../../products/personal/knowledge.md#repeat-a-checklist),
+complete “R4 test clip in room A” and “R4 narration for Quay in room A”
+after staff check both. Keep the room and receiver before any colon.
+On the next shift choose both steps in **My templates**. Change the film
+to Vale. Start with both unchecked. If R4 plays the test clip but describes
+Quay next door, leave the second step open and alert projection. Keep the
+[venue test](https://www.cinema-technology.com/resources) and paper log if those work as well.
+This private list cannot provide shared sign-off.
+
+### Check which outlet still advertises the old date
+
+**Combine.** [A musician](https://www.reddit.com/r/musicians/comments/1ypic9v/comment/19ulean6wse6d/)
+found the band advertised a month early. Try two dates at one venue.
+Give each show three records with a show code in Source and text for
+Outlet, Booked and Listed. Record the band page, venue and poster.
+Move only the second date. [Compare new observations](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code and outlet. Send the new observations to a fresh text field.
+Leave one venue date empty and one poster absent on the first show.
+
+After reopening, [compare Booked with the new field](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+The second venue listing is wrong. Two other observations are unknown.
+Confirm all three in person or on the original page. Keep the band's sheet
+or [Bandsintown review](https://help.artists.bandsintown.com/en/articles/7048779-imported-events) if as quick.
+This list cannot change a calendar or contact a promoter.

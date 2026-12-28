@@ -290,3 +290,43 @@ look for names and addresses before saving. Which sailing did they confirm?
 Next time, make the reply point to the omitted turn. Check the omission marker.
 Stop if anyone infers an answer from message order or learns the hotel.
 Keep [Telegram HTML](https://telegram.org/blog/export-and-more) for the full context.
+
+## Check the copy after a correction
+
+### Find a corrected highlight after a third export
+
+**Combine.** [A reader leaving Readwise and Reader](https://m.okjike.com/originalPosts/65b0f745a922aa28d0eed270)
+reports saving CNY 350 per year after archiving both. [Another edits notes
+during review](https://www.reddit.com/r/readwise/comments/1n3svs6/).
+[Readwise's Obsidian integration](https://docs.readwise.io/highlights/docs/exporting-highlights/obsidian)
+appends highlights and leaves previous exports alone. Try two
+[per-book Markdown files](https://docs.readwise.io/highlights/docs/exporting-highlights/markdown-csv)
+with similar quotations. In an unshared notebook you own,
+[import the folder](../../products/personal/knowledge.md#bring-a-markdown-folder-into-a-notebook)
+and save the transfer record.
+
+Correct one note at the source. Export separately with the same paths.
+In **Import folder → Check a transfer record**, compare with the saved page.
+Copy just the correction. Open the saved page, revise and save. Change the
+source again. **Check edited page** can lead back to the current private
+page after checking the earlier save and location. Check its title before
+opening the page and its history. Edited pages have no automatic comparison.
+If a managed link or a move prevents verification, use the outline.
+Keep [Meld](https://meldmerge.org/) for faster file comparisons or a one-time archive.
+
+### Reconstruct the first travel book after ordering the second
+
+**Combine.** A [Polarsteps traveller](https://www.reddit.com/r/Polarsteps/comments/1vg3bqj/photo_books/)
+considered splitting a long trip. [Reordering](https://support.polarsteps.com/hc/en-us/articles/32748981251090-Can-I-reorder-a-Travel-Book)
+uses the latest book. [Book edits](https://support.polarsteps.com/hc/en-us/articles/36644355370386-My-Travel-Book-doesn-t-reflect-the-changes-I-made-in-my-Trip)
+can differ from the trip. Before preparing volume two, record the approved
+selection from the preview. Use your own step codes in Source. For Harbour H1
+write “red then blue” in Finding. Give a later Harbour visit code H2.
+[Save the table](../../knowledge/research-table.md#keep-the-whole-table).
+
+Next year recreate the first volume by hand. Transcribe the proposed selection
+and [compare by step code](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+Substitute H2 for H1 on purpose. Check the missing and new records. Restore H1
+with the pictures reversed and record “blue then red”. Only the text can
+reveal the swap. Inspect the preview before ordering. Keep screenshots if
+they work as quickly. Neither method restores a layout automatically.

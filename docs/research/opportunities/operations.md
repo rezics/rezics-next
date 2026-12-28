@@ -332,3 +332,37 @@ while keeping the Galician label. A catalogue alias carries neither a usage
 period nor its own citation. Try two invented alternatives. Change one
 from current to historical with no change of spelling. Keep the evidence
 table if a second editor cannot say which one changed and why.
+
+## Keep a physical inventory and its records together
+
+### Restart a missing book search after a second disappearance
+
+**Combine.** [A library worker](https://www.reddit.com/r/librarians/comments/tykror/a_better_way_to_do_missing_book_lists/) describes searching for the same
+books each Wednesday for six weeks. In [SOUL's training guide](https://soul.inflibnet.ac.in/downloads/soul3_trg_material.pdf#page=62)
+a copy number can recur in missing book records. Use a small local list
+without patron details. Put the barcode in Source. Add Missing and Found
+as text dates. Leave Found empty until staff confirm a return.
+
+On Wednesday, [compare a new CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+which closes the first search for 00004 and starts a new one for the
+same copy a week later. Match on barcode and Missing together. The old
+shelf checks in Finding belong to the first search. Save and check the
+next list. Repeated records for the same date need human review. Keep the
+[library's own process](https://libguides.uark.edu/almaprimo/missing) if it already follows each disappearance.
+The table cannot decide when a library should replace the book.
+
+### Identify a tape segment after two interviews swap endings
+
+**Combine.** [Pittsburgh's coordinator](https://saaers.wordpress.com/2024/10/22/revealing-voices-oral-history-digitization-and-access-a-challenge-worth-tackling/) describes 304 cassettes
+becoming 876 audio files. One side can contain parts of two interviews.
+[California Revealed](https://californiarevealed.org/sites/default/files/2024-09/CA-R_PartnerQCGuidelines_AV.pdf#page=4) asks reviewers to listen for continuity.
+Try two interviews with two parts apiece. Keep side 7B, pieces 01 and 02
+distinct. Give each row a side in Source, a Piece code, interview title
+and a Play position. [Compare by side and piece](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+after a delivery switches the two endings. Totals still agree.
+
+Restore the titles and reverse playback within one interview. Reordering
+the file alone shows four unchanged records. Record the actual positions
+to expose both changes. Listen again. Stop if the vendor's quality sheet
+is faster or if the pieces lack stable identifiers. Keep files and access
+decisions with the archive.
