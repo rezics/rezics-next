@@ -1,12 +1,13 @@
-import { ListToolbar } from '@rezics/ui/toolbar';
-import { useContext, useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Menu } from '@rezics/ui/menu';
+import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
+import { useContext, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
-import { ChevronDown, X } from 'lucide-react';
+import { ListFilter, X } from 'lucide-react';
 import {
   BOOK_REVIEW_QUESTION_ID,
   BOOK_REVIEW_STAR_BANDS,
@@ -20,6 +21,7 @@ import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { reviewFilterNavigation } from './followed-reviews';
 import { OverviewContext } from './overview-context';
+import { useReviewMenuHost } from './review-menu';
 import { ReviewIntroduction, ReviewRatings, type ReviewRatingSource, type ReviewSources } from './review-ratings';
 import type { CommunityRegion } from './subject-community';
 import { actionClass } from './subject-community-feed';
@@ -64,7 +66,6 @@ function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
 
 type ReviewSearchProps = {
   href: string;
-  compact?: boolean;
   region: CommunityRegion;
   summary: ReactNode;
   themes: ReactNode;
@@ -102,7 +103,6 @@ function hasStarLinks(sources: ReviewSources) {
 
 function ReviewSearch({
   href,
-  compact,
   region,
   summary,
   themes,
@@ -142,9 +142,8 @@ function ReviewSearch({
   if (active?.q) unfiltered.set('q', active.q);
   const community = useContext(SubjectCommunityContext);
   const updatingReading = useContext(ReadingUpdateContext);
-  const filterGroup = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const questions = useReviewCriteria(filtersOpen, locale, question, active?.ratingQuestionId);
+  const questions = useReviewCriteria(locale, question, active?.ratingQuestionId);
   const custom = !!active?.ratingQuestionId && active.ratingQuestionId !== BOOK_REVIEW_QUESTION_ID;
   const criterionHref = (id?: string) => {
     const next = new URLSearchParams(unfiltered);
@@ -163,20 +162,14 @@ function ReviewSearch({
   const navigate = (destination: string) =>
     router?.navigate({ href: destination, resetScroll: false, ...reviewFilterNavigation(router) });
   const followFilter = (event: MouseEvent<HTMLAnchorElement>) => {
-    const details = event.currentTarget.closest<HTMLDetailsElement>(
-      'details[data-review-filters], details[data-rating-chart]',
-    );
     followReviewLink(router, false, event, reviewFilterNavigation(router));
-    if (details && event.defaultPrevented) {
-      details.open = false;
-      details.querySelector('summary')?.focus({ preventScroll: true });
-    }
   };
   const starFilter: BookReviewStarFilter = {
     selected: active?.stars,
     href: (stars) => (stars === active?.stars ? queryHref(clearStars) : starHref(stars)),
     onClick: followFilter,
   };
+  // Accept option links in capture, before Menu retires the portal on desktop.
   const ranges = (
     <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
       {BOOK_REVIEW_STAR_BANDS.map((stars) => (
@@ -184,7 +177,7 @@ function ReviewSearch({
           <a
             className={actionClass}
             href={starFilter.href(stars)}
-            onClick={followFilter}
+            onClickCapture={followFilter}
             aria-current={active?.stars === stars || undefined}
           >
             {bookReviewBandLabel(stars, locale)}
@@ -196,9 +189,10 @@ function ReviewSearch({
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
   const chart = request?.place === PAGE_GLOBAL_CONTEXT && hasStarLinks(sources);
+  const themeSearch = router && result && !updatingReading;
+  const filterLabel = m.search_filters({}, options);
   const ratings = request?.place === PAGE_GLOBAL_CONTEXT && (
     <ReviewRatings
-      compact={compact}
       locale={locale}
       starFilter={starFilter}
       replacesQuestion={chart && custom}
@@ -330,65 +324,68 @@ function ReviewSearch({
                 </form>
               )}
               {request && (
-                <details
-                  name={filterGroup}
-                  data-review-filters=""
-                  className="group/criterion min-w-0 max-w-full scroll-mt-24 open:order-last open:basis-full"
-                  onToggle={(event) => {
-                    const details = event.currentTarget;
-                    setFiltersOpen(details.open);
-                    if (details.open && details.getBoundingClientRect().top > window.innerHeight / 2)
-                      details.scrollIntoView({ block: 'start', behavior: 'instant' });
-                  }}
-                >
-                  <DisclosureSummary
-                    data-review-criteria=""
-                    className={cn(
-                      buttonVariants({ variant: 'ghost' }),
-                      'ui-control cursor-pointer font-normal text-muted-foreground',
-                    )}
-                  >
-                    {chart ? m.rating_population_source_question({}, options) : m.search_filters({}, options)}
-                    <ChevronDown aria-hidden="true" className="size-4 group-open/criterion:rotate-180" />
-                  </DisclosureSummary>
-                  {active?.stars !== undefined && (
-                    <p className="mt-2 text-sm text-muted-foreground">{m.review_rating_replace_range({}, options)}</p>
-                  )}
-                  <ReviewCriteria
-                    {...questions}
-                    locale={locale}
-                    active={active?.ratingQuestionId}
-                    href={criterionHref}
-                    follow={followFilter}
-                    actionClass={actionClass}
-                  />
-                  {!chart &&
-                    (custom ? (
-                      <details className="mt-2">
-                        <DisclosureSummary className="min-h-11 w-fit cursor-pointer py-2 text-sm font-medium">
-                          {m.review_rating_use_overall({}, options)}
-                        </DisclosureSummary>
-                        <p className="text-sm text-muted-foreground">{m.review_rating_replace_question({}, options)}</p>
-                        {ranges}
-                      </details>
-                    ) : (
-                      <>
-                        <p className="mt-3 text-sm font-medium">{m.review_rating_overall({}, options)}</p>
-                        {ranges}
-                      </>
-                    ))}
-                </details>
-              )}
-              {router && request && result && !updatingReading && (
-                <ReviewThemeSearch
+                <Menu
                   key={JSON.stringify([locale, community?.reader, community?.sourceKey, request])}
-                  group={filterGroup}
-                  locale={locale}
-                  apply={(id) => {
-                    const next = new URLSearchParams(firstPage);
-                    next.set('reviewTagId', id);
-                    void navigate(queryHref(next));
-                  }}
+                  title={filterLabel}
+                  trigger={
+                    <ToolbarButton
+                      data-review-criteria=""
+                      label={filterLabel}
+                      icon={<ListFilter />}
+                      disclosure
+                      className="min-h-10"
+                    />
+                  }
+                  closeOnNavigation
+                  navigationAddress={router?.state.location.publicHref}
+                  onOpenChange={setFiltersOpen}
+                  content={(close) =>
+                    filtersOpen && (
+                      <ReviewFilterPanel
+                        label={filterLabel}
+                        locale={locale}
+                        ranges={
+                          !chart && (
+                            <>
+                              {custom && (
+                                <p className="text-sm text-muted-foreground">
+                                  {m.review_rating_replace_question({}, options)}
+                                </p>
+                              )}
+                              {ranges}
+                            </>
+                          )
+                        }
+                        theme={
+                          themeSearch && (
+                            <ReviewThemeSearch
+                              locale={locale}
+                              apply={(id) => {
+                                const next = new URLSearchParams(firstPage);
+                                next.set('reviewTagId', id);
+                                close();
+                                void navigate(queryHref(next));
+                              }}
+                            />
+                          )
+                        }
+                      >
+                        {active?.stars !== undefined && (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            {m.review_rating_replace_range({}, options)}
+                          </p>
+                        )}
+                        <ReviewCriteria
+                          {...questions}
+                          locale={locale}
+                          active={active?.ratingQuestionId}
+                          href={criterionHref}
+                          follow={followFilter}
+                          actionClass={actionClass}
+                        />
+                      </ReviewFilterPanel>
+                    )
+                  }
                 />
               )}
             </>
@@ -438,5 +435,67 @@ function ReviewSearch({
         />
       </div>
     </>
+  );
+}
+
+const panelClass = 'min-w-0 px-1 md:pointer-fine:overflow-y-auto md:pointer-fine:overscroll-contain';
+const tabClass = 'h-auto min-h-11 min-w-0 px-1 whitespace-normal wrap-anywhere after:bottom-0';
+
+function ReviewFilterPanel({
+  label,
+  locale,
+  children,
+  theme,
+  ranges,
+}: {
+  label: string;
+  locale: string;
+  children: ReactNode;
+  theme: ReactNode;
+  ranges: ReactNode;
+}) {
+  const host = useReviewMenuHost();
+  const options = { locale: locale as never };
+  return (
+    <div ref={host} data-review-filters="" className="w-[30rem] max-w-full min-w-0">
+      {theme || ranges ? (
+        <Tabs defaultValue="question" className="min-w-0 md:pointer-fine:max-h-[max(12rem,calc(50dvh-4rem))]">
+          <TabsList
+            aria-label={label}
+            variant="line"
+            className="w-full shrink-0 border-b p-0 group-data-horizontal/tabs:h-auto"
+          >
+            <TabsTrigger value="question" className={tabClass}>
+              {m.rating_population_source_question({}, options)}
+            </TabsTrigger>
+            {theme && (
+              <TabsTrigger value="theme" className={tabClass}>
+                {m.review_theme_find({}, options)}
+              </TabsTrigger>
+            )}
+            {ranges && (
+              <TabsTrigger value="range" className={tabClass}>
+                {m.review_rating_overall({}, options)}
+              </TabsTrigger>
+            )}
+          </TabsList>
+          <TabsContent value="question" keepMounted className={panelClass}>
+            {children}
+          </TabsContent>
+          {theme && (
+            <TabsContent value="theme" className={panelClass}>
+              {theme}
+            </TabsContent>
+          )}
+          {ranges && (
+            <TabsContent value="range" className={panelClass}>
+              {ranges}
+            </TabsContent>
+          )}
+        </Tabs>
+      ) : (
+        children
+      )}
+    </div>
   );
 }

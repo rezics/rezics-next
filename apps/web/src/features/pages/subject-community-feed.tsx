@@ -229,12 +229,16 @@ export function CommunityFrame({ visit, children }: { visit: CommunityWindow; ch
     let target: HTMLElement | null | undefined;
     if (theme) {
       const links = section.current?.querySelectorAll<HTMLElement>('[data-review-theme]');
-      if (links)
-        target =
-          [...links].find((link) => link.dataset.reviewTheme === theme && link.getClientRects().length) ?? links[0];
+      const match = links && [...links].find((link) => link.dataset.reviewTheme === theme);
+      target = match?.getClientRects().length
+        ? match
+        : (section.current?.querySelector<HTMLElement>(match ? '[data-review-more]' : '[data-review-criteria]') ??
+          links?.[0]);
     } else if (stars) {
-      target = section.current?.querySelector<HTMLElement>(`[data-star-band="${CSS.escape(stars)}"]`);
-    } else if (previous.hasAttribute('data-review-criterion')) {
+      target =
+        section.current?.querySelector<HTMLElement>(`[data-star-band="${CSS.escape(stars)}"]`) ??
+        section.current?.querySelector<HTMLElement>('[data-review-criteria]');
+    } else if (previous.matches('[data-review-criterion], [data-review-criteria], [data-review-filters]')) {
       target = section.current?.querySelector<HTMLElement>('[data-review-criteria]');
     }
     (target ?? heading.current)?.focus();
@@ -282,7 +286,18 @@ export function CommunityFrame({ visit, children }: { visit: CommunityWindow; ch
         }
       }}
       onFocusCapture={(event) => {
-        focused.current = event.target;
+        if (!review || !isDomElement(event.target)) {
+          focused.current = event.target;
+          return;
+        }
+        // Removing a selected filter can focus the exiting popup before the new window mounts.
+        if (
+          isDomElement(focused.current) &&
+          focused.current.hasAttribute('data-review-filters') &&
+          event.target.matches('[role="dialog"]')
+        )
+          return;
+        focused.current = event.target.closest('[data-review-filters]') ?? event.target;
       }}
       onBlurCapture={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) focused.current = null;

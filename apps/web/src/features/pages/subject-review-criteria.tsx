@@ -55,7 +55,7 @@ export function useSelectedReviewQuestion(id: string | undefined, locale: string
     : undefined;
 }
 
-export function useReviewCriteria(open: boolean, locale: string, question: Criterion | undefined, active?: string) {
+export function useReviewCriteria(locale: string, question: Criterion | undefined, active?: string) {
   const selected = useContext(SelectedReviewQuestion);
   const expectedReader = useContext(SubjectCommunityContext)?.reader ?? null;
   const page = useContext(OverviewContext);
@@ -65,7 +65,7 @@ export function useReviewCriteria(open: boolean, locale: string, question: Crite
   const standard = question?.id === BOOK_REVIEW_QUESTION_ID ? question : undefined;
   const pinned = selected ?? (standard?.id === active ? standard : undefined);
   const current = pinned && reviewQuestionLabels([pinned], locale as Locale, active)[0];
-  return { open, expectedReader, grain, standard, pinned, current };
+  return { expectedReader, grain, standard, pinned, current };
 }
 
 export function CriterionLabel({ item }: { item: ReturnType<typeof reviewQuestionLabels>[number] }) {
@@ -110,7 +110,7 @@ function SourceCriteria(props: CriteriaProps) {
   const realmId = realm?.viewer === expectedReader ? realm.realmId : '';
   const options = { locale: locale as Locale };
   return (
-    <div className="mt-3 min-w-0 space-y-3">
+    <div className="mt-1 min-w-0 space-y-3">
       <RealmPicker
         viewer={expectedReader}
         label={m.review_rating_source({}, options)}
@@ -133,7 +133,6 @@ function SourceCriteria(props: CriteriaProps) {
 }
 
 function QuestionLinks({
-  open,
   expectedReader,
   locale,
   realmId,
@@ -147,7 +146,7 @@ function QuestionLinks({
   actionClass,
 }: CriteriaProps & { realmId: string; prefix: string }) {
   const directory = useReviewQuestions({
-    enabled: open,
+    enabled: true,
     locale: locale as Locale,
     expectedReader,
     realmId,
@@ -172,14 +171,17 @@ function QuestionLinks({
   return (
     <>
       {criteria.length > 0 && (
-        <div role="group" aria-label={label} className="mt-4 grid gap-1 text-sm">
+        <div role="group" aria-label={label} className="grid gap-1 text-sm">
           <strong>{label}</strong>
           {criteria.map((q) => (
             <a
               key={q.id}
-              className={actionClass + ' min-h-11 justify-between gap-3 py-2 aria-current:font-semibold'}
+              className={
+                actionClass + ' min-h-11 justify-between gap-3 py-1 aria-current:font-semibold md:pointer-fine:min-h-9'
+              }
               href={href(q.id)}
-              onClick={follow}
+              // Keep the private follow selection before Menu retires this link.
+              onClickCapture={follow}
               aria-current={active === q.id || undefined}
             >
               <CriterionLabel item={q} />
