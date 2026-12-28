@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { EditorPassage } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,7 +20,8 @@ type Props = {
 };
 
 export function MemoMatch(props: Props) {
-  const { row, query } = props;
+  const { row, query, operations } = props;
+  if (!operations.current() || !operations.can('read')) return null;
   return <Inspection key={JSON.stringify([row.memoId, row.versionId, row.revisionId, query])} {...props} />;
 }
 
@@ -34,6 +35,11 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
   const page = typeof result === 'object' && 'passages' in result ? result : undefined;
   const passage = page?.passages[page.index];
   const context = typeof result === 'object' && 'text' in result ? result : passage;
+
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (result && !request) panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [result, request]);
 
   async function inspect(target: Destination) {
     if (!allowed()) return;
@@ -65,7 +71,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
   const next = page && step(page, 1);
   const count = page && {
     current: String(page.cursor.offset + page.index + 1),
-    total: String(page.total ?? page.cursor.offset + page.passages.length + '+'),
+    total: page.count.complete ? String(page.count.seen) : page.count.seen + '+',
   };
   const excerpt = context && (
     <bdi className="min-w-0 flex-1 whitespace-pre-line wrap-anywhere">
@@ -76,7 +82,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
   );
 
   return (
-    <div className="pb-2 text-sm">
+    <div ref={panel} className="pb-2 text-sm">
       <div className="flex flex-wrap items-center justify-between">
         <Button type="button" variant="ghost" className={knowledgeControl} aria-expanded={expanded} onClick={toggle}>
           <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
@@ -88,7 +94,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
               type="button"
               variant="ghost"
               size="icon"
-              className="ui-touch-target"
+              className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
               aria-label={m.editor_workbench_previous_match()}
               disabled={!previous || !!request}
               focusableWhenDisabled
@@ -106,7 +112,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
               type="button"
               variant="ghost"
               size="icon"
-              className="ui-touch-target"
+              className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
               aria-label={m.editor_workbench_next_match()}
               disabled={!next || !!request}
               focusableWhenDisabled

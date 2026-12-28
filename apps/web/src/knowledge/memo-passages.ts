@@ -5,8 +5,12 @@ import { savedMemoText } from './memo-selection';
 
 type Context = Pick<EditorPassage, 'before' | 'text' | 'after'>;
 type Cursor = { start: number; offset: number; previous?: Cursor };
-export type Destination = { cursor: Cursor; index: number; total?: number };
-export const firstMatch: Destination = { cursor: { start: 0, offset: 0 }, index: 0 };
+export type Destination = { cursor: Cursor; index: number; count: { seen: number; complete: boolean } };
+export const firstMatch: Destination = {
+  cursor: { start: 0, offset: 0 },
+  index: 0,
+  count: { seen: 0, complete: false },
+};
 export type MatchPage = Destination & {
   passages: EditorPassage[];
   next: number | null;
@@ -17,11 +21,11 @@ const pageSize = 12;
 
 // Keep only positions for earlier batches. Re-read the saved head in either direction.
 export function step(page: MatchPage, by: -1 | 1): Destination | undefined {
-  const { index, passages, cursor, next, total } = page;
-  if (index + by < 0) return cursor.previous && { cursor: cursor.previous, index: pageSize - 1, total };
-  if (index + by < passages.length) return { cursor, index: index + by, total };
+  const { index, passages, cursor, next, count } = page;
+  if (index + by < 0) return cursor.previous && { cursor: cursor.previous, index: pageSize - 1, count };
+  if (index + by < passages.length) return { cursor, index: index + by, count };
   if (next === null) return;
-  return { cursor: { start: next, offset: cursor.offset + passages.length, previous: cursor }, index: 0, total };
+  return { cursor: { start: next, offset: cursor.offset + passages.length, previous: cursor }, index: 0, count };
 }
 
 // Match the private projection in Kernel memos/organization.ts. Only exact editor runs can take a selection.
@@ -48,10 +52,15 @@ export function preview(row: MemoSummary, detail: MemoDetail, query: string, tar
           .trimEnd()
           .split('\n')
           .at(-1);
-        if (previous) hit.before = previous.replace(/^[\uDC00-\uDFFF]/, '') + '\n';
+        if (previous) {
+          const prefix = previous.length > 48 ? '…' + previous.slice(-48) : previous;
+          hit.before = prefix.replace(/^(…?)[\uDC00-\uDFFF]/, '$1') + '\n';
+        }
       }
     }
-    return { ...target, passages, next, total: next === null ? cursor.offset + passages.length : target.total };
+    const seen = cursor.offset + passages.length;
+    const count = seen > target.count.seen ? { seen, complete: next === null } : target.count;
+    return { ...target, passages, next, count };
   }
 
   // A phrase can bridge paragraphs, repeated whitespace or a case expansion.
