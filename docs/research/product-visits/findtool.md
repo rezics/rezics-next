@@ -52,3 +52,25 @@ zone. For **Templates**, it can offer a blank set of questions or a choice
 of sources. Link directly in both cases. Keep the selected memo and
 answers out of the address. If the destination later admits a distinct
 start for creating a card, revisit the extra step through bookmarks.
+
+## I remember the command in another language
+
+A reader follows an English guide to **Saved boards**. In Traditional
+Chinese the product is **排行** and its destination says **已儲存的榜單**.
+The original product card mentioned a board as **看板**. Typing **榜單**
+returned only a file importer. The person already had a saved ranking in
+the browser. The other person who wanted a **看板** needed a research
+table and got the ranking tool instead.
+
+The [VS Code workbench](https://github.com/microsoft/vscode/blob/1.103.0/src/vs/workbench/contrib/quickaccess/browser/commandsQuickAccess.ts#L211-L228)
+keeps the original command label when a title has a translation. Its
+[quick picker](https://github.com/microsoft/vscode/blob/1.103.0/src/vs/platform/quickinput/browser/commandsQuickAccess.ts#L237-L242)
+can show a distinct alias alongside a matching command. In Products the
+useful second label is the one the person will see when the tool opens.
+
+Try **Saved boards** with the site set to Traditional Chinese. The Rank
+result names the local action. **榜單** keeps both the product and the file
+option. **看板** points to the research table in Notes. **New saved boards**
+must not combine words from two separate actions into one imaginary command.
+A matching action identifies a product. It cannot tell us that this visitor
+has a board, or give permission to open any particular board.
