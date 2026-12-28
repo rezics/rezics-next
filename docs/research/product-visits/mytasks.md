@@ -8,7 +8,7 @@ checklist used to leave the reader opening each one to mark a single line.
 
 ## Work through the list
 
-Choose **Tasks** in the Notes sidebar or the workspace menu on a phone.
+Choose **My tasks** in the Notes sidebar or the workspace menu on a phone.
 **Open** groups unfinished work by memo and capture date. Search matches
 the memo, so a search for “Estuary” can also turn up “Wash boots”.
 Use the arrows for more tasks in one memo and **Show more checklists**

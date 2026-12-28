@@ -230,7 +230,7 @@ export function MemoFinder({
             label={m.search_filters()}
           />
           <ToolbarButton
-            className="ms-auto px-1 @max-[22rem]/criteria:min-w-10 @max-[22rem]/criteria:[&>span:last-child]:sr-only"
+            className="ms-auto px-1 @max-[23rem]/criteria:min-w-10 @max-[23rem]/criteria:[&>span:last-child]:sr-only"
             title={oldest ? m.library_sort_oldest() : m.library_sort_newest()}
             variant="ghost"
             onClick={() => {

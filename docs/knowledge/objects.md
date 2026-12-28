@@ -34,6 +34,11 @@ A signed-in person can save one line from Notes without choosing a title, notebo
 shows the original capture date and an excerpt of the current text. Editing or linking keeps that date.
 Opening an older save shows the text and Subject links from that save under current permissions.
 
+The same account can keep [named views](../products/personal/knowledge.md#keep-a-search-in-the-sidebar)
+of active memos. A view selects current results. Saving it creates no additional copy
+of the writing. [My tasks](../research/product-visits/mytasks.md) works directly
+on the original checklist items. Completing a task saves a new version of its memo.
+
 [Link two saved memos](../research/product-visits/memolinks.md) to follow one from the other.
 A correction points to the current survey. The survey shows which corrections refer to it.
 Both belong to the same personal account. The choice stays with the source across edits.

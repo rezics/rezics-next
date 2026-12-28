@@ -1,5 +1,5 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { isKnowledgeStart } from '../../knowledge/public-address';
+import { isKnowledgeStart, type KnowledgeStart } from '../../knowledge/public-address';
 import { KnowledgeHome } from '../../knowledge/memo-route';
 import { ResearchTablePage } from '../../knowledge/table/workspace';
 import { productHead } from '../../shell/head';
@@ -10,7 +10,7 @@ export const Route = createFileRoute('/knowledge/')({
   gcTime: 0,
   shouldReload: true,
   head: ({ match }) => productHead('notes', pageHeadContext(match.pathname), { robots: 'noindex, nofollow' }),
-  validateSearch(search: Record<string, unknown>): { view?: 'notebooks' | 'table' | 'journal' | 'templates' } {
+  validateSearch(search: Record<string, unknown>): { view?: KnowledgeStart } {
     if (!Object.keys(search).length) return {};
     const { view } = search;
     if (Object.keys(search).length !== 1) throw notFound();

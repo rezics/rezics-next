@@ -122,7 +122,7 @@ test('offers each plain text file only from a foreground request on its own page
   expect(save(report, '/library/continue#account-bookmarks')).toBe(report);
   expect(save(ratings, '/library/ratings?cursor=next&audience=private')).toBe(ratings);
   expect(save(bibliography, '/cite?source=' + exportId)).toBe(bibliography);
-  for (const view of ['', '?view=templates', '?view=journal']) {
+  for (const view of ['', '?view=templates', '?view=journal', '?view=tasks']) {
     expect(save(template, '/zh-Hant/knowledge' + view)).toBe(template);
   }
   expect(save(report)).toBeUndefined();

@@ -49,6 +49,24 @@ last memo ID. Keep these coordinates in memory for at most 15 minutes after
 departure. Reopen with a fresh read. Drafts, bodies, responses and commands
 never travel in a link or return record.
 
+The [Notes sidebar](memo-navigation.tsx) and phone menu use the same workspace.
+**My tasks** (`/knowledge?view=tasks`) combines [checklists](memo-tasks.tsx)
+from current private memos. It keeps a line’s position, mark and source version
+so a check, undo or jump reaches the right occurrence. The separate **Tasks**
+filter narrows ordinary memo results.
+
+### Saved views
+
+Choose **Save view** after applying filters. The [view manager](memo-views.tsx)
+names and orders [account searches](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
+within the current admission. Read the list outside the query cache. Commit
+the list against its observed version. On a lost reply offer the same command
+again. On a conflict reload before editing. Choosing a shortcut starts a new
+search at the first window, regardless of where the author saved it.
+[Compare opening the morning round](../../../../docs/research/product-visits/inkhome.md).
+
+### Search and filters
+
 The [list](memo-list.tsx) serves the main timeline, saved revisions and embedded
 pickers. Only the main active timeline registers [private search](memo-finder.tsx)
 in the header. Unfiltered reads use the ordinary list. Filtered reads use
@@ -92,7 +110,7 @@ selection rows. A phrase, tag or local date range can be removed individually.
 Adding just a tag to a search keeps one prior list position for removal.
 
 [Also tagged](../../../../docs/research/product-visits/twolabels.md) requires a second
-distinct exact label on the active timeline. Keep this field in the visit only.
+distinct exact label on the active timeline. Only saving a view retains this choice across sessions.
 Strip it before the native search and compare the normalized lowercase key
 against up to 12 tags on each of at most 20 admitted summaries per window.
 Apply it before stopping on hits, within the same eight-window and byte limits.

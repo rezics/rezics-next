@@ -46,7 +46,8 @@ in Notes. Append or correct rows. **Open table file** replaces the table from JS
 
 ## Follow a field report through Notes
 
-A surveyor has a weekly summary, a working checklist and a notebook page.
+[Start the morning round](field-notes.md#start-the-morning-round) with a saved search,
+a working checklist and a notebook page.
 Which should change after the crew calls Robin?
 
 - From [a saved book link](field-notes.md#find-the-right-report), find field reports

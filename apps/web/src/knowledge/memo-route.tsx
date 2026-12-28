@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -132,7 +133,10 @@ export function KnowledgeHome({
       />
     );
   }
-  const destinationClass = buttonVariants({ variant: 'ghost', className: memoShortcut });
+  const destinationClass =
+    canList && !capture && access
+      ? shellNavigationLinkClass
+      : buttonVariants({ variant: 'ghost', className: memoShortcut });
   const notebookAction = directory ? (
     <Link to="/knowledge" search={{ view: 'notebooks' }} preload={false} className={destinationClass}>
       <NotebookTabs aria-hidden />
@@ -159,7 +163,13 @@ export function KnowledgeHome({
   const visitor =
     !view && !capture && session.state === 'signed-out' && !failed && source.read()?.state === 'signed-out';
   const admitted =
-    view === 'journal' ? canList && access?.can('search') : view === 'templates' ? canCapture : canCapture || canList;
+    view === 'tasks'
+      ? canList && access?.can('search') && access.can('read')
+      : view === 'journal'
+        ? canList && access?.can('search')
+        : view === 'templates'
+          ? canCapture
+          : canCapture || canList;
   const destination = `/${locale}/knowledge${capture ? '/new' : view ? '?view=' + view : ''}`;
   return (
     <div
@@ -170,7 +180,11 @@ export function KnowledgeHome({
           <ProductHeading product="notes" />
           {view && (
             <h2 className="text-lg font-semibold">
-              {view === 'journal' ? m.notes_daily_journal() : m.notes_form_title()}
+              {view === 'journal'
+                ? m.notes_daily_journal()
+                : view === 'tasks'
+                  ? m.notes_tasks_title()
+                  : m.notes_form_title()}
             </h2>
           )}
           {session.state === 'signed-in' && notebookAction}
@@ -196,13 +210,14 @@ export function KnowledgeHome({
             {m.knowledge_navigation_retry()}
           </Button>
         </div>
-      ) : !access || !returning || exposure.isPending ? (
+      ) : !access || !returning || !viewer || exposure.isPending ? (
         <p role="status">{m.knowledge_private_preparing()}</p>
       ) : !admitted ? (
         <p role="status">{m.knowledge_navigation_denied()}</p>
       ) : (
         <AuthoringDepartureBoundary key={owner + (view ?? '')} sessionBound fallbackFocus={selectionFallbackFocus}>
           <MemoWorkspace
+            accountId={viewer}
             operations={access}
             locale={locale}
             returning={returning}

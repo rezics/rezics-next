@@ -333,7 +333,10 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
     );
   }
   if (path === '/knowledge' || path === '/knowledge/new') {
-    if (url.search && (path !== '/knowledge' || !['?view=journal', '?view=templates'].includes(url.search)))
+    if (
+      url.search &&
+      (path !== '/knowledge' || !['?view=journal', '?view=templates', '?view=tasks'].includes(url.search))
+    )
       return false;
     if (filename === 'memo-template.txt') return path === '/knowledge';
     if (/^memo-progress-[1-9]\d{12}\.json$/u.test(filename)) return true;

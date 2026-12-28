@@ -3,7 +3,7 @@ import { browserObservation } from '../reader/lifetime';
 import { startTrail, type PageTrail } from '../search/visited-pages';
 import type { MemoFilters, MemoState } from './memo';
 
-/** Only this visit knows the extra label. The reader projects it out before every search. */
+/** The reader applies the second label locally, including when reopening a saved view. */
 export type MemoCriteria = MemoFilters & { alsoTag?: string };
 
 type Position = {
@@ -21,6 +21,7 @@ export function firstMemos(filters: MemoCriteria = {}): MemoPosition {
 }
 
 export type MemoPlace = {
+  tasks?: boolean;
   active: MemoPosition;
   trashed: MemoPosition;
   list: MemoState;

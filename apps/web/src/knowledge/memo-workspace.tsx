@@ -21,6 +21,15 @@ import {
 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { ProductHeading } from '../shell/page-heading';
+import { useShellContextNavigationSelection } from '../shell/contextual-navigation';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
+import { productName } from '../shell/product-navigation';
+import { getLocale } from '../paraglide/runtime.js';
+import { MemoNavigation, memoSections, type MemoDestination, type MemoSection } from './memo-navigation';
+import { MemoTasks } from './memo-tasks';
+import { DeviceMemos } from './memo-device-import';
+import { useMemoViewList, sameCriteria } from './memo-view-list';
+import { MemoViewButton, MemoViewLinks } from './memo-views';
 import { MemoPortability } from './memo-portability';
 import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
 import { day, journalDay } from './memo-days';
@@ -184,9 +193,10 @@ function MemoTools({ children }: { children: ReactNode }) {
   );
 }
 
-export type MemoStart = 'journal' | 'templates';
+export type MemoStart = 'journal' | 'templates' | 'tasks';
 
 export function MemoWorkspace({
+  accountId,
   operations,
   locale,
   returning,
@@ -198,6 +208,7 @@ export function MemoWorkspace({
   operations: MemoOperations;
   locale: string;
   returning: ReturnType<typeof memoReturn>;
+  accountId: string;
   capture: boolean;
   start: MemoStart | undefined;
   notebooks: ReactNode;
@@ -212,6 +223,7 @@ export function MemoWorkspace({
         active: start === 'journal' ? journalDay(firstMemos(), day(new Date().toISOString())) : firstMemos(),
         trashed: firstMemos(),
         list: 'active',
+        tasks: start === 'tasks',
       },
     };
   }
@@ -225,6 +237,8 @@ export function MemoWorkspace({
   const [blank, setBlank] = useState<MemoHit['passage']>();
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
+  const workspace = listAvailable && !capture;
+  const savedViews = useMemoViewList(workspace && operations.can('search'));
   const [head, setHead] = useState<MemoDetail>();
   const [topic, setTopic] = useState<MemoTopicVisit & { unavailable: () => void }>();
   const [linked, setLinked] = useState<LinkVisit>();
@@ -242,6 +256,10 @@ export function MemoWorkspace({
   const [history, setHistory] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [list, setList] = useState<MemoState>(place.list);
+  const [tasks, setTasks] = useState(!!place.tasks && operations.can('read') && operations.can('search'));
+  const [taskRisk, setTaskRisk] = useState<'pending' | 'draft' | null>(null);
+  const [browse, setBrowse] = useState(place.active);
+  const selectSection = useShellContextNavigationSelection(operations);
   const [refresh, setRefresh] = useState(0);
   const [timeline, setTimeline] = useState(0);
   // Both a list refresh and a new timeline can change tag membership. Restart only the suggestions.
@@ -310,6 +328,20 @@ export function MemoWorkspace({
   );
 
   const { paused, setPaused, requestNavigation, requestDiscard } = usePausedMemo(navigate);
+  useAuthoringDeparture(
+    () => !!taskRisk,
+    taskRisk === 'pending',
+    String(taskRisk),
+    undefined,
+    undefined,
+    undefined,
+    {
+      title: m.knowledge_note_leave_title(),
+      unsaved: m.knowledge_note_leave_unsaved(),
+      pending: m.knowledge_note_leave_pending(),
+    },
+    ({ pathname, search }) => JSON.stringify([pathname, search]),
+  );
   const [missed, setMissed] = useState(false);
   const reveal = useMemo(
     () => (restore: EditorEditPositionRestorer | null) => {
@@ -361,7 +393,7 @@ export function MemoWorkspace({
 
   // A Subject search borrows the timeline without replacing its return coordinate or the editor.
   function findTopic(next?: MemoTopicVisit) {
-    if (!operations.current()) return;
+    if (!operations.current() || taskRisk) return;
     function unavailable() {
       if (!next) return;
       const { memoId, versionId, slot, proof } = next.query;
@@ -383,6 +415,24 @@ export function MemoWorkspace({
   function showState(next: MemoState) {
     place.list = next;
     setList(next);
+  }
+
+  function switchSection(next: MemoDestination) {
+    if (!operations.current() || taskRisk) return;
+    place.tasks = next === 'tasks';
+    setTasks(place.tasks);
+    setTopic(undefined);
+    showState(next === 'trash' ? 'trashed' : 'active');
+    if (next !== 'trash' && next !== 'tasks') {
+      const active =
+        next === 'journal'
+          ? journalDay(place.active, day(new Date().toISOString()))
+          : firstMemos(next === 'pinned' ? { pinned: true } : next === 'recent' ? {} : next);
+      place.active = active;
+      setBrowse(active);
+    }
+    if (next !== 'tasks') setTimeline((n) => n + 1);
+    selectSection(true, () => timelineRef.current?.querySelector('h2'));
   }
 
   // A new capture can land before the cursor, including inside a window that search skipped.
@@ -681,11 +731,11 @@ export function MemoWorkspace({
       else void read({ memoId: row.memoId, ...(hit ? { hit } : {}) });
     });
   }
-  function insertTemplate(value: DocumentSnapshot, tags: string[]) {
+  function insertTemplate(value: DocumentSnapshot, tags: string[], starter = false) {
     if (pending.current || dirty || locked.current || blocked || body.current !== base.current || !operations.current())
       return false;
     reset(value);
-    const round = documentChecklist(value.doc).total > 0;
+    const round = !starter && documentChecklist(value.doc).total > 0;
     setBlank(round ? undefined : findSnapshotPassages(value, '___', 0, 1).passages[0]);
     setCopied(round ? 'round' : 'form');
     setOrganization({ ...organize(), tags });
@@ -718,6 +768,7 @@ export function MemoWorkspace({
   const openCopy = dirty && writable && !changing;
   const pausedCopy = paused && operations.can(paused.head ? 'revise' : 'create') ? paused : undefined;
   const readOnly =
+    taskRisk === 'pending' ||
     !writable ||
     lifecycle ||
     (unresolved && !operations.can('read')) ||
@@ -727,12 +778,65 @@ export function MemoWorkspace({
     !progress.review.continuing &&
     !progress.review.conflict &&
     (!progress.review.receipt || (!head && !valid && !dirty));
+  const inTasks = tasks && !topic;
+  const mode: MemoSection = topic
+    ? 'results'
+    : inTasks
+      ? 'tasks'
+      : list === 'trashed'
+        ? 'trash'
+        : browse.beforeJournal
+          ? 'journal'
+          : browse.filters.pinned && Object.keys(browse.filters).length === 1
+            ? 'pinned'
+            : Object.keys(browse.filters).length
+              ? 'results'
+              : 'recent';
+  const allowViews = !topic && !inTasks && list === 'active' && !browse.beforeJournal;
+  const criteria = allowViews && Object.keys(browse.filters).length ? browse.filters : undefined;
+  const selectedView = criteria && savedViews?.views.find((view) => sameCriteria(view.filters, criteria));
   return (
     <>
+      {workspace && (
+        <MemoNavigation
+          operations={operations}
+          section={selectedView ? 'results' : mode}
+          destinations={notebooks}
+          choose={switchSection}
+          locked={!!taskRisk}
+          revision={tagRevision}
+          views={
+            savedViews && (
+              <MemoViewLinks list={savedViews} filters={criteria} choose={switchSection} locked={!!taskRisk} />
+            )
+          }
+        />
+      )}
       <header ref={workspaceHeader} className="@container scroll-mt-28 border-b border-border pb-2 lg:scroll-mt-20">
         <ProductHeading product="notes" />
         <div className="flex flex-wrap items-start gap-x-1 @4xl:items-center">
-          {notebooks}
+          {workspace ? (
+            <>
+              <WorkspaceSectionButton
+                label={productName('notes', getLocale())}
+                current={selectedView?.name ?? memoSections()[mode]}
+              />
+              {operations.can('create') && !head && !dirty && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control max-md:hidden"
+                  onClick={focusEditor}
+                  disabled={blocked}
+                >
+                  <Plus aria-hidden />
+                  {m.knowledge_memo_new()}
+                </Button>
+              )}
+            </>
+          ) : (
+            notebooks
+          )}
           {!capture && operations.can('create') && (
             <MemoTemplates
               operations={operations}
@@ -748,17 +852,25 @@ export function MemoWorkspace({
               <MemoTagBatch
                 locale={locale}
                 operations={operations}
-                disabled={blocked}
+                disabled={blocked || !!taskRisk}
                 openId={head?.memoId}
                 initial={() => place.active}
                 refresh={() => setRefresh((n) => n + 1)}
                 find={(tag) => {
-                  setTopic(undefined);
-                  place.active = firstMemos({ tag });
-                  setTimeline((n) => n + 1);
-                  showState('active');
+                  switchSection({ tag });
                 }}
                 results={() => timelineRef.current?.querySelector('h2') ?? false}
+              />
+            )}
+            {!capture && operations.can('create') && (
+              <DeviceMemos
+                operations={operations}
+                accountId={accountId}
+                locale={locale}
+                disabled={dirty || blocked || !!taskRisk}
+                onImported={() => {
+                  if (operations.current()) includeNewCaptures();
+                }}
               />
             )}
             <MemoPortability
@@ -789,7 +901,10 @@ export function MemoWorkspace({
         <div
           ref={focus}
           tabIndex={-1}
-          className="min-w-0 scroll-mt-24 space-y-3 focus:outline-none lg:col-start-2 lg:row-start-1"
+          className={
+            'min-w-0 scroll-mt-24 space-y-3 focus:outline-none lg:col-start-2 lg:row-start-1' +
+            (inTasks && !head && !waiting ? ' max-lg:order-2' : '')
+          }
         >
           {paused && (
             <PausedDraft
@@ -1169,7 +1284,11 @@ export function MemoWorkspace({
           {head && !blocked && (
             <div className="space-y-1 border-t border-border pt-1" key={head.versionId}>
               <MemoLinks
-                find={listAvailable && operations.can('read') && operations.can('search') ? findTopic : undefined}
+                find={
+                  listAvailable && !taskRisk && operations.can('read') && operations.can('search')
+                    ? findTopic
+                    : undefined
+                }
                 detail={head}
                 locale={locale}
                 remove={actions && writable ? (remove) => link({ remove }) : undefined}
@@ -1285,52 +1404,90 @@ export function MemoWorkspace({
             ref={timelineRef}
             className="min-w-0 lg:sticky lg:top-20 lg:col-start-1 lg:row-start-1 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:border-e lg:border-border lg:pe-4"
           >
-            <MemoRows
-              topic={topic}
-              initial={
-                topic
-                  ? firstMemos(list === 'active' && !place.active.beforeJournal ? place.active.filters : {})
-                  : place[list]
-              }
-              taskBlocked={dirty || switchBlocked}
-              reviewWeek={
-                operations.can('read') && operations.can('create')
-                  ? (date, onTasks) => (
-                      <MemoWeekReview
-                        onTasks={onTasks}
-                        date={date}
-                        locale={locale}
-                        operations={operations}
-                        busy={blocked || dirty}
-                        editor={() => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false}
-                        onDraft={(value) => {
-                          if (pending.current || dirty || locked.current || blocked || !operations.current())
-                            return false;
-                          reset(value);
-                          focusEditor();
-                          return true;
-                        }}
-                      />
-                    )
-                  : undefined
-              }
-              writeToday={operations.can('create') && !blocked ? (head ? startMemo : focusEditor) : undefined}
-              remember={(position) => {
-                if (!topic) place[list] = position;
-              }}
-              openId={head?.memoId}
-              key={topic ? 'topic' + timeline : list === 'active' ? list + timeline : list}
-              revision={refresh}
-              onRefresh={() => setRefresh((n) => n + 1)}
-              locale={locale}
-              operations={operations}
-              list={{ kind: topic ? 'active' : list }}
-              select={(row, hit) => {
-                if ('memoId' in row) open(row, hit);
-              }}
-              disabled={unresolved || progress.state === 'reading'}
-              toggle={() => (topic ? findTopic() : showState(list === 'active' ? 'trashed' : 'active'))}
-            />
+            {inTasks ? (
+              <MemoTasks
+                operations={operations}
+                locale={locale}
+                revision={refresh + timeline}
+                protectedIds={[dirty ? head?.memoId : undefined, paused?.head?.memoId]}
+                blocked={switchBlocked || dirty}
+                open={open}
+                onGuard={setTaskRisk}
+                onSaved={(receipt, created) => {
+                  if (created && !place.active.beforeJournal) place.active = firstMemos(place.active.filters);
+                  if (
+                    receipt.memoId === head?.memoId &&
+                    !dirty &&
+                    !pending.current &&
+                    body.current === base.current &&
+                    !blocked
+                  )
+                    void read({ memoId: receipt.memoId });
+                }}
+              />
+            ) : (
+              <MemoRows
+                onBrowse={(next) => {
+                  if (!topic && list === 'active') setBrowse(next);
+                }}
+                viewName={selectedView?.name}
+                viewButton={
+                  allowViews &&
+                  savedViews && (
+                    <MemoViewButton
+                      key={savedViews.access.key}
+                      list={savedViews}
+                      filters={criteria}
+                      choose={switchSection}
+                    />
+                  )
+                }
+                topic={topic}
+                initial={
+                  topic
+                    ? firstMemos(list === 'active' && !place.active.beforeJournal ? place.active.filters : {})
+                    : place[list]
+                }
+                taskBlocked={dirty || switchBlocked}
+                reviewWeek={
+                  operations.can('read') && operations.can('create')
+                    ? (date, onTasks) => (
+                        <MemoWeekReview
+                          onTasks={onTasks}
+                          date={date}
+                          locale={locale}
+                          operations={operations}
+                          busy={blocked || dirty}
+                          editor={() => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false}
+                          onDraft={(value) => {
+                            if (pending.current || dirty || locked.current || blocked || !operations.current())
+                              return false;
+                            reset(value);
+                            focusEditor();
+                            return true;
+                          }}
+                        />
+                      )
+                    : undefined
+                }
+                writeToday={operations.can('create') && !blocked ? (head ? startMemo : focusEditor) : undefined}
+                remember={(position) => {
+                  if (!topic) place[list] = position;
+                }}
+                openId={head?.memoId}
+                key={topic ? 'topic' + timeline : list === 'active' ? list + timeline : list}
+                revision={refresh}
+                onRefresh={() => setRefresh((n) => n + 1)}
+                locale={locale}
+                operations={operations}
+                list={{ kind: topic ? 'active' : list }}
+                select={(row, hit) => {
+                  if ('memoId' in row) open(row, hit);
+                }}
+                disabled={unresolved || progress.state === 'reading'}
+                toggle={() => (topic ? findTopic() : showState(list === 'active' ? 'trashed' : 'active'))}
+              />
+            )}
           </div>
         )}
       </div>

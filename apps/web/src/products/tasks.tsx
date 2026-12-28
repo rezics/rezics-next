@@ -30,6 +30,7 @@ import { storyTaskNames } from '../features/catalogue/subject-comparison/story-n
 import { planCopy } from '../library/reading-plan';
 import { storyTerms } from './story-terms';
 import { tableFileActions } from '../knowledge/table/file-actions';
+import { memoViewCopy } from '../knowledge/memo-views-copy';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { isSignedInPath } from '../session/guard';
@@ -76,6 +77,12 @@ function tasks(locale: Locale) {
         via: notes,
         privateAction: true,
         terms: 'memo diary',
+      }),
+      task(productPaths.notes, memoViewCopy(locale).tasks, ListChecks, {
+        search: { view: 'tasks' },
+        via: notes,
+        privateAction: true,
+        terms: 'memo checklist todo to-do',
       }),
       task(productPaths.notes, m.notes_form_title({}, o), FileText, {
         search: { view: 'templates' },

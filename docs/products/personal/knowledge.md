@@ -64,7 +64,9 @@ When signed in, write a thought and choose **Save** or press
 read it, even after you link it to a book or character. Save before refreshing
 the page or changing accounts.
 
-On a narrow screen, **More** opens the tools for tagging several memos,
+Use the Notes sidebar to switch between recent memos, your journal, tasks,
+pinned memos and Trash. On a phone, tap the current section to open the same menu.
+**More** opens the tools for tagging several memos,
 importing, exporting and getting help. **Templates** starts a recurring
 note directly. **Your notebooks** and **Research table** open separate
 workspaces. Available choices depend on your access.
@@ -87,7 +89,7 @@ page, reload, sign out or lose access. Save each one you want to keep.
 
 ## Revisit a day
 
-Open **Journal** beside the memo list or go to `/knowledge?view=journal`.
+Open **Journal** in Notes or go to `/knowledge?view=journal`.
 Sign in if asked. You start on today’s date in your device’s time zone.
 Tap a nearby day or enter a date and choose **Open day**.
 **Earlier entries** and **Later entries**
@@ -211,6 +213,19 @@ catalogue link. Check the selected Subject before confirming. If a linked
 Subject becomes unavailable, you can still edit the memo or remove the link.
 Changing a link leaves your Library alone.
 
+### Keep a search in the sidebar
+
+Open **Recent memos**. Choose a tag, add **Also tagged** in **Filters** and
+use **Tasks** → **With unfinished tasks**. Choose **Save view**, check the
+conditions, name it *Morning calls* and save. Find it under **Saved views** in
+the sidebar or phone menu. Each visit finds current matches. A date range
+keeps the original start and end times.
+
+Choose **Saved views** above the list to reorder, rename or remove a shortcut.
+To change what it finds, adjust the filters, choose **Save view**, then
+**Update view** beside the old name and select **Use the current filters**.
+Removing a view leaves your writing intact. Views belong to your account.
+
 ### Link a correction to the right survey
 
 1. Save both memos. Open the correction, then **Linked memos** → **Link a memo**.
@@ -236,7 +251,13 @@ and press Enter for the next. Save the memo. A plain example of Markdown
 such as `- [ ] send a count` can also appear in your writing without
 becoming a checkbox.
 
-**Tasks** → **With unfinished tasks** finds memos with at least one open
+Open **My tasks** from Notes or Products, or go to `/knowledge?view=tasks`.
+Type one task per line and choose **Add** to save them together as a memo.
+Check a box to change the original. **Undo** reverses that check.
+Choose the words to open that line in the memo, then **Back to list** to
+return. To find a completed checklist, switch from **Open** to **All**.
+
+In **Recent memos**, **Tasks** → **With unfinished tasks** finds memos with at least one open
 item. The words you search for can appear anywhere in the memo. For example,
 [“call Robin” may already be checked](../../research/product-visits/taskmatch.md)
 while “wash boots” is still open.

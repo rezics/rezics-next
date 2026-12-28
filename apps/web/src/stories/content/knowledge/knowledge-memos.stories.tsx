@@ -85,6 +85,8 @@ export const Recent: Story = {
   parameters: {
     admitted: [
       ...admitted,
+      'knowledge_memo.views',
+      'knowledge_memo.replace_views',
       'knowledge_notebook.owned_list',
       'knowledge_notebook.outline',
       'knowledge_document.private_read',
@@ -92,6 +94,22 @@ export const Recent: Story = {
     ],
   },
   render: screen('recent'),
+};
+export const SavedTimelines: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Open Morning calls to find unfinished tasks from North bank and Team A together. Narrow the search to Robin, save the result, then switch to Estuary log and back. Use Saved views to rename, reorder or remove a shortcut.',
+      },
+    },
+  },
+  render: screen('rounds'),
+};
+export const TaskInbox: Story = {
+  parameters: Recent.parameters,
+  render: screen('rounds', '/knowledge?view=tasks'),
 };
 export const Checklists: Story = {
   parameters: {

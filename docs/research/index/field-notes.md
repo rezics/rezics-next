@@ -11,6 +11,15 @@ or [an open notebook page](#add-one-passage). These visits draw on public manual
 The personal examples assume the same signed-in writer.
 Check each destination before saving or sending anything.
 
+## Start the morning round
+
+Keep several [visitor notes](../../products/personal/knowledge.md#try-notes-before-signing-in)
+in this browser. Copy just two into a personal account. [Save the search](../product-visits/inkhome.md)
+for the North bank team, then [check one call](../product-visits/mytasks.md).
+Which item remains? Name the [research table](../product-visits/tablehome.md) for this survey.
+Keep writing the [private notebook page](../product-visits/livewriting.md) while the previous
+paragraph saves.
+
 ## Find the right report
 
 Open the extracted [flomo HTML](../product-visits/flomo.md) in Notes. Two sightings differ only in time.

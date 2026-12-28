@@ -219,6 +219,9 @@ type ListProps = {
   list: Exclude<MemoList, { kind: 'search' }>;
   select: (row: MemoSummary | MemoRevision, hit?: MemoHit) => void;
   toggle?: () => void;
+  onBrowse?: (address: MemoPosition) => void;
+  viewName?: string | undefined;
+  viewButton?: ReactNode;
   taskBlocked?: boolean;
   reviewWeek?: ((date: string, onTasks: (rows: MemoSummary[]) => void) => ReactNode) | undefined;
   week?: boolean;
@@ -239,6 +242,9 @@ type ListProps = {
 };
 
 export function MemoRows({
+  onBrowse,
+  viewName,
+  viewButton,
   topic,
   locale,
   operations,
@@ -273,6 +279,7 @@ export function MemoRows({
     if (!operations.current()) return;
     if (next.filters !== address.filters) review.clear();
     remember?.(next);
+    onBrowse?.(next);
     setAddress(next);
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'nearest' });
@@ -306,7 +313,7 @@ export function MemoRows({
     // A short loading state can collapse the phone timeline. Leave the editor alone if focus moved on.
     const target = heading.current;
     if ((timeline || picker) && page && target && document.activeElement === target)
-      target.scrollIntoView({ block: 'start' });
+      target.scrollIntoView({ block: 'nearest' });
   }, [page, timeline, picker]);
   const title = topic
     ? m.notes_topic_title()
@@ -319,7 +326,7 @@ export function MemoRows({
           : journal
             ? m.notes_daily_journal()
             : filtering
-              ? m.notes_workspace_results()
+              ? (viewName ?? m.notes_workspace_results())
               : m.knowledge_memo_recent();
 
   function applyFilters(filters: MemoCriteria) {
@@ -406,9 +413,14 @@ export function MemoRows({
             <ArrowLeft aria-hidden />
           </Button>
         )}
-        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-32 text-base font-semibold lg:scroll-mt-44">
-          {title}
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="mr-auto min-w-0 scroll-mt-32 text-base font-semibold wrap-anywhere lg:scroll-mt-44"
+        >
+          <bdi>{title}</bdi>
         </h2>
+        {viewButton}
         {journal && writeToday && (
           <Button
             type="button"
@@ -420,7 +432,7 @@ export function MemoRows({
             <PenLine aria-hidden className="hidden @min-[20rem]:block" /> {m.notes_daily_write()}
           </Button>
         )}
-        {searchable && toggle && !journal && !topic && (
+        {searchable && toggle && !onBrowse && !journal && !topic && (
           <Button
             variant="ghost"
             className={knowledgeControl + ' px-1.5'}
@@ -436,7 +448,7 @@ export function MemoRows({
             {m.notes_topic_back()}
           </Button>
         )}
-        {toggle && !journal && !topic && (
+        {toggle && !onBrowse && !journal && !topic && (
           <Button variant="ghost" className={knowledgeControl + ' px-1.5'} onClick={toggle}>
             {kind === 'active' ? <Trash2 aria-hidden /> : <ArrowLeft aria-hidden />}
             {kind === 'active' ? m.knowledge_memo_trash() : m.knowledge_memo_recent()}

@@ -14,6 +14,7 @@ import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
 import { MemoTopics } from './knowledge-memo-topics';
+import { memoViewSet, type MemoViews } from '../../knowledge/memo-views-data';
 import { MemoRelations, relationChange } from './knowledge-memo-relations';
 import { isRecord } from './languages';
 
@@ -564,6 +565,21 @@ function setup(mode: Scenario) {
     failedPage: mode === 'list-failed',
     failedMonth: mode === 'calendar',
     changedDay: mode === 'calendar',
+    memoViews: {
+      versionId: crypto.randomUUID(),
+      views:
+        mode === 'rounds'
+          ? [
+              {
+                id: crypto.randomUUID(),
+                name: 'Morning calls',
+                filters: { tag: 'North bank', alsoTag: 'Team A', tasks: 'open' },
+              },
+              { id: crypto.randomUUID(), name: 'Estuary log', filters: { tag: 'Estuary', order: 'oldest' } },
+            ]
+          : [],
+    } as MemoViews,
+    viewCommands: new Map<string, { body: string; versionId: string }>(),
     commands: new Map<string, { content: string; value: ReturnType<typeof receipt> }>(),
   };
 }
@@ -889,6 +905,37 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   return { status: 200, ...value, headers };
 };
 export const routes: FakeRoute[] = ['GET', 'PUT', 'POST'].map((method) => ({ method, path, story: answer }));
+for (const method of ['GET', 'PUT']) {
+  routes.push({
+    method,
+    path: '/v1/accounts/' + knowledgeCreateAccount + '/knowledge/memo-views',
+    story: async ({ request }) => {
+      const visit = active;
+      if (!visit) return;
+      if (
+        storyAccountId() !== knowledgeCreateAccount ||
+        request.headers.get('authorization') !== 'Bearer recorded-story-token'
+      )
+        return { status: 403, code: 'forbidden', headers };
+      if (method === 'GET') return { status: 200, ...visit.memoViews, headers };
+      const key = request.headers.get('idempotency-key');
+      const input: unknown = await request.json();
+      if (!key || !isRecord(input) || active !== visit) return invalid;
+      const body = JSON.stringify(input);
+      const saved = visit.viewCommands.get(key);
+      if (saved) return saved.body === body ? { status: 200, versionId: saved.versionId, headers } : invalid;
+      if (input.expectedVersionId !== visit.memoViews.versionId) return stale;
+      const versionId = crypto.randomUUID();
+      try {
+        visit.memoViews = memoViewSet(versionId, input.views);
+      } catch {
+        return invalid;
+      }
+      visit.viewCommands.set(key, { body, versionId });
+      return { status: 200, versionId, headers };
+    },
+  });
+}
 routes.push({
   method: 'GET',
   path: '/v1/subjects/previews',

@@ -1,6 +1,8 @@
 // Only fixed start names can travel between product sites. A name never conveys access.
-export function isKnowledgeStart(view: unknown): view is 'notebooks' | 'table' | 'journal' | 'templates' {
-  return view === 'notebooks' || view === 'table' || view === 'journal' || view === 'templates';
+export type KnowledgeStart = 'notebooks' | 'table' | 'journal' | 'templates' | 'tasks';
+
+export function isKnowledgeStart(view: unknown): view is KnowledgeStart {
+  return view === 'notebooks' || view === 'table' || view === 'journal' || view === 'templates' || view === 'tasks';
 }
 
 /** Native Knowledge identifiers are lowercase UUID strings. */
