@@ -3655,6 +3655,7 @@
   "conversation_pair_keep": "나중에 다시 비교하려면 각 항목을 따로 검토하고 JSON으로 내보낸 후 두 파일을 함께 여세요.",
   "conversation_pair_large": "표시된 텍스트의 차이가 너무 커서 단어별로 강조할 수 없습니다.",
   "conversation_pair_missing": "이 경로에 이전 사용자 질문이 없습니다.",
+  "conversation_pair_prompts": "질문 차이 보기",
   "conversation_pair_return": "결과로 돌아가기",
   "conversation_pair_same": "표시된 메시지 내용이 같습니다. 질문과 첨부 파일을 확인하세요.",
   "conversation_pair_visible": "스포일러는 제외하며 숨긴 내용이 있는 메시지는 일반 텍스트로 변환합니다.",

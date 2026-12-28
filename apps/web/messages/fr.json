@@ -3655,6 +3655,7 @@
   "conversation_pair_keep": "Pour comparer à nouveau, vérifiez et exportez chaque côté séparément en JSON. Ouvrez les deux fichiers ensemble.",
   "conversation_pair_large": "Les textes visibles diffèrent trop pour surligner chaque mot.",
   "conversation_pair_missing": "Aucune question humaine antérieure dans cette branche.",
+  "conversation_pair_prompts": "Comparer les questions",
   "conversation_pair_return": "Revenir au résultat",
   "conversation_pair_same": "Les textes visibles sont identiques. Vérifiez les questions et les pièces jointes.",
   "conversation_pair_visible": "Cette vérification exclut les spoilers. Les messages avec du texte masqué passent en texte brut.",

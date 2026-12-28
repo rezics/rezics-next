@@ -3655,6 +3655,7 @@
   "conversation_pair_keep": "Para comparar más tarde, revisa y exporta cada lado por separado en JSON. Abre ambos archivos juntos.",
   "conversation_pair_large": "El texto visible difiere demasiado para resaltar palabras individuales.",
   "conversation_pair_missing": "No hay una pregunta humana anterior en esta rama.",
+  "conversation_pair_prompts": "Comparar las preguntas",
   "conversation_pair_return": "Volver al resultado",
   "conversation_pair_same": "El texto visible coincide. Revisa las preguntas y los adjuntos.",
   "conversation_pair_visible": "Esta revisión omite los spoilers. Los mensajes con texto oculto se convierten en texto plano.",

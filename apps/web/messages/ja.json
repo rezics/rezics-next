@@ -3655,6 +3655,7 @@
   "conversation_pair_keep": "後で比較するには、片方ずつ確認して JSON で書き出し、両方のファイルを一緒に開いてください。",
   "conversation_pair_large": "表示テキストの差が大きいため、単語ごとに強調できません。",
   "conversation_pair_missing": "この分岐に先行する人間の質問はありません。",
+  "conversation_pair_prompts": "質問の違いを表示",
   "conversation_pair_return": "検索結果に戻る",
   "conversation_pair_same": "表示されている本文は同じです。質問と添付ファイルを確認してください。",
   "conversation_pair_visible": "ネタバレ部分は除かれ、非表示の部分を含むメッセージはプレーンテキストになります。",

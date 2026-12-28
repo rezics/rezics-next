@@ -101,6 +101,30 @@ let the tutor try the three approved TXT files before showing the decisions. The
 away the answers. The table does not check the files, link them automatically or certify a
 submission. Use a separate approved process when the course needs the entire history.
 
+## Check the source of a translation
+
+In guest [Dialogue](../../docs/products/personal/conversations.md#compare-two-exports),
+choose [one](translation/translation-1.md), [two](translation/translation-2.md)
+and [three](translation/translation-3.md) together as raw Markdown files. These
+fictional samples have the same title. Each alternates an English passage under
+`## Human Source` with a Chinese rendering under a coded human name. The numbers
+in the interface follow import order. Confirm the speaker in each reading.
+
+1. Search **visible message text** for `就收了`. Compare message #4 in the first
+   two samples. Both sources say *night ferry*. One rendering keeps the name 夜渡船.
+   The other uses 末班船, the last boat. Check the opening in #2 before deciding
+   whether the change loses something.
+2. Choose **Back**, remove the second choice and choose the third sample's #4.
+   Four o'clock and five o'clock now disagree. Choose **Show prompt changes**.
+   Both numbers switch to #3. The English passage itself changed from *four*
+   to *five*. Ask for the agreed source before requesting a correction.
+3. Clear the checkbox. **Return to result** on the third copy leads back to the
+   selected answer. Record the term decision separately in [Terms](terms.research-table.json).
+
+For a [second commission](../../docs/research/opportunities/publishing.md#compare-sample-translations-of-the-same-passage)
+let another editor try to find the mismatched source without the answer key.
+Only use material you are allowed to handle. Prepare any required blinding separately.
+
 ## Check a review promise
 
 Open [Review dates](review-dates.research-table.json). Choose **Import rows → Choose CSV file**

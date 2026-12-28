@@ -3655,6 +3655,7 @@
   "conversation_pair_keep": "Für einen späteren Vergleich prüfe und exportiere jede Seite einzeln als JSON. Öffne beide Dateien zusammen.",
   "conversation_pair_large": "Der sichtbare Text unterscheidet sich zu stark, um einzelne Wörter zu markieren.",
   "conversation_pair_missing": "In diesem Zweig gibt es keine frühere Frage einer Person.",
+  "conversation_pair_prompts": "Unterschiede der Fragen anzeigen",
   "conversation_pair_return": "Zum Ergebnis",
   "conversation_pair_same": "Der sichtbare Nachrichtentext stimmt überein. Prüfe Fragen und Anhänge.",
   "conversation_pair_visible": "Diese Prüfung lässt Spoiler aus. Nachrichten mit verborgenem Text werden zu Klartext.",

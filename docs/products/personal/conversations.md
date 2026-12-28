@@ -76,7 +76,9 @@ If a passage changed or access failed, use **Read again** for a current result
 or search for the earlier draft again. Choose a fresh match.
 
 Check the prompt on each branch before drawing conclusions from the highlighted
-words. **Return to result** takes you to the occurrence or shows the verified
+words. If the visible prompts differ, choose **Show prompt changes**. Clear it
+to go back to the same difference in the answers.
+**Return to result** takes you to the occurrence or shows the verified
 excerpt from your earlier search. **Read branch** opens the saved context.
 Leaving Private drafts clears both choices.
 
@@ -88,7 +90,15 @@ message. Search again and choose a message from another conversation. Even when
 titles match, each side has its own conversation number, message number and path.
 
 Read the questions first. The nearest earlier human message may be missing.
-Step through the changed words and check each side’s sources and warnings.
+When both are available and the visible text differs, choose **Show prompt changes**.
+The message numbers above the readings switch to those prompts. Use the arrows to
+check the changes. Clear the checkbox to return to the answers. Each comparison
+keeps its own place while open. Your choices for review stay the same.
+
+For example, [two translations](../../../examples/opportunities/README.md#check-the-source-of-a-translation)
+can give different departure times because the source time changed.
+When too much text differs for highlighting, read both passages in full.
+Check each side’s sources and warnings even when all the visible words match.
 **Return to result** restores that search. Remove either choice to change it.
 
 Choose **Review only** on one side. Check the numbers before including a question

@@ -103,6 +103,15 @@ in total. Group changed runs by common text offset. Moving to a change scrolls
 each affected reading to its mark. Longer changes still show both complete visible
 texts, without word marks.
 
+When both nearest human turns exist and their visible text differs, **Show prompt changes**
+uses those turns for the summary, highlights and navigation. Without it, a changed time at
+the end of a long source can sit below both scroll positions. The [shared comparison](../apps/web/src/conversations/archive-comparison.tsx)
+applies the same bounded alignment to only the active pair. Switching pairs can repeat that
+work. It keeps two change positions and needs no further draft read or archive scan.
+The answer selections, review choices and search return destinations stay fixed.
+Missing earlier turns never substitute an empty prompt. Attachments, references and hidden
+words remain outside both alignments.
+
 **Review only** opens a single source with the indicated numbers selected and aliases on.
 Only a direct edge between selected turns survives projection. A JSON preview from this
 comparison flattens bodies containing concealed content to visible text before applying

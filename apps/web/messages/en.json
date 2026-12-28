@@ -3655,6 +3655,7 @@
   "conversation_pair_keep": "To compare again later, review and export each side separately as JSON. Open both files together.",
   "conversation_pair_large": "The visible text differs. Too much changed to highlight individual words.",
   "conversation_pair_missing": "No earlier human prompt on this path.",
+  "conversation_pair_prompts": "Show prompt changes",
   "conversation_pair_return": "Return to result",
   "conversation_pair_same": "The visible message text matches. Check the prompts and attachments.",
   "conversation_pair_visible": "This review omits spoilers. Messages with hidden text become plain text.",

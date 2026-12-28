@@ -3655,6 +3655,7 @@
   "conversation_pair_keep": "若要日后比较，请分别检查两边的内容并导出为 JSON，再一起打开这两个文件。",
   "conversation_pair_large": "可见文本差异过大，无法逐词标出。",
   "conversation_pair_missing": "此分支上没有更早的用户提问。",
+  "conversation_pair_prompts": "对比提问差异",
   "conversation_pair_return": "返回结果",
   "conversation_pair_same": "可见的消息文本相同。请核对提问和附件。",
   "conversation_pair_visible": "本次检查会略去剧透，并将含隐藏内容的消息转为纯文本。",
