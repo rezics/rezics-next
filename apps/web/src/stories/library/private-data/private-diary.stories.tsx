@@ -7,7 +7,12 @@ import { recordedDayLabel } from '../../../library/activity/private-diary/timeli
 import { ReadingPeriod } from '../../../library/activity/private-diary/reading-period';
 import type { ReportedYearSummary } from '../../../library/activity/private-diary/native';
 import { PageStory, PatternStory } from '../../page';
-import { diarySessionId, setPrivateDiaryScenario, type PrivateDiaryScenario } from '../../../kernel/fake/private-diary';
+import {
+  diarySessionId,
+  setPrivateDiaryScenario,
+  setViewingDatesStory,
+  type PrivateDiaryScenario,
+} from '../../../kernel/fake/private-diary';
 
 const meta = {
   title: 'Library/Private Data/Private Diary',
@@ -112,6 +117,18 @@ export const FilmJournal = diaryRoute(
   '/library/history',
   'Illustrative viewings of Brazil. Compare the two cuts recorded on the same day. Change only the studio cut’s reported finish and open the saved month. A later page has a linked version with no visible label and no reported date.',
 );
+export const ViewingDates: Story = {
+  beforeEach: setViewingDatesStory,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open the first Brazil and all its completed viewings. Compare its first date with the earlier Director’s cut on the next page. The first row there withholds its journal. The following two share a label but have distinct linked IDs. The last has no reported date. The other Brazil in History is an unrelated film.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed In" path="/library/history" />,
+};
 export const Watchlist: Story = {
   parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
   beforeEach() {

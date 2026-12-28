@@ -139,6 +139,7 @@ type State = {
   conflicted: boolean;
   reopened?: string;
   viewings: DiaryOccurrence[];
+  compareDates?: boolean;
 };
 let state: State | undefined;
 export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario, loseJournalReply = false) {
@@ -262,6 +263,44 @@ function filmRows(rows: DiaryOccurrence[]): DiaryOccurrence[] {
   ];
 }
 
+const withheldViewing = '0192f3a0-6c1e-7b2a-9d4e-000000002818';
+
+// Only the date comparison story spans multiple pages of one film in Completed.
+export function setViewingDatesStory() {
+  setPrivateDiaryScenario('film');
+  if (!state) return;
+  state.compareDates = true;
+  const [first, , unlinked] = filmRows(originalRows());
+  const namesake = watchlist[1]!;
+  const otherCut = { ...first!.versionSubject!, id: '0192f3a0-6c1e-7b2a-9d4e-000000002905' };
+  state.viewings = [
+    {
+      ...unlinked!,
+      id: '0192f3a0-6c1e-7b2a-9d4e-000000002900',
+      subjectId: namesake.id,
+      subject: { id: namesake.id, label: namesake.title, language: 'en', film: true },
+      recordedStartedAt: '2026-11-13T14:00:00.000Z',
+      recordedCompletedAt: '2026-11-13T16:00:00.000Z',
+    },
+    ...Array.from({ length: 20 }, (_, index): DiaryOccurrence => ({
+      ...(index < 17 ? unlinked! : first!),
+      id: '0192f3a0-6c1e-7b2a-9d4e-00000000' + (2801 + index),
+      ...(index === 19 ? { versionSubjectId: otherCut.id, versionSubject: otherCut } : {}),
+      recordedStartedAt: new Date(Date.UTC(2026, 9, 17 - index, 18)).toISOString(),
+      recordedCompletedAt: new Date(Date.UTC(2026, 9, 17 - index, 21)).toISOString(),
+      reportedDates:
+        index === 17
+          ? { availability: 'unavailable' }
+          : {
+              availability: 'available',
+              revision: 1,
+              startDate: null,
+              finishDate: index >= 18 ? { year: 2019 } : { year: 2024, month: 12, day: 20 - index },
+            },
+    })),
+  ];
+}
+
 // A complete page without a match precedes four separate completions of one work.
 function undatedRows(rows: DiaryOccurrence[]): DiaryOccurrence[] {
   const paperback = rows[0]!;
@@ -343,7 +382,9 @@ function journal(current: State, id: string): ProgressSessionJournal {
 }
 function occurrences(current: State): DiaryOccurrence[] {
   if (current.scenario === 'first-use') return [];
-  return [...current.viewings, ...scenarioRows(current.scenario)].map((original) => {
+  const rows = [...current.viewings, ...scenarioRows(current.scenario)];
+  if (current.compareDates) rows.sort((a, b) => b.recordedStartedAt.localeCompare(a.recordedStartedAt));
+  return rows.map((original) => {
     const row =
       current.reopened && original.id === diarySessionId
         ? { ...original, state: 'active' as const, recordedCompletedAt: null, revision: original.revision + 1 }
@@ -506,7 +547,15 @@ export const routes: FakeRoute[] = [
             },
           };
         });
-      return { status: 200, viewerState: 'signed_in', progressSessions, next: null, headers };
+      const offset = state.compareDates && query.get('cursor') === diaryOlderCursor ? 20 : 0;
+      const next = state.compareDates && progressSessions.length > offset + 20 ? diaryOlderCursor : null;
+      return {
+        status: 200,
+        viewerState: 'signed_in',
+        progressSessions: state.compareDates ? progressSessions.slice(offset, offset + 20) : progressSessions,
+        next,
+        headers,
+      };
     },
   },
   {
@@ -747,6 +796,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/progressSessions\/([^/]+)\/journal$/,
     story: ({ match }) => {
       if (!state || !rowFor(match![1]!)) return;
+      if (state.compareDates && match![1] === withheldViewing) return { status: 403, code: 'forbidden', headers };
       if (
         !state.failed &&
         ((state.scenario === 'conflict-retry' && state.conflicted) ||
