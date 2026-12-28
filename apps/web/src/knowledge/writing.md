@@ -315,6 +315,27 @@ and [source limits](../../../../docs/research/product-visits/vaultimport.md).
 [Backup restore](../../../../docs/knowledge/references.md#restore-authoring-files)
 has separate grants and a different file format.
 
+### Finish an unfiled page later
+
+The [first-page editor](first-page-recovery.tsx) can offer a [local file](first-page-file.ts)
+only at the explicit notebook start. Follow the [current visit boundary](../../../../docs/knowledge/objects.md)
+and keep the unsaved warning. No background retention, tab transfer or browser cache.
+An existing page has a separate [changes file](history-recovery.md#keep-unsaved-writing).
+
+The writer explicitly chooses the unencrypted JSON file. It holds the account ID,
+time, title, Blocks snapshot, language, licence, additional Subject IDs and checked
+reference manifest. Exclude notebook placement, source receipts, session state and
+commands. Use the same reader for both directions. Require matching account, a
+closed shape, valid document and reference pairs, at most 2 MiB, 20,000 nodes,
+depth 64 and 256 labelled web or mail links. Keep the href only. Reject media,
+mentions and extensions other than registered references. No partial transfer.
+
+The review shows inert text. Include hidden text, private IDs and link destinations
+only with approval. Require the original untouched editor object and a live owner.
+Apply once into the new draft, then review the destination and save separately.
+Changing tabs or opening another file cannot update the working draft. See the
+[recovery visit](../../../../docs/research/product-visits/unfinishedpage.md).
+
 ### Write from a saved memo
 
 **Write in a notebook** starts from a saved memo with no open changes or paused draft.

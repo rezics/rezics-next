@@ -16,6 +16,7 @@ import { NotebookHandover } from './notebook-handover';
 import { ReviewPrivateRevision, type DestinationCheck } from './revision-destination';
 import { InsertSavedMemo } from './memo-insert';
 import { FirstPageMemos } from './first-page-memos';
+import { FirstPageRecovery } from './first-page-recovery';
 import { firstPageCopy } from './first-page-copy';
 import { ProgressPicker, type ProgressPickerSubject } from '../library/activity/progress/progress-picker';
 import { fitsMemoAppend } from './memo-selection';
@@ -857,6 +858,7 @@ function PrivateKnowledgeEditor({
     subjectIds: [],
     ...initialWriting,
   }));
+  const [blankPage] = useState(writeFirst ? documentDraft : undefined);
   const documentDraftRef = useRef(documentDraft);
   const [requireUnshared, setRequireUnshared] = useState(writeFirst || !!initialWriting);
   const [lastMemoId, setLastMemoId] = useState<string>();
@@ -2727,11 +2729,38 @@ function PrivateKnowledgeEditor({
     return (
       <PrivatePageFrame
         returnLink={
-          'destination' in address ? returnToMemo || (
-            <Link to="/knowledge" search={{}} preload={false} className={knowledgeActionLink + ' gap-2 text-sm'}>
-              <ArrowLeft aria-hidden className="size-4 shrink-0" />
-              {m.knowledge_memo_recent({}, options)}
-            </Link>
+          'destination' in address ? (
+            <>
+              {returnToMemo || (
+                <Link to="/knowledge" search={{}} preload={false} className={knowledgeActionLink + ' gap-2 text-sm'}>
+                  <ArrowLeft aria-hidden className="size-4 shrink-0" />
+                  {m.knowledge_memo_recent({}, options)}
+                </Link>
+              )}
+              {!documentReceipt && !documentFrozen && !notebookIntent && !access.collaborationRole && (
+                <FirstPageRecovery
+                  viewer={access.viewer}
+                  locale={locale}
+                  draft={documentDraft}
+                  clean={documentDraft === blankPage}
+                  disabled={editorPending || commandUnresolved}
+                  current={() =>
+                    active.current && documentDraftRef.current === documentDraft &&
+                    !editorPendingRef.current && !commandInFlight.current &&
+                    !documentIntentRef.current && !notebookIntentRef.current
+                  }
+                  apply={(writing) => {
+                    if (documentDraftRef.current !== blankPage) return;
+                    setDocumentDraft(writing);
+                    setRequireUnshared(true);
+                    setReviewedLocation(null);
+                    setPrivateRevision(true);
+                    setEditorGeneration((version) => version + 1);
+                  }}
+                  editor={() => writingArea.current?.querySelector<HTMLElement>('[contenteditable="true"]') ?? false}
+                />
+              )}
+            </>
           ) : address.subjectId === undefined ? (
             <Link
               to="/knowledge/notebooks/$notebookId"
