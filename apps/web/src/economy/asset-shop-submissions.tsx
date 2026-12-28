@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ShopAdmission, ShopFile, ShopRequest, ShopResult } from './asset-shop';
+import type { ShopCreatorPicker } from './asset-shop-fields';
 import { ProposalForm, SaleTerms, prepareProposal, type Draft } from './asset-shop-proposal';
 import { receivedBytes, uploadAsset, type Progress, type Publish } from './asset-shop-upload';
 import { EconomyNotice } from './frame';
@@ -134,11 +135,12 @@ function Submission({
 }
 
 export function ShopSubmissions({
+  AccountPicker,
   request,
   subject,
   locale,
   admission,
-}: {
+}: ShopCreatorPicker & {
   request: (input: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
   subject: string;
   locale: string;
@@ -305,6 +307,7 @@ export function ShopSubmissions({
               {currency ? (
                 <ProposalForm
                   key={JSON.stringify([subject, currency.assetId])}
+                  AccountPicker={AccountPicker}
                   subject={subject}
                   review={start}
                   currency={currency}

@@ -3,6 +3,7 @@ import { preparePrivatePage } from '../../kernel/client';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { pathManagerHref } from '../../paths/address';
+import { AccountChoiceLabel, AccountPicker } from '../../accounts/account-picker';
 import { pathFailure } from '../../paths/editor';
 import { readPaths, readPathSearch } from '../../paths/server';
 import { PathsWorkspace } from '../../paths/workspace';
@@ -53,6 +54,7 @@ function PathsRoute() {
   return (
     <PathsWorkspace
       key={JSON.stringify([session.subject, session.csrfToken, search])}
+      people={{ AccountPicker, AccountChoiceLabel }}
       data={data}
       search={search}
       navigate={(next) => navigate({ search: next })}
