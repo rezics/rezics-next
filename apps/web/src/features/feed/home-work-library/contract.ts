@@ -1,7 +1,7 @@
 import { QUESTION } from '../../../ratings/question-ids';
 import type { FeedItem, FeedPage } from '../../pages/home-feed-read';
 import type { SubjectOwnRating } from '../../pages/subject-ratings';
-import type { SubjectSlotEntry } from '../../../library/subject-slot';
+import type { SubjectSlotEntry } from '../../../library/subject-slot-contract';
 
 /** The native composition owns one page, bounded before any Subject deduplication. */
 export const HOME_WORK_LIBRARY_PAGE_SIZE = 100;

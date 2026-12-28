@@ -3,11 +3,8 @@ import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
-import type {
-  SubjectLibrarySlotData,
-  SubjectLibraryMutationResponse,
-  SubjectSlotCollectionsResult,
-} from '../src/library/subject-slot';
+import type { SubjectLibrarySlotData, SubjectLibraryMutationResponse } from '../src/library/subject-slot-contract';
+import type { SubjectSlotCollectionsResult } from '../src/library/subject-collection-journey/chooser-read';
 import type { SubjectLabelMutationResult, searchSubjectLabels } from '../src/library/subject-labels.ts';
 import type { SessionEnv } from '../src/session/client';
 import * as start from '../.storybook/react-start';
@@ -97,8 +94,8 @@ const { m } = await import('../src/paraglide/messages.js');
 const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');
 const { duringPublicCacheRender } = await import('../src/security/page-cache');
-const { loadSubjectLabelDocument, loadSubjectLibrarySlot, loadSubjectLibraryCollections } =
-  await import('../src/library/subject-slot');
+const { loadSubjectLabelDocument, loadSubjectLibrarySlot } = await import('../src/library/subject-slot-read');
+const { loadSubjectLibraryCollections } = await import('../src/library/subject-collection-journey/chooser-read');
 const { searchSubjectLabels: realSearch } = await import('../src/library/subject-labels.ts');
 const { createKernelClient } = await import('@rezics/client');
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;

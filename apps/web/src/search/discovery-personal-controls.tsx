@@ -2,7 +2,7 @@ import { useId, useState, useSyncExternalStore } from 'react';
 import { RecordAudienceField, useRecordDefault, type RecordAudience } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
-import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot';
+import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot-contract';
 import { RatingControlView } from '../features/pages/rating-control';
 import type { RatingQuestion } from '../features/pages/subject-ratings';
 import type { DiscoveryCommandResult } from './discovery-personal-state';

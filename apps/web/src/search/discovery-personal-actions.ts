@@ -1,5 +1,5 @@
 import type { RecordAudience } from '../library/record-audience';
-import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot';
+import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot-contract';
 import type {
   DiscoveryCommandResult,
   DiscoveryPersonalPage,

@@ -6,7 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import { useOperation } from '../../kernel/exposure';
 import { EditionReadRetry } from '../../library/subject-entry-state-review/edition-result';
 import { subjectSlotReturnTo } from '../../library/subject-slot-return-context';
-import type { SubjectLibrarySlotData } from '../../library/subject-slot';
+import type { SubjectLibrarySlotData } from '../../library/subject-slot-contract';
 import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
 import { entryTargetScope } from '../../library/entry-title';
 import { RichPrivateEntry } from '../../library/rich-private-entry/view';

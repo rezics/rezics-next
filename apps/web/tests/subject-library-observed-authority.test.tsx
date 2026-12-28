@@ -2,11 +2,8 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useState, type ComponentProps } from 'react';
-import type {
-  SubjectLibrarySlotData,
-  SubjectLibraryMutationResponse,
-  SubjectSlotCollectionsResult,
-} from '../src/library/subject-slot';
+import type { SubjectLibrarySlotData, SubjectLibraryMutationResponse } from '../src/library/subject-slot-contract';
+import type { SubjectSlotCollectionsResult } from '../src/library/subject-collection-journey/chooser-read';
 import type { SubjectLabelMutationResult, searchSubjectLabels } from '../src/library/subject-labels';
 import * as start from '../.storybook/react-start';
 

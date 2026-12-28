@@ -16,7 +16,7 @@ import { progressSessionProfile } from '../src/library/activity/progress/progres
 import definitionsRecording from '../src/kernel/recorded/definitions-release.json';
 import type { Release } from '../src/subject/definitions';
 import { loadProgressIndex, startProgress } from '../src/library/activity/progress/progress-reads';
-import { loadSubjectLibrarySlot } from '../src/library/subject-slot';
+import { loadSubjectLibrarySlot } from '../src/library/subject-slot-read';
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const copyId = '0192f3a0-6c1e-7b2a-9d4e-000000000012';

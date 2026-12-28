@@ -12,7 +12,7 @@ import fixtures from '../src/kernel/fixtures.json';
 import { qualifiedRealm, qualifiedSubject } from '../src/kernel/fake/qualified-relations';
 import { deLocalizeUrl, localizeUrl } from '../src/paraglide/runtime.js';
 import { subjectHref } from '../src/subject/subject-href';
-import type { SubjectLibrarySlotData } from '../src/library/subject-slot';
+import type { SubjectLibrarySlotData } from '../src/library/subject-slot-contract';
 import type { useSession } from '../src/session/query';
 
 // Keep the actual frame, shared Library renderer, query keys and reader responses; only substitute the Worker boundary.

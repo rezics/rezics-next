@@ -19,7 +19,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import type { FavoritesReader } from './current';
 import { collectionTarget } from './contract';
-import { loadSaveDestinationPage } from './destination-page';
+import { loadSaveDestinationPage } from '../library/save-destination-page';
 
 const readSaveDestinations = createServerFn({ method: 'POST' })
   .validator((input: { subject: string; cursor?: string; subjectId?: string; title?: string }) => {
