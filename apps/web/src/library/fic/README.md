@@ -60,6 +60,24 @@ Retain the exact write and key on an uncertain response. A fresh review starts a
 Use the [full owner export](../../../../../docs/library/export.md#private-fic-records) for recovery
 including Post references. It has a different format and is never accepted as an import here.
 
+### Compare a file with the current shelf
+
+On request, [compare](portable.ts) each remaining uncovered row with the current owner's
+portable fields. Skip covered entries on both sides. Keep array order and every field, including
+unknown versus empty warnings, notes and all readings. Ignore object key order, Library metadata
+and Post IDs. Match each shelf ID once to the first unpaired equal row in file order. Exclude
+confirmed rows and their receipts from the next pass. A match cannot establish identity or
+replace an entry. Changing one rating can remove a match. Leave selections alone until the
+reader asks to clear matches across the file. An interrupted check offers retry or cancellation.
+Keep the original selection on cancellation. Starting a save discards the comparison.
+
+Use [the shelf scan](discovery/README.md#work-and-continuation) through the last page. Show no
+partial matches. Keep one key per distinct portable draft in the file, up to 200 × 32 KiB,
+at most 200 positions, matches and receipts each, and one shelf page. Per shelf entry, order
+the fixed fields once and check at most 200 file positions under its key. Never store a
+comparison or send file contents to search. A later edit can change the result.
+An assistant should return file positions to review, leaving the save decision to the reader.
+
 ## External source review
 
 Readers can independently type or transfer a [direct work address](../../../../../packages/operations/src/fic-source.ts)

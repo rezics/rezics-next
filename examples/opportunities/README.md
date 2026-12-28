@@ -49,7 +49,11 @@ No external accounts, group membership or real stories are needed.
    July and October across two entries. Both finishes of the original are rereads
    because the first finish was in 2025. The translation has its own history.
    *A Ticket for Sunday* has no finish date. It stays out of the monthly totals.
-4. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
+4. Open the same file again. Choose **Compare with my shelf**. Three entries match.
+   Select the page, then **Uncheck matches across all pages**. The covered fourth
+   entry is still selected and was never compared. **Close file** without saving.
+   Check the year still has three finishes.
+5. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
    the animation still needs review. Keep **Show this time** closed. Imagine finishing
    the right chapter. Choose **Update progress → Use this point as my progress**,
    check the version and save. The covered story should now open.

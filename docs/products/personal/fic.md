@@ -97,6 +97,15 @@ Open a Fic file, review the contents and select the versions to keep. Each creat
 even if a name matches. You can stop after the current version. A retry in the same review
 keeps confirmed rows and retries an uncertain save. Check the shelf before starting a new import.
 
+If you may have saved some versions before, choose **Compare with my shelf**.
+Finish the check. An exact match includes your notes, ratings and every recorded reading.
+Each saved entry can match only one row. A translation, changed date or missing warning
+can explain a difference. Check these entries yourself.
+
+**Uncheck matches across all pages** changes only the current selection. Check the number
+left before saving. Covered versions skip comparison and can still be selected. Cancel an
+unfinished check to go back to your choices. Run it again after edits elsewhere.
+
 ## Authors and source reports
 
 Use **Authors and source reports** to check an exact link when sharing is available.

@@ -166,10 +166,14 @@ before signing in. Check for more parts after 200 versions. Sign in and
 Pick just one of two same-title translations. Check the note and reread dates in the
 account before clearing anything locally.
 
+Readers have [found repeats in their bookmarks](https://www.reddit.com/r/FanFiction/comments/krdbg9)
+and [confused rereads with duplicates](https://www.reddit.com/r/TheStoryGraph/comments/1jhwybk).
 Use [invented records](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
-in a fresh browser profile. Opening another review creates another copy when saved.
+in a fresh browser profile. Saving all four twice took the 2026 count from three finishes
+to six. Instead, [compare with the shelf](../../../apps/web/src/library/fic/README.md#compare-a-file-with-the-current-shelf)
+and clear three matching selections. The covered fourth entry needs separate attention.
 The file is readable by whoever has it. Group references stay behind. Keep the original
-system if the need is a Notion import or automatic deduplication.
+system if the need is a Notion import or automatic merging of changed records.
 
 ## Recover work on another device
 
