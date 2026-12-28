@@ -20,5 +20,9 @@
   "dependencies": {
     "@rezics/definitions": "workspace:*",
     "@rezics/editor": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "react": "19.3.1"
   }
 }

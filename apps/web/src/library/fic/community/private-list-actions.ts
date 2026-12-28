@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { routedId } from '../../../accounts/identity-lookup';
+import { routedId } from '../../../accounts/reference';
 import type { SessionEnv } from '../../../kernel/client';
 import { locales } from '../../../paraglide/runtime.js';
 import {

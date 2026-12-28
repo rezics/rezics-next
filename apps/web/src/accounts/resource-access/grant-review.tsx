@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { AccessSnapshot, Change, Grant, Identity } from './data';
+import type { AccessSnapshot, Change, Grant, Identity } from './model';
 import { GrantIdentity } from './identity';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 import { m } from '../../paraglide/messages.js';

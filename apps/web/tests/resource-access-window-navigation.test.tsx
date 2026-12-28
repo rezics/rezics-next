@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { AccessRecovery } from '../src/accounts/resource-access/recovery';
-import type { AccessIO, AccessSnapshot, AccessState } from '../src/accounts/resource-access/data';
+import type { AccessIO } from '../src/accounts/resource-access/data';
+import type { AccessSnapshot, AccessState } from '../src/accounts/resource-access/model';
 import { snapshot } from '../src/stories/account/account-access/fixtures';
 
 function page(next: string | null) {

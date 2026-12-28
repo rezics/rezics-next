@@ -1,10 +1,6 @@
-/** The byte identity belongs to the file. Locations are ordered delivery choices for those exact bytes. */
-export type PublishedArtifact = {
-  url: string;
-  mirrors?: string[] | undefined;
-  size: number;
-  sha256: string;
-};
+import type { PublishedArtifact } from './published-artifact.ts';
+
+export type { PublishedArtifact };
 export type GitHubReleaseAsset = { owner: string; repo: string; tag: string; file: string };
 export type ArtifactSource =
   | ({ kind: 'github-release'; url: string } & GitHubReleaseAsset)

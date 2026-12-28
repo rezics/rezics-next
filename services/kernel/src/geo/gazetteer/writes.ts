@@ -9,6 +9,7 @@ import {
   type CommandOutcome,
   type CommandTransaction,
 } from '../../command/command.ts';
+import { GEO_SUBSCRIPTION_SOURCE_CHANGED } from '../../library/geo-subscription-events.ts';
 import type { AccountActor } from '../../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../../route/route.ts';
 import {
@@ -33,7 +34,7 @@ import {
   type PlaceVersionRef,
 } from './contract.ts';
 import { replaceSearchKeys } from './store.ts';
-import { PLACE_BOUNDARY_PROPOSED, PLACE_IMPORT_PROPOSED, PLACE_SELECTION_CHANGED } from './events.ts';
+import { PLACE_BOUNDARY_PROPOSED, PLACE_IMPORT_PROPOSED } from './events.ts';
 
 const CANDIDATE_NAMESPACE = 'a61cb986-6474-493d-bca0-3ce845e22fff';
 const BOUNDARY_NAMESPACE = '4b22b3c5-f3a5-4d93-95b1-b7bb115067be';
@@ -306,7 +307,7 @@ async function resolveParents(
 
 function selectionEvent(subjectId: string, beforeVersionId: string | null, afterVersionId: string | null) {
   return {
-    type: PLACE_SELECTION_CHANGED,
+    type: GEO_SUBSCRIPTION_SOURCE_CHANGED,
     subject: subjectId,
     data: { kind: 'place', targetId: subjectId, beforeVersionId, afterVersionId },
   };

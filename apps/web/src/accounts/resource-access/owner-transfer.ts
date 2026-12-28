@@ -1,6 +1,6 @@
-import { reviewWithin } from './request';
-import type { AccessSnapshot, AccessState, Grant, WriteResult } from './data';
-import { routedId } from './data';
+import { reviewWithin } from './read';
+import type { AccessSnapshot, AccessState, Grant, WriteResult } from './model';
+import { routedId } from '../reference';
 
 export const realmOwnerRole = 'community.realm.owner';
 export type OwnerTransfer = Readonly<{

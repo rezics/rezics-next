@@ -29,7 +29,8 @@ import { accountHref } from '../../subject/subject-href';
 import { staffHref } from '../address';
 import { useStaffDuty } from '../workspace';
 import { readStaffAccount } from './actions';
-import { accountSelector, routedId } from '../../accounts/identity-lookup';
+import { accountSelector } from '../../accounts/identity-lookup';
+import { routedId } from '../../accounts/reference';
 import type { AccountDetail, AccountResult } from './data';
 
 const views = {

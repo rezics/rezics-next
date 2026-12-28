@@ -1,5 +1,5 @@
 import { FIC_PAGE_LIMIT, isFicDraft, isFicItem, type FicItem, type FicPage } from '@rezics/operations/fic';
-import { routedId } from '../../accounts/identity-lookup';
+import { routedId } from '../../accounts/reference';
 import { current, FicError, type FicShelf, type FicReceipt } from './shelf';
 
 const storeName = 'versions';

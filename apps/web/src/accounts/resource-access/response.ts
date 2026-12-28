@@ -1,4 +1,4 @@
-import type { Change } from './data';
+import type { Change } from './model';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

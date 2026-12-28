@@ -6,7 +6,8 @@ import {
   transferOwner,
   type OwnerTransfer,
 } from '../src/accounts/resource-access/owner-transfer.ts';
-import type { AccessSnapshot, AccessState, AccessIO } from '../src/accounts/resource-access/data';
+import type { AccessSnapshot, AccessState } from '../src/accounts/resource-access/model';
+import type { AccessIO } from '../src/accounts/resource-access/data';
 import { snapshot, managerId, readerId } from '../src/stories/account/account-access/fixtures';
 
 const owner = 'community.realm.owner';

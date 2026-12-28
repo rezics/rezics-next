@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { reviewPageTimeout, withReviewDeadline } from '../../settings/managed-read-deadline';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
 import { privateReaderFingerprint, samePrivateReader } from '../../moderation/private-reader-origin';
-import { validGroup } from '../../platform/exposure/data';
+import { validGroup } from '../../platform/exposure/group-id';
 import { exposureGroupName } from '../../platform/exposure/groups';
 import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';

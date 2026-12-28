@@ -42,6 +42,8 @@ import {
   claimCheckRunPreparedInvocation,
   checkRunPreparationIntentFile,
   createCheckRunFinalSettlement,
+  createCheckRunNativeTerminalMessage,
+  decodeCheckRunMessage,
   discardCheckRunFailedSnapshot,
   checkRunBindingHash,
   checkRunNativeReceiptDigest,
@@ -2598,6 +2600,34 @@ function cleanupOnlyHosts() {
     ],
   });
 }
+
+test('native terminal delivery preserves only the pressure fields for a host interruption', () => {
+  const physical = { host: 'a', run: 'pressure-run-1' };
+  const envelope = { invocationId: randomUUID(), nonce: '0'.repeat(64), binding: binding(), physical };
+  const failure = {
+    schema: 1,
+    status: 'infrastructure-failure',
+    phase: 'host-pressure',
+    ...physical,
+    limitMs: 15_000,
+    elapsedMs: 33_000,
+    command: 'bun test',
+    pressure: { memoryFull: 0, ioFull: 26, sustainedMs: 16_000 },
+  } as const;
+  const receipt = { schema: 1 as const, ...physical, exitCode: 124, lifetimeFailure: failure, resources: null };
+  const terminal = createCheckRunNativeTerminalMessage({ ...envelope, receipt });
+  const expected = { ...envelope, nativeTerminalSeen: false };
+  const received = decodeCheckRunMessage(JSON.stringify(terminal) + '\n', expected);
+  if (received.type !== 'native-terminal') throw new Error('Expected the native terminal result');
+  expect(received.receipt).toEqual(receipt);
+  for (const lifetimeFailure of [
+    { ...failure, pressure: { ...failure.pressure, extra: 0 } },
+    { ...failure, phase: 'run-lifetime' },
+  ]) {
+    const raw = JSON.stringify({ ...terminal, receipt: { ...receipt, lifetimeFailure } });
+    expect(() => decodeCheckRunMessage(raw, expected)).toThrow('malformed native receipt');
+  }
+});
 
 async function incompleteLifetimeReconciliation() {
   const declarations = ['.temp/diagnostic.log', '.temp/report.json'];

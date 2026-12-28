@@ -14,6 +14,7 @@ import { idempotencyKeyOf } from '../http/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import { strictContentSchema } from '../content/schemas.ts';
+import { RECENT_CHANGED } from './query-events.ts';
 import { recentSearchDestination } from './recent-search-destination.ts';
 import { CoverSummarySchema } from '../semantic/contract/summaries.ts';
 
@@ -71,7 +72,6 @@ function item() {
   );
 }
 export type RecentSearch = Static<ReturnType<typeof item>>;
-export const RECENT_CHANGED = 'com.rezics.search.recent-changed.v1';
 export const RECENT_DAYS = 90;
 const operation = 'GET /v1/recentSearches';
 const hash = (value: unknown) => createHash('sha256').update(canonicalize(value)!).digest('hex');

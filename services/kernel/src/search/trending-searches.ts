@@ -11,6 +11,7 @@ import {
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { formatText, readTextExpression } from '@rezics/search-text';
+import { TRENDING_CHANGED } from './query-events.ts';
 import { admitText } from './text.ts';
 import type { SearchRequest } from './service-contract.ts';
 import type { PublicFilterSource } from '../semantic/index.ts';
@@ -26,7 +27,6 @@ export const TRENDING = Object.freeze({
   cleanup: 10,
 });
 const DAY = 86_400_000;
-const EVENT = 'com.rezics.search.trending.changed.v1';
 export type TrendingSearches = { trendingSearches: { query: string; display: string }[]; next: null };
 export type TrendingOutcome = { status: 'preparing' | 'unavailable' } | { status: 'ready'; page: TrendingSearches };
 export type TrendingTerm = { key: string; language: string; source: string; display: string };
@@ -100,7 +100,9 @@ export function trendingSearchStore(pool: Pool, clock: KernelClock = systemClock
     runCommand(pool, { maintenance: true, partition: 0, clock }, async (tx) => {
       const now = Date.parse(authoritativeTimeValue(currentCommand(tx).time));
       const result = await body(tx, now);
-      return result.changed ? { value: result.value, events: [{ type: EVENT, data: {} }] } : noEffect(result.value);
+      return result.changed
+        ? { value: result.value, events: [{ type: TRENDING_CHANGED, data: {} }] }
+        : noEffect(result.value);
     });
   return {
     async candidates(language: string, now: number): Promise<TrendingCandidate[]> {

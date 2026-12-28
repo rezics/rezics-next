@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { validGroup } from './group-id';
 
 export type Action = 'open' | 'close';
 export type Intent = Readonly<{ group: string; action: Action; key: string; body: Readonly<Record<string, never>> }>;
@@ -68,12 +69,6 @@ async function responseProblemCode(value: unknown): Promise<string | undefined> 
   }
   return undefined;
 }
-// Installed route declarations are stricter than the command's historical hyphen allowance.
-export const validGroup = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  /^[a-z][a-z_]{0,62}$/.exec(value)?.[0] === value &&
-  !['any', 'open', 'close'].includes(value);
-
 export function parseIntent(value: unknown): Intent {
   if (
     !object(value) ||

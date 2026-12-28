@@ -1,4 +1,5 @@
-import type { AccessIO, AccessState } from './data';
+import type { AccessIO } from './data';
+import type { AccessState } from './model';
 import { AccessRecovery } from './recovery';
 
 /** The existing controller owns the command; a route return only reattaches its view. */

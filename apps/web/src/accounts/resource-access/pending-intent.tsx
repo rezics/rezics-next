@@ -1,5 +1,5 @@
 import { ResourceDetails } from '../../resource-details';
-import type { Change } from './data';
+import type { Change } from './model';
 import type { OwnerTransfer } from './owner-transfer';
 import { GrantContents } from './grant-review';
 import { ResourceIdentifier } from '../../resource-identifier';
