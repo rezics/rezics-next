@@ -278,6 +278,31 @@ Validate and render only the requested copy. Each read addresses one document. E
 create checks one placement path and adds one revision. Reference review adds two exact
 reads and checks at most 64 source references. No sibling, descendant or title scan.
 
+## Keep a heading and a live reference
+
+After **Create child page**, choose **Keep heading and link only** to maintain
+one copy of a complete section. Compare the exact numbered blocks leaving
+the original with the heading that stays and the new child’s title and ID.
+**Cancel** returns to the receipt. **Replace in draft** shows the whole
+original with a live **About** reference at the same heading. **Undo**
+restores the section and **Child page created** reopens the receipt.
+**Save revision** commits the parent edit separately. The child stays
+saved either way. [Why keep one timetable](../research/product-visits/sectionlink.md)
+
+The [replacement](../../apps/web/src/knowledge/extract-page-section.ts)
+requires a confirmed whole copy with content after the heading. Selections
+and blank outlines are ineligible. The original heading keeps its ID and
+the interval ends before the next peer or ancestor. A reference that would
+lose its source block stops replacement. Each of review, confirmation and
+parent save reads the same two documents again. The original must still
+match its saved revision and the child must match its receipt, placement,
+title and copied body. No search or child enumeration is involved.
+
+These are independent writes. The parent uses the usual expected revision.
+The child can change after the last read. If a check fails, keep the child
+and inspect both pages again. A missing parent acknowledgement keeps the
+exact retry and child destination available in the current visit.
+
 ## Start a blank outline
 
 In a saved personal document, place the cursor under the heading you want
