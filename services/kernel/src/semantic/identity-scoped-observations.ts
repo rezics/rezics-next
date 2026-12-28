@@ -25,7 +25,7 @@ import {
   type NativeLibrarySourceCustody,
   type NativeSourceFrontier,
 } from '../library/native-source-custody.ts';
-import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-source-work.ts';
+import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-native-work.ts';
 import { libraryIdentityFootprint } from '../library/identity-native-planner-work.ts';
 import {
   readLibraryScopeEffectsPage,
