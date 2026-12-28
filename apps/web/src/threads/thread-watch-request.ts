@@ -6,7 +6,7 @@ import {
   setNativeThreadWatch,
   type ThreadWatchCommandResult,
   type ThreadWatchReadResult,
-} from './thread-watch-native';
+} from './thread-watch-client';
 
 type NativeOptions = { headers: { authorization: string }; fetch: { cache: 'no-store' } };
 

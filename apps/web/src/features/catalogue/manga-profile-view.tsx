@@ -44,6 +44,7 @@ import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
 import { EditorFailure } from './statement-editor-view';
 import { MangaInitialField, MangaRowRemove, type MangaRow } from './manga-profile-field';
 import { mangaCreateFeedback } from './manga-create-feedback';
+import { mangaGroupLabels, type MangaReady } from './manga-profile-presentation';
 import { MangaCorrections, type MangaCorrectionPorts } from './manga-profile-corrections';
 import {
   blankMangaStatement,
@@ -53,7 +54,6 @@ import {
   mangaTypes,
   type MangaCommand,
   type MangaItem,
-  type MangaRead,
   type MangaTransport,
   type MangaType,
 } from './manga-profile';
@@ -65,7 +65,7 @@ function mangaTypeLabel(type: string, locale: string) {
   return m.correction_choose({}, options);
 }
 
-export type MangaReady = Extract<MangaRead, { ok: true }>;
+export { mangaGroupLabels, type MangaReady };
 type MangaTermDraft = TermDraft & { id: number };
 type MangaViewerState = 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
 type MangaIdentityIntake = {
@@ -88,17 +88,6 @@ type MangaAddFocusIntent = {
   read: MangaReady;
   trigger: HTMLButtonElement;
 };
-
-export function mangaGroupLabels(locale: string) {
-  const o = { locale: locale as never };
-  return {
-    membership: m.manga_membership({}, o),
-    creators: m.manga_creators({}, o),
-    publication: m.manga_publication({}, o),
-    classification: m.manga_classification({}, o),
-    writing: m.authored_title({}, o),
-  };
-}
 
 export const MangaProfileEditor = catalogueEditor(MangaProfileEditorLive);
 

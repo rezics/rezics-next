@@ -120,7 +120,7 @@ const readViewerExposure = createServerFn({ method: 'GET' }).handler(async () =>
   setResponseHeader('Cache-Control', 'private, no-store');
   const { env } = await import('cloudflare:workers');
   const { prepareSession, viewerCredential } = await import('./request');
-  const { readAdmitted } = await import('../kernel/exposure');
+  const { readAdmitted } = await import('../kernel/exposure-read');
   try {
     const request = getRequest();
     await prepareSession(request, env as Partial<SessionEnv>, { refresh: false });

@@ -5,17 +5,16 @@ import { csrfTokenFromRequest } from '../session/csrf';
 import { sessionSubject, viewerCredential } from '../session/request';
 import { normalizeLibraryLabelName } from './subject-label-name';
 import { subjectLabelInputIssue } from './subject-label-input.ts';
-import { refused, statusOf, type LibraryLabelSummary, type SubjectLabelMutationResult } from './subject-labels.ts';
+import {
+  refused,
+  statusOf,
+  type LibraryLabelSummary,
+  type SubjectLabelMutationResult,
+  type SubjectLabelStep,
+} from './subject-label-results';
 
-/** Opaque command data, never a receipt or evidence that either native write completed. */
-export type SubjectLabelStep = {
-  kind: 'create' | 'assign';
-  subjectId: string;
-  name: string;
-  token: string;
-  label?: LibraryLabelSummary;
-  created: boolean;
-};
+export type { SubjectLabelStep };
+
 type Capture = {
   kind: SubjectLabelStep['kind'];
   subjectId: string;

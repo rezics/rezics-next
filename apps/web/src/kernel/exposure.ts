@@ -1,14 +1,12 @@
 import { LIBRARY_OPERATION_MARKERS } from '@rezics/operations/protocol';
 import { queryOptions, useQuery, QueryClient, QueryClientContext } from '@tanstack/react-query';
-import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
+import { createIsomorphicFn, createServerFn } from '@tanstack/react-start';
 import { Fragment, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { useSession } from '../session/query';
-import {
-  viewerExposureLifetime,
-  viewerExposureQuery,
-  type ExposureReadState,
-  type ViewerExposure,
-} from './viewer-exposure';
+import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from './viewer-exposure';
+import { readAdmittedResult, type ExposureResult } from './exposure-read';
+
+export { readAdmitted, readAdmittedResult, type ExposureResult } from './exposure-read';
 
 const libraryMarkers = Object.fromEntries(LIBRARY_OPERATION_MARKERS.map((id) => [id, id])) as {
   [Id in (typeof LIBRARY_OPERATION_MARKERS)[number]]: Id;
@@ -187,37 +185,10 @@ export function operationIsAdmitted(operation: GatedOperation, admitted: readonl
 }
 
 const minute = 60_000;
-const closed: string[] = [];
-export type ExposureResult = { state: ExposureReadState; admitted: readonly string[] };
 export type OperationAdmission = 'unknown' | 'available' | 'denied' | 'unavailable';
-const closedResult: ExposureResult = { state: 'unavailable', admitted: closed };
 
 /** Both in-flight and failed anonymous reads share the same one-minute isolate entry. */
 let anonymous: { expires: number; pending: Promise<ExposureResult> } | undefined;
-export const readAdmittedResult = createServerOnlyFn(
-  async (authorization?: string, studioFeature?: string): Promise<ExposureResult> => {
-    const { kernelClient } = await import('./client');
-    try {
-      const result = await kernelClient().platform.exposure.get({
-        headers: {
-          ...(authorization ? { authorization } : {}),
-          ...(studioFeature ? { 'x-rezics-studio-feature': studioFeature } : {}),
-        },
-        fetch: { signal: AbortSignal.timeout(2_000) },
-      });
-      if (!result.error && result.status === 200 && Array.isArray(result.data?.admitted))
-        return { state: 'ready', admitted: result.data.admitted };
-      if (result.status === 401 || result.status === 403) return { state: 'denied', admitted: closed };
-      return closedResult;
-    } catch {
-      return closedResult;
-    }
-  },
-);
-export const readAdmitted = createServerOnlyFn(
-  async (authorization?: string): Promise<string[]> => (await readAdmittedResult(authorization)).admitted as string[],
-);
-
 async function anonymousAdmitted(): Promise<ExposureResult> {
   const now = Date.now();
   if (!anonymous || now >= anonymous.expires) {

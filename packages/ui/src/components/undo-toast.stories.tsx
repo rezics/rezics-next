@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button.tsx';
-import { Toaster } from '../shadcn/toast.tsx';
+import { Toaster } from './toaster.tsx';
 import { undoToast } from './undo-toast.tsx';
 import { settled, withSurface } from '../stories/support.tsx';
 
