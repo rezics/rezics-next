@@ -96653,6 +96653,10 @@
                           }
                         ]
                       },
+                      "continueAtMemberId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
                       "readingRevision": {
                         "maximum": 2147483647,
                         "minimum": 0,
