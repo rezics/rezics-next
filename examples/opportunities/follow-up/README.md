@@ -95,9 +95,37 @@ In **All searches** check which copy returned in May.
    Reject the move to North. Add row 3 as a new search. Review the
    two updates and one addition before applying them.
 3. **Open searches** still shows two books. Start again for 00004 at
-   North, record 4. Send 00040 at South to the lead, record 2.
+   North, record 4 on a first pass. After Undo, identify it by barcode
+   and June 10. Send 00040 at South to the lead, record 2.
    Accepting the proposed branch change leaves the same count and
    sends the lead to the wrong desk.
+
+## One vacancy and two undelivered stories
+
+Open the [exchange](exchange.research-table.json) in a fresh table.
+**Needs a writer** shows P8. **Awaiting a story** shows P7 and P8.
+Download a copy and reopen it as the next moderator.
+
+1. The writer assigned to P7 withdrew. A volunteer offered an extra
+   story only. Change Writer on P7 to **Needed**.
+2. A moderator confirmed a replacement for P8. Mark its Writer as
+   **Confirmed**. Both deliveries remain **Pending**.
+3. Check both views. Find a writer for P7 alone. Two stories are still
+   outstanding. An offer, an assignment and a posted story are separate
+   decisions. Use the approved exchange inbox to confirm assignments.
+   Keep participant identities, requests and correspondence out of this file.
+
+## A corrected convention pickup
+
+In [two claims](bonus.research-table.json), both people received a card.
+In **Totals** summarize Promised with Received as the **Second field**.
+Which bundle needs checking? A appears under **Blank**.
+
+The evidence for A identifies the early show. Edit A, change Source to
+`Early show` and set Promised to `CARD+FOLDER`. Leave Received as
+`CARD`. After applying, compare again. A is now under **Fields differ**.
+Check the folder before setting one aside. B still matches. The two codes
+describe the replies. They cannot prove what left the booth.
 
 ## A narrator who knows too much
 

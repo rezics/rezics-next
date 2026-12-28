@@ -225,7 +225,8 @@ and a translated volume. Keep the guide only if a fan editor can explain the omi
 **Direct.** Readers [fear wiki spoilers](https://www.reddit.com/r/WoT/comments/1h0q5ty)
 and [want a refresher after a long gap](https://www.reddit.com/r/Fantasy/comments/1efqjma).
 In Contents use [Character trail → Catch me up](../../products/personal/collections.md#follow-one-or-two-characters).
-Select the exact last printed chapter. Follow earlier appearances. The result is a set of
+Start at the lowest spoiler setting. Select the exact last printed chapter.
+If 1601 occurs twice, state which entry you finished. Follow earlier appearances. The result is a set of
 locations, with no generated synopsis. The underlying pages can disclose more.
 Ask a returning reader to recover two characters before the next volume. Stop if
 appearance data is too sparse or identifying a character already reveals a twist.
@@ -599,9 +600,11 @@ six of a manga collection. One former title also named a different story
 in volume three. The [publisher's contents](https://www.shogakukan.co.jp/pr/fzenshu/lineup/doraemon/) offer another place
 to check.
 
+[BookLive warns](https://booklive.jp/product/index/title_id/1417891/vol_no/001) that a separately sold extra is in volume two.
 For a book with indexed chapters, save the story that would justify buying
 a reprint to a private list. At home open [My lists → Details → Compare editions](../../products/personal/collections.md#pick-up-a-story-in-your-edition)
-on that entry. Follow another placement to the exact chapter. Check the
+on the unfiltered list. Follow the edition link to the exact chapter.
+Skip **Confirm change** to keep your saved location. Check the
 opening against your own copy. Try again with the identically named
 story. The comparison follows a shared chapter record. A title match
 alone cannot establish it. Keep the printed contents when records are

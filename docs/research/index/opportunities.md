@@ -88,6 +88,7 @@ could serve one group, [compare reasons to switch](switching.md).
 | Poet | [Check a limit across previous chapbooks](../opportunities/publishing.md#catch-a-seventh-chapbook-poem-in-a-collection) before submitting. |
 | Knitting designer | [Check which sizes still need testing](../opportunities/publishing.md#choose-a-size-for-the-next-test-after-a-gauge-correction) after revising the target gauge. |
 | Artist at a convention | [Reconcile two sizes of the same print](../opportunities/publishing.md#decide-which-print-size-to-bring-back) before restocking. |
+| Circle taking pickup requests | [Recheck a missing bonus after a change of show](../opportunities/publishing.md#verify-a-missing-bonus-after-the-buyer-corrects-the-show) before putting a copy aside. |
 | Quilt designer | In Image, [check a different fabric in grayscale](../opportunities/publishing.md#check-whether-the-next-fabric-keeps-the-pattern-visible). |
 | Sticker designer | [Trace the first mark in a clear border](../opportunities/publishing.md#find-the-point-that-changes-a-transparent-border) on two PNGs. |
 
@@ -127,6 +128,7 @@ could serve one group, [compare reasons to switch](switching.md).
 | --- | --- |
 | Selection committee or game night host | Send a Rank challenge to [find talks that split reviewers](../opportunities/communities.md#find-the-talks-that-split-a-panel) or [choose a board game before arrival](../opportunities/communities.md#choose-a-game-before-everyone-arrives). Exclude a withdrawn option. |
 | Chapter swap host | In a Research table, [check the length of two offers](../opportunities/communities.md#compare-two-offers-to-read-thirteen-chapters) before agreeing on the feedback. |
+| Gift exchange moderator | [Identify the request that needs a writer again](../opportunities/communities.md#find-the-writing-request-that-needs-cover-again) separately from outstanding stories. |
 | Exhibition or volunteer coordinator | Use static Zones to [keep printed links after a rename](../opportunities/communities.md#keep-printed-exhibit-links-working) or [reuse a field day guide](../opportunities/communities.md#reuse-a-volunteer-field-day-guide). For a room change, [check both languages of a Realm notice](../opportunities/communities.md#correct-a-bilingual-notice). |
 | Convention visitor | [Check the cost of a fair list by priority](../opportunities/communities.md#choose-what-to-skip-before-the-doors-open) before crossing out a friend's request. |
 | Event guide editor | [Separate internal shift notes](../opportunities/communities.md#keep-the-shift-handover-out-of-the-public-guide), [keep the new return route](../opportunities/communities.md#save-a-late-correction-without-deleting-the-new-route) and [send a visitor to the right queue](../opportunities/communities.md#send-a-visitor-to-the-right-queue). |

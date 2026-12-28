@@ -828,3 +828,20 @@ P09 at both S3 and S8. Undo the change.
 Next Sunday have a substitute captain check a different offer against
 the printed list. Stop if crossing off players works as well.
 Leave invitations, court rotation and scoring with the club.
+
+## Hand over a gift exchange
+
+### Find the writing request that needs cover again
+
+**Direct.** [Yuletide's moderator instructions](https://groups.google.com/g/yt-ph) distinguish
+a volunteer's offer from a confirmed assignment. In December the group
+reported waiting for two stories while no requests needed a writer.
+Keep assignments in the exchange inbox.
+
+Open the [three invented requests](../../../examples/opportunities/follow-up/README.md#one-vacancy-and-two-undelivered-stories)
+in a [private table](../../knowledge/research-table.md#keep-a-working-table).
+A writer withdraws. An extra gift is offered. A different writer
+receives confirmation. Reopen both views before the moderator calls
+for help. One vacancy remains, but it has moved from P8 to P7.
+Both stories are still due. Keep the inbox alone if it answers as
+quickly. Leave people, prompts and the correspondence out of the file.

@@ -402,3 +402,20 @@ discussion in the draft. Verify the revised PDF and correct the index by
 hand. Recheck any page link in the EPUB separately. On the next proof
 remove the demonstration. Drop its reference if all that remains is
 attendance. Keep a layout-aware indexing tool for pagination.
+
+## Recheck an event bundle
+
+### Verify a missing bonus after the buyer corrects the show
+
+**Combine.** In a [Taiwan Doujin Center exchange](https://www.doujin.com.tw/books/info/8509), one buyer
+corrected the show from CWT34 to CWT33. The seller explained that
+the earlier bundle included a folder. The discussion does not
+establish that a replacement changed hands.
+
+Try the [two invented claims](../../../examples/opportunities/follow-up/README.md#a-corrected-convention-pickup)
+with a seller who handles repeat requests. Keep proof in the original
+channel. Use [Totals](../../knowledge/research-table.md#compare-two-fields-in-each-record)
+to compare what the offer promised with what the buyer reports.
+Check the show before filling a blank. Both buyers report a card.
+Only A warrants a folder check. Keep the original thread if it
+settles that question just as quickly.

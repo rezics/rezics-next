@@ -216,8 +216,11 @@ This cannot recall copies, schedule a return or establish eligibility for a comp
 
 **Direct.** [French writers](https://cocyclics.tremplinsdelimaginaire.com/viewtopic.php?t=205683)
 save cut passages separately. [One Scrivener user](https://nathaliebagadey.fr/5-raisons-pour-lesquelles-jutilise-scrivener/)
-describes keeping reusable material. Save the revised ending in a private chapter. In Studio
-[inspect an earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
+describes keeping reusable material. A [writer searching snapshots](https://forum.literatureandlatte.com/t/feature-version-control-branching-inheritance-of-sections/139484?page=2)
+needed to find lost wording. Save the revised ending in a private chapter.
+In Studio use [Find in earlier versions](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut).
+Place the phrase seven saves back. Continue past the first five, then
+[inspect the earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
 Choose between two identical headings using the surrounding text. Check the insertion point,
 then undo before saving. Move the destination and repeat. Confirm the ending stayed intact.
 
@@ -398,8 +401,10 @@ activating the approved whole release.
 
 On the next pass leave the second edit saved but unpinned. Withhold the
 release if either change is missing. A saved draft can differ from the
-selected version. The editor cannot infer which scenes depend on the new
-rule. Keep a separate change list if it catches more omissions.
+selected version. After a late change prepare again and
+[read both published passages](../../products/creation/publishing.md#check-what-a-reader-can-open)
+before announcing the correction. The editor cannot infer which scenes
+depend on the new rule. Keep a separate change list if it catches more omissions.
 
 ### Catch a viewpoint slip after an author removes a hedge
 
