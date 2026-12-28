@@ -298,6 +298,11 @@ export const SavedSheets: Story = {
   name: 'Keep comparisons with matching release names',
   render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={sheets} />,
 };
+const updatedSheets = () => prepareBenchmarks('updatedSheets');
+export const UpdatedSheets: Story = {
+  name: 'Review saved sheets after reports change',
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={updatedSheets} />,
+};
 export const Reports: Story = {
   name: 'Find a reported score',
   render: () => accountVisit(contributions),
