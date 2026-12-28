@@ -1,4 +1,4 @@
-import { boundedReadWindow } from '../database/bounded-read-window.ts';
+import { boundedReadWindow } from '../database/pool.ts';
 
 type OwnerPool = Readonly<{ options: Readonly<{ max?: number }> }>;
 type Retiring = { active: number; waiters: (() => void)[] };

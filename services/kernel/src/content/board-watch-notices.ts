@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { accessClock } from '../access/access-clock.ts';
+import { accessClock } from './access-port.ts';
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import { jsonObjectParameter } from '../database/json.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';

@@ -1,4 +1,4 @@
-import { accessClock } from '../access/access-clock.ts';
+import { accessClock } from './access-port.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import type { Effect } from '../events/effects.ts';
