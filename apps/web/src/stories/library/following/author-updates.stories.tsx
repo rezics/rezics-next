@@ -151,7 +151,7 @@ function bridgeReport(later: boolean) {
 
 function crossingReport() {
   const body = fromPlainText('', 'blocks');
-  const paragraph = (...content: DocumentNode[]) => ({ ...body.doc.content![0]!, content });
+  const paragraph = (...content: DocumentNode[]) => ({ ...fromPlainText('', 'blocks').doc.content![0]!, content });
   const words = (text: string): DocumentNode => ({ type: 'text', text });
   return {
     ...body,
