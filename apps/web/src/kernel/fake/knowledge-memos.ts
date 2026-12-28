@@ -10,6 +10,8 @@ import {
   type DocumentSnapshot,
 } from '@rezics/document';
 import { compareTagKeys, matchesChecklist, memoCapturedAt, memoInstant, type MemoCapture } from '../../knowledge/memo';
+import { hostedBookHref } from '../../books/reader/address';
+import { browserPublicOrigin } from '../../shell/origin';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
@@ -260,6 +262,7 @@ type Scenario =
   | 'relation-changed'
   | 'append'
   | 'passage'
+  | 'first-page'
   | 'pause'
   | 'tag-batch'
   | 'forms'
@@ -320,6 +323,44 @@ function setup(mode: Scenario) {
               ),
             ),
           );
+  if (mode === 'first-page') {
+    const id = (suffix: number) => '0192f3a0-6c1e-7b2a-9d4e-000000000' + suffix;
+    const href =
+      browserPublicOrigin() +
+      hostedBookHref(id(661), 'en', {
+        view: 'chapter',
+        release: id(662),
+        occurrence: id(663),
+        bodyDocument: id(664),
+        bodyRevision: id(665),
+        bodySha256: 'a'.repeat(64),
+        bodyLanguage: 'en',
+      });
+    const { body } = fromMarkdownWithTasks(
+      '## The return journey\n\nCompare **the last train** with the first departure.\n\n- [x] Mark the platform\n- [ ] Ask Robin about the whistle',
+      'text',
+    );
+    const note = structuredClone(body);
+    note.doc.content!.push({
+      type: 'paragraph',
+      attrs: { id: crypto.randomUUID() },
+      content: [
+        { type: 'text', text: 'Return to chapter 8', marks: [{ type: 'link', attrs: { href } }] },
+        { type: 'text', text: ' · ' },
+        { type: 'text', text: 'Other reading', marks: [{ type: 'link', attrs: { href: 'https://example.org/reading' } }] },
+      ],
+    });
+    items[0]!.revisions[0]!.body = normalizeDocument(note);
+    items[1]!.revisions[0]!.body = fromMarkdownWithTasks(
+      '## The empty platform\n\nThe *first* train leaves before dawn.\n\n> Read the timetable aloud.',
+      'text',
+    ).body;
+    const hidden = structuredClone(
+      fromPlainText('Private timetable\n' + 'Compare the departure boards. '.repeat(6) + '\nAn unreleased final line.'),
+    );
+    hidden.doc.content!.at(-1)!.content![0]!.marks = [{ type: 'spoiler' }];
+    items[2]!.revisions[0]!.body = hidden;
+  }
   if (mode === 'append') {
     items[0]!.revisions[0]!.body = fromPlainText(
       'Tuesday walk\nLook for the fox by the station.\nLook for the fox by the wheat field.\nPrivate travel arrangements.',

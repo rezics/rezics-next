@@ -30,11 +30,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function screen(shared: boolean, lost = false, fromMemo = false, first?: 'draft' | 'grant') {
+function screen(shared: boolean, lost = false, fromMemo = false, first?: 'draft' | 'grant' | 'page') {
   const prepare = () => {
     const requests = prepareStoryServerRequests();
     const directory = prepareNotebookDirectory({ shared });
-    const memos = prepareMemos(fromMemo || first ? 'passage' : 'recent');
+    const memos = prepareMemos(first === 'page' ? 'first-page' : fromMemo || first ? 'passage' : 'recent');
     const writing = prepareKnowledgeCreateFixture(true, knowledgeCreateSubject.id, lost, first === 'grant');
     return () => {
       writing();
@@ -58,6 +58,18 @@ function screen(shared: boolean, lost = false, fromMemo = false, first?: 'draft'
 }
 
 export const NewNotebook: Story = { render: screen(false) };
+export const FirstPage: Story = {
+  parameters: {
+    admitted: [...admitted, 'knowledge_memo.create', 'knowledge_memo.revise', 'knowledge_notebook.metadata'],
+    docs: {
+      description: {
+        story:
+          'Choose New private note before selecting a Subject. Add an opening sentence, then add the return journey and empty platform memos. Review their order and move the empty platform first. Save in a new notebook for The Little Prince. The third memo contains concealed text.',
+      },
+    },
+  },
+  render: screen(false, false, true, 'page'),
+};
 export const FromSavedMemo: Story = {
   parameters: {
     admitted: [
@@ -71,7 +83,7 @@ export const FromSavedMemo: Story = {
     docs: {
       description: {
         story:
-          'Open the second identical memo and choose Write in a notebook. Find The Little Prince and choose a new notebook or inspect the existing shared one. On a fresh visit the rose changes and the switchman disappears when inserting.',
+          'Open the second identical memo and choose Write in a notebook. Review this memo, add it and continue writing. Choose a notebook, then find The Little Prince or inspect an existing notebook.',
       },
     },
   },
@@ -137,13 +149,22 @@ function saved(mode: Parameters<typeof prepareSavedMemoPage>[0]): Story {
     const requests = prepareStoryServerRequests();
     const memos = prepareMemos('append');
     const writing = prepareSavedMemoPage(mode);
-    return () => { writing(); memos(); requests(); };
+    return () => {
+      writing();
+      memos();
+      requests();
+    };
   };
   return {
     parameters: { admitted: [...admitted, 'knowledge_document.revise', 'knowledge_notebook.metadata'] },
     render: () => (
-      <PageStory visitor="Signed In" accountId={knowledgeCreateAccount}
-        credentialMode="session" path={savedMemoPath} prepareFixture={prepare}/>
+      <PageStory
+        visitor="Signed In"
+        accountId={knowledgeCreateAccount}
+        credentialMode="session"
+        path={savedMemoPath}
+        prepareFixture={prepare}
+      />
     ),
   };
 }

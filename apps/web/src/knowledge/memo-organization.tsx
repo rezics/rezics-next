@@ -1,3 +1,4 @@
+import { firstPageCopy } from './first-page-copy';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Pin, Plus, Tags, X } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -62,7 +63,7 @@ export function MemoHelp({
           {canDevelop && (
             <div>
               <h3 className="font-semibold">{m.rw_knowledge_notebooks()}</h3>
-              <p>{m.notes_workspace_develop_help()}</p>
+              <p>{firstPageCopy().develop}</p>
             </div>
           )}
           {trash && (

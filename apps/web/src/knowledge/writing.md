@@ -249,9 +249,12 @@ the published material. They do not establish live app behavior or timing.
 ## From notebook discovery to writing
 
 Use **Your notebooks** for the directory at `/knowledge?view=notebooks` and links back to it.
-The Notes product link opens `/knowledge`. The directory’s New private note action opens
-`/knowledge/new?destination=notebook` to choose a Subject. The directory offers creation
-under its existing grants and shows the supplied titles and creation dates in native order. Selecting a Subject uses
+The Notes product link opens `/knowledge`. In Notes and the directory, **New private note**
+opens `/knowledge/new?destination=notebook` with the private editor ready for writing.
+Only filing prepares a command. An existing notebook supplies its own Subject. A new one
+needs an explicit Subject selection. Keep the same editor mounted while the location changes.
+The directory offers creation under its existing grants and shows the supplied titles and
+creation dates in native order. Filtering the directory by Subject uses
 the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
 cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces
 it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
@@ -315,17 +318,27 @@ has separate grants and a different file format.
 ### Write from a saved memo
 
 **Write in a notebook** starts from a saved memo with no open changes or paused draft.
-The [current visit](memo-passage.ts) retains the memo, revision and version IDs across
-the two deliberate steps to a Subject and a destination. Match the browser entry keys.
-On return, reopen the current memo through Notes. Leaving the visit, changing admission
-or reloading drops the shortcut. No source data enters a URL or browser history.
+The [current visit](memo-passage.ts) retains its identity, revision and version across one
+deliberate navigation to the unfiled editor. Match both browser entry keys. On return, reopen
+the current memo through Notes. Leaving the visit, changing admission or reloading drops
+the shortcut. No source data enters the URL or browser history.
 
-Choose **Review this memo** while the body is empty. **Choose another memo** and
-**Use a saved memo** on a blank start open the active timeline.
-Select a passage or all the text. Check the preview, notebook, parent
-and Subject before **Insert into draft**. Edit the title and body and choose **Save** separately.
-Changing the location keeps the draft open and asks for a new confirmation. A notebook already
-created remains in the directory even if the writer saves the note elsewhere.
+**Review this memo** starts a whole-memo preview. A blank start offers **Add memos**.
+The [selection](first-page-memos.tsx) holds up to ten receipts across pages. Read only
+those heads before preview and confirm the same revisions again before insertion.
+[Rebuild the blocks](first-page-blocks.ts) with new IDs. The full text-profile walk admits
+visible headings, formatting and task state. Keep only canonical public Reader chapter
+addresses. Omit other link targets and leave source metadata behind. Reject a concealed
+or unsupported source, even if the excerpt was safe. Measure the selected blocks and
+the combined page before one append transaction. Undo leaves the first-save condition
+in place. Recheck owner metadata if a destination is already chosen. Otherwise the
+[unfiled draft](../../../../docs/research/product-visits/firstpage.md) has no binding.
+Always require an unshared notebook, confirmed location and independent **Save** for
+this start. A notebook already created stays in the directory after a location change.
+
+For a plain excerpt after choosing the destination, **Use a saved memo** on an empty page
+opens the active timeline. Select a passage or all the text. Check the preview, notebook,
+parent and Subject before **Insert into draft**.
 
 Once writing has begun, choose **Add a memo passage** beside the save action.
 The draft can start with typed text, a template, a chapter link, a reference or an imported
@@ -341,11 +354,11 @@ For **Add to end of draft**, check the size of the combined snapshot. Submit onl
 through the shared editor's `appendBlocksRef` against the reviewed body. The mounted editor owns
 the insertion and undo. Keep the title, intervening edits, references, selection and placement.
 A pending editor, unconfirmed
-destination or unresolved save blocks insertion. Keep the blank start and
+destination or unresolved save blocks passage insertion. Keep the blank start and
 [repeat passage flow](../../../../docs/research/product-visits/assemble.md) independent of a
 [first append to existing writing](../../../../docs/research/product-visits/firstpassage.md).
 
-The first append to a new note also requires owner metadata access. Before inserting, recheck notebook ID,
+The first plain passage append to a new note also requires owner metadata access. Before inserting, recheck notebook ID,
 title, Subject and current unshared state. With outline access, check the parent and structure
 revision again against one page. The source must still match after this read. A failed check
 leaves the original draft and save conditions alone. After a successful editor transaction,

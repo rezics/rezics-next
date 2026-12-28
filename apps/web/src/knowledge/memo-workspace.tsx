@@ -1,3 +1,4 @@
+import { firstPageCopy } from './first-page-copy';
 import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
 import { useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -1418,7 +1419,7 @@ export function MemoWorkspace({
                     {m.notes_workspace_develop()}
                   </Button>
                   <p className="text-sm text-muted-foreground">
-                    {dirty || paused ? m.notes_workspace_develop_unsaved() : m.notes_workspace_develop_help()}
+                    {dirty || paused ? m.notes_workspace_develop_unsaved() : firstPageCopy().develop}
                   </p>
                 </div>
               )}
