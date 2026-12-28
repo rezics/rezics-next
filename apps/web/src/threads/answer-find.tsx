@@ -23,16 +23,17 @@ export function AnswerFind({
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const pairs = useMemo(() => searchablePairs(ready, body), [ready, body]);
-  const [result, setResult] = useState<ReturnType<typeof findAnswerText>>();
+  const [result, setResult] = useState<ReturnType<typeof findAnswerText> & { ordinal: number; hit: Hit | undefined }>();
   useLayoutEffect(() => {
     input.current?.focus();
   }, []);
   function move(step: number) {
     if (!query.trim()) return;
     const ordinal = result?.count ? (result.ordinal + step + result.count) % result.count : 0;
-    const found = findAnswerText(pairs, query, ordinal);
-    setResult(found);
-    show(found.hit);
+    const { count, at } = result ?? findAnswerText(pairs, query);
+    const hit = at(ordinal);
+    setResult({ count, at, ordinal, hit });
+    show(hit);
   }
   const next = result?.count ? m.reader_find_next() : m.search_submit();
   return (

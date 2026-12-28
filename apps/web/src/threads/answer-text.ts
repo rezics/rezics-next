@@ -33,21 +33,42 @@ export function searchablePairs(result: AnswerChange, body: DocumentSnapshot) {
 
 export const queryLimit = 128;
 
-// Count without retaining a result per character. Only explicit submissions scan both documents.
-export function findAnswerText(pairs: Pair[], query: string, ordinal: number) {
+// Like the chapter reader, keep a sparse index. The first search scans both visible
+// texts once. Even a single repeated character needs at most 64 matches per jump.
+export function findAnswerText(
+  pairs: Pair[],
+  query: string,
+): { count: number; at: (index: number) => Hit | undefined } {
+  const steps: { pair: Pair; side: 0 | 1; start: number; ordinal: number }[] = [];
   let count = 0;
-  let hit: Hit | undefined;
-  if (query.trim() && query.length <= queryLimit && !/[\r\n]/u.test(query)) {
-    const literal = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
-    for (const pair of pairs) {
-      for (const side of [0, 1] as const) {
-        const text = side === 0 ? pair.left?.block : pair.right?.block;
-        if (!text) continue;
-        for (let match = literal.exec(text); match; match = literal.exec(text)) {
-          if (count++ === ordinal) hit = { pair, side, start: match.index, end: literal.lastIndex };
-        }
+  if (!query.trim() || query.length > queryLimit || /[\r\n]/u.test(query)) return { count, at: () => undefined };
+  const literal = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
+  for (const pair of pairs) {
+    for (const side of [0, 1] as const) {
+      const text = side === 0 ? pair.left?.block : pair.right?.block;
+      if (!text) continue;
+      let local = 0;
+      for (let match = literal.exec(text); match; match = literal.exec(text)) {
+        if (local++ % 64 === 0) steps.push({ pair, side, start: match.index, ordinal: count });
+        count++;
       }
     }
   }
-  return { count, hit, ordinal };
+  function at(index: number): Hit | undefined {
+    if (index < 0 || index >= count) return;
+    let low = 0,
+      high = steps.length;
+    while (low + 1 < high) {
+      const mid = (low + high) >>> 1;
+      if (steps[mid]!.ordinal <= index) low = mid;
+      else high = mid;
+    }
+    const { pair, side, start, ordinal } = steps[low]!;
+    const text = side === 0 ? pair.left!.block : pair.right!.block;
+    literal.lastIndex = start;
+    for (let n = ordinal; n < index; n++) literal.exec(text);
+    const match = literal.exec(text);
+    if (match) return { pair, side, start: match.index, end: literal.lastIndex };
+  }
+  return { count, at };
 }
