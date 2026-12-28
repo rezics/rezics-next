@@ -1602,6 +1602,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       maintenance,
       enrollmentOnly,
       enrollmentAdvanced: false,
+      suggestionEnrollment: false,
     };
   }
   type Meter = ReturnType<typeof meter>;
@@ -3707,6 +3708,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // Open the PIT in the next repair step after the last enrollment batch commits.
       if (advanced.status === 'preparing' || (!page && !publication && advanced.enrollmentAdvanced)) {
         m.enrollmentAdvanced = advanced.enrollmentAdvanced === true;
+        // Only a verified enrollment can extend this same job. Opening a PIT,
+        // transferring custody and serving a prefix still need their own checks.
+        const capture = advanced.bootstrap.definition.capture;
+        m.suggestionEnrollment =
+          work.bootstrap.snapshot === 'pit' &&
+          work.bootstrap.coveragePublication === undefined &&
+          !work.independentPit &&
+          'purpose' in capture &&
+          capture.purpose === 'suggest';
         return { status: 'preparing', repair: job, cost: m.cost };
       }
       recovery = { ...advanced, queried: null };
@@ -6706,7 +6716,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ? {
                 status: 'progress' as const,
                 job: result.repair,
-                ...(work.bootstrap.snapshot === 'prepared' &&
+                ...((work.bootstrap.snapshot === 'prepared' || m.suggestionEnrollment) &&
                   m.enrollmentAdvanced && { preparedAdvanced: true as const }),
                 cost: m.cost,
               }
