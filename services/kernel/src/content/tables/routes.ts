@@ -46,7 +46,12 @@ function metadata(name: string, write = false) {
     'x-account-authority': 'self',
     'x-authority-resource-types': ['access.account'],
     security: writeSecurity,
-    ...(write ? { 'x-rate-limit': writeRate(), 'x-body-limit': name === 'create' || name === 'revise' ? fileLimit + 4096 : 4096 } : {}),
+    ...(write
+      ? {
+          'x-rate-limit': writeRate(),
+          'x-body-limit': name === 'create' || name === 'revise' ? fileLimit + 4096 : 4096,
+        }
+      : {}),
   };
 }
 

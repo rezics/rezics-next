@@ -13,7 +13,7 @@ export function validTableName(value: unknown): value is string {
     value.length > 0 &&
     value.length <= tableNameLimit &&
     value.trim() === value &&
-    !/[\p{Cc}\p{Cs}]/u.test(value)
+    !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)
   );
 }
 export const lengths = { title: 160, source: 320, finding: 1800, name: 48, answer: 48, option: 32 };
