@@ -8,7 +8,7 @@ import { CiteWorkspace } from '../../features/catalogue/cite/workspace';
 import { literaryDirection } from '../../features/catalogue/literary-reader/examples';
 import { prepareBookShowcase } from '../../kernel/fake/book-showcase';
 import { musicSubjects } from '../../kernel/fake/music-showcase';
-import { bookEditions, bookShowcaseDefinitions, bookSubjectRead } from '../../kernel/fixtures/book-showcase';
+import { book, bookEditions, bookShowcaseDefinitions, bookSubjectRead } from '../../kernel/fixtures/book-showcase';
 import { AppShell } from '../../shell/app-shell';
 import { PatternStory } from '../page';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -17,10 +17,22 @@ import type { Related } from '../../subject/types';
 import { PageStory } from '../page';
 import { musicLookup } from '../support/subject-lookup';
 
-function WriterStory({ start }: { start?: 'edition' | 'missing' }) {
+function WriterStory({ start }: { start?: 'edition' | 'missing' | 'imprint' }) {
   const locale = getLocale();
   const { digest, release: definitions } = bookShowcaseDefinitions;
-  const entries = [...bookEditions.slice(2, 4), musicSubjects.recording, musicSubjects.early].map((subject) => {
+  const editions = bookEditions.slice(2, 4).map((subject) =>
+    start === 'imprint'
+      ? {
+          ...subject,
+          labels: { en: book.label },
+          statements: {
+            ...subject.statements,
+            'schema:datePublished': bookEditions[3]!.statements['schema:datePublished']!,
+          },
+        }
+      : subject,
+  );
+  const entries = [...editions, musicSubjects.recording, musicSubjects.early].map((subject) => {
     const related =
       subject.type === 'bf:Instance'
         ? bookSubjectRead(subject.id, locale).related
@@ -154,6 +166,30 @@ export const SameBookPage: Story = {
     await openBookNotes(canvasElement, [
       { id, revision, location: 'p. 10', authors: [{ given: 'Evelyn', family: 'van der Meer' }] },
     ]);
+  },
+};
+
+export const SameImprint: Story = {
+  args: { start: 'imprint' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two printings have different ISBNs but identical book entries. Compare the checked editions before copying.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await openBookNotes(
+      canvasElement,
+      bookEditions.slice(2, 4).map(({ id, revision }) => ({
+        id,
+        revision,
+        location: 'p. 10',
+        authors: [{ given: 'Evelyn', family: 'van der Meer' }],
+      })),
+    );
+    await userEvent.click(await within(canvasElement).findByRole('tab', { name: m.cite_bibliography() + ' (2)' }));
   },
 };
 

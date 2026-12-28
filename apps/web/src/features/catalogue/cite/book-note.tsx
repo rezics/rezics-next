@@ -1,22 +1,59 @@
 import { useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { chicagoNote, type CheckedBibliography, type EditionWording, type NoteOptions } from './chicago';
+import { BookBibliography } from './book-bibliography';
 import { PassageChoice, SourceLink } from './pandoc-citation';
 import { CitationPreview } from './preview';
 
-export function BookNote({
+type ChicagoProps = {
+  checked: CheckedBibliography;
+  locale: Locale;
+  initial: number;
+  edit: (index: number, focus: 'authors' | 'location', list?: boolean) => void;
+};
+
+export function Chicago({ startList, ...props }: ChicagoProps & { startList: boolean }) {
+  const { checked, locale, edit } = props;
+  const [reviewed, setReviewed] = useState(() => new Map<string, EditionWording>());
+  return (
+    <Tabs defaultValue={startList ? 'list' : 'note'} className="min-w-0 gap-3">
+      <TabsList variant="line" aria-label="Chicago 18" className="max-w-full group-data-horizontal/tabs:h-auto">
+        <TabsTrigger value="note" className="ui-control whitespace-normal">
+          {m.cite_end_notes({}, { locale })}
+        </TabsTrigger>
+        <TabsTrigger value="list" className="ui-control whitespace-normal">
+          {m.cite_bibliography({}, { locale })} ({checked.sources.length})
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="note" keepMounted className="min-w-0">
+        <BookNote {...props} reviewed={reviewed} setReviewed={setReviewed} />
+      </TabsContent>
+      <TabsContent value="list" keepMounted className="min-w-0">
+        <BookBibliography
+          checked={checked}
+          locale={locale}
+          reviewed={reviewed}
+          edit={(position, focus) => edit(position, focus, true)}
+        />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function BookNote({
   checked,
   locale,
   initial,
   edit,
-}: {
-  checked: CheckedBibliography;
-  locale: Locale;
-  initial: number;
-  edit: (index: number, focus: 'authors' | 'location') => void;
+  reviewed,
+  setReviewed,
+}: ChicagoProps & {
+  reviewed: Map<string, EditionWording>;
+  setReviewed: (value: Map<string, EditionWording>) => void;
 }) {
   const o = { locale };
   const [position, setPosition] = useState(String(initial));
@@ -25,7 +62,6 @@ export function BookNote({
   const [options, setOptions] = useState<NoteOptions>({});
   // Keep a correction when the writer checks the other form of this exact passage.
   const [otherForm, setOtherForm] = useState<NoteOptions>({});
-  const [reviewed, setReviewed] = useState(() => new Map<string, EditionWording>());
   const note = chicagoNote(checked, index, options, reviewed);
   const error = useId();
   const requirement = useId();
