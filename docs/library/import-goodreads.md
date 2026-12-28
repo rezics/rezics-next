@@ -6,8 +6,9 @@ The private Library portability visit starts with a Goodreads-format CSV selecte
 [StoryGraph sample](https://thestorygraph.freshdesk.com/support/solutions/articles/79000146300-bulk-import-template)
 confirms the Title, Author, ISBN, ISBN13 and Exclusive Shelf headings. The CSV is UTF-8 and may contain quoted
 fields, multiline text, a BOM and the spreadsheet quoting found in ISBN cells. Title is required. Author,
-identifiers and the source shelf provide row context. Ratings, reviews, owned copies, notes and every other
-source field are discarded. The import has no provider credentials or synchronization.
+identifiers and the source shelf provide row context. The native importer discards all other fields.
+Web can use Date Read and Read Count separately for a [private journal correction](#reading-date).
+The import has no provider credentials or synchronization.
 
 Preview through `POST /v1/libraryImports/goodreads:preview` is read-only. It exposes up to eight source rows
 and eight existing exact Edition candidates per row. Valid ISBN evidence uses the public current ISBN resolver.
@@ -72,6 +73,35 @@ missing Edition leaves the ordinary review open. Downloading again covers this C
 and uniquely located prior suggestions, with current choices taking precedence. Keep the old
 file for unmatched evidence. From an applied result, **Check current status** rereads that row
 and displays current Library evidence separately from the original receipt.
+
+## Reading date
+
+After **Keep existing status** or a successful **Apply to private Library**, use **Review Date Read**
+on that row. Choose the exact printing even when labels agree. Compare the CSV day with the session
+ID, recorded completion and reported dates. **Save finish date** fills only the missing private
+finish. **Back** returns to the shelf decision. Reopen the row to see the latest value.
+[Why one reading matters](../research/product-visits/readdate.md).
+
+Web reads the selected CSV once locally after admission. It accepts a complete Gregorian day in
+`YYYY/MM/DD` or `YYYY-MM-DD`. A supplied Read Count must be 1. A repeated title and author or
+repeated ISBN holds both rows for manual review. Blank dates offer no action. Partial dates,
+times, ambiguous formats and invalid days never become journal values. Dates and correction
+requests stay out of progress JSON. Selecting another file starts a new review.
+
+Each check repeats one bounded native preview, then reads the first [Progress](progress-discovery.md)
+page of up to 20 completed sessions on the exact Edition and one private journal if eligible.
+The signed-in viewer, credential, permissions, source row, complete candidate set, chosen Edition
+and Library state must still agree. Require a single completion without a linked version or
+continuation, known profile meaning and current recording support. Preserve any existing finish,
+including partial dates. A supplied start must be a complete day on or before the proposed finish.
+
+Saving repeats the check, then sends a separate [journal correction](../../apps/web/src/library/activity/README.md#journal-and-history-reading)
+with the observed journal revision and one request key. It never starts or completes a session.
+Discovery and correction are separate operations. A concurrent completion cannot redirect this
+write to another session. Read the exact completion and journal again before reporting success.
+Keep the dialog open to retry a lost response with the original request after rechecking.
+After acknowledgement only the read repeats. An observed value alone cannot confirm who saved it.
+Leaving cannot cancel a dispatched write. Reopen History to check the date before another attempt.
 
 ## Cost and acceptance
 
