@@ -94,8 +94,7 @@ export function useExploration(atlasId: string | null): ExplorationControls {
   const run = atlasId && session ? activeRun(session.book, atlasId) : null;
   const drafts = useMapDrafts(session, run);
   const marks = useMemo(() => checks(run), [run]);
-  if (!session || !run)
-    return { ...marks, toggle: () => {}, controls: null, note: () => null, hasDraft: () => false };
+  if (!session || !run) return { ...marks, toggle: () => {}, controls: null, note: () => null, hasDraft: () => false };
   const { book, store, identity } = session;
   return {
     ...marks,

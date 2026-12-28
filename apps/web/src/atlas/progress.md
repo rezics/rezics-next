@@ -1,7 +1,7 @@
 # Private exploration
 
 A reader can check the station on the city map, leave a private note about the last train and continue a
-second trip with another save. Open the playthrough name above the drawing to choose a trip, start one or edit
+second trip with another save. Open the playthrough name below the drawing to choose a trip, start one or edit
 its name, game version, mod set, save slot and player profile. These are private labels. Changing them
 keeps the same playthrough. When playthrough names match, a short identifier distinguishes them
 in the selector, Library and deletion prompt.
@@ -13,6 +13,30 @@ the current reader on the visible layers can match. Visiting a place never publi
 The journal carries no map titles,
 marker labels, images, credentials, local paths or game files. It neither edits an Atlas nor advances a
 Book, Narrata story or Library reading session.
+
+## Resume a map note
+
+Start a **Private note** on a marker. **Expand map** opens the larger view. Escape returns to
+the page. **Fit** resets the zoom. All three keep the unfinished note. Search, a group of
+nearby pins, **Only places with private notes** and **Hide visited** can close the details.
+A pen identifies an unfinished edit. **Resume note** near the search field returns to its
+editor, clearing filters that would exclude it. Pick a place if more than one is available.
+For a different sheet or playthrough, return there first. A hidden marker offers no shortcut.
+Reopen its layer or meet its story conditions before returning.
+
+- **Save** updates the private journal. **Cancel** discards this edit and shows the saved
+  value. Unsaved words never supply search matches, map links, exports or sync data. If
+  the same saved note changed in the meantime, copy any text to keep before canceling.
+  The editor blocks saving over the newer version.
+- On a shared objective, only saved notes travel between markers. An unfinished edit stays
+  at its original entrance in the current reader, even if another entrance has the same name.
+  Post drawings in separate blocks each have their own editor.
+- One open reader keeps at most eight unfinished notes of 500 characters across its trips
+  in memory. Finish one to make room. Leaving or reloading the reader, changing accounts,
+  deleting the trip or clearing the journal can discard unfinished work. Save before leaving.
+
+The [two Old Town stops](../../../../docs/research/product-visits/worldnote.md) illustrate
+the difference between returning to an edit and finding a saved note.
 
 ## Storage and return
 
