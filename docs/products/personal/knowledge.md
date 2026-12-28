@@ -234,9 +234,17 @@ Open **Saved revisions** to read earlier text. With a clean editor, choose
 **Edit this version’s text** to bring it into the editor. Review and save to
 create a new revision. Today's tags, pin and Subject links stay in place.
 
-If another device saved first, compare its version with your draft. Choose
-**Keep my draft** to continue editing or **Use saved version** to discard your
-changes. If the original disappears while you edit, **Keep as a new draft**
+If another device saved first, choose **Review both changes**. Check the
+[combined draft](../../research/product-visits/taskduet.md). Two devices
+can finish different tasks in the same unchanged list. If both changed the
+wording, choose one text with its checkboxes. If the tags conflict or exceed
+12, choose a starting set. Close the review to keep working on your original
+draft. **Apply to draft** lets you edit the result before **Save**.
+
+**Use saved version** discards your changes after confirmation. If a save
+already succeeded and a newer version arrived, check the latest text before
+choosing **Keep my draft** for any later typing.
+If the original disappears while you edit, **Keep as a new draft**
 lets you review the text, tags and pin before saving a separate memo.
 When a save has no response, retry the same action on this page.
 When saving succeeded but the memo could not reopen, retry the read. Later

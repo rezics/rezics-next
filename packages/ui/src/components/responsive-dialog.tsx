@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BottomSheet } from './bottom-sheet';
 import { useIsMobile } from '../hooks/use-mobile';
@@ -104,10 +104,6 @@ export function ResponsiveDialog({
     setMount(node);
   }, []);
 
-  useLayoutEffect(() => {
-    if (portalHost) setPortalReady(true);
-  }, [portalHost]);
-
   useEffect(() => {
     function onFocusIn(event: FocusEvent) {
       const element = event.target instanceof HTMLElement ? event.target : null;
@@ -137,8 +133,14 @@ export function ResponsiveDialog({
   }, [portalHost]);
 
   useLayoutEffect(() => {
-    if (!portalHost || !mount) return;
+    if (!portalHost || !mount) {
+      if (!switching.current) setPortalReady(false);
+      return;
+    }
     if (portalHost.parentElement !== mount) mount.appendChild(portalHost);
+    // Composite controls register their tab stop in layout effects. Their first
+    // render must be inside a connected popup, including on a later opening.
+    setPortalReady(true);
 
     const transfer = switching.current;
     if (!transfer)
@@ -265,7 +267,9 @@ export function ResponsiveDialog({
   return (
     <>
       {shell}
-      {portalReady && portalHost ? createPortal(children, portalHost) : null}
+      {portalHost
+        ? createPortal(<Activity mode={portalReady ? 'visible' : 'hidden'}>{children}</Activity>, portalHost)
+        : null}
     </>
   );
 }
