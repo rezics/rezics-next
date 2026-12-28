@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { documentParagraphs, parseDocument } from '@rezics/document';
 import type { Pool } from 'pg';
-import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import type { HostedSubjectCataloguePage } from '../../src/content/hosted-catalogue-subject-model.ts';
 import { createHostedCatalogueSubjectEffect } from '../../src/content/hosted-catalogue-subject-index.ts';
 import type {
@@ -11,8 +10,8 @@ import type {
 } from '../../src/content/hosted-chapters-model.ts';
 import { BATCH_ENVELOPES, readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { anchorRoute, partitionOf, routeOf } from '../../src/route/route.ts';
+import { openReadingProgress } from '../library/support/hosted-reading.ts';
 import { documentEvidence, guest, manuscript, withManuscriptJourney } from './support/manuscript-journey.ts';
-import { grantAccountActions } from './support/native-board-host.ts';
 import { nativeOperator } from './support/native-system.ts';
 
 // The native fixture has no continuous worker. Deliver only the opening's committed event through the real effect.
@@ -139,12 +138,10 @@ test('Book readers resume the selected manuscript translation after a new releas
       document: { ...document, subjectIds: french.subjectIds },
     });
 
-    // The operator delegates the reading gate to this reader. The setup client lacks gate scope.
+    // Open the gate in this disposable system, then save as a separate ordinary reader.
+    await openReadingProgress(f.system);
     const reader = { as: f.system.actors.other };
     const accountId = reader.as.actor.accountId;
-    await grantAccountActions(f.system.kernel, nativeOperator(f.system), PLATFORM_RESOURCE, accountId, [
-      'gate:reading_progress',
-    ]);
     const library = '/v1/libraryHostedReading';
     const checkpoint = `${library}?subjectId=${subjectId}`;
     const bytes = Buffer.from(chapter.document!.canonicalBytes, 'base64');
