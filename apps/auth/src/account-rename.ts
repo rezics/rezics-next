@@ -319,11 +319,6 @@ export function readRenameContinuationState(): RenameContinuationState {
   const parsed = parseRenameContinuation(value);
   return parsed ? { kind: 'valid', value: parsed } : { kind: 'refused' };
 }
-/** Compatibility projection for observations in fixtures; production uses the explicit state. */
-export function readRenameContinuation(): RenameContinuation | null {
-  const state = readRenameContinuationState();
-  return state.kind === 'valid' ? state.value : null;
-}
 /** An absent slot supports a live attempt after a failed write, never a refused slot. */
 export function renameContinuationPermits(expected: RenameContinuation | null): boolean {
   const state = readRenameContinuationState();

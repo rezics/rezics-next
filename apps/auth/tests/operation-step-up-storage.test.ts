@@ -106,6 +106,7 @@ test('each envelope admits a valid JSON value exactly at its UTF-16 code-unit li
     operationKey: 'a'.repeat(32),
     operation: { kind: 'delete', accountId: 'account' },
     returnTo: '/account/delete',
+    submitted: false,
     version: 1,
   };
   const management = {
@@ -142,7 +143,7 @@ test('each envelope admits a valid JSON value exactly at its UTF-16 code-unit li
   parse.mockRestore();
 });
 
-test('account compatibility is closed and the optional submitted marker stays optional', () => {
+test('account continuations require a dispatch hint and reject extra fields', () => {
   const account = {
     kind: 'delete',
     accountId: 'account',
@@ -152,8 +153,8 @@ test('account compatibility is closed and the optional submitted marker stays op
     version: 1,
   };
   data.set(accountStorageKey, JSON.stringify(account));
-  expect(pendingAccountOperationStepUpState()).toMatchObject({ kind: 'pending', value: { kind: 'delete' } });
-  data.set(accountStorageKey, JSON.stringify({ ...account, authorization: 'private' }));
+  expect(pendingAccountOperationStepUpState()).toEqual({ kind: 'invalid' });
+  data.set(accountStorageKey, JSON.stringify({ ...account, submitted: false, authorization: 'private' }));
   const unknown = data.get(accountStorageKey);
   expect(pendingAccountOperationStepUpState()).toEqual({ kind: 'invalid' });
   expect(data.get(accountStorageKey)).toBe(unknown);
@@ -198,6 +199,7 @@ test('producers bound escaping at legal field maxima and round-trip every manage
   const handle = `a${'x'.repeat(62)}z`;
   expect(
     storePendingAccountOperationStepUp({
+      submitted: false,
       kind: 'organization',
       accountId: 'human',
       operationKey: 'b'.repeat(32),

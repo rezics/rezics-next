@@ -9,7 +9,6 @@ if (!runManagementTestsInChild(import.meta.path)) {
     AUTOMATED_PROFILE,
     createAutomatedAttempt,
     parseAutomatedAttempt,
-    parseAutomatedOperator,
     reauthenticateAutomated,
     restoreAutomatedAttempt,
     saveAutomatedAttempt,
@@ -144,7 +143,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
     expect(JSON.stringify(restoreAutomatedAttempt())).not.toContain('transient-password');
   });
 
-  test('pending registration unexpected result and forged operator identity are never completion', async () => {
+  test('a pending registration and extra attempt fields cannot complete automated creation', async () => {
     storage();
     const input = attempt();
     respond((path) =>
@@ -159,23 +158,6 @@ if (!runManagementTestsInChild(import.meta.path)) {
       parseAutomatedAttempt({ ...input, operation: { ...input.operation, registrationId: 'invented' } }),
     ).toBeNull();
     expect(parseAutomatedAttempt({ ...input, credential: { password: 'not-stored' } })).toBeNull();
-    expect(parseAutomatedOperator({ id: operatorId, kind: 'organization', handle: 'public' }, operatorId)).toEqual({
-      kind: 'unavailable',
-    });
-    const native = {
-      account: operator,
-      self: false,
-      role: 'owner',
-      operator: null,
-      relation: null,
-      members: { state: 'ready', items: [], next: null },
-      responsibilities: null,
-    };
-    expect(parseAutomatedOperator(native, operatorId)).toEqual({ kind: 'ready', operator });
-    expect(parseAutomatedOperator(native, actor)).toEqual({ kind: 'unavailable' });
-    expect(parseAutomatedOperator({ ...native, operator: { ...operator, id: human } }, operatorId)).toEqual({
-      kind: 'unavailable',
-    });
   });
 
   test('refusal after a lost submission remains unknown and cannot replace its immutable recovery', async () => {

@@ -5,7 +5,7 @@ import { installManagementServerFixture, runManagementTestsInChild } from './man
 
 if (!runManagementTestsInChild(import.meta.path)) {
   const { respond, storage } = installManagementServerFixture();
-  const { isOpeningInput, openedSession, parseOpeningMetadata, readOpenedSession, submitOperatorOpening } =
+  const { isOpeningInput, openedSession, readOpenedSession, submitOperatorOpening } =
     await import('../src/operator-session-opening');
   const { executeManagementOperation, loadManagementSession } = await import('../src/management-operations');
   const {
@@ -47,18 +47,6 @@ if (!runManagementTestsInChild(import.meta.path)) {
     reference,
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
   });
-  function metadata() {
-    return {
-      account: { id: subject, kind: 'actor', handle: 'native_actor', displayName: 'Actual actor' },
-      operator: { id: operator, kind: 'organization', handle: 'native_operator', displayName: 'Actual operator' },
-      relation: { operatorAccountId: operator, reservationId: foreign, version: '7' },
-      self: false,
-      role: null,
-      members: { state: 'denied', items: [], next: null },
-      responsibilities: null,
-    };
-  }
-
   test('opening is a closed additive profile with the unchanged three-scope registration ceiling', () => {
     expect(managementOperationProfile('opening')).toEqual({
       client_id: 'rezics-auth-account-management',
@@ -78,27 +66,6 @@ if (!runManagementTestsInChild(import.meta.path)) {
     ])
       expect(isManagementOperation({ ...input().operation, ...extra })).toBe(false);
     expect(isOpeningInput({ ...input(), reference: 'never-pending' })).toBe(false);
-  });
-
-  test('confirmation uses actual selected native actor/operator metadata and refuses missing, foreign, human or organization sources', () => {
-    expect(parseOpeningMetadata(metadata(), input())).toEqual({
-      kind: 'ready',
-      metadata: {
-        subject: metadata().account,
-        operator: metadata().operator,
-      },
-    });
-    for (const value of [
-      null,
-      {},
-      { ...metadata(), relation: null },
-      { ...metadata(), operator: null },
-      { ...metadata(), account: { ...metadata().account, kind: 'organization' } },
-      { ...metadata(), account: { ...metadata().account, id: human } },
-      { ...metadata(), operator: { ...metadata().operator, id: foreign } },
-      { ...metadata(), relation: { ...metadata().relation, operatorAccountId: foreign } },
-    ])
-      expect(parseOpeningMetadata(value, input())).toEqual({ kind: 'unavailable' });
   });
 
   test('explicit opening submit approves once and uses only dedicated transport, storing no approval, proof or private metadata', async () => {

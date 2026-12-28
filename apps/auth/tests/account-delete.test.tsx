@@ -99,6 +99,7 @@ for (const phase of ['read', 'approval', 'success', 'step-up'] as const)
     }
     await flush(leave);
     const saved = {
+      submitted: false,
       kind: 'delete' as const,
       accountId: 'replacement',
       operationKey: 'f'.repeat(32),

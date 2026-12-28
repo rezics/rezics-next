@@ -33,7 +33,6 @@ export type ConsentDecision = {
   message?: string;
   pending: boolean;
   uncertain: boolean;
-  unattributedUncertain: boolean;
   history: 'none' | 'acknowledged' | 'unknown';
 };
 
@@ -41,33 +40,23 @@ const markerPrefix = 'auth.consent.pending:';
 const scopePattern = /^[\x21\x23-\x5b\x5d-\x7e]+$/;
 const encoder = new TextEncoder();
 
-// A visit owns its reads and writes. Storage contains only an uncertainty marker;
-// the legacy unscoped marker stays unresolved because it cannot be assigned safely.
 export function createConsentDecision(
   clientId: string,
   scope: string,
   publish: (value: ConsentDecision) => void,
   outcome: (value: ConsentOutcome) => void = () => {},
 ) {
-  const legacyKey = `${markerPrefix}${JSON.stringify([clientId, scope])}`;
   let accountKey: string | undefined;
   let uncertain = false;
-  let unattributedUncertain = false;
   // Request-local caution survives account replacement; generic presentation is owned by the page.
   let history: ConsentDecision['history'] = 'none';
-  try {
-    unattributedUncertain = window.sessionStorage.getItem(legacyKey) === 'pending';
-  } catch {
-    // The mounted visit still protects results when browser storage is unavailable.
-  }
-  if (unattributedUncertain) outcome('unattributed');
-  let current: ConsentDecision = { state: 'loading', pending: false, uncertain, unattributedUncertain, history };
+  let current: ConsentDecision = { state: 'loading', pending: false, uncertain, history };
   let reader: ReturnType<typeof createConsentReview> | undefined;
   let activeSend: { controller: AbortController; dispatched: boolean } | undefined;
   let disposed = false;
 
-  function update(value: Omit<ConsentDecision, 'uncertain' | 'unattributedUncertain' | 'history'>) {
-    current = { ...value, uncertain, unattributedUncertain, history };
+  function update(value: Omit<ConsentDecision, 'uncertain' | 'history'>) {
+    current = { ...value, uncertain, history };
     publish(current);
   }
   function remember(key: string | undefined, pending: boolean) {
@@ -128,7 +117,7 @@ export function createConsentDecision(
       if (!current.pending) void reader?.load();
     },
     shouldWarn() {
-      return current.pending || uncertain || unattributedUncertain || history === 'unknown';
+      return current.pending || uncertain || history === 'unknown';
     },
     async approve() {
       const consent = current.consent;

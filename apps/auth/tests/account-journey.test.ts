@@ -220,25 +220,13 @@ test('operation keys stay stable for a retry and are bound to the initiating acc
   expect(window.sessionStorage.getItem('rezics.account-operation.pending')).toBeNull();
 });
 
-test('maximally escaped IDs stay within the derived envelope and exact-boundary legacy keys restore unchanged', () => {
+test('maximally escaped IDs fit the exact key envelope and oversized entries are never parsed', () => {
   const actor = '\u0001'.repeat(4096);
   const operation = { kind: 'delete' as const, accountId: '\u0001'.repeat(4096) };
-  const generated = keyOf(operationKeyFor(operation, actor));
-  expect(generated).toMatch(/^[a-f0-9]{32}$/);
-  expect(window.sessionStorage.getItem('rezics.account-operation.pending')!.length).toBeLessThan(
-    ACCOUNT_OPERATION_KEY_STORAGE_LIMIT,
-  );
-  const organizationKey = keyOf(operationKeyFor({ kind: 'organization', handle: 'a'.repeat(64) }, actor));
-  expect(organizationKey).toMatch(/^[a-f0-9]{32}$/);
-  expect(window.sessionStorage.getItem('rezics.account-operation.pending')!.length).toBeLessThan(
-    ACCOUNT_OPERATION_KEY_STORAGE_LIMIT,
-  );
-
-  const retainedKey = '\u0001'.repeat(128);
-  const signature = JSON.stringify([actor, operation]);
-  const boundary = JSON.stringify({ signature, key: retainedKey });
+  const retainedKey = keyOf(operationKeyFor(operation, actor));
+  expect(retainedKey).toMatch(/^[a-f0-9]{32}$/);
+  const boundary = window.sessionStorage.getItem('rezics.account-operation.pending')!;
   expect(boundary.length).toBe(ACCOUNT_OPERATION_KEY_STORAGE_LIMIT);
-  window.sessionStorage.setItem('rezics.account-operation.pending', boundary);
   expect(operationKeyFor(operation, actor)).toEqual({ kind: 'ready', key: retainedKey });
 
   const oversized = `${boundary} `;
@@ -269,19 +257,19 @@ test('malformed oversized bytes refuse acquisition and completion cleanup withou
   }
 });
 
-test('matching signatures retain legacy native-valid keys while different signatures may acquire a fresh key', () => {
+test('stored keys bind both the actor and the action and require an exact match for cleanup', () => {
   const operation = { kind: 'organization' as const, handle: 'reading-group' };
   const signature = JSON.stringify(['actor', operation]);
-  const legacyKey = 'old/native-key/é';
-  window.sessionStorage.setItem('rezics.account-operation.pending', JSON.stringify({ signature, key: legacyKey }));
-  expect(operationKeyFor(operation, 'actor')).toEqual({ kind: 'ready', key: legacyKey });
+  const currentKey = 'b'.repeat(32);
+  window.sessionStorage.setItem('rezics.account-operation.pending', JSON.stringify({ signature, key: currentKey }));
+  expect(operationKeyFor(operation, 'actor')).toEqual({ kind: 'ready', key: currentKey });
 
   const differentActor = keyOf(operationKeyFor(operation, 'other-actor'));
-  expect(differentActor).not.toBe(legacyKey);
+  expect(differentActor).not.toBe(currentKey);
   const differentOperation = { kind: 'organization' as const, handle: 'other-group' };
   const differentKey = keyOf(operationKeyFor(differentOperation, 'other-actor'));
   expect(differentKey).not.toBe(differentActor);
-  forgetOperationKey(differentOperation, 'other-actor', 'wrong-key');
+  forgetOperationKey(differentOperation, 'other-actor', differentActor);
   expect(window.sessionStorage.getItem('rezics.account-operation.pending')).not.toBeNull();
   forgetOperationKey(differentOperation, 'other-actor', differentKey);
   expect(window.sessionStorage.getItem('rezics.account-operation.pending')).toBeNull();

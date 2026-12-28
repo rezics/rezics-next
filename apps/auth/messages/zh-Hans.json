@@ -200,7 +200,6 @@
   "auth_consent_history_first": "先前尚未确定的结果",
   "auth_consent_history_latest": "最近一次审核的结果",
   "auth_consent_history_refused": "最近一次批准被拒绝。这次拒绝不能确定先前的未知结果。",
-  "auth_consent_history_unattributed": "先前一次提交的结果尚未确定。此页面无法确定是哪个账户提交的。",
   "auth_consent_history_unknown": "先前的批准结果未知，可能已经生效。查看当前权限并不能确定该结果。",
   "auth_consent_loading": "正在加载权限…",
   "auth_consent_lookup_limit": "无法据此判断先前的批准是否生效，也无法确定当时使用了哪个账户。",

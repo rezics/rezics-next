@@ -64,6 +64,7 @@ test('retirement and restoration keep conservative submitted hints without inven
       operationKey: key,
       operation,
       returnTo: '/account/delete',
+      submitted: true,
     }),
   ).toMatchObject({ phase: 'unknown', submitted: true, uncertain: true, hintOnly: true });
   expect(

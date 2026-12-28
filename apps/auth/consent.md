@@ -27,8 +27,7 @@ local `/login` return target for this exact client and request. Unknown and firs
 not-found message. Unavailable reads never become an empty review. Changed client/request observations, account changes,
 page departure and restoration retire old results; restoration reads a fresh review before enabling decisions.
 Uncertain writes remain unresolved and are never replayed automatically. Tab storage keeps only the minimum marker
-context for the admitted account, client and request. A legacy marker without an account remains visibly unattributed;
-a different account cannot inherit or resolve it from matching consent.
+context for the admitted account, client and request. A different account cannot resolve that marker.
 
 ## Review and dismiss a decision
 

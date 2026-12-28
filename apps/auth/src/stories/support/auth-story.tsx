@@ -134,7 +134,7 @@ export function AuthStory({
         accountId,
         operationKey,
         operation,
-        ...(returningSubmitted === undefined ? {} : { submitted: returningSubmitted }),
+        submitted: returningSubmitted ?? false,
       });
       if (returning === 'organization') storePendingOrganizationHandle('reading-group');
     }

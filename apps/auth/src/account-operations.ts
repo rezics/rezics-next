@@ -30,7 +30,7 @@ export type AccountOperationResult =
 const operationStorageKey = 'rezics.account-operation.pending';
 const organizationHandleStorageKey = 'rezics.organization.pending-handle';
 const maxAccountIdCodeUnits = 4096;
-const maxOperationKeyCodeUnits = 128;
+const operationKeyBytes = 16;
 const deleteSignatureBase = JSON.stringify(['', { kind: 'delete', accountId: '' }])!.length;
 const deleteEnvelopeBase = JSON.stringify({
   signature: JSON.stringify(['', { kind: 'delete', accountId: '' }]),
@@ -39,7 +39,7 @@ const deleteEnvelopeBase = JSON.stringify({
 const maxOperationSignatureCodeUnits = deleteSignatureBase + 6 * (2 * maxAccountIdCodeUnits);
 /** Raw UTF-16 bound for the current nested JSON writer and native-admitted operands. */
 export const ACCOUNT_OPERATION_KEY_STORAGE_LIMIT =
-  deleteEnvelopeBase + 7 * (2 * maxAccountIdCodeUnits) + 6 * maxOperationKeyCodeUnits;
+  deleteEnvelopeBase + 7 * (2 * maxAccountIdCodeUnits) + 2 * operationKeyBytes;
 
 type StoredOperationKey = { signature: string; key: string };
 export type OperationKeyResult = { kind: 'ready'; key: string } | { kind: 'refused' };
@@ -79,18 +79,17 @@ function operationRecord(value: unknown): value is AccountOperation {
   );
 }
 
-function operationSignature(operation: AccountOperation, actorAccountId?: string): string | null {
-  if ((actorAccountId !== undefined && !accountId(actorAccountId)) || !operationRecord(operation)) return null;
-  const actor = actorAccountId ?? (operation.kind === 'delete' ? operation.accountId : null);
+function operationSignature(operation: AccountOperation, actorAccountId: string): string | null {
+  if (!accountId(actorAccountId) || !operationRecord(operation)) return null;
   const canonicalOperation: AccountOperation =
     operation.kind === 'delete'
       ? { kind: 'delete', accountId: operation.accountId }
       : { kind: 'organization', handle: operation.handle };
-  return JSON.stringify([actor, canonicalOperation]);
+  return JSON.stringify([actorAccountId, canonicalOperation]);
 }
 
 function validOperationKey(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= maxOperationKeyCodeUnits;
+  return typeof value === 'string' && value.length === operationKeyBytes * 2 && /^[a-f0-9]+$/.test(value);
 }
 
 function validSignature(value: string): boolean {
@@ -98,9 +97,8 @@ function validSignature(value: string): boolean {
   const parsed = parseJson(value);
   if (parsed === invalidJson || !Array.isArray(parsed) || parsed.length !== 2) return false;
   const [actor, operation] = parsed as unknown[];
-  if ((actor !== null && !accountId(actor)) || !operationRecord(operation)) return false;
-  if (operation.kind === 'delete' && actor === null) return false;
-  return JSON.stringify([actor, operation]) === value;
+  if (!accountId(actor) || !operationRecord(operation)) return false;
+  return operationSignature(operation, actor) === value;
 }
 
 function readStoredOperationKey(): StoredOperationKeyRead {
@@ -141,7 +139,7 @@ function memoryKey(signature: string): string | null {
 }
 
 function allocateOperationKey(signature: string, persist: boolean): OperationKeyResult {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const bytes = crypto.getRandomValues(new Uint8Array(operationKeyBytes));
   const key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
   memoryOperationKey = { signature, key };
   if (persist) {
@@ -395,7 +393,7 @@ export async function runAccountOperation(
 
 export function operationKeyFor(
   operation: AccountOperation,
-  actorAccountId?: string,
+  actorAccountId: string,
   retainedKey?: string,
 ): OperationKeyResult {
   const signature = operationSignature(operation, actorAccountId);
@@ -416,23 +414,14 @@ export function operationKeyFor(
   return allocateOperationKey(signature, stored.kind !== 'unavailable');
 }
 
-export function forgetOperationKey(operation: AccountOperation, actorAccountId?: string, expectedKey?: string): void {
+export function forgetOperationKey(operation: AccountOperation, actorAccountId: string, expectedKey: string): void {
   const signature = operationSignature(operation, actorAccountId);
-  if (!signature || (expectedKey !== undefined && !validOperationKey(expectedKey))) return;
+  if (!signature || !validOperationKey(expectedKey)) return;
   const stored = readStoredOperationKey();
   if (stored.kind === 'refused') return;
 
-  if (
-    memoryOperationKey?.signature === signature &&
-    (expectedKey === undefined || memoryOperationKey.key === expectedKey)
-  )
-    memoryOperationKey = null;
-  if (
-    stored.kind !== 'stored' ||
-    stored.value.signature !== signature ||
-    (expectedKey !== undefined && stored.value.key !== expectedKey)
-  )
-    return;
+  if (memoryOperationKey?.signature === signature && memoryOperationKey.key === expectedKey) memoryOperationKey = null;
+  if (stored.kind !== 'stored' || stored.value.signature !== signature || stored.value.key !== expectedKey) return;
   try {
     window.sessionStorage.removeItem(operationStorageKey);
   } catch {
