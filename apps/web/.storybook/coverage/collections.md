@@ -15,6 +15,7 @@ exercise the shared region without a page shell. The other examples use the real
 | apps/web/src/routes/collections/index.tsx | Start a personal entry or ask a group | Member | apps/web/src/stories/lists/fic.stories.tsx#FirstVisit |
 | apps/web/src/routes/collections/index.tsx | Keep a record in this browser and take a file away | Guest | apps/web/src/stories/lists/fic.stories.tsx#InThisBrowser |
 | apps/web/src/routes/collections/index.tsx | Return to a later version or compare an exported diary with all 27 entries. Two covered entries skip comparison. | Member | apps/web/src/stories/lists/fic.stories.tsx#ReadingAcrossPages |
+| apps/web/src/routes/collections/index.tsx | Find the same private cue in two readings after a full page and reopen the right dated note | Member | apps/web/src/stories/lists/fic.stories.tsx#RepeatedReadingNotes |
 | apps/web/src/routes/collections/index.tsx | Recover the receipt after an uncertain save | Member | apps/web/src/stories/lists/fic.stories.tsx#SaveInterrupted |
 | apps/web/src/routes/collections/index.tsx | Keep a draft when the current revision changed | Member | apps/web/src/stories/lists/fic.stories.tsx#ChangedInAnotherTab |
 | apps/web/src/routes/collections/index.tsx | Read personal notes after a group becomes unavailable | Member | apps/web/src/stories/lists/fic.stories.tsx#AfterLeaving |

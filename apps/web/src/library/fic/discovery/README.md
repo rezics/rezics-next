@@ -15,9 +15,22 @@
 Use [`initialFilter`, `validFilter` and `findFic`](match.ts) from the [public entry](index.tsx) on entries authorized by the reader. Validate the typed filter before matching. Give an assistant the reader’s chosen fields and the resulting decision and reasons. A search is never permission to disclose a full record.
 
 1. Honor [the original story requirement](../model.ts) before matching. Keep an unmet or incomparable requirement out of both result sets. An unset boundary can appear under **Needs checking** if the reader requires confirmed progress.
-2. Free text looks for one substring in the saved label, author, version, fandom, characters, relationship, tags, language, warnings, source, reason or personal note. Only the matched field and the reader’s query are needed for the explanation.
+2. Free text looks for one substring in the saved label, author, version, fandom, characters, relationship, tags, language, warnings, source, reason, version note or any individual reading note. Check every reading even if the version also matches. Return the version once. For a reading match, explain the fields without quoting the query or notes.
 3. Apply every condition. Up to 12 includes and excludes compare whole values after Unicode NFC normalization, lowercasing and collapsing whitespace. A relationship keeps its order and punctuation. Spaces around `/`, `&` or `×` do not distinguish terms. A character, trope or warning must match an individual list member. Completion describes publication. Word limits include both endpoints.
 4. A contradiction drops the entry. A missing field leaves the condition unknown even for an exclusion. An explicit empty warning list means the reader recorded no warnings. It makes no claim about an external source. Uncertain results stay separate and can be hidden. Open an entry to check or correct its details.
+
+### Return to a reading note
+
+Keep up to 64 matching array positions with the item ID and revision in the current [visit](../panels.ts).
+Never copy them to the address, history state, a request or an export. They have no independent
+identity. [Open the current version](../record.tsx) through the owner's shelf. Only the same
+uncovered revision can use those positions. After a change, search again.
+
+In [My readings](../readings.tsx), show matches in the usual reverse order with the original
+numbers and dates. A correction still addresses the original array index. Keep the full history
+available. The [repeated notes story](../../../stories/lists/fic.stories.tsx) places the same cue
+in two covered records and twice in an eligible version beyond the first page. The saved address
+and chapter progress are independent of the search.
 
 ## Count dated finishes
 
