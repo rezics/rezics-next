@@ -2540,6 +2540,7 @@
         "apps/web/src/library/labels-address-recovery.tsx",
         "apps/web/src/library/labels-current.tsx",
         "apps/web/src/library/labels-read-route.ts",
+        "apps/web/src/library/library-identity-fields.tsx",
         "apps/web/src/library/loan-exact.tsx",
         "apps/web/src/library/mine-following-page.tsx",
         "apps/web/src/library/opds-directory.server.ts",
