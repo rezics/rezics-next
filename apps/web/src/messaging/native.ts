@@ -2,7 +2,6 @@ import type { KernelClient } from '@rezics/client';
 import { accountOf } from '../features/pages/account-profile-reading';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
-import { settingsCommandKeyHeader } from '../settings/command-headers';
 import type {
   CommandResult,
   Conversation,
@@ -154,7 +153,7 @@ async function submit(routes: Routes, command: MessagingCommand, signal: AbortSi
         { title, accountIds },
         {
           ...options,
-          headers: { 'idempotency-key': settingsCommandKeyHeader(clientMessageId) },
+          headers: { 'idempotency-key': JSON.stringify(clientMessageId) },
         },
       ),
       ({ id }) => ({ conversationId: id }),
