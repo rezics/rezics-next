@@ -57,6 +57,7 @@ import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manusc
 import { ManuscriptReference } from './manuscript-reference';
 import { referenceCopy } from './manuscript-reference-copy';
 import { ChapterReturn } from './manuscript-return-view';
+import { ChapterCheckpoint } from './chapter-checkpoint-view';
 import { ManuscriptIntake } from './manuscript-intake-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
 import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
@@ -941,6 +942,21 @@ function Editor({
                   {alreadyPinned && !previewing && !dirty && (
                     <span className="studio-manuscript-pin">{copy.pinned}</span>
                   )}
+                  {selection.kind === 'chapter' &&
+                    !previewing &&
+                    owner?.item.threadId === null &&
+                    owner.item.catalogueId === selection.catalogueId &&
+                    sameHostedViewer(owner.viewer, binding.viewer) &&
+                    (phase === 'editing' || interrupted) &&
+                    (saved || !selection.documentId) && (
+                      <ChapterCheckpoint
+                        visit={visit}
+                        state={state}
+                        locale={locale}
+                        author={binding.viewer.accountId}
+                        book={heading}
+                      />
+                    )}
                   <span role="status" className="ms-auto">
                     {saveStatus()}
                   </span>

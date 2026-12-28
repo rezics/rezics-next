@@ -474,6 +474,43 @@ export class ManuscriptEditorVisit {
     return this.stageWriting(state, draft.body, draft.title ?? state.working.title);
   };
 
+  /** A backup supplies only writing. The open chapter owns every read and the next save's validator. */
+  restoreChapter = async (
+    state: EditorState,
+    writing: Pick<ManuscriptInput, 'title' | 'body'>,
+    signal: AbortSignal,
+  ) => {
+    const selection = this.selection;
+    const current = () => !signal.aborted && this.isCurrent() && this.state === state;
+    if (
+      selection.kind !== 'chapter' ||
+      !current() ||
+      state.error ||
+      state.phase !== 'editing' ||
+      state.uploading ||
+      state.snapshot !== 'ready' ||
+      state.copiedFrom
+    )
+      return;
+    const result = await this.owner(selection.catalogueId, AbortSignal.any([this.signal, signal]));
+    if (!current()) return;
+    if (!result.ok) {
+      if (result.error.kind === 'denied' || result.error.kind === 'withdrawn') this.dispose();
+      return;
+    }
+    if (
+      selection.placement &&
+      (this.appendedHead ?? selection.placement.revisionId) !== result.value.item.headRevisionId
+    )
+      return;
+    if (!state.saved) {
+      if (!state.dirty && this.canStartFromFile()) return this.startFromFile(state, writing);
+      return;
+    }
+    if (!(await this.confirmChapter(state, signal)) || !current()) return;
+    return this.stageWriting(state, writing.body, writing.title);
+  };
+
   stageChapter = (state: EditorState, body: ManuscriptInput['body']) =>
     this.stageWriting(state, body, state.working.title);
 
