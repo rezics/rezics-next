@@ -73,6 +73,7 @@ export function threadCreationNavigationContext({ pathname, search }: AuthoringL
     subject ?? null,
     realm ?? null,
     ...(meeting === undefined ? [] : [meeting]),
+    ...(search.bookPoll === 'next' ? [{ bookPoll: 'next' }] : []),
     ...(classification ? [{ classification }] : []),
     ...(step ? [{ step }] : []),
   ]);
@@ -86,12 +87,14 @@ export function threadCreationEditorKey(
   meetingId?: string,
   step?: string,
   classification?: string,
+  bookPoll = false,
 ): string {
   return JSON.stringify([
     boardId,
     presetSubject ?? null,
     subjectRoot ?? null,
     ...(meetingId ? [meetingId] : []),
+    ...(bookPoll ? [{ bookPoll: 'next' }] : []),
     ...(classification ? [{ classification }] : []),
     ...(step ? [{ step }] : []),
   ]);

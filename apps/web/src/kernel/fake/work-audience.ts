@@ -11,6 +11,7 @@ import { animeStoryEntry } from './anime-showcase';
 import { bookFollowRoutes } from './book-follows';
 import { bookStoryEntry } from './book-showcase';
 import { gameStoryEntry } from './game-showcase';
+import { readingMatchRoutes } from './reading-matches';
 
 const portraits = [
   avatarSummary(1),
@@ -79,9 +80,13 @@ const people = accounts.map(({ id, displayName, handle, avatar, subject }) => ({
 }));
 
 export type AudienceFixture = Record<string, [profile: string, ...states: string[]]>;
-let visit: { entries: AudienceFixture; follows: Set<string> } | undefined;
+let visit: { entries: AudienceFixture; follows: Set<string>; matchRevision: number } | undefined;
 export function prepareAudience(entries: AudienceFixture) {
-  const current = { entries, follows: new Set([haruka.subject, accounts[1]!.subject!, accounts[5]!.subject!]) };
+  const current = {
+    entries,
+    follows: new Set([haruka.subject, accounts[1]!.subject!, accounts[5]!.subject!]),
+    matchRevision: 0,
+  };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -112,6 +117,7 @@ function population(request: Request, subjectId: string | null) {
 }
 
 export const routes: FakeRoute[] = [
+  ...readingMatchRoutes(() => visit, people),
   ...bookFollowRoutes(
     (id) => !!visit && people.some((person) => person.targetId === id),
     () => visit!.follows,

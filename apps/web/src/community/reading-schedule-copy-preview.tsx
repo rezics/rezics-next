@@ -1,5 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { reminderLabel } from '../library/calendar-reminder-label';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -22,12 +24,13 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
       ? calendarSelection(lifetime.admission.realmId, meetings)
       : undefined;
   const [downloadFailed, setDownloadFailed] = useState(false);
+  const [remind, setRemind] = useState(false);
 
   function download() {
     if (!calendar || !preview.current || !current() || !lifetime?.current()) return;
     setDownloadFailed(false);
     try {
-      downloadAgenda(calendar);
+      downloadAgenda(calendar, remind ? m.realm_reading_schedule_heading() : undefined);
     } catch {
       setDownloadFailed(true);
     }
@@ -36,14 +39,20 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
   return (
     <ReadingTextPreview text={text} preview={preview} current={current} label={m.realm_reading_schedule_agenda()}>
       {calendar && (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control py-2"
-          onClick={download}
-        >
-          {m.realm_reading_schedule_calendar()}
-        </Button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
+              checked={remind}
+              onCheckedChange={(checked) => {
+                if (current()) setRemind(checked === true);
+              }}
+            />
+            {reminderLabel()}
+          </label>
+          <Button type="button" variant="outline" className="ui-control py-2" onClick={download}>
+            {m.realm_reading_schedule_calendar()}
+          </Button>
+        </div>
       )}
       <Button type="button" variant="ghost" className="ui-control" onClick={clear}>
         {m.realm_publication_clear()}
@@ -69,7 +78,9 @@ export function ReadingMeetingPreview({
 }) {
   const preview = useRef<HTMLTextAreaElement>(null);
   if (typeof window === 'undefined') return null;
-  const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(meeting.date));
+  const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(meeting.date),
+  );
   const link = new URL(href, window.location.origin).href;
   return (
     <ReadingTextPreview
@@ -150,7 +161,11 @@ function ReadingTextPreview({
         </Button>
         {children}
         <span id={id + '-status'} role="status" className="text-sm text-muted-foreground">
-          {result === 'copied' ? m.following_reading_copied() : result === 'manual' ? m.thread_portable_error_copy() : null}
+          {result === 'copied'
+            ? m.following_reading_copied()
+            : result === 'manual'
+              ? m.thread_portable_error_copy()
+              : null}
         </span>
       </div>
     </div>

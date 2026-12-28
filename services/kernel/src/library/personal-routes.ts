@@ -45,6 +45,7 @@ import type { CopyPresentation } from './copy-model.ts';
 import { readLibraryRecords } from './record-reads.ts';
 import { AvatarSummarySchema } from '../content/schemas.ts';
 import { readWorkAudience } from './work-audience.ts';
+import { readingMatchRoutes } from './reading-match-routes.ts';
 import { followedRecordRequirements, readFollowedLibraryRecords } from './followed-library-records.ts';
 import { createEntryCommands } from './entries.ts';
 import {
@@ -1129,7 +1130,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
       revalidate,
     });
   }
-  return app
+  return readingMatchRoutes(app, config)
     .post(
       '/v1/libraryEntryAnnotationCorrections',
       {

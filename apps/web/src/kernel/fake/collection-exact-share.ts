@@ -1,4 +1,4 @@
-import { readingTarget } from '@rezics/operations/resource';
+import { readingTarget, type PresentedReadingDestination } from '@rezics/operations/resource';
 import type { FakeRoute } from '../fake-modules';
 import collectionRecording from '../recorded/library-collection.json';
 import subjectRecording from '../recorded/subject.json';
@@ -48,9 +48,16 @@ type PointRead = {
 };
 
 type Disposition = 'public' | 'withdrawn' | 'private';
+export type SharedChapter = {
+  id: string;
+  subjectId: string;
+  title: string;
+  destination: Extract<PresentedReadingDestination, { state: 'available' }>;
+};
 export type CalendarCase = 'programme' | 'changed' | 'withdrawn' | 'interrupted' | 'revised' | 'last-minute' | 'twins';
 type ShareState = {
   publication: { id: string; label: string } | undefined;
+  chapters: readonly [SharedChapter, SharedChapter] | undefined;
   calendar: CalendarCase | undefined;
   calendarReads: number;
   changed: boolean;
@@ -70,17 +77,20 @@ let active: ShareState | undefined;
 export function exactCollectionShareFixture({
   paginated = false,
   publication,
+  chapters,
   calendar,
   readings,
 }: {
   calendar?: CalendarCase;
   publication?: ShareState['publication'];
+  chapters?: ShareState['chapters'];
   paginated?: boolean | 'sparse';
   readings?: readonly [string, string];
 } = {}) {
   const state: ShareState = {
     calendar,
     publication,
+    chapters,
     calendarReads: 0,
     changed: false,
     readings,
@@ -156,8 +166,29 @@ function programme(readings: readonly [string, string], changed: boolean) {
   return sessions;
 }
 
-function admittedMembers({ disposition, reordered, readings, calendar, changed, publication }: ShareState) {
+function admittedMembers({ disposition, reordered, readings, calendar, changed, publication, chapters }: ShareState) {
   if (disposition === 'private') return null;
+  if (chapters && readings) {
+    const rows = chapters.map(({ id, subjectId, title, destination }, index) => ({
+      ...original,
+      id,
+      subjectId,
+      destination,
+      note: readings[index]!,
+      target: { family: 'subject', id: subjectId },
+      facts: {},
+      subject: {
+        ...original.subject,
+        id: subjectId,
+        type: 'schema:Chapter',
+        types: ['schema:Chapter'],
+        label: { value: title, language: destination.language ?? 'en' },
+        cover: null,
+      },
+    }));
+    if (disposition === 'withdrawn') return rows.slice(0, 1);
+    return reordered ? rows.toReversed() : rows;
+  }
   if (publication && readings) {
     return publicMembers.map((member, index) => ({
       ...member,
@@ -252,9 +283,11 @@ export const routes: FakeRoute[] = [
               ...sharedSummary(active),
               ...(active.readings
                 ? {
-                    description: active.publication
-                      ? 'Read the expanded edition together.'
-                      : 'We’re reading The Little Prince together, one chapter at a time.',
+                    description: active.chapters
+                      ? 'Bring your edition to compare notes with the group.'
+                      : active.publication
+                        ? 'Read the expanded edition together.'
+                        : 'We’re reading The Little Prince together, one chapter at a time.',
                   }
                 : {}),
               memberCount: members.length,

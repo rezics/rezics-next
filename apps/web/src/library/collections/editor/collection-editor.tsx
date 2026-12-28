@@ -604,6 +604,8 @@ export function CollectionMemberList({
               ) : null}
               {editing && canEditNote && href && onNoteChange && (
                 <ReadingScheduleEditor
+                  anchor={member.id}
+                  members={members}
                   occurrence={actionContext}
                   note={member.note}
                   disabled={busy}
