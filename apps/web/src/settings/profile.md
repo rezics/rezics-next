@@ -63,6 +63,32 @@ The second link is the first case where placement matters. Retyping two fields r
 A move now rearranges at most five rows in memory, with no extra reads or writes. The existing links
 patch carries the ordered pairs through advice, acknowledgement and readback.
 
+## Feature one public note
+
+In the public reader, open the whole note and choose **Copy exact citation**.
+A reader opened at a passage can still copy that passage from the footer.
+Return to the whole note and check the version before copying again.
+
+Under **Links**, add a label and paste the citation. Check the returned title
+and publication code. **Open this exact version** lets you inspect the note.
+Move the row if it should appear first. Preview it, then choose **Save profile**.
+On your personal profile, compare the saved and proposed lists, expand the full
+address if needed and confirm **Publish profile**. Cancelling preserves the draft.
+One note takes one of the five spaces. No notebook or second publication is needed.
+
+Only a complete localized HTTPS [publication citation](../knowledge/public-reference.ts)
+can select a note. The document, revision, source digest and publication ID must
+match a fresh [anonymous read](../knowledge/public-read.ts). Live links, passages,
+access keys, return links and extra fields cannot select that work. A new pair
+is checked again before dispatch. Checks for individual notes and notebook
+selections share the bounded batch below. Each distinct publication is checked
+once per batch. No later edition replaces a selection automatically.
+
+If the exact version is no longer public, remove the row or paste a fresh citation
+and review the replacement. Saving a label or address makes it public until
+removed, even if the [guest view](../accounts/public-profile/README.md#share-a-reading-list-and-a-piece-of-work)
+later hides the row. [Why keep the selected publication?](../../../../docs/research/product-visits/onepublication.md)
+
 ## Recommend a public notebook
 
 Under **Links**, choose **Start a public notebook**. In the new tab

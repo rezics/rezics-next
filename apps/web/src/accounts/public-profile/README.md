@@ -53,15 +53,24 @@ switches govern the lists independently. Withhold withdrawn rows, retry an inter
 keep the other choices usable. Each destination makes its own access decision. A published URL
 cannot establish a credit or grant access. External hosts receive no preview request.
 
+A [single public note](../../settings/profile.md#feature-one-public-note) opens
+the cited publication in its original locale. The profile shows the checked
+title and identifies the version as fixed. Identical labels and titles can
+be distinguished by publication code. Check the exact selection again on
+return. Withhold a missing or changed publication and let a guest retry an
+interrupted check. Only the title and outcome reach the profile from the
+anonymous check. The account’s choice makes no claim about authorship.
+
 A [reviewed public notebook](../../settings/profile.md#recommend-a-public-notebook)
 lists the curator's label and the count in its address. It makes no claim about
-present access to any note. The profile loads no document bodies or titles.
+present access to any note. The profile loads no notebook bodies or titles.
 [Open the notebook](../../../../../docs/knowledge/public-notebooks.md#read-and-cite-one-note)
 to check the exact publications and retain gaps for withdrawn ones.
 
 **Cost.** The first recommendation outside an overview window previously had only its label.
-One batch per distinct selection checks at most five exact identifiers in parallel, including one
-shared guest exposure read when collections are present. Each target has a four-second deadline.
+One batch checks at most five destinations, including one
+shared guest exposure read when collections are present. Each collection or thread
+has a four-second deadline. Individual notes share one four-second deadline and are read sequentially.
 Only titles and outcomes return to the view. Reordering and label edits reuse that reading.
 A new visit or deliberate retry reads again. No account history, collection members or thread
 replies are enumerated.
