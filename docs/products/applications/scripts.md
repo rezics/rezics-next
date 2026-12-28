@@ -41,6 +41,26 @@ opening text need no confirmation.
 These choices leave saved releases and installations alone. **Save and review**
 adds a local release for inspection. If saving fails, the draft stays open.
 
+## Correct a rejected save
+
+If another file already uses your version, choose **Compare headers**.
+Even when the headers match, a change below them needs a new version.
+**View saved** opens the exact release. Choose **Draft** to return.
+
+For an update, keep the name and namespace. Choose **Edit @version** and
+type an unused three-part number above the latest version. For example,
+if you edited 1.9.0 and 1.10.0 already exists, you could use 1.10.1.
+Choose **Save and review** again and check the new local release.
+
+If the version line is missing, **Go to header end** places the cursor
+before the closing marker. Add the version on its own line. If the
+header has two versions, **Select extra @version** highlights the second
+line. Check which value to keep before deleting it.
+
+If the catalogue changed, choose **Reload catalogue**. This keeps your
+edits and checks what is saved now. Review a changed or missing original
+before saving again. To leave without saving, use **Discard draft**.
+
 ## Try a reading-time estimate
 
 1. Open the manager from the toolbar. In **Catalogue**, select **Reading time**,

@@ -28,6 +28,11 @@ Review the manager, permission changes and in-page SDK controls in the shared
   Compare against the text the author opened, including the local changes made by **Make a copy**.
   Keep the release key and original source together so a changed file cannot silently replace a draft.
   See [when to ask before switching files](../../docs/research/product-visits/draftreset.md).
+- For a [rejected draft save](../../docs/products/applications/scripts.md#correct-a-rejected-save),
+  read the proposed header with the existing parser and compare it with the exact local release.
+  A stale revision can fail before the worker checks the file. Reload only on request and leave
+  the next save to the author. The [recovery study](../../docs/research/product-visits/savetrouble.md)
+  and the [two editor stories](src/stories/manager.stories.tsx) cover both paths.
 - One durable entry per installation under the catalogue binds its exact release, selected hosts and
   enabled state. Permissions are shared only at Chrome's host boundary. Revocation removes the site's
   registration for that script and releases the Chrome grant after the last installation lets it go.
