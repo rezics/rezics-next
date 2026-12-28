@@ -5,7 +5,7 @@ import type { Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
 import { isRecord, spoilerLevel, type Snak, type Subject } from '../../pages/shared';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
-import type { ConnectionVisit } from '../../pages/subject-connections';
+import type { ConnectionVisit } from '../../pages/subject-connections-window';
 import { publicPublicationStatements } from '../../pages/publication-statements';
 import { subjectPageRealm, subjectPageTitle } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
