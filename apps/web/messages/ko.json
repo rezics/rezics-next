@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "체크리스트 밖의 본문",
   "notes_find_task_parent": "‘{parent}’의 하위 항목",
   "notes_find_task_jump": "{number}번째 검색 결과의 미완료 할 일 보기",
+  "notes_find_task_more": "다음 검색 결과에서 미완료 할 일 찾기",
   "notes_find_inspect": "메모를 열어 내용을 확인하세요.",
   "notes_find_missed": "최신 메모를 열었습니다. 선택한 부분을 찾을 수 없습니다.",
   "notes_workspace_add": "태그 추가",

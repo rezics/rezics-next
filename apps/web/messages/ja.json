@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "チェックリスト外",
   "notes_find_task_parent": "「{parent}」のサブタスク",
   "notes_find_task_jump": "{number} 件目の未完了タスクを表示",
+  "notes_find_task_more": "次の一致箇所から未完了のタスクを探す",
   "notes_find_inspect": "メモを開いて本文を確認してください。",
   "notes_find_missed": "最新のメモを開きました。選択した箇所が見つかりません。",
   "notes_workspace_add": "タグを追加",

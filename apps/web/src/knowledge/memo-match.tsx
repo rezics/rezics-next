@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { MemoSummary } from './memo';
-import { firstMatch, preview, step, type Destination, type Preview } from './memo-passages';
+import { firstMatch, nextGroup, preview, step, type Destination, type Preview } from './memo-passages';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl } from './workspace';
 
@@ -27,7 +27,7 @@ export function MemoMatch(props: Props) {
 
 function Inspection({ row, query, operations, open, disabled, refresh }: Props) {
   const [result, setResult] = useState<Preview>();
-  const [request, setRequest] = useState<{ target: Destination; retry: boolean }>();
+  const [request, setRequest] = useState<{ target: Destination; retry: boolean; seek: boolean }>();
   const visit = useRef<AbortController | null>(null);
   useEffect(() => () => visit.current?.abort(), []);
   const allowed = () => operations.current() && operations.can('read');
@@ -36,28 +36,38 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
   const passage = page?.passages[page.index];
   const context = typeof result === 'object' && 'text' in result ? result : passage;
 
+  const forward = useRef<HTMLButtonElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (result && !request) panel.current?.scrollIntoView({ block: 'nearest' });
   }, [result, request]);
 
-  async function inspect(target: Destination) {
+  async function inspect(target: Destination, seek = false) {
     if (!allowed()) return;
     if (page && page.cursor === target.cursor) return setResult({ ...page, index: target.index });
     visit.current?.abort();
     const controller = new AbortController();
     visit.current = controller;
-    setRequest({ target, retry: false });
+    setRequest({ target, seek, retry: false });
     const response = await readWithin(
       (signal) => operations.read({ kind: 'read', memoId: row.memoId, resolveLinks: false }, signal),
       controller.signal,
       20_000,
     ).catch(() => ({ state: 'unavailable' as const }));
     if (controller.signal.aborted || !allowed()) return;
-    if (response.state === 'detail') setResult(preview(row, response.detail, query, target));
-    else if (response.state === 'missing' || response.state === 'stale') setResult('changed');
-    else return setRequest({ target, retry: true });
+    if (response.state === 'detail') {
+      const result = preview(row, response.detail, query, target);
+      if (seek && typeof result === 'object' && 'passages' in result) {
+        // One requested group only. Keep every hit reachable even when this group has no unfinished task.
+        result.index = Math.max(
+          0,
+          result.passages.findIndex((hit) => hit.location === 'open'),
+        );
+      }
+      setResult(result);
+    } else if (response.state === 'missing' || response.state === 'stale') setResult('changed');
+    else return setRequest({ target, seek, retry: true });
     setRequest(undefined);
   }
 
@@ -77,6 +87,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
   const location = passage?.location;
   const Status = location === 'open' ? CircleDashed : location === 'done' ? CircleCheck : Text;
   const unfinished = page?.passages.findIndex((hit) => hit.location === 'open') ?? -1;
+  const more = page && row.checklist?.open && unfinished < 0 ? nextGroup(page) : undefined;
   const excerpt = context && (
     <bdi className="min-w-0 flex-1 whitespace-pre-line wrap-anywhere">
       {location && (
@@ -134,6 +145,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
               variant="ghost"
               size="icon"
               className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
+              ref={forward}
               aria-label={m.editor_workbench_next_match()}
               disabled={!next || !!request}
               focusableWhenDisabled
@@ -152,7 +164,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
               type="button"
               variant="outline"
               className={knowledgeControl}
-              onClick={() => inspect(request.target)}
+              onClick={() => inspect(request.target, request.seek)}
             >
               {m.knowledge_retry()}
             </Button>
@@ -191,19 +203,25 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
         ) : (
           <p className="rounded-lg bg-muted p-3 leading-relaxed">{excerpt}</p>
         ))}
-      {!request && page && location !== 'open' && unfinished >= 0 && (
+      {!request && page && location !== 'open' && (unfinished >= 0 || more) && (
         <Button
           type="button"
           variant="ghost"
           className={knowledgeControl + ' h-auto max-w-full whitespace-normal py-2'}
           onClick={() => {
             if (!allowed()) return;
+            if (more) {
+              forward.current?.focus({ preventScroll: true });
+              return void inspect(more, true);
+            }
             setResult({ ...page, index: unfinished });
             selected.current?.focus({ preventScroll: true });
           }}
         >
           <CircleDashed aria-hidden />
-          {m.notes_find_task_jump({ number: String(page.cursor.offset + unfinished + 1) })}
+          {more
+            ? m.notes_find_task_more()
+            : m.notes_find_task_jump({ number: String(page.cursor.offset + unfinished + 1) })}
         </Button>
       )}
     </div>

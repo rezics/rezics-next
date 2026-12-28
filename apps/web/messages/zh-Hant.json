@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "清單外的內文",
   "notes_find_task_parent": "「{parent}」下的子項目",
   "notes_find_task_jump": "查看第 {number} 處符合的未完成待辦",
+  "notes_find_task_more": "在接下來的符合項目中尋找未完成的待辦",
   "notes_find_inspect": "請開啟隨記查看這段文字。",
   "notes_find_missed": "已開啟最新版隨記，找不到所選段落。",
   "notes_workspace_add": "新增標籤",

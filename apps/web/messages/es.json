@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "Fuera de la lista de tareas",
   "notes_find_task_parent": "Dentro de «{parent}»",
   "notes_find_task_jump": "Ver la tarea pendiente en la coincidencia {number}",
+  "notes_find_task_more": "Buscar tareas pendientes en las siguientes coincidencias",
   "notes_find_inspect": "Abre la nota para revisar este texto.",
   "notes_find_missed": "Se abrió la versión más reciente. No se pudo localizar el pasaje seleccionado.",
   "notes_workspace_add": "Añadir etiqueta",

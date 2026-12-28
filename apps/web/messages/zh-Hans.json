@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "清单外的正文",
   "notes_find_task_parent": "属于“{parent}”的子项",
   "notes_find_task_jump": "查看第 {number} 处匹配的未完成待办",
+  "notes_find_task_more": "在后续匹配项中查找未完成的待办",
   "notes_find_inspect": "请打开随记查看这段文字。",
   "notes_find_missed": "已打开最新版随记，无法定位所选片段。",
   "notes_workspace_add": "添加标签",

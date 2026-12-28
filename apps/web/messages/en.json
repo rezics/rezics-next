@@ -7340,6 +7340,7 @@
   "notes_find_task_prose": "Outside the checklist",
   "notes_find_task_parent": "Under “{parent}”",
   "notes_find_task_jump": "Show unfinished task at match {number}",
+  "notes_find_task_more": "Check next matches for unfinished tasks",
   "notes_find_inspect": "Open the memo to inspect this text.",
   "notes_find_missed": "Opened the latest memo. The selected passage could not be located.",
   "notes_workspace_add": "Add tag",
