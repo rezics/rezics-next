@@ -7,14 +7,14 @@ import {
   useMessagingAdmission,
   useMessagingAdmissionRecheck,
 } from '../messaging/admission';
-import { messagingSearch } from '../messaging/model';
-import { MessagingWorkspace } from '../messaging/page';
+import { messagingSearch } from '../messaging/address';
+import { MessagingAdmissionPage, MessagingWorkspace } from '../messaging/page';
 import { browserMessagingPort } from '../messaging/port';
 import { browserMessagingDeliveryPort } from '../messaging/realtime-port';
-import { MessagingStatus } from '../messaging/status';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { browserObservation, sessionQuery, useSession } from '../session';
+import { browserObservation } from '../reader/lifetime/index';
+import { sessionQuery, useSession } from '../session/query';
 import { requireSignedIn } from '../session/guard';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
@@ -84,21 +84,11 @@ function MessagesRoutePage() {
 
   if (!observer || !port || admission !== 'available' || observer.id === closedViewer) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-        <h1 className="text-2xl font-semibold">{m.nav_messages()}</h1>
-        <MessagingStatus
-          state={
-            observer?.id === closedViewer || admission === 'denied'
-              ? 'denied'
-              : admission === 'unavailable'
-                ? 'unavailable'
-                : 'pending'
-          }
-          {...(observer && (observer.id === closedViewer || admission === 'unavailable')
-            ? { retry: retryAdmission }
-            : {})}
-        />
-      </div>
+      <MessagingAdmissionPage
+        admission={admission}
+        closed={observer?.id === closedViewer}
+        {...(observer ? { retry: retryAdmission } : {})}
+      />
     );
   }
 

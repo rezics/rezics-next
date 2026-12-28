@@ -1,6 +1,7 @@
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { messagingBodyLimit, messagingId, type MessagingCommand, type MessagingPort, type Result } from './model';
+import { messagingId } from './address';
+import { messagingBodyLimit, type MessagingCommand, type MessagingPort, type Result } from './model';
 import type { SessionEnv } from '../session/client';
 import { csrfTokenMatches } from '../session/csrf';
 

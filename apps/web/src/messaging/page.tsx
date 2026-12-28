@@ -7,6 +7,7 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Switch } from '@rezics/ui/shadcn/switch';
+import type { OperationAdmission } from '../kernel/exposure';
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { MessagingCompositions } from './composition';
@@ -18,7 +19,8 @@ import { MessagingStatus } from './status';
 import { useMessagingCommands, useMessagingCreationKey } from './commands';
 import { distinctById, refreshMessagingQueries, useMessagingWindow } from './window';
 import { MessagingWindowReturn } from './window-return';
-import type { MessagingCommand, MessagingPort, MessagingSearch } from './model';
+import type { MessagingSearch } from './address';
+import type { MessagingCommand, MessagingPort } from './model';
 import type { MessagingDeliveryUpdate } from './realtime';
 import type { browserMessagingDeliveryPort } from './realtime-port';
 import {
@@ -40,6 +42,24 @@ function RequestNotice({ children }: { children: string }) {
       <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
       {children}
     </p>
+  );
+}
+
+export function MessagingAdmissionPage({
+  admission,
+  closed,
+  retry,
+}: {
+  admission: OperationAdmission;
+  closed: boolean;
+  retry?: () => void;
+}) {
+  const state = closed || admission === 'denied' ? 'denied' : admission === 'unavailable' ? 'unavailable' : 'pending';
+  return (
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+      <h1 className="text-2xl font-semibold">{m.nav_messages()}</h1>
+      <MessagingStatus state={state} {...(retry && (closed || admission === 'unavailable') ? { retry } : {})} />
+    </div>
   );
 }
 

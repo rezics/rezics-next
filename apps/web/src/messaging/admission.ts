@@ -1,8 +1,9 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
-import { useOperationAdmission, type OperationAdmission } from '../session/reader';
-import { browserObservation, useSession, type BrowserReader } from '../session';
+import { useOperationAdmission, type OperationAdmission } from '../kernel/exposure';
+import { browserObservation, type BrowserReader } from '../reader/lifetime/index';
+import { useSession } from '../session/query';
 
 const recheckInterval = 30_000;
 const wakeupInterval = 1_000;

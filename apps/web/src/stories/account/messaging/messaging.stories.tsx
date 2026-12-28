@@ -10,13 +10,8 @@ import {
 } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import {
-  messagingSearch,
-  type Conversation,
-  type Message,
-  type MessagingPort,
-  type Recipient,
-} from '../../../messaging/model';
+import { messagingSearch } from '../../../messaging/address';
+import type { Conversation, Message, MessagingPort, Recipient } from '../../../messaging/model';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { MessagingWorkspace } from '../../../messaging/page';
 import { m } from '../../../paraglide/messages.js';

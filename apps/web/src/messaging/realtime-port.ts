@@ -4,7 +4,8 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { SessionEnv } from '../session/client';
 import { csrfTokenMatches } from '../session/csrf';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
-import { messagingId, type Message, type Page } from './model';
+import { messagingId } from './address';
+import type { Message, Page } from './model';
 import type { MessagingDeliveryPage } from './realtime';
 
 type DeliveryRead = { after: string | null; wait: boolean };

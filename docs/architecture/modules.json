@@ -4383,6 +4383,7 @@
         "apps/web/src/knowledge/series/address.ts",
         "apps/web/src/knowledge/series/workspace.tsx",
         "apps/web/src/knowledge/table/workspace.tsx",
+        "apps/web/src/messaging/address.ts",
         "apps/web/src/paths/site-link.ts",
         "apps/web/src/product-entry-config.ts",
         "apps/web/src/studio/device-draft-export.ts",
