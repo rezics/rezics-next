@@ -732,11 +732,16 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       else if (view.getVisible()) contents.focus();
       else window.webContents.focus();
     };
-    guardDeparture(window, contents, () => {
-      openingWorkspace = undefined;
-      pinnedNavigation = undefined;
-      updateVisibleView();
-    });
+    guardDeparture(
+      window,
+      contents,
+      () => {
+        openingWorkspace = undefined;
+        pinnedNavigation = undefined;
+        updateVisibleView();
+      },
+      () => !!offlineBooks.localView,
+    );
     const syncShell = () => {
       window.webContents.send(shellStateChannel, {
         webOrigin: origins.webOrigin,
@@ -817,7 +822,8 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       if (isTrustedNavigation(event.url, origins)) {
         cancelChapterCheck();
         navigationIntent++;
-        offlineBooks.close();
+        if (event.isSameDocument) offlineBooks.close();
+        else offlineBooks.leaveForWebsite(event.url);
       }
       if (!event.isSameDocument && !pinnedNavigation && isTrustedNavigation(event.url, websiteOnly))
         lastWebsiteUrl = event.url;
@@ -833,6 +839,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       }
     });
     contents.on('did-navigate', (_event, url) => {
+      offlineBooks.finishRetry();
       openingWorkspace = undefined;
       if (
         pinnedNavigation &&
@@ -849,7 +856,8 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       if (mainFrame && admittedPages.has(contents)) remember(url);
     });
     contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
-      if (!mainFrame || code === -3 || offlineBooks.localView) return;
+      if (!mainFrame || offlineBooks.localView) return;
+      if (code === -3) return offlineBooks.finishRetry();
       showRecovery();
       // A failed workspace needs its own retry, even with books saved offline.
       if (
@@ -860,7 +868,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       ) {
         const chapter = parseBookChapterLink(url, origins.webOrigin)?.chapter;
         void offlineBooks.open(chapter ?? '/', true).catch(() => {});
-      }
+      } else offlineBooks.finishRetry();
     });
     contents.on('did-stop-loading', () => {
       if (recovery || linkEntry) updateVisibleView();
@@ -868,6 +876,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     contents.on('render-process-gone', () => {
       cancelPinCheck();
       cancelChapterCheck();
+      offlineBooks.finishRetry();
       showRecovery();
     });
     const navigate = (href: string, pin?: WorkspacePin, restoring = false) => {
@@ -875,7 +884,8 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       const workspace = workspaceAt(origins.webOrigin, href);
       openingWorkspace = workspace ? { workspace, href } : undefined;
       navigationIntent++;
-      offlineBooks.close();
+      // Web can still veto this load. Retire the live reader only at did-start-navigation.
+      offlineBooks.cancelOpen();
       cancelPinCheck();
       cancelChapterCheck();
       const visit = pin ? { pin, restoring } : undefined;
@@ -895,7 +905,14 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     const retry = () => navigate(openingWorkspace?.href ?? lastWebsiteUrl);
     const activeContents = () => offlineBooks.localView?.webContents ?? contents;
     const returnToWebsite = (chapter?: string) => {
-      navigate(chapter === undefined ? (openingWorkspace?.href ?? origins.webOrigin) : origins.webOrigin + chapter);
+      if (chapter === undefined) {
+        if (recovery) retry();
+        else if (admittedPages.has(contents)) offlineBooks.close();
+        else navigate(origins.webOrigin);
+        return;
+      }
+      const original = recovery && parseBookChapterLink(lastWebsiteUrl, origins.webOrigin)?.chapter === chapter;
+      navigate(original ? lastWebsiteUrl : origins.webOrigin + chapter);
     };
     offlineBooks.attach({
       window,
@@ -912,7 +929,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       if (!restoring) {
         cancelChapterCheck();
         navigationIntent++;
-        offlineBooks.close();
+        offlineBooks.cancelOpen();
       }
       const outcome = await verifyPin(pin, window);
       if (!outcome || !hasPin(pin)) return;
@@ -984,6 +1001,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         if (linkEntry) return setLinkEntry(false);
         const history = activeContents().navigationHistory;
         if (history.canGoBack()) history.goBack();
+        else if (offlineBooks.localView && (recovery || admittedPages.has(contents))) offlineBooks.close();
       },
       forward: () => {
         if (linkEntry) return;

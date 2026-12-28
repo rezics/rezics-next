@@ -210,6 +210,19 @@ view. Online chapter refusals stay with the Website. The library omits invalid r
 The packaged reader runs in a separate sandboxed session and uses the shared Web reader, document
 renderer and download format.
 
+Opening the library from a local chapter adds a step to that reader’s history.
+Back at the first local entry reveals the existing Web page or its recovery view when available.
+A Web unload veto keeps both views. Only the current exact chapter can retain its local history
+during a Website retry. The host hides it and rejects its bridge calls until the signed-in or
+signed-out session and transport state are checked again. A Website response, including a
+refusal, ends that retry. A disconnected visit still has to read the exact copy again.
+
+[Passage return](src/offline-book-place.ts) stores a scroll offset in the isolated reader’s
+current navigation entry. Closing the reader drops that history. A retry of the same failed
+chapter can reuse the original in-memory Website address with its return coordinates.
+Choosing a different copy uses its canonical address.
+[Why keep the two histories separate](../../docs/research/product-visits/carryover.md)
+
 ### Share one download reference
 
 Use [`exportDownloadedChapterInfo`](../web/src/books/reader/offline.md#share-one-download-reference)
