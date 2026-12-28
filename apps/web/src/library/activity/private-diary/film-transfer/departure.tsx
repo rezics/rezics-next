@@ -64,10 +64,10 @@ export function useFilmDeparture({
   }, [progress]);
 
   // A confirmed discard before History cancels its continuation also covers the
-  // resulting router transition. Never carry that consent to another queue.
-  const released = useRef<Decisions | null>(null);
+  // resulting router transition. Do not retain a discarded file or authorize its replacement.
+  const [released] = useState(() => new WeakSet<Decisions>());
   function protectedWork() {
-    return released.current !== decisions && (counts.drafts + counts.skips > 0 || command !== null);
+    return !released.has(decisions) && (counts.drafts + counts.skips > 0 || command !== null);
   }
   function ask(action: Action, proceed: () => void, cancel?: () => void) {
     if (!reader.current() || waiting.current) return true;
@@ -89,7 +89,7 @@ export function useFilmDeparture({
     opener.current = null;
     show(null);
     if (request.action !== 'skip') {
-      released.current = decisions;
+      if (request.action !== 'clear') released.add(decisions);
       discard();
     }
     request.proceed();
