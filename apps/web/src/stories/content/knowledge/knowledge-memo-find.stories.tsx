@@ -35,7 +35,7 @@ export const FieldNotes: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Filter by Estuary and search for kingfisher. Pause and continue, retry after 256, then continue past 1,024. Compare both passages. Open the second match to edit and save. Opening the first preview reveals a concurrent change. Try an absent phrase to finish without hits.',
+          'Filter by Estuary and search for kingfisher. Pause and continue, retry after 256, then continue past 1,024. Compare both passages. Open the second match to edit and save. Opening the first preview reveals a concurrent change. Try an absent phrase to finish without hits. To check repeated lines, save a memo with three separate lines reading “Ring the bell.” under Dawn, Noon and Dusk. Search for “ring the bell”, show the match and step to Dusk. Open the excerpt to select only that occurrence. Search for “Dusk Ring” to inspect a phrase across two paragraphs.',
       },
     },
   },
