@@ -1,15 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { delta, preparePressings } from '../../../kernel/fake/album-pressings';
+import { delta, preparePressings, pressingId } from '../../../kernel/fake/album-pressings';
 import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 
-function Pressings({ member = true }: { member?: boolean }) {
+function Pressings({ member = true, pair = false }: { member?: boolean; pair?: boolean }) {
   return (
     <PageStory
-      path={subjectHref({ id: delta.id, label: delta.labels.en! }, getLocale()).href}
+      path={
+        pair
+          ? '/library/copies?subjectId=' + pressingId
+          : subjectHref({ id: delta.id, label: delta.labels.en! }, getLocale()).href
+      }
       visitor={member ? 'Signed In' : 'Signed Out'}
       {...(member ? { accountId: accounts.accounts[0]!.id } : {})}
       credentialMode={member ? 'session' : 'anonymous'}
@@ -23,8 +27,8 @@ const meta = {
   title: 'Subjects/Music/Album pressings',
   id: 'pages-subjects-album-pressings',
   component: Pressings,
-  beforeEach() {
-    const clear = preparePressings();
+  beforeEach({ args }) {
+    const clear = preparePressings(args.pair);
     setLoansStoryMode('copy');
     return () => {
       clear();
@@ -45,3 +49,5 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Collector: Story = {};
 export const Guest: Story = { args: { member: false } };
+// Compare both copies. Inspect each without saving, then clear only the first sleeve grade.
+export const Condition: Story = { args: { pair: true }, name: 'Two copies of SL-41 with opposite grades' };

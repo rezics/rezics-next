@@ -1,12 +1,8 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import {
-  loadAccess,
-  lookupAccessIdentity,
-  writeAccess,
-  type AccessState,
-  type Change,
-} from '../src/accounts/resource-access/data';
+import { loadAccess } from '../src/accounts/resource-access/read';
+import { lookupAccessIdentity, writeAccess } from '../src/accounts/resource-access/data';
+import type { AccessState, Change } from '../src/accounts/resource-access/model';
 import { transferOwner, type OwnerTransfer } from '../src/accounts/resource-access/owner-transfer.ts';
 import { AccessRecovery } from '../src/accounts/resource-access/recovery';
 import { reviewRequest, recipientRequest } from '../src/accounts/resource-access/request';

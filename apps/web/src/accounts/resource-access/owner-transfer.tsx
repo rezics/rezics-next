@@ -18,7 +18,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { AccountConfirmationDialog } from '../confirmation-dialog';
 import { m } from '../../paraglide/messages.js';
-import type { AccessIO, AccessSnapshot, Grant, Identity } from './data';
+import type { AccessIO } from './data';
+import type { AccessSnapshot, Grant, Identity } from './model';
 import { transferableOwner, type OwnerTransfer } from './owner-transfer.ts';
 
 type TransferSelection = Omit<OwnerTransfer, 'key' | 'kind'>;

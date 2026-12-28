@@ -9,6 +9,7 @@ import { SaveReadingPlan, planCopy } from '../../../library/reading-plan';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { Caption } from './edition-caption';
+import type { Entry } from './edition-chapters';
 import { readEditionPlan } from './edition-plan-read';
 import type { EditionPlan, EditionPoint, EditionSelection } from './edition-selection';
 
@@ -72,6 +73,27 @@ export function EditionReadingPlan({ selection, update, pair, ...props }: Props)
       )}
     </details>
   );
+}
+
+function readingLabels(entries: Entry[], locale: Locale) {
+  const labels: string[] = [];
+  let assignment = '';
+  for (const [index, item] of entries.entries()) {
+    const chapter = [
+      item.row.position,
+      item.row.label || m.subject_value_unlabelled({}, { locale }),
+      item.ordinal && m.literary_edition_chapters_entry({ number: item.ordinal }, { locale }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const label = [item.edition, chapter].filter(Boolean).join(' · ');
+    labels.push(label);
+    // Repeat the edition whenever the order switches sides, even for editions with the same name.
+    if (entries[index - 1]?.holder === item.holder) assignment += ' + ' + chapter;
+    else assignment += (index ? ' / ' : '') + label;
+  }
+  // A List schedule treats a second line as a discussion prompt.
+  return { labels, assignment: assignment.replace(/[\s\p{Cc}]+/gu, ' ').trim() };
 }
 
 function Review({
@@ -187,10 +209,10 @@ function Review({
           title={books.map((book) => book.label).join(' / ')}
           beforeHandoff={verify}
           comparison={{
-            labels: order.map((index) => {
-              const item = entries[index]!;
-              return [item.edition, item.row.position, item.row.label].filter(Boolean).join(' · ');
-            }),
+            ...readingLabels(
+              order.map((index) => entries[index]!),
+              locale,
+            ),
             // A failed refresh must not unmount an in-progress append or lose a pending receipt.
             verify: async () => {
               const fresh = await readEditionPlan(books, points, locale, new AbortController().signal);

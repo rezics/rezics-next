@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { AccessRecoveryVisits } from '../src/accounts/resource-access/visits';
-import type { AccessIO, AccessState, Change, WriteResult } from '../src/accounts/resource-access/data';
+import type { AccessIO } from '../src/accounts/resource-access/data';
+import type { AccessState, Change, WriteResult } from '../src/accounts/resource-access/model';
 import { snapshot, resourceId } from '../src/stories/account/account-access/fixtures';
 
 const ready: AccessState = { status: 'ready', page: snapshot };

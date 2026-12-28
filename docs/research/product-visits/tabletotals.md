@@ -62,3 +62,18 @@ Two manifests can count the same traveler. A correct sum of boardings
 cannot answer that question. It needs a reliable identity and a rule for
 matching repeated trips. A survey with a 201st log also needs a different
 home if the comparison must cover the whole collection.
+
+## Check repeated numbers before counting
+
+An [OpenRefine duplicates facet](https://openrefine.org/docs/manual/facets)
+can isolate records that share a column value. A [museum with parallel registers](https://www.reddit.com/r/MuseumPros/comments/1bk3qah)
+illustrates why erasing the extra rows would lose information. Two objects can carry
+one number. Conversely, one printing can be cited on many rows.
+
+Try [Unread logs](../../../apps/web/src/stories/content/knowledge/research-table.stories.tsx).
+In **Totals**, choose Title and follow [Rows with repeats](../../knowledge/research-table.md#find-repeated-text).
+Compare the sources behind the same title on records 1, 13 and 14. Check the second
+page of the table before concluding a title is unique. Change one title, check
+which records still agree and undo. **Current results** compares the filtered set.
+Use the unfiltered table for a register-wide check. A group total can miss a number
+repeated in another department.

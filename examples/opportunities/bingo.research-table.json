@@ -1,0 +1,313 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 26,
+  "rows": [
+    {
+      "id": 1,
+      "title": "A1",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 2,
+      "title": "A2",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 3,
+      "title": "A3",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 4,
+      "title": "A4",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 5,
+      "title": "A5",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 6,
+      "title": "B1",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 7,
+      "title": "B2",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 8,
+      "title": "B3",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 9,
+      "title": "B4",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 10,
+      "title": "B5",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 11,
+      "title": "C1",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 12,
+      "title": "C2",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 13,
+      "title": "C3",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 14,
+      "title": "C4",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 15,
+      "title": "C5",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 16,
+      "title": "D1",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 17,
+      "title": "D2",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 18,
+      "title": "D3",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 19,
+      "title": "D4",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 20,
+      "title": "D5",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 21,
+      "title": "E1",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 22,
+      "title": "E2",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 23,
+      "title": "E3",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 24,
+      "title": "E4",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    },
+    {
+      "id": 25,
+      "title": "E5",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue"
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "type": "text",
+      "name": "Prompt"
+    },
+    {
+      "key": "p2",
+      "type": "text",
+      "name": "Work code"
+    },
+    {
+      "key": "p3",
+      "type": "text",
+      "name": "Author code"
+    },
+    {
+      "key": "p4",
+      "type": "choice",
+      "name": "Pick",
+      "options": [
+        "Candidate",
+        "Reading",
+        "On card",
+        "Spare"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "All squares",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "On the card",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "On card"
+        },
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Check missing codes",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "On card"
+        },
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p2": "missing",
+          "p3": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "No pick yet",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p4": "missing"
+        }
+      }
+    },
+    {
+      "name": "By decision",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    }
+  ]
+}

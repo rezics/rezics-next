@@ -5,7 +5,10 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
-import { loadAccess, lookupAccessIdentity, parseChange, routedId, writeAccess, type AccessState } from './data';
+import { loadAccess } from './read';
+import { lookupAccessIdentity, parseChange, writeAccess } from './data';
+import { routedId } from '../reference';
+import type { AccessState } from './model';
 
 async function viewer() {
   setResponseHeader('cache-control', 'private, no-store');

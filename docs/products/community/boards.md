@@ -137,6 +137,11 @@ opponents. A choice leads an opponent when more answers put it first in that
 pair. Equal counts leave them level. If no answer places both, they stay
 unpaired.
 
+Choose **Differences only** to put the choices with the most disputed pairs first.
+For example, a talk that split the panel against three others appears above a talk
+that divided them against one. Check participation before drawing conclusions.
+Equal counts of disputed pairs stay in name order. Turn the filter off for the full list.
+
 Open a name and expand **Ranked in** for its placements. **Withdraw** leaves
 this choice out of every comparison. **Restore** on the list brings it back.
 The original files stay intact.

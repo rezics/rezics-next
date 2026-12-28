@@ -17,8 +17,9 @@ something new in [Feeds](../personal/feeds.md).
    follow record.
 
 Search in **Following** covers the current page. Enter a name or handle, or paste
-the complete reference shown beside an entry. If a person changes their handle,
-someone else may pick up the old one. Check the kind and reference beside the name
+the complete reference shown beside an entry. When someone [changes their handle](../platform/profiles.md#check-your-public-page),
+the old address forwards for 30 days. It stays reserved to that account afterward.
+Check the kind and reference beside the name
 before opening **More**. On a phone, the menu repeats those details. You can still
 choose **Unfollow** when the destination is unavailable.
 

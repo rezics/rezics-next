@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { FIC_FILE_BYTES } from '../../../packages/operations/src/fic-file.ts';
 import { admittedExportFilename, browserExportHelp } from '../src/export-download';
 
 const webOrigin = 'https://rezics.com';
@@ -163,6 +164,7 @@ test('limits reviewed files to their issuing page, format and known byte budget'
     ['reading-agenda.ics', '/realms/by-address/readers-realm?view=about', 256, '/realms/' + exportId + '/manage'],
     ['rezics-citations.md', '/knowledge/research', 128, '/cite'],
     ['rezics-unfinished-page.json', '/knowledge/new?destination=notebook', 2048, '/knowledge/new'],
+    ['rezics-fic.json', '/collections?view=fic&task=transfer', FIC_FILE_BYTES / 1024, '/collections?view=fic'],
     [`collection-${exportId}.md`, guide + '?layout=grid', 2048, '/collections/' + blobId],
     ['Studio-manuscript-selection-00000072.txt', drafts, 32768, '/studio?books=1'],
     ['Studio-manuscript-2-4-00000072.txt', book, 32768, book + '&ownerEpoch=2'],
@@ -198,6 +200,11 @@ test('limits reviewed files to their issuing page, format and known byte budget'
 test('keeps private progress, split memos and review copies on their issuing pages', () => {
   const admit = (filename: string, page?: string, mediaType = 'application/json') =>
     admittedExportFilename(webOrigin, { ...library, mediaType, filename }, page && webOrigin + page);
+  const diary = '/zh-Hans/collections?view=fic&task=transfer';
+  expect(admit('rezics-fic-12.json', diary)).toBe('rezics-fic-12.json');
+  expect(admit('rezics-fic-1.json', diary)).toBeUndefined();
+  expect(admit('rezics-fic-link.json', diary)).toBeUndefined();
+  expect(admit('rezics-fic-2.json', diary + '&view=fic')).toBeUndefined();
   const film = 'rezics-film-progress.json';
   const history = '/zh-Hant/library/history?year=2026&month=11';
   expect(admit(film, history)).toBe(film);

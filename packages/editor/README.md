@@ -8,6 +8,8 @@ Hosts supply document identity, authorization, media, mentions, saving and publi
 
 - `@rezics/editor`: `RichTextEditor`, labels, props, upload types and mention-source types.
 - `@rezics/editor/reader`: `DocumentBody`, reader labels/types, `DocumentSpoiler`, `Prose` and safe URLs.
+- Use `DocumentReadingInput<Output>` from `@rezics/editor/reader-input` for snapshots, mentions and an optional
+  image renderer. The host chooses the output type.
 - `@rezics/editor/schema`: the React-free shared Tiptap extensions and profile selection.
 - `@rezics/editor/preferences`: the pure preference model, validation and preset defaults.
 - `@rezics/editor/styles.css`: shared reader/editor typography; import after `@rezics/ui/styles.css`.

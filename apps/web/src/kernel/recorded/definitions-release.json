@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:80646c4047d44e6a0ee9a752d56b7a557880d3b31ebbacdeff944850c65afefc",
+  "digest": "sha256:3b251c1b90574a3674fd6b91eda833ab900a2595389043ea2890fa2b6a9ca7db",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -461,6 +461,7 @@
           "schema:author",
           "schema:illustrator",
           "schema:editor",
+          "schema:countryOfOrigin",
           "schema:character",
           "schema:genre",
           "schema:keywords",
@@ -524,6 +525,7 @@
           "schema:character",
           "schema:citation",
           "schema:contributor",
+          "schema:countryOfOrigin",
           "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:editor",
@@ -2479,7 +2481,7 @@
           "zh-Hans": "带有目录号、载体、日期和曲目表的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
           "zh-Hant": "帶有目錄號、載體、日期與曲目表的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
         },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "music.release" }
       },
       "schema:Quotation": {
         "iri": "http://schema.org/Quotation",
@@ -17504,6 +17506,26 @@
           "zh-Hans": "填写这部作品或这个版本的字数，可以估算。",
           "zh-Hant": "填寫這部作品或這個版本的字數，可以估算。"
         }
+      },
+      "schema:countryOfOrigin": {
+        "iri": "http://schema.org/countryOfOrigin",
+        "labels": {
+          "de": "Ursprungsland",
+          "en": "country of origin",
+          "es": "país de origen",
+          "fr": "pays d’origine",
+          "ja": "原作の国",
+          "ko": "원작 국가",
+          "zh-Hans": "作品来源国",
+          "zh-Hant": "作品來源國"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": { "group": "association", "order": "name", "inverse": "none" },
+        "targets": ["schema:Country"]
       }
     },
     "libraryProfiles": {
@@ -19651,6 +19673,83 @@
           "kinds": [
             {
               "id": "physical",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                },
+                {
+                  "id": "disposed",
+                  "labels": {
+                    "en": "Disposed",
+                    "de": "Abgegeben",
+                    "es": "Desprendido",
+                    "fr": "Cédé",
+                    "ja": "手放した",
+                    "ko": "처분함",
+                    "zh-Hans": "已处置",
+                    "zh-Hant": "已處置"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Physical",
+                "de": "Physisch",
+                "es": "Físico",
+                "fr": "Physique",
+                "ja": "物理",
+                "ko": "실물",
+                "zh-Hans": "实体",
+                "zh-Hant": "實體"
+              }
+            },
+            {
+              "id": "digital",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Digital",
+                "de": "Digital",
+                "es": "Digital",
+                "fr": "Numérique",
+                "ja": "デジタル",
+                "ko": "디지털",
+                "zh-Hans": "数字",
+                "zh-Hant": "數位"
+              }
+            }
+          ]
+        }
+      },
+      "music.release": {
+        "id": "music.release",
+        "copies": {
+          "kinds": [
+            {
+              "id": "physical",
+              "condition": "physical-v1",
               "statuses": [
                 {
                   "id": "owned",

@@ -1,4 +1,5 @@
 import { FIC_PAGE_LIMIT, type FicDraft, type FicItem } from '@rezics/operations/fic';
+import { FIC_FILE_BYTES, FIC_FILE_LIMIT, ficDiaryFilename } from '@rezics/operations/fic-file';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,7 +16,7 @@ import { editCopy } from './edit-copy';
 import { FicEditor } from './editor';
 import { fileCopy } from './file-copy';
 import { formatChapter, formatFicPoint } from './point';
-import { fileBytes, fileLimit, portableFile, portableVersion, readFicFile } from './portable';
+import { compareFicFile, portableFile, portableVersion, readFicFile } from './portable';
 import { readCopy } from './read-copy';
 import { covered } from './today';
 import { control, message, useFic } from './visit';
@@ -37,7 +38,7 @@ function Export() {
             first: move.first,
             initial: [] as FicDraft[],
             reduce: (before: FicDraft[], rows: FicItem[]) => [...before, ...rows.map(portableVersion)],
-            enough: (rows: FicDraft[]) => rows.length + FIC_PAGE_LIMIT > fileLimit,
+            enough: (rows: FicDraft[]) => rows.length + FIC_PAGE_LIMIT > FIC_FILE_LIMIT,
           }
         : undefined,
     [move],
@@ -53,8 +54,8 @@ function Export() {
     if (!shelf.isCurrent() || !part || !move || part.status !== 'done' || !part.value.length) return;
     try {
       const blob = new Blob([JSON.stringify(portableFile(part.value))], { type: 'application/json' });
-      if (blob.size > fileBytes) throw new RangeError('Too many bytes');
-      downloadLocalBlob(blob, move.part === 1 ? 'rezics-fic.json' : 'rezics-fic-' + move.part + '.json');
+      if (blob.size > FIC_FILE_BYTES) throw new RangeError('Too many bytes');
+      downloadLocalBlob(blob, ficDiaryFilename(move.part));
       setOffered(true);
       setFailed(false);
     } catch {
@@ -204,7 +205,11 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
   const labels = fileCopy[locale];
   const [items] = useState(() => versions.map((draft, index) => ({ draft, index, key: crypto.randomUUID() })));
   const [chosen, pick] = useState(new Set<number>());
-  const [saved, keep] = useState(new Set<number>());
+  const [saved, keep] = useState(new Map<number, string>());
+  const [comparison, compare] = useState<ReturnType<typeof compareFicFile>>();
+  const scan = useScan(shelf, comparison);
+  const incomplete = !!comparison && scan.pass?.status !== 'done';
+  const matches = scan.pass?.status === 'done' ? new Set(scan.pass.value.values()) : undefined;
   const [offset, move] = useState(0);
   const [error, setError] = useState<string>();
   const [running, run] = useState(false);
@@ -220,6 +225,9 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
   }, []);
   const page = items.slice(offset, offset + perPage);
   const pending = items.filter(({ index }) => chosen.has(index) && !saved.has(index));
+  const selectedMatches = pending.filter(({ index }) => matches?.has(index)).map(({ index }) => index);
+  const skipped = matches ? pending.filter(({ draft }) => covered(draft)).length : 0;
+  const check = () => compare(compareFicFile(versions, saved));
   function toggle(indices: number[], selected: boolean) {
     const next = new Set(chosen);
     for (const index of indices)
@@ -230,19 +238,20 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
     pick(next);
   }
   async function save() {
-    if (lock.current || !shelf.isCurrent()) return;
+    if (lock.current || incomplete || !shelf.isCurrent()) return;
     lock.current = true;
     stop.current = false;
     setError(undefined);
+    compare(undefined);
     run(true);
-    const accepted = new Set(saved);
+    const accepted = new Map(saved);
     try {
       for (const { draft, key, index } of pending) {
         if (stop.current || !shelf.isCurrent() || retired.current) break;
-        await shelf.commit({ kind: 'create', draft, key });
+        const receipt = await shelf.commit({ kind: 'create', draft, key });
         if (!shelf.isCurrent()) break;
-        accepted.add(index);
-        if (!retired.current) keep(new Set(accepted));
+        accepted.set(index, receipt.id);
+        if (!retired.current) keep(new Map(accepted));
       }
     } catch (reason) {
       if (!retired.current && shelf.isCurrent()) setError(message(reason));
@@ -259,6 +268,34 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
         {labels.review} · {items.length}
       </h2>
       <p className="leading-relaxed">{labels.fresh}</p>
+      {!running && items.some(({ index, draft }) => !saved.has(index) && !covered(draft)) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            type="button"
+            className={control}
+            variant="outline"
+            disabled={incomplete}
+            focusableWhenDisabled
+            onClick={check}
+          >
+            {labels.compare}
+          </Button>
+          {incomplete && (
+            <>
+              <Status t={discoveryLabels(locale)} scan={scan} restart={check} />
+              <Button type="button" className={control} variant="ghost" onClick={() => compare(undefined)}>
+                {text.cancel}
+              </Button>
+            </>
+          )}
+          {matches && (
+            <p role="status" className="font-medium">
+              {labels.same} · {matches.size}
+            </p>
+          )}
+          {comparison && <p className="w-full leading-relaxed text-muted-foreground">{labels.criteria}</p>}
+        </div>
+      )}
       <fieldset disabled={running} className="min-w-0">
         {selectable.length > 1 && (
           <label className="ui-control inline-flex items-center gap-2">
@@ -285,6 +322,10 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
                       ? formatFicPoint(draft.waiting, locale)
                       : [draft.label, draft.author, draft.version].filter(Boolean).join(' · ')}
                   </bdi>
+                  {matches?.has(index) && <span className="block font-normal">{labels.same}</span>}
+                  {matches && !saved.has(index) && covered(draft) && (
+                    <span className="block font-normal">{labels.skipped}</span>
+                  )}
                 </span>
                 {saved.has(index) && <span>{copy.saved}</span>}
               </label>
@@ -321,7 +362,24 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
       {shelf.kind === 'device' && <p className="leading-relaxed text-muted-foreground">{copy.guest}</p>}
       <p role="status">
         {labels.chosen} · {pending.length}　{copy.saved} · {saved.size}
+        {skipped > 0 && (
+          <span className="block">
+            {labels.skipped} · {skipped}
+          </span>
+        )}
       </p>
+      {!!matches?.size && (
+        <Button
+          type="button"
+          variant="outline"
+          className={control}
+          disabled={!selectedMatches.length}
+          focusableWhenDisabled
+          onClick={() => toggle(selectedMatches, false)}
+        >
+          {labels.uncheck} · {selectedMatches.length}
+        </Button>
+      )}
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -340,7 +398,12 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
           </Button>
         ) : (
           <>
-            <Button className={control} type="button" onClick={() => void save()} disabled={!pending.length}>
+            <Button
+              className={control}
+              type="button"
+              onClick={() => void save()}
+              disabled={!pending.length || incomplete}
+            >
               {error ? text.retry : shelf.kind === 'device' ? copy.saveHere : text.save}
             </Button>
             <Button className={control} type="button" variant="outline" onClick={close}>
@@ -372,7 +435,7 @@ export function FicTransfer({ saved }: { saved: (id: string) => void }) {
     setInvalid(false);
     read(true);
     try {
-      if (!blob.size || blob.size > fileBytes) throw new RangeError('Invalid file size');
+      if (!blob.size || blob.size > FIC_FILE_BYTES) throw new RangeError('Invalid file size');
       const value = readFicFile(new Uint8Array(await blob.arrayBuffer()));
       if (!value) throw new TypeError('Invalid file');
       if (token === current.current && shelf.isCurrent()) show(value);

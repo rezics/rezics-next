@@ -1,31 +1,11 @@
-import { accountSelector, resolveAccount, routedId } from '../identity-lookup';
-import { reviewWithin } from './request';
-import { grantAcknowledged, accessPreparing } from './response';
+import { routedId } from '../reference';
+import { loadAccess, lookupIdentity, reviewWithin } from './read';
+import { grantAcknowledged } from './response';
+import type { AccessState, Change, Identity, Subject, WriteResult } from './model';
 import type { OwnerTransfer, TransferResult } from './owner-transfer.ts';
 import type { KernelClient } from '@rezics/client';
 import type { readCollectionChoice } from '../../library/collections/collection-choice';
 
-export type AccessSnapshot = NonNullable<Awaited<ReturnType<KernelClient['grants']['get']>>['data']>;
-export type Grant = AccessSnapshot['grants'][number];
-export type Subject = Grant['subject'];
-export type Identity = AccessSnapshot['identities'][number];
-export type AccessState =
-  | { status: 'ready'; page: AccessSnapshot }
-  | {
-      status: 'denied' | 'unavailable' | 'preparing' | 'loading';
-    };
-export type Change = {
-  resourceId: string;
-  operation: 'create' | 'change' | 'revoke';
-  kind: 'direct' | 'role';
-  subject: Exclude<Subject, { kind: 'realm' }>;
-  role: string | null;
-  actions: string[];
-  valid: string;
-  previous?: { role: string | null; actions: string[]; valid: string };
-  key: string;
-};
-export type WriteResult = { status: 'saved' | 'denied' | 'conflict' | 'refused' | 'uncertain' | 'preparing' };
 export type AccessIO = {
   /** The route's original session observation, checked again after every await. */
   isCurrent?(): boolean;
@@ -36,8 +16,6 @@ export type AccessIO = {
   lookup(handle: string, signal?: AbortSignal): Promise<Identity | null>;
   transfer?(input: OwnerTransfer, signal?: AbortSignal): Promise<TransferResult>;
 };
-
-export { routedId } from '../identity-lookup';
 
 export function parseChange(value: unknown): Change | null {
   if (!value || typeof value !== 'object') return null;
@@ -113,37 +91,6 @@ export function interval(startsAt: string, endsAt: string): string | null {
 
 type Result = { status: number; data: unknown; error: unknown };
 
-export async function loadAccess(
-  client: KernelClient,
-  authorization: string,
-  resourceId: string,
-  cursor?: string,
-  session?: string,
-  caller?: AbortSignal,
-): Promise<AccessState> {
-  try {
-    const result = await reviewWithin(
-      (signal) =>
-        client.grants.get({
-          query: { resourceId, ...(cursor ? { cursor } : {}) },
-          headers: { authorization, ...(session ? { 'rezics-session-token': session } : {}) },
-          fetch: { signal, cache: 'no-store' },
-        }),
-      caller,
-    );
-    if (result.status === 200 && !result.error && result.data) {
-      if (result.data.resource.id !== resourceId) return { status: 'denied' };
-      return { status: 'ready', page: result.data };
-    }
-    if ([400, 401, 403, 404].includes(result.status)) return { status: 'denied' };
-    return {
-      status: accessPreparing(result.status, result.error) ? 'preparing' : 'unavailable',
-    };
-  } catch {
-    return { status: 'unavailable' };
-  }
-}
-
 /** A fresh management read supplies current type, client-scope and delegated-principal decisions.
  * The original command still reauthorizes at its own T, before receipt replay. */
 export async function writeAccess(
@@ -216,18 +163,4 @@ export async function lookupAccessIdentity(
   const current = await loadAccess(client, authorization, resourceId, undefined, undefined, caller);
   if (current.status !== 'ready') throw new Error('Resource access unavailable');
   return lookupIdentity(client, authorization, handle, caller);
-}
-
-export async function lookupIdentity(
-  client: KernelClient,
-  authorization: string,
-  handle: string,
-  caller?: AbortSignal,
-): Promise<Identity | null> {
-  const query = accountSelector(handle);
-  if (!query) return null;
-  const account = await resolveAccount(client, authorization, query, caller);
-  if (account?.state !== 'active') return null;
-  const { id, kind, displayName, state, automated, operatorId } = account;
-  return { id, kind, displayName, state, automated, operatorId, handle: account.handle };
 }

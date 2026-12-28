@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { IDENTITY_RATING_VOTE_EVENT } from './events.ts';
 import { identityRoute, type IdentityVoteKey } from './identity-work-frame.ts';
 import type { RatingRepairReceipt } from './identity-repair.ts';
 import readVotes from './identity-repair-read-votes.sql';
@@ -210,7 +211,7 @@ function workEffect(data: Record<string, unknown>): IdentityRepairWorkEffect {
 }
 
 function effectData(type: string, data: Record<string, unknown>): IdentityRepairOutboxEffect['data'] {
-  if (type === 'com.rezics.rating.vote.changed.v1') return voteChange(data);
+  if (type === IDENTITY_RATING_VOTE_EVENT) return voteChange(data);
   if (type === 'com.rezics.rating.identity-repair.page.v1') return pageEffect(data);
   if (type === 'com.rezics.rating.identity-work.changed.v1') return workEffect(data);
   return data;
@@ -301,7 +302,7 @@ export function createIdentityRepairRead(pool: Pool): IdentityRepairRead {
   async function voteEffects(voterId: string): Promise<readonly IdentityRepairVoteChangeEffect[]> {
     return Object.freeze(
       (await orderedEffects(voterId))
-        .filter((effect) => effect.type === 'com.rezics.rating.vote.changed.v1')
+        .filter((effect) => effect.type === IDENTITY_RATING_VOTE_EVENT)
         .map((effect) => effect.data as IdentityRepairVoteChangeEffect),
     );
   }

@@ -1,0 +1,98 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Fandom",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Version or language",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Last chapter",
+      "type": "count"
+    },
+    {
+      "key": "p4",
+      "name": "Reading",
+      "type": "choice",
+      "options": [
+        "Later",
+        "Started",
+        "Caught up",
+        "Paused",
+        "Finished",
+        "Dropped"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "My reading",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    },
+    {
+      "name": "Waiting for updates",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Caught up"
+        },
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Finished without a year",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Finished"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "year": "missing"
+        }
+      }
+    },
+    {
+      "name": "Finishes by year",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Finished"
+        },
+        "sort": "year",
+        "descending": true,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

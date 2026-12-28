@@ -1,0 +1,156 @@
+# Try a product idea with your own records
+
+A club host needs to decide where two editions should stop. A student needs to reconstruct
+which answer influenced a paragraph. Try each task with a few entries before building an
+integration. These [Research tables](../../docs/knowledge/research-table.md) have
+four editable properties and saved views. Only Bingo preloads rows, one per square.
+No account, public catalogue entry or particular source site is needed to open a file.
+
+## Open a starter
+
+Download the raw JSON for one example. In **Products → Imports**, search for the filename,
+including `.research-table.json`. Or go straight to `/knowledge?view=table`.
+Choose **Open table file**, check the name, fields and initial view, then confirm.
+Opening a file replaces the current work in the editor. Take a private backup first.
+Choose **Add record** or open a square on the bingo card. The built-in status describes reading a source. Use the named
+property for your own decision. The example files are in English in every locale.
+
+| Starter | One row | What to check when you return |
+| --- | --- | --- |
+| [Fic log](fic-log.research-table.json) | Compare this standalone sheet with [Fic](../../docs/products/personal/fic.md). Give one reading of one version your own title. Use Source or page for a clean work link if appropriate. Note who recommended it in your own words. Set **Reading** and the last chapter you actually finished. | In **Waiting for updates**, move one reading from Caught up to Finished. Use Year only for a known finish. For a reread, add a new row. **Finishes by year** lists readings, including rereads. The two tools use separate files. |
+| [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
+| [Bingo](bingo.research-table.json) | Start with A1–E5. Add a short prompt, a book and edition in Source or page and consistent work and author codes. Use Finding for exceptions. Give a second candidate the same square title and set Pick to Spare. | Choose **On the card**. Under [Totals](../../docs/knowledge/research-table.md#find-repeated-text), check **Rows with repeats** separately for Title, Work code and Author code. Check blanks too. A repeated author can be allowed. Verify the rules before replacing a pick. |
+| [AI use](ai-use.research-table.json) | Give one reviewed answer a task title. Give the [local excerpt](../../docs/products/personal/conversations.md#take-a-text-excerpt) a unique filename. Record it with the answer number from that file in Source or page. Each excerpt starts at #1. Record what changed and how you checked it in Finding. | **Review missing details** catches blank fields. **By use** separates considered and discarded answers from revisions. Follow the actual assignment rules. A log cannot prove authorship. |
+| [Beta notes](beta-notes.research-table.json) | Use the scene as Title and one paragraph as locator. Record one response in Finding. Use reader codes, an exact version and a decision. | **Compare readers** groups repeated titles. **After editing** finds Recheck rows. Return to the draft before closing a concern. Keep feedback private. |
+| [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |
+| [Pressings](pressings.research-table.json) | Give each copy of the same pressing the same Title. Identify the edition in Source or page. Enter a distinct copy code, your own disc and sleeve observations and a decision. | In **Side by side**, compare a scratched disc in a clean sleeve with the reverse. Check **Missing observations** before choosing. Recheck the codes on the records yourself. The sheet never edits your Library. |
+| [Illustrations](illustrations.research-table.json) | Use an image code in Title and a private quote reference in Source or page. Enter production and use fees on separate rows. Use one currency, one consistent code per supplier and a count of cents. | Put zero for a waived fee. Leave a pending amount empty. In **Awaiting a price**, follow up on blanks. In [Totals](../../docs/knowledge/research-table.md#reconcile-totals) on **All fees**, summarize cents by supplier. A price settles no rights. |
+| [Discovery trial](trial.research-table.json) | Name one recurring job. Record the public evidence in Source or page, then its date, the obstacle, the exact REZICS action and what would disprove the fit in Finding. | Use **Try existing** before adding a tool. In **Counterexamples**, look for users who chose the previous method on a second visit. Keep private research out of the public index. |
+
+**Before leaving**, save a file or choose a [storage location](../../docs/knowledge/research-table.md#keep-a-working-table).
+A temporary table can disappear on reload. Anyone with the file or access to the browser profile
+may see your entries. A view hides rows on screen only. A full backup keeps all of them.
+For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
+Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
+
+## Rehearse a year in Fic
+
+Use a fresh browser profile. Download [the four invented versions](rezics-fic.json)
+without reading the file. It includes a covered title in plain text. This file belongs
+in [Fic](../../docs/products/personal/fic.md), separate from the Fic log table above.
+No external accounts, group membership or real stories are needed.
+
+1. In **Lists → Fic**, stay signed out and check **This browser only**. Choose
+   **My shelf → Import and export** and open the file. Check the two versions
+   of *Lantern Ferry* and the chapter requirement on the fourth row. Leave its details closed.
+2. Choose **Select this page → Save in this browser**. Check all four saved, then
+   **Close file**. Each new import adds new entries, even with the same names.
+3. In **My year**, choose 2026 and **Show year**. Expect three finishes in February,
+   July and October across two entries. Both finishes of the original are rereads
+   because the first finish was in 2025. The translation has its own history.
+   *A Ticket for Sunday* has no finish date. It stays out of the monthly totals.
+4. Open the same file again. Choose **Compare with my shelf**. Three entries match.
+   Select the page, then **Uncheck matches across all pages**. The covered fourth
+   entry is still selected and was never compared. **Close file** without saving.
+   Check the year still has three finishes.
+5. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
+   the animation still needs review. Keep **Show this time** closed. Imagine finishing
+   the right chapter. Choose **Update progress → Use this point as my progress**,
+   check the version and save. The covered story should now open.
+
+The [group exercise](../../docs/research/product-visits/fic.md) needs separate participants.
+The file transfers no group references. Remove the temporary profile after the rehearsal.
+
+## Compare five returned ballots
+
+Download the [shortlist](panel/shortlist.rezics-board.json) and the five files in
+[the panel exercise](../../docs/research/product-visits/opportunitytrials.md#decide-whether-to-discuss-a-third-slot).
+Open the shortlist in Rank. In **Challenge → Group comparison**, add all five returns.
+Keep your own answer off. Compare two places with three. A tie can disagree with a
+preference even when nobody prefers the opposite order.
+
+## Try a repeated observation
+
+Use [a plot record](plot.txt) for two garden trials, [a tasting note](tasting.txt) for
+two steeps of the same tea or [a project note](project.txt) for a change to a knitting pattern.
+These UTF-8 files contain only field names and blanks.
+
+1. Sign in with permission to create memos. In **Notes → Templates → My templates**, choose
+   **Open .txt template**. Check the labels and set the [observation time](../../docs/products/personal/knowledge.md#repeat-a-field-report).
+2. Choose **Open in editor**, then **Fill blank** for each single-line answer. Save one private
+   memo per observation. Keep the labels in the same order. Leave an unknown count blank.
+3. To compare observations later, download the selected memos as JSON. In **Research table**,
+   [import rows from memo JSON](../../docs/knowledge/research-table.md#bring-in-answers-from-memos).
+   For a garden trial map Variety to Title, Plot to Source or page, Trial code and Sowing day
+   to text properties, the two counts to number properties and Observation to Finding.
+   Check a zero and an unanswered field separately before applying.
+
+## Bring the opportunity list into REZICS
+
+From the repository root, use the [catalogue reader](catalogue.ts) to make a local snapshot
+of the [research](../../docs/opportunities.md). It reads the Markdown headings and the first
+fit label under each one. The writer uses the [same format as Notes](../../packages/definitions/src/research-table.ts).
+No network, account or private research is involved.
+
+```sh
+mkdir -p .temp
+bun examples/opportunities/catalogue.ts > .temp/opportunities.research-table.json
+```
+
+Open the file like a starter. Choose **By fit** to compare direct visits with handoffs.
+**First trials** follows the people linked under [What to try first](../../docs/opportunities.md#what-to-try-first).
+**Missing steps** isolates gaps. **Check access** finds the gated cases. Search a finding
+or the domain of its first public reference. Use the source path to check the cited evidence
+and follow the actual product guide. The page number and row
+numbers belong to this snapshot. To keep your own decisions, use a separate trial table.
+
+Each page holds up to 200 jobs in topic and article order. The command reports the total
+and the next page on standard error. Use `--page 2` with a fresh output name when needed.
+The saved views work on **one file**. To find every trial when a topic crosses a page
+boundary, use `--trials` before opening a file. The reader also checks for a job missing
+from the [directory](../../docs/research/index/opportunities.md) or an outdated case link there.
+Regenerate from the same revision for a repeatable order. Moving a row or editing a local
+copy never changes an assessment in the handbook.
+
+## Find cases worth revisiting
+
+Use one of these filters from the repository root. Redirect the result to a **new**
+file. The row numbers of a filtered list have no relationship to the original numbers.
+
+```sh
+mkdir -p .temp
+bun examples/opportunities/catalogue.ts --trials > .temp/first.research-table.json
+bun examples/opportunities/catalogue.ts --topic reading --fit Gap > .temp/reader-gaps.research-table.json
+bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
+bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
+bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
+bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
+```
+
+- **Plan a trial.** Use `--trials` to collect the [first comparisons](../../docs/opportunities.md#what-to-try-first)
+  in priority order. Choose `--fit` with Direct, Combine, Gap or Gated. Use `--topic`
+  with an [article name](../../docs/research/opportunities/reading.md) without the extension.
+  These three filters apply to jobs and run before paging. Keep them separate from `--visits`.
+- **A feature changes.** Use a repository path, optionally with a quoted `#section`.
+  A file path matches any section in that file. Without `--visits`, only explicit
+  links within a job count. A link to a guide cannot detect edits in the code it describes.
+- **A public offer changes.** A domain matches any inline web citation, including
+  subdomains and later citations. The table still identifies the first source.
+  Check the linked pages yourself. The command makes no web requests.
+- **A new revision arrives.** Replace `HEAD~1` with the local commit you last reviewed.
+  The command compares the linked files against your working tree, including tracked
+  changes. Stage new files before using their changes as a signal.
+  Standard error lists the changed paths or matching URLs on the selected page.
+- **Explore outside this list.** Use `--visits` for the [product studies](../../docs/research/README.md).
+  Each row links a question to its current contract. Here `--since` and `--owner` look at
+  the study file and that contract. Domain searches cover the study's own citations.
+  Try **No shared path** first, then **File only**. A case citing the study directly
+  takes precedence over a shared contract section, then a shared file. Only the closest
+  matches count. Open the finding for the paths. **Check evidence** finds studies with
+  no inline web citation.
+
+Filters combine. Use the same options with `--page 2` when prompted. An empty first
+page means no matches. A shared file is a review lead. A study can cover a single
+control, repeat a job in another client or describe a proposal. Check the current
+owner and [look for independent evidence](../../docs/opportunities.md#discovery)
+before adding a job. Keep unsupported requests and release limits visible.

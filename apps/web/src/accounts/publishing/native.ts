@@ -2,7 +2,8 @@ import type { KernelClient, PublishingGrant, PublishingGrantInput } from '@rezic
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { isRecord } from '../../features/pages/shared';
 import { readPageAuthors } from '../../identity/read';
-import { accountSelector, resolveAccount, routedId } from '../identity-lookup';
+import { accountSelector, resolveAccount } from '../identity-lookup';
+import { routedId } from '../reference';
 import {
   destinationForGrant,
   type Destination,

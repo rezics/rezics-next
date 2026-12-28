@@ -1,0 +1,489 @@
+# Which community jobs could start in REZICS?
+
+[Current contract](../../opportunities.md#discovery)
+
+Start with a decision the group already has to repeat. Public sources and prices checked
+on 28 December 2026 document requests, workarounds and alternatives. Payers and return
+visits remain hypotheses.
+The proposed trials use existing REZICS records or invented examples. A route in source
+still needs [release admission](../../scope.md#public-systems). No trial needs ticketing,
+payments, private messaging or live data in a Zone.
+
+## Choose what to discuss
+
+### Find the talks that split a panel
+
+**Direct.** A [pretalx organizer](https://github.com/pretalx/pretalx/issues/2222) says average scores
+bury talks worth discussing. [Fukuoka’s conference](https://frontend-conf.fukuoka.jp/2026/news/2026-06-22-cfp_result_disclosure)
+had five reviewers score 60 proposals before deliberating over four slots.
+[Tokyo’s panel](https://note.com/fec_tokyo/n/n63a38cf16833) excluded self-scores.
+Keep scoring and conflicts with the committee. Try Rank for the final meeting.
+
+Send 12 shortlisted talk codes as a blank challenge and open five returns in
+[Group comparison](../../products/community/boards.md#compare-a-groups-answers).
+In **Differences only**, the [overview](../../../apps/web/src/threads/subject-boards/rank-circle.tsx)
+puts choices with the most disputed pairs first. The
+[existing counts](../../../apps/web/src/threads/subject-boards/rank-circle-model.ts)
+include ties against a preference. Check how many files rank both talks. A skipped
+comparison supplies no vote. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
+
+The [same organizer](https://github.com/pretalx/pretalx/issues/2222#issuecomment-3631023836)
+says a median would have fixed the ranking. Two reviewers who score A and B as 3 and 2,
+then 1 and 0, agree on order. Rank will see no dispute between those talks.
+Try [five ballots and a contested third slot](../product-visits/opportunitytrials.md#decide-whether-to-discuss-a-third-slot).
+With two slots, the median suffices. With three, time a chair finding the reversal
+against opening the original scores. Count a tie mistaken for opposition as an error.
+Reject this approach if the chair needs score variance or verified reviewers. [Sessionize](https://sessionize.com/playbook/evaluation-modes-explained)
+already offers comparative review. Its [event pricing](https://sessionize.com/pricing/)
+is free for qualifying free community events and US$499 plus tax per professional event.
+Only test paid facilitation with a chair who repeats this meeting.
+
+### Choose a game before everyone arrives
+
+**Combine.** A [host](https://www.reddit.com/r/boardgames/comments/1jlgyz3/comment/mk3fzyb/)
+filters a spreadsheet by player count and sends five choices to a survey.
+Keep that first step. [Rank the shortlist independently](../../products/community/boards.md#rank-independently-with-a-friend)
+with a shared tier for ties. If the person bringing a game cancels, withdraw it from
+the comparison. A pass conveys no veto. A café might sponsor weekly tables. Keep the
+survey if exchanging answer files costs more time than it saves at the table.
+
+## Run a public event
+
+### Keep printed exhibit links working
+
+**Combine.** A [gallery printing 100–150 labels per exhibition](https://www.reddit.com/r/MuseumPros/comments/1j4yy8e/)
+tried one QR code. Visitors without phones lost access. Japan’s
+[Asuka Historical Museum](https://www.nabunken.go.jp/asuka/info/2022/04/post-396.html)
+added codes to existing panels for English, Chinese and Korean translations.
+Keep printed captions and offer a static [Zone page per room](../../zones/configuration.md#extend-a-guide)
+with translated notes for numbered works. Make codes externally from guest links. A gallery could pay for
+seasonal updates. Rename a page, retain its alias and scan the old print in two languages.
+[Check guest links](../../zones/configuration.md#check-a-whole-guide) separately.
+Reject a phone-only exhibit or a guide needing over 16 pages.
+
+### Reuse a volunteer field day guide
+
+**Direct.** [OpenStreetMap organizers](https://wiki.openstreetmap.org/wiki/Mapping_Party_Howto)
+copy wiki text for each mapping party. A returning coordinator can
+[duplicate a simple layout](../../zones/configuration.md#duplicate-a-layout)
+in My Zones, replace meeting points, dates and equipment instructions privately,
+then publish. Only an eligible owner can copy. Site grants stay behind.
+If both outings appear in the [public directory](../../zones.md#public-directory),
+open the equipment section on each card and check the date.
+Ask a local association to compare setup time for its second outing with the wiki.
+Keep the wiki if joint editing matters more or any old directions survive.
+
+### Correct a bilingual notice
+
+**Direct.** [Discourse users sought urgent retranslation after edits](https://meta.discourse.org/t/add-translate-now-button-visible-to-allowed-groups/383544?tl=en).
+An event organizer can publish a [translated opening](../../../apps/web/src/threads/reading.md#post-languages)
+in a Realm, change the workshop room and review the translation before republishing.
+Fresh visits fall back to the original. An explicitly chosen older translation carries
+a warning. Try both paths with bilingual stewards. Offer recurring editorial support
+only if attendees find the new room before and after review. An unreadable fallback fails.
+
+## Staff a community
+
+[Discourse hosting](https://www.discourse.org/pricing) offers a free plan, Pro at $100
+and Business at $500 a month. Those prices cover a forum. Ask operators to price the
+hours saved on their next shift before proposing a move.
+
+### Hand the byline to the next shift
+
+**Direct.** A [support team](https://meta.discourse.org/t/multiple-users-posting-under-same-user-or-group-name/189942?tl=en)
+used a common title and logo to signal official answers. A named spokesperson can grant
+[reply access to one discussion](../../products/community/posts.md#give-or-withdraw-access)
+until shift end. Each delegate signs in separately and selects **Publish as**. An existing
+organization role can cover a rota. Public ordinary discussions only. Test two shifts
+and a revoked grant. Keep personal replies if customers need the individual responder's name.
+
+### Rescue one solution from Telegram
+
+**Combine.** A [group used IFTTT](https://meta.discourse.org/t/create-topics-from-a-posts-to-telegram-group/54319?tl=en)
+to continue useful chat exchanges asynchronously. With a [self-hosted bot](../../../services/bot/README.md#first-discussion)
+and [individual grants](../../products/community/posts.md#connect-a-telegram-bot),
+a contributor can write a public summary with `/thread` and answer its card with `/reply`.
+A project sponsor might cover hosting for weekly support. Leave automatic posting off.
+Next week, can a newcomer find the fix from the shared thread without joining Telegram?
+Stop if a bystander’s words cross over.
+
+### Transfer a working bot
+
+**Direct.** A [Discord request](https://support.discord.com/hc/en-us/community/posts/360061152931-Transfer-Non-Team-Bot-Ownership)
+asks to move a personally owned bot. For a new club, first check
+[who will be named as operator](../../../apps/auth/automation.md#automated-account-creation).
+Before a volunteer leaves, the incoming operator
+[accepts the handover](../../products/platform/automated-accounts.md#change-the-operator)
+and the current operator confirms. Test this on a spare REZICS account. Verify the
+public operator, ended sessions and the bot’s own permissions. Both parties must participate.
+A [Japanese student club developer](https://qiita.com/TanakaMikihisa/items/5a8a8706677526f56140)
+avoided paid hosting and spent about six hours on a server move. Annual turnover alone
+is weak evidence for a paid plan. Transferring a REZICS identity leaves deployment and
+external applications with their existing operators.
+
+### Make reports follow the rule change
+
+**Direct.** A [moderator](https://www.reddit.com/r/modhelp/comments/1slzsj0/) changed community
+rules and still saw old report reasons. For each policy revision, a Realm manager can
+[preview report choices](../../products/community/realms.md#write-rules-readers-can-report)
+from level-two headings and attach the exact published revision. Leave a form open
+during adoption. Require a fresh choice, preserve the report note and check an earlier
+receipt against the old wording. A staffed association could pay to reduce disputes
+if this beats maintaining separate forms.
+
+### Recover a report after a lost confirmation
+
+**Direct.** A [moderator asked for a report status list](https://www.reddit.com/r/ModSupport/comments/1s4f3ov/comment/ocmlcwj/).
+A [LINUX DO reader](https://linux.do/t/topic/1014845) mistook the text on opening
+the form for confirmation. Compare two cases in the reader’s language. Cancel one
+report before submission and lose the response after sending another.
+Can the reader identify the submitted item and revision in
+[My reports](../../products/community/moderation.md#submit-and-track-a-report)
+without repeating either report? An operator benefits if duplicate reports fall.
+A later appeal can change the sanction while the personal receipt keeps its outcome.
+
+## Maintain a public reference
+
+### Build a trail through support replies
+
+**Direct.** A [forum operator wanted shared bookmarks](https://meta.discourse.org/t/blogroll-feature-request/240117?tl=en).
+[LINUX DO](https://linux.do/t/topic/188854) collects nominations with reasons in
+a thread and reserves its featured tag for managers. A list can carry recommendations
+without implying approval. Use **Add to collection** on three replies in different threads,
+[order them with notes](../../products/personal/collections.md#make-a-reading-list)
+as symptom, diagnosis and fix, then share the diagnosis entry. A maintainer might
+fund this each release if newcomers need fewer follow-up replies.
+Have a guest open the trail after one reply loses access. Keep an
+[external link directory](https://meta.discourse.org/t/collections/372817?tl=en)
+if most fixes live off-site.
+
+### Run a citation drive
+
+**Combine.** [1Lib1Ref organizers](https://meta.wikimedia.org/wiki/The_Wikipedia_Library/1Lib1Ref/Resources/Organizers_Guide)
+prepare lists of articles missing citations. A library can hand five volunteers one
+Subject each. In [Sources → Coverage](../../catalogue/sources.md#citation-coverage),
+choose **No citations shown**, verify a credit and [propose a sourced correction](../../products/knowledge/wiki.md#correct-a-fact)
+where supported. Return to the proposal after review. Fund another drive only if
+participants can tell which exact claims gained visible support. A partial view cannot
+establish that a citation is absent everywhere.
+
+### Explain a disputed release date
+
+**Direct.** [MusicBrainz editors](https://community.metabrainz.org/t/accuracy-of-release-date-one-day-off-official-release-date/531749)
+report one-day discrepancies and weak sources. First rule out different markets or releases.
+For one existing entry, an authorized archive editor can compare Global with a
+[Realm’s editorial Context](../../catalogue/context.md#context-review). Adoption and
+acceptance require separate rights. Test two cited dates, then correct Global.
+Can a second curator explain which local date changed through inheritance?
+An archive might fund recurring review only if one shared choice is insufficient.
+
+## Decide what deserves attention
+
+### Shortlist tips for the weekly roundup
+
+**Combine.** A [newsletter editor](https://meta.discourse.org/t/a-curated-weekly-newsletter-for-your-community/76668/9)
+reported two hours for one issue including a separate tip and
+[30 minutes on a later issue](https://meta.discourse.org/t/a-curated-weekly-newsletter-for-your-community/76668/16).
+Use the faster workflow as the comparison.
+[A LINUX DO reader](https://linux.do/t/topic/1517155) asked for standout replies as
+well as topics and worried that an old thread could resurface in a weekly ranking.
+Replies pointed to [a hand-compiled fourth issue](https://linux.do/t/topic/1514386).
+
+Compare two manual issues with a [local assistant’s shortlist](../../../examples/agents/README.md#curate-a-feed-with-your-own-model)
+from two private Following pages. Ask for three tips with exact links. Include one new
+reply to an old opening. Check dates and public access separately before writing.
+A sponsor might pay for editing time saved. Reject a shortlist that dates the opening
+by its reply, reveals private excerpts or claims complete coverage.
+
+### Recheck revised release notes
+
+**Direct.** A [FreshRSS reader](https://github.com/FreshRSS/FreshRSS/issues/4552#issuecomment-1235657528) saw hundreds of
+read items return as unread. Subscribe to maintainers who post release notes directly
+in REZICS. Mark openings read, then revisit [Changed](../../feeds.md#reading-queue)
+before a support shift. Try one edit and one new post. A support lead can check them
+separately on the same browser. Skip this if the team needs external RSS ingestion,
+previous text or a shared sign-off.
+
+### Read specialists without following them
+
+**Direct.** A [Mastodon participant](https://github.com/mastodon/mastodon/issues/6982#issuecomment-413763324)
+wanted separate lists of science and music experts. In [Author updates](../../products/personal/feeds.md#read-author-updates),
+subscribe by handle, choose a subset and save a place per writer. This leaves follows
+alone. A volunteer editor can try both beats for a week. Count successful returns
+to the next opening. No clear payer if existing lists suffice. The 16-author ceiling
+and omission of replies rule out broad monitoring.
+
+### Separate a tournament from everyday recommendations
+
+**Direct.** A [Bluesky proposal](https://github.com/bluesky-social/social-app/issues/1078)
+describes using extra accounts to split topics. [LINUX DO readers](https://linux.do/t/topic/1172637)
+wanted to hide keywords within a section. One reported blocking over 80 terms.
+First ask whether the reader wants to return to the tournament. For a weekend fan,
+reserve its name on a [separate Home tab](../../feeds.md#keep-an-interest-separate)
+with **Only here**. Check overlap with other tabs and revisit next weekend.
+For a reader who never wants the topic, try [Never show](../../feeds.md#give-a-direction).
+Following and Search stay independent. Avoid selling this as spoiler protection.
+
+## Revisit a decision after an interruption
+
+### Triage textbook errata by printing
+
+**Direct.** [A Chinese statistics course](https://www.biomath.cn/errata.html) has
+students check existing errors before submitting a form. Teachers mark duplicates.
+[Another textbook](https://socratesclub.github.io/ccrbook/) gathers reports before revision.
+[GitHub Issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/marking-issues-or-pull-requests-as-a-duplicate)
+already links duplicates.
+
+In a teaching Realm, [combine an Errata section with the exact Edition](../../products/community/realms.md#combine-a-section-and-a-subject)
+on the opening. Configure [manager-only status](../../products/community/realms.md#keep-track-of-feedback).
+Ask an editor to triage two reports about page 18 of one printing and a similar report
+about page 18 of another. As manager, [compare both openings](../../../apps/web/src/threads/navigation.md#two-reports-on-a-release).
+Check attachments and replies separately. Link the true repeat as a duplicate. Link a different cause
+as related only if useful. Check again for the reprint. Keep credit, grades and identities
+in the school's own process. Stop if available edition records cannot prevent a false merge.
+
+A [Godot reporter](https://github.com/godotengine/godot/issues/72563) challenged a duplicate
+by testing two beta versions. Check the full discussions for later reproduction steps
+before classifying similar reports for a new release.
+
+### Remember a song left off the last ballot
+
+**Direct.** [A Taiwanese voter](https://home.gamer.com.tw/artwork.php?sn=6195735)
+describes running out of slots, forgetting a choice and searching older posts.
+In Rank use short personal labels, add a reason and keep a deferred song **Unplaced**.
+[Save an editable copy](../../products/community/boards.md#keep-an-editable-copy).
+A blank challenge loses those notes.
+
+Next year add a new song and [compare the earlier file](../../products/community/boards.md#revisit-a-ranking-after-reading-more).
+Keep the original labels. **On one board** separates a new candidate from last year's
+unplaced one. Save a separate copy. Cast the actual vote elsewhere. Keep the original
+post or two columns in [LibreOffice](https://www.libreoffice.org/) if recovery is as easy.
+One annual visit is weak evidence for a subscription.
+
+### Keep a useful reply and a different place to resume
+
+**Direct.** [A forum reader](https://club.autohome.com.cn/bbs/thread/9da9011f7158aa22/49314798-6.html)
+replied about keeping a link for tomorrow. [An NGA user script](https://greasyfork.org/zh-CN/scripts/558039-nga-%E8%AE%BA%E5%9D%9B%E9%98%85%E8%AF%BB%E8%BF%9B%E5%BA%A6%E8%AE%B0%E5%BF%86-%E8%AE%B0%E4%BD%8F%E7%9C%8B%E5%88%B0%E7%AC%AC%E5%87%A0%E9%A1%B5)
+remembers the furthest page. That can be further than the reader got.
+
+Signed in to a REZICS discussion, [save a useful reply](../../../apps/web/src/threads/actions.md#private-discussion-position)
+under **More → Post details**. Mark an earlier post as
+[the next to read](../../../apps/web/src/threads/actions.md#unread-markers). Jump to the end.
+Tomorrow check both after new replies arrive. One saved position and one marker can
+coexist. [Favorites](../../products/personal/saved.md#choose-where-to-keep-it) can keep a
+separate link and private note. On another device, [check for a newer note](../../../services/kernel/src/content/private-favorites.md#ownership-and-bounds)
+before removing the link. If the saved reply disappears, try the opening instead. Compare with two
+browser bookmarks. A small aid for existing members gives a forum little reason to move.
+
+## Keep an eye on a decision
+
+### Hear about the accepted answer without every reply
+
+**Direct.** [One Stack Exchange reader](https://meta.stackexchange.com/questions/375289/add-notification-for-when-a-followed-question-accepts-an-answer-and-when-a-follo)
+wants to know when a solution is chosen. Another worries about noise. In a community that
+[allows answers](../../products/community/posts.md#accept-a-reply), [watch the question](../../products/community/notifications.md#follow-one-report).
+Enable **Accepted answer changes**, which starts off. Disable replies in watched threads
+if that trade works across your watches. Do not assume replying starts a watch.
+
+Have a moderator replace the accepted reply after an ordinary reply arrives. Check the
+Inbox as a watcher. Follow the current decision and then try a clear. That takes the reader
+back to the question. Earlier decisions disappear. Use a saved link if a periodic visit
+suffices. This is an in-app notice, with no promise of email delivery.
+
+### Keep two daily check-ins apart
+
+**Direct.** A [language challenge](https://community.wanikani.com/t/read-japanese-every-day-challenge-fall-2026/75751)
+encourages daily reading. [Discourse members](https://meta.discourse.org/t/accounting-anomaly-for-days-visited/138460)
+question how a day was counted. In a participating Realm
+[check the short reference](../../products/personal/achievements.md#choose-the-right-community)
+before checking in. Bookmark the chosen group. Tomorrow open the link, compare the UTC day
+and check a second Realm with the same name. Global check-in is separate.
+
+Use this for a daily appearance. It supplies no evidence of pages read. Keep the challenge's
+own calendar when local days, reading time or an account of the text matters.
+
+### Reopen an archive's unanswered photo identifications
+
+**Direct.** [Compiègne's archive](https://archives.agglo-compiegne.fr/apprendre-et-decouvrir/photos-mysteres/)
+tracks solved and active photographs. [Two replies](https://archives.agglo-compiegne.fr/photo-mystere/photo-mystere-14/)
+place a street corner at different intersections. Link to permitted public examples.
+In a Realm with answers enabled, [separate questions with no visible replies from those
+with suggestions](../../products/community/realms.md#work-through-questions).
+A moderator verifies a source and [accepts one version](../../products/community/posts.md#accept-a-reply).
+
+Have a contributor edit the answer. Can the next shift still reach the chosen version?
+Clear it and reopen the unresolved view. A [saved-view notice](../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
+cannot be relied on for that return. Prefer existing comments if volunteers can find outstanding
+locations equally quickly.
+
+## Prepare a gathering
+
+### Wait for the right screening format
+
+**Gated.** [A film group](https://www.reddit.com/r/imax/comments/1v7bo1d/) tests interest in
+separate screenings within a date range. In [Openings](../../products/guides/openings.md#save-what-you-want)
+a participant with private access can save one exact version, party size, region and notice period.
+Try a film print and a digital show with the same title. When the desired venue appears, check
+the price and version before moving the request to that one venue. Try a stale match too.
+
+On a second visit [reply to the time poll and inspect the offer](../../products/guides/openings.md#reply-twice).
+Availability and acceptance are separate. A booking still needs the host. Use the venue's
+existing process if the group needs a paid ticket.
+
+### Decide whether two rooms can open together
+
+**Gated.** A [screening guide](https://getvegucated.com/film/host-a-screening/) asks hosts
+to budget for the venue, licence and other costs. [FanForce](https://fan-force.com/faq-it/)
+can confirm a screening after enough ticket sales. For an eligible planner, try
+[the midnight cinema scenario](../../products/guides/openings.md#decide-whether-to-open)
+with invented groups. Compare two rooms separately and together. Switch from available to
+confirmed. Losing six seats changes a ¥600 surplus to a ¥120 shortfall **in that example**.
+
+Move one date and check which parties can still count. A party cannot fund two shifts.
+Compare with the venue's spreadsheet. Stop if the host needs actual sales, rights clearance
+or automatic booking. A saved scenario creates none of these.
+
+### Make theatre spoilers an optional second page
+
+**Direct.** [Young Vic's pre-show guide](https://www.youngvic.org/sites/default/files/attachments/GITM%20-%20pre%20show%20information.pdf#page=1)
+puts spoilers in a separate section at the end. A theatre updating notes on tour can
+[publish a simple Zone](../../products/knowledge/zones.md#make-a-site) with general access
+information first and an optional page under a neutral name. Try the
+[authored pages](../../zones/configuration.md#find-or-start-a-site) as a guest after a staging
+change. Check the home page, navigation and search previews for accidental disclosure.
+
+Both pages are accessible. This is a reading choice. Keep the PDF if the second page leaks the
+twist or visitors need a single download.
+
+### Recruit the next volunteer for a game project
+
+**Direct.** [Epic's forum template](https://forums.unrealengine.com/t/recruitment-template/139)
+covers compensation, team and roles. A hobby group can [insert a template](../../products/creation/templates.md#use-a-template)
+inside its Realm Post. Starting from the template page instead creates a Global draft.
+Check the destination and remove a restricted source link before publishing.
+
+Add a question about available hours. Let another organizer start the second call with the
+new version. Check that the first published brief still has its original answers. Drop this
+if pasting the forum's free blank is just as quick or if the team needs applicant tracking.
+
+## Keep support answers usable
+
+### Check which advice was accepted
+
+**Direct.** A [Workplace reader](https://workplace.meta.stackexchange.com/questions/3346/how-to-handle-answers-which-have-been-changed-after-being-accepted-as-the-correc)
+caught an answer reversing its recommendation after acceptance. Before reusing a forum
+answer in a support guide, open the saved exact reply and
+[compare it with today's text](../../../apps/web/src/threads/exact-revision-lifetime.md#compare-a-reply).
+Find the disputed instruction in both versions. Check separately which revision is selected.
+The [discussion author or a moderator](../../products/community/posts.md#accept-a-reply)
+can make the choice where enabled. Cite the exact wording and retain its credit.
+For advice on a printing, [name the edition separately](../../catalogue/community.md#subject-discussion-and-questions).
+The address cannot tell the recipient which printing prompted the visit.
+
+Next shift, reverse one instruction while leaving the selection alone. Can the volunteer
+[explain both versions](../product-visits/answerchange.md)? A hidden choice proves nothing.
+Inspect link destinations separately. Keep ordinary revision history if the selection never matters.
+
+### Find an answer outside the section where you started
+
+**Direct.** A [support organizer](https://meta.discourse.org/t/search-before-posting/141170)
+asking for compulsory search had missed an earlier discussion of that very feature.
+From **No visible replies**, start a question about a fixed Subject in a public Realm.
+Try both an [empty result](../../realm-classification.md#start-from-an-empty-selection)
+and a [page of unrelated questions](../../realm-classification.md#ask-from-a-populated-selection).
+With directory access, choose [Find questions](../../../apps/web/src/threads/authoring.md#look-for-an-earlier-question)
+to search across sections. Submit a distinctive phrase. The draft body stays out of the request.
+
+Next release, put the answer only in a reply under another section. Can a newcomer
+open that exact reply without losing the draft? The original unanswered filter
+only searches openings. A failed search proves nothing. Prefer
+[Discourse suggestions](https://meta.discourse.org/t/make-results-in-suggested-composer-tip-more-relevant/391785)
+if automatic prompts matter.
+
+## Publish a small guide
+
+### Keep the shift handover out of the public guide
+
+**Direct.** A [Japanese template seller](https://note.com/noble_moraea6991/n/nbdbd511815ab)
+found unfinished products and review notes by walking a shared site while signed out.
+For the next event, [review all the saved pages](../../zones/configuration.md#save-and-recover)
+of the private Zone at the visibility decision. Put shift notes on a separate private site.
+An unlisted guide still accepts visitors with the link.
+
+Ask a volunteer to catch a harmless staff page before widening access. Repeat the
+[guest checks](../../zones/configuration.md#check-a-whole-guide) after publication.
+Saving a correction on a public guide changes the live copy. Compare
+[Google Sites](https://support.google.com/sites/answer/97934?hl=en) if the team needs
+a separate draft while the previous version stays up.
+
+### Save a late correction without deleting the new route
+
+**Direct.** A [Confluence contributor](https://community.atlassian.com/forums/Confluence-questions/Should-Pages-in-Confluence-Cloud-be-synchronized-with-Confluence/qaq-p/1558125)
+saw phone and desktop edits overwrite one another in the page history. Open a private
+simple Zone guide in two editors with permission. Correct the departure time in one.
+In the other, append the return route and save. In the first, [review the changed
+pages](../../zones/configuration.md#save-and-recover). Choose **Use reviewed pages**.
+Check both journeys before saving privately. The original structure must be unchanged.
+
+Repeat with two edits to the same page. Copy the desired wording before choosing a
+whole page including all its translations. Keep a shared document if the volunteers
+regularly write the same paragraph together.
+
+### Send a visitor to the right queue
+
+**Direct.** A [Comiket visitor](https://ashirika.com/c102_1/) with a morning wristband
+joined the early entry line and had to start again. The
+[organizer's instructions](https://comiket.co.jp/info-a/C102/C102EntryTicket.html)
+distinguish those tickets. For a small event with a public text guide, use
+[Find in guide](../../zones/reading.md#find-a-passage-in-a-guide) from the wrong page.
+Search the admission phrase in the displayed language. Compare the page paths and
+paragraphs before copying a section link.
+
+Next event, repeat a heading under two ticket types. Ask someone which gate to use.
+The link targets a section or page. It cannot point to the third mention of a phrase.
+Check omissions across the 16-route limit. Keep the official guide for diagrams and
+live instructions.
+
+### Send the whole lesson with a practice passage
+
+**Direct.** [Carpentries trainers](https://github.com/carpentries/trainers/discussions/95)
+reported chasing trainees who received a link to one episode. Preparing only that
+segment could mean rescheduling. For a short workshop,
+[order two to four published notes](../../knowledge/public-notebooks.md#choose-the-reading-order)
+the team has permission to share. At the exercise, choose
+[Include notebook order](../../knowledge/public-notebooks.md#read-and-cite-one-note).
+Check every title before copying. A standalone link loses the sequence.
+
+Next rehearsal, ask a volunteer to teach a different section. Keep the ordinary lesson
+index and reminder email if people still prepare only the highlighted passage.
+Withholding one reading can block sharing the set.
+
+## Follow up on a commitment
+
+### Check who confirmed a reading slot
+
+**Gated.** [Slack reported confusion between people with the same display name](https://slack.com/release-notes/ios).
+Keep [Slack's combined channel and sender search](https://slack.com/help/articles/202528808-Search-in-Slack)
+when the exchange already lives there. For individually approved accounts already in
+[Messages](../../products/community/messaging.md#find-a-message-by-sender), start inside
+one known conversation. Enter the proposed time. In **From**, check the handle before
+selecting one of two speakers with the same name.
+
+At the next rehearsal, put the delivery time in one message and the speaker's confirmation
+farther back. **Load older messages** until the relevant exchange appears. Check its
+context. If the sender is ambiguous, use **Anyone** and verify directly. A later group
+invitation cannot recover an earlier membership period. This requires no new messages.
+
+### Catch up on watched threads after a shift
+
+**Direct.** A [Discourse contributor](https://meta.discourse.org/t/introducing-the-unified-new-view-for-the-topic-list/404728?page=3&tl=en)
+found it confusing to mix new topics with activity on threads they tracked.
+In [Inbox](../../products/community/notifications.md#catch-up-on-watched-replies),
+combine **Unread** with **Watched replies**. Follow an exchange between two other
+people, return to that notice and open the next reply. Mark only the one you handled.
+
+Next shift stop watching and check an earlier delivery in **All**.
+[The watch filter](../../../apps/web/src/inbox/README.md#watched-replies)
+can retain it even when the topic leaves the watch list. Check older pages before
+calling the queue empty. The badge covers the whole Inbox. Keep a team help desk
+for assignment, shared ownership or an agreed response deadline.

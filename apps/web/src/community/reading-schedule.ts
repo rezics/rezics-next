@@ -3,6 +3,7 @@ import * as v from 'valibot';
 import { isPublicationScopeId } from '../threads/publication-scope';
 
 export const maxReadingMeetings = 12;
+export const maxReadingAssignment = 300;
 const uuid = v.pipe(v.string(), v.uuid());
 const date = v.pipe(
   v.string(),
@@ -16,9 +17,15 @@ const date = v.pipe(
 );
 const reading = v.pipe(
   v.string(),
-  v.maxLength(300),
+  v.maxCodePoints(maxReadingAssignment),
   v.check((value) => !value.includes('\0')),
 );
+
+export function validReadingAssignment(value: string) {
+  // A code point needs at most two UTF-16 units. Avoid scanning a large paste on each render.
+  return value.length <= maxReadingAssignment * 2 && v.is(reading, value);
+}
+
 const nativeId = v.pipe(v.string(), v.check(isPublicationScopeId));
 const identity = {
   id: uuid,

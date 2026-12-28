@@ -25,6 +25,21 @@ optional field when all selected copies lack it. When only some lack a value, ke
 and mark missing values explicitly. A recorded unknown, a clear and an unavailable condition stay distinct.
 The comparison keeps exact identifiers and revision numbers in a disclosure.
 
+Inventory rows can lack grades. Choosing **Edit this copy** requests the one private detail.
+Retain its saved labels and grades for the same row, revision, kind and status on this visit.
+Show an unchecked peer separately from a confirmed empty field. A newer revision retires
+the old selection. A refused read drops its detail and resets the comparison. Opening
+the comparison itself fetches nothing. Cancel returns to the card if it still exists.
+
+Use localized names for the fixed grades after the point read resolves the original values.
+Only changed, admitted observations enter an edit. Clearing one leaves the other field
+and its original acceptance intact. Changing the edition or kind of a new copy drops
+the old grade draft before dispatch.
+
+**Leave unchanged** restores the original grade in the form. During conflict review,
+show both incoming grades. If edits are no longer available and the user has a local
+change, leave the draft open until they restore the grade or can inspect it again.
+
 ## Copy editor
 
 A scoped inventory carries the selected subject and matching cover into creation. Only the unscoped

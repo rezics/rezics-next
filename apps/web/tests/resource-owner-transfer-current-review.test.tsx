@@ -1,7 +1,8 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
-import type { AccessIO, AccessSnapshot } from '../src/accounts/resource-access/data';
+import type { AccessIO } from '../src/accounts/resource-access/data';
+import type { AccessSnapshot } from '../src/accounts/resource-access/model';
 import { snapshot, managerId, readerId } from '../src/stories/account/account-access/fixtures';
 import { m } from '../src/paraglide/messages.js';
 

@@ -1,14 +1,11 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
-import { Type } from 'typebox';
 import { IdempotencyConflictError } from '../../src/command/command.ts';
 import { configureReceiptKeys } from '../../src/command/receipt-key.ts';
 import { createPool } from '../../src/database/pool.ts';
-import { lookupEventType, registerEventTypes } from '../../src/events/catalogue.ts';
 import {
   PLACE_IMPORT_PROPOSED,
-  PLACE_SELECTION_CHANGED,
   PlaceConflictError,
   PlaceNotFoundError,
   adoptPlaceImport,
@@ -25,31 +22,10 @@ import {
   type PlaceSubject,
   type PlaceWriteEvidence,
 } from '../../src/geo/gazetteer/index.ts';
+import { GEO_SUBSCRIPTION_SOURCE_CHANGED } from '../../src/library/geo-subscription-events.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
-
-const uuid = Type.String({ format: 'uuid' });
-const nullableId = Type.Union([uuid, Type.Null()]);
-const closed = { additionalProperties: false };
-if (!lookupEventType(PLACE_IMPORT_PROPOSED)) {
-  registerEventTypes({
-    [PLACE_IMPORT_PROPOSED]: Type.Object({ subjectId: uuid, candidateId: uuid }, closed),
-  });
-}
-if (!lookupEventType(PLACE_SELECTION_CHANGED)) {
-  registerEventTypes({
-    [PLACE_SELECTION_CHANGED]: Type.Object(
-      {
-        kind: Type.Literal('place'),
-        targetId: uuid,
-        beforeVersionId: nullableId,
-        afterVersionId: nullableId,
-      },
-      closed,
-    ),
-  });
-}
 
 let database: Awaited<ReturnType<typeof openIsolatedDatabase>>;
 let pool: Pool;
@@ -230,7 +206,7 @@ test('only adoption exposes names, postal addresses and geometry of the selected
   expect((await f.search({ query: 'Tokyo Dome' })).status).toBe('none');
   expect((await reverse()).items).toEqual([]);
   const { rows } = await pool.query('SELECT type FROM core.outbox WHERE subject = $1 ORDER BY position', [venue]);
-  expect(rows).toEqual([{ type: PLACE_IMPORT_PROPOSED }, { type: PLACE_SELECTION_CHANGED }]);
+  expect(rows).toEqual([{ type: PLACE_IMPORT_PROPOSED }, { type: GEO_SUBSCRIPTION_SOURCE_CHANGED }]);
 });
 
 test('updates compare source and selection versions and require explicit correspondence correction', async () => {

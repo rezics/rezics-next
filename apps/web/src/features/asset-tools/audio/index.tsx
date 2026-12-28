@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -16,20 +16,17 @@ type Props = {
 
 export default function AudioTool({ file, locale }: Props) {
   const o = { locale: locale as never };
-  const [track, setTrack] = useState<Track | 'error' | null>(null);
+  const [read, setRead] = useState<{ file: File | null; track: Track | 'error' }>();
   useEffect(() => {
     const request = new AbortController();
-    setTrack(null);
-    void readTrack(file, request.signal).then(
-      (result) => {
-        if (!request.signal.aborted) setTrack(result);
-      },
-      () => {
-        if (!request.signal.aborted) setTrack('error');
-      },
-    );
+    setRead(undefined);
+    function finish(track: Track | 'error') {
+      if (!request.signal.aborted) setRead({ file, track });
+    }
+    void readTrack(file, request.signal).then(finish, () => finish('error'));
     return () => request.abort();
   }, [file]);
+  const track = read && read.file === file ? read.track : undefined;
   if (track === 'error') return <p role="alert">{m.asset_media_bad_audio({}, o)}</p>;
   if (!track)
     return (
@@ -212,6 +209,16 @@ function Control({
 function Player({ track, locale, demo }: { track: Track; locale: string; demo: boolean }) {
   const o = { locale: locale as never };
   const { samples, waves, peak } = track;
+  const channels = useMemo(() => {
+    const options = { locale: locale as never };
+    if (peak === 0) return m.asset_media_samples_zero({}, options);
+    if (track.differentPairs === undefined) return;
+    if (track.differentPairs === 0) return m.asset_media_channels_identical({}, options);
+    return m.asset_media_channels_differ(
+      { count: track.differentPairs.toLocaleString(locale), total: samples.length.toLocaleString(locale) },
+      options,
+    );
+  }, [locale, peak, samples.length, track.differentPairs]);
   const { duration } = samples;
   const [loop, setLoop] = useState(false);
   const [rate, setRate] = useState(1);
@@ -241,6 +248,7 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
         <span>
           {m.asset_media_peak({}, o)} {peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : '−∞'} dBFS
         </span>
+        {channels && <span className="basis-full text-pretty text-foreground">{channels}</span>}
       </div>
       <div
         className="relative flex h-56 touch-pan-y cursor-crosshair flex-col justify-center gap-2 overflow-hidden rounded-xl bg-[#111c2d] py-3 select-none"

@@ -226,33 +226,21 @@ export const PublicItemListExport: Story = {
   play: async (context) => {
     await libraryCollectionReady(context);
     const document = context.canvasElement.ownerDocument;
-    await waitFor(() => {
-      const script = document.querySelector('script[type="application/ld+json"]');
-      expect(script).not.toBeNull();
-      const itemList = JSON.parse(script?.textContent ?? 'null') as {
-        '@context'?: string;
-        '@type'?: string;
-        itemListElement?: unknown[];
-      };
-      expect(itemList).toMatchObject({
-        '@context': 'https://schema.org',
-        '@type': 'ItemList',
-      });
-      expect(itemList.itemListElement).toHaveLength(4);
-      expect(JSON.stringify(itemList)).not.toMatch(/private|visibility|revision|curatorAccountId/i);
-    });
     const canvas = within(context.canvasElement);
-    const graph = Array.from(document.querySelectorAll('script[type="application/ld+json"]'))
-      .map(
-        (script) =>
-          JSON.parse(script.textContent ?? 'null') as {
-            '@graph'?: { '@type': string; mainEntity?: Record<string, unknown> }[];
-          },
-      )
-      .flatMap((value) => value?.['@graph'] ?? []);
-    const mainEntity = graph.find((value) => value['@type'] === 'CollectionPage')?.mainEntity;
-    expect(mainEntity).toBeDefined();
-    let downloaded: Promise<unknown> | undefined;
+    // The export has occurrence identifiers and full notes. Page metadata has a different shape.
+    const expected = {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      numberOfItems: memberRecording.members.length,
+      itemListElement: memberRecording.members.map(({ id, note, subject }, index) => ({
+        identifier: id,
+        position: index + 1,
+        name: subject.label.value,
+        url: expect.stringContaining('/subjects/' + subject.id),
+        ...(note ? { description: note } : {}),
+      })),
+    };
+    let downloaded: Promise<string> | undefined;
     const captureDownload = (event: MouseEvent) => {
       const anchor = event.target;
       if (!(anchor instanceof HTMLAnchorElement) || !anchor.download.startsWith('collection-')) return;
@@ -261,22 +249,20 @@ export const PublicItemListExport: Story = {
       expect(anchor.download).toMatch(/^collection-[a-zA-Z0-9_-]{1,80}\.jsonld$/);
       downloaded = fetch(anchor.href).then(async (response) => {
         expect(response.headers.get('content-type')).toBe('application/ld+json');
-        return response.json();
+        return response.text();
       });
     };
     document.addEventListener('click', captureDownload, true);
     try {
       await userEvent.click(canvas.getByRole('button', { name: m.library_collection_export_download() }));
-      expect(downloaded).toBeDefined();
-      const exported = await downloaded;
-      expect(exported).toEqual({ '@context': 'https://schema.org', ...mainEntity });
-      expect(JSON.stringify(exported)).not.toMatch(
-        /@graph|curator|revision|note|description|visibility|source|transaction/,
-      );
-      await expect(canvas.getByText(m.library_collection_export_downloaded())).toBeVisible();
+      await expect(await canvas.findByText(m.library_collection_export_downloaded())).toBeVisible();
     } finally {
       document.removeEventListener('click', captureDownload, true);
     }
+    const downloadedBytes = await downloaded;
+    if (!downloadedBytes) throw new Error('No ItemList downloaded');
+    expect(JSON.parse(downloadedBytes)).toMatchObject(expected);
+    expect(downloadedBytes).not.toMatch(/@graph|curatorAccountId|revision|visibility|transaction/);
     const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     let copied = '';
     let denied = true;
@@ -291,10 +277,10 @@ export const PublicItemListExport: Story = {
     });
     try {
       await userEvent.click(canvas.getByRole('button', { name: m.library_collection_export_copy() }));
-      await expect(canvas.getByText(m.library_collection_export_failed())).toBeVisible();
+      await expect(await canvas.findByText(m.library_collection_export_delivery_failed())).toBeVisible();
       denied = false;
       await userEvent.click(canvas.getByRole('button', { name: m.library_collection_export_copy() }));
-      await waitFor(() => expect(JSON.parse(copied)).toEqual({ '@context': 'https://schema.org', ...mainEntity }));
+      await waitFor(() => expect(copied).toBe(downloadedBytes));
       await expect(canvas.getByText(m.library_collection_export_copied())).toBeVisible();
     } finally {
       if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);

@@ -10,15 +10,9 @@ import { interfaceRealmId } from '../../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { PageStory } from '../../page';
 import { ResourceAccessPage } from '../../../accounts/resource-access/page';
-import {
-  loadAccess,
-  writeAccess,
-  lookupIdentity,
-  type AccessSnapshot,
-  type AccessIO,
-  type AccessState,
-  type Change,
-} from '../../../accounts/resource-access/data';
+import { loadAccess, lookupIdentity } from '../../../accounts/resource-access/read';
+import { writeAccess, type AccessIO } from '../../../accounts/resource-access/data';
+import type { AccessSnapshot, AccessState, Change } from '../../../accounts/resource-access/model';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { grantAcknowledged } from '../../../accounts/resource-access/response';

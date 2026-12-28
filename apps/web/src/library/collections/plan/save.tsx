@@ -1,4 +1,5 @@
 import { collectionTextLimits, collectionTextIssue } from '../editor/collection-text-input';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { BookMarked, Download, LockKeyhole } from 'lucide-react';
@@ -7,6 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../../shell/local-download';
 import { useSession } from '../../../session/query';
+import { ReadingTextPreview } from '../../reading-text-preview';
 import { useCollectionCurrentAdmission, type CollectionAdmission } from '../reader/collection-current-admission';
 import type { CollectionWriteResult } from '../collection-records';
 import { AppendPlan, type ComparisonPlan } from './append';
@@ -22,59 +24,76 @@ type Props = {
   beforeHandoff?: (() => Promise<boolean>) | undefined;
 };
 export function PlanActions(props: Props) {
-  const key = JSON.stringify([props.viewer, props.plan]);
-  const admission = useCollectionCurrentAdmission(key);
-  if (!props.plan.length || props.plan.length > planLimit) return null;
-  return <Actions key={key + admission.owner} {...props} admission={admission} />;
+  // Reordering the same stops keeps the private title but retires the old handoff and command.
+  const stops = props.plan.length <= planLimit ? props.plan.map((entry) => JSON.stringify(entry)) : [];
+  const order = JSON.stringify(stops);
+  const admission = useCollectionCurrentAdmission(JSON.stringify([props.viewer, stops.sort()]), order);
+  if (!stops.length) return null;
+  return <TitleDraft key={admission.owner} {...props} admission={admission} order={order} />;
+}
+
+function TitleDraft({ order, ...props }: Props & { admission: CollectionAdmission; order: string }) {
+  const [draft, setDraft] = useState<string>();
+  const title =
+    draft ??
+    Array.from(props.title?.trim() || planCopy[getLocale()].plan)
+      .slice(0, collectionTextLimits.title)
+      .join('');
+  return <Actions key={order} {...props} title={title} setTitle={setDraft} />;
 }
 
 function Actions({
   plan,
   viewer,
   admission,
-  title: initial,
+  title,
+  setTitle,
   beforeHandoff,
   comparison,
-}: Props & { admission: CollectionAdmission }) {
+}: Props & { admission: CollectionAdmission; title: string; setTitle: (value: string) => void }) {
   const locale = getLocale();
   const copy = planCopy[locale];
   const session = useSession();
-  const [title, setTitle] = useState(() =>
-    Array.from(initial?.trim() || copy.plan)
-      .slice(0, collectionTextLimits.title)
-      .join(''),
-  );
   const [result, setResult] = useState<CollectionWriteResult>();
-  const [fileError, setFileError] = useState(false);
+  const [handoffError, setHandoffError] = useState<string>();
+  const opener = useRef<HTMLButtonElement>(null);
+  const preview = useRef<HTMLTextAreaElement>(null);
+  const [review, setReview] = useState<{ text: string; episode: number }>();
+  const assignment = comparison?.assignment;
+  const open = !!review && review.episode === admission.episode && review.text === assignment;
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const intent = useRef<{ title: string; idempotencyKey: string } | null>(null);
   const canSave =
     viewer && session.state === 'signed-in' && session.subject === viewer && admission.current('collection.create');
-  async function download() {
+  async function prepare(action: 'file' | 'assignment') {
+    if (beforeHandoff && pending.current) return;
+    setHandoffError(undefined);
     if (beforeHandoff) {
-      if (pending.current) return;
       pending.current = true;
       setBusy(true);
       try {
         // A different order, route or viewer retires the original action during the read.
         if (!(await beforeHandoff()) || !admission.observed()) return;
       } catch {
-        if (admission.retained()) setFileError(true);
+        if (admission.retained()) setHandoffError(m.subject_section_failed());
         return;
       } finally {
         pending.current = false;
         if (admission.retained()) setBusy(false);
       }
     }
+    if (action === 'assignment') {
+      if (assignment) setReview({ text: assignment, episode: admission.episode });
+      return;
+    }
     try {
       downloadLocalBlob(
         new Blob([JSON.stringify({ format: 'rezics.reading-plan/1', plan })], { type: 'application/json' }),
         'rezics-reading-plan.json',
       );
-      setFileError(false);
     } catch {
-      setFileError(true);
+      setHandoffError(copy.downloadFailed);
     }
   }
 
@@ -144,13 +163,48 @@ function Actions({
           variant="outline"
           className="ui-control"
           disabled={!!beforeHandoff && busy}
-          onClick={download}
+          onClick={() => void prepare('file')}
         >
           <Download aria-hidden />
           {copy.file}
         </Button>
+        {assignment && (
+          <Button
+            ref={opener}
+            type="button"
+            variant="outline"
+            className="ui-control max-w-full whitespace-normal"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            disabled={busy}
+            onClick={() => void prepare('assignment')}
+          >
+            {m.subject_compare_chapter_plan_club()}
+          </Button>
+        )}
       </div>
-      {fileError && <p role="alert">{copy.downloadFailed}</p>}
+      {assignment && (
+        <ResponsiveDialog
+          open={open}
+          onOpenChange={(visible) => {
+            if (!visible) setReview(undefined);
+          }}
+          title={m.subject_compare_chapter_plan_club()}
+          description={m.subject_compare_chapter_plan_club_help()}
+          closeLabel={m.library_entry_reading_close()}
+          finalFocus={() => opener.current ?? false}
+        >
+          {open && (
+            <ReadingTextPreview
+              text={assignment}
+              preview={preview}
+              current={admission.observed}
+              label={m.subject_compare_chapter_selection()}
+            />
+          )}
+        </ResponsiveDialog>
+      )}
+      {handoffError && <p role="alert">{handoffError}</p>}
       <div role="status">
         {result &&
           (result.ok

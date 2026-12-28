@@ -2,14 +2,8 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import {
-  commandExposure,
-  loadExposure,
-  parseDiscovery,
-  parseIntent,
-  validGroup,
-  type Page,
-} from '../src/platform/exposure/data';
+import { commandExposure, loadExposure, parseDiscovery, parseIntent, type Page } from '../src/platform/exposure/data';
+import { validGroup } from '../src/platform/exposure/group-id';
 import { m } from '../src/paraglide/messages.js';
 import { ExposureOperation } from '../src/platform/exposure/operation';
 import { PlatformExposurePage } from '../src/platform/exposure/page';

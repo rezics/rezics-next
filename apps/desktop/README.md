@@ -177,6 +177,9 @@ their producer’s filename, media type and page. Web decides which records to i
   [saved study set](../web/src/library/continue/study-transfer.tsx) at Account bookmarks.
   Lists [preparation](../web/src/library/collections/reader/collection-public-reading/session-file-review.tsx)
   includes the question only on request.
+- The [Fic diary](../web/src/library/fic/transfer.tsx) exports from
+  `/collections?view=fic&task=transfer`. Use the [shared file names and byte limit](../../packages/operations/src/fic-file.ts)
+  for the first and numbered parts. The link file from Connect is a separate input.
 - Notes [import progress](../web/src/knowledge/memo-import-progress.tsx), text copies and
   [numbered parts](../web/src/knowledge/memo-export-panel.tsx), a [private writing draft](../web/src/knowledge/draft-recovery.tsx)
   on its notebook page and a [research comparison](../web/src/knowledge/research/working-file.ts).

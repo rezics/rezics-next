@@ -247,6 +247,10 @@
       ]
     },
     {
+      "path": "apps/launcher/scripts/rezics-device-authorization.ts",
+      "extensions": [".ts"]
+    },
+    {
       "path": "apps/local-editor/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
       "exclude": [
@@ -525,6 +529,10 @@
       "path": "packages/search-text/src",
       "extensions": [".ts"],
       "exclude": []
+    },
+    {
+      "path": "scripts/docs-research.ts",
+      "extensions": [".ts"]
     }
   ],
   "modules": [
@@ -977,12 +985,22 @@
       "id": "kernel-content-contract",
       "kind": "contract",
       "owner": "content",
-      "paths": ["services/kernel/src/content/contract/**"],
-      "publicEntries": [
-        "services/kernel/src/content/contract/hosted-chapters-limits.ts",
-        "services/kernel/src/content/contract/index.ts"
+      "paths": [
+        "services/kernel/src/atlas/events.ts",
+        "services/kernel/src/content/contract/**",
+        "services/kernel/src/rating/events.ts",
+        "services/kernel/src/rating/question-scale.ts",
+        "services/kernel/src/templates/events.ts"
       ],
-      "allowedDependencies": ["definitions", "kernel-library-contract", "kernel-semantic-contract"],
+      "publicEntries": [
+        "services/kernel/src/atlas/events.ts",
+        "services/kernel/src/content/contract/hosted-chapters-limits.ts",
+        "services/kernel/src/content/contract/index.ts",
+        "services/kernel/src/rating/events.ts",
+        "services/kernel/src/rating/question-scale.ts",
+        "services/kernel/src/templates/events.ts"
+      ],
+      "allowedDependencies": ["definitions", "kernel-library-contract", "kernel-memoized", "kernel-semantic-contract"],
       "capabilities": ["content-vocabulary"]
     },
     {
@@ -1104,11 +1122,14 @@
       "kind": "adapter",
       "owner": "content",
       "paths": ["services/kernel/src/rating/**", "services/kernel/db/rating/**"],
-      "excludes": ["services/kernel/src/rating/application/**"],
+      "excludes": [
+        "services/kernel/src/rating/application/**",
+        "services/kernel/src/rating/events.ts",
+        "services/kernel/src/rating/question-scale.ts"
+      ],
       "publicEntries": [
         "services/kernel/src/rating/index.ts",
         "services/kernel/src/rating/module.ts",
-        "services/kernel/src/rating/events.ts",
         "services/kernel/src/rating/own-votes-review.ts",
         "services/kernel/src/rating/identity-work-frame-limits.ts",
         "services/kernel/src/rating/vote-observation.ts",
@@ -1132,7 +1153,8 @@
         "kernel-semantic",
         "kernel-rating-application",
         "kernel-semantic-contract",
-        "source-rating-contract"
+        "source-rating-contract",
+        "kernel-content-contract"
       ],
       "capabilities": ["rating"],
       "postgresPaths": ["services/kernel/src/rating/**"]
@@ -1141,7 +1163,7 @@
       "id": "kernel-library-contract",
       "kind": "contract",
       "owner": "commerce",
-      "paths": ["services/kernel/src/library/contract/**"],
+      "paths": ["services/kernel/src/library/contract/**", "services/kernel/src/library/geo-subscription-events.ts"],
       "publicEntries": [
         "services/kernel/src/library/contract/native-public-output.ts",
         "services/kernel/src/library/contract/work-dimensions.ts",
@@ -1150,7 +1172,8 @@
         "services/kernel/src/library/contract/collection-policy.ts",
         "services/kernel/src/library/contract/members-preparation.ts",
         "services/kernel/src/library/contract/semantic-observation.ts",
-        "services/kernel/src/library/contract/hosted-reading.ts"
+        "services/kernel/src/library/contract/hosted-reading.ts",
+        "services/kernel/src/library/geo-subscription-events.ts"
       ],
       "allowedDependencies": ["operations-resource", "progress-contract"],
       "capabilities": []
@@ -1184,7 +1207,8 @@
       "excludes": [
         "services/kernel/src/library/contract/**",
         "services/kernel/src/library/core/**",
-        "services/kernel/src/library/application/**"
+        "services/kernel/src/library/application/**",
+        "services/kernel/src/library/geo-subscription-events.ts"
       ],
       "publicEntries": [
         "services/kernel/src/library/follows.ts",
@@ -1322,14 +1346,15 @@
       ],
       "excludes": [
         "services/kernel/src/presentation/catalogue-page-metadata/**",
-        "services/kernel/src/search/contract/**"
+        "services/kernel/src/search/contract/**",
+        "services/kernel/src/search/identity-epoch-participant-events.ts",
+        "services/kernel/src/search/query-events.ts"
       ],
       "publicEntries": [
         "services/kernel/src/search/account-context-native.ts",
         "services/kernel/src/search/source-publication-binding.ts",
         "services/kernel/src/search/index.ts",
         "services/kernel/src/search/composition.ts",
-        "services/kernel/src/search/query-events.ts",
         "services/kernel/src/search/rated-source.ts",
         "services/kernel/src/search/realm-discovery.ts",
         "services/kernel/src/search/work.ts",
@@ -1499,7 +1524,8 @@
         "services/kernel/src/semantic/active-context-read.ts",
         "services/kernel/src/semantic/global-context-read.ts",
         "services/kernel/src/semantic/subject-marker.ts",
-        "services/kernel/src/semantic/subject-visibility-point.ts"
+        "services/kernel/src/semantic/subject-visibility-point.ts",
+        "services/kernel/src/semantic/zone-catalogue-points.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1702,16 +1728,22 @@
       "publicEntries": [
         "services/kernel/src/templates/availability.ts",
         "services/kernel/src/templates/discovery.ts",
-        "services/kernel/src/templates/events.ts",
         "services/kernel/src/templates/routes.ts"
       ],
-      "allowedDependencies": ["document", "kernel-access", "kernel-community", "kernel-platform"],
+      "allowedDependencies": [
+        "document",
+        "kernel-access",
+        "kernel-community",
+        "kernel-content-contract",
+        "kernel-platform"
+      ],
       "capabilities": ["creation-templates"],
       "postgresPaths": [
         "services/kernel/src/templates/commands.ts",
         "services/kernel/src/templates/discovery.ts",
         "services/kernel/src/templates/reads.ts"
-      ]
+      ],
+      "excludes": ["services/kernel/src/templates/events.ts"]
     },
     {
       "id": "kernel-geo",
@@ -1731,18 +1763,25 @@
       "capabilities": ["geo-query"]
     },
     {
+      "id": "kernel-geo-gazetteer-contract",
+      "kind": "contract",
+      "owner": "geo",
+      "paths": ["services/kernel/src/geo/gazetteer/events.ts"],
+      "publicEntries": ["services/kernel/src/geo/gazetteer/events.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
       "id": "kernel-geo-gazetteer",
       "kind": "adapter",
       "owner": "geo",
       "paths": ["services/kernel/src/geo/gazetteer/**", "services/kernel/db/geo/**"],
-      "publicEntries": [
-        "services/kernel/src/geo/gazetteer/events.ts",
-        "services/kernel/src/geo/gazetteer/http.ts",
-        "services/kernel/src/geo/gazetteer/index.ts"
-      ],
+      "publicEntries": ["services/kernel/src/geo/gazetteer/http.ts", "services/kernel/src/geo/gazetteer/index.ts"],
       "allowedDependencies": [
         "definitions",
         "kernel-access",
+        "kernel-geo-gazetteer-contract",
+        "kernel-library-contract",
         "kernel-platform",
         "kernel-route-contract",
         "kernel-semantic"
@@ -1754,7 +1793,8 @@
         "services/kernel/src/geo/gazetteer/reads.ts",
         "services/kernel/src/geo/gazetteer/store.ts",
         "services/kernel/src/geo/gazetteer/writes.ts"
-      ]
+      ],
+      "excludes": ["services/kernel/src/geo/gazetteer/events.ts"]
     },
     {
       "id": "kernel-geo-spatial",
@@ -1777,18 +1817,24 @@
       "postgresPaths": ["services/kernel/src/geo/spatial-store.ts"]
     },
     {
+      "id": "kernel-footprint-contract",
+      "kind": "contract",
+      "owner": "footprint",
+      "paths": ["services/kernel/src/footprint/events.ts"],
+      "publicEntries": ["services/kernel/src/footprint/events.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
       "id": "kernel-footprint",
       "kind": "adapter",
       "owner": "footprint",
       "paths": ["services/kernel/src/footprint/**", "services/kernel/db/footprint/**"],
-      "publicEntries": [
-        "services/kernel/src/footprint/routes.ts",
-        "services/kernel/src/footprint/events.ts",
-        "services/kernel/src/footprint/steam.ts"
-      ],
-      "allowedDependencies": ["kernel-platform"],
+      "publicEntries": ["services/kernel/src/footprint/routes.ts", "services/kernel/src/footprint/steam.ts"],
+      "allowedDependencies": ["kernel-footprint-contract", "kernel-platform"],
       "capabilities": ["personal-footprint"],
-      "postgresPaths": ["services/kernel/src/footprint/**"]
+      "postgresPaths": ["services/kernel/src/footprint/**"],
+      "excludes": ["services/kernel/src/footprint/events.ts"]
     },
     {
       "id": "kernel-openings",
@@ -1805,10 +1851,18 @@
       "kind": "adapter",
       "owner": "content",
       "paths": ["services/kernel/src/atlas/**", "services/kernel/db/atlas/**"],
-      "publicEntries": ["services/kernel/src/atlas/events.ts", "services/kernel/src/atlas/routes.ts"],
-      "allowedDependencies": ["document-schema", "kernel-platform", "kernel-community", "kernel-access", "document"],
+      "publicEntries": ["services/kernel/src/atlas/routes.ts"],
+      "allowedDependencies": [
+        "document-schema",
+        "kernel-platform",
+        "kernel-community",
+        "kernel-access",
+        "document",
+        "kernel-content-contract"
+      ],
       "capabilities": ["atlas-publication"],
-      "postgresPaths": ["services/kernel/src/atlas/**"]
+      "postgresPaths": ["services/kernel/src/atlas/**"],
+      "excludes": ["services/kernel/src/atlas/events.ts"]
     },
     {
       "id": "kernel-messaging",
@@ -1966,16 +2020,13 @@
         "kernel-access",
         "kernel-access-contract",
         "kernel-achievement",
-        "kernel-atlas",
         "kernel-openings",
         "kernel-commerce",
         "kernel-economy-contract",
         "kernel-economy-core",
         "kernel-community",
         "kernel-content",
-        "kernel-footprint",
         "kernel-geo",
-        "kernel-geo-gazetteer",
         "kernel-geo-spatial",
         "kernel-history-application",
         "kernel-history-contract",
@@ -1984,13 +2035,10 @@
         "kernel-messaging",
         "kernel-library-contract",
         "kernel-memoized",
-        "kernel-rating",
         "kernel-route-contract",
-        "kernel-search",
         "kernel-semantic",
         "kernel-semantic-contract",
         "kernel-strict-json",
-        "kernel-templates",
         "kernel-work-application",
         "kernel-work-contract",
         "kernel-work-core",
@@ -1998,7 +2046,11 @@
         "launcher-contract",
         "narrata",
         "operations",
-        "operations-resource"
+        "operations-resource",
+        "kernel-content-contract",
+        "kernel-footprint-contract",
+        "kernel-geo-gazetteer-contract",
+        "kernel-search-contract"
       ],
       "capabilities": ["kernel-runtime"],
       "postgresPaths": [
@@ -2430,7 +2482,8 @@
         "apps/web/src/library/fic/entry-copy.ts",
         "apps/web/src/library/fic/discovery/entry.ts",
         "apps/web/src/library/fic/community/href.tsx",
-        "apps/web/src/library/fic/community/moderation.tsx"
+        "apps/web/src/library/fic/community/moderation.tsx",
+        "apps/web/src/library/reading-text-preview.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -2481,7 +2534,8 @@
         "web-search-contract",
         "web-saved-query-presentation",
         "geo-contract",
-        "web-account-reference"
+        "web-account-reference",
+        "web-account-reads"
       ],
       "capabilities": ["library-pages"]
     },
@@ -2755,7 +2809,8 @@
         "distribution",
         "distribution-solver",
         "geo-contract",
-        "distribution-artifacts"
+        "distribution-artifacts",
+        "web-account-reference"
       ],
       "capabilities": ["search-pages"]
     },
@@ -2763,8 +2818,16 @@
       "id": "web-account-reference",
       "kind": "contract",
       "owner": "accounts",
-      "paths": ["apps/web/src/accounts/reference.ts", "apps/web/src/accounts/public-profile/handle.ts"],
-      "publicEntries": ["apps/web/src/accounts/reference.ts", "apps/web/src/accounts/public-profile/handle.ts"],
+      "paths": [
+        "apps/web/src/accounts/reference.ts",
+        "apps/web/src/accounts/public-profile/handle.ts",
+        "apps/web/src/kernel/mention-handles.ts"
+      ],
+      "publicEntries": [
+        "apps/web/src/accounts/reference.ts",
+        "apps/web/src/accounts/public-profile/handle.ts",
+        "apps/web/src/kernel/mention-handles.ts"
+      ],
       "allowedDependencies": [],
       "capabilities": []
     },
@@ -2795,14 +2858,34 @@
       "capabilities": []
     },
     {
+      "id": "web-account-reads",
+      "kind": "UI/transport library",
+      "owner": "accounts",
+      "paths": [
+        "apps/web/src/accounts/identity-lookup.ts",
+        "apps/web/src/accounts/management/read-deadline.ts",
+        "apps/web/src/accounts/resource-access/model.ts",
+        "apps/web/src/accounts/resource-access/read.ts",
+        "apps/web/src/accounts/resource-access/response.ts"
+      ],
+      "publicEntries": [
+        "apps/web/src/accounts/identity-lookup.ts",
+        "apps/web/src/accounts/management/read-deadline.ts",
+        "apps/web/src/accounts/resource-access/model.ts",
+        "apps/web/src/accounts/resource-access/read.ts",
+        "apps/web/src/accounts/resource-access/response.ts"
+      ],
+      "allowedDependencies": ["client", "web-account-reference"],
+      "capabilities": ["account-identity-lookup", "resource-access-read"]
+    },
+    {
       "id": "web-accounts",
       "kind": "UI/transport library",
       "owner": "accounts",
-      "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**"],
+      "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**", "apps/web/src/staff/accounts/**"],
       "publicEntries": [
         "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
-        "apps/web/src/accounts/resource-access/data.ts",
         "apps/web/src/accounts/resource-access/visits.ts",
         "apps/web/src/accounts/profile-editor/address.ts",
         "apps/web/src/accounts/profile-editor/page.tsx",
@@ -2811,7 +2894,6 @@
         "apps/web/src/accounts/public-profile/contribution-windows/state.ts",
         "apps/web/src/accounts/public-profile/realm-windows/route.tsx",
         "apps/web/src/accounts/management/window-route.tsx",
-        "apps/web/src/accounts/identity-lookup.ts",
         "apps/web/src/accounts/profile-editor/request.ts",
         "apps/web/src/account-verification/deadline.ts",
         "apps/web/src/account-verification/links.ts",
@@ -2823,7 +2905,8 @@
         "apps/web/src/accounts/publishing/summary.tsx",
         "apps/web/src/accounts/resource-access/permission-presentation.ts",
         "apps/web/src/accounts/resource-access/session-page.tsx",
-        "apps/web/src/accounts/staff-navigation/links.tsx"
+        "apps/web/src/accounts/staff-navigation/links.tsx",
+        "apps/web/src/staff/accounts/page.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2839,7 +2922,8 @@
         "web-account-reference",
         "web-publishing-references",
         "web-account-confirmation",
-        "web-performance-verification-contract"
+        "web-performance-verification-contract",
+        "web-account-reads"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -2848,7 +2932,12 @@
         "apps/web/src/accounts/publishing/contract.ts",
         "apps/web/src/accounts/publishing/pairing.ts",
         "apps/web/src/accounts/publishing/saved.ts",
-        "apps/web/src/accounts/confirmation-dialog.tsx"
+        "apps/web/src/accounts/confirmation-dialog.tsx",
+        "apps/web/src/accounts/identity-lookup.ts",
+        "apps/web/src/accounts/management/read-deadline.ts",
+        "apps/web/src/accounts/resource-access/model.ts",
+        "apps/web/src/accounts/resource-access/read.ts",
+        "apps/web/src/accounts/resource-access/response.ts"
       ]
     },
     {
@@ -2942,7 +3031,8 @@
         "web-performance-verification-contract",
         "web-performance-verification-core",
         "web-account-confirmation",
-        "web-publishing-references"
+        "web-publishing-references",
+        "web-account-reference"
       ],
       "capabilities": ["account-settings"]
     },
@@ -3112,7 +3202,11 @@
         "apps/web/src/ratings/personal-questions/inventory.ts",
         "apps/web/src/threads/review-page.tsx",
         "apps/web/src/threads/review-questions.ts",
-        "apps/web/src/threads/review-vote-read.ts"
+        "apps/web/src/threads/review-vote-read.ts",
+        "apps/web/src/moderation/case-visit.ts",
+        "apps/web/src/moderation/triage-model.ts",
+        "apps/web/src/moderation/triage-panel.tsx",
+        "apps/web/src/moderation/workbench-triage/labels.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-recovery-page.tsx",
@@ -3445,6 +3539,38 @@
       "capabilities": ["opening-participation", "opening-studio"]
     },
     {
+      "id": "web-staff",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": [
+        "apps/web/src/staff/page.tsx",
+        "apps/web/src/staff/destination.tsx",
+        "apps/web/src/staff/realm-claims.tsx",
+        "apps/web/src/staff/audit/actions.ts",
+        "apps/web/src/staff/audit/filters.tsx",
+        "apps/web/src/staff/audit/labels.ts",
+        "apps/web/src/staff/audit/page.tsx",
+        "apps/web/src/staff/audit/rows.tsx",
+        "apps/web/src/staff/moderation/**",
+        "apps/web/src/staff/permissions/page.tsx"
+      ],
+      "publicEntries": [],
+      "compositionEntries": ["apps/web/src/staff/page.tsx"],
+      "allowedDependencies": [
+        "client",
+        "composition",
+        "ui",
+        "web-account-reads",
+        "web-account-reference",
+        "web-accounts",
+        "web-app",
+        "web-content",
+        "web-library",
+        "web-performance"
+      ],
+      "capabilities": ["staff-workspace"]
+    },
+    {
       "id": "web-composition",
       "kind": "composition root",
       "owner": "web",
@@ -3470,7 +3596,10 @@
         "web-search",
         "web-search-contract",
         "subject-canonical-lifetime",
-        "web-semantic"
+        "web-semantic",
+        "web-staff",
+        "web-account-reads",
+        "web-account-reference"
       ],
       "capabilities": []
     },
@@ -3515,7 +3644,19 @@
         "apps/web/src/routes/**",
         "apps/web/src/reader/lifetime/**",
         "apps/web/src/about-post.tsx",
-        "apps/web/src/features/feed/content-preview.tsx"
+        "apps/web/src/features/feed/content-preview.tsx",
+        "apps/web/src/staff/accounts/**",
+        "apps/web/src/staff/audit/actions.ts",
+        "apps/web/src/staff/audit/filters.tsx",
+        "apps/web/src/staff/audit/labels.ts",
+        "apps/web/src/staff/audit/page.tsx",
+        "apps/web/src/staff/audit/rows.tsx",
+        "apps/web/src/staff/destination.tsx",
+        "apps/web/src/staff/moderation/**",
+        "apps/web/src/staff/page.tsx",
+        "apps/web/src/staff/permissions/page.tsx",
+        "apps/web/src/staff/realm-claims.tsx",
+        "apps/web/src/kernel/mention-handles.ts"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -3638,7 +3779,6 @@
         "apps/web/src/conversations/import-review.tsx",
         "apps/web/src/kernel/retry-after.ts",
         "apps/web/src/kernel/use-retry-wait.ts",
-        "apps/web/src/kernel/mention-handles.ts",
         "apps/web/src/kernel/read-deadline.ts",
         "apps/web/src/knowledge/create-intent.ts",
         "apps/web/src/knowledge/memo.ts",
@@ -3743,7 +3883,12 @@
         "apps/web/src/subject/about-selection.ts",
         "apps/web/src/subject/relations.ts",
         "apps/web/src/subject/review-reader.ts",
-        "apps/web/src/subject/picker-point.ts"
+        "apps/web/src/subject/picker-point.ts",
+        "apps/web/src/platform/exposure/group-id.ts",
+        "apps/web/src/platform/return-link.tsx",
+        "apps/web/src/shell/workspace-section.tsx",
+        "apps/web/src/staff/audit/data.ts",
+        "apps/web/src/staff/navigation.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -3828,7 +3973,8 @@
         "launcher-contract",
         "reader",
         "web-account-reference",
-        "web-publishing-references"
+        "web-publishing-references",
+        "web-account-reads"
       ],
       "capabilities": ["web-interface"]
     },
@@ -3897,7 +4043,7 @@
       "id": "handbook",
       "kind": "adapter",
       "owner": "platform",
-      "paths": ["apps/handbook/src/**"],
+      "paths": ["apps/handbook/src/**", "scripts/docs-research.ts"],
       "publicEntries": [],
       "allowedDependencies": ["ui"],
       "capabilities": ["handbook-publishing"]
@@ -3906,10 +4052,11 @@
       "id": "launcher",
       "kind": "adapter",
       "owner": "launcher",
-      "paths": ["apps/launcher/src/**"],
+      "paths": ["apps/launcher/scripts/rezics-device-authorization.ts", "apps/launcher/src/**"],
       "publicEntries": ["@rezics/launcher/host"],
       "allowedDependencies": [
         "auth-contract",
+        "auth-request-proofs",
         "client",
         "composition",
         "distribution-artifacts",
@@ -4006,7 +4153,7 @@
       "owner": "distribution",
       "paths": ["packages/distribution/src/artifacts.ts", "packages/distribution/src/catalogue-files.ts"],
       "publicEntries": ["@rezics/distribution/artifacts", "@rezics/distribution/catalogue-files"],
-      "allowedDependencies": [],
+      "allowedDependencies": ["distribution-published-artifact"],
       "capabilities": ["artifact-transfer"]
     },
     {
@@ -4028,6 +4175,15 @@
       "capabilities": ["local-asset-library"]
     },
     {
+      "id": "distribution-published-artifact",
+      "kind": "contract",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/published-artifact.ts"],
+      "publicEntries": ["@rezics/distribution/published-artifact"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
       "id": "distribution",
       "kind": "UI/transport library",
       "owner": "distribution",
@@ -4036,6 +4192,7 @@
         "packages/distribution/src/artifacts.ts",
         "packages/distribution/src/catalogue-files.ts",
         "packages/distribution/src/local.ts",
+        "packages/distribution/src/published-artifact.ts",
         "packages/distribution/src/solver.ts",
         "packages/distribution/src/versions.ts"
       ],
@@ -4051,7 +4208,13 @@
         "@rezics/distribution/private",
         "@rezics/distribution/project"
       ],
-      "allowedDependencies": ["client", "distribution-artifacts", "distribution-solver", "filter"],
+      "allowedDependencies": [
+        "client",
+        "distribution-artifacts",
+        "distribution-published-artifact",
+        "distribution-solver",
+        "filter"
+      ],
       "capabilities": ["asset-catalogue"]
     },
     {
@@ -4073,7 +4236,7 @@
         "@rezics/launcher-contract/registry",
         "@rezics/launcher-contract/extension.schema.json"
       ],
-      "allowedDependencies": ["distribution-artifacts"],
+      "allowedDependencies": ["distribution-published-artifact"],
       "capabilities": ["launcher-contract"]
     },
     {
@@ -4105,7 +4268,7 @@
         "@rezics/reader/reader-state",
         "@rezics/reader/source"
       ],
-      "allowedDependencies": ["definitions", "editor"],
+      "allowedDependencies": ["definitions", "editor-reader-input"],
       "capabilities": ["book-reading"]
     },
     {
@@ -4194,6 +4357,7 @@
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
         "packages/operations/src/reading-signals.ts",
+        "packages/operations/src/fic-file.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],
@@ -4205,6 +4369,8 @@
         "packages/operations/src/entries.ts",
         "@rezics/operations/fic",
         "@rezics/operations/reading-signals",
+        "@rezics/operations/fic-file",
+        "packages/operations/src/fic-file.ts",
         "@rezics/operations/fic-source",
         "@rezics/operations/fic-post"
       ],
@@ -4251,6 +4417,7 @@
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
         "packages/operations/src/reading-signals.ts",
+        "packages/operations/src/fic-file.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],
@@ -4547,6 +4714,15 @@
       "capabilities": ["editor-preferences"]
     },
     {
+      "id": "editor-reader-input",
+      "kind": "contract",
+      "owner": "web",
+      "paths": ["packages/editor/src/reader-input.ts"],
+      "publicEntries": ["@rezics/editor/reader-input"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": []
+    },
+    {
       "id": "editor",
       "kind": "UI/transport library",
       "owner": "web",
@@ -4557,9 +4733,9 @@
         "@rezics/editor/schema",
         "@rezics/editor/styles.css"
       ],
-      "allowedDependencies": ["document", "editor-preferences", "ui"],
+      "allowedDependencies": ["document", "editor-preferences", "editor-reader-input", "ui"],
       "capabilities": ["document-editing", "document-rendering"],
-      "excludes": ["packages/editor/src/preferences.ts"]
+      "excludes": ["packages/editor/src/preferences.ts", "packages/editor/src/reader-input.ts"]
     },
     {
       "id": "ui",
@@ -4855,10 +5031,16 @@
       "id": "kernel-search-contract",
       "kind": "contract",
       "owner": "search",
-      "paths": ["services/kernel/src/search/contract/**"],
+      "paths": [
+        "services/kernel/src/search/contract/**",
+        "services/kernel/src/search/identity-epoch-participant-events.ts",
+        "services/kernel/src/search/query-events.ts"
+      ],
       "publicEntries": [
         "services/kernel/src/search/contract/index.ts",
-        "services/kernel/src/search/contract/indexing.ts"
+        "services/kernel/src/search/contract/indexing.ts",
+        "services/kernel/src/search/identity-epoch-participant-events.ts",
+        "services/kernel/src/search/query-events.ts"
       ],
       "allowedDependencies": [],
       "capabilities": ["search-execution-values", "search-preparation-vocabulary"]

@@ -12,6 +12,7 @@ import {
   BookCopy,
   CalendarClock,
   CalendarDays,
+  ChartColumn,
   FilePenLine,
   Files,
   FileText,
@@ -22,6 +23,7 @@ import {
   NotebookPen,
   NotebookTabs,
   Rss,
+  Star,
   Table2,
   Users,
   UserRoundCheck,
@@ -30,6 +32,7 @@ import {
 } from 'lucide-react';
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
 import { planCopy } from '../library/reading-plan';
+import { discoveryNames } from '../library/fic/discovery/entry';
 import { ficEntryCopy } from '../library/fic/entry-copy';
 import { storyTerms } from './story-terms';
 import { tableFileActions } from '../knowledge/table/file-actions';
@@ -118,7 +121,14 @@ function tasks(locale: Locale) {
         terms: 'flashcards',
       }),
       task('/library', m.library_heading({}, o), Library),
-      task('/library/copies', m.library_copy_heading({}, o), BookCopy, { next: m.library_scan_check({}, o) }),
+      task('/library/insights', m.library_insights_title({}, o), ChartColumn, {
+        next: m.library_insights_year({}, o),
+        terms: storyTerms[locale].year,
+      }),
+      task('/library/ratings', m.library_my_ratings_heading({}, o), Star),
+      task('/library/copies', m.library_copy_heading({}, o), BookCopy, {
+        next: m.library_scan_check({}, o) + ' · ' + m.library_walk_check({}, o),
+      }),
       task('/library/loans', m.library_loans_heading({}, o), CalendarClock),
       task(productPaths.compare, storyTaskNames[locale].find, BookHeart, {
         search: { story: 'find' },
@@ -138,7 +148,14 @@ function tasks(locale: Locale) {
       task(productPaths.lists, 'Fic · ' + ficEntryCopy[locale].task, BookOpenText, {
         search: { view: 'fic' },
         via: productName('lists', locale),
-        terms: 'REZICS Fic fanfic ' + ficEntryCopy[locale].terms,
+        next: ficEntryCopy[locale].find + ' · ' + ficEntryCopy[locale].year,
+        terms: [
+          'REZICS Fic fanfic',
+          ficEntryCopy[locale].terms,
+          discoveryNames[locale].find,
+          discoveryNames[locale].year,
+          storyTerms[locale].fic,
+        ].join(' '),
       }),
       task('/collections/mine', m.collection_lists_mine({}, o), ListOrdered),
     ],

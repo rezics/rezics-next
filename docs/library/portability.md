@@ -58,7 +58,10 @@ members. Together they read at most 200 members, two headers and four viewer act
 states. A changed, withheld or incomplete population produces no file.
 
 - Curated ItemList keeps the disclosed occurrence IDs, order, duplicates and permitted curator
-  notes. [Public search metadata](../seo.md#metadata) describes the public occurrences.
+  notes. For an anonymous public list, check eligibility on both reads and include each
+  terminal label as `name` next to its `url`. Names can repeat or change. Only the occurrence
+  ID identifies that entry in the list. A session export adds no name.
+  [Public search metadata](../seo.md#metadata) describes the public occurrences.
 - Dynamic ItemList emits unique Subject URLs in native order without occurrence IDs or notes.
   Revision zero requires native read provenance for the current owner’s matching logical built-in.
 - **Download Markdown** and **Copy Markdown checklist** use the complete anonymous public

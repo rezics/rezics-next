@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { produceIdentityRatingVoteChange } from '../../src/rating/events.ts';
+import { produceIdentityRatingVoteChange } from '../../src/rating/vote-event.ts';
 import { consumeIdentityRatingPage } from '../../src/semantic/identity-rating-consumer.ts';
 import { repairIdentityRatingVisibility } from '../../src/semantic/identity-rating-repair.ts';
 import type {

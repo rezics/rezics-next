@@ -15,6 +15,7 @@ import { problemSchema, ProblemError } from '../http/problem.ts';
 import { AuthenticationError, type AccessCheck, type AccountActor, type Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
+import { FOOTPRINT_CHANGED } from './events.ts';
 import type { SteamPlaytimeLookup } from './steam.ts';
 import {
   acknowledgement,
@@ -174,7 +175,7 @@ function command<T>(
       if (!result.id) return noEffect(result.value);
       return {
         value: result.value,
-        events: [{ type: 'com.rezics.footprint.changed.v1', subject: actor.accountId, data: { id: result.id } }],
+        events: [{ type: FOOTPRINT_CHANGED, subject: actor.accountId, data: { id: result.id } }],
       };
     },
   );

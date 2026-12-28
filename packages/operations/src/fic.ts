@@ -1,12 +1,12 @@
 import type { Static } from 'typebox';
 import * as T from 'typebox/type';
 import { Value } from 'typebox/value';
+import { FIC_DRAFT_BYTES } from './fic-file.ts';
 import { isFicSource } from './fic-source.ts';
 
 export { isFicSource };
 
 export const FIC_PAGE_LIMIT = 20;
-export const FIC_DRAFT_BYTES = 32_768;
 export const FIC_POST_LIMIT = 32;
 export const FIC_READING_LIMIT = 64;
 const closed = { additionalProperties: false } as const;

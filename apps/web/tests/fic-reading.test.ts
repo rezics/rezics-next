@@ -4,7 +4,7 @@ import { ficAddress, ficQuery } from '../src/library/fic/address';
 import { findFic, initialFilter, type Filter } from '../src/library/fic/discovery/match';
 import { addYearPage, startYear, yearText } from '../src/library/fic/discovery/recap';
 import { ficDraft, needsNewReveal, pointReadiness, withProgress, withReading } from '../src/library/fic/model';
-import { portableFile, portableVersion, readFicFile } from '../src/library/fic/portable';
+import { compareFicFile, portableFile, portableVersion, readFicFile } from '../src/library/fic/portable';
 import { savedLinks } from '../src/library/fic/saved-links';
 import type { FicShelf } from '../src/library/fic/shelf';
 import { emptyToday, nextToday, todayCards } from '../src/library/fic/today';
@@ -106,6 +106,31 @@ test('a personal file can move with its notes but cannot inject group links or c
   expect(ficQuery({ task: 'ask' })).toBe('view=fic&task=ask');
   expect(ficAddress({ view: 'fic', post: id(1), subject: id(2) })).toBeUndefined();
   expect(ficAddress({ view: 'fic', post: id(1) })).toEqual({ view: 'fic', post: id(1) });
+});
+
+test('one saved copy can explain only one matching diary row across pages', () => {
+  const reading = { status: 'finished', startedAt: '2025-12-29', finishedAt: '2025-12-30' } as const;
+  const copy = { ...entry, readings: [reading] };
+  const same = {
+    readings: [{ finishedAt: reading.finishedAt, startedAt: reading.startedAt, status: reading.status }],
+    label: entry.label,
+  };
+  const held = { ...entry, id: id(4), waiting: point };
+  const check = compareFicFile(
+    [
+      { label: entry.label, readings: [{ ...reading, finishedAt: '2026-01-01' }] },
+      same,
+      same,
+      same,
+      portableVersion(held),
+    ],
+    new Map([[1, id(5)]]),
+  );
+  const first = check.reduce(check.initial, [held, { ...copy, id: id(5) }]);
+  expect(first.size).toBe(0);
+  const next = check.reduce(first, [copy]);
+  expect([...next.values()]).toEqual([2]);
+  expect([...check.reduce(next, [copy, { ...copy, id: id(6) }]).values()]).toEqual([2, 3]);
 });
 
 test('one unavailable suggestion cannot hide a second route or exhaust the whole landing view', () => {

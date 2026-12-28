@@ -194,7 +194,7 @@ accepted fact attached to its original digest.
 
 ## Launch data and release cost
 
-These are the eleven actual accepting declarations. Keep work vs edition/release distinct; unrelated agent/concept
+These eleven profiles support tracking. Keep work and edition or release distinct. Unrelated agent and concept
 types remain absent. Each normal profile uses `libraryProfile` in the fixture helper: the five states and roles declared by the catalogue,
 a primary scalar unit with minimum `0`, optional total, absent precision and no identity or structure.
 The primary percent unit has a maximum of `100`. Both book profiles also support
@@ -214,6 +214,10 @@ Copies are physical `{owned,disposed}` and digital `{owned}` personal assertions
 | game.yaml         | GameAddOn        | wd:Q209163       | game.addon           | minute  |
 | visual-novel.yaml | VisualNovel      | wd:Q689445       | visual-novel.reading | percent |
 | recipe.yaml       | Recipe           | schema:Recipe    | recipe.cooking       | minute  |
+
+For copy-only types, `catalogue.copies` provides the shared physical and digital choices.
+[MusicRelease](../catalogue/works.yaml) declares the full `music.release` profile to add
+`physical-v1` only to its physical kind. These profiles supply no tracking state or progress unit.
 
 Compilation touches bounded source ancestry, presentation data and each canonical registry object once, memoizing
 nearest declarations. Runtime touches one type reference and one registry point, no account traversal. The complete

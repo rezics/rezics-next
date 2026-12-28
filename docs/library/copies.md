@@ -257,6 +257,12 @@ Library owns the `physical-v1` vocabulary. The exact accepted Copy kind must exp
 `condition: 'physical-v1'` for either media or packaging to accept a value or a clear.
 Kind names, labels, notes, import mappings and current profiles cannot establish historical support.
 
+In the [catalogue](../../packages/definitions/catalogue/works.yaml), `schema:MusicRelease`
+uses `music.release` to admit grading on its physical kind alone. The digital kind and
+the shared `catalogue.copies` profile have no grading controls. A new definition release
+does not rewrite an earlier acceptance. [Compare records](../products/personal/library.md#compare-two-copies-of-a-record)
+by opening each exact copy on the current page.
+
 | Value | English label | Observation |
 | --- | --- | --- |
 | `unknown` | Unknown | The owner explicitly recorded that the condition is unknown. |

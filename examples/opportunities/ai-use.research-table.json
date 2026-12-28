@@ -1,0 +1,83 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Date",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Tool and version",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Purpose",
+      "type": "text"
+    },
+    {
+      "key": "p4",
+      "name": "Use",
+      "type": "choice",
+      "options": [
+        "Considered",
+        "Used",
+        "Revised",
+        "Discarded"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "By date",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Review missing details",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "source": "missing",
+          "finding": "missing",
+          "p1": "missing",
+          "p2": "missing",
+          "p3": "missing",
+          "p4": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "By use",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    }
+  ]
+}

@@ -26,6 +26,10 @@ checks a placement against the chapter, holder and Context for the present reade
   [After the anime](../../features/catalogue/manga-reader/README.md#after-the-anime)
   share the [save action](plan/save.tsx). Keep the edition, statement and chapter IDs together.
   Never use a displayed number, title language or appearance to fill in a missing claim.
+  Reordering the same stops preserves an edited title for this viewer. A different order
+  retires the previous command and preview. Changing the set of stops starts a new draft.
+  **Club assignment** takes its text only from the reviewed comparison. The private title,
+  account, internal coordinates and progress stay out of the clipboard.
 - [The file](plan/contract.ts) contains `format: "rezics.reading-plan/1"` and one to thirteen
   ordered coordinates. A selected language needs both its tag and the publication statement.
   The browser rejects extra fields, malformed references, invalid UTF-8

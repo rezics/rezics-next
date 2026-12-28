@@ -14,6 +14,7 @@ import { catalogueFileProfileFixture, withFileLocations } from '../../../kernel/
 import { AppShell } from '../../../shell/shell';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, PatternStory } from '../../page';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Catalogue/Files and Evidence/Local assets',
@@ -105,6 +106,69 @@ async function addReference(canvasElement: HTMLElement) {
 
 export const CompareImages: Story = {
   render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=image" />,
+};
+
+// An original walking parcel. The smaller export is missing the last pose of its fourth direction.
+function courierSheet(size: 48 | 32) {
+  const sheet = document.createElement('canvas');
+  sheet.width = size * 3;
+  sheet.height = size * 4;
+  const ctx = sheet.getContext('2d')!;
+  function box(color: string, x: number, y: number, w: number, h: number) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  for (let i = 0; i < (size === 48 ? 12 : 11); i++) {
+    const row = Math.floor(i / 3);
+    const step = (i % 3) - 1;
+    ctx.setTransform(size / 16, 0, 0, size / 16, (i % 3) * size, row * size);
+    for (const side of [-1, 1]) {
+      const front = side * step;
+      box('#66d7ca', 7 + side * 3, 10, 2, 4 + front);
+      box('#fff2b1', 6 + side * 3 + (row === 1 ? -1 : row === 2 ? 1 : 0), 13 + front, 4, 1);
+    }
+    ctx.translate(0, Math.abs(step));
+    box('#bb552c', 2, 3, 12, 8);
+    box('#ffac53', 2, 2, 12, 7);
+    box('#ffdc83', 2, 2, 12, 1);
+    box('#fbefc8', 7, 2, 2, 7);
+    if (row === 3) {
+      box('#fff4d0', 9, 4, 4, 3);
+      box('#923928', 10, 5, 2, 1);
+    } else {
+      const x = [4, 1, 7][row]!;
+      box('#132b41', x, 4, 8, 4);
+      for (const eye of [1, 5]) box('#97ffdd', x + eye, 5, 2, 2);
+    }
+  }
+  const bytes = Uint8Array.from(atob(sheet.toDataURL().split(',')[1]!), (c) => c.charCodeAt(0));
+  return new File([bytes], `courier-${size}.png`, { type: 'image/png' });
+}
+
+export const WalkingRows: Story = {
+  ...CompareImages,
+  name: 'Compare a walk with a missing pose in row four',
+  play: async ({ canvasElement, canvas }) => {
+    await chooseFiles(canvasElement, courierSheet(48), courierSheet(32));
+    for (const side of ['A', 'B']) {
+      const pane = within(await canvas.findByRole('region', { name: m.asset_tool_image() + ' ' + side }));
+      await pane.findByText(side === 'A' ? '144 × 192 px' : '96 × 128 px', {}, { timeout: 15_000 });
+      await chooseSelectOptionByName(pane.getByRole('combobox', { name: m.asset_media_view() }), m.asset_media_sheet());
+      for (const [name, value] of [
+        [m.asset_media_cols(), '3'],
+        [m.asset_media_rows(), '4'],
+        [m.asset_media_fps(), '4'],
+      ] as const) {
+        const input = pane.getByRole('spinbutton', { name });
+        await userEvent.clear(input);
+        await userEvent.type(input, value);
+      }
+      pane.getByRole('slider').focus();
+      await userEvent.keyboard('{End}{ArrowLeft>2/}');
+      await userEvent.click(pane.getByRole('checkbox'));
+      pane.getByRole('img', { name: m.asset_media_cell() }).scrollIntoView({ block: 'center' });
+    }
+  },
 };
 
 export const LanternReference: Story = {

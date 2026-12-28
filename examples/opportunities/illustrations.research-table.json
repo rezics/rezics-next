@@ -1,0 +1,103 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Supplier",
+      "type": "choice",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
+    },
+    {
+      "key": "p2",
+      "name": "Fee",
+      "type": "choice",
+      "options": [
+        "Production",
+        "Use"
+      ]
+    },
+    {
+      "key": "p3",
+      "name": "Cents",
+      "type": "count"
+    },
+    {
+      "key": "p4",
+      "name": "Intended use",
+      "type": "text"
+    }
+  ],
+  "views": [
+    {
+      "name": "All fees",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Awaiting a price",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p3": "missing"
+        }
+      }
+    },
+    {
+      "name": "By supplier",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p1"
+      }
+    },
+    {
+      "name": "Incomplete request",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "source": "missing",
+          "p1": "missing",
+          "p2": "missing",
+          "p4": "missing"
+        },
+        "anyMissing": true
+      }
+    }
+  ]
+}

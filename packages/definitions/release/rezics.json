@@ -2057,6 +2057,7 @@
         "schema:character",
         "schema:citation",
         "schema:contributor",
+        "schema:countryOfOrigin",
         "schema:creativeWorkStatus",
         "schema:datePublished",
         "schema:editor",
@@ -2083,6 +2084,7 @@
         "schema:author",
         "schema:illustrator",
         "schema:editor",
+        "schema:countryOfOrigin",
         "schema:character",
         "schema:genre",
         "schema:keywords",
@@ -5441,7 +5443,7 @@
       },
       "schemaOrgType": "https://schema.org/MusicRelease",
       "library": {
-        "profileId": "catalogue.copies"
+        "profileId": "music.release"
       },
       "descriptions": {
         "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und Titelliste. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
@@ -9828,6 +9830,35 @@
         "zh-Hans": "填写这部作品或这个版本的字数，可以估算。",
         "zh-Hant": "填寫這部作品或這個版本的字數，可以估算。"
       }
+    },
+    "schema:countryOfOrigin": {
+      "iri": "http://schema.org/countryOfOrigin",
+      "labels": {
+        "de": "Ursprungsland",
+        "en": "country of origin",
+        "es": "país de origen",
+        "fr": "pays d’origine",
+        "ja": "原作の国",
+        "ko": "원작 국가",
+        "zh-Hans": "作品来源国",
+        "zh-Hant": "作品來源國"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "none"
+      },
+      "targets": [
+        "schema:Country"
+      ]
     },
     "schema:exampleOfWork": {
       "iri": "http://schema.org/exampleOfWork",
@@ -23654,6 +23685,83 @@
         "kinds": [
           {
             "id": "physical",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              },
+              {
+                "id": "disposed",
+                "labels": {
+                  "en": "Disposed",
+                  "de": "Abgegeben",
+                  "es": "Desprendido",
+                  "fr": "Cédé",
+                  "ja": "手放した",
+                  "ko": "처분함",
+                  "zh-Hans": "已处置",
+                  "zh-Hant": "已處置"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Physical",
+              "de": "Physisch",
+              "es": "Físico",
+              "fr": "Physique",
+              "ja": "物理",
+              "ko": "실물",
+              "zh-Hans": "实体",
+              "zh-Hant": "實體"
+            }
+          },
+          {
+            "id": "digital",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Digital",
+              "de": "Digital",
+              "es": "Digital",
+              "fr": "Numérique",
+              "ja": "デジタル",
+              "ko": "디지털",
+              "zh-Hans": "数字",
+              "zh-Hant": "數位"
+            }
+          }
+        ]
+      }
+    },
+    "music.release": {
+      "id": "music.release",
+      "copies": {
+        "kinds": [
+          {
+            "id": "physical",
+            "condition": "physical-v1",
             "statuses": [
               {
                 "id": "owned",

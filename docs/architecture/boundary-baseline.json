@@ -366,11 +366,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/commands.ts",
-          "edge": "value import \"../rating/question-scale.ts\" #1 => services/kernel/src/rating/question-scale.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/discovery-mutation.ts",
           "edge": "value import \"../community/discovery-source.ts\" #1 => services/kernel/src/community/discovery-source.ts"
         },
@@ -508,11 +503,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/review-context-eligibility.ts",
           "edge": "value import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/schemas.ts",
-          "edge": "value import \"../rating/question-scale.ts\" #1 => services/kernel/src/rating/question-scale.ts"
         },
         {
           "rule": "rule 2",
@@ -890,16 +880,6 @@
           "rule": "rule 3",
           "file": "<module:kernel-platform>",
           "edge": "kernel-platform => kernel-library (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "<module:kernel-platform>",
-          "edge": "kernel-platform => kernel-rating (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "<module:kernel-platform>",
-          "edge": "kernel-platform => kernel-search (module dependency cycle)"
         },
         {
           "rule": "rule 3",

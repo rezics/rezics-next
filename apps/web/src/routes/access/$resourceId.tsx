@@ -1,7 +1,7 @@
 import { reviewRequest } from '../../accounts/resource-access/request';
 import { createFileRoute } from '@tanstack/react-router';
 import { readResourceAccess } from '../../accounts/resource-access/actions';
-import { routedId } from '../../accounts/resource-access/data';
+import { routedId } from '../../accounts/reference';
 import { SessionAccessPage } from '../../accounts/resource-access/session-page';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';

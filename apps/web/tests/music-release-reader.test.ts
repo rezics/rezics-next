@@ -137,8 +137,8 @@ test('recorded native music release binds album, format, ordered duplicate track
   expect(recorded.types['schema:MusicRelease']).toBeDefined();
   expect(recorded.types['schema:MusicRecording']).toBeDefined();
   expect(recorded.types['rezics:MusicMedium']).toBeUndefined();
-  expect(recorded.types['schema:MusicAlbum']?.library).toBeUndefined();
-  expect(recorded.types['schema:MusicRelease']?.library).toBeUndefined();
+  expect(recorded.types['schema:MusicAlbum']?.library).toEqual({ profileId: 'catalogue.copies' });
+  expect(recorded.types['schema:MusicRelease']?.library).toEqual({ profileId: 'music.release' });
   expect(recorded.properties['schema:track']?.relation?.slotKey).toBe('wdt:P642');
   const occurrenceA = '00000000-0000-4000-8000-00000000b307';
   const occurrenceB = '00000000-0000-4000-8000-00000000b308';

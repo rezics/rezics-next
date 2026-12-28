@@ -1,4 +1,4 @@
-import type { AccessSnapshot } from '../../accounts/resource-access/data';
+import type { AccessSnapshot } from '../../accounts/resource-access/model';
 import type { ReadingScheduleEntry } from '../../community/reading-schedule';
 import type { InstalledRealmBanPage } from '../../community/realm-bans';
 import type { NativeRealmHomePage } from '../../community/realm-home-native';

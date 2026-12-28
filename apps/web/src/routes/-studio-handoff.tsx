@@ -3,7 +3,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { AccountChoiceLabel, AccountPicker } from '../accounts/account-picker';
-import { lookupIdentity } from '../accounts/resource-access/data';
+import { lookupIdentity } from '../accounts/resource-access/read';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';

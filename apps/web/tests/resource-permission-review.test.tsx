@@ -3,7 +3,8 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
-import { interval, type AccessIO, type AccessSnapshot, type Change } from '../src/accounts/resource-access/data';
+import { interval, type AccessIO } from '../src/accounts/resource-access/data';
+import type { AccessSnapshot, Change } from '../src/accounts/resource-access/model';
 import { permissionSnapshot, snapshot } from '../src/stories/account/account-access/fixtures';
 
 const { Window } = await import('happy-dom');

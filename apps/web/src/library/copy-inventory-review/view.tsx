@@ -5,6 +5,7 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { CopyItem } from '../copies-read';
+import type { CopyProfile } from '../copies-profiles';
 import { displayLibraryTitle } from '../title';
 import { subjectHref } from '../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../features/pages/subject-visit-navigation';
@@ -13,7 +14,7 @@ import { InventoryLoan, type useInventoryLoans } from '../copy-inventory-loans';
 import { CopyInventoryHistory } from './history';
 import { CopyTextReader, dateText } from './text-reader';
 import type { CopyInventorySelection, RetiredCopy } from './selection';
-import { copyConditionDisplayText } from '../copy-condition';
+import { copyConditionDisplayText, kindAdmitsCondition } from '../copy-condition';
 import type { CopyConditionDisplay } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -64,7 +65,7 @@ function ReceivedCopy({
   editorOpen: boolean;
   loanFor?: ReturnType<typeof useInventoryLoans>['forCopy'] | undefined;
   returnTo: string | undefined;
-  onEdit: () => void;
+  onEdit: (trigger: HTMLButtonElement) => void;
   onRemove: () => void;
 }) {
   const heading = useId();
@@ -95,8 +96,16 @@ function ReceivedCopy({
       : value.state === 'recorded'
         ? `recorded:${value.id}`
         : value.state;
-  const differentCondition = (field: 'mediaCondition' | 'packagingCondition') =>
-    selected.some((other) => conditionKey(other[field]) !== conditionKey(copy[field]));
+  const condition = (field: 'mediaCondition' | 'packagingCondition', label: string) => {
+    if (!selected.some((row) => row[field] && row[field].state !== 'not_recorded')) return null;
+    const value = copy[field];
+    const different = !!value && selected.some((row) => row[field] && conditionKey(row[field]) !== conditionKey(value));
+    return (
+      <Fact label={label} different={different}>
+        {value ? copyConditionDisplayText(value) : m.library_copy_condition_unchecked()}
+      </Fact>
+    );
+  };
   // A missing historical label stays separate from the raw identifier and its historical meaning.
   const differentKind = selected.some(
     (other) =>
@@ -207,23 +216,15 @@ function ReceivedCopy({
             />
           )}
         </Fact>
-        <Fact label={m.library_copy_condition_media()} different={differentCondition('mediaCondition')}>
-          {copy.mediaCondition && copy.mediaCondition.state !== 'not_recorded'
-            ? copyConditionDisplayText(copy.mediaCondition)
-            : null}
-        </Fact>
-        <Fact label={m.library_copy_condition_packaging()} different={differentCondition('packagingCondition')}>
-          {copy.packagingCondition && copy.packagingCondition.state !== 'not_recorded'
-            ? copyConditionDisplayText(copy.packagingCondition)
-            : null}
-        </Fact>
+        {condition('mediaCondition', m.library_copy_condition_media())}
+        {condition('packagingCondition', m.library_copy_condition_packaging())}
       </dl>
       <footer className="min-w-0 space-y-2 border-t border-border pt-3">
         <Button
           type="button"
           variant="outline"
           className="ui-control w-full"
-          onClick={onEdit}
+          onClick={(event) => onEdit(event.currentTarget)}
           disabled={editorOpen}
           aria-label={m.library_copy_compare_edit_named({
             position,
@@ -300,6 +301,7 @@ export function CopyInventoryReview({
   id,
   selection,
   copies,
+  profile,
   returnTo,
   editorOpen,
   loanFor,
@@ -309,6 +311,7 @@ export function CopyInventoryReview({
   id: string;
   selection: CopyInventorySelection;
   copies: CopyItem[];
+  profile?: CopyProfile | undefined;
   returnTo: string | undefined;
   editorOpen: boolean;
   loanFor?: ReturnType<typeof useInventoryLoans>['forCopy'] | undefined;
@@ -323,6 +326,16 @@ export function CopyInventoryReview({
   }, [selection.open]);
   const focusHeading = () => heading.current?.focus();
   const platforms = copyPlatformPeers(selection.copies);
+  const graded = selection.copies.some(
+    (row) =>
+      (row.mediaCondition && row.mediaCondition.state !== 'not_recorded') ||
+      (row.packagingCondition && row.packagingCondition.state !== 'not_recorded'),
+  );
+  const checkCondition = selection.copies.some((copy) => {
+    if (copy.mediaCondition || copy.packagingCondition) return false;
+    const kind = profile?.kinds.find((entry) => entry.id === copy.kind);
+    return kind ? kindAdmitsCondition(kind.condition) : graded;
+  });
   const compact = !selection.open && !selection.count && !selection.retired.length;
   // Wide screens align records side by side. Narrow screens show one complete record at a time.
   const columns =
@@ -408,6 +421,9 @@ export function CopyInventoryReview({
       ) : null}
       {selection.count === 4 ? <p className="text-sm">{m.library_copy_compare_limit()}</p> : null}
       <div id={`${id}-body`} hidden={!selection.open} className="min-w-0 space-y-4">
+        {checkCondition ? (
+          <p className="text-sm text-muted-foreground">{m.library_copy_compare_condition_help()}</p>
+        ) : null}
         {editorOpen ? (
           <div className="space-y-2 text-sm">
             <p>{m.library_copy_compare_editor_open()}</p>
@@ -434,8 +450,8 @@ export function CopyInventoryReview({
                   selection.remove(copy);
                   focusHeading();
                 }}
-                onEdit={() => {
-                  if (!editorOpen) selection.handoff(copy, onEdit);
+                onEdit={(trigger) => {
+                  if (!editorOpen) selection.handoff(copy, (row) => onEdit(row, trigger));
                 }}
               />
             ))}

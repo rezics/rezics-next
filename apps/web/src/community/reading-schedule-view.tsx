@@ -3,6 +3,7 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Link, useRouter } from '@tanstack/react-router';
 import { editionReadingFragment } from '../books/reader/book-link';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
@@ -24,7 +25,9 @@ import { ReadingAgendaPreview } from './reading-schedule-copy-preview';
 import { RepeatMeetings } from './reading-schedule-repeat';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
+  maxReadingAssignment,
   maxReadingMeetings,
+  validReadingAssignment,
   type ReadingSchedule,
   type ReadingScheduleCommand,
   type ReadingScheduleEntry,
@@ -476,7 +479,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
 
   const locked = busy || result === 'conflict' || result === 'saved' || result === 'denied' || result === 'unavailable';
   const ready = draft.every(
-    (row) => row.date && row.edition && linkFields.every((field) => !row[field].trim() || row.references[field]),
+    (row) => row.date && row.edition && validReadingAssignment(row.reading) && linkFields.every((field) => !row[field].trim() || row.references[field]),
   );
   const changed =
     draft.length !== schedule.length ||
@@ -706,16 +709,11 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
               disabled={locked}
               onValueChange={(items) => change(id, { edition: items[0] ?? null })}
             />
-            <label className="grid gap-1.5 text-sm sm:col-span-2">
-              {m.realm_reading_schedule_reading()}
-              <textarea
-                id={`${heading}-reading-${id}`}
-                className="min-h-16 w-full rounded-md border bg-background p-2"
-                maxLength={300}
-                value={reading}
-                onChange={(event) => change(id, { reading: event.target.value })}
-              />
-            </label>
+            <ReadingAssignment
+              id={`${heading}-reading-${id}`}
+              value={reading}
+              onChange={(reading) => change(id, { reading })}
+            />
             {linkFields.map((field) => {
               const link = addresses[field];
               const reference = references[field];
@@ -812,5 +810,29 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         )}
       </div>
     </form>
+  );
+}
+
+function ReadingAssignment({ id, value, onChange }: { id: string; value: string; onChange: (text: string) => void }) {
+  const invalid = !validReadingAssignment(value);
+  return (
+    <div className="grid min-w-0 gap-1.5 text-sm sm:col-span-2">
+      <label htmlFor={id}>{m.realm_reading_schedule_reading()}</label>
+      <Textarea
+        id={id}
+        className="max-h-56"
+        value={value}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? id + '-issue' : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {invalid && (
+        <p id={id + '-issue'} role="alert" className="text-destructive">
+          {value.includes('\0')
+            ? m.library_collection_text_input_nul()
+            : m.realm_reading_schedule_shorten({ limit: maxReadingAssignment })}
+        </p>
+      )}
+    </div>
   );
 }

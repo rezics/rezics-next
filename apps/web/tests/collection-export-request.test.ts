@@ -166,12 +166,14 @@ test('Markdown checklist uses terminal public Edition links in occurrence order 
   expect(await finishCollectionExport(sessionCapture, context, read, 'markdown')).toEqual({ state: 'unavailable' });
   expect(read).not.toHaveBeenCalled();
 
-  let reads = 0;
-  const terminalUnlisted = async () => (++reads === 1 ? page : { ...page, publicExport: false });
-  expect(await finishCollectionExport(capture, context, terminalUnlisted, 'markdown')).toEqual({
-    state: 'unavailable',
-  });
-  expect(reads).toBe(2);
+  for (const format of ['item-list', 'markdown'] as const) {
+    let reads = 0;
+    const terminalUnlisted = async () => (++reads === 1 ? page : { ...page, publicExport: false });
+    expect(await finishCollectionExport(capture, context, terminalUnlisted, format)).toEqual({
+      state: 'unavailable',
+    });
+    expect(reads).toBe(2);
+  }
 });
 
 test('saved public ItemList and Markdown Edition links recover the current localized Overview after a rename', async () => {
@@ -195,8 +197,8 @@ test('saved public ItemList and Markdown Edition links recover the current local
   const items = JSON.parse(itemList.file.text).itemListElement;
   const lines = markdown.file.text.split('\n');
   expect(items).toEqual([
-    { '@type': 'ListItem', identifier: 'one', position: 1, description: 'Note one', url: savedHref },
-    { '@type': 'ListItem', identifier: 'two', position: 2, description: 'Note two', url: savedHref },
+    { '@type': 'ListItem', identifier: 'one', position: 1, name: 'Reviews', description: 'Note one', url: savedHref },
+    { '@type': 'ListItem', identifier: 'two', position: 2, name: 'Reviews', description: 'Note two', url: savedHref },
   ]);
   expect(lines).toEqual([`- [ ] [Reviews](<${savedHref}>)`, `- [ ] [Reviews](<${savedHref}>)`]);
 
@@ -396,7 +398,9 @@ test('native logical zero exports empty without writes and refuses stale or inve
     'https://rezics.com/en/subjects/second/second',
     'https://rezics.com/en/subjects/first/first',
   ]);
-  expect(items.every((item: object) => !('identifier' in item) && !('description' in item))).toBe(true);
+  expect(items.every((item: object) => !('identifier' in item) && !('description' in item) && !('name' in item))).toBe(
+    true,
+  );
   expect(captureCollectionExport({ ...populated, members: [members[0]!, members[0]!] })).toBeNull();
   expect(captureCollectionExport({ ...page, provenance: { ...page.provenance!, viewerId: 'foreign' } })).toBeNull();
   expect(

@@ -1,5 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import type { AccessSnapshot, Grant } from '../../../accounts/resource-access/data';
+import type { AccessSnapshot, Grant } from '../../../accounts/resource-access/model';
 
 export const employee = {
   id: '0192f3a0-6c1e-7b2a-9d4e-000000000412',

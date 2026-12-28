@@ -1,0 +1,93 @@
+{
+  "format": "rezics-fic-v1",
+  "versions": [
+    {
+      "label": "Lantern Ferry",
+      "version": "Original notebook",
+      "author": "Aster Reed",
+      "fandom": "Station of Rain",
+      "reason": "Reread the conversation at the ticket window.",
+      "language": "English",
+      "warnings": [],
+      "rating": 4,
+      "completion": "complete",
+      "chapters": 6,
+      "words": 9800,
+      "tags": [
+        "missing scene",
+        "ferry"
+      ],
+      "readings": [
+        {
+          "status": "finished",
+          "chapter": 6,
+          "startedAt": "2025-12-19",
+          "finishedAt": "2025-12-26"
+        },
+        {
+          "status": "finished",
+          "chapter": 6,
+          "startedAt": "2026-02-12",
+          "finishedAt": "2026-02-16"
+        },
+        {
+          "status": "finished",
+          "chapter": 6,
+          "startedAt": "2026-07-10",
+          "finishedAt": "2026-07-11"
+        }
+      ]
+    },
+    {
+      "label": "Lantern Ferry",
+      "version": "Spanish translation",
+      "author": "Aster Reed",
+      "fandom": "Station of Rain",
+      "reason": "Check the different name for the last boat.",
+      "language": "Spanish",
+      "completion": "complete",
+      "rating": 5,
+      "chapters": 7,
+      "words": 12750,
+      "readings": [
+        {
+          "status": "finished",
+          "chapter": 7,
+          "startedAt": "2026-10-02",
+          "finishedAt": "2026-10-07"
+        }
+      ]
+    },
+    {
+      "label": "A Ticket for Sunday",
+      "version": "Second edition",
+      "fandom": "Station of Rain",
+      "reason": "Check the last date on the paper calendar.",
+      "completion": "complete",
+      "readings": [
+        {
+          "status": "finished",
+          "chapter": 3,
+          "startedAt": "2026-11-03",
+          "note": "I finished this one but have not entered the date."
+        }
+      ]
+    },
+    {
+      "label": "The green umbrella",
+      "version": "The timetable after midnight",
+      "reason": "Come back after the chapter about the clock.",
+      "fandom": "Station of Rain",
+      "waiting": {
+        "version": "Station of Rain · novel",
+        "unit": "chapter",
+        "chapter": 8
+      },
+      "canon": {
+        "version": "Station of Rain · animation",
+        "unit": "episode",
+        "chapter": 8
+      }
+    }
+  ]
+}

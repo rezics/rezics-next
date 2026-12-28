@@ -53,7 +53,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
-import { lookupIdentity } from '../accounts/resource-access/data';
+import { lookupIdentity } from '../accounts/resource-access/read';
 import { readPageAuthors } from '../identity/read';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';

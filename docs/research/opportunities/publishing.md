@@ -1,0 +1,186 @@
+# What costs a small press another round of work?
+
+[Current contract](../../opportunities.md#discovery)
+
+Try the second commission, correction or printing with a freelancer and the person
+buying the work. Prices below are offers for services, checked on 28 December 2026.
+Whether anyone would pay for the tools is open. Use private examples with permission.
+[Release scope](../../scope.md#what-a-release-promises) applies even when a local tool works.
+
+## Before agreeing a price
+
+### Reuse a jacket illustration brief without the last client's answers
+
+**Direct.** [Illustrator Karin Kanzaki](https://kanzakikarin.com/contact_request/illust_order_qa_01/)
+asks for quantity, intended uses and duration, budget, sketch date and final deadline.
+In signed-in Notes, [select the field names](../../products/personal/knowledge.md#repeat-a-field-report)
+from a saved brief. Inspect the names themselves for client details. Choose **Download labels**
+and reopen the blank TXT for a second commission that adds a poster. Would the illustrator
+pay to avoid a round of questions before quoting? Keep the standard email if it catches
+the extra use just as often. Stop on any carryover of private details.
+
+### Prepare a private sample for an editing quote
+
+**Combine.** [Stories Rule Press](https://storiesrulepress.com/what-to-expect-if-you-hire-me-as-an-editor/)
+asks for two chapters and a word count, then may edit the first chapter as a sample.
+A series author using the private development version of Local Editor can
+[choose two headings and review the proof](../../products/applications/local-editor.md#make-a-chapter-proof)
+from one local Markdown file. Check the final lines for unheaded author notes.
+Supply the full word count separately and agree on a format. The copy is Markdown.
+This editor asks for Word for the full job. Try the next volume against copying in Word.
+Drop the pitch if conversion takes longer or a private note escapes.
+
+### Separate a free picture from an unanswered quote
+
+**Direct.** [A French picture researcher](https://www.malt.fr/profile/carolebealpagnol)
+lists €350 a day for work including sourcing and price negotiations.
+[The Hearst Museum](https://hearstmuseum.berkeley.edu/media-permissions/) distinguishes
+production and use fees. Open [Illustrations](../../../examples/opportunities/illustrations.research-table.json)
+as a [device table](../../knowledge/research-table.md#keep-a-working-table) in a trusted browser.
+Enter one row per image and fee type, with a supplier code and a count in cents. Use one currency. [Group by supplier](../../knowledge/research-table.md#reconcile-totals)
+and open **Blank**. On the next estimate, change a blank to zero. A press might pay to
+avoid chasing the wrong supplier. Prefer its spreadsheet if it already distinguishes both
+or the job needs currency conversion. Check permission separately.
+
+## Before accepting a revision
+
+### Deliver corrected image descriptions in a press template
+
+**Combine.** [UBC Press](https://www.ubcpress.ca/media/2026_UBC-Press-Manuscript-Submission-Guidelines_for-Qualtrics.pdf#page=3)
+quotes $8–15 per image to write alt text. [University Press of Colorado](https://www.upcolorado.com/upc/manuscript-formatting-guidelines)
+asks for an image name, a tab and a short description per line in a separate Word file.
+[University of Minnesota Press](https://manifold.umn.edu/read/university-of-minnesota-press-manuscript-preparation-guide-and-production-overview/section/c4453704-b257-4d97-a5b7-85528e0c93d9)
+also specifies Word. A freelance accessibility
+editor can [match a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by chapter and figure, keeping the full image name in Title and the description in Finding.
+Check the artwork again. Blank corrections retain old text.
+
+[Selected columns](../../knowledge/research-table.md#send-selected-columns) export as CSV.
+Try ten rows with two figures numbered 1 in different chapters. Preserve the
+[file warnings](../../../apps/web/src/knowledge/table/csv-output.ts). Import both columns
+as text in a spreadsheet. Check the press's 150-character limit, blanks, tabs, line breaks
+and duplicate labels. Copy the cells without headers to a Word table and
+[convert the table to text with tabs](https://support.microsoft.com/en-us/word/convert-text-to-a-table-or-a-table-to-text).
+Review each paragraph. The author still judges the wording.
+Keep Word for delivery unless another book exposes a repeated conversion error.
+
+### Keep a Japanese name and its intended reading together
+
+**Direct.** [A novelist](https://syosetu.com/bbstopic/top/topicid/4248/) could add a reading
+to a name in kanji but struggled with the same name in kana. In a
+[Studio chapter draft](../../products/creation/studio.md#start-a-manuscript), select the
+name and [edit its ruby reading](../../editor.md#complete-authoring).
+Save, reopen and change the reading in only one of two appearances.
+A serial author may pay to avoid rechecking each occurrence in later episodes.
+[One reading per base sequence](../../../packages/document/README.md#interoperability)
+limits complex layouts. Prefer [Kakuyomu's notation](https://kakuyomu.jp/help/entry/notation)
+if the author has to retype every reading there.
+
+### Check a narrator's retake against the original line
+
+**Combine.** [Audiobook Editing](https://audiobookediting.net/audiobook-proofing/)
+offers proofing for $35 per finished hour as an add-on, with a spreadsheet of retakes.
+A producer can prepare two short excerpts, open `/{locale}/catalogue/tools?tool=audio`,
+choose **Add a second local file** and [loop each join](../../../apps/web/src/features/asset-tools/audio/README.md)
+at normal speed. Move one timestamp after a cut. Mark the correct take by hand.
+Both files must decode in the browser, each at most five minutes and 32 MiB.
+Time a second correction against [Pozotron's pickup packets](https://support.pozotron.com/helpcenter/what-is-my-best-pricing-plan-as-a-pozotron-user?hsLang=en).
+Drop it if extracting clips costs more time than the listener saves.
+
+## Before delivery and after publication
+
+### Find the hairline gap in patterned endpapers
+
+**Direct.** [Spoonflower](https://support.spoonflower.com/hc/en-us/articles/205483316-Checking-for-Repeat-Flaws-in-Designs)
+shows how a missing edge prints as a line and gives Photoshop checks.
+Try the same problem on a book designer's repeating artwork. In
+`/{locale}/catalogue/tools?tool=image`, choose [3 × 3 tiles and Inspect joins](../../../apps/web/src/features/asset-tools/image/README.md).
+Step across the corner in the alpha channel. Compare a PNG with a one-pixel transparent
+edge to its repair in the [second pane](../../../apps/web/src/features/asset-tools/README.md).
+Only pursue this if the designer finds the flaw faster than in Photoshop before ordering
+another proof. Check staggered repeats and colour separately.
+
+### Catch oversized stickers before handing over a set
+
+**Direct.** [Kotokumu](https://kotokumu.jp/pricing/) lists ¥4,980 for eight static stickers.
+[LINE](https://creator.line.me/ja/guideline/sticker/) gives the main and tab images their
+own sizes. A studio with command-line help can [index](../../../packages/distribution/LOCAL.md#index-and-refresh)
+only the sticker PNGs and run [two searches](../../../packages/distribution/LOCAL.md#find-local-copies)
+with `--min-fact pixelWidth=371` and `--min-fact pixelHeight=321` separately.
+Try a second batch with one tall file and one wide file. Compare time with the export preset and
+[ImageMagick identify](https://imagemagick.org/identify/). Setup has to save the studio time on the next order. Missing measurements cannot
+match. Check those files, count, transparency, even dimensions and byte size separately.
+
+### Recover the approved TIFF after a drive move
+
+**Direct.** [An InDesign user](https://community.adobe.com/questions-671/bulk-relinking-of-photos-897854)
+lost links to hundreds of photos. [Package](https://helpx.adobe.com/indesign/desktop/print/preflight/package-files-for-output.html)
+can already collect the document and linked art. Try a mixed restore with two identically
+named TIFFs in different folders, one cropped and saved in an external image editor.
+A [frame crop](https://helpx.adobe.com/indesign/desktop/add-graphics-and-media/manage-frames-and-objects/crop-objects.html)
+in a layout leaves the source file unchanged.
+Before archiving, have the production contractor [pin the approved files](../../../packages/distribution/LOCAL.md#track-project-usage)
+and capture a local project. Register the restored folder afresh, run `sync --full`
+and [find the saved SHA-256](../../../packages/distribution/LOCAL.md#find-local-copies).
+Pay for recovery only if this distinguishes the original faster than opening both.
+Without prior evidence, a match cannot establish approval. Relink in InDesign.
+
+### Remember which museum still needs a publication copy
+
+**Combine.** [Troyes museums](https://musees-troyes.com/wp-content/uploads/2025/02/conditions-reproduction.pdf#page=1)
+describe a publication copy for print and page details for web use.
+[Musée Wittert](https://www.wittert.uliege.be/cms/c_11785659/fr/wittert-commander-/-publier-une-reproduction)
+distinguishes several uses. A press coordinator can record each confirmed promise in
+[My tasks](../../products/personal/knowledge.md#finish-a-checklist) with edition, recipient
+and format. Record dispatch only after sending separately. Reopen at the web launch
+with the print copy already sent. Would a press avoid paying twice for overseas mail?
+Keep flagged email if it identifies the same outstanding request as quickly. Notes does
+not verify delivery.
+
+## Check a correction in context
+
+### Keep editorial punctuation when the base text changes
+
+**Direct.** [A Chinese Wikisource discussion](https://zh.wikisource.org/wiki/Wikisource:写字间/存档/2024#有多個版本的作品的重命名和稱呼)
+describes the cost of correcting a transcription and a derived punctuated copy separately.
+In a private notebook use your own permitted transcription. Pin the same passage in two
+Research table records. Keep an exact copy in one Finding. Add punctuation in the other.
+
+Correct one character in the source. [Check revisions](../../knowledge/research-table.md#review-sources-across-records)
+on both records. **Also replace finding** requires an exact text match to the old passage.
+Update the annotated version by hand. Try an eleventh citation on the next review page.
+Compare the time and lost edits with [MediaWiki's diff](https://www.mediawiki.org/wiki/Help:Diff/zh).
+Keep a public wiki project there if a private review adds no protection.
+The table neither reads scans nor updates a public edition.
+
+### Start a proof on the right after withholding a chapter
+
+**Combine.** [Emendora](https://www.emendora.com/services-editoriaux) includes right-hand
+chapter starts in a French layout offer from €80. That buys a wider service.
+An author preparing a one-off excerpt in Studio can [print a paper proof](../../../apps/web/src/studio/manuscript-contract.md#print-a-paper-proof).
+Exclude chapter 13 before previewing the selection. For a left-bound book starting
+on a right page, count physical pages. If chapter 14 begins on the left, cancel
+printing and choose **Blank page before chapter** on 14. Preview again.
+
+Check the private PDF for both placement and omissions. Add a paragraph to 12 and
+repeat. Print settings can move the break. For regular production compare
+[novelWriter's odd-page setting](https://novelwriter.saga-soft.io/docs/user_interface/formatting.html)
+in [DOCX](../product-visits/pageproof.md). A press needing guaranteed pagination has
+little reason to pay for manual proof checks.
+
+## Sequence an anthology
+
+### Compare two reading orders without changing the manuscript
+
+**Direct.** [One Japanese anthology editor](https://note.com/star_of_bba/n/n6b9c613f7622)
+printed a trial, noticed repetitive stretches and tried another order.
+[Another](https://note.com/karuby77/n/n2e5d0db80eef) kept the first and last pieces fixed.
+For permitted prose in one original Studio Book, use **Export & print** and
+[Selection & order](../../../apps/web/src/studio/manuscript-contract.md#reuse-a-selection).
+Use **Move to…** to alternate two subjects. Save the original selection and the alternative
+as separate files.
+
+Revise a middle chapter, reopen each file and explicitly include the changed occurrence.
+Check its position as well as the first and last transitions. The outline stays intact.
+Reordering removes part headings and preserves original chapter numbers. Keep the
+spreadsheet if that settles the question. Use a typeset proof for illustrated spreads.
