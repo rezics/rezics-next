@@ -39,6 +39,7 @@ export function LoanControls({
   today,
   originating,
   disabled = false,
+  returnOnly = false,
   onRefresh,
   readVersion = 0,
   onLockChange,
@@ -57,6 +58,7 @@ export function LoanControls({
   today: string | null;
   originating: LoansOrigin;
   disabled?: boolean;
+  returnOnly?: boolean;
   onRefresh: (trigger: HTMLButtonElement, reason?: 'holding') => void;
   readVersion?: number;
   onLockChange?: (locked: boolean) => void;
@@ -180,9 +182,9 @@ export function LoanControls({
   const openLoan = loan && loan.state !== 'returned' && loan.state !== 'voided';
   const canUpdate = originating.isCurrent('copy.update');
   const extensionMin = openLoan ? firstExtensionDay(loan) : undefined;
-  const canExtend = openLoan && canUpdate && loan.actions.extend.allowed && !!extensionMin;
+  const canExtend = !returnOnly && openLoan && canUpdate && loan.actions.extend.allowed && !!extensionMin;
   const canReturn = openLoan && canUpdate && loan.actions.return.allowed;
-  const canVoid = openLoan && canUpdate && loan.actions.void?.allowed === true;
+  const canVoid = !returnOnly && openLoan && canUpdate && loan.actions.void?.allowed === true;
   const label =
     operation === 'create'
       ? m.library_loans_create()
@@ -320,7 +322,8 @@ export function LoanControls({
             </Button>
           ) : null}
         </div>
-        {!needsRefresh &&
+        {!returnOnly &&
+          !needsRefresh &&
           item &&
           loan?.dueOn &&
           originating.isCurrent('copy.list') &&

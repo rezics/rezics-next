@@ -14,7 +14,9 @@ export function LoanPlan({
   address,
   today,
   isCurrent,
+  children,
 }: {
+  children?: ReactNode;
   address: LoansAddress;
   today: string | undefined;
   isCurrent: () => boolean;
@@ -127,6 +129,7 @@ export function LoanPlan({
           {week && shortcut(week, copy.byDate.replace('{date}', displayDay(week, locale)))}
         </nav>
       )}
+      {children}
     </div>
   );
 }

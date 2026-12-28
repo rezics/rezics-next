@@ -9,6 +9,7 @@ import inventory from '../recorded/library-copies.json';
 export type LoansStoryMode =
   | 'planning'
   | 'pages'
+  | 'counter'
   | 'calendar'
   | 'paired'
   | 'open'
@@ -79,7 +80,27 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
       'A long illustrated collection of stories for the whole reading group',
     ),
   ];
-  if (mode === 'planning' || mode === 'pages') {
+  if (mode === 'counter') {
+    const [paper, cloth, bag] = illustrativeLoanPage('paired').items;
+    const person = { kind: 'name', name: 'River Lee' } as const;
+    const earlier = Array.from({ length: 19 }, (_, i) =>
+      item(
+        illustrativeLoan({
+          id: id(300 + i),
+          copyId: id(400 + i),
+          dueOn: '2026-11-06',
+          counterparty: i ? { kind: 'name', name: `Workshop table ${i}` } : person,
+        }),
+        `Field journal · Volume ${i + 1}`,
+      ),
+    );
+    items = [
+      ...earlier,
+      { ...paper!, loan: { ...paper!.loan, counterparty: person } },
+      { ...cloth!, loan: { ...cloth!.loan, counterparty: { ...person, name: '  River   Lee  ' } } },
+      { ...bag!, loan: { ...bag!.loan, counterparty: person, dueOn: null, state: 'undated' } },
+    ];
+  } else if (mode === 'planning' || mode === 'pages') {
     const [paper, cloth, borrowed] = illustrativeLoanPage('paired').items;
     const digital = inventory.copies[1]!;
     const ebook = item(
@@ -339,11 +360,42 @@ async function write(request: Request, routeOperation: StoryLoanWrite['operation
     };
   }
   receipts.set(key, { body, loan });
-  if ((mode === 'uncertain' || (mode === 'pages' && operation === 'extend')) && !lost) {
+  if (
+    (mode === 'uncertain' ||
+      (mode === 'pages' && operation === 'extend') ||
+      (mode === 'counter' && operation === 'return')) &&
+    !lost
+  ) {
     lost = true;
     return unavailable;
   }
   return { status: 200, loan, boundary: loanStoryBoundary };
+}
+
+function changePair(renewed: number) {
+  if (!page) return;
+  // A second session returned one copy and extended another during review.
+  conflicted = true;
+  page = {
+    ...page,
+    generation: page.generation + 1,
+    items: page.items.map((item, index) => {
+      if (index !== 0 && index !== renewed) return item;
+      const loan = { ...item.loan, revision: item.loan.revision + 1 };
+      return {
+        ...item,
+        loan:
+          index === 0
+            ? {
+                ...loan,
+                state: 'returned' as const,
+                returnedOn: loanStoryBoundary.today,
+                actions: { extend: returnedAction, return: returnedAction },
+              }
+            : { ...loan, state: 'due' as const, dueOn: '2026-11-21' },
+      };
+    }),
+  };
 }
 
 export const routes: FakeRoute[] = [
@@ -355,30 +407,7 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const filter = query.get('filter') === 'history' ? 'history' : 'open';
       const requested = query.get('copyIds')?.split(',');
-      if (mode === 'calendar' && requested && !conflicted) {
-        // A second session returned one binding and extended the other during review.
-        conflicted = true;
-        page = {
-          ...page,
-          generation: page.generation + 1,
-          items: page.items.map((item, index) => {
-            if (index > 1) return item;
-            const loan = { ...item.loan, revision: item.loan.revision + 1 };
-            return {
-              ...item,
-              loan:
-                index === 0
-                  ? {
-                      ...loan,
-                      state: 'returned' as const,
-                      returnedOn: loanStoryBoundary.today,
-                      actions: { extend: returnedAction, return: returnedAction },
-                    }
-                  : { ...loan, state: 'due' as const, dueOn: '2026-11-21' },
-            };
-          }),
-        };
-      }
+      if (mode === 'calendar' && requested && !conflicted) changePair(1);
       const direction = query.get('direction');
       const dueThrough = query.get('dueThrough');
       if (
@@ -398,7 +427,11 @@ export const routes: FakeRoute[] = [
                 (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
             )
           : [];
-      if ((mode === 'pages' || mode === 'planning' || mode === 'calendar') && !requested && filter === 'open') {
+      if (
+        (mode === 'pages' || mode === 'planning' || mode === 'calendar' || mode === 'counter') &&
+        !requested &&
+        filter === 'open'
+      ) {
         items.sort(
           (a, b) => (a.loan.dueOn ?? 'z').localeCompare(b.loan.dueOn ?? 'z') || a.loan.id.localeCompare(b.loan.id),
         );
@@ -432,6 +465,7 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/copy-loans\/([^/]+)$/,
     story: ({ request, match }) => {
       if (!mode || !page || request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
+      if (mode === 'counter' && !conflicted) changePair(20);
       const item =
         storyAccountId() === storyViewerId ? page.items.find(({ loan }) => loan.id === match?.[1]) : undefined;
       return item ? { status: 200, item, boundary: page.boundary, headers: privateResponse } : notFound;
