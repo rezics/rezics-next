@@ -1,18 +1,20 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { FileSearch } from 'lucide-react';
 import { fileLinks, type FileLink } from './file-links.ts';
-import type { Text } from '@codemirror/state';
+import type { EditorState, Text } from '@codemirror/state';
 import { fromMarkdown, fromMarkdownWithTasks, type DocumentNode } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
 import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PassageNavigation } from './passage-navigation.tsx';
 import { indexHeadings, type Heading } from '@rezics/document/markdown-outline';
+import { canReadTasks } from './source-lists.ts';
 import { excerpt } from './preview-excerpt.ts';
 import type { PreviewPosition } from './manuscript-navigation.ts';
 
 export type PreviewTarget = { doc: Text; heading: Heading; levels: string } | { doc: Text; position: PreviewPosition };
 
-function readPreview(source: string) {
+function readPreview(source: string, tasks: boolean) {
+  if (!tasks) return fromMarkdown(source);
   try {
     return fromMarkdownWithTasks(source).body;
   } catch {
@@ -22,9 +24,9 @@ function readPreview(source: string) {
   }
 }
 
-function project(source: string, visit: number) {
+function project(source: string, visit: number, tasks: boolean) {
   try {
-    const document = readPreview(source.replace(/^\uFEFF/u, ''));
+    const document = readPreview(source.replace(/^\uFEFF/u, ''), tasks);
     const ids: string[] = [];
     let levels = '';
     function collect(node: DocumentNode) {
@@ -96,9 +98,8 @@ function project(source: string, visit: number) {
 export default function ManuscriptPreview({
   panel,
   position,
-  doc,
+  state,
   visit,
-  caret,
   target,
   onMissing,
   onLinks,
@@ -106,14 +107,14 @@ export default function ManuscriptPreview({
 }: {
   panel: RefObject<HTMLElement | null>;
   position: RefObject<PreviewPosition | null>;
-  doc: Text;
+  state: EditorState;
   visit: number;
-  caret: number;
   target: PreviewTarget | null;
   onMissing: () => void;
   onLinks: (links: FileLink[]) => void;
   busy: boolean;
 }) {
+  const { doc } = state;
   const [page, setPage] = useState<{ doc: Text; target: PreviewTarget | null; at: number; previous: boolean }>();
   const browsing = page?.doc === doc && page.target === target;
   const restore = target && 'position' in target ? target.position : undefined;
@@ -121,13 +122,15 @@ export default function ManuscriptPreview({
     ? page.at
     : target && 'heading' in target
       ? doc.line(target.heading.line).from
-      : (restore?.at ?? doc.lineAt(caret).from);
+      : (restore?.at ?? doc.lineAt(state.selection.main.head).from);
   const previous = browsing ? page.previous : (restore?.previous ?? false);
-  const reading = useMemo(() => ({ doc, ...excerpt(doc, at, previous) }), [doc, at, previous]);
+  const range = useMemo(() => excerpt(doc, at, previous), [doc, at, previous]);
+  const tasks = canReadTasks(state, range.from, range.to);
+  const reading = useMemo(() => ({ doc, ...range, tasks }), [doc, range, tasks]);
   const deferredReading = useDeferredValue(reading);
   const { doc: deferred, from, to } = deferredReading;
   const slice = useMemo(() => deferred.sliceString(from, to), [deferred, from, to]);
-  const projection = useMemo(() => project(slice, visit), [slice, visit]);
+  const projection = useMemo(() => project(slice, visit, deferredReading.tasks), [slice, visit, deferredReading.tasks]);
   const partial = from !== 0 || to !== deferred.length;
 
   const opening = useRef(true);

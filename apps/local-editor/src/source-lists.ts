@@ -31,7 +31,22 @@ const markdown = parser.configure({
 
 // A shortcut reference can make [x] a link anywhere in the manuscript.
 // Decline ambiguous edits without resolving references on each keystroke.
-const references = StateField.define(lineCount((line) => /\[[xX]\]:/u.test(line), 4));
+const references = StateField.define(lineCount((line) => /\[[ \t]*[xX][ \t]*\]:/u.test(line), 4));
+
+// A page can start inside a fence or lose its reference definitions.
+// Leave the page literal when we cannot establish its opening context.
+export function canReadTasks(state: EditorState, from: number, to: number) {
+  if (!from && to === state.doc.length) return true;
+  if (state.field(references) || state.doc.lineAt(from).from !== from) return false;
+  const tree = syntaxTree(state);
+  if (tree.length <= from) return false;
+  let node = tree.resolve(from, 1);
+  while (node.parent) {
+    if (node.from < from && (node.name === 'FencedCode' || node.name === 'CodeBlock')) return false;
+    node = node.parent;
+  }
+  return true;
+}
 
 function itemAtCaret(state: EditorState) {
   const { main, ranges } = state.selection;
@@ -49,11 +64,15 @@ function itemAtCaret(state: EditorState) {
 
   const body = line.text.slice(bom + match[0].length);
   const task = marker.length === 1 && /^\[([ xX\t])\]([ \t]+)/u.exec(body);
-  if (task ? state.field(references) : /^(?:\\?\[|&(?:#|lbrack;|lsqb;))/u.test(body)) return;
+  // Bracket text on numbered items and encoded or unsupported markers
+  // stay literal, even when they look like checkboxes after decoding.
+  if (task && state.field(references)) return;
+  if (!task && /^(?:\\?\[|&(?:#|lbrack;|lsqb;))/u.test(body)) return;
   const end = start + match[0].length + (task ? task[0].length : 0);
   return {
     start,
     end,
+    empty: end === line.to,
     marker,
     indent,
     gap: match[3]!,
@@ -61,14 +80,19 @@ function itemAtCaret(state: EditorState) {
   };
 }
 
+function taskAtCaret(state: EditorState) {
+  const item = itemAtCaret(state);
+  return item && !item.empty ? item.task : null;
+}
+
 export function activeTask(state: EditorState) {
-  return itemAtCaret(state)?.task?.checked ?? null;
+  return taskAtCaret(state)?.checked ?? null;
 }
 
 export function toggleTask(view: EditorView) {
   if (view.composing) return false;
   const { state } = view;
-  const task = itemAtCaret(state)?.task;
+  const task = taskAtCaret(state);
   if (!task) return false;
   view.dispatch({
     changes: { from: task.at, to: task.at + 1, insert: task.checked ? ' ' : 'x' },
@@ -84,10 +108,8 @@ function continueList(view: EditorView) {
   const { state } = view;
   const item = itemAtCaret(state);
   const at = state.selection.main.head;
-  if (!item || at < item.end) return false;
-  const { start, end, marker, indent, gap, task } = item;
-  const empty = at === end && state.doc.lineAt(at).to === end;
-  if (!empty && at === end) return false;
+  if (!item || at < item.end || (at === item.end && !item.empty)) return false;
+  const { start, marker, indent, gap, task, empty } = item;
   let next = marker;
   if (!empty && marker.length > 1) {
     const number = marker.slice(0, -1);

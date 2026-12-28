@@ -2,6 +2,7 @@ import { Menu } from '@rezics/ui/menu';
 import { Alert } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
+import { cn } from '@rezics/ui/utils';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +11,7 @@ import {
   FilePlus2,
   FolderOpen,
   History,
+  ListTodo,
   ListTree,
   Link2,
   Pencil,
@@ -226,6 +228,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
   }, [session]);
 
   const busy = session.pending !== null;
+  const taskAction = task === null ? 'Place the caret on a task' : task ? 'Reopen task' : 'Mark task complete';
   const fileActions = [
     {
       label: 'New',
@@ -358,19 +361,6 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               compact
               onClick={() => show(session.mode === 'source' ? 'preview' : 'source')}
             />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className={`ui-touch-target aria-pressed:bg-muted ${open ? 'max-[60rem]:hidden' : ''} ${session.mode === 'preview' ? 'max-[45rem]:hidden' : ''}`}
-              aria-label="Toggle task"
-              aria-pressed={task ?? false}
-              aria-keyshortcuts={isMac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter'}
-              title={`${task === null ? 'Place the caret on a task' : task ? 'Reopen task' : 'Mark task complete'} (${isMac ? '⇧⌘Enter' : 'Ctrl+Shift+Enter'})`}
-              disabled={busy || task === null}
-              onClick={() => manuscript.current?.toggleTask()}
-            >
-              {task ? <SquareCheck aria-hidden /> : <Square aria-hidden />}
-            </Button>
             <ToolbarButton
               label="Proof"
               icon={<BookCheck />}
@@ -381,9 +371,29 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               title={isMac ? 'Chapter proof (⇧⌘P)' : 'Chapter proof (Ctrl+Shift+P)'}
               onClick={() => setDialog('proof')}
             />
+            <ToolbarButton
+              label="Task"
+              icon={task === null ? <ListTodo /> : task ? <SquareCheck /> : <Square />}
+              compact
+              className={cn(
+                'aria-pressed:bg-muted lg:max-[80rem]:px-1.5 lg:max-[80rem]:[&>span:last-child]:hidden',
+                open && 'max-[60rem]:hidden',
+                session.mode === 'preview' && 'max-[45rem]:hidden',
+              )}
+              aria-label="Toggle task"
+              aria-pressed={task ?? false}
+              aria-keyshortcuts={isMac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter'}
+              title={`${taskAction} (${isMac ? '⇧⌘Enter' : 'Ctrl+Shift+Enter'})`}
+              disabled={busy || task === null}
+              onClick={() => manuscript.current?.toggleTask()}
+            />
           </div>
-          <div className="ms-auto flex shrink-0 items-center border-s ps-1" role="group" aria-label="File actions">
-            <div className="flex min-[50rem]:hidden">
+          <div
+            className="ms-auto flex shrink-0 items-center border-s ps-1 max-[23rem]:ps-0"
+            role="group"
+            aria-label="File actions"
+          >
+            <div className="flex min-[56rem]:hidden">
               <Menu
                 title="File actions"
                 sheetDescription={session.name}
@@ -391,6 +401,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                   <ToolbarButton
                     label="File"
                     aria-label="File actions"
+                    className="max-[26rem]:px-1.5 max-[26rem]:[&>span:last-of-type]:hidden max-[26rem]:[&>svg]:hidden"
                     icon={<FolderOpen />}
                     disclosure
                     disabled={busy}
@@ -399,7 +410,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 entries={fileActions.map(({ label, icon, onSelect }) => ({ type: 'item', label, icon, onSelect }))}
               />
             </div>
-            <div className="hidden gap-0.5 min-[50rem]:flex">
+            <div className="hidden gap-0.5 min-[56rem]:flex">
               {fileActions.map(({ label, icon, title, shortcut, keepLabel, onSelect }) => (
                 <ToolbarButton
                   key={label}
