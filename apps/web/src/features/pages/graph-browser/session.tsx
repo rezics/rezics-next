@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { candidateSession, useCandidateReading } from '../candidate-reading-application';
 import { useSession } from '../../../session/query';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
 import { readSubjectGraphBrowser } from './actions';
 import { GraphBrowserPage } from './view';

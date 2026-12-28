@@ -1,7 +1,7 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { within } from '@testing-library/dom';
-import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement, forwardRef, useState, type ReactNode } from 'react';
 import type { CopyDetailResult, CopyItem } from '../src/library/copies-read';
 import { m } from '../src/paraglide/messages.js';
@@ -30,7 +30,9 @@ mock.module('../src/library/copies-actions', () => ({
   readCopySubject() {},
   undoCopy() {},
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'current' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'current',
+}));
 mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => children,
   operationIsAdmitted: () => false,

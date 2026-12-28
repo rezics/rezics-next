@@ -519,8 +519,6 @@ function useDraftMediaCheck(
   return { check, checking };
 }
 
-export { csrfHeaders } from '../session/browser-state';
-
 export function draftFetch(body: DocumentSnapshot): typeof fetch {
   return Object.assign(
     (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {

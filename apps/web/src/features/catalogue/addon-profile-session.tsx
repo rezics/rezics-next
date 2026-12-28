@@ -3,7 +3,7 @@ import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { AddonProfile } from './addon-profile-view';
 import { addonFacts, type AddonAddress } from './addon-profile';
 import { loadAddonProfile, createCatalogueAddon } from './addon-profile-actions';

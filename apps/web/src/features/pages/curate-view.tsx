@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useContext, useLayoutEffect, useRef, useCallback } from 'react';
 import { getLocale } from '../../paraglide/runtime';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import {
   activateCuration,
   publishCuration,

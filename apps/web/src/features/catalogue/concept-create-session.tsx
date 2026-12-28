@@ -19,7 +19,7 @@ import {
 import { PageHeading } from '../../shell/page-heading';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import { editorRequest } from './editor-request';
 import type { readIdentityIntake } from './identity-intake';
