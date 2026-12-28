@@ -8,7 +8,9 @@ import { Fragment, useState, type ReactNode } from 'react';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { LinkedEditionSearch } from './linked-edition-search';
 import { EditionReadingOptions } from './edition-reading';
-import { useEditionFilterVisit } from './edition-filter-visit';
+import { EditionChoice } from './edition-choice';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { comparisonLimit, useEditionFilterVisit } from './edition-filter-visit';
 import { Button } from '@rezics/ui/shadcn/button';
 import { editionDescriptionLabel, workDescription } from '../../pages/work-shelf';
 import type { SelectedContext } from '@rezics/composition';
@@ -155,7 +157,6 @@ export function LiteraryAssertionView({
 }
 
 export function LiteraryNativeWindow({
-  comparison,
   editionVisit,
   searchEditions,
   window,
@@ -177,7 +178,6 @@ export function LiteraryNativeWindow({
   compact = false,
 }: {
   editionVisit?: { digest: string; viewer: string | null } | undefined;
-  comparison?: ((rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => ReactNode) | undefined;
   searchEditions: boolean;
   window: LiteraryWindow;
   rootId: string;
@@ -240,7 +240,7 @@ export function LiteraryNativeWindow({
   });
   const items = editionVisit ? window.rows.map(printing) : [];
   const filter = useEditionFilters(
-    comparison
+    editionVisit
       ? {
           work: rootId,
           rows: native.rows,
@@ -259,7 +259,7 @@ export function LiteraryNativeWindow({
   const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
   const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
   const showRestart = restartHref && (continued || state === 'unavailable');
-  const visible = comparison ? rows.filter(({ row }) => filter.matches(printing(row))) : rows;
+  const visible = editionVisit ? rows.filter(({ row }) => filter.matches(printing(row))) : rows;
   const { selection } = filter;
   const nextCursor = native.next;
   const readingKeyFor = (row: LiteraryRow) => JSON.stringify([row.key, row.id, filter.selectionKey]);
@@ -292,20 +292,30 @@ export function LiteraryNativeWindow({
               variant="outline"
               type="button"
               className="ui-control max-w-full whitespace-normal"
-              onClick={() => visit.next?.(nextHref, nextCursor, selection)}
+              onClick={() => visit.next?.(nextHref, selection)}
             >
               {m.literary_edition_next_page({}, o)}
             </Button>
           )}
         </details>
       )}
-      {comparison && (
-        <Fragment key={filter.selectionKey}>
-          {comparison(
-            visible.map(({ row }) => row),
-            filter.notes,
-          )}
-        </Fragment>
+      {editionVisit && (
+        <EditionChoice
+          key={filter.selectionKey}
+          work={rootId}
+          rows={visible.map(({ row }) => row).filter((row) => literaryGrain(row.type, definitions) === 'edition')}
+          notes={filter.notes}
+          node={native.node}
+          locale={locale}
+          realm={realm}
+          context={context}
+          reader={reader}
+          {...editionVisit}
+          returnToFor={returnToFor}
+          picks={visit.picks}
+          setPicks={visit.setPicks}
+          remember={(event, returnTo) => visit.remember(event, returnTo, selection)}
+        />
       )}
       {((state !== 'ready' && (!rows.length || state === 'preparing')) ||
         (!inline && (continued || showNextNotice))) && (
@@ -357,6 +367,7 @@ export function LiteraryNativeWindow({
                   filter.notes(other).join(' · ') === notes.join(' · '),
               );
             const readingKey = edition && editionVisit ? readingKeyFor(row) : undefined;
+            const picked = visit.picks.some((pick) => pick.id === row.id);
             const nextEdition =
               readingKey &&
               visible.slice(index + 1).find((item) => literaryGrain(item.row.type, definitions) === 'edition')?.row;
@@ -400,7 +411,7 @@ export function LiteraryNativeWindow({
                   {edition ? (
                     <div
                       className="flex min-w-0 items-start gap-4"
-                      onClickCapture={(event) => visit.remember(event, rowFocus, selection)}
+                      onClickCapture={(event) => visit.remember(event, rowReturn, selection)}
                     >
                       <Cover
                         subject={{ id: row.id, title: label, types: [row.type] }}
@@ -440,6 +451,33 @@ export function LiteraryNativeWindow({
                         {readingKey && editionVisit && (
                           <EditionReadingOptions
                             identity={{ ...editionVisit, row, work: rootId, realm, context, reader }}
+                            choice={
+                              row.id !== rootId && (
+                                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm has-disabled:cursor-default has-disabled:text-muted-foreground">
+                                  <Checkbox
+                                    checked={picked}
+                                    aria-describedby={titleId + ' ' + infoId}
+                                    disabled={!picked && visit.picks.length >= comparisonLimit}
+                                    onCheckedChange={(include) =>
+                                      visit.setPicks((current) =>
+                                        include
+                                          ? [
+                                              ...current,
+                                              {
+                                                id: row.id,
+                                                type: row.type,
+                                                membership: row.statement.id,
+                                                returnTo: rowReturn,
+                                              },
+                                            ]
+                                          : current.filter((pick) => pick.id !== row.id),
+                                      )
+                                    }
+                                  />
+                                  {m.literary_edition_keep({}, o)}
+                                </label>
+                              )
+                            }
                             titleId={titleId}
                             infoId={infoId}
                             locale={locale as Locale}
@@ -495,7 +533,7 @@ export function LiteraryNativeWindow({
             className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-3"
           >
             {previousHref && (
-              <a href={previousHref} className={action}>
+              <a href={previousHref} onClick={visit.turn} className={action}>
                 {m.literary_visit_previous({}, o)}
               </a>
             )}
@@ -505,12 +543,12 @@ export function LiteraryNativeWindow({
               </a>
             )}
             {nextHref && native.status === 200 && canRead && (
-              <a href={nextHref} className={action}>
+              <a href={nextHref} onClick={visit.turn} className={action}>
                 {m.subject_section_more({ label: title.text }, o)}
               </a>
             )}
             {showRestart && (
-              <a href={restartHref} className={action}>
+              <a href={restartHref} onClick={visit.turn} className={action}>
                 {m.subject_relation_restart({}, o)}
               </a>
             )}
