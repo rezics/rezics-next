@@ -68,7 +68,7 @@ function ScreenRoute() {
   const { id } = Route.useLoaderData();
   const locale = getLocale();
   const visitSearch = screenCurrentRouteVisit(location.searchStr, classificationHandoff);
-  const entry = `${location.pathname.replace(/\/$/u, '')}`;
+  const entry = new URL(location.publicHref, 'https://rezics.invalid').pathname.replace(/\/$/u, '');
   const globalHref = screenCurrentGlobalHref(entry, classificationHandoff);
   if (
     visitSearch.kind === 'invalid' ||
