@@ -78,6 +78,11 @@ export function RecordEditor({
     >
       <h2 className="text-xl font-semibold">
         {heading} · #{initial.id}
+        {dirty && (
+          <span role="status" className="ms-2 text-sm font-normal text-muted-foreground">
+            {copy.unsaved}
+          </span>
+        )}
       </h2>
       <label>
         {copy.title}

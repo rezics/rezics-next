@@ -24,7 +24,7 @@ import { projectCopy } from './project-copy';
 import type { ProjectSave } from './project-save';
 
 type Action = { kind: 'rename' | 'duplicate' | 'remove'; item: Entry } | { kind: 'create' | 'rescue' | 'leave' };
-export type Libraries = { device: TableLibrary; account: TableLibrary | null; key: string };
+export type Libraries = { device: TableLibrary; account: TableLibrary | null; key: string; refreshing: boolean };
 export type Enter = (location: Location, project?: Project) => void;
 type Props = {
   copy: TableCopy;
@@ -75,7 +75,7 @@ export function ProjectPanel({
 
   useLayoutEffect(() => () => work.current?.abort(), []);
   useEffect(() => {
-    if (!home) return;
+    if (!home || (location === 'account' && libraries.refreshing)) return;
     const controller = new AbortController();
     const { signal } = controller;
     setPage(undefined);
@@ -89,7 +89,7 @@ export function ProjectPanel({
       },
     );
     return () => controller.abort();
-  }, [home, library, path, refresh]);
+  }, [home, library, path, refresh, location, libraries.refreshing]);
 
   function prompt(next: Action, to = location) {
     setTarget(to);
@@ -147,7 +147,12 @@ export function ProjectPanel({
   }
   const linkCount = current.table.rows.filter((row) => row.reference).length;
   const needsName = action && action.kind !== 'remove' && action.kind !== 'leave';
-  const blocked = busy || error === 'uncertain' || error === 'changed' || error === 'denied';
+  const blocked =
+    busy ||
+    (target === 'account' && libraries.refreshing) ||
+    error === 'uncertain' ||
+    error === 'changed' ||
+    error === 'denied';
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const control = knowledgeControl + ' max-w-full whitespace-normal';
 
@@ -197,6 +202,8 @@ export function ProjectPanel({
               <>
                 <strong>{words.device}</strong> · {visibility}
               </>
+            ) : libraries.refreshing ? (
+              m.knowledge_private_preparing()
             ) : library.can('revise') ? (
               words.remote
             ) : (
@@ -208,7 +215,7 @@ export function ProjectPanel({
               {words[error]}
             </p>
           ) : null}
-          {!page && !error ? (
+          {location === 'account' && libraries.refreshing ? null : !page && !error ? (
             <p role="status">{m.knowledge_private_preparing()}</p>
           ) : (
             page && (

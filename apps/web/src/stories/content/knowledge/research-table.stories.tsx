@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
 import { tableNotes } from '../../../kernel/fake/knowledge-table-notes';
 import { tableCopy } from '../../../knowledge/table/copy';
 import { csvCopy } from '../../../knowledge/table/csv-copy';
 import { defaultView, emptyTable, type ResearchTable } from '../../../knowledge/table/records';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
+import { prepareTableLibrary } from '../../../kernel/fake/knowledge-tables';
+import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { sessionQuery } from '../../../session/query';
+import { PageStory, type PageStoryContext } from '../../page';
 
 const meta = {
   title: 'Content/Knowledge/Research table',
@@ -178,6 +181,70 @@ function prepareNotes(renamed: boolean) {
 const original = prepareNotes(false);
 const renamed = prepareNotes(true);
 const admitted = ['knowledge_document.private_read', 'knowledge_notebook.owned_list', 'knowledge_notebook.outline'];
+
+const accountOperations = [
+  ...admitted,
+  'knowledge_table.list',
+  'knowledge_table.read',
+  'knowledge_table.create',
+  'knowledge_table.revise',
+  'knowledge_table.rename',
+  'knowledge_table.delete',
+];
+
+function accountFixture() {
+  const releaseNotes = original();
+  const releaseTables = prepareTableLibrary({ ...crossings, views: [...crossings.views!].reverse() });
+  return () => {
+    releaseTables();
+    releaseNotes();
+  };
+}
+
+function accountEvents({ queryClient, router }: PageStoryContext) {
+  // Simulate the document receiving a renewed session, a withdrawn grant or a different user.
+  function update(event: KeyboardEvent) {
+    if (!event.altKey || !event.shiftKey || !['KeyR', 'KeyL', 'KeyU'].includes(event.code)) return;
+    event.preventDefault();
+    if (event.code === 'KeyR') queryClient.setQueryData(sessionQuery.queryKey, (state) => state && { ...state });
+    else if (event.code === 'KeyU') {
+      const subject = '0192f3a0-6c1e-7b2a-9d4e-000000000182';
+      setStoryRequestContext({ visitor: 'Signed In', accountId: subject, url: router.state.location.publicHref });
+      queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken: crypto.randomUUID() });
+    }
+    const viewer = viewerExposureLifetime(queryClient).getSnapshot();
+    if (viewer.state === 'signed-in' && event.code !== 'KeyR')
+      queryClient.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
+        subject: viewer.observation.subject,
+        admitted: [],
+      });
+  }
+  window.addEventListener('keydown', update, true);
+  return () => window.removeEventListener('keydown', update, true);
+}
+
+export const AccountTables: Story = {
+  parameters: {
+    admitted: accountOperations,
+    docs: {
+      description: {
+        story:
+          'Choose In my account and open Island crossings. Save a board and return through My tables. A second Island crossings is on the next page. The first applied edit loses its response once. Another visit edits Winter timetable first. Alt+Shift+R renews the session, Alt+Shift+L removes read access and Alt+Shift+U changes accounts. Reloading resets this synthetic library.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path="/knowledge?view=table"
+      prepareFixture={accountFixture}
+      onReady={accountEvents}
+    />
+  ),
+};
 
 export const NotebookSources: Story = {
   parameters: {
