@@ -1509,7 +1509,8 @@
         "services/kernel/src/semantic/active-context-read.ts",
         "services/kernel/src/semantic/global-context-read.ts",
         "services/kernel/src/semantic/subject-marker.ts",
-        "services/kernel/src/semantic/subject-visibility-point.ts"
+        "services/kernel/src/semantic/subject-visibility-point.ts",
+        "services/kernel/src/semantic/zone-catalogue-points.ts"
       ],
       "allowedDependencies": [
         "bounds",
