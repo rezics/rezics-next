@@ -1939,6 +1939,7 @@ export function ThreadReadingPost({
             <ReviewRatingSelection
               key={editKey}
               expectedReader={viewerId}
+              credential={lifetime.csrfToken}
               disabled={editSelectionLocked}
               subjectId={post.subjectIds[0]!}
               subjectType={

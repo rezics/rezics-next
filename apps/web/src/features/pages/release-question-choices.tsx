@@ -5,7 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import type { RatingQuestion } from '../../ratings/question-contract';
 import { meaningExcerpt } from '../../ratings/question-presentation';
 import { ReviewPageControls, useReviewPage } from '../../threads/review-page';
-import { readReviewRatingChoices } from '../../threads/review-vote-read';
+import { RatingSourceField, useRatingSources } from './rating-source-field';
 import { readReleaseQuestions } from './release-question-options';
 import { WorkQuestionSearch } from './work-question-search';
 
@@ -28,56 +28,12 @@ type Selected = Props & { realm: string; fixed: boolean };
 /** A fixed Realm comes from the current page. Otherwise choose one of this reader's joined Realms. */
 export function ReleaseQuestionChoices(props: Props) {
   const { viewer, locale, locked } = props;
-  const options = { locale: locale as never };
-  const [selection, select] = useState('');
-  const realms = useReviewPage(
-    !props.realm,
-    useCallback(
-      (cursor: string | null, signal: AbortSignal) =>
-        readReviewRatingChoices({
-          data: { source: 'realms', expectedReader: viewer, ...(cursor ? { cursor } : {}) },
-          signal,
-        }),
-      [viewer],
-    ),
-  );
-  const rows = realms.failed || realms.pending ? [] : (realms.page?.rows ?? []);
-  const realm = props.realm ?? rows.find((row) => row.id === selection)?.id;
-  const peers = identityPeers(
-    rows,
-    (row) => row.id,
-    (row) => [row.label],
-  );
-  const label = m.review_rating_source({}, options);
+  const source = useRatingSources(viewer, !props.realm);
+  const realm = props.realm ?? source.realm;
   return (
     <>
       {!props.realm && (
-        <div className="min-w-0 space-y-2">
-          {rows.length ? (
-            <ChoiceField
-              wrap
-              label={label}
-              value={realm ?? ''}
-              onValueChange={select}
-              disabled={locked}
-              items={[
-                { value: '', label: m.checkin_realm_choose({}, options) },
-                ...rows.map(({ id, label }) => ({
-                  value: id,
-                  label: peers.has(id) ? label + ' · ' + shortenIdentifier(id, peers.get(id)) : label,
-                })),
-              ]}
-            />
-          ) : (
-            !realms.pending &&
-            !realms.failed && (
-              <p role="status" className="text-sm">
-                {m.release_rating_no_realms({}, options)}
-              </p>
-            )
-          )}
-          {!locked && <ReviewPageControls {...realms} label={label} />}
-        </div>
+        <RatingSourceField source={source} credential={props.credential} disabled={locked} locale={locale} />
       )}
       {realm && <Questions key={realm} {...props} fixed={!!props.realm} realm={realm} />}
     </>
@@ -151,7 +107,12 @@ function QuestionPage({
                 label: (
                   <span>
                     <bdi>{label}</bdi>
-                    {(paged || peers.has(id)) && ' · ' + shortenIdentifier(id, peers.get(id))}
+                    {(paged || peers.has(id)) && (
+                      <span className="whitespace-nowrap">
+                        {' '}
+                        · <bdi>{shortenIdentifier(id, peers.get(id))}</bdi>
+                      </span>
+                    )}
                     <span className="option-meaning block text-sm text-muted-foreground" dir="auto">
                       {meaningExcerpt(meaning!)}
                     </span>

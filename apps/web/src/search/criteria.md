@@ -95,6 +95,9 @@ after composition ends. **Search all matches** and the page controls keep the sa
 Concept Types. Show a short identifier even for a single namesake on a later page. Keep focus
 in the editor during an explicit page request and reveal its first option above the action row.
 Retry the requested page or return to suggestions. Read the selected Concept's schemes directly.
+**Back to tag results** restores the search term, page and focus on the inspected option. For a
+single scheme, keep its disclosed name beside that result while the page remains open. Read the
+current reference again on selection. Never fetch details for every suggestion to identify namesakes.
 Keep the same short identifier beside the chosen name in the question and staged requirement or exclusion.
 After Apply or a fresh visit, use **Details** next to the selected public tags in **Length & tags**
 to check the exact Concept and scheme for each requirement or exclusion. Show identifiers there only

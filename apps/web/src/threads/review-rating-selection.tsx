@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { RatingSourceField, useRatingSources } from '../features/pages/rating-source-field';
 import { WorkQuestionSearch } from '../features/pages/work-question-search';
 import type { RatingQuestion } from '../ratings/question-contract';
 import { meaningExcerpt } from '../ratings/question-presentation';
@@ -11,14 +11,15 @@ import { reviewQuestionGrain, reviewQuestionLabels, useReviewQuestions } from '.
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { citationScore, recordedUnits, type ReviewRatingQuestionChoice } from './review-rating-display';
-import { readCurrentReviewVote, readReviewRatingChoices, readReviewRatingQuestion } from './review-vote-read';
+import { readCurrentReviewVote, readReviewRatingQuestion } from './review-vote-read';
 import { STANDARD_QUESTION_ID, isCurrentReviewVoteUnavailable } from './review-vote';
 import type { VoteCitation } from './post-writes';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
-import { ReviewPageControls, useReviewPage } from './review-page';
+import { ReviewPageControls } from './review-page';
 
 type Props = {
   expectedReader: string;
+  credential: string;
   subjectId: string;
   subjectType: string | undefined;
   realmId?: string;
@@ -47,8 +48,8 @@ export function ReviewRatingSelection(props: Props) {
       (row ?? button).focus();
     });
   }
-  const [realm, setRealm] = useState(props.realmId ?? '');
-  const [chosenRealm, setChosenRealm] = useState<{ id: string; label: string }>();
+  const source = useRatingSources(props.expectedReader, open && !props.disabled, props.realmId);
+  const { realm, realmLabel } = source;
   const grain = reviewQuestionGrain(props.subjectType);
   const [labels, setLabels] = useState<Record<string, ReviewRatingQuestionChoice>>(() =>
     Object.fromEntries(props.initialQuestions?.map((q) => [q.id, q]) ?? []),
@@ -76,29 +77,6 @@ export function ReviewRatingSelection(props: Props) {
     return () => abort.abort();
   }, [selectedIds, props.disabled, props.expectedReader]);
 
-  const scopes = useReviewPage(
-    open && !props.disabled,
-    useCallback(
-      (cursor, signal) =>
-        readReviewRatingChoices({
-          data: { source: 'realms', expectedReader: props.expectedReader, ...(cursor ? { cursor } : {}) },
-          signal,
-        }),
-      [props.expectedReader],
-    ),
-  );
-  const realms = [...(scopes.page?.rows ?? [])];
-  if (realm && !realms.some((row) => row.id === realm))
-    realms.unshift(chosenRealm ?? { id: realm, label: m.review_rating_board_realm() });
-  const realmPeers = identityPeers(
-    realms,
-    (row) => row.id,
-    (row) => [row.label],
-  );
-  const sources = realms.map(({ id, label }) => ({
-    value: id,
-    label: realmPeers.has(id) ? label + ' · ' + shortenIdentifier(id, realmPeers.get(id)) : label,
-  }));
   const visit = useThreadCreationVisit();
   const current = () => !props.disabled && visit.isEditable();
   function select(vote: VoteCitation, question: ReviewRatingQuestionChoice) {
@@ -160,24 +138,20 @@ export function ReviewRatingSelection(props: Props) {
           }}
         >
           <p className="text-sm text-muted-foreground">{m.review_rating_readers()}</p>
-          <ChoiceField
-            wrap
-            label={m.review_rating_source()}
-            value={realm}
+          <RatingSourceField
+            source={source}
+            global
+            credential={props.credential}
+            locale={getLocale()}
             disabled={props.disabled}
-            onValueChange={(id) => {
-              setRealm(id);
-              setChosenRealm(scopes.page?.rows.find((row) => row.id === id));
-            }}
-            items={[{ value: '', label: m.review_rating_global() }, ...sources]}
+            current={current}
           />
-          {props.disabled ? null : <ReviewPageControls {...scopes} label={m.review_rating_source()} />}
           <SourceQuestions
             key={JSON.stringify([props.expectedReader, props.subjectId, realm, grain])}
             {...props}
             grain={grain}
             realm={realm}
-            realmLabel={sources.find((row) => row.value === realm)?.label}
+            realmLabel={realmLabel}
             onSelect={select}
           />
           <a

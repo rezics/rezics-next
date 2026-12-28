@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BOOK_REVIEW_QUESTION_ID, PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { documentText, fromPlainText, subjectDefinition, subjectExtension, normalizeDocument } from '@rezics/document';
+import { entityPickerMessages } from '../../../../../../packages/ui/src/components/entity-picker-messages';
+import { uiCopyLocale } from '../../../../../../packages/ui/src/i18n/copy';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import accountRecording from '../../../kernel/recorded/accounts.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
@@ -90,14 +92,14 @@ const manyQuestions = Array.from({ length: 3 * directoryPageSize + 1 }, (_, inde
   revision: 1,
 }));
 
-function fixtureDirectoryPage<Row>(rows: Row[], search: URLSearchParams, directory: string) {
+function fixtureDirectoryPage<Row>(rows: Row[], search: URLSearchParams, directory: string, size = directoryPageSize) {
   const cursor = search.get('cursor');
   const match = cursor?.startsWith(directory + '/')
     ? /^([1-9][0-9]*)[+]==$/.exec(cursor.slice(directory.length + 1))
     : null;
   const offset = match ? Number(match[1]) : 0;
-  if (cursor !== null && (!match || offset >= rows.length || offset % directoryPageSize !== 0)) return null;
-  const end = offset + directoryPageSize;
+  if (cursor !== null && (!match || offset >= rows.length || offset % size !== 0)) return null;
+  const end = offset + size;
   return { rows: rows.slice(offset, end), next: end < rows.length ? directory + '/' + end + '+==' : null };
 }
 
@@ -108,20 +110,47 @@ const themeExamples = ['Friendship', 'Illustrations', 'Narrative voice', 'Memory
     name,
   }),
 );
-const linkedConcept = themeExamples[0]!;
-function withConcept() {
+// One review names five Concepts and embeds two more. Its seventh theme is the ninth Memory in Search.
+const memories = [
+  themeExamples[3]!,
+  ...Array.from({ length: 8 }, (_, index) => ({ id: directoryId(2032 + index), name: 'Memory' })),
+];
+const themeDirectory = [...themeExamples, ...memories.slice(1)];
+function withConcepts(links: typeof themeExamples) {
   const body = structuredClone(fromPlainText(initialText + ' ', 'blocks'));
-  body.doc.content![0]!.content!.push({
-    type: 'extensionInline',
-    attrs: {
-      id: 'friendship',
-      version: '1',
-      definition: subjectDefinition,
-      payload: { subjectId: linkedConcept.id, label: linkedConcept.name },
-      fallback: linkedConcept.name,
-    },
-  });
+  for (const { id, name } of links) {
+    body.doc.content![0]!.content!.push({
+      type: 'extensionInline',
+      attrs: {
+        id: name.toLowerCase(),
+        version: '1',
+        definition: subjectDefinition,
+        payload: { subjectId: id, label: name },
+        fallback: name,
+      },
+    });
+  }
   return normalizeDocument(body);
+}
+
+function themeSuggestions(search: URLSearchParams, concepts: typeof themeExamples) {
+  const text = search.get('q')?.toLowerCase() ?? '';
+  const exact = search.get('match');
+  const page = search.get('page') === '1';
+  const matches = concepts.filter(({ id, name }) => (exact ? id === exact : name.toLowerCase().includes(text)));
+  const result = fixtureDirectoryPage(matches, search, 'themes/' + encodeURIComponent(text), 8);
+  if (!result || (!page && search.has('cursor'))) return new Response(null, { status: 400 });
+  return Response.json({
+    types: { 'skos:Concept': { en: 'Concept', 'zh-Hant': '概念' } },
+    subjects: result.rows.map(({ id, name }) => ({
+      id,
+      type: 'skos:Concept',
+      labels: { en: name },
+      facts: {},
+      summary: null,
+    })),
+    ...(exact || page ? { next: result.next } : {}),
+  });
 }
 
 let revision: Revision | undefined;
@@ -140,15 +169,20 @@ const laterRating = { ...recordedRating, units: 17, revision: 3 };
 
 let refusedLabel = false;
 
-function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | 'filtered' | 'refused' = 'default') {
+type Scenario = 'default' | 'large' | 'themes' | 'changed' | 'filtered' | 'refused' | 'discover' | 'uncounted';
+
+function installFixture(scenario: Scenario = 'default') {
+  const discovery = scenario === 'discover' || scenario === 'uncounted';
   const refused = scenario === 'refused';
-  const filtered = scenario === 'filtered' || refused;
+  const filtered = scenario === 'filtered' || refused || discovery;
   refusedLabel = false;
   const large = scenario === 'large' || filtered;
-  const themes = scenario === 'themes';
+  const themes = scenario === 'themes' || discovery;
+  const concepts = discovery ? themeDirectory : themeExamples;
+  const links = themeExamples.slice(0, discovery ? 2 : 1);
   const changed = scenario === 'changed' || large;
   const openingScores = changed ? [recordedRating, citations[filtered ? 0 : 1]!] : [...citations];
-  let author = themeExamples.slice(0, 2);
+  let author = discovery ? [...themeExamples.slice(2), memories[1]!, memories[8]!] : themeExamples.slice(0, 2);
   let version = 0;
   revision = undefined;
   submission = undefined;
@@ -165,28 +199,28 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | '
       authorId: reviewer,
       availability: 'available' as const,
       title: reviewTitle,
-      body: themes ? withConcept() : fromPlainText(initialText, 'blocks'),
+      body: themes ? withConcepts(links) : fromPlainText(initialText, 'blocks'),
       subjectIds: [workId],
       voteCitation: openingScores[0] as VoteCitation | null,
       voteCitations: openingScores,
     },
   };
   const automatic = () =>
-    thread.firstPost.body.doc.content?.some(
-      (node) =>
-        !node.attrs?.conceal &&
-        node.content?.some((child) => {
-          const preview = subjectExtension(child);
-          return (
-            preview &&
-            'subjectId' in preview &&
-            preview.subjectId === linkedConcept.id &&
-            !child.marks?.some((mark) => mark.type === 'spoiler')
-          );
-        }),
-    )
-      ? [linkedConcept]
-      : [];
+    links.filter((link) =>
+      thread.firstPost.body.doc.content?.some(
+        (node) =>
+          !node.attrs?.conceal &&
+          node.content?.some((child) => {
+            const preview = subjectExtension(child);
+            return (
+              preview &&
+              'subjectId' in preview &&
+              preview.subjectId === link.id &&
+              !child.marks?.some((mark) => mark.type === 'spoiler')
+            );
+          }),
+      ),
+    );
   const currentQuestion = (row: (typeof questions)[number]) => ({
     id: row.id,
     label: row.label,
@@ -226,37 +260,36 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | '
     if (
       pathname === '/api/search/suggestions' &&
       searchParams.get('filter') === JSON.stringify({ type: { in: ['skos:Concept'] } })
-    ) {
-      const text = searchParams.get('q')?.toLowerCase() ?? '';
-      return Response.json({
-        types: { 'skos:Concept': { en: 'Concept', 'zh-Hant': '概念' } },
-        subjects: themeExamples
-          .filter(({ name }) => name.toLowerCase().includes(text))
-          .map(({ id, name }) => ({ id, type: 'skos:Concept', labels: { en: name }, facts: {}, summary: null })),
-      });
-    }
+    )
+      return themeSuggestions(searchParams, concepts);
     if (origin !== storyKernelOrigin) return previous(input, init);
-    if (themes && pathname === '/v1/subjects/previews' && searchParams.get('ids') === linkedConcept.id)
-      return Response.json({
-        previews: [
-          {
-            original: linkedConcept.id,
-            summary: {
-              id: linkedConcept.id,
-              label: { value: linkedConcept.name },
-              types: ['skos:Concept'],
-              cover: null,
-            },
-            artwork: [],
-          },
-        ],
-      });
+    if (themes && pathname === '/v1/subjects/previews') {
+      const ids = searchParams.get('ids')?.split(',');
+      if (ids?.every((id) => links.some((link) => link.id === id)))
+        return Response.json({
+          previews: links
+            .filter((link) => ids.includes(link.id))
+            .map(({ id, name }) => ({
+              original: id,
+              summary: { id, label: { value: name }, types: ['skos:Concept'], cover: null },
+              artwork: [],
+            })),
+        });
+    }
     if (request.method === 'GET') {
       if (
         pathname === `/v1/subjects/${workId}/threads` &&
         searchParams.get('place') === thread.placeId &&
         searchParams.get('kind') === 'review'
       ) {
+        const ids = reviewTagIds(
+          author.map((tag) => tag.id),
+          automatic().map((tag) => tag.id),
+        );
+        const selected = searchParams.get('reviewTagId');
+        const name = (id: string) => concepts.find((item) => item.id === id)?.name;
+        const total = searchParams.get('reviewTotal') === '1' && !searchParams.get('cursor');
+        const ranked = () => rankReviewThemes(new Map([...ids].map((id) => [id, 1])), name);
         if (filtered) {
           const reviewQuery = bookFixtureReviewQuery('review', searchParams);
           const sort = bookFixtureSort(searchParams);
@@ -266,7 +299,10 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | '
             ...thread,
             firstPost: { ...row.firstPost, ...thread.firstPost },
           };
-          const rows = matchingBookReviews([published], reviewQuery, sort);
+          const { reviewTagId, ...criteria } = reviewQuery ?? {};
+          const matches = !reviewTagId || (discovery && ids.has(reviewTagId));
+          const rows = matchingBookReviews(matches ? [published] : [], criteria, sort);
+          const incomplete = scenario === 'uncounted';
           return Response.json({
             ...communityThreadPage(
               'review',
@@ -279,15 +315,16 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | '
             ),
             reviewQuery,
             sort,
-            reviewTotal: { state: 'exact', value: rows.length },
+            ...(total
+              ? { reviewTotal: incomplete ? { state: 'incomplete' } : { state: 'exact', value: rows.length } }
+              : {}),
+            ...(selected
+              ? { selectedReviewTagName: name(selected) }
+              : discovery && total && !incomplete && rows.length
+                ? { reviewTags: ranked() }
+                : {}),
           });
         }
-        const ids = reviewTagIds(
-          author.map((tag) => tag.id),
-          automatic().map((tag) => tag.id),
-        );
-        const selected = searchParams.get('reviewTagId');
-        const name = (id: string) => themeExamples.find((item) => item.id === id)?.name;
         const rows = themes && (!selected || ids.has(selected)) ? [thread] : [];
         const page = communityThreadPage(
           'review',
@@ -303,8 +340,7 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | '
           ),
         );
         if (!themes) return Response.json(page);
-        const reviewTags = rankReviewThemes(new Map([...ids].map((id) => [id, 1])), name);
-        const total = searchParams.get('reviewTotal') === '1' && !searchParams.get('cursor');
+        const reviewTags = ranked();
         return Response.json({
           ...page,
           ...(total ? { reviewTotal: { state: 'exact', value: rows.length } } : {}),
@@ -452,8 +488,7 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | '
         thread.firstPost.voteCitation = revision.voteCitations[0] ?? null;
         thread.firstPost.voteCitations = revision.voteCitations;
       }
-      if (revision.reviewTagIds)
-        author = revision.reviewTagIds.map((id) => themeExamples.find((item) => item.id === id)!);
+      if (revision.reviewTagIds) author = revision.reviewTagIds.map((id) => concepts.find((item) => item.id === id)!);
       return Response.json({ post: thread.firstPost });
     }
     return previous(input, init);
@@ -469,6 +504,8 @@ const fixtures = {
   default: installFixture,
   large: () => installFixture('large'),
   filtered: () => installFixture('filtered'),
+  discover: () => installFixture('discover'),
+  uncounted: () => installFixture('uncounted'),
   refused: () => installFixture('refused'),
   themes: () => installFixture('themes'),
   changed: () => installFixture('changed'),
@@ -476,16 +513,16 @@ const fixtures = {
 
 function ReviewStory({ edit, scenario = 'default' }: { edit?: boolean; scenario?: keyof typeof fixtures }) {
   const locale = getLocale();
+  const reviews = subjectViewHref(subject, locale, 'reviews') + '?reviewPlace=' + questions[1].realmId;
+  const criterion = '&ratingQuestionId=' + questions[0].id;
   const entry =
-    scenario === 'filtered' || scenario === 'refused'
-      ? subjectViewHref(subject, locale, 'reviews') +
-        '?reviewPlace=' +
-        questions[1].realmId +
-        '&ratingQuestionId=' +
-        questions[0].id
-      : edit
-        ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
-        : `/${locale}/subjects/${workId}/publish/${PAGE_GLOBAL_CONTEXT}/review`;
+    scenario === 'discover' || scenario === 'uncounted'
+      ? reviews + '&q=conversations&sort=oldest' + (scenario === 'uncounted' ? '&stars=7' : criterion)
+      : scenario === 'filtered' || scenario === 'refused'
+        ? reviews + criterion
+        : edit
+          ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
+          : `/${locale}/subjects/${workId}/publish/${PAGE_GLOBAL_CONTEXT}/review`;
   return (
     <PageStory
       visitor="Signed In"
@@ -818,6 +855,112 @@ export const LargeRatingDirectoryPagination: Story = {
     await chooseSelectOptionByName(view.getByRole('combobox', { name: m.home_question_label() }), /lead character/);
     await userEvent.click(await view.findByRole('button', { name: m.review_rating_cite({ units: '8/10' }) }));
     await expect(selectedRow(canvasElement, questions[0].label).getByText('8/10')).toBeVisible();
+  },
+};
+
+export const FindReviewTheme: Story = {
+  name: 'Find a theme beyond the six leading Concepts',
+  render: () => <ReviewStory scenario="discover" />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Find a theme and search for Memory. Choose Search all matches, then Next page. The ninth Memory matches this review. Paste 019384da-715b-7000-8001-000000002038 to try a different Memory with no reviews.',
+      },
+    },
+  },
+};
+
+async function openThemeSearch(canvasElement: HTMLElement) {
+  const summary = await within(canvasElement).findByText(
+    m.review_theme_find(),
+    { selector: 'summary' },
+    { timeout: 10_000 },
+  );
+  await userEvent.click(summary);
+  const panel = within(summary.closest('details')!);
+  const input = await panel.findByRole('combobox', { name: m.review_theme_find() });
+  await waitFor(() => expect(input).toHaveFocus());
+  return { panel, input };
+}
+
+async function selectedMemory(canvasElement: HTMLElement, id: string, rating: Record<string, string>) {
+  return waitFor(
+    () => {
+      const clear = canvasElement.querySelector<HTMLAnchorElement>(`[data-review-theme="${id}"]`)!;
+      expect(clear).toHaveTextContent(m.review_theme_clear());
+      expect(clear).toHaveTextContent('Memory');
+      expect(clear).toHaveTextContent(id.slice(-6));
+      expect(Object.fromEntries(new URL(clear.href).searchParams)).toEqual({
+        reviewPlace: questions[1].realmId,
+        q: 'conversations',
+        sort: 'oldest',
+        ...rating,
+      });
+      expect(canvasElement.querySelector('[data-slot="review-theme-search"] [role="combobox"]')).toBeNull();
+      return clear;
+    },
+    { timeout: 10_000 },
+  );
+}
+
+export const NinthReviewTheme: Story = {
+  name: 'Interaction · find the ninth Memory and return to filtered Reviews',
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory scenario="discover" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const leading = () => canvasElement.querySelectorAll('[data-review-theme]');
+    const last = memories[8]!.id;
+    const labels = entityPickerMessages[uiCopyLocale(getLocale())];
+    await waitFor(() => expect(leading()).toHaveLength(6), { timeout: 10_000 });
+    await expect(canvasElement.querySelector(`[data-review-theme="${last}"]`)).toBeNull();
+    const { panel, input } = await openThemeSearch(canvasElement);
+    await userEvent.type(input, 'Memory');
+    await userEvent.click(await panel.findByRole('button', { name: labels.all }));
+    await userEvent.click(await panel.findByRole('button', { name: labels.next }));
+    await userEvent.click(await panel.findByRole('option', { name: new RegExp(last) }));
+    const criterion = { ratingQuestionId: questions[0].id };
+    await selectedMemory(canvasElement, last, criterion);
+    await userEvent.click(await canvas.findByRole('link', { name: reviewTitle }));
+    await canvas.findByRole('heading', { level: 1, name: reviewTitle }, { timeout: 10_000 });
+    window.history.back();
+    const clear = await selectedMemory(canvasElement, last, criterion);
+    await expect(await canvas.findByRole('link', { name: reviewTitle })).toBeVisible();
+    await userEvent.click(clear);
+    await waitFor(() => expect(leading()).toHaveLength(6));
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-review-criterion]')).toHaveTextContent(questions[0].label),
+    );
+  },
+};
+
+export const UncountedReviewThemes: Story = {
+  name: 'Interaction · change an exact theme without a count summary',
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory scenario="uncounted" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('link', { name: reviewTitle }, { timeout: 10_000 });
+    await expect(canvasElement.querySelector('[data-review-theme]')).toBeNull();
+    const choose = async (id: string, text: string) => {
+      const { panel } = await openThemeSearch(canvasElement);
+      await userEvent.paste(text);
+      await userEvent.click(await panel.findByRole('option', { name: /Memory/ }));
+      return selectedMemory(canvasElement, id, { stars: '7' });
+    };
+    const empty = memories[7]!.id;
+    await choose(empty, `/${getLocale()}/subjects/${empty}/memory`);
+    await expect(await canvas.findByText(m.search_no_results())).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: reviewTitle })).toBeNull();
+    const clear = await choose(memories[8]!.id, memories[8]!.id);
+    await expect(await canvas.findByRole('link', { name: reviewTitle })).toBeVisible();
+    await userEvent.click(clear);
+    await waitFor(() => expect(canvasElement.querySelector('[data-review-theme]')).toBeNull());
+    await expect(canvasElement.querySelector('[data-slot="book-review-active-stars"]')).toHaveAttribute(
+      'data-stars',
+      '7',
+    );
   },
 };
 

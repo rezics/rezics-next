@@ -215,6 +215,11 @@ The work's list shows [theme counts](../../../../docs/catalogue/community.md#rev
 the publication destination unchanged. Open the source picker immediately after its trigger so the next
 Tab reaches the choices even with other citations in the draft.
 
+When memberships span pages, [find a joined source](../features/pages/rating-source-field.tsx)
+by address, link or ID. Confirm current membership before offering that source. Retain the
+selected source and question while browsing other pages. The question directory still checks
+read access for the current visit.
+
 Write and Edit use the [same directory](./review-questions.ts) as the full Reviews filter. Use the exact
 Subject type from the opening or its [admitted review target](./thread-page-view.tsx) to distinguish
 work and release questions. In a Realm, search the beginning of the question name or browse its active

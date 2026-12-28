@@ -46,8 +46,10 @@ export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
     pending,
     failed,
     previous: address.length > 1 ? () => setRequest(address.slice(0, -1)) : undefined,
+    previousIsFirst: address.length > 1 && !address.at(-2)?.cursor,
     // An expired continuation on the first Next still needs a route back to a fresh first page.
-    first: address.at(-1)?.cursor || (failed && request.at(-1)?.cursor) ? () => setRequest(firstCursorPage()) : undefined,
+    first:
+      address.at(-1)?.cursor || (failed && request.at(-1)?.cursor) ? () => setRequest(firstCursorPage()) : undefined,
     next: forward ? () => setRequest(forward) : undefined,
     retry: () => setRequest([...request]),
   };
@@ -58,6 +60,7 @@ export function ReviewPageControls({
   pending,
   failed,
   previous,
+  previousIsFirst,
   first,
   next,
   retry,
@@ -67,12 +70,7 @@ export function ReviewPageControls({
     if (!pending) action?.();
   };
   return (
-    <div
-      role="group"
-      aria-label={label}
-      aria-busy={pending}
-      className="flex min-w-0 flex-wrap gap-2"
-    >
+    <div role="group" aria-label={label} aria-busy={pending} className="flex min-w-0 flex-wrap gap-2">
       {pending ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.candidate_loading()}
@@ -83,23 +81,51 @@ export function ReviewPageControls({
           <p role="alert" className="w-full text-sm">
             {m.subject_section_failed()}
           </p>
-          <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(retry)}>
+          <Button
+            className="ui-control-sm"
+            variant="outline"
+            size="sm"
+            type="button"
+            aria-disabled={pending}
+            onClick={() => move(retry)}
+          >
             {m.library_my_ratings_retry_page()}
           </Button>
         </>
       ) : null}
-      {first ? (
-        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(first)}>
+      {first && !previousIsFirst ? (
+        <Button
+          className="ui-control-sm"
+          variant="outline"
+          size="sm"
+          type="button"
+          aria-disabled={pending}
+          onClick={() => move(first)}
+        >
           {m.library_collections_first_page()}
         </Button>
       ) : null}
       {previous ? (
-        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(previous)}>
+        <Button
+          className="ui-control-sm"
+          variant="outline"
+          size="sm"
+          type="button"
+          aria-disabled={pending}
+          onClick={() => move(previous)}
+        >
           {m.public_account_previous_page()}
         </Button>
       ) : null}
       {next ? (
-        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(next)}>
+        <Button
+          className="ui-control-sm"
+          variant="outline"
+          size="sm"
+          type="button"
+          aria-disabled={pending}
+          onClick={() => move(next)}
+        >
           {m.threads_next_page()}
         </Button>
       ) : null}

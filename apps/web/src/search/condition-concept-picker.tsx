@@ -1,7 +1,8 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { cn } from '@rezics/ui/utils';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FilterDocument, FilterStatement } from '@rezics/filter';
-import { CheckIcon } from 'lucide-react';
+import { ArrowLeft, CheckIcon, ChevronRight } from 'lucide-react';
 import { canSearchAll } from './picker-suggestions';
 import { PickerNavigation, type PickerPosition } from './picker-navigation';
 import type { BookTagDraft } from './book-tag-draft';
@@ -27,14 +28,19 @@ type ConceptFilterDocument = { statement: Extract<FilterStatement, { in: readonl
 type SearchWindow = PickerPosition & { owner: string };
 type SearchView =
   | Readonly<{ owner: string; phase: 'loading'; retryable: boolean }>
-  | Readonly<{ owner: string; phase: 'settled'; result: ConditionConceptSuggestions }>;
+  | Readonly<{
+      owner: string;
+      phase: 'settled';
+      result: ConditionConceptSuggestions;
+      inspected?: ReadonlyMap<string, string>;
+    }>;
 type ReferenceView =
   | Readonly<{ owner: string; phase: 'loading'; retryable: boolean }>
   | Readonly<{ owner: string; phase: 'settled'; result: ConditionConceptReference }>;
 type FocusIntent =
   | Readonly<{ kind: 'open'; visit: number }>
   | Readonly<{ kind: 'close'; visit: number }>
-  | Readonly<{ kind: 'search'; owner: string; from: HTMLElement }>
+  | Readonly<{ kind: 'search'; owner: string; from: HTMLElement; row?: number }>
   | Readonly<{ kind: 'reference'; owner: string; from: HTMLElement }>;
 
 function ownsFocusOrLostTrigger(from: HTMLElement): boolean {
@@ -210,7 +216,12 @@ function ConceptPicker({
   const nextReferenceOwner = makeReferenceOwner(targetId, open, visitEpoch, referenceAttempt);
   currentSearchOwner.current = nextSearchOwner;
   currentReferenceOwner.current = nextReferenceOwner;
-  const currentSearchView = searchView?.owner === nextSearchOwner ? searchView : undefined;
+  const retained = searchView?.owner === nextSearchOwner && searchView.phase === 'settled' ? searchView : undefined;
+  const returnRow =
+    pending && retained?.result.status === 'ready'
+      ? retained.result.choices.findIndex((entry) => entry.id === pending.choice.id)
+      : -1;
+  const currentSearchView = !pending && searchView?.owner === nextSearchOwner ? searchView : undefined;
   const searchResult = currentSearchView?.phase === 'settled' ? currentSearchView.result : undefined;
   const choices = searchResult?.status === 'ready' ? searchResult.choices : [];
   const peers = identityPeers(
@@ -335,8 +346,6 @@ function ConceptPicker({
     setReferenceAttempt(attempt);
     referenceRun.current += 1;
     if (tagDraft) {
-      setQuery('');
-      setWindowState(undefined);
       const code = shortenIdentifier(next.id, peers.get(next.id));
       const hint = peers.has(next.id) || page ? code : undefined;
       const name = !next.label || next.label === next.id ? code : hint ? next.label + ' · ' + hint : next.label;
@@ -356,6 +365,19 @@ function ConceptPicker({
     referenceViewRef.current = loading;
     setReferenceView(loading);
     focusIntent.current = { kind: 'reference', owner, from };
+  };
+  const backToTags = (from: HTMLElement) => {
+    if (!tagDraft || !pending || returnRow < 0 || !retained) return;
+    // Suggestions have no scheme. Keep only labels the reader inspected on this exact page.
+    // Picking a row again still resolves its current reference before accepting a filter.
+    const onlyScheme = readyReference?.schemes.length === 1 ? readyReference.schemes[0] : undefined;
+    const inspected = new Map(retained.inspected);
+    if (onlyScheme?.label) inspected.set(pending.choice.id, onlyScheme.label);
+    else inspected.delete(pending.choice.id);
+    setSearchView({ ...retained, inspected });
+    referenceRun.current += 1;
+    focusIntent.current = { kind: 'search', owner: retained.owner, from, row: returnRow };
+    tagDraft.begin();
   };
   const requestSearch = (from: HTMLElement, position: SearchWindow | undefined, retryable = false) => {
     if (disabled || searchLoading) return;
@@ -404,7 +426,7 @@ function ConceptPicker({
   );
 
   useEffect(() => {
-    if (!open || composing || !lookup.enabled || !lookup.filter || !query.trim()) return;
+    if (!open || pending || composing || !lookup.enabled || !lookup.filter || !query.trim()) return;
     if (searchViewRef.current?.owner === nextSearchOwner && searchViewRef.current.phase === 'settled') return;
     const controller = new AbortController();
     let active = true;
@@ -432,7 +454,7 @@ function ConceptPicker({
       active = false;
       controller.abort();
     };
-  }, [open, composing, lookup.enabled, lookup.filter, query, locale, requestLookup, nextSearchOwner, page]);
+  }, [open, pending, composing, lookup.enabled, lookup.filter, query, locale, requestLookup, nextSearchOwner, page]);
 
   const shouldReadReference =
     lookup.enabled && !!targetId && !!lookup.releaseDigest && (open || (!hasOpened.current && !!existingId));
@@ -517,7 +539,13 @@ function ConceptPicker({
         focusIntent.current = undefined;
         return;
       }
+      const row = intent.row === undefined ? undefined : resultsElement.current?.querySelectorAll('button')[intent.row];
       const destination = resultsElement.current ?? searchStatusElement.current;
+      if (row) {
+        moveFocus(row);
+        focusIntent.current = undefined;
+        return;
+      }
       if (destination) {
         destination.focus({ preventScroll: true });
         revealInPanel(destination.querySelector<HTMLElement>('button') ?? destination);
@@ -605,6 +633,18 @@ function ConceptPicker({
       aria-labelledby={pending ? resultsId : undefined}
       aria-describedby={pending && message ? referenceStatusId : undefined}
     >
+      {pending && returnRow >= 0 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="ui-touch-target h-auto w-fit max-w-full whitespace-normal"
+          onClick={(event) => backToTags(event.currentTarget)}
+        >
+          <ArrowLeft aria-hidden />
+          {m.search_book_back_to_tags({}, options)}
+        </Button>
+      )}
       {pending && (
         <p id={resultsId} className="font-medium wrap-anywhere">
           {m.search_book_tag_question({ tag: pending.name }, options)}
@@ -769,6 +809,9 @@ function ConceptPicker({
               onChange={(position, from) => requestSearch(from, position && { ...position, owner: queryOwner })}
             />
           )}
+          {tagDraft && peers.size > 0 && (
+            <p className="text-sm text-muted-foreground">{m.search_book_check_tag({}, options)}</p>
+          )}
           {choices.length > 0 ? (
             <ul
               id={resultsId}
@@ -789,15 +832,22 @@ function ConceptPicker({
                     type="button"
                     variant={choice?.id === entry.id ? 'secondary' : 'ghost'}
                     size="sm"
-                    className="ui-touch-target h-auto max-w-full scroll-mb-28 whitespace-normal wrap-anywhere"
+                    className={cn(
+                      'ui-touch-target h-auto max-w-full scroll-mb-28 whitespace-normal wrap-anywhere',
+                      tagDraft && 'w-full justify-start text-start',
+                    )}
                     aria-pressed={choice?.id === entry.id}
                     onClick={(event) => pick(entry, event.currentTarget)}
                     disabled={disabled}
                   >
                     {entry.label && entry.label !== entry.id && <bdi>{entry.label}</bdi>}
                     {(!entry.label || entry.label === entry.id || page || peers.has(entry.id)) && (
-                      <span className="text-muted-foreground">{shortenIdentifier(entry.id, peers.get(entry.id))}</span>
+                      <bdi dir="ltr" className="text-muted-foreground tabular-nums">
+                        {shortenIdentifier(entry.id, peers.get(entry.id))}
+                      </bdi>
                     )}
+                    {retained?.inspected?.has(entry.id) && <bdi>{retained.inspected.get(entry.id)}</bdi>}
+                    {tagDraft && <ChevronRight aria-hidden className="ms-auto shrink-0 text-muted-foreground" />}
                   </Button>
                 </li>
               ))}

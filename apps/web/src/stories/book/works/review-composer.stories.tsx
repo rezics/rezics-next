@@ -6,6 +6,7 @@ import { communityRegionAnchor, subjectPublicationHref } from '../../../features
 import { reviewMembership } from '../../support/review-membership';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import memberships from '../../../kernel/recorded/my-realms.json';
+import publicClub from '../../../kernel/recorded/realm.json';
 import {
   chamberRealm,
   chamberReviewId,
@@ -13,7 +14,7 @@ import {
   prepareClassicBookFixture,
   publishEarlierChamberReview,
 } from '../../../kernel/fake/classic-books';
-import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
+import { classicBook, classicFixtureId, classicSummary } from '../../../kernel/fixtures/classic-books';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -234,6 +235,115 @@ export const NoMemberships: Story = {
 export const MatchingNames: Story = {
   ...WriteAReview,
   beforeEach: () => prepareDestinationPages(false),
+};
+
+const circleAddress = 'red-chamber-readers';
+
+function prepareJoinedDestinations() {
+  const original = globalThis.fetch;
+  const circle = {
+    ...publicClub.realm,
+    realmId: chamberRealm.id,
+    title: chamberRealm.title,
+    address: circleAddress,
+    headRevisionId: classicFixtureId(work.id, 7700),
+  };
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== storyKernelOrigin) return original(input, init);
+    if (url.pathname === '/v1/me/realms') {
+      // The joined destination occurs only in the final window. Construct only the requested page.
+      const page = Number(url.searchParams.get('cursor') ?? 1);
+      if (page === 1) return Response.json({ items: memberships.items, next: '2' });
+      if (page === 2) return Response.json({ items: [], next: '3' });
+      if (page === 500) return Response.json({ items: [reviewMembership(circle.realmId, circle.title)], next: null });
+      return Response.json({
+        items: [reviewMembership(classicFixtureId(work.id, 8000 + page), `Poetry circle ${page}`)],
+        next: String(page + 1),
+      });
+    }
+    for (const realm of [publicClub.realm, circle]) {
+      if (url.pathname === `/v1/realmAddresses/${realm.address}`) return Response.json({ realmId: realm.realmId });
+      const path = `/v1/realms/${realm.realmId}`;
+      if (url.pathname === path) return Response.json({ realm });
+      if (url.pathname === path + '/members/me') {
+        const member = realm === circle;
+        return Response.json({ state: member ? 'member' : 'none', since: member ? circle.createdAt : null });
+      }
+      if (url.pathname === path + '/participation') return new Response(null, { status: 204 });
+    }
+    return original(input, init);
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+  };
+}
+
+async function openJoinedDestinations(context: { canvasElement: HTMLElement }) {
+  const back = await composerReady(context);
+  const writer = within(back.closest('article')!);
+  const title = writer.getByRole('textbox', { name: m.thread_title_label() });
+  await userEvent.type(title, 'The garden in winter');
+  const change = writer.getByRole('button', { name: m.thread_review_change_place() });
+  await userEvent.click(change);
+  const picker = within(await writer.findByRole('region', { name: m.thread_review_choose_realm() }));
+  await picker.findByRole('button', { name: memberships.items[0]!.name });
+  return { writer, picker, title, change };
+}
+
+export const KnownJoinedRealm: Story = {
+  beforeEach: prepareJoinedDestinations,
+  render: () => <BookReview />,
+  play: async (context) => {
+    const { writer, picker, title, change } = await openJoinedDestinations(context);
+    const input = picker.getByRole('textbox', { name: m.realm_picker_input() });
+    await userEvent.click(input);
+    await userEvent.paste(publicClub.realm.realmId);
+    await userEvent.keyboard('{Enter}');
+    await expect(await picker.findByText(m.my_realms_standing_none())).toBeVisible();
+    await expect(picker.queryByRole('button', { name: m.home_realm_select() })).toBeNull();
+    await userEvent.clear(input);
+    await userEvent.paste(`${window.location.origin}/${getLocale()}/realms/by-address/${circleAddress}`);
+    await userEvent.keyboard('{Enter}');
+    const choose = await picker.findByRole('button', { name: m.home_realm_select() });
+    await expect(choose).toHaveAccessibleDescription(expect.stringContaining(chamberRealm.title));
+    await userEvent.click(choose);
+    await expect(await writer.findByRole('button', { name: m.thread_review_copy_continue() })).toBeEnabled();
+    await userEvent.click(writer.getByRole('button', { name: m.thread_authoring_stay() }));
+    await expect(change).toHaveFocus();
+    await expect(title).toHaveValue('The garden in winter');
+    await userEvent.click(change);
+    const reopened = await writer.findByRole('textbox', { name: m.realm_picker_input() });
+    await userEvent.type(reopened, `r/${circleAddress}{Enter}`);
+    await expect(await writer.findByRole('button', { name: m.home_realm_select() })).toBeEnabled();
+    await expect(writer.getByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
+  },
+};
+
+export const PreviousRealmPage: Story = {
+  beforeEach: prepareJoinedDestinations,
+  render: () => <BookReview />,
+  play: async (context) => {
+    const { picker, title } = await openJoinedDestinations(context);
+    const more = () => picker.findByRole('button', { name: m.realms_more() });
+    await userEvent.click(await more());
+    await picker.findByText(m.public_account_realms_more());
+    await expect(picker.queryByRole('button', { name: m.realm_members_previous() })).toBeNull();
+    await expect(picker.getByRole('button', { name: m.realms_first_page() })).toBeEnabled();
+    await userEvent.click(await more());
+    await picker.findByRole('button', { name: 'Poetry circle 3' });
+    await userEvent.click(picker.getByRole('button', { name: m.realm_members_previous() }));
+    await picker.findByText(m.public_account_realms_more());
+    await userEvent.click(await more());
+    await picker.findByRole('button', { name: 'Poetry circle 3' });
+    const input = picker.getByRole('textbox', { name: m.realm_picker_input() });
+    await userEvent.type(input, `${chamberRealm.id}{Enter}`);
+    await picker.findByRole('button', { name: m.home_realm_select() });
+    await userEvent.click(picker.getByRole('button', { name: m.header_search_clear() }));
+    await expect(input).toHaveFocus();
+    await expect(picker.getByRole('button', { name: 'Poetry circle 3' })).toBeEnabled();
+    await expect(title).toHaveValue('The garden in winter');
+  },
 };
 
 async function ratedDraft(context: { canvasElement: HTMLElement }) {

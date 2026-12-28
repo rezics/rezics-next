@@ -61,8 +61,8 @@ export interface EntityPickerProps {
   /** Open a complete search on request while keeping the initial suggestions compact. */
   searchPage?: EntityPickerPageSearch | undefined;
   canSearchAll?: ((text: string) => boolean) | undefined;
-  /** Builds cover variant URLs; the site owns the media route. */
-  src: CoverSrc;
+  /** Pass null for a text directory where a cover cannot distinguish choices. */
+  src: CoverSrc | null;
   /** The accessible name of the search box. */
   label: string;
   placeholder?: string;
@@ -435,10 +435,17 @@ export function EntityPicker({
   const { previous: previousPage, following: nextPage } = pickerPages(page, next);
   useIsomorphicLayoutEffect(() => {
     const input = inputRef.current;
-    if (inlineResults && page && !busy && input && input === input.ownerDocument.activeElement) {
+    if (
+      inlineResults &&
+      expanded &&
+      (page || showAll) &&
+      !busy &&
+      input &&
+      input === input.ownerDocument.activeElement
+    ) {
       listRef.current?.parentElement?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
-  }, [inlineResults, page, busy]);
+  }, [inlineResults, expanded, page, showAll, busy]);
   function move(position?: Position) {
     if (busy || isDisabled || !expanded) return;
     inputRef.current?.focus();
@@ -604,7 +611,7 @@ export function EntityPicker({
           aria-busy={busy}
           className={cn(
             'flex min-w-0 flex-col',
-            inlineResults && 'scroll-mb-3',
+            inlineResults && 'scroll-mb-[calc(var(--bottom-nav-height,0px)+0.75rem)]',
             inlineResults && !expanded && 'hidden',
           )}
         >
@@ -622,7 +629,7 @@ export function EntityPicker({
                 disabled={busy || isDisabled}
                 className="min-w-0 items-start gap-3 py-2"
               >
-                <ResultCover subject={subject} src={src} ratio={resultRatio} />
+                {src && <ResultCover subject={subject} src={src} ratio={resultRatio} />}
                 <ResultText subject={subject} peers={resultPeers.get(subject.id)} exact={paged} />
               </ComboboxItem>
             )}
@@ -744,7 +751,7 @@ export function EntityPicker({
             <ul aria-label={t.selected} className="min-w-0 divide-y divide-border">
               {selected.map((subject) => (
                 <li key={subject.id} className="flex min-w-0 items-start gap-3 py-2">
-                  <ResultCover subject={subject} src={src} ratio={selectedRatio} />
+                  {src && <ResultCover subject={subject} src={src} ratio={selectedRatio} />}
                   <ResultText
                     subject={subject}
                     peers={selectedPeers.get(subject.id)}

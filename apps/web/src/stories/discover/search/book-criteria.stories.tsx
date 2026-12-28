@@ -229,8 +229,16 @@ export const NinthTag: Story = {
       await expect(first.bottom).toBeLessThanOrEqual(sheet.getBoundingClientRect().bottom);
     }
     await userEvent.click(book.getByRole('button', { name: m.condition_concept_browse() }));
-    const next = await book.findByRole('button', { name: m.library_window_number({ page: 2 }) + ' · ' + results });
-    await userEvent.click(next);
+    const nextPage = { name: m.library_window_number({ page: 2 }) + ' · ' + results };
+    await book.findByRole('button', nextPage);
+    await userEvent.click(book.getByRole('button', { name: /000008/ }));
+    await waitFor(() =>
+      expect(book.getByRole('combobox', { name: m.condition_concept_scheme() })).toHaveTextContent('Themes'),
+    );
+    await userEvent.click(book.getByRole('button', { name: m.search_book_back_to_tags() }));
+    await expect(book.getByRole('button', { name: /000008.*Themes/ })).toHaveFocus();
+    await expect(book.getByRole('textbox', { name: m.search_book_find_tag() })).toHaveValue('猫');
+    await userEvent.click(book.getByRole('button', nextPage));
     const ninth = await book.findByRole('button', { name: /000009/ });
     await expect(ninth.closest('ul')).toHaveFocus();
     await userEvent.click(ninth);

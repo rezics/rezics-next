@@ -3,7 +3,6 @@ import { EntityPicker } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, X } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
-import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { mapPicker } from '../search/picker-suggestions';
 import { contentSubjectSearch } from './content-subject-search';
@@ -82,7 +81,7 @@ export function ReviewThemePicker({
         value={[]}
         search={search}
         placeholder={m.review_themes()}
-        src={coverSrc}
+        src={null}
         disabled={disabled || value.length >= REVIEW_TAG_LIMIT}
         onValueChange={(items) => {
           const choice = items[0];

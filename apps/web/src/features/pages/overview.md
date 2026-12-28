@@ -50,6 +50,10 @@ The full Reviews view places the link beside its heading. Both visits open the d
 `subjectPublicationHref` and preserve `communityRegionReturnTo` through sign-in and the published Thread,
 including the mounted list query, cursor and region. In the composer, page through joined Realms even
 when a page has no visible choices. Retry the failed page or return to the first page.
+For a known destination, [look up a joined community](../../subject/write-review-lifetime.md)
+by address, link or ID. The [rating source picker](rating-source-field.tsx) reuses that lookup
+for long membership lists in review citations, edition comparisons and release ratings.
+Selecting a source leaves the publication place unchanged.
 
 ### Compare the selected criterion and public figures
 
