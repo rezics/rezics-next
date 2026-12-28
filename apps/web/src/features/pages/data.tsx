@@ -12,7 +12,7 @@ import { DescriptionPassage } from './subject-passage';
 import { FollowTargetControl } from '../../library/follow-target-control';
 import { BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
-import { SOURCE_TAG_WEIGHT_PROPERTIES } from '../catalogue/source-tag-weight';
+import { SOURCE_TAG_WEIGHT_PROPERTIES, SourceTagWeight } from '../catalogue/source-tag-weight';
 import { SubjectListPreview } from './subject-list-preview';
 import { WorkRatingHeadline } from './work-rating-headline';
 import { BookPersonalRating } from './book-ratings-authoring';
@@ -54,7 +54,7 @@ import { ScreenReadingBinding } from './screen-reading-binding';
 import { CharacterReadingBinding } from './character-reading-binding';
 import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
-import { gameReleaseType } from '../catalogue/game-reader/external';
+import { gameReleaseType } from '../catalogue/work-release-cards';
 import { GameLeadLayout, GameReleaseAction } from '../catalogue/game-reader/reading/lead';
 import { GameLeadFacts } from '../catalogue/game-reader/reading/presentation';
 import { SoftwareDeveloperLine, SoftwareProjectAction } from '../catalogue/software-overview/view';
@@ -68,7 +68,6 @@ import {
   type StatementReadingValueProps,
 } from '../catalogue/statement-reading';
 import { detailSources, DetailMarkers, DetailSourcesContext } from './detail-sources';
-import { SourceTagWeight } from '../catalogue/source-tag-weight';
 import {
   EditionTranslatorCredit,
   type EditionTranslatorScope,

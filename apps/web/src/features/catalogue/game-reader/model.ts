@@ -13,7 +13,7 @@ import type { GuideRelease } from '../definition-guide';
 import { selectedStatements } from '../release-fidelity/model';
 import { gameDestinationFields } from './external';
 import { encodedBytes } from '../release-fidelity/encoding';
-import { admitWorkReleaseCards, editionProperty } from '../work-release-cards';
+import { admitWorkReleaseCards, editionProperty, gameReleaseType } from '../work-release-cards';
 
 export { editionProperty };
 export const gameReaderLimit = 20;
@@ -53,12 +53,12 @@ export type GameReaderReady = Extract<GameReaderRead, { ok: true }>;
 /** The ordinary reader owns works. Add-ons and actual software releases retain their separate readers. */
 export function gameWork(release: GuideRelease, type: string): boolean {
   return (
-    gameType(release, type) && !typeExtends(release, type, 'wd:Q20631656') && !typeExtends(release, type, 'wd:Q209163')
+    gameType(release, type) && !typeExtends(release, type, gameReleaseType) && !typeExtends(release, type, 'wd:Q209163')
   );
 }
 export function gameReaderEntry(type: string, bases?: readonly string[]): boolean {
   return (
-    type !== 'wd:Q20631656' &&
+    type !== gameReleaseType &&
     type !== 'wd:Q209163' &&
     (type === 'schema:VideoGame' || type === 'wd:Q689445' || !!bases?.includes('schema:VideoGame'))
   );
@@ -81,6 +81,50 @@ const expected = {
   language: ['schema:inLanguage'],
   status: ['schema:creativeWorkStatus', 'wdt:P5804', 'rezics:releaseStatus'],
 };
+
+/** The page supplies public statements. A direct reader supplies the current reader's selected statements. */
+export function gameReaderFacts(
+  release: Pick<GuideRelease, 'types' | 'properties'>,
+  type: string,
+  locale: string,
+  properties: Record<GameGroup, string[]> | undefined,
+  statementsFor: (property: string) => GameStatement[],
+) {
+  const groups: GameReaderReady['groups'] = [];
+  const unsupported: GameReaderReady['unsupported'] = [];
+  if (properties) {
+    for (const id of ['facts', 'classification', 'credits', 'relations'] as const) {
+      const fields: GameReaderField[] = [];
+      for (const property of properties[id]) {
+        const statements = statementsFor(property);
+        const definition = release.properties[property];
+        const date = definition?.datatype === 'time';
+        if (statements.length || date) {
+          fields.push({ property, label: pickText(definition?.labels ?? {}, locale), date, statements });
+        }
+      }
+      if (fields.length) groups.push({ id, fields });
+    }
+    for (const kind of ['platform', 'engine', 'language', 'status'] as const) {
+      if (
+        !expected[kind].some(
+          (property) => release.types[type]?.properties.includes(property) && release.properties[property],
+        )
+      )
+        unsupported.push(kind);
+    }
+  }
+  return {
+    destinationFields: gameDestinationFields(release, type),
+    grain: pickText(release.types[type]?.labels ?? {}, locale),
+    groups,
+    unsupported,
+    labels: Object.fromEntries(
+      Object.entries(release.properties).map(([id, property]) => [id, pickText(property.labels, locale)]),
+    ),
+  };
+}
+
 const failure = (status: number): GameReaderRead => ({
   ok: false,
   reason: [403, 404, 308].includes(status) ? 'withheld' : 'unavailable',
@@ -111,39 +155,7 @@ export async function readGameReader(
       return { ok: false, reason: 'withheld' };
     if (encodedBytes(read) > 2 * 1024 * 1024) return { ok: false, reason: 'unavailable' };
     const admitted = gameWork(release, address.type);
-    const groups = admitted
-      ? Object.entries(gameGroups(release, address.type)).map(([id, properties]) => ({
-          id,
-          fields: properties.flatMap((property) => {
-            const statements = selectedStatements(read.subject.statements[property]);
-            if (!statements.length && release.properties[property]!.datatype !== 'time') return [];
-            return [
-              {
-                property,
-                label: pickText(release.properties[property]!.labels, locale),
-                date: release.properties[property]!.datatype === 'time',
-                statements,
-              },
-            ];
-          }),
-        }))
-      : [];
-    // Keep grouping typed without converting source values or inventing fields.
-    const grouped: GameReaderReady['groups'] = [];
-    for (const id of ['facts', 'classification', 'credits', 'relations'] as const) {
-      const group = groups.find((group) => group.id === id);
-      if (group?.fields.length) grouped.push({ id, fields: group.fields });
-    }
-    const unsupported: GameReaderReady['unsupported'] = [];
-    for (const kind of ['platform', 'engine', 'language', 'status'] as const)
-      if (
-        admitted &&
-        !expected[kind].some(
-          (property) => release.types[address.type]?.properties.includes(property) && release.properties[property],
-        )
-      )
-        unsupported.push(kind);
-    const editionTypes = Object.keys(release.types).filter((type) => typeExtends(release, type, 'wd:Q20631656'));
+    const editionTypes = Object.keys(release.types).filter((type) => typeExtends(release, type, gameReleaseType));
     const relation = release.properties[editionProperty];
     const editionsAdmitted =
       admitted &&
@@ -157,18 +169,18 @@ export async function readGameReader(
       public: read,
       digest: release.digest,
       admitted,
-      destinationFields: gameDestinationFields(release, address.type),
-      grain: pickText(release.types[address.type]?.labels ?? {}, locale),
-      groups: grouped,
-      unsupported,
+      ...gameReaderFacts(
+        release,
+        address.type,
+        locale,
+        admitted ? gameGroups(release, address.type) : undefined,
+        (property) => selectedStatements(read.subject.statements[property]),
+      ),
       editions: [],
       editionTypes,
       editionsAdmitted,
       next: null,
       caughtUp: true,
-      labels: Object.fromEntries(
-        Object.entries(release.properties).map(([id, property]) => [id, pickText(property.labels, locale)]),
-      ),
     };
     if (!editionsAdmitted) return common;
     const response = await client.subjects({ id: address.id }).links.get({

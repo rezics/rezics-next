@@ -15,7 +15,7 @@ import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/ind
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
 import { GameOverview } from './work-reading-binding';
-import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader/external';
+import { gameReleaseType } from '../catalogue/work-release-cards';
 import { GameReleasePackages } from '../catalogue/game-reader/reading/lead';
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
@@ -25,7 +25,12 @@ import { subjectIntroduction } from '../../subject/about-selection';
 import { originalLanguage } from '../../subject/language';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
-import { gameReaderEntry, type GameReaderRead, type GameStatement } from '../catalogue/game-reader/model';
+import {
+  gameReaderEntry,
+  gameReaderFacts,
+  type GameReaderRead,
+  type GameStatement,
+} from '../catalogue/game-reader/model';
 import { EditorialEntry, FirstSubjectCorrections } from '../catalogue/editorial-entry';
 import { AddonProfileEntry } from '../catalogue/addon-profile-entry';
 import { SubjectFactsEntry } from '../catalogue/subject-facts-entry';
@@ -48,7 +53,7 @@ import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { SoftwareHistoryReturn, useSoftwareFileReturn } from '../catalogue/software-releases/navigation';
 import { releaseFileScope } from '../catalogue/software-releases/file-model';
-import { projectSoftwareFacts } from '../catalogue/software-releases/model';
+import { projectSoftwareFacts, softwareReleaseType } from '../catalogue/software-releases/model';
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
 import { MusicAlbumOverview, MusicRelatedOverview } from '../catalogue/music-reader-view';
 import { MusicReleaseOverview } from '../catalogue/music-release-reader/entry';
@@ -83,7 +88,6 @@ import { ProducerHistoryEntry } from '../catalogue/producer-history/entry';
 import { AlbumProfileEntry } from '../catalogue/album-profile-entry';
 import { SubjectTermsEntry } from '../catalogue/subject-terms-entry';
 import { PublicationEditorEntry } from '../catalogue/publication-editor-entry';
-import type { SubjectRead } from '@rezics/client';
 import {
   planReads,
   platformRegistry,
@@ -228,12 +232,7 @@ import {
   selectSubjectPageProfiles,
   storyArcPublicOrigin,
 } from './subject-page-composition';
-import type {
-  AlbumCurrentReading,
-  AlbumCurrentVisitOrigin,
-  GameClassificationReturn,
-  GameGroup,
-} from './semantic-render-port';
+import type { AlbumCurrentReading, AlbumCurrentVisitOrigin, GameClassificationReturn } from './semantic-render-port';
 
 function FramedIdentity() {
   return null;
@@ -457,13 +456,6 @@ function gameReturnMessage(status: GameReturnStatus, locale: string) {
 
 const reviewLink = buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' });
 
-const expectedGameKinds = {
-  platform: ['schema:gamePlatform'],
-  engine: ['wdt:P408'],
-  language: ['schema:inLanguage'],
-  status: ['schema:creativeWorkStatus', 'wdt:P5804', 'rezics:releaseStatus'],
-} as const;
-
 /** Populate the game detail from the current anonymous page; editions stay a later continuation. */
 export function gamePageInitial(
   subject: Subject,
@@ -482,64 +474,27 @@ export function gamePageInitial(
   if (!profiles.gameReader && publicationOverlayKind(subject.type, definitions) !== 'game') return;
   const admitted =
     profiles.gameType &&
-    !typeExtends(definitions, subject.type, 'wd:Q20631656') &&
+    !typeExtends(definitions, subject.type, gameReleaseType) &&
     !typeExtends(definitions, subject.type, 'wd:Q209163');
-  const groups = admitted
-    ? (Object.entries(profiles.gameGroups) as [GameGroup, string[]][]).map(([id, properties]) => ({
-        id,
-        fields: properties.flatMap((property) => {
-          const statements = publicPublicationStatements(subject, property, reader, locale);
-          if (!statements.length && definitions.properties[property]?.datatype !== 'time') return [];
-          return [
-            {
-              property,
-              label: pickText(definitions.properties[property]?.labels ?? {}, locale),
-              date: definitions.properties[property]?.datatype === 'time',
-              statements: statements as GameStatement[],
-            },
-          ];
-        }),
-      }))
-    : [];
-  const grouped: Extract<GameReaderRead, { ok: true }>['groups'] = [];
-  for (const id of ['facts', 'classification', 'credits', 'relations'] as const) {
-    const group = groups.find((entry) => entry.id === id);
-    if (group?.fields.length) grouped.push({ id, fields: group.fields });
-  }
-  const unsupported: Extract<GameReaderRead, { ok: true }>['unsupported'] = [];
-  for (const kind of ['platform', 'engine', 'language', 'status'] as const)
-    if (
-      admitted &&
-      !expectedGameKinds[kind].some(
-        (property) =>
-          definitions.types[subject.type]?.properties.includes(property) && definitions.properties[property],
-      )
-    )
-      unsupported.push(kind);
-  const publicRead: SubjectRead = composedSubjectRead({
-    subject,
-    related,
-    summary: summary ?? null,
-  });
   return {
     ok: true,
-    public: publicRead,
+    public: composedSubjectRead({ subject, related, summary: summary ?? null }),
     digest,
-    destinationFields: gameDestinationFields(definitions, subject.type),
     admitted,
-    grain: pickText(definitions.types[subject.type]?.labels ?? {}, locale),
-    groups: grouped,
-    unsupported,
+    ...gameReaderFacts(
+      definitions,
+      subject.type,
+      locale,
+      admitted ? profiles.gameGroups : undefined,
+      (property) => publicPublicationStatements(subject, property, reader, locale) as GameStatement[],
+    ),
     editions: [],
     editionTypes: Object.keys(definitions.types).filter(
-      (type) => type === 'wd:Q20631656' || (definitions.types[type]?.bases ?? []).includes('wd:Q20631656'),
+      (type) => type === gameReleaseType || (definitions.types[type]?.bases ?? []).includes(gameReleaseType),
     ),
     editionsAdmitted: false,
     next: null,
     caughtUp: true,
-    labels: Object.fromEntries(
-      Object.entries(definitions.properties).map(([id, property]) => [id, pickText(property.labels, locale)]),
-    ),
   };
 }
 
@@ -1079,7 +1034,7 @@ export function SubjectPage({
           sourcesInFooter
         >
           {ratingTarget &&
-            read?.subject.type === 'rezics:SoftwareRelease' &&
+            read?.subject.type === softwareReleaseType &&
             !framed &&
             !readerPreferencesPending &&
             !realm &&
@@ -1097,7 +1052,7 @@ export function SubjectPage({
               />
             )}
         </SoftwareReleaseFacts>
-        {ratingTarget && read?.subject.type === 'rezics:SoftwareRelease' && (
+        {ratingTarget && read?.subject.type === softwareReleaseType && (
           <ReleaseRatings
             target={{ ...ratingTarget, type: read.subject.type, facts: softwareRatingFacts(softwareFacts, locale) }}
           />

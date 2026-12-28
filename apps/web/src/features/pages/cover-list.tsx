@@ -1,6 +1,5 @@
 import { useContext, useRef, useState, type ReactNode } from 'react';
-import { editionProperty } from '../catalogue/work-release-cards';
-import { gameReleaseType } from '../catalogue/game-reader/external';
+import { editionProperty, gameReleaseType } from '../catalogue/work-release-cards';
 import { creditDestinationHref } from '../catalogue/credit-inspection/destinations';
 import { CreditInspectionAction, CreditVisitReturn } from '../catalogue/credit-inspection/return';
 import type { CreditAssertion, CreditVisit } from '../catalogue/credit-inspection/model';
