@@ -648,7 +648,8 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
               documentId,
               {
                 ...knowledgePageInput(query),
-                revisionId: query.revisionId,
+                ...(query.revisionId === undefined ? {} : { revisionId: query.revisionId }),
+                ...(query.scope === undefined ? {} : { scope: query.scope }),
                 ...(query.sourceNotebookId === undefined ? {} : { sourceNotebookId: query.sourceNotebookId }),
               },
               { actor, deadline: job.deadline },
