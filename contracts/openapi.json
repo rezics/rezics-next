@@ -126547,7 +126547,8 @@
                 "zh-Hans",
                 "zh-Hant"
               ],
-              "type": "string"
+              "type": "string",
+              "~elyTyp": 9
             }
           },
           {
@@ -126701,7 +126702,8 @@
                 "zh-Hans",
                 "zh-Hant"
               ],
-              "type": "string"
+              "type": "string",
+              "~elyTyp": 9
             }
           }
         ],
