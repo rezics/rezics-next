@@ -19,7 +19,7 @@ export function matchTitle(phrase: string) {
 
 type Props = {
   ids: string[];
-  handles: Map<string, string>;
+  authorName: (id: string) => string;
   applied: IssueQuery | undefined;
   submit: (query: IssueQuery) => void;
   leave: () => void;
@@ -27,10 +27,9 @@ type Props = {
 
 const empty: IssueQuery = { phrase: '', author: '', titleWords: false };
 
-export function IssueFind({ ids, handles, applied, submit, leave }: Props) {
+export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
   const [draft, edit] = useState(applied ?? empty);
   const [options, expand] = useState(false);
-  const authorName = (id: string) => handles.get(id) ?? id;
   const label = draft.titleWords ? m.feeds_issuefind_words() : m.feeds_queue_find();
   return (
     <>

@@ -112,7 +112,7 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
                 {reference && (
                   <>
                     {' '}
-                    · <bdi>{reference}</bdi>
+                    · <bdi className="inline-block max-w-full">{reference}</bdi>
                   </>
                 )}
               </span>
