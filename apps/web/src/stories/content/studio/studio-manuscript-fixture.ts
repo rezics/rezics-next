@@ -87,6 +87,7 @@ type Scenario =
   | 'scene-denied'
   | 'scene-stale'
   | 'returning-author'
+  | 'pasted-citations'
   | 'parallel'
   | 'conflict'
   | 'first-save-changed'
@@ -686,6 +687,24 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       licence: 'LicenseRef-rezics-terms',
       subjectIds: [],
     });
+  }
+
+  if (scenario === 'pasted-citations') {
+    for (const [index, text] of [
+      'The pocket edition lists a different first crossing [1, p. 10]. The station map marks platform [1].',
+      [
+        'The hardback shows an overnight crossing [1, p. 10].',
+        'Its route map shows the south bank [1, p. 45]. The footbridge appears twice [1, p. 10].',
+        'The pocket edition lists fewer boats [2, p. 10]. The full timetable is reproduced elsewhere [1].',
+      ].join('\n'),
+    ].entries()) {
+      await save(id(330 + index), {
+        title: 'Crossing times',
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+        body: fromPlainText(text, 'blocks'),
+      });
+    }
   }
 
   if (scenario === 'many' || scenario === 'returning-author' || (arranging && !updating)) {

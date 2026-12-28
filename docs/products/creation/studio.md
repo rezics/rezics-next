@@ -188,6 +188,27 @@ new text before editing. **Save draft** keeps your revision private. Use the bac
 return to your search. Search again after a save. To put the new version in the book, open
 the chapter from the table of contents and review the outline change.
 
+### Check a pasted citation
+
+After rearranging a [Cite project](../knowledge/cite.md#check-pasted-citations-after-revising-a-list),
+open **Chapter drafts** for the book. In **Find in drafts**, choose **Compare Cite projects**.
+Select the earlier project under **Before** and the revised one under **After**.
+
+1. Check **Same number, different source** against both bibliographies. Choose
+   **Find in drafts** beside an earlier marker such as `[1, p. 10]`.
+2. Read the excerpts. The original entry might now use `[2, p. 10]`, while another
+   printing has taken number 1. Open an excerpt or choose **Review in order**.
+   Expand the comparison above the chapter to see both IDs while you write.
+   Keep a correct use or an ordinary label. Edit and save each correction yourself.
+3. Return to the results and choose **Compare Cite projects** to inspect the next
+   marker. Both files stay available for this search. Leave the search or choose
+   **Close comparison** to set them aside.
+
+Studio looks for the whole marker, ignoring case. Different spacing, another page,
+text split across blocks and unsaved edits can escape this search. Try a shorter
+phrase for a long marker. The files describe saved lists. Verify current sources
+in Cite before updating your bibliography.
+
 ## Return to a chapter
 
 Choose **Chapter drafts** beside the book. If two chapters have the same title, preview

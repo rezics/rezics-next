@@ -436,6 +436,12 @@ list open in Cite.
    returns to your open project.
 
 The files stay on this device. Cite reconstructs markers from the saved lists.
-It cannot tell what you pasted or where. Check the revised list with **Check &
-export** before replacing citations and their matching bibliography in the
-document. Check every use of a repeated marker.
+It cannot tell which source you meant when you pasted one. Check the revised
+list with **Check & export** before replacing citations and their matching
+bibliography. Check every use of a repeated marker.
+
+Writing in Studio? Open the book’s **Chapter drafts** and choose **Find in drafts**
+then **Compare Cite projects**. Choose the same two files there. Under **Before**,
+use **Find in drafts** beside the marker to [review the matching sentences](../creation/studio.md#check-a-pasted-citation).
+If the hardback changed from 1 to 2, a sentence with `[1, p. 10]` might still
+be right for the paperback. Check page 45 separately.
