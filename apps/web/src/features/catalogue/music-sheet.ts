@@ -102,8 +102,9 @@ export function useCueSheet(scope: CueScope, active: boolean) {
   async function relocate(saved: CuePoint, point: CuePoint, read: ConnectionRead, signal: AbortSignal) {
     const index = points.indexOf(saved);
     if (index < 0 || !sameCue(saved, point) || !validPoint(point)) return;
+    const original = snapshot.current;
     const checked = await reviewCues([point], scope, read, signal);
-    if (signal.aborted) return;
+    if (signal.aborted || original !== snapshot.current) return;
     choose(undefined);
     if (checked.get(cueKey(point))?.reading !== point.reading) {
       announce('failed');
@@ -118,6 +119,10 @@ export function useCueSheet(scope: CueScope, active: boolean) {
       if (panel) announce(undefined);
     },
     notice,
+    reset: () => {
+      choose(undefined);
+      announce(undefined);
+    },
     relocate,
     points,
     blocked,

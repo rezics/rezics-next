@@ -13358,6 +13358,7 @@
   "music_sheet_description": "僅儲存於此分頁。開啟錄音即可查看發行版本。",
   "music_sheet_different": "與用樂 {number} 同名，錄音不同",
   "music_sheet_empty": "在場景旁選擇「存到此分頁」即可新增至此處。",
+  "music_sheet_find": "重試會檢查已儲存的頁面。若在其他頁面找到這筆署名，請選擇旁邊的「更新用樂」。",
   "music_sheet_full": "請先移除一項，再新增用樂。",
   "music_sheet_keep": "存到此分頁",
   "music_sheet_kept": "已儲存",
