@@ -5,6 +5,7 @@ import {
   emptyBookCreditCohortOpenings,
   emptyBookCreditOpening,
   loadReleases,
+  readBookIndexCohortHeaders,
   withOriginalBookCreditOpenings,
 } from './credit-search-selection.ts';
 import type { ConceptStatementReader } from '../search/concept-browse-statements.ts';
@@ -18,7 +19,7 @@ import {
 } from './subject-source-key-pages.ts';
 import type { Release } from '@rezics/definitions';
 import { inSearchSnapshot, type SubjectRow } from './search-snapshot.ts';
-import { readBookIndexCohortHeaders, relationSource, type SearchSourceRelations } from './search-relations.ts';
+import { relationSource, type SearchSourceRelations } from './search-relations.ts';
 import type { Pool, PoolClient } from 'pg';
 import {
   AccessUnavailableError,
