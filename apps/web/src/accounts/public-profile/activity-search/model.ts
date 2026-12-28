@@ -1,6 +1,7 @@
 import type { ProfileContributionSearchHit } from '@rezics/client';
 import { keepSearch } from '../../../subject/subject-href';
 import { threadLocation } from '../../../threads/thread-href';
+import { activityFields, hasActivitySearch } from './fields';
 
 export const profileActivityTextLimit = 256;
 export const profileActivityPageSize = 10;
@@ -10,8 +11,6 @@ export type ProfileActivitySelection = { view: ProfileActivityView; text: string
 export type ProfileActivitySearchResult =
   | { state: 'ready'; hits: ProfileContributionSearchHit[]; next: string | null }
   | { state: 'closed' | 'denied' | 'invalid' | 'restart' | 'unavailable' };
-
-const fields = ['q', 'activity', 'searchCursor'] as const;
 
 export function profileActivityText(input: string): string | undefined {
   const text = input.trim();
@@ -24,9 +23,9 @@ export function profileActivityAddress(view: 'posts' | 'discussion', search: str
   const selected = view === 'posts' && requested === 'comments' ? 'comments' : view;
   const text = profileActivityText(params.get('q') ?? '');
   const cursor = params.get('searchCursor');
-  const active = fields.some((name) => params.has(name));
+  const active = hasActivitySearch(params);
   const valid =
-    fields.every((name) => params.getAll(name).length <= 1) &&
+    activityFields.every((name) => params.getAll(name).length <= 1) &&
     (requested === null || selected === 'comments') &&
     text !== undefined &&
     (!active || Boolean(text) || selected === 'comments') &&
@@ -50,7 +49,7 @@ export function profileActivityHref(
   const retained = raw
     ? raw.split('&').filter((part) => {
         const entry = new URLSearchParams(part);
-        return !entry.has('cursor') && !fields.some((field) => entry.has(field));
+        return !entry.has('cursor') && !hasActivitySearch(entry);
       })
     : [];
   const params = new URLSearchParams();

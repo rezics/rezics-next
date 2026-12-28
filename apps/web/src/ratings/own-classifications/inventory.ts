@@ -1,9 +1,9 @@
-import type { ClassificationFrontier, ClassificationKey, OwnClassificationsPage } from './types';
+import type { ClassificationFrontier, OwnClassificationsPage } from './types';
 import { nativeClassificationsPage } from './native-page';
+import { classificationPair, classificationSelection } from './selection';
 
 export const OWN_CLASSIFICATIONS_OPERATION = 'classification_ballot.own_page';
 export const OWN_CLASSIFICATIONS_SOURCE = 'content.classification-ballot-own-page.v1';
-export const OWN_CLASSIFICATIONS_PATH = '/library/classification-assessments';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** No trimming or decoding: the native cursor is an opaque frontier, not a Web pagination token. */
@@ -28,19 +28,10 @@ export function classificationFrontier(value: Record<string, unknown>): Classifi
   };
 }
 
-export function classificationPair(key: ClassificationKey): string {
-  return `${key.subjectId}:${key.associationId}`;
-}
-
 export function classificationSearch(frontier: ClassificationFrontier) {
   return {
     ...(frontier.cursor === null ? {} : { cursor: frontier.cursor }),
-    ...(frontier.selected
-      ? {
-          selectedSubjectId: frontier.selected.subjectId,
-          selectedAssociationId: frontier.selected.associationId,
-        }
-      : {}),
+    ...(frontier.selected ? classificationSelection(frontier.selected) : {}),
   };
 }
 

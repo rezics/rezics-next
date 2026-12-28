@@ -16,7 +16,7 @@ import {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Closed Web address; properties are admitted again from the current release, not trusted as grants. */
-export function connectionAddress(value: unknown): ConnectionAddress {
+function connectionAddress(value: unknown): ConnectionAddress {
   if (
     !isRecord(value) ||
     Object.keys(value).some(

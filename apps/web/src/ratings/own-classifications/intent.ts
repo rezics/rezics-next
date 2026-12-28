@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { createModerationIntent } from '../../moderation/command-intent';
-import { classificationPair } from './inventory';
+import { classificationPair } from './selection';
 import type { ClassificationSetBody, OwnClassification, OwnClassificationsRead } from './types';
 
 const id = v.pipe(v.string(), v.uuid());

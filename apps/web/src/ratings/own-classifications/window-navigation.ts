@@ -1,4 +1,5 @@
-import { classificationAddressKey, classificationPair } from './inventory';
+import { classificationAddressKey } from './inventory';
+import { classificationPair } from './selection';
 import type { ClassificationFrontier } from './types';
 
 /** Coordinates only: eight admitted predecessors, current, and one exact uncommitted target. */

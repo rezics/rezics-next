@@ -1,7 +1,8 @@
 import { useRouter } from '@tanstack/react-router';
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
-import { classificationAddressKey, classificationFrontier, OWN_CLASSIFICATIONS_PATH } from './inventory';
+import { classificationAddressKey, classificationFrontier } from './inventory';
+import { OWN_CLASSIFICATIONS_PATH } from './selection';
 import type { ClassificationFrontier } from './types';
 
 /** Includes the selected pair and navigation in flight, before the retained route match changes. */
