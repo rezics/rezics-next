@@ -92,6 +92,30 @@ function linksIn(source: string, path: string, resolve: ReturnType<typeof resolv
   return links;
 }
 
+function invalidPath(path: string) {
+  return (
+    path.length > 512 ||
+    /[\\:\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(path) ||
+    path.split('/').some((part) => !part.trim() || part === '.' || part === '..')
+  );
+}
+
+export function folderZipEntries(entries: Iterable<string>) {
+  const names = [...entries].filter((name) => !name.endsWith('/'));
+  if (names.length > folderLimits.entries) throw new RangeError();
+  // Finder adds a separate metadata tree. Count and report it under its original paths.
+  const contents = names.filter((name) => !name.startsWith('__MACOSX/'));
+  const first = contents[0]?.split('/')[0];
+  const wrapper =
+    first && !first.startsWith('.') && !invalidPath(first) && contents.every((name) => name.startsWith(first + '/'))
+      ? first + '/'
+      : undefined;
+  return names.map((name) => ({
+    name,
+    path: wrapper && name.startsWith(wrapper) ? name.slice(wrapper.length) : name,
+  }));
+}
+
 type Entry = { path: string; file: () => Promise<File> };
 async function entries(files: File[], zip: boolean, signal: AbortSignal): Promise<Entry[]> {
   if (!files.length || files.length > folderLimits.entries) throw new RangeError();
@@ -106,15 +130,8 @@ async function entries(files: File[], zip: boolean, signal: AbortSignal): Promis
   const buffer = await file.arrayBuffer();
   signal.throwIfAborted();
   const archive = openHostedEpubArchive(buffer);
-  const names = [...archive.names()].filter((name) => !name.endsWith('/'));
-  if (names.length > folderLimits.entries) throw new RangeError();
-  const first = names[0]?.split('/')[0];
-  const wrapper =
-    first && first !== '__MACOSX' && !first.startsWith('.') && names.every((name) => name.startsWith(first + '/'))
-      ? first.length + 1
-      : 0;
-  return names.map((name) => ({
-    path: name.slice(wrapper),
+  return folderZipEntries(archive.names()).map(({ name, path }) => ({
+    path,
     file: async () => new File([await archive.read(name, signal)], leaf(name)),
   }));
 }
@@ -122,16 +139,7 @@ async function entries(files: File[], zip: boolean, signal: AbortSignal): Promis
 export async function readFolder(files: File[], zip: boolean, signal: AbortSignal): Promise<FolderSource> {
   const items = await entries(files, zip, signal);
   const paths = items.map(({ path }) => path);
-  if (
-    new Set(paths).size !== paths.length ||
-    paths.some(
-      (path) =>
-        path.length > 512 ||
-        /[\\:\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(path) ||
-        path.split('/').some((part) => !part.trim() || part === '.' || part === '..'),
-    )
-  )
-    throw new Error();
+  if (new Set(paths).size !== paths.length || paths.some(invalidPath)) throw new Error();
   const resolve = resolver(paths);
   const notes: FolderNote[] = [];
   const skipped: FolderSource['skipped'] = [];

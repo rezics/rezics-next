@@ -1,6 +1,26 @@
 import { documentText } from '@rezics/document';
 import { expect, test } from 'bun:test';
+import { folderLimits, folderZipEntries } from '../src/knowledge/folder-source';
 import { readPageFiles, reviewNotebookPage } from '../src/knowledge/notebook-markdown';
+
+test('a repacked notebook keeps its relative paths while Mac metadata stays counted at its own path', () => {
+  const books = ['Books/A.md', 'Books/B.md'];
+  const metadata = '__MACOSX/._Books';
+  const pages = [
+    { name: 'Books/A.md', path: 'A.md' },
+    { name: 'Books/B.md', path: 'B.md' },
+  ];
+  const skipped = { name: metadata, path: metadata };
+  expect(folderZipEntries(books)).toEqual(pages);
+  expect(folderZipEntries([...books, metadata])).toEqual([...pages, skipped]);
+  expect(folderZipEntries([metadata, ...books])).toEqual([skipped, ...pages]);
+  for (const sibling of ['Other/A.md', 'Other/cover.png']) {
+    const names = [...books, metadata, sibling];
+    expect(folderZipEntries(names)).toEqual(names.map((name) => ({ name, path: name })));
+  }
+  const full = Array.from({ length: folderLimits.entries }, (_, i) => 'Books/' + i + '.md');
+  expect(() => folderZipEntries([...full, metadata])).toThrow(RangeError);
+});
 
 test('formatted notebook pages keep ordinary formatting but no external or export-folder targets', () => {
   const source = [
