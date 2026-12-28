@@ -92,8 +92,15 @@ that value takes a separate, explicit choice. Normal submission cannot overwrite
 On save or cancel, close the editor and return focus to its edit control if the reader has not moved elsewhere.
 A failed save keeps the draft available for another attempt while the reader retains permission to edit.
 
-Keep the source visible during removal and show the consequence for the personal note. Verify the
-unavailable row has no source link and retains only the owner's permitted controls on phone and desktop.
+Keep the source visible during removal. **Remove** marks the displayed entry and note, including
+the absence of a note. A new observation cancels the mark. After a conflict, **Reload saved note**
+refreshes Favorites. Review the row and start removal again. An unavailable row has no source
+link but retains the owner's permitted controls. See [removal across devices](../../../../docs/research/product-visits/safenote.md).
+
+On a source, first try removing the exact save with no note. On conflict, offer private review
+only to a reader admitted to the list. Open the latest note on request and require a separate
+confirmation. Keep the note in the open dialog only. If the save disappears or the source is
+withheld, stop and use Favorites. Never copy a note into a menu, toast, URL or diagnostic.
 
 ## Sharing individual saves
 
@@ -160,13 +167,19 @@ disclosure again. Private reads use no-store responses.
 ## Ownership and bounds
 
 Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read, `PUT /target` under the same
-resource and `PATCH` and `DELETE` over an entry ID. One native row per owner and exact target is both
-the Favorite and its Collection membership.
-Duplicate saves return the existing ID and preserve its note and rank.
-The owner-fenced removal checks the current note. If one exists, DELETE returns a conflict unless the
-reader explicitly confirms removal with `?removeNote=true`. This also protects notes added on another device. Removing an already absent entry has
-the same response as removing an existing one. Mutations use the native command receipt scoped to the account.
-Receipts and outbox events carry no source identity or note.
+resource, `PATCH /:id` and `POST /:id/remove`. One native row per owner and exact target is both
+the Favorite and its Collection membership. Duplicate saves preserve its ID, note and rank.
+
+For review, supply only `favoriteId` to the owner list. Read one owner primary key with the usual
+source disclosure and partition recheck. Return at most one entry and no continuation. Foreign and
+absent IDs both yield an empty list. Never include notes in the bookmark state probe.
+
+Removal requires a JSON body with exactly `expectedNote`, either the observed string or explicit
+`null`. Under the same owner fence as annotation, compare the current note exactly, including
+whitespace. A different value returns `409 conflict` without the stored text or any change.
+Rank and visibility alone do not invalidate the note. An absent row gives the same empty success
+as an actual removal. The command receipt binds the reviewed value through the existing keyed
+digest. Reuse its key only for an identical retry. Receipts and events contain no note or source.
 
 A note edit includes both `note` and `expectedNote`. Either can be null. A move alone omits both. For a new
 command, Content compares the previously observed value under the owner's write lock before editing the note

@@ -16,8 +16,9 @@ choices on demand for a matching account. Failed or absent defaults fall back to
 
 **Save** always starts private. The owner can change an individual record’s audience in Favorites
 or Record visibility. Removing a bookmark leaves curated entries intact.
-A removal without a note needs one tap. If the server reports a private note, ask before deleting both.
-The Favorites list already asks for confirmation, so its confirmed removal includes permission to delete the note.
+Removing a bookmark without a note from its source takes one tap. If a private note exists,
+review it before removing both. A confirmation in [Favorites](../../../../services/kernel/src/content/private-favorites.md#returning-to-saved-content)
+applies only to the displayed note. A change on another device requires a fresh review.
 **Add to collection** lists the reader’s editable curated collections with their current audiences.
 Confirming adds a new occurrence with the reviewed visibility. Retry an uncertain result with the same key.
 The picker appends near the end of its scroll area. Later results keep the selected row and its reviewed

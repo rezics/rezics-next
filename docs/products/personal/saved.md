@@ -25,6 +25,11 @@ and, when two saves share a minute, the references beside them. Open **More acti
 on the one you want. Removing a favorite also deletes its note. Choose **Undo** before
 confirming to keep both. The original post, other list entries and your progress survive.
 
+If another device adds, changes or clears a note before you confirm, the favorite stays
+in place. Choose **Reload saved note**, check the entry, then choose **Remove** again
+if you still want to delete it. From the source, removing a link with no note takes
+one tap. If a note exists, you can review it privately or cancel without opening it.
+
 To change a shortcut, open **My collections** in Library and expand **Pinned Collections**.
 If several Collections are unavailable, match the reference in the row to the one in
 the phone menu. You can move or unpin a shortcut even when you can’t open the Collection.
