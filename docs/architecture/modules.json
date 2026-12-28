@@ -2849,6 +2849,7 @@
         "apps/web/src/features/pages/realm-reading-unavailable.tsx",
         "apps/web/src/features/pages/route-page-load.ts",
         "apps/web/src/features/pages/subject-head.ts",
+        "apps/web/src/features/pages/subject-overview.tsx",
         "apps/web/src/features/pages/subject-save-review.tsx",
         "apps/web/src/features/pages/type-list-page.tsx",
         "apps/web/src/features/pages/type-list-query.ts",
