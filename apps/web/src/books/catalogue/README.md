@@ -54,6 +54,12 @@ each page and rotates them by day. Saved searches and the complete catalogue use
 Refreshing a literal shelf retains its ranked sequence. Back from a work, Search or an opened feed
 rechecks the selected windows and restores the opener.
 
+Following **Continue** from built-in Discover keeps the same applied topics, phrases and preview
+windows for the originating entry and reader. The [saved chapter](../../library/continue/hosted-checkpoint-return.ts)
+owns the return and focus. **Back to Books** returns to that visit. A direct chapter or shared
+opening without a more specific return offers **Books** at `/{locale}/books`. Copying the reading
+link leaves the Discover selection and personal checkpoint behind.
+
 **Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
 the complete list of types with one Search preview of up to three Books in the supplied order.
 The preview needs the current Book descriptor, an empty field, an admitted work summary and
