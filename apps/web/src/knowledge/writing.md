@@ -131,7 +131,7 @@ See [the calendar comparison](../../../../docs/research/product-visits/datemap.m
 
 [Templates](memo-templates.tsx) requires create access. At
 `/knowledge?view=templates` mount the source picker inline until the user
-opens the reviewed fields in the editor. The workspace button uses the same
+opens the reviewed draft in the editor. The workspace button uses the same
 picker in a dialog. Both fixed views return through sign-in with only the
 view name. Keep the visitor and direct capture entry unchanged.
 A local file needs no account read. A saved source requires read, the picker
@@ -145,7 +145,7 @@ tags and a code for ties distinguish candidates without repeating excerpts.
 [plain text guard](memo-selection.ts). Inspect at selection and recheck on
 each delivery against the same ID, version, revision and derived choices.
 Request no Subject previews. A later update cannot change a transferred
-snapshot. Reject concealed content. Propose only short labels before a colon
+snapshot. Reject concealed content. For fields, propose short labels before a colon
 or full-width colon. Discard values and other prose. Require a choice for
 answered fields and every tag. Build fresh Text blocks with the reviewed
 local heading and bold labels. The clock is a wall time at minute precision.
@@ -160,6 +160,19 @@ and must contain only blank fields. Download writes the selected labels
 with `___` blanks, independently of tags and date. Closing drops the review.
 Only the clean composer accepts the result. Use its normal save and retry.
 [Field report comparison](../../../../docs/research/product-visits/memoform.md)
+
+### Repeat selected tasks
+
+For real task items use the whole-body search guard and the
+[outline prompts](blank-outline.ts). A task-bearing memo offers tasks only.
+Require 1–64 directly nested items, up to six visible levels. Refuse lost
+context such as a list inside a quote. Keep the first visible line through
+a question mark or before a colon, normalize spaces and reject empty labels,
+invisible controls or labels over 160 UTF-16 units. Leave every choice off.
+Number occurrences in document order. Clearing a parent clears descendants.
+Recheck the source before building fresh unchecked tasks under the heading.
+Keep this draft distinct from blank fields during pause and resume. No task
+file or automatic recurrence. [Daily rounds](../../../../docs/research/product-visits/freshlist.md)
 
 ### Review a week
 
