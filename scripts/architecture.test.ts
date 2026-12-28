@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
   auditArchitecture,
+  baselineRegressions,
+  pruneBoundaryBaseline,
   buildGraph,
   changedGraph,
   formatModuleMap,
@@ -128,10 +130,21 @@ describe('architecture boundaries', () => {
     put(root, 'src/core/pure.ts', 'import type React from "react"; import "../adapter/private";\n');
     put(root, 'src/adapter/private.ts', 'export const native = true;\n');
     put(root, 'src/orphan.ts', 'export const orphan = true;\n');
+    current.sourceRoots.push({ path: 'main.ts', extensions: ['.ts'] });
+    put(root, 'main.ts', 'import "@fixture/foo/world.js?raw";');
+    put(root, 'unrelated.ts', 'export const ignored = true;');
+    put(
+      root,
+      'packages/foo/package.json',
+      JSON.stringify({ name: '@fixture/foo', exports: { './world.js': './src/index.ts' } }),
+    );
     put(root, 'packages/foo/src/index.ts', 'import "../../../apps/web/src/main";\n');
     put(root, 'apps/web/src/main.ts', 'export const app = true;\n');
 
-    const result = auditArchitecture(root, current, baseline(), buildGraph(root, current));
+    const graph = buildGraph(root, current);
+    expect(graph.imports['main.ts']?.[0]?.targets).toEqual(['packages/foo/src/index.ts']);
+    expect(graph.hashes['unrelated.ts']).toBeUndefined();
+    const result = auditArchitecture(root, current, baseline(), graph);
     const report = result.errors.join('\n');
     expect(report).toContain('rule 3: src/main/a.ts:');
     expect(report).toContain('value-import cycle');
@@ -285,12 +298,27 @@ describe('architecture boundaries', () => {
     ]);
     put(root, 'src/a.ts', 'export const a = true;\n');
     put(root, 'src/b.ts', 'export const b = true;\n');
-    writeGraphCache(root, buildGraph(root, current));
+    const clean = buildGraph(root, current);
+    writeGraphCache(root, clean);
     put(root, 'src/a.ts', 'import "./b"; export const a = true;\n');
     put(root, 'src/b.ts', 'import "./a"; export const b = true;\n');
     const graph = changedGraph(root, current, ['src/a.ts', 'src/b.ts']);
     const result = auditArchitecture(root, current, baseline(), graph);
     expect(result.errors.join('\n')).toContain('value-import cycle');
+
+    // A fixed cycle can leave two stale exemptions. Reintroducing it used to pass
+    // --changed because the same JSON suppressed both edges in the new graph.
+    const old: BoundaryBaseline = {
+      version: 1,
+      modules: { core: { owner: 'platform', reason: 'pre-boundary code', violations: result.violations } },
+    };
+    const before = auditArchitecture(root, current, old, clean);
+    const after = auditArchitecture(root, current, old, graph);
+    expect(after.errors).toEqual([]);
+    expect(baselineRegressions(old, old, before, after)).toHaveLength(2);
+    expect(baselineRegressions(old, old, after, after)).toEqual([]);
+    expect(pruneBoundaryBaseline(old, after.unusedBaseline)).toEqual(old);
+    expect(pruneBoundaryBaseline(old, before.unusedBaseline)).toEqual(baseline());
   });
 
   test('check tooling resolves oxc-parser from the canonical root package without NODE_PATH', () => {
