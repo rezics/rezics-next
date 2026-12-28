@@ -121,6 +121,38 @@ function fieldNotes() {
     return { ...item, tags: ['Estuary'], pinned: !!end || i % 7 === 0 };
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
+function uncheckedMemos() {
+  function capture(day: number, text: string, hidden = false) {
+    const { body } = fromMarkdownWithTasks(text, 'text');
+    if (hidden) {
+      const task = body.doc.content?.[1]?.content?.[0]?.content?.[0]?.content?.[0];
+      if (task) task.marks = [{ type: 'spoiler' }];
+    }
+    const stamp = new Date(Date.UTC(2026, 11, day, 8)).toISOString();
+    return { ...entry(version(body, [], stamp)), tags: ['Fieldwork'] };
+  }
+  return [
+    capture(
+      26,
+      'Weekend survey · North bank\n\n- [x] Dawn ferry\n  - [ ] Call **Robin**\n  - [ ] Call **Robin**\n- [x] Dusk ferry\n  - [ ] Call **Robin**',
+    ),
+    capture(
+      25,
+      'Weekend survey · Estuary\n\n- [x] Count the nests\n  - [ ] Send the tally to the warden\n- [ ] Wash boots',
+    ),
+    capture(24, 'Weekend survey · Mooring\n\n- [ ] Check the ropes'),
+    capture(
+      23,
+      'Weekend survey · Packing\n\n- [ ] Boots\n- [ ] Notebook\n- [ ] Pencils\n- [ ] Binoculars\n- [ ] Compass\n- [ ] First aid kit',
+    ),
+    capture(
+      22,
+      'Weekend survey · Rookery. We moved the meeting point to avoid disturbing the birds. The ranger will share the new coordinates with the volunteers on the morning of the count.\n\n- [ ] Hidden location',
+      true,
+    ),
+  ];
+}
+
 function surveyMemos() {
   const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
   function survey(bank: string, done: boolean) {
@@ -216,6 +248,7 @@ function relationMemos(relations: MemoRelations) {
 
 type Scenario =
   | 'checklists'
+  | 'unchecked'
   | 'task-duet'
   | 'task-rewritten'
   | 'task-tags'
@@ -404,6 +437,7 @@ function setup(mode: Scenario) {
   const relations = new MemoRelations();
   if (mode === 'relations' || mode === 'relation-retry' || mode === 'relation-changed')
     items.splice(0, items.length, ...relationMemos(relations));
+  if (mode === 'unchecked') items.splice(0, items.length, ...uncheckedMemos());
   if (mode === 'checklists') items.splice(0, items.length, ...surveyMemos());
   const survey = taskConflict(mode);
   if (survey) items.splice(0, items.length, survey.memo);
@@ -470,10 +504,17 @@ function setup(mode: Scenario) {
     tagRetry: mode === 'tags',
     tagDelay: mode === 'tags',
     slow: mode === 'find',
-    changedMatch: mode === 'find' ? items[1152]?.memoId : mode === 'forms' ? items[0]?.memoId : undefined,
+    changedMatch:
+      mode === 'unchecked'
+        ? items[2]?.memoId
+        : mode === 'find'
+          ? items[1152]?.memoId
+          : mode === 'forms'
+            ? items[0]?.memoId
+            : undefined,
     inspected: false,
     refuse: mode === 'pause',
-    interruptedLookup: mode === 'pause' ? items[3]?.memoId : undefined,
+    interruptedLookup: mode === 'unchecked' ? items[3]?.memoId : mode === 'pause' ? items[3]?.memoId : undefined,
     expired: mode === 'pause' ? items[2]?.memoId : undefined,
     lost: mode === 'lost' || mode === 'offline',
     retryOffline: mode === 'offline',

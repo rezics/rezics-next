@@ -20,6 +20,7 @@ const searchNodes = new Set([...textNodes, 'taskList', 'taskItem']);
 function readable(node: DocumentNode, allowed: ReadonlySet<string>): boolean {
   return (
     allowed.has(node.type) &&
+    node.attrs?.conceal !== true &&
     !node.marks?.some((mark) => mark.type === 'spoiler') &&
     (node.content ?? []).every((child) => readable(child, allowed))
   );

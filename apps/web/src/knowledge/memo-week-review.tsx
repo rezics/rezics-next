@@ -17,6 +17,7 @@ type Props = {
   operations: MemoOperations;
   busy: boolean;
   editor: () => HTMLElement | false;
+  onTasks: (rows: MemoSummary[]) => void;
   onDraft: (body: DocumentSnapshot) => boolean;
 };
 
@@ -37,7 +38,7 @@ function issue(result: Exclude<Result, { state: 'ready' }>) {
   }
 }
 
-export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft }: Props) {
+export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks, onDraft }: Props) {
   const [open, setOpen] = useState(false);
   const [chosen, choose] = useState<MemoSummary[]>([]);
   const [reading, setReading] = useState<number>();
@@ -49,7 +50,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
   const action = useRef<HTMLButtonElement>(null);
   const selection = useRef<HTMLDetailsElement>(null);
   const generation = useRef(0);
-  const transferred = useRef(false);
+  const transferred = useRef<'draft' | 'tasks' | undefined>(undefined);
   const range = weekThrough(date);
   const label = periodLabel(range, locale);
   const title = m.notes_week_title({ dates: label });
@@ -129,7 +130,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
         aria-expanded={open}
         onClick={() => {
           if (!operations.current()) return;
-          transferred.current = false;
+          transferred.current = undefined;
           setOpen(true);
         }}
       >
@@ -146,7 +147,13 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
             {reviewing ? (result.tasks ? m.notes_week_history() : m.notes_week_hint()) : m.notes_week_scope()}
           </span>
         }
-        finalFocus={() => (transferred.current ? editor() : (opener.current ?? false))}
+        finalFocus={() =>
+          transferred.current === 'draft'
+            ? editor()
+            : transferred.current === 'tasks'
+              ? false
+              : (opener.current ?? false)
+        }
         closeLabel={m.editor_workbench_close()}
         className="sm:max-w-2xl"
       >
@@ -173,6 +180,22 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
                       : m.notes_export_count({ count: chosen.length, limit: weekLimit })}
                   </span>
                 )}
+                {!reviewing && chosen.some((row) => row.checklist?.open) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    disabled={checking}
+                    onClick={() => {
+                      if (!operations.current() || !operations.can('read')) return;
+                      transferred.current = 'tasks';
+                      onTasks(chosen);
+                      close();
+                    }}
+                  >
+                    {m.notes_unchecked_review()}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   ref={action}
@@ -183,7 +206,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
                   onClick={() => {
                     if (!reviewing) return void review();
                     if (!operations.current() || !onDraft(result.body)) return;
-                    transferred.current = true;
+                    transferred.current = 'draft';
                     close();
                   }}
                 >

@@ -23,7 +23,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-function prepare(mode: 'find' | 'checklists') {
+function prepare(mode: 'find' | 'checklists' | 'unchecked') {
   const requests = prepareStoryServerRequests();
   const memos = prepareMemos(mode);
   return () => {
@@ -91,4 +91,26 @@ export const TaskMatches: StoryObj<typeof meta> = {
     ]);
     await screen.findByText(m.notes_import_totals({ total: 2, saved: 0 }));
   },
+};
+
+const prepareUnchecked = () => prepare('unchecked');
+
+export const Unchecked: StoryObj<typeof meta> = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open 26 December 2026 in Journal. Review week and choose North bank and Estuary. Review tasks, open the second Dawn ferry call, check it, save and return. Try the same review from Tasks with no search text. Mooring changes on opening, Packing needs a retry and a second page, and Rookery contains a spoiler.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path="/knowledge"
+      prepareFixture={prepareUnchecked}
+    />
+  ),
 };
