@@ -136,7 +136,8 @@ report scopes once per review, up to ten reads, twenty reports and 23 subject or
 labels. Align only the exact report or ordered pair. A different selection stays separate even
 when it shares a report. Show missing measurements, scopes outside a sheet and unavailable
 evidence separately. Recompute the fingerprint for each participating pair and apply that
-sheet’s target rules independently. Keep disagreements visible. No cross-sheet rating or delta.
+sheet’s target rules independently. Show a target judgment for A only when both sheets apply
+the same target. Keep disagreements visible. No cross-sheet rating or delta.
 
 Review leaves notes in the editor and writes no selection. An intervening storage change
 invalidates the review. Returning to the sheet rereads the current evidence.

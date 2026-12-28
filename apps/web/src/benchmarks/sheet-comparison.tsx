@@ -14,6 +14,9 @@ import { reportIdentity, Score } from './report-score';
 import { checkRequirement, requirementFacts, type Evidence } from './requirement';
 import { help, row, Select } from './shared';
 
+const reportGrid = 'grid min-w-0 gap-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]';
+const columns = 'grid min-w-0 grid-cols-3 items-start gap-2 text-sm';
+
 function scope(item: Requirement) {
   return item.id + '/' + (item.against ?? '');
 }
@@ -44,14 +47,28 @@ function target(facts: Facts) {
   ].join(' ');
 }
 
+function warning(facts?: Facts) {
+  if (!facts) return '';
+  return [
+    facts.changed && m.benchmark_record_changed(),
+    facts.conflict ? m.benchmark_conflicting() : facts.unresolved && m.benchmark_report_unresolved(),
+    facts.reversed && m.benchmark_release_reversed(),
+    facts.complete && facts.comparable && facts.split && m.benchmark_release_split(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function EvidenceRow({
   entry,
   evidence,
   first,
   second,
   identity,
+  reportIds,
 }: {
   entry: Aligned;
+  reportIds: string[];
   evidence: Evidence & { secondStamp: string };
   first: Sheet;
   second: Sheet;
@@ -60,8 +77,12 @@ function EvidenceRow({
   const left = entry.left && requirementFacts(evidence, entry.left, first.pair);
   const right = entry.right && requirementFacts({ ...evidence, stamp: evidence.secondStamp }, entry.right, second.pair);
   const sides = [left, right];
+  const warnings = sides.map(warning);
   const basis = left ?? right!;
   const { mismatches, shared, rows } = basis;
+  // There is no single target for A when the two saved decisions disagree.
+  const commonTarget = left && right && left.target !== null && left.target === right.target ? left : undefined;
+  const ids = [...first.pair, second.pair[1]];
   return (
     <>
       <Method report={basis.first} identity={identity} />
@@ -71,29 +92,20 @@ function EvidenceRow({
         </p>
       )}
       {shared && <p className={help}>{m.benchmark_same_source()}</p>}
-      {sides.map((facts, i) => {
-        if (!facts) return null;
-        const warning = [
-          facts.changed && m.benchmark_record_changed(),
-          facts.conflict ? m.benchmark_conflicting() : facts.unresolved && m.benchmark_report_unresolved(),
-          facts.reversed && m.benchmark_release_reversed(),
-          facts.complete && facts.comparable && facts.split && m.benchmark_release_split(),
-        ]
-          .filter(Boolean)
-          .join(' ');
-        return (
-          warning && (
+      {warnings.map(
+        (message, i) =>
+          message &&
+          !(i === 1 && message === warnings[0]) && (
             <p className="text-sm font-medium" key={i}>
-              B{i + 1} · {warning}
+              {warnings[0] === warnings[1] ? 'B1 / B2' : 'B' + (i + 1)} · {message}
             </p>
-          )
-        );
-      })}
+          ),
+      )}
       {rows.map(({ report, a }, index) => {
         const results = [a, left?.rows[index]?.b, right?.rows[index]?.b];
         const samples = results.flatMap((result) => (result ? [result.samples] : []));
         return (
-          <div key={report.id} className="grid min-w-0 gap-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div key={report.id} className={reportGrid}>
             {index > 0 && mismatches.length > 0 && (
               <div className="col-span-full">
                 <Method report={report} identity={identity} />
@@ -104,24 +116,23 @@ function EvidenceRow({
                 <strong className="text-sm">
                   <bdi>{report.publisher}</bdi>
                 </strong>
-                <ResourceIdentifier
-                  value={report.id}
-                  label={m.benchmark_report()}
-                  peers={evidence.reports.map((item) => item.id)}
-                />
+                <ResourceIdentifier value={report.id} label={m.benchmark_report()} peers={reportIds} />
               </div>
               <NativeDisclosure label={originName(report.origin) + ' · ' + m.candidate_source()}>
                 <Attribution report={report} publisherInHeading />
               </NativeDisclosure>
             </div>
-            <div className="grid min-w-0 grid-cols-3 items-start gap-2 text-sm">
+            <div className={columns}>
               {results.map((result, i) => {
-                const facts = sides[i - 1];
+                const facts = i === 0 ? commonTarget : sides[i - 1];
                 const code = i === 0 ? 'A' : 'B' + i;
                 const outcome = result && facts?.judgment(result.score);
                 return (
                   <div className="grid min-w-0 gap-1" key={code}>
-                    <span className="font-medium">{code}</span>
+                    <span className="font-medium">
+                      {code}{' '}
+                      <bdi className="text-xs font-normal text-muted-foreground">{shortenIdentifier(ids[i]!, ids)}</bdi>
+                    </span>
                     {i > 0 && !facts ? (
                       <span className={help}>{m.benchmark_diff_absent()}</span>
                     ) : (
@@ -147,6 +158,7 @@ function EvidenceRow({
 
 function Review({ accountId, first, second }: { accountId: string | null; first: Sheet; second: Sheet }) {
   const entries = align(first, second);
+  const reportIds = entries.flatMap(({ item }) => (item.against ? [item.id, item.against] : [item.id]));
   const checks = useQueries({
     queries: entries.map(({ key, item, left, right }) => ({
       queryKey: [
@@ -185,31 +197,31 @@ function Review({ accountId, first, second }: { accountId: string | null; first:
   const identity = reportIdentity(ids, labels);
   return (
     <>
-      <div className="grid min-w-0 grid-cols-2 gap-3 @2xl:grid-cols-3">
-        {[first.pair[0], first.pair[1], second.pair[1]].map((id, i) => (
-          <div key={id} className={i === 0 ? 'col-span-full @2xl:col-span-1' : 'min-w-0'}>
-            <div className="text-sm font-semibold">
-              {i === 0
-                ? 'A · ' + m.benchmark_diff_baseline()
-                : 'B' + i + ' · ' + ([first, second][i - 1]!.title || m.benchmark_sheet())}
+      <div className={reportGrid}>
+        <p className="hidden text-sm font-medium @2xl:block">{m.benchmark_report_scores()}</p>
+        <div className={columns}>
+          {[first.pair[0], first.pair[1], second.pair[1]].map((id, i) => (
+            <div key={id} className="min-w-0">
+              <div className="font-semibold">
+                {i === 0
+                  ? 'A · ' + m.benchmark_diff_baseline()
+                  : 'B' + i + ' · ' + ([first, second][i - 1]!.title || m.benchmark_sheet())}
+              </div>
+              <bdi className="block">{labels.get(id) === id ? null : labels.get(id)}</bdi>
+              <ResourceIdentifier value={id} label={m.conversation_release()} peers={ids} />
             </div>
-            <bdi className="text-sm">{labels.get(id) === id ? null : labels.get(id)}</bdi>{' '}
-            <ResourceIdentifier value={id} label={m.conversation_release()} peers={ids} />
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
       <ol className="grid min-w-0 divide-y border-y">
         {entries.map((entry, i) => {
           const check = checks[i]!;
+          const left = entry.left && m.benchmark_sheet_row({ n: String(first.rows.indexOf(entry.left) + 1) });
+          const right = entry.right && m.benchmark_sheet_row({ n: String(second.rows.indexOf(entry.right) + 1) });
           return (
             <li key={entry.key} className="grid min-w-0 gap-2 py-3">
-              <h2 className="text-sm font-semibold">
-                {[
-                  entry.left && 'B1 · ' + m.benchmark_sheet_row({ n: String(first.rows.indexOf(entry.left) + 1) }),
-                  entry.right && 'B2 · ' + m.benchmark_sheet_row({ n: String(second.rows.indexOf(entry.right) + 1) }),
-                ]
-                  .filter(Boolean)
-                  .join(' / ')}
+              <h2 className="text-sm font-medium text-muted-foreground">
+                {left === right ? left : [left && 'B1 · ' + left, right && 'B2 · ' + right].filter(Boolean).join(' / ')}
               </h2>
               {check.isFetching ? (
                 <p role="status">{m.candidate_loading()}</p>
@@ -217,14 +229,22 @@ function Review({ accountId, first, second }: { accountId: string | null; first:
                 <div className={row}>
                   <p role="alert">{m.benchmark_sheet_missing()}</p>
                   {[entry.item.id, entry.item.against].map(
-                    (id) => id && <ResourceIdentifier key={id} label={m.benchmark_report()} value={id} />,
+                    (id) =>
+                      id && <ResourceIdentifier key={id} label={m.benchmark_report()} value={id} peers={reportIds} />,
                   )}
                   <Button variant="outline" className="ui-control" onClick={() => void check.refetch()}>
                     {m.knowledge_retry()}
                   </Button>
                 </div>
               ) : (
-                <EvidenceRow entry={entry} evidence={check.data} first={first} second={second} identity={identity} />
+                <EvidenceRow
+                  reportIds={reportIds}
+                  entry={entry}
+                  evidence={check.data}
+                  first={first}
+                  second={second}
+                  identity={identity}
+                />
               )}
             </li>
           );
@@ -269,19 +289,17 @@ export function SheetComparison({
   );
   return (
     <>
-      <div className={row}>
-        {back}
-        {!stale && (
-          <Button className="ui-control" variant="outline" onClick={() => setVisit((value) => value + 1)}>
-            {m.managed_refresh()}
-          </Button>
-        )}
-      </div>
-      {stale ? (
-        <p role="alert">{m.benchmark_sheet_stale()}</p>
-      ) : (
-        <>
-          {alternatives.length > 1 && (
+      <div className="flex min-w-0 flex-wrap items-end gap-3">
+        <div className={row}>
+          {back}
+          {!stale && (
+            <Button className="ui-control" variant="outline" onClick={() => setVisit((value) => value + 1)}>
+              {m.managed_refresh()}
+            </Button>
+          )}
+        </div>
+        {!stale && alternatives.length > 1 && (
+          <div className="min-w-0 flex-[1_1_18rem]">
             <Select
               wrap
               label={m.benchmark_diff_other()}
@@ -294,7 +312,13 @@ export function SheetComparison({
                 ]),
               )}
             />
-          )}
+          </div>
+        )}
+      </div>
+      {stale ? (
+        <p role="alert">{m.benchmark_sheet_stale()}</p>
+      ) : (
+        <>
           <Review key={selected + visit} accountId={accountId} first={first} second={second} />
           <div className={row}>{back}</div>
         </>
