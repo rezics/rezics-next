@@ -193,16 +193,16 @@ export const RetryCorrection: Story = {
     await userEvent.click(timeline.getByRole('button', { name: m.footprint_edit() }));
     await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.footprint_edit() })).toHaveFocus());
     const form = within(canvas.getByRole('heading', { level: 2, name: m.footprint_edit() }).closest('form')!);
-    const seconds = form.getByRole('spinbutton', { name: m.footprint_seconds() });
-    await expect(seconds).toHaveValue(1800);
-    await userEvent.clear(seconds);
-    await userEvent.type(seconds, '2700');
+    const minutes = form.getByRole('spinbutton', { name: m.footprint_review_minutes() });
+    await expect(minutes).toHaveValue(30);
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '45');
     await userEvent.click(form.getByRole('button', { name: m.footprint_save() }));
 
     const failure = within(await canvas.findByRole('alert'));
     await expect(failure.getByText(m.footprint_failed_retryable())).toBeVisible();
     await expect(canvas.queryByText(m.rwfootlocate_saved())).toBeNull();
-    await expect(seconds).toHaveValue(2700);
+    await expect(minutes).toHaveValue(45);
     await userEvent.click(failure.getByRole('button', { name: m.footprint_retry() }));
     const newDuration = m.footprint_duration({ hours: '0', minutes: '45', seconds: '0' });
     await waitFor(() => {
@@ -211,7 +211,6 @@ export const RetryCorrection: Story = {
       expect(updatedTimeline.getByRole('button', { name: m.footprint_edit() })).toHaveFocus();
       expect(updatedTimeline.getByText(m.rwfootlocate_saved())).toBeVisible();
     });
-    await userEvent.click(canvas.getByText(m.footprint_all_time()));
     const totals = within(canvas.getByRole('region', { name: m.footprint_all_time() }));
     await expect(totals.getByText(newDuration)).toBeVisible();
     await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
