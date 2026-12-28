@@ -212,11 +212,22 @@ another to primary. Saving updates matching local Section and LinkGrid reference
 namespace manager for external names.
 
 Open **Guide links** beside the page controls when local links exist. The count covers
-other pages linking to the selection, including repeated occurrences. Keep the last
-repair in view, then review problems, incoming links and pending rewrites in windows
-of five. Before removing a page, inspect the warning and cancel to repair its incoming
-links first. The review beside Save also returns to unresolved references. These are
-advisories. They never prevent narrowing the audience of the saved site.
+other pages linking to the selection, including repeated occurrences. Before removing
+a page, inspect the warning and cancel to repair its incoming links first. **Review
+links** beside Save opens local issues. These advisories never prevent narrowing the
+audience of the saved site.
+
+Choose **From** or **To** to follow a specific page. Each menu puts the selected
+editor page first. **To** includes self-links and aliases resolving to that page.
+Search words across the label, path, heading and block ID. Each choice counts all
+occurrences matching the other filters. An alias can also have a missing heading.
+**Text changed only** compares the displayed label with the saved grid slot at the
+same address and language, excluding pending path rewrites.
+
+Open one row to inspect or edit it. Use Up and Down across windows of eight links
+or Home and End for the first and last match. Repairing an issue leaves the next
+match in its place when available. **Clear filters** returns to the entire list.
+[How to distinguish similar links](../research/product-visits/linkdeskcheck.md)
 
 Match a Section’s continuation or a LinkGrid address under this exact Zone ID.
 A Section needs another page’s non-Home main path. Use the source path, label, block
@@ -344,10 +355,13 @@ cannot earn a successful result. A plain destination needs an open path. A simpl
 locator. A trailing `#` means the page top. Other suffixes stay unconfirmed. A missing heading
 can coexist with a heading visible to the editor. Follow a confirmed address
 to open it in a separate tab with your current access. **Change link**
-repairs one occurrence in the draft. Choose the underlined source path
-(**View source page**) for a checked grid link. Compare its words with the
-destination in context. The check can confirm reachability while guest wording
-remains uncertain. Save and check again. See [the bus stop example](../research/product-visits/zoneanchors.md).
+repairs one occurrence in the draft. Choose **View source page** for a
+checked grid link. Compare its words with the destination in context.
+The check can confirm reachability while guest wording
+remains uncertain. The confirmed count requires both. **Guest review needed**
+includes unchecked links. Filter by unavailable path, missing guest link or heading,
+unconfirmed read or uncertain wording to investigate. An edit retires guest results.
+Save and check again. See [the bus stop example](../research/product-visits/zoneanchors.md).
 
 The [editor session](../../apps/web/src/features/zones/editor/model.ts) processes
 up to 16 paths per action, first saved pages and then distinct retained aliases used
