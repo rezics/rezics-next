@@ -30,7 +30,7 @@ import { acceptedAnswerLabel } from './accepted-answer-card';
 import { ConversationFind, type ConversationFindPage } from './conversation-find';
 import { ReplySearch } from './reply-search';
 import { ConversationPostVisible, ConversationRowControls } from './conversation-visibility';
-import { PhoneBarRef } from '../shell/phone-navigation-clearance';
+import { PhoneBarRef } from '../shell/page-content';
 import { PageSort, type PageOrder } from '../features/feed/page-sort';
 import { ReplyLine, useReplyLines } from './reply-lines';
 import { conversationTree } from './conversation-tree';

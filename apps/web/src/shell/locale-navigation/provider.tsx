@@ -1,11 +1,10 @@
-import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { navigateLocaleDocument } from '../../router-departure';
 import { isNotFound, useRouter, useRouterState } from '@tanstack/react-router';
 import { getLocale, locales } from '../../paraglide/runtime.js';
 import type { PagePaths } from '../head';
 import { isSameLocaleVisit, type Locale, type LocaleNavigationLocation } from './routing';
-
-type LocaleDepartureBlocker = (opener: HTMLElement | null) => boolean | Promise<boolean>;
+import { LocaleNavigationContext, type LocaleDepartureBlocker, type LocaleNavigationContextValue } from './context';
 
 type RouterSnapshot = {
   location: {
@@ -23,17 +22,6 @@ type RouterSnapshot = {
     loaderData?: unknown;
   }[];
 };
-
-export type LocaleNavigationContextValue = Readonly<{
-  location: LocaleNavigationLocation;
-  readCurrentLocation: () => LocaleNavigationLocation;
-  navigate: (href: string, opener?: HTMLElement | null) => Promise<LocaleNavigationLocation>;
-  revalidate: () => Promise<void>;
-  commitLocale?: (locale: Locale) => Promise<void> | void;
-  registerDepartureBlocker?: (blocker: LocaleDepartureBlocker) => () => void;
-}>;
-
-const LocaleNavigationContext = createContext<LocaleNavigationContextValue | null>(null);
 
 function readLocale(): Locale {
   const locale = getLocale();
@@ -116,8 +104,4 @@ export function LocaleNavigationProvider({
   ) : (
     <RouterLocaleNavigationProvider>{children}</RouterLocaleNavigationProvider>
   );
-}
-
-export function useLocaleNavigation() {
-  return useContext(LocaleNavigationContext);
 }

@@ -35,7 +35,6 @@ import type { ReadCredentialMode } from '../session/reader';
 import { defaultReader, type Reader } from '../subject/reader';
 import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
 import { selectionRecovery, ZoneDirectoryRecovery, ZoneSubjectMissing, ZoneRouteNotFound } from './selection-recovery';
 import {
@@ -1036,7 +1035,7 @@ function ZoneSubjectPage({
     };
   }, [subjectId, locale, view, subjectType, currentPersonalTarget, sessionObservation, personalTransport]);
 
-  if (!zone || !subjectId || !common) return <StatusPage heading={m.error_heading()} message={m.error_message()} />;
+  if (!zone || !subjectId || !common) return <RouteState heading={m.error_heading()} message={m.error_message()} />;
 
   const page = {
     ...outcome.page,
@@ -1145,7 +1144,7 @@ function ZoneSubjectPage({
           }
 
           const frame = common.frame ?? subjectFrame(common.overview, locale);
-          if (!frame) return <StatusPage heading={m.error_heading()} message={m.error_message()} />;
+          if (!frame) return <RouteState heading={m.error_heading()} message={m.error_message()} />;
           return (
             <SubjectViewPage
               page={zonePage}

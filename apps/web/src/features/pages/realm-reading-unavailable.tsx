@@ -4,7 +4,7 @@ import { realmReadingSelection, subjectShelfReturn } from '../../community/realm
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ClosedErrorPage } from '../../shell/closed';
-import { NotFoundPage } from '../../shell/shell';
+import { NotFoundPage } from '../../shell/route-state';
 import { subjectHref } from '../../subject/subject-href';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 

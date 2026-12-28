@@ -11,7 +11,7 @@ import paid from '../../../kernel/recorded/order-paid.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PendingPage } from '../../../shell/pending';
-import { ErrorPage } from '../../../shell/shell';
+import { ErrorPage } from '../../../shell/route-state';
 import { PageStory, orderPaidReady } from '../../page';
 
 const meta = {

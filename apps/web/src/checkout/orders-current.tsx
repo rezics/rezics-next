@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isNotFound } from '@tanstack/react-router';
 import { personalRead } from '../kernel/query';
 import { PendingPage } from '../shell/pending';
-import { ErrorPage, NotFoundPage } from '../shell/shell';
+import { ErrorPage, NotFoundPage } from '../shell/route-state';
 import { readBuyerOrdersCurrent, type BuyerOrdersAddress, type BuyerOrdersCurrentRead } from './orders';
 import { OrdersPage } from './orders-page';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';

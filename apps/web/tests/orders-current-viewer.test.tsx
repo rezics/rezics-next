@@ -213,7 +213,7 @@ test('The actual Orders history route retires replaced-buyer history and rejects
     await import('@tanstack/react-router');
   const { Route } = await import('../src/routes/orders/index');
   const { OrdersPage } = await import('../src/checkout/orders-page');
-  const shell = await import('../src/shell/shell');
+  const shell = await import('../src/shell/route-state');
   const { requireSignedIn } = await import('../src/session/guard');
   expect(Route.options.beforeLoad).toBe(requireSignedIn);
   const validate = Route.options.validateSearch as (search: Record<string, unknown>) => OrderHistorySearch;

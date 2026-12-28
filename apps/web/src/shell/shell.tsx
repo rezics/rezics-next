@@ -49,7 +49,6 @@ import {
 } from 'react';
 import { PageHeading } from './page-heading';
 import { downloadLocalBlob } from './local-download';
-import { RouteState } from './route-state';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
 import { HeaderSearchPresetProvider } from '../search/header-search/preset';
 import { isRealmDirectoryReturnEntry } from '../search/realm-directory-return';
@@ -890,29 +889,7 @@ function ShellContent({
     layout
   );
 }
-export function StatusPage({
-  heading,
-  message,
-  onRetry,
-  retrying = false,
-}: {
-  heading: string;
-  message: string;
-  onRetry?: (() => void) | undefined;
-  retrying?: boolean | undefined;
-}) {
-  return <RouteState heading={heading} message={message} onRetry={onRetry} retrying={retrying} />;
-}
 
 export function HomePage() {
   return <PageHeading>{m.nav_home()}</PageHeading>;
-}
-export function NotFoundPage() {
-  return <RouteState kind="missing" />;
-}
-export function ErrorPage({
-  onRetry,
-  retrying,
-}: { onRetry?: (() => void) | undefined; retrying?: boolean | undefined } = {}) {
-  return <StatusPage heading={m.error_heading()} message={m.error_message()} onRetry={onRetry} retrying={retrying} />;
 }
