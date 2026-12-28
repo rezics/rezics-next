@@ -40,6 +40,12 @@ the first save in an unshared notebook. Keep your own words between the
 two and undo just the addition. This suits a quotation. A correction to
 the original memo will never update the quoted words.
 
+For a correction that should follow edits, [link one saved memo to another](memolinks.md)
+in the same account. A link follows the latest available version. The target
+lists incoming references independently of its Subjects and outgoing links.
+Trash hides the other memo. You can still remove the link from its source.
+Exporting the wording leaves these references behind.
+
 [Craft Quick Entry](../../../ref/web/memo-entry.md) suits a known destination.
 To find a thought later, keep the clues you trust. In Memos, removing just
 1 December brought back the *watchlist* entry tagged *movies*.
