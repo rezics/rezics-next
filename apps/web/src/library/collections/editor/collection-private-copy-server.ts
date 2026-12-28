@@ -231,7 +231,15 @@ export const readGuideReview = createServerFn({ method: 'POST' })
         return { state: 'unavailable' };
       return {
         state: 'ready',
-        page: { planRevision: plan.revision, currentRevision, copiedRevision, readings: selected, others: extra, next },
+        page: {
+          sourceTitle: plan.copiedFrom.title,
+          planRevision: plan.revision,
+          currentRevision,
+          copiedRevision,
+          readings: selected,
+          others: extra,
+          next,
+        },
       };
     } catch {
       return { state: 'unavailable' };

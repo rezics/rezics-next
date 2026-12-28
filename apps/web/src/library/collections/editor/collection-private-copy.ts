@@ -61,7 +61,7 @@ export function captureCollectionCopySelection(
   });
 }
 
-function placement(value?: PresentedReadingDestination) {
+export function copyPlacement(value?: PresentedReadingDestination) {
   if (value?.state !== 'available') return value?.state;
   return JSON.stringify([
     value.context,
@@ -87,7 +87,7 @@ export function collectionCopyPreviewMatches(selection: CollectionCopySelection,
     preview.members.every(
       (member, index) =>
         member.id === selection.members[index]?.id &&
-        placement(member.destination) === placement(selection.members[index]?.destination) &&
+        copyPlacement(member.destination) === copyPlacement(selection.members[index]?.destination) &&
         sameResource(member.target, selection.members[index]!.target),
     )
   );

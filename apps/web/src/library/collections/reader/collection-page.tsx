@@ -1697,6 +1697,7 @@ function CollectionPageLifetime({
   // A lost grant can leave an unknown step without publishing the retired response.
   const activeOutcomes = activeSave?.outcomes ?? [];
   const [copyState, setCopyState] = useState<'idle' | 'draft' | 'pending'>('idle');
+  const [guideTitle, setGuideTitle] = useState<string | null>();
   const copyDirty = copyState !== 'idle';
   const draftNavigation = useCollectionDraftNavigation({
     confirmDeparture,
@@ -1992,14 +1993,18 @@ function CollectionPageLifetime({
               visibility={visibleVisibility}
               updatedAt={page.updatedAt}
               attribution={
-                viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom && current() ? (
+                viewerId &&
+                page.provenance?.viewerId === viewerId &&
+                page.copiedFrom &&
+                guideTitle !== null &&
+                current() ? (
                   <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                     {collectionPrivateCopyLabels(getLocale()).copiedFrom}{' '}
                     <a
                       href={collectionHref(page.copiedFrom.id)}
                       className="ui-touch-target inline-flex items-center text-primary underline"
                     >
-                      {page.copiedFrom.title}
+                      {guideTitle ?? page.copiedFrom.title}
                     </a>{' '}
                     <span className="block sm:inline">{collectionPrivateCopyLabels(getLocale()).independent}</span>
                   </p>
@@ -2120,6 +2125,7 @@ function CollectionPageLifetime({
               windowKey={readPageKey}
               sourceId={page.copiedFrom.id}
               planId={page.id}
+              onGuideTitle={setGuideTitle}
               revision={page.revision}
               members={page.members}
               sourceReady={readPageReady && !readingMembers}
