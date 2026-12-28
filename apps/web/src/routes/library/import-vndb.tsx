@@ -3,7 +3,7 @@ import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';
 import { prepareExposure, useOperation } from '../../kernel/exposure';
-import { PersonalVndbImportPage } from '../../library/personal-list-import';
+import { PersonalVndbImportPage } from '../../library/personal-list-import/page';
 import { nativeVndbImport } from '../../library/personal-list-import/native';
 import { VndbUnavailable } from '../../library/personal-list-import/states';
 import { m } from '../../paraglide/messages.js';
