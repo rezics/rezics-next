@@ -7,6 +7,7 @@ import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { knowledgeControl } from '../workspace';
+import type { Selection } from './batch';
 import type { TableCopy } from './copy';
 import { describeView } from './controls';
 import { exportCopy } from './csv-export-copy';
@@ -14,16 +15,18 @@ import { CsvDelivery } from './csv-delivery';
 import { cell, exportColumns, project } from './csv-output';
 import { distinct, type ResearchTable, type Study, type View } from './records';
 
-type Scope = 'matches' | 'all' | 'template';
+type Scope = 'checked' | 'matches' | 'all' | 'template';
 
 export function CsvExport({
   table,
+  checked,
   matches,
   view,
   copy,
   close,
 }: {
   table: ResearchTable;
+  checked: Selection;
   matches: Study[];
   view: View;
   copy: TableCopy;
@@ -32,16 +35,22 @@ export function CsvExport({
   const words = exportCopy[getLocale()];
   const properties = table.properties ?? [];
   const [columns, setColumns] = useState(() => exportColumns(copy, properties));
-  const [scope, setScope] = useState<Scope>(table.rows.length ? 'matches' : 'template');
+  const [scope, setScope] = useState<Scope>(checked.size ? 'checked' : table.rows.length ? 'matches' : 'template');
   const [review, setReview] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const prefix = useId();
+  // Resolve live IDs in the same file order as Review selection, independent of the board or current page.
+  const records = table.rows.filter(({ id }) => checked.has(id));
+  const outside = new Set(checked);
+  for (const { id } of matches) outside.delete(id);
+  const stale = scope === 'checked' && records.length !== checked.size;
   const options = {
+    checked: `${words.checked} · ${copy.order} · ${records.length}`,
     matches: `${words.matches} · ${matches.length}`,
     all: `${words.all} · ${table.rows.length}`,
     template: words.template,
   };
-  const rows = scope === 'template' ? [] : scope === 'all' ? table.rows : matches;
+  const rows = { checked: records, matches, all: table.rows, template: [] }[scope];
   const selected = columns.filter((column) => column.checked);
   const duplicate = !distinct(selected.map((column) => column.header));
   const empty = scope !== 'template' && !rows.length;
@@ -74,10 +83,11 @@ export function CsvExport({
           {m.editor_workbench_close()}
         </Button>
       </div>
-      {review ? (
+      {review && !stale && !empty ? (
         <CsvDelivery
           copy={copy}
           scope={options[scope]}
+          selection={scope === 'checked' ? { records, outside } : undefined}
           omitted={table.rows.length - rows.length}
           references={rows.filter((row) => row.reference).length}
           skipped={columns.filter((column) => !column.checked).map((column) => column.label)}
@@ -90,13 +100,23 @@ export function CsvExport({
             <ChoiceField<Scope>
               wrap
               label={copy.records}
-              items={(['matches', 'all', 'template'] as const).map((value) => ({ value, label: options[value] }))}
+              items={(['checked', 'matches', 'all', 'template'] as const).map((value) => ({
+                value,
+                label: options[value],
+                disabled: value === 'checked' && !checked.size,
+              }))}
               value={scope}
               onValueChange={setScope}
             />
-            {summary && <bdi className="text-muted-foreground">{summary}</bdi>}
+            {scope === 'checked' ? (
+              <p role="status" className="tabular-nums">
+                {m.notes_workspace_results()} {matches.length} · {copy.hidden} · {outside.size}
+              </p>
+            ) : (
+              summary && <bdi className="text-muted-foreground">{summary}</bdi>
+            )}
           </div>
-          {empty && <p role="status">{m.editor_workbench_no_matches()}</p>}
+          {stale ? <p role="alert">{words.stale}</p> : empty && <p role="status">{m.editor_workbench_no_matches()}</p>}
           <h3 className="font-semibold" aria-live="polite">
             {m.library_columns()} · {selected.length} / {columns.length}
           </h3>
@@ -169,7 +189,7 @@ export function CsvExport({
           {duplicate && <p role="alert">{words.duplicate}</p>}
           <Button
             className={knowledgeControl}
-            disabled={empty || !selected.length || duplicate}
+            disabled={stale || empty || !selected.length || duplicate}
             onClick={() => setReview(true)}
           >
             {m.rw_knowledge_preview()} CSV

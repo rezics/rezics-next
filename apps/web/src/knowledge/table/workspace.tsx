@@ -77,7 +77,7 @@ type Panel =
   | { kind: 'csv' }
   | { kind: 'batch' }
   | { kind: 'totals' }
-  | { kind: 'export' };
+  | { kind: 'export' | 'exportChecked' };
 
 function TableVisit({ copy }: { copy: TableCopy }) {
   const [table, setTable] = useState(emptyTable);
@@ -267,8 +267,8 @@ function TableVisit({ copy }: { copy: TableCopy }) {
             focus.current = 'results';
           }}
         />
-      ) : panel?.kind === 'export' ? (
-        <CsvExport table={table} matches={matches} view={view} copy={copy} close={closePanel} />
+      ) : panel?.kind === 'export' || panel?.kind === 'exportChecked' ? (
+        <CsvExport checked={selected} table={table} matches={matches} view={view} copy={copy} close={closePanel} />
       ) : panel?.kind === 'csv' ? (
         <CsvImport
           table={table}
@@ -490,6 +490,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                   setSelected(new Set());
                   focus.current = 'results';
                 }}
+                exportChecked={() => setPanel({ kind: 'exportChecked' })}
                 review={() => setPanel({ kind: 'batch' })}
               />
             )}

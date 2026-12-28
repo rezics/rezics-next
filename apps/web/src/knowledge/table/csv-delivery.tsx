@@ -9,6 +9,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { knowledgeControl } from '../workspace';
+import type { Study } from './records';
 import type { TableCopy } from './copy';
 import { csvCopy } from './csv-copy';
 import { exportCopy } from './csv-export-copy';
@@ -19,6 +20,7 @@ const pageSize = 4;
 export function CsvDelivery({
   copy,
   scope,
+  selection,
   omitted,
   skipped,
   references,
@@ -27,6 +29,7 @@ export function CsvDelivery({
 }: {
   copy: TableCopy;
   scope: string;
+  selection: { records: Study[]; outside: ReadonlySet<number> } | undefined;
   omitted: number;
   skipped: string[];
   references: number;
@@ -36,13 +39,15 @@ export function CsvDelivery({
   const words = exportCopy[getLocale()];
   const { header, values, invalid, flagged, example } = output;
   const [page, setPage] = useState(1);
+  const [includeHidden, setIncludeHidden] = useState(false);
   const [approved, setApproved] = useState(false);
   const [delivery, setDelivery] = useState<'requested' | 'blocked'>();
   const id = useId();
   const start = (page - 1) * pageSize;
   const pages = Math.ceil(values.length / pageSize);
   const preview = values.slice(start, start + pageSize);
-  const allowed = !invalid && (!flagged || approved);
+  const hidden = selection?.outside.size ?? 0;
+  const allowed = !invalid && (!flagged || approved) && (!hidden || includeHidden);
   function content() {
     return csvLine(header) + values.map(csvLine).join('');
   }
@@ -85,6 +90,24 @@ export function CsvDelivery({
           <p role="status" className="tabular-nums text-muted-foreground">
             {copy.records} {start + 1}–{start + preview.length} / {values.length}
           </p>
+        )}
+        {selection && (
+          <ol className="divide-y divide-border border-y border-border">
+            {selection.records.slice(start, start + pageSize).map((row, index) => (
+              <li key={row.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+                <span className="text-muted-foreground tabular-nums">CSV {start + index + 1}</span>
+                <span className="min-w-0 font-medium">
+                  #{row.id} · <bdi>{row.title}</bdi>
+                </span>
+                <span className="min-w-0 text-muted-foreground">
+                  <bdi>{row.source}</bdi>
+                  {row.source && row.year && ' · '}
+                  {row.year}
+                </span>
+                {selection.outside.has(row.id) && <strong>{copy.hidden}</strong>}
+              </li>
+            ))}
+          </ol>
         )}
         <pre
           key={page}
@@ -138,6 +161,18 @@ export function CsvDelivery({
             </div>
           </div>
         )
+      )}
+      {hidden > 0 && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 ps-3 font-medium">
+          <Checkbox
+            checked={includeHidden}
+            onCheckedChange={(value) => {
+              setIncludeHidden(value);
+              setDelivery(undefined);
+            }}
+          />
+          {words.includeHidden} · {hidden}
+        </label>
       )}
       <Button className={knowledgeControl} disabled={!allowed} onClick={download}>
         <Download aria-hidden />
