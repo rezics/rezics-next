@@ -1,4 +1,3 @@
-import type { ExtensionRelease } from '@rezics/launcher-contract/registry';
 import type { AccessCheck } from '../request/access.ts';
 import extensionStatus from './extension-status.sql';
 import extensionHistory from './extension-history.sql';
@@ -10,18 +9,13 @@ import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { readSubjectPublicStates } from '../semantic/index.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
-import {
-  LAUNCHER_PAGE_SIZE,
-  LAUNCHER_TITLE_KEY_BYTES,
-  type LauncherPackage,
-  type LauncherRelease,
-  type NativeGameRelease,
-} from './contract.ts';
+import { LAUNCHER_PAGE_SIZE, LAUNCHER_TITLE_KEY_BYTES, type LauncherPackage } from './contract.ts';
 import packageBrowse from './package-browse.sql';
 import packageRead from './package-read.sql';
 import packageSearch from './package-search.sql';
 import releaseBrowse from './release-browse.sql';
-import releaseRead from './release-read.sql';
+import { readLauncherRelease } from './published-release.ts';
+import { releaseView, statusView } from './release-view.ts';
 
 type Database = Pick<PoolClient, 'query'>;
 type PackageRow = {
@@ -31,19 +25,6 @@ type PackageRow = {
   title: string;
   summary: string;
   subject_id: string | null;
-};
-type ReleaseRow = {
-  package_id: string;
-  id: string;
-  version: string;
-  compatibility: string;
-  artifact_url: string | null;
-  artifact_size: string | null;
-  artifact_sha256: string | null;
-  provenance: string | null;
-  artifacts: string | null;
-  requirements: string;
-  extension: string | null;
 };
 
 type ReadConfig = { pool: Pool; tokens: KeyRing };
@@ -65,36 +46,6 @@ function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): Lau
     title,
     summary,
     ...(subject_id && visibleSubjects.has(subject_id) ? { subjectId: subject_id } : {}),
-  };
-}
-
-function releaseView(row: ReleaseRow & { artifact_mirrors: string | null }): LauncherRelease {
-  const identity = { id: row.id, packageId: row.package_id, version: row.version };
-  const compatibility = JSON.parse(row.compatibility) as LauncherRelease['compatibility'];
-  if (compatibility.kind === 'workbench-extension') return storedExtension(row);
-  if (compatibility.kind === 'native-game') {
-    if (row.provenance === null || row.artifacts === null) throw new Error('Incomplete stored native game release');
-    return {
-      ...identity,
-      compatibility,
-      requires: [],
-      provenance: JSON.parse(row.provenance) as NativeGameRelease['provenance'],
-      artifacts: JSON.parse(row.artifacts) as NativeGameRelease['artifacts'],
-    };
-  }
-  if (row.artifact_url === null || row.artifact_size === null || row.artifact_sha256 === null) {
-    throw new Error('Incomplete stored Launcher artifact');
-  }
-  return {
-    ...identity,
-    compatibility,
-    artifact: {
-      url: row.artifact_url,
-      size: Number(row.artifact_size),
-      sha256: row.artifact_sha256,
-      ...(row.artifact_mirrors === null ? {} : { mirrors: JSON.parse(row.artifact_mirrors) as string[] }),
-    },
-    requires: JSON.parse(row.requirements) as LauncherRelease['requires'],
   };
 }
 
@@ -188,11 +139,6 @@ export function getLauncherPackage(config: ReadConfig, id: string, deadline: num
   });
 }
 
-export async function readLauncherRelease(db: Database, packageId: string, releaseId: string) {
-  const row = await releaseRead.run(db, { package_id: packageId, release_id: releaseId });
-  return row ? releaseView(row) : null;
-}
-
 export function getLauncherRelease(config: ReadConfig, packageId: string, releaseId: string, deadline: number) {
   return read(config, deadline, async (db) => {
     const release = await readLauncherRelease(db, packageId, releaseId);
@@ -245,20 +191,6 @@ export function listLauncherReleases(
         rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.published_at, last.id]) : null,
     };
   });
-}
-
-function storedExtension(row: ReleaseRow): ExtensionRelease {
-  if (row.extension === null) throw new Error('Missing extension projection');
-  return JSON.parse(row.extension) as ExtensionRelease;
-}
-
-function statusView(
-  row: ReleaseRow & { reason: string | null; withdrawn_at: string | null; revoked_at: string | null },
-) {
-  const release = storedExtension(row);
-  if (row.revoked_at) return { state: 'revoked' as const, release, reason: row.reason! };
-  if (row.withdrawn_at) return { state: 'withdrawn' as const, release };
-  return { state: 'published' as const, release };
 }
 
 export function getExtensionStatus(config: ReadConfig, packageId: string, releaseId: string, deadline: number) {
