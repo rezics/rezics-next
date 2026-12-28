@@ -7,7 +7,8 @@ import {
   type ReuseRefusal,
   type ReuseSource,
 } from './reference-reuse';
-import { isScreenType, screenFactId, type ScreenItem } from './screen-profile';
+import { isScreenType } from './contract/media-types';
+import { screenFactId, type ScreenItem } from './screen-profile';
 import type { StatementInput } from './statement-editor';
 import { factHolder, type FactDraft, type FactsCurrent } from './subject-facts';
 

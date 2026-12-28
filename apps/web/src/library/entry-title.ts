@@ -1,11 +1,13 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
-import { albumType } from '../features/catalogue/album-profile';
-import { gameTypes } from '../features/catalogue/game-profile';
+import {
+  albumType,
+  gameTypes,
+  isScreenType,
+  musicReleaseType,
+  recordingType,
+} from '../features/catalogue/contract/media-types';
 import { isMangaReaderType } from '../features/catalogue/manga-reader/types';
-import { musicReleaseType } from '../features/catalogue/music-release-reader/model';
-import { recordingType } from '../features/catalogue/recording-reader/model';
-import { isScreenType } from '../features/catalogue/screen-profile';
 import { softwareApplicationType, softwareReleaseType } from '../features/catalogue/software-releases/model';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';

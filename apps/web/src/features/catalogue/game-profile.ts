@@ -9,8 +9,8 @@ import type { SessionEnv } from '../../session/client';
 import type { CreateResult, InitialSubject } from './create-subject';
 import { createSubjectRecord } from './create-subject-request';
 import { editableScalar, type StatementInput } from './statement-editor';
+import { gameTypes } from './contract/media-types';
 
-export const gameTypes = ['schema:VideoGame', 'wd:Q689445', 'wd:Q209163', 'wd:Q20631656'] as const;
 export const gameUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export type GameItem = InitialSubject & { statements: Record<string, StatementInput[]> };
 export type GameCommand = { item: GameItem; key: string };

@@ -2,7 +2,7 @@ import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { m } from '../../paraglide/messages.js';
 import { fieldLabel, isRecord, pageText, type Snak } from '../pages/shared';
 import { cueKey, type Credit, type CuePoint, type CueScope } from './music-sheet';
-import { recordingType } from './recording-reader/model';
+import { recordingType } from './contract/media-types';
 import { workRoles } from './work-roles';
 
 // Both views number only the selected positions. A gap cannot identify a recording for another cue.

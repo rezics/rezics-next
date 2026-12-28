@@ -48,7 +48,7 @@ import { screenEpisodeReturnTarget } from '../catalogue/screen-episode-reader/na
 import { ScreenProfileOverview } from '../catalogue/screen-profile-reader';
 import { CatalogueFileOverview, CatalogueFileReturnLink } from '../catalogue/catalogue-file-reader/reader';
 import { catalogueFileSourceId, fileEvidenceAt } from '../catalogue/catalogue-file-reader/navigation';
-import { isScreenType } from '../catalogue/screen-profile';
+import { isScreenType, musicReleaseEntry, recordingType } from '../catalogue/contract/media-types';
 import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { SoftwareHistoryReturn, useSoftwareFileReturn } from '../catalogue/software-releases/navigation';
@@ -57,14 +57,12 @@ import { projectSoftwareFacts, softwareReleaseType } from '../catalogue/software
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
 import { MusicAlbumOverview, MusicRelatedOverview } from '../catalogue/music-reader-view';
 import { MusicReleaseOverview } from '../catalogue/music-release-reader/entry';
-import { musicReleaseEntry } from '../catalogue/music-release-reader/model';
 import { eventPlaces } from '../catalogue/music-location-reader/event-places';
 import { MusicLocationOverview } from '../catalogue/music-location-reader/entry';
 import { musicLocationEntry } from '../catalogue/music-location-reader/model';
 import { AlbumTrackOverview } from '../catalogue/album-track-reader/entry';
 import { StoryArcOverview } from '../catalogue/story-arc-reader/entry';
 import { RecordingOverview } from '../catalogue/recording-reader/overview';
-import { recordingType } from '../catalogue/recording-reader/model';
 import { StoryArcProfileEntry } from '../catalogue/story-arc-profile-entry';
 import { MangaProfileEntry } from '../catalogue/manga-profile-entry';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';

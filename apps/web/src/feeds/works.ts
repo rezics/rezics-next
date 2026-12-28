@@ -2,7 +2,7 @@ import { positionKey } from './position-key';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { literaryReaderType, pickText, subjectOriginalLanguage } from '@rezics/composition';
 import { readCalendarDate, readNativeCalendarDate } from '@rezics/filter';
-import { gameTypes } from '../features/catalogue/game-profile';
+import { gameTypes } from '../features/catalogue/contract/media-types';
 import { admitWorkReleaseCards, editionProperty } from '../features/catalogue/work-release-cards';
 import { bestRank } from '../features/pages/reading-values';
 import { pageText, spoilerLevel } from '../features/pages/shared';
