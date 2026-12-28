@@ -24,6 +24,7 @@ import {
   type BoundEpisodeCommand,
   type EpisodeSender,
 } from './commands';
+import { checklistSessionHref } from './navigation';
 import type { EpisodeFile } from './episode-file';
 import { EpisodeChecklistEditor, EpisodeChecklistReadout, EpisodeChecklistReview } from './editor';
 import { type EpisodeName, episodeNames, markedPage } from './episode-return';
@@ -229,6 +230,16 @@ export function EpisodeChecklistVisit({
       live = false;
     };
   }, [visit.kind, binding?.sessionId, binding?.viewer, load, token, updateVisit]);
+  const returnToFiles = useRef(false);
+  useLayoutEffect(() => {
+    if (file || !returnToFiles.current) return;
+    returnToFiles.current = false;
+    focusStatus(root.current, current, '[data-episode-files]');
+  }, [file]);
+  useLayoutEffect(() => {
+    if (visit.kind === 'denied' || visit.kind === 'retired') setFile(null);
+  }, [visit.kind]);
+
   const reviewOpener = useRef('[data-checklist-apply]');
   const previousKind = useRef(visit.kind);
   useLayoutEffect(() => {
@@ -517,8 +528,32 @@ export function EpisodeChecklistVisit({
     visit.kind === 'retry';
   const editingUnavailable = visit.kind === 'submitting' || visit.pending || activity !== null;
 
-  const saved = visit.outcome?.state === 'acknowledged';
+  const saved = visit.outcome?.state === 'acknowledged' && !checklistDirty(visit);
   const rereadNeeded = saved && (visit.kind === 'unavailable' || visit.kind === 'accepted');
+  // A retry can inspect a newer revision than the enclosing progress workspace.
+  // Reopen the whole session so scalar edits and marks share the same revision.
+  if (
+    visit.catalogue &&
+    visit.binding &&
+    (visit.inspectRevision !== visit.binding.revision || (onRevision && visit.inspectRevision !== binding?.revision)) &&
+    (visit.kind === 'ready' || visit.kind === 'empty')
+  ) {
+    return (
+      <div ref={root} className="space-y-3">
+        <p role="alert" data-checklist-status tabIndex={-1}>
+          {m.library_progress_measures_stale()}
+        </p>
+        <Button
+          nativeButton={false}
+          variant="outline"
+          className="ui-control"
+          render={<a href={checklistSessionHref(visit.binding.sessionId)} />}
+        >
+          {m.library_progress_measures_refresh()}
+        </Button>
+      </div>
+    );
+  }
   const pages =
     visit.catalogue &&
     load &&
@@ -607,8 +642,10 @@ export function EpisodeChecklistVisit({
             file,
             facts: admittedFacts.current,
             change: (next) => {
-              if (current() && !activityRef.current && visitRef.current === visit && !checklistDirty(visit))
-                setFile(next);
+              if (!current() || activityRef.current || visitRef.current !== visit || checklistDirty(visit)) return;
+              if (next && saved) updateVisit({ ...visit, outcome: null });
+              returnToFiles.current = !next;
+              setFile(next);
             },
           }}
           onToggle={(id, completed, source) => {

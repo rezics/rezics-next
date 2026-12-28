@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -48,7 +48,9 @@ export function EpisodeFiles({
   if (!knownEpisodes(rows).length) return null;
   return (
     <details className="space-y-3 text-sm">
-      <LibraryDisclosureSummary>{m.library_episode_file_heading()}</LibraryDisclosureSummary>
+      <LibraryDisclosureSummary data-episode-files className="scroll-mt-32">
+        {m.library_episode_file_heading()}
+      </LibraryDisclosureSummary>
       <p>{m.library_episode_file_private()}</p>
       <Button
         type="button"
@@ -107,7 +109,7 @@ export function CompareEpisodes({
   onToggle: (id: string, marked: boolean, source?: FileMark) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const sourceId = useId();
+  const picker = useRef<HTMLButtonElement>(null);
   const [choice, choose] = useState<string | null>(null);
   useLayoutEffect(() => {
     heading.current?.focus();
@@ -156,12 +158,12 @@ export function CompareEpisodes({
           <p role="status">
             {m.library_episode_file_count({ left: options.length, watched: file.entries.size, ignored: file.ignored })}
           </p>
-          <p>{m.library_episode_file_pair()}</p>
+          {options.length > 0 && <p>{m.library_episode_file_pair()}</p>}
           {options.length > 0 && (
             <Select<string, false> items={items} value={choice} onValueChange={choose} disabled={busy}>
               <SelectTrigger
                 aria-label={m.library_episode_file_choose()}
-                id={sourceId}
+                ref={picker}
                 className="ui-control w-full min-w-0"
               >
                 <SelectValue className="min-w-0 truncate" />
@@ -199,7 +201,7 @@ export function CompareEpisodes({
                         onToggle(id, marked, source);
                         if (!staged && !device) {
                           choose(null);
-                          document.getElementById(sourceId)?.focus();
+                          if (options.length > 1) picker.current?.focus();
                         }
                       }}
                     />
