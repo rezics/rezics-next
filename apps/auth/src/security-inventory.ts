@@ -504,8 +504,3 @@ export async function reduceConsent(
     controller.signal.removeEventListener('abort', onAbort);
   }
 }
-
-// Backwards-compatible remove-all entry point, using the identical native barrier.
-export async function removeConsent(consent: GrantedConsent): Promise<ConsentReductionResult> {
-  return reduceConsent(consent, []);
-}

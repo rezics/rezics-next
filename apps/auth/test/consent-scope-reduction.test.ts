@@ -10,7 +10,6 @@ import {
   createConsentReduction,
   parseInventoryPage,
   reduceConsent,
-  removeConsent,
   type GrantedConsent,
 } from '../src/security-inventory';
 
@@ -182,9 +181,9 @@ test('Exact closed acknowledgements only; ambiguous writes require fresh readbac
   expect(calls).toHaveLength(2);
 });
 
-test('Remove-all remains the empty-subset alias and inventory strips metadata while keeping exact unknown tokens', async () => {
+test('Remove-all sends the empty subset and inventory strips metadata while keeping exact unknown tokens', async () => {
   const calls = transport(() => Response.json({ client_id: 'third-party', scope: [] }));
-  expect(await removeConsent(grant())).toEqual({ kind: 'accepted' });
+  expect(await reduceConsent(grant(), [])).toEqual({ kind: 'accepted' });
   expect(calls.map(({ path, body }) => ({ path, body }))).toEqual([
     { path: '/consent', body: { client_id: 'third-party', scope: [] } },
   ]);

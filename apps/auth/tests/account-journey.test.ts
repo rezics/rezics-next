@@ -8,7 +8,7 @@ import {
   runAccountOperation,
   type OperationKeyResult,
 } from '../src/account-operations';
-import { parseInventoryPage, removeConsent, type GrantedConsent } from '../src/security-inventory';
+import { parseInventoryPage, reduceConsent, type GrantedConsent } from '../src/security-inventory';
 
 const originalFetch = globalThis.fetch;
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -277,17 +277,17 @@ test('stored keys bind both the actor and the action and require an exact match 
 
 test('consent reduction posts only the selected third-party grant and never treats a lost write as success', async () => {
   let calls = respond(() => Response.json({ client_id: 'third-party', scope: [] }));
-  expect(await removeConsent(consent)).toEqual({ kind: 'accepted' });
+  expect(await reduceConsent(consent, [])).toEqual({ kind: 'accepted' });
   expect(calls.map(({ path, body }) => ({ path, body }))).toEqual([
     { path: '/consent', body: { client_id: 'third-party', scope: [] } },
   ]);
   calls = respond(() => {
     throw new TypeError('Lost response');
   });
-  expect(await removeConsent(consent)).toEqual({ kind: 'unknown' });
+  expect(await reduceConsent(consent, [])).toEqual({ kind: 'unknown' });
   expect(calls).toHaveLength(1);
   calls = respond(() => Response.json({ client_id: 'another-client', scope: [] }));
-  expect(await removeConsent(consent)).toEqual({ kind: 'unknown' });
+  expect(await reduceConsent(consent, [])).toEqual({ kind: 'unknown' });
   calls = respond(() => Response.json({}));
   for (const row of [
     { ...consent, reducible: false },
@@ -295,7 +295,7 @@ test('consent reduction posts only the selected third-party grant and never trea
     { ...consent, status: 'inactive' as const },
     { ...consent, status: 'unavailable' as const },
   ])
-    expect(await removeConsent(row)).toEqual({ kind: 'denied' });
+    expect(await reduceConsent(row, [])).toEqual({ kind: 'denied' });
   expect(calls).toHaveLength(0);
 });
 
