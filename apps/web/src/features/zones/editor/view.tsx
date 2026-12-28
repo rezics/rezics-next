@@ -1540,9 +1540,23 @@ export function ZoneConfigurationEditor({
                         </strong>
                         <span className="text-sm">{audience(state.conflict.resource.value.zone.visibility)}</span>
                       </p>
+                      {!state.conflict.permissions.configure && (
+                        <p className="text-sm">
+                          {state.conflict.permissions.available
+                            ? m.zone_editor_denied()
+                            : m.zone_editor_actions_unavailable()}
+                        </p>
+                      )}
                       {comparison === 'manual' && (
                         <>
-                          <p className="text-sm">{m.zone_editor_review_manual()}</p>
+                          <p className="text-sm">
+                            {state.conflict.resource.value.configuration.pages.length >
+                              saved.configuration.pages.length &&
+                            (saved.zone.visibility !== 'private' ||
+                              state.conflict.resource.value.zone.visibility !== 'private')
+                              ? m.zone_editor_append_private()
+                              : m.zone_editor_review_manual()}
+                          </p>
                           <div className="space-y-1 text-sm">
                             <strong>
                               {m.zone_editor_review_latest()} · {state.conflict.resource.value.zone.revision}

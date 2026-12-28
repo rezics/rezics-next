@@ -21,6 +21,7 @@ export type RoutedZoneFixture = {
   concurrentPage?: ConfiguredPage;
   /** Other visits commit these page lists immediately before successive saves. */
   concurrentVersions?: ConfiguredPage[][];
+  concurrentAccess?: 'withdraw' | 'unlisted';
   ownerPageCursor?: string;
   /** Start from an already saved configuration. */
   created?: SavedConfiguration;
@@ -116,6 +117,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   }
 
   let saved = fixture.created ? structuredClone(fixture.created) : undefined;
+  let withdrawn = false;
   const versions = structuredClone(fixture.concurrentVersions ?? []);
   let changed = !!saved || !!fixture.privateSite;
   const current = async (request: Request) => (saved ??= await (starting ??= start(request)));
@@ -178,10 +180,14 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
               {
                 type: 'semantic.zone',
                 id: fixture.id,
-                viewerActions: [
-                  { action: 'zone:configure', operations: ['zone.configure'] },
-                  ...(fixture.publish === 'denied' ? [] : [{ action: 'zone:publish', operations: ['zone.publish'] }]),
-                ],
+                viewerActions: withdrawn
+                  ? []
+                  : [
+                      { action: 'zone:configure', operations: ['zone.configure'] },
+                      ...(fixture.publish === 'denied'
+                        ? []
+                        : [{ action: 'zone:publish', operations: ['zone.publish'] }]),
+                    ],
               },
             ],
           });
@@ -234,6 +240,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       if (!owner) return problem(404, 'not_found');
       const state = await current(request);
       if (method === 'GET') return Response.json({ ...state, zone: { ...state.zone, ...owned } });
+      if (withdrawn) return problem(403, 'forbidden');
       if (method !== 'PUT' && method !== 'POST') return problem(405, 'invalid_request');
       if (method === 'POST' && fixture.publish === 'denied') return problem(403, 'forbidden');
 
@@ -255,6 +262,8 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
               )
             : undefined));
       if (pages) {
+        withdrawn = fixture.concurrentAccess === 'withdraw';
+        if (fixture.concurrentAccess === 'unlisted') state.zone.visibility = 'unlisted';
         state.configuration = { ...state.configuration, pages };
         state.zone = {
           ...state.zone,

@@ -1,6 +1,6 @@
-import type { ZonePage } from '@rezics/composition';
+import { platformRegistry, validateZoneConfiguration, type ZonePage } from '@rezics/composition';
 import { replaceEqualDeep } from '@tanstack/react-query';
-import type { EditorState, ZoneConfigureInput } from './model';
+import type { EditorState, ZoneConfigurationResponse, ZoneConfigureInput } from './model';
 import { isSimpleSite } from './simple-page';
 
 export type PageSource = 'draft' | 'latest';
@@ -14,6 +14,8 @@ type ChangedPage = {
 export type GuideReview = {
   revision: string;
   pages: ChangedPage[];
+  added: ZonePage[];
+  latestRevision: string;
 };
 
 function equal(a: unknown, b: unknown) {
@@ -21,11 +23,11 @@ function equal(a: unknown, b: unknown) {
 }
 
 // Preserve ordered identities, paths, aliases, continuation targets and all non-text properties.
-function structure({ configuration, mounts }: ZoneConfigureInput) {
+function structure({ configuration, mounts }: ZoneConfigureInput, count = configuration.pages.length) {
   return {
     ...configuration,
     mounts,
-    pages: configuration.pages.map(({ document, ...page }) => ({
+    pages: configuration.pages.slice(0, count).map(({ document, ...page }) => ({
       ...page,
       document: {
         ...document,
@@ -35,6 +37,24 @@ function structure({ configuration, mounts }: ZoneConfigureInput) {
       },
     })),
   };
+}
+
+// A new page must be unambiguous even against an old alias. Validate the complete
+// saved guide before comparing the prefix, and derive navigation on both reads.
+function privateExtension(saved: ZoneConfigurationResponse, latest: ZoneConfigurationResponse) {
+  const { revision, navigation, ...original } = saved.zone;
+  return (
+    original.visibility === 'private' &&
+    !!original.ownerId &&
+    equal({ ...latest.zone, revision, navigation }, saved.zone) &&
+    [saved, latest].every(({ configuration, zone }) =>
+      equal(
+        zone.navigation,
+        configuration.pages.map(({ route }) => ({ route })),
+      ),
+    ) &&
+    validateZoneConfiguration(platformRegistry, latest.configuration, { filters: new Set() }).length === 0
+  );
 }
 
 /** Only text edits on stable pages have an unambiguous whole-page interpretation. */
@@ -55,11 +75,12 @@ export function guideConflict({ saved, draft, conflict }: EditorState): GuideRev
 
   const original = structure(saved);
   const base = saved.configuration.pages;
+  const added = latest.configuration.pages.slice(base.length);
   if (
     !isSimpleSite(draft) ||
     !isSimpleSite(latest) ||
-    !equal(saved.zone.navigation, latest.zone.navigation) ||
-    !equal(original, structure(latest)) ||
+    (added.length ? !privateExtension(saved, latest) : !equal(saved.zone.navigation, latest.zone.navigation)) ||
+    !equal(original, structure(latest, base.length)) ||
     !equal(original, structure(draft)) ||
     new Set(base.map(({ id }) => id)).size !== base.length ||
     base.some(({ id }) => !id)
@@ -81,7 +102,8 @@ export function guideConflict({ saved, draft, conflict }: EditorState): GuideRev
       source: !local ? 'latest' : !remote ? 'draft' : equal(mine, fresh) ? 'same' : 'choose',
     });
   }
-  if (pages.some(({ source }) => source !== 'draft')) return { revision: saved.zone.revision, pages };
+  if (added.length || pages.some(({ source }) => source !== 'draft'))
+    return { revision: saved.zone.revision, latestRevision: latest.zone.revision, pages, added };
 }
 
 export function reviewedDraft(
