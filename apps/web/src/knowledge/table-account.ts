@@ -26,21 +26,34 @@ const operations = [
 ] as const;
 
 // A rejected or replaced grant closes account controls. Local table and export actions stay independent.
-export function useTableAccount(): { key: string; access: TableAccount | null } {
+export function useTableAccount(): { key: string; access: TableAccount | null; refreshing: boolean } {
   const source = readerSessionSource(useQueryClient());
   const revision = source.snapshot();
   const locale = getLocale();
   const { store, value } = useWorkspaceAdmission(operations);
   const [retired, setRetired] = useState<typeof value>();
-  const key = JSON.stringify([revision, locale, value.observation?.id, value.dispatch, retired === value]);
+  // A new observation retires callbacks immediately. Only a changed viewer or a lost read
+  // ends custody of the open draft. Replacing a write grant can leave it open read-only.
+  const key = JSON.stringify([locale, value.viewer, value.episodes[0], value.episodes[1], retired === value]);
+  const refreshing = !value.allowed[0] || !value.allowed[1];
   const access = useMemo<TableAccount | null>(() => {
     const viewer = value.subject;
     const headers = store.headers(viewer);
-    if (!isKnowledgeId(viewer) || !headers || !value.allowed[0] || !value.allowed[1] || retired === value) return null;
+    if (
+      !isKnowledgeId(viewer) ||
+      !headers ||
+      !value.observation ||
+      value.rejected ||
+      !value.granted[0] ||
+      !value.granted[1] ||
+      retired === value
+    )
+      return null;
     const expected = { viewer, csrfToken: headers['x-csrf-token'] };
     let active = true;
     const current = () =>
       active &&
+      !refreshing &&
       source.snapshot() === revision &&
       store.read() === value &&
       getLocale() === locale &&
@@ -99,6 +112,6 @@ export function useTableAccount(): { key: string; access: TableAccount | null } 
         return check(result);
       },
     };
-  }, [source, revision, locale, store, value, retired]);
-  return { key, access };
+  }, [source, revision, locale, store, value, retired, refreshing]);
+  return { key, access, refreshing: !!access && refreshing };
 }

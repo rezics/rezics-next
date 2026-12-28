@@ -52,7 +52,7 @@ const pageSize = 12;
 export function ResearchTablePage() {
   const session = useSession();
   const source = readerSessionSource(useQueryClient());
-  const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
+  useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const locale = getLocale();
   const [hidden, setHidden] = useState(false);
   useLayoutEffect(() => {
@@ -71,7 +71,10 @@ export function ResearchTablePage() {
   if (session.state === 'unknown' || !current || current.state !== session.state || current.subject !== session.subject)
     return <p role="status">{m.knowledge_private_preparing()}</p>;
   return (
-    <AuthoringDepartureBoundary key={`${locale}-${revision}`} sessionBound={session.state === 'signed-in'}>
+    <AuthoringDepartureBoundary
+      key={JSON.stringify([locale, session.state, session.subject])}
+      sessionBound={session.state === 'signed-in' ? 'subject' : false}
+    >
       <TableWorkspace
         copy={tableCopy[locale]}
         owner={session.state === 'signed-in' ? 'account:' + session.subject : 'visitor'}
@@ -84,7 +87,7 @@ function TableWorkspace({ copy, owner }: { copy: TableCopy; owner: string }) {
   const device = useMemo(() => deviceTables(owner), [owner]);
   const admission = useTableAccount();
   const account = useMemo(() => (admission.access ? accountTables(admission.access) : null), [admission.access]);
-  const libraries: Libraries = { device, account, key: admission.key };
+  const libraries: Libraries = { device, account, key: admission.key, refreshing: admission.refreshing };
   const [visit, setVisit] = useState<{
     location: Location;
     initial: Project | undefined;
@@ -98,7 +101,7 @@ function TableWorkspace({ copy, owner }: { copy: TableCopy; owner: string }) {
   });
   const enter: Enter = (location, initial) =>
     setVisit({ location, initial, key: visit.key + 1, admission: admission.key });
-  // Retire account results when their admission is replaced, without discarding a local file.
+  // A pending same-viewer check pauses account actions. A withdrawn read closes the project.
   const retired = visit.location === 'account' && (!account || visit.admission !== admission.key);
   if (retired && visit.initial) {
     enter('device');
@@ -168,6 +171,18 @@ function TableVisit({
   const dirty = initial ? save.changed || save.saving || !!save.error : table !== kept;
   const home = !initial && !started && !dirty && !board && !editing && !panel && !change;
   const controls = !editing && !panel;
+  const status =
+    location === 'account' && libraries.refreshing
+      ? m.knowledge_private_preparing()
+      : save.error
+        ? copy.unsaved
+        : save.saving
+          ? words.saving
+          : !save.writable
+            ? words.readonly
+            : controls
+              ? words.saved
+              : null;
   useTableDeparture(dirty, copy);
 
   const start = (page - 1) * pageSize;
@@ -296,10 +311,12 @@ function TableVisit({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           {initial ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span>{words[location]}</span> ·
-              <span role="status" className="text-muted-foreground">
-                {save.error ? copy.unsaved : save.saving ? words.saving : !save.writable ? words.readonly : words.saved}
-              </span>
+              <span>{words[location]}</span>
+              {status && (
+                <span role="status" className="text-muted-foreground">
+                  · {status}
+                </span>
+              )}
             </div>
           ) : (
             <h2 className="font-semibold">{words.temporary}</h2>

@@ -39,6 +39,11 @@ table, keep a separate copy and reopen the original to compare. If the account s
 is unconfirmed, check the list before trying again. The temporary option and file
 controls remain available without account table access.
 
+When the same account renews its session, your open table and unfinished record
+stay in place while account actions wait for permission. Choose **Apply** to put
+the record in the table, then wait for **Saved**. Switching accounts or losing
+read access closes the private table. Refreshing the page discards unconfirmed edits.
+
 ## Ask a question about each source
 
 Choose **Board** even before the first record to see the empty To read,
