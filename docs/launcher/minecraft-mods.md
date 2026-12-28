@@ -78,7 +78,7 @@ and other warnings. Check permissions or file links first for an unavailable fil
 For a damaged or missing provider file with a recorded digest, choose **Repair from JAR** and select an
 exact copy of that release. The host checks the file locally and preserves the provider, dependencies and
 enabled state. A different build bearing the same name and version can fail this check. Cancel or choose
-another file without changing the installation. If the digest is missing, reconnect to the provider.
+another file without changing the installation. Missing package details require a fresh installation.
 For a local import, choose **Choose original JAR**.
 
 Use **View installed mods** to see the restored file in the full list. When the blockers are gone, retry

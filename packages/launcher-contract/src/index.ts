@@ -498,7 +498,7 @@ export type InstalledPackage = {
     conflicts: { id: string; releaseId?: string }[];
     jarIds: string[];
     fileName: string;
-    integrity?: { size: number; algorithm: 'sha256' | 'sha512'; digest: string };
+    integrity: { size: number; algorithm: 'sha256' | 'sha512'; digest: string };
   };
   fileIssue?: 'missing' | 'damaged' | 'unavailable';
 };
