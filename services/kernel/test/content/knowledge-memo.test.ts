@@ -162,18 +162,43 @@ test('a withdrawn book hides one link in current and exact reads without blockin
   const lookup = await command(`${base}:search`, { tag: 'close reading', q: 'endings' }, 200);
   expect(lookup.items[0]).toMatchObject({ ...both, tags: ['Close reading'] });
   expect(lookup.items[0]).not.toHaveProperty('subjectIds');
+  // Two slots on the source can supply different continuations. Only the first also links the peer.
+  const peer = await command(base, { body: fromPlainText('Check the illustration') }, 200);
+  await command(`${base}/${peer.memoId}`, { expectedVersionId: peer.versionId, link: { add: a } }, 200, 'PUT');
+  const { subjectSearch } = await get(path);
+  const select = (slot: number) => ({
+    memoId: both.memoId,
+    versionId: both.versionId,
+    slot,
+    proof: subjectSearch[slot].proof,
+  });
+  const search = `${base}:search`;
+  const pageInput = { topic: select(0), limit: 1 };
+  const start = await command(search, pageInput, 200);
+  expect(typeof start.next).toBe('string');
+  const nextInput = { ...pageInput, cursor: start.next };
+  const last = await command(search, nextInput, 200);
+  expect([start.items[0].memoId, last.items[0].memoId].sort()).toEqual([both.memoId, peer.memoId].sort());
+  expect((await call('POST', search, { ...nextInput, topic: select(1) })).status).toBe(400);
+  expect((await call('POST', search, { topic: { ...select(0), slot: 1 } })).status).toBe(404);
   const visibility = (state: string) =>
     pool.query(
       'UPDATE semantic.subject SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2',
       [routeOf(a), a, state],
     );
   await visibility('hidden');
+  const denied = await call('POST', search, nextInput);
+  expect(denied.status).toBe(404);
+  expect(denied.value).not.toHaveProperty('examined');
+  expect(denied.value).not.toHaveProperty('items');
+  expect((await command(search, { topic: select(1) }, 200)).items).toMatchObject([{ memoId: both.memoId }]);
   expect(await call('PUT', path, link, { key })).toEqual(linked);
   const exact = `${path}?revisionId=${first.revisionId}`;
   expect(await get(exact)).toMatchObject({ ...input, subjectIds: [null] });
   expect(await get(path)).toMatchObject({ ...both, subjectIds: [null, b] });
   const pinned = await command(path, { expectedVersionId: both.versionId, pinned: true }, 200, 'PUT');
   expect(pinned.revisionId).toBe(both.revisionId);
+  expect((await call('POST', search, { topic: select(1) })).status).toBe(404);
   const edited = await command(
     path,
     { expectedVersionId: pinned.versionId, body: fromPlainText('Reconsider chapter one') },
@@ -184,7 +209,10 @@ test('a withdrawn book hides one link in current and exact reads without blockin
   const removed = await command(path, { expectedVersionId: edited.versionId, link: { remove: 0 } }, 200, 'PUT');
   expect((await call('PUT', path, { expectedVersionId: removed.versionId, link: { add: a } })).status).toBe(404);
   await visibility('visible');
-  expect((await get(exact)).subjectIds).toEqual([a]);
+  const historical = await get(exact);
+  expect(historical.subjectIds).toEqual([a]);
+  expect(historical).not.toHaveProperty('subjectSearch');
+  expect((await call('POST', search, nextInput)).status).toBe(404);
   expect(await get(path)).toMatchObject({ subjectIds: [b], pinned: true, tags: ['Close reading'] });
   expect((await command(`${base}:search`, { q: 'endings', tag: 'close reading' }, 200)).items).toEqual([]);
   const page = await get(`${path}/history?limit=3`);

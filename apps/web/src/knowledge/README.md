@@ -111,6 +111,15 @@ Keep an unfinished tag in the input. Applying a proposal updates the local
 baseline to the fresh head. Save still checks that version. Keep confirmed
 writes and uncertain commands out of this comparison.
 
+Use **Find memos** on a saved Subject link to [follow one original book](../../../../docs/research/product-visits/memotopic.md).
+Require list, read and search, a disclosed current slot and a preview matching the released destination.
+Show the original ID abbreviation beside the title and in the selection. The [topic](memo-list.tsx)
+uses the existing bounded search with an additional private criterion, including when the reader
+changes other filters. Keep the selected proof in the mounted workspace only. **Back to list**
+restores the previous position and filters. The open editor keeps its draft and ordinary departure
+guard. On a stale selection withhold the page and progress. Reopen the saved memo to choose again.
+Try Same Title in the [memo stories](../stories/content/knowledge/knowledge-memos.stories.tsx).
+
 [Linked memos](memo-relations.tsx) opens one direction of
 [private references](../../../../services/kernel/src/content/knowledge-contract.md#follow-private-memo-references)
 from an active saved memo. Require read and search for browsing. Adding also
