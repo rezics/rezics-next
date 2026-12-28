@@ -35,8 +35,8 @@ export function ClipOptions({ clip, include, change }: ClipExportSource & { chan
 }
 
 type CopyKind = 'Markdown' | 'citation';
-type Range = [number, number];
-type Result = { output: string; status?: string; error?: string; manual?: CopyKind; range?: Range };
+type CopyRange = [number, number];
+type Result = { output: string; status?: string; error?: string; manual?: CopyKind; range?: CopyRange };
 
 export function ExportPreview({
   sources,
@@ -54,24 +54,10 @@ export function ExportPreview({
   const [result, report] = useState<Result>();
   const [busy, wait] = useState(false);
   const preview = useRef<HTMLTextAreaElement>(null);
+  const forwarding = useRef(false);
   // A changed choice cancels the pending action even if the same text is selected again.
-  const manual = useRef<Range | null>(null);
   const pending = useRef<AbortController | null>(null);
-  useLayoutEffect(() => {
-    function revoke() {
-      pending.current?.abort();
-      manual.current = null;
-    }
-    if (guardSelection) {
-      document.addEventListener('visibilitychange', revoke);
-      window.addEventListener('blur', revoke);
-    }
-    return () => {
-      revoke();
-      document.removeEventListener('visibilitychange', revoke);
-      window.removeEventListener('blur', revoke);
-    };
-  }, [verify, guardSelection]);
+  useLayoutEffect(() => () => pending.current?.abort(), [verify]);
   const { markdown: output, citation, subjectId } = prepareClipExport(sources);
   const first = sources[0]!.clip;
   const single = citation !== null;
@@ -89,17 +75,12 @@ export function ExportPreview({
     if (result && !status) report(undefined);
     if (!busy && status?.manual) {
       preview.current?.focus();
-      const field = preview.current;
-      if (field) {
-        select(field);
-        if (guardSelection) manual.current = [field.selectionStart, field.selectionEnd];
-      }
+      if (preview.current) select(preview.current);
     }
   }, [busy, result, status]);
 
-  async function run(action: 'share' | 'download' | CopyKind, range?: Range) {
+  async function run(action: 'share' | 'download' | CopyKind, range?: CopyRange) {
     if (pending.current) return;
-    manual.current = null;
     const attempt = new AbortController();
     pending.current = attempt;
     if (verify) document.addEventListener('visibilitychange', () => attempt.abort(), { signal: attempt.signal });
@@ -107,13 +88,30 @@ export function ExportPreview({
       if (!verify) return true;
       if (attempt.signal.aborted || !(await verify(attempt.signal))) return false;
       const field = preview.current;
-      return !attempt.signal.aborted && !document.hidden && field?.value === output && !field.closest('[hidden]');
+      if (attempt.signal.aborted || document.hidden || field?.value !== output || field.closest('[hidden]'))
+        return false;
+      return (
+        !range ||
+        (document.activeElement === field && field.selectionStart === range[0] && field.selectionEnd === range[1])
+      );
     }
     wait(true);
     report(undefined);
     try {
       if (verify && !(await approved())) return;
-      if (action === 'download') {
+      if (range && status?.manual) {
+        // Only forward an explicit native copy gesture after checking its exact selection.
+        // Never retry a denied clipboard write automatically or on a different field.
+        forwarding.current = true;
+        try {
+          if (!document.execCommand('copy')) throw Error();
+          report({ output, status: 'Selection copied.' });
+        } catch {
+          report({ output, error: 'This browser blocked manual copy. Save .md to keep the full preview.' });
+        } finally {
+          forwarding.current = false;
+        }
+      } else if (action === 'download') {
         download(
           single ? 'clip-' + first.captured.slice(0, 10) + '.md' : 'clips.md',
           new Blob([output], { type: 'text/markdown;charset=utf-8' }),
@@ -131,7 +129,10 @@ export function ExportPreview({
           if (!verify || (await approved())) report({ output, manual: action, range });
           return;
         }
-        report({ output, status: action === 'Markdown' ? 'Markdown copied.' : 'Citation copied.' });
+        report({
+          output,
+          status: range ? 'Selection copied.' : action === 'Markdown' ? 'Markdown copied.' : 'Citation copied.',
+        });
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') report({ output, status: 'Cancelled.' });
@@ -152,21 +153,15 @@ export function ExportPreview({
           readOnly
           value={output}
           onFocus={(e) => select(e.currentTarget)}
-          onBlur={() => {
-            manual.current = null;
-          }}
+          onCut={guardSelection ? (event) => event.preventDefault() : undefined}
           onDragStart={guardSelection ? (event) => event.preventDefault() : undefined}
           onCopy={
             guardSelection
               ? (event) => {
                   const { selectionStart: start, selectionEnd: end } = event.currentTarget;
-                  // Native copy cannot wait for IndexedDB. Only the freshly checked fallback may
-                  // pass through once, without enlarging the range to include other private text.
-                  const allow = manual.current;
-                  manual.current = null;
-                  if (allow && start === allow[0] && end === allow[1]) return;
+                  if (forwarding.current) return;
                   event.preventDefault();
-                  if (start !== end) void run('Markdown', [start, end]);
+                  if (event.isTrusted && start !== end) void run('Markdown', [start, end]);
                 }
               : undefined
           }

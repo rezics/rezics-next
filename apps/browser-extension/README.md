@@ -160,6 +160,20 @@ Otherwise the ID is empty. Invalid selections and missing or non-boolean options
 before delivery. The function grants no page, library, file, clipboard or share access.
 The host decides whether to deliver the reviewed result.
 
+[Set review](src/capture/sets.tsx) checks the selected IDs in one
+`readSelection` transaction before copying Markdown or a citation, saving
+or sharing. Include the saved revision when following a saved order.
+Compare the exact capture, clip revision, annotation and citation fields.
+On interruption hide the old preview. **Review current clips** reads the
+same IDs afresh and preserves choices for unchanged material. A new note
+requires a new opt-in. Leave gaps for missing IDs. Never replay delivery.
+
+The [preview](src/capture/export.tsx) rechecks after clipboard refusal
+and before forwarding a manual selection. The checked range must still
+have focus. Changing choices or hiding the view cancels pending approval.
+The single clip editor continues to use its open draft. See the
+[withdrawn annotation study](../../docs/research/product-visits/currentset.md).
+
 ## Find text
 
 Open **Web clipper → Saved → Find text**. The current library phrase carries
