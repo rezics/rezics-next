@@ -1,6 +1,16 @@
 import { admitBodyPage, validBodyQuery, type BodyRead } from './body-read';
 import { admitTitlePage, type TitleRead } from './title-read';
 import { memoChange, memoQuery, readMemo, writeMemo, type MemoResult, type MemoOutcome } from './memo';
+import {
+  readAccountTable,
+  tableIntent,
+  tableQuery,
+  writeAccountTable,
+  type TableFailure,
+  type TablePage,
+  type TableRead,
+  type TableSaved,
+} from './table-account-wire';
 import { admitReferenceManifest, parseReferenceTarget } from './reference-model';
 import { inspectKnowledgeReference, type ReferenceInspection } from './reference-read';
 import {
@@ -1544,6 +1554,40 @@ export const writeKnowledgeMemoVisit = createServerFn({ method: 'POST', strict: 
     if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
     try {
       return await writeMemo(kernelClient(undefined, identity.authorization), data);
+    } catch {
+      return { state: 'uncertain' };
+    }
+  });
+
+export const readKnowledgeTableVisit = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid research table read');
+    return { expected: expectedSession(value.expected), query: tableQuery(value.query) };
+  })
+  .handler(async ({ data }): Promise<TablePage | TableRead | TableFailure> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await readAccountTable(kernelClient(undefined, identity.authorization), identity.viewer, data.query);
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const writeKnowledgeTableVisit = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.binding)) throw new Error('Invalid research table command');
+    const binding = commandBinding(value.binding);
+    return { binding, change: tableIntent(value.change, binding.idempotencyKey) };
+  })
+  .handler(async ({ data }): Promise<TableSaved | TableFailure> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    if (!data.change) return { state: 'invalid' };
+    const identity = await commandIdentity(data.binding);
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await writeAccountTable(kernelClient(undefined, identity.authorization), identity.viewer, data.change);
     } catch {
       return { state: 'uncertain' };
     }

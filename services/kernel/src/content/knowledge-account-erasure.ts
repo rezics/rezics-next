@@ -6,6 +6,7 @@ import { routeOf } from '../route/route.ts';
 import { purgeKnowledgeCollaborationRoles } from './access-port.ts';
 import { KNOWLEDGE_ANCESTOR_LIMIT } from './knowledge-model.ts';
 import { eraseKnowledgeMemoPage } from './knowledge-memo-erasure.ts';
+import eraseTables from './tables/erase.sql';
 import nextNotebook from './knowledge-account-erasure-notebook.sql';
 import markDocument from './knowledge-account-erasure-mark.sql';
 import prepareDocument from './knowledge-account-erasure-document.sql';
@@ -13,6 +14,7 @@ import prepareDocument from './knowledge-account-erasure-document.sql';
 const phases = [
   'reports',
   'conversations',
+  'tables',
   'memos',
   'mark',
   'documents',
@@ -64,7 +66,7 @@ export function isKnowledgeAccountErasureCursor(value: unknown): value is Knowle
         row.after.every((key) => key === null || (typeof key === 'string' && /^[0-9a-f-]{1,64}$/i.test(key)))));
   if (!basic) return false;
   const phase = row.phase as Phase;
-  if (phase === 'memos')
+  if (phase === 'tables' || phase === 'memos')
     return (
       row.afterNotebook === null &&
       row.notebookId === null &&
@@ -259,6 +261,18 @@ export async function advanceKnowledgeAccountErasure(
     found = removed.rowCount ?? 0;
     if (found === size) return { next: cursor, found };
     used += found;
+    cursor = { ...initial(), phase: 'tables' };
+  }
+  if (cursor.phase === 'tables') {
+    // Drain up to four 3 MiB snapshots. An empty unheld index may still hide retained work.
+    const { removed, had_tables } = (
+      await tx.query<{ removed: number; had_tables: boolean }>(
+        eraseTables.sql,
+        nativeQueryValues(eraseTables, { route, owner: accountId, size: Math.min(limit - used, 4) }),
+      )
+    ).rows[0]!;
+    if (removed) return { next: cursor, found: found + removed };
+    if (had_tables) return { next: cursor, found, pending: true };
     cursor = { ...initial(), phase: 'memos' };
   }
   if (cursor.phase === 'memos') {

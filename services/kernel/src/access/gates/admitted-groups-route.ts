@@ -82,6 +82,7 @@ export function admittedGroupsRoutes(
         const scopedKnowledgeOperation =
           (operationId.startsWith('knowledge_document.') ||
             operationId.startsWith('knowledge_memo.') ||
+            operationId.startsWith('knowledge_table.') ||
             operationId.startsWith('knowledge_notebook.')) &&
           (action === 'account:read' || action === 'account:update');
         const scopedAccountOperation =

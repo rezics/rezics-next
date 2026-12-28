@@ -108,6 +108,20 @@ export function registerKnowledgeMemoHistoryConsumers(history: HistoryRegistry):
   );
 }
 
+export function registerKnowledgeTableHistoryConsumers(history: HistoryRegistry): void {
+  registerOwnerOnlyChange(
+    history,
+    [
+      'content.knowledge.table.create',
+      'content.knowledge.table.revise',
+      'content.knowledge.table.rename',
+      'content.knowledge.table.delete',
+    ],
+    'com.rezics.content.knowledge.table.changed.v1',
+    'knowledge-table-owner-association-unavailable',
+  );
+}
+
 function registerOwnerOnlyChange(
   history: HistoryRegistry,
   commands: readonly (keyof typeof COMMAND_HISTORY_KINDS)[],
