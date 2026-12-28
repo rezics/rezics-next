@@ -3,6 +3,7 @@ import { parseJournalDateText } from '@rezics/progress';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ImportAction as Button } from '../../features/import-review/controls';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useLibraryWorkspaceAdmission } from '../application';
 import type { VndbVisit } from '../personal-list-import/visit';
@@ -50,7 +51,36 @@ export function ReadDate(props: Props) {
   return <DateDialog key={value.dispatch.join('-')} {...props} day={day} admitted={current} />;
 }
 
-type Phase = 'loading' | 'ready' | 'blocked' | 'saving' | Result;
+type Phase = 'loading' | 'ready' | 'blocked' | 'empty' | 'multiple' | 'unavailable' | 'saving' | Result;
+
+function notice(phase: Phase, reading?: Reading) {
+  switch (phase) {
+    case 'loading':
+      return m.library_film_dates_loading();
+    case 'saving':
+      return m.library_annotation_saving();
+    case 'uncertain':
+      return m.library_goodreads_date_uncertain();
+    case 'acknowledged':
+      return m.library_goodreads_date_acknowledged();
+    case 'verified':
+      return m.library_journal_saved();
+    case 'observed':
+      return m.library_goodreads_date_present();
+    case 'multiple':
+      return m.library_goodreads_date_multiple();
+    case 'empty':
+      return m.library_progress_discovery_empty_filtered();
+    case 'unavailable':
+      return m.library_occurrence_unavailable();
+    case 'changed':
+      return m.library_occurrence_conflict();
+    case 'blocked':
+      return m.library_goodreads_date_blocked();
+    case 'ready':
+      return reading?.finish ? m.library_goodreads_date_present() : m.library_journal_reported_dates();
+  }
+}
 
 function DateDialog({
   visit,
@@ -67,14 +97,15 @@ function DateDialog({
   const [phase, setPhase] = useState<Phase>('loading');
   const pending = useRef<Recovery | null>(null);
   const live = useRef(false);
-  const working = useRef(false);
+  const saving = useRef(false);
+  const load = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
-      lock(false);
+      if (saving.current) lock(false);
     };
   }, [lock]);
   const current = () => live.current && admitted();
@@ -82,9 +113,8 @@ function DateDialog({
   const retry = phase === 'uncertain' || phase === 'acknowledged';
   const busy = phase === 'saving' || phase === 'loading';
   const recorded = phase === 'verified' || phase === 'observed';
-  const applicable =
-    reading && !reading.finish && (!reading.start || (reading.start.length === 10 && reading.start <= day));
-  const save = phase === 'ready' && applicable;
+  const save = phase === 'ready' && reading && !reading.finish;
+  const checkAgain = ['changed', 'blocked', 'multiple', 'empty', 'unavailable'].includes(phase);
   useLayoutEffect(() => {
     if (open && !busy) {
       if (phase === 'ready') heading.current?.focus();
@@ -93,23 +123,29 @@ function DateDialog({
   }, [phase, open, busy]);
 
   async function check() {
-    if (!current() || working.current) return;
-    working.current = true;
+    if (!current() || saving.current) return;
+    const request = ++load.current;
     pending.current = null;
     setReading(undefined);
     setPhase('loading');
-    const found = await readReading(context).catch(() => null);
-    working.current = false;
-    if (!current()) return;
-    setReading(found ?? undefined);
-    setPhase(found ? 'ready' : 'blocked');
+    const active = () => load.current === request && current();
+    const found = await readReading({ ...context, current: active }).catch(() => 'unavailable' as const);
+    if (!active()) return;
+    if (typeof found === 'string') {
+      setPhase(found);
+      return;
+    }
+    setReading(found);
+    const conflict = !found.finish && found.start && (found.start.length !== 10 || found.start > day);
+    setPhase(conflict ? 'blocked' : 'ready');
   }
   async function submit() {
-    if (!current() || working.current || !reading) return;
+    if (!current() || saving.current || !reading) return;
     if (save)
       pending.current = {
         review: reading,
         acknowledged: false,
+        attempted: false,
         command: {
           sessionId: reading.id,
           key: crypto.randomUUID(),
@@ -117,16 +153,17 @@ function DateDialog({
         },
       };
     if (!pending.current || (!save && !retry)) return;
-    working.current = true;
+    saving.current = true;
     lock(true);
     setPhase('saving');
     const outcome = await saveReading(context, pending.current);
-    working.current = false;
-    lock(false);
+    saving.current = false;
+    if (live.current) lock(false);
     if (current()) setPhase(outcome);
   }
   function changeOpen(next: boolean) {
-    if (working.current) return;
+    if (saving.current) return;
+    if (!next) load.current++;
     setOpen(next);
     if (next) void check();
   }
@@ -139,7 +176,7 @@ function DateDialog({
         className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-4 wrap-anywhere sm:p-6"
       >
         <div className="space-y-1">
-          <DialogTitle tabIndex={-1} ref={heading}>
+          <DialogTitle tabIndex={-1} ref={heading} className="outline-none">
             {label}
           </DialogTitle>
           <DialogDescription>
@@ -162,7 +199,15 @@ function DateDialog({
               <ResourceIdentifier label={m.library_progress_address_session()} value={reading.id} />
             </div>
             <p>
-              {m.library_progress_state_completed()} · <bdi>{reading.completedAt}</bdi>
+              {m.library_diary_recorded_completion()} ·{' '}
+              <bdi>
+                {new Intl.DateTimeFormat(getLocale(), {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone: 'UTC',
+                }).format(new Date(reading.completedAt))}{' '}
+                UTC
+              </bdi>
             </p>
             {reading.start && (
               <p>
@@ -170,39 +215,30 @@ function DateDialog({
               </p>
             )}
             <p className="font-medium">
+              {(retry || phase === 'saving') && <span>{m.library_journal_original_value()} · </span>}
               {m.library_occurrence_finish_date()} · {recorded ? day : reading.finish || m.library_journal_no_value()}
             </p>
           </div>
         )}
         <div role="status" className="text-sm">
-          {phase === 'loading'
-            ? m.library_film_dates_loading()
-            : phase === 'saving'
-              ? m.library_annotation_saving()
-              : phase === 'uncertain'
-                ? m.library_journal_draft_navigation_uncertain()
-                : phase === 'acknowledged'
-                  ? m.library_journal_draft_navigation_acknowledged()
-                  : phase === 'verified'
-                    ? m.library_journal_saved()
-                    : phase === 'observed' || reading?.finish
-                      ? m.library_goodreads_date_present()
-                      : save
-                        ? m.library_journal_reported_dates()
-                        : m.library_goodreads_date_blocked()}
+          {notice(phase, reading)}
         </div>
         <div ref={actions} className="flex flex-wrap gap-2">
           {save || retry ? (
             <Button type="button" onClick={submit}>
-              {save ? m.library_goodreads_date_save({ day }) : m.library_progress_retry()}
+              {save
+                ? m.library_goodreads_date_save({ day })
+                : phase === 'acknowledged'
+                  ? m.library_goodreads_date_check()
+                  : m.library_progress_measures_retry()}
             </Button>
           ) : null}
-          {(phase === 'changed' || phase === 'blocked') && (
+          {checkAgain && (
             <Button type="button" onClick={check}>
               {m.library_goodreads_date_check()}
             </Button>
           )}
-          <Button type="button" variant="outline" disabled={busy} onClick={() => changeOpen(false)}>
+          <Button type="button" variant="outline" disabled={phase === 'saving'} onClick={() => changeOpen(false)}>
             {m.library_menu_back()}
           </Button>
         </div>
