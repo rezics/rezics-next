@@ -2322,6 +2322,7 @@
         "apps/web/src/library/continue/chapter-marks.ts",
         "apps/web/src/library/continue/chapter-mark-sync.ts",
         "apps/web/src/library/reading-plan.tsx",
+        "apps/web/src/library/reading-text-preview.tsx",
         "apps/web/src/library/private-lifetime.tsx",
         "apps/web/src/library/follow-target-control.tsx",
         "apps/web/src/library/follow-sign-in.tsx",
