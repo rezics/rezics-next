@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Undo2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check } from '../controls';
 import { hasQueryOrFragment } from './clip-export';
@@ -23,6 +23,8 @@ export function HighlightReview({
   const [records, show] = useState<Map<string, SavedClip>>();
   const [choices, choose] = useState(new Map<string, SourceChoice>());
   const [notes, include] = useState(new Set<string>());
+  const [undo, setUndo] = useState(new Map<string, PickedHighlight[]>());
+  const [movement, announce] = useState('');
   const [error, fail] = useState(false);
   const output = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLOListElement>(null);
@@ -46,12 +48,14 @@ export function HighlightReview({
     };
   }, [requested, readSelection]);
 
-  async function verify() {
+  async function verify(signal: AbortSignal) {
     try {
       const latest = await readSelection(ids);
+      if (signal.aborted) return false;
       if (picks.every((pick) => currentMark(pick, latest.get(pick.id)))) return true;
       show(latest);
     } catch {
+      if (signal.aborted) return false;
       fail(true);
     }
     include(new Set());
@@ -68,7 +72,35 @@ export function HighlightReview({
     requestAnimationFrame(() => rows.current?.children[index + direction]?.querySelector('h2')?.focus());
   }
 
+  function orderMarks(id: string, ordered: PickedHighlight[], previous?: PickedHighlight[]) {
+    const history = new Map(undo);
+    if (previous) history.set(id, previous);
+    else history.delete(id);
+    setUndo(history);
+    change(ids.flatMap((key) => (key === id ? ordered : groups.get(key)!)));
+  }
+
+  function moveMark(id: string, from: number, to: number, button: HTMLButtonElement) {
+    const ordered = groups.get(id)!.slice();
+    if (to < 0 || to >= ordered.length) return;
+    const pick = ordered[from]!;
+    ordered.splice(from, 1);
+    ordered.splice(to, 0, pick);
+    orderMarks(id, ordered);
+    announce(
+      pick.label + ' moved to ' + (to + 1) + ' of ' + ordered.length + ' in source ' + (ids.indexOf(id) + 1) + '.',
+    );
+    // The same keyed button can move outside the viewport or lose keyboard focus.
+    requestAnimationFrame(() => {
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   function remove(pick: PickedHighlight) {
+    const history = new Map(undo);
+    history.delete(pick.id);
+    setUndo(history);
     const remaining = picks.filter((item) => item.key !== pick.key);
     change(remaining);
     if (!remaining.length) back();
@@ -115,6 +147,9 @@ export function HighlightReview({
         Each excerpt includes its position and access date. Check the words for private links. Returning to Highlights
         resets sharing choices.
       </p>
+      <span className="sr-only" role="status">
+        {movement}
+      </span>
       {error ? (
         <div className="stack items-start">
           <p role="alert">Could not check the saved copies. Your selection is intact.</p>
@@ -158,6 +193,9 @@ export function HighlightReview({
                 const first = marks[0]!;
                 const url = clip && sourceLink(clip);
                 const choice = choices.get(id);
+                const previous = undo.get(id);
+                const inOrder = marks.every((pick, i) => !i || pick.start > marks[i - 1]!.start);
+                const current = clip && marks.every((pick) => currentMark(pick, clip));
                 return (
                   <li key={id}>
                     <div className="row justify-between">
@@ -190,7 +228,7 @@ export function HighlightReview({
                     <h2 tabIndex={-1} dir="auto" className="scroll-mt-24">
                       {first.title}
                     </h2>
-                    {clip && marks.every((pick) => currentMark(pick, clip)) ? (
+                    {clip && current ? (
                       <>
                         <small>
                           {[clip.author, clip.site, clip.published].filter(Boolean).join(' · ')} · Saved{' '}
@@ -223,22 +261,89 @@ export function HighlightReview({
                     ) : (
                       <small>{first.host}</small>
                     )}
-                    {marks.map((pick) => {
+                    {current && marks.length > 1 && (
+                      <div className="row justify-between">
+                        <strong>{marks.length} highlights</strong>
+                        <Button
+                          size="sm"
+                          className="ui-control-sm"
+                          variant="outline"
+                          disabled={inOrder && !previous}
+                          onClick={() => {
+                            orderMarks(
+                              id,
+                              previous ?? marks.toSorted((a, b) => a.start - b.start),
+                              previous ? undefined : marks,
+                            );
+                            announce(
+                              (previous ? 'Previous order' : 'Reading order') +
+                                ' restored for source ' +
+                                (index + 1) +
+                                '.',
+                            );
+                          }}
+                        >
+                          {previous && <Undo2 aria-hidden />}
+                          {previous ? 'Undo' : 'Reading order'}
+                          <span className="sr-only">
+                            {previous ? ' reading order' : ''} for source {index + 1}
+                          </span>
+                        </Button>
+                      </div>
+                    )}
+                    {marks.map((pick, position) => {
                       const mark = currentMark(pick, clip);
                       return (
                         <div className="clip-copy-option" key={pick.key}>
                           <div className="row justify-between">
-                            <small>{pick.label}</small>
-                            <Button
-                              variant="ghost"
-                              className="ui-touch-target"
-                              size="icon-sm"
-                              data-stale={mark ? undefined : true}
-                              aria-label={'Remove from note · Source ' + (index + 1) + ' · ' + pick.label}
-                              onClick={() => remove(pick)}
-                            >
-                              <X />
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              {marks.length > 1 && <strong>{position + 1}.</strong>}
+                              <small>{pick.label}</small>
+                            </div>
+                            <div className="flex">
+                              {current && marks.length > 1 && (
+                                <>
+                                  {([-1, 1] as const).map((step) => {
+                                    const up = step < 0;
+                                    const Icon = up ? ArrowUp : ArrowDown;
+                                    return (
+                                      <Button
+                                        key={step}
+                                        variant="ghost"
+                                        className="ui-touch-target"
+                                        size="icon-sm"
+                                        focusableWhenDisabled
+                                        disabled={up ? !position : position === marks.length - 1}
+                                        aria-label={
+                                          'Move highlight ' +
+                                          (position + 1) +
+                                          (up ? ' up' : ' down') +
+                                          ' · Source ' +
+                                          (index + 1) +
+                                          ' · ' +
+                                          pick.label
+                                        }
+                                        onClick={(event) =>
+                                          moveMark(id, position, position + step, event.currentTarget)
+                                        }
+                                      >
+                                        <Icon />
+                                      </Button>
+                                    );
+                                  })}
+                                </>
+                              )}
+                              <Button
+                                variant="ghost"
+                                className="ui-touch-target"
+                                size="icon-sm"
+                                data-stale={mark ? undefined : true}
+                                aria-label={'Remove from note · Source ' + (index + 1) + ' · ' + pick.label}
+                                onClick={() => remove(pick)}
+                              >
+                                <X />
+                              </Button>
+                            </div>
                           </div>
                           <blockquote dir="auto" tabIndex={0} className="clip-passage scroll-mt-24 whitespace-pre-wrap">
                             {pick.exact}
@@ -275,7 +380,7 @@ export function HighlightReview({
             </ol>
             {sources && (
               <div ref={output} className="clip-preview">
-                <ExportPreview webOrigin={webOrigin} sources={sources} verify={verify} />
+                <ExportPreview webOrigin={webOrigin} sources={sources} verify={verify} guardSelection />
               </div>
             )}
           </div>
