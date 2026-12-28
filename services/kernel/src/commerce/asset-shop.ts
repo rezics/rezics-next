@@ -21,7 +21,8 @@ import type {
   ShopCommand,
   ShopOffer,
 } from './asset-shop-contract.ts';
-import { benefitKey, fingerprint, listedItems, priceCart, type Stock, type Listing } from './asset-shop-model.ts';
+import { benefitKey, fingerprint, listedItems, priceCart, type Listing } from './asset-shop-model.ts';
+import type { Stock } from './asset-shop-stock.ts';
 import { shopChunkBytes } from './asset-shop-contract.ts';
 import { listSubmissions, updateSubmission } from './asset-submissions.ts';
 import { validWindow, type AppliedPromotion } from '../economy/promotion-contract.ts';

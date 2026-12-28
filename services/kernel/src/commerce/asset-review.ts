@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { approved, assetInventorySchema, shopChunkBytes, type Approval } from './asset-shop-contract.ts';
-import { loadStock, validateOffer } from './asset-shop-model.ts';
+import { validateOffer } from './asset-shop-model.ts';
+import { loadStock } from './asset-shop-stock.ts';
 import { submissionStamp } from './asset-submissions.ts';
 
 /** Local reviewer only. Prepare a fresh, unpublished inventory without touching the running host.

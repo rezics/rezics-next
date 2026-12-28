@@ -2,7 +2,7 @@ import { isAbsolute } from 'node:path';
 import type { Pool } from 'pg';
 import { ConfigError } from '../commerce/config.ts';
 import { createAssetShop } from '../commerce/asset-shop.ts';
-import { loadStock } from '../commerce/asset-shop-model.ts';
+import { loadStock } from '../commerce/asset-shop-stock.ts';
 import { isEconomyBookId } from '../economy/contract.ts';
 
 export function readAssetShopConfig(env: NodeJS.ProcessEnv) {

@@ -6,7 +6,7 @@ import { Value } from 'typebox/value';
 import { approved, shopChunkBytes, type Approval } from '../src/commerce/asset-shop-contract.ts';
 import { createAssetShop } from '../src/commerce/asset-shop.ts';
 import { reviewAssetSubmission } from '../src/commerce/asset-review.ts';
-import type { Stock } from '../src/commerce/asset-shop-model.ts';
+import type { Stock } from '../src/commerce/asset-shop-stock.ts';
 import type { AssetSaleLedgerConfig } from '../src/economy/storage/asset-sale.ts';
 
 // Only caller-selected local files enter this disposable demonstration.
