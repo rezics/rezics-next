@@ -127,6 +127,8 @@ reads, review-context selection and citation disclosure.
   [additional fields for a Realm question](questions.md). The scale gives integer `min`, `max`
   and `displayStep` in stored units. The standard question maps 0–20 in steps of 1 to a visible
   0–10 in steps of 0.5.
+- [Find active Work questions](questions.md#find-a-work-question-across-realms) across readable
+  Realms with `GET /v1/rating-questions/work`. Each question includes its current community label.
 - `GET /v1/rating-questions?limit=1..20&cursor=<opaque>` returns exactly
   `{ ratingQuestions: RatingQuestion[], next: string | null }`, with default limit 20. Every entry uses the same
   current stored-unit metadata as the point route. This default selection contains only definitions without Realm
@@ -180,9 +182,10 @@ read both but lacks access to a requested Realm population gets a masked figure 
   includes the mean in stored units, rounded to two decimals, and the histogram over the question's units. Below the
   threshold a positive count includes `remaining`, and no mean or histogram. A zero count has no `remaining`.
 - `GET /v1/subjects/{id}/ratings/populations?question={id}&cursor=` pages every population with a positive
-  count in population-ID order. Each page consumes up to 20 candidates. The signed cursor binds
-  the Subject and question. Global qualifies when it has votes. Omit Realms the reader cannot read
-  and keep the continuation even when no visible candidates remain on that page.
+  count in population-ID order. Each page consumes up to 20 candidates. The encrypted 15-minute
+  cursor binds the Subject, question and reader authority. Global qualifies when it has votes.
+  One [current Realm batch](../../community/docs/discovery.md#resolve-known-realms) filters inaccessible
+  populations. Keep the continuation even when no visible candidates remain on that page.
 
 ## Vote and Semantic application boundary
 

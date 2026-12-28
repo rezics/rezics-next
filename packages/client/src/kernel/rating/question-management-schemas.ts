@@ -19,8 +19,8 @@ export const QuestionManagementQuerySchema = t.Object(
 );
 
 const managementHref = t.String({ minLength: 1, maxLength: 128 });
-function managementQuestion() {
-  return memoizedValue(managementQuestion, () =>
+export function RealmQuestionSchema() {
+  return memoizedValue(RealmQuestionSchema, () =>
     t.Object(
       {
         ...RatingQuestionResponseSchema.properties,
@@ -44,7 +44,7 @@ export function QuestionManagementResponseSchema() {
         realmId: id,
         directory: t.Object(
           {
-            ratingQuestions: t.Array(managementQuestion(), { maxItems: 20 }),
+            ratingQuestions: t.Array(RealmQuestionSchema(), { maxItems: 20 }),
             next: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
           },
           closed,
@@ -58,7 +58,7 @@ export function QuestionManagementResponseSchema() {
         selected: t.Union([
           t.Object(
             {
-              question: managementQuestion(),
+              question: RealmQuestionSchema(),
               readback: managementHref,
               history: managementHref,
               actions: t.Object(

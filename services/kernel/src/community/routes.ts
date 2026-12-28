@@ -31,6 +31,8 @@ import {
   SUBJECT_COMMUNITY_MAX_SOURCES,
 } from './subject-community-realms.ts';
 import { listRealmDirectory } from './realm-directory.ts';
+import { readRealmLabels } from './realm-labels.ts';
+import { RealmLabelSchema } from './realm-label-schema.ts';
 import { requestRealmClaim } from './realm-continuity.ts';
 import { readOwnRealmClaimPage } from './realm-claim-status.ts';
 import { withdrawRealmClaim } from './realm-claim-withdrawal.ts';
@@ -1166,6 +1168,33 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
         } catch (error) {
           communityProblem(error);
         }
+      },
+    )
+    .post(
+      customMethod('/v1/realms', 'labels'),
+      {
+        body: strict(t.Object({ ids: t.Array(id, { minItems: 1, maxItems: 20, uniqueItems: true }) }, closed)),
+        response: {
+          200: strict(t.Object({ realms: t.Array(RealmLabelSchema, { maxItems: 20 }) }, closed)),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'realms.labels',
+          description:
+            'Resolve up to 20 distinct Realm IDs in request order. Missing and unreadable entries are omitted.',
+          'x-read-only': true,
+          'x-private-response': true,
+          'x-exposure': 'public',
+          'x-action': 'realm:read',
+          security: readSecurity,
+        },
+      },
+      async ({ body, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, async () => {
+          const labels = await readRealmLabels(realmDependencies(), actor, body.ids, job.deadline);
+          return { realms: [...labels.values()] };
+        });
       },
     )
     .get(

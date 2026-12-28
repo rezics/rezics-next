@@ -199,6 +199,13 @@ confirms completion. Decimal counts remain strings and `publicationId` can be nu
 Decision: client assertions follow [Content's authoring contract](../../services/kernel/src/content/README.md):
 post creation accepts protected visibility; revisions accept only published or draft visibility.
 
+Use `client['rating-questions'].work.get({ query: { prefix: 'char', limit: 20 } })` to
+[find active Work questions across readable Realms](../../services/kernel/src/rating/docs/questions.md#find-a-work-question-across-realms).
+Keep each question with its community ID. Continue even through an empty `rows` page while `next` is
+present. For [known community keys](../../services/kernel/src/community/docs/discovery.md#resolve-known-realms)
+use `client.realms.$labels.post({ ids })` in batches of at most 20. The installed types are
+`WorkQuestionDirectoryQuery`, `WorkQuestionDirectory` and `RealmLabels`.
+
 Decision: the official generator copies Realm question-management and caption-history schemas as installed runtime
 modules (`CLIENT_RUNTIME_ENTRIES` in `services/kernel/scripts/client.ts`). Only
 `@rezics/client/question-management-schemas` loads these validators. Ordinary client calls can start without

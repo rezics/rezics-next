@@ -427,13 +427,30 @@ function ratingsRoutes(): FakeRoute[] {
   ];
 }
 
+const emptyWorkQuestions = () => ({ status: 200, rows: [], next: null });
+const populationLabels: NonNullable<FakeRoute['story']> = async ({ request }) => {
+  const { ids } = (await request.clone().json()) as { ids: string[] };
+  const { realms } = selectedFixture(request).preview;
+  return {
+    status: 200,
+    realms: ids.flatMap((id) => {
+      const realm = realms.find((item) => item.id === id);
+      if (!realm) return [];
+      const recorded = realmRecording.realm.realmId === id ? realmRecording.realm : undefined;
+      return [{ id, title: realm.name, address: recorded?.address ?? null, summary: recorded?.summary ?? '' }];
+    }),
+  };
+};
+
 export const routes: FakeRoute[] = [
   ...ratingsRoutes(),
+  { method: 'POST', path: '/v1/realms:labels', story: populationLabels, fixture: populationLabels },
+  { method: 'GET', path: '/v1/rating-questions/work', story: emptyWorkQuestions, fixture: emptyWorkQuestions },
   {
     method: 'GET',
     path: '/v1/rating-questions',
     story: ({ request }) => {
-      if (requestUrl(request).searchParams.has('realm')) return;
+      if (requestUrl(request).searchParams.has('realm')) return { status: 200, ratingQuestions: [], next: null };
       const fixture = selectedFixture(request);
       if (
         fixture === ratingsFixtures['book-showcase-ratings'] ||

@@ -1026,6 +1026,9 @@ CREATE INDEX question_realm_directory_idx ON rating.question (realm_id, id);
 CREATE INDEX question_realm_name_idx ON rating.question_label_head
     (realm_id, grain, (left(lower(normalize(label, NFKC)), 64) COLLATE "C"), question_id)
     WHERE selectable AND realm_id IS NOT NULL;
+CREATE INDEX question_work_name_idx ON rating.question_label_head
+    ((left(lower(normalize(label, NFKC)), 64) COLLATE "C"), question_id)
+    INCLUDE (realm_id) WHERE selectable AND realm_id IS NOT NULL AND grain = 'work';
 
 CREATE INDEX realm_rank_generation_population_idx ON rating.realm_rank_generation (question_id, population_id, partition_no);
 
