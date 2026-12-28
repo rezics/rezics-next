@@ -99,9 +99,13 @@ export function RecipeShopping({
   const [review, setReview] = useState<ShoppingImport>();
   const opener = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<'file' | 'list' | null>(null);
-  const latest = useRef(dishes);
+  const latest = useRef<Dish[] | null>(dishes);
   useLayoutEffect(() => {
     latest.current = dishes;
+    return () => {
+      // The list outlives a replaced cooking reading. Its old file picker must not.
+      latest.current = null;
+    };
   }, [dishes]);
   useLayoutEffect(() => {
     // A file read can finish before React replaces the list with the review.
@@ -199,6 +203,7 @@ export function RecipeShopping({
     setOpening(true);
     try {
       const incoming = await openShopping(file);
+      if (!latest.current) return;
       if (latest.current !== dishes) fail(m.recipe_import_stale({}, o));
       else if (!dishes.length) accept(combineShopping([], incoming), true);
       else {
