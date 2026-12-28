@@ -324,17 +324,22 @@ export async function runSelection(adapter: SyncAdapter) {
 }
 
 export function syncChanged(owner: string, area: SyncArea) {
+  if (!owner) return;
   const key = scope({ owner, area });
-  active.get(key)?.localChange();
-  if (signedIn(owner)) {
-    try {
-      localStorage.setItem(key + ':dirty', crypto.randomUUID());
-      if (!syncAllowed(key)) return;
-      if (!active.has(key)) dispatchers.get(owner)?.();
-      localStorage.setItem(key + ':changed', crypto.randomUUID());
-    } catch {
-      /* Other tabs refresh on focus. */
-    }
+  // The transaction can commit after sign-out. Keep the hint with its original owner.
+  try {
+    localStorage.setItem(key + ':dirty', crypto.randomUUID());
+  } catch {
+    // An open product can still reconcile without a persisted hint.
+  }
+  if (!signedIn(owner) || !syncAllowed(key)) return;
+  const controller = active.get(key);
+  if (controller) controller.localChange();
+  else dispatchers.get(owner)?.();
+  try {
+    localStorage.setItem(key + ':changed', crypto.randomUUID());
+  } catch {
+    // Other tabs refresh on focus.
   }
 }
 

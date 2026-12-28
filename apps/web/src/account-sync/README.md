@@ -39,8 +39,10 @@ Web Lock. A browser with every category paused skips this work. A single
 summary returns generation and sequence for existing Website areas. Compare
 that hint with the last completed pass and the marker from local saves.
 Only a local change marker or a changed remote version schedules an idle pass.
-Every private save must signal its area, including while paused. Sign-in never
-enumerates product databases. Resuming removes the saved pause.
+Mark each committed private edit against its original account, even if the
+product has closed, the area is paused or the session has since changed.
+Only a current session for that account may send it. Sign-in never enumerates
+product databases. Resuming removes the saved pause.
 
 The summary owns no user data. Never use a missing head to delete local rows.
 A clean, complete reconciliation can advance the local hint. An area with a
