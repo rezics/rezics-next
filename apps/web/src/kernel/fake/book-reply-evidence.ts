@@ -1,4 +1,4 @@
-import { fromPlainText } from '@rezics/document';
+import { fromPlainText, normalizeDocument } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { book, bookEditions, bookId, bookSummary } from '../fixtures/book-showcase';
 import {
@@ -87,11 +87,11 @@ function printingNotes(current: boolean, privateOnly: boolean) {
   ];
   if (privateOnly) paragraphs.push(current ? 'Hidden ending at the lighthouse' : 'Hidden ending in the harbour');
   let n = 8200;
-  const body = fromPlainText(paragraphs.join('\n'), 'blocks', () => bookId(n++));
+  const body = structuredClone(fromPlainText(paragraphs.join('\n'), 'blocks', () => bookId(n++)));
   const nodes = body.doc.content!;
   nodes[3]!.content![0]!.marks = [{ type: 'link', attrs: { href: 'https://publisher.example/atlas' } }];
   if (privateOnly) nodes.at(-1)!.content![0]!.marks = [{ type: 'spoiler' }];
-  return body;
+  return normalizeDocument(body);
 }
 
 type QuestionVisit = 'edited' | 'withdrawn' | 'cleared' | 'changed' | 'decision' | 'lost' | 'spoilers';
