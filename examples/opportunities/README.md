@@ -150,6 +150,7 @@ bun examples/opportunities/catalogue.ts --trials > .temp/first.research-table.js
 bun examples/opportunities/catalogue.ts --topic reading --fit Gap > .temp/reader-gaps.research-table.json
 bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
+bun examples/opportunities/catalogue.ts --updates-since HEAD~1 > .temp/changes.research-table.json
 bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
 bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
 ```
@@ -164,7 +165,14 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
 - **A public offer changes.** A domain matches any inline web citation, including
   subdomains and later citations. The table still identifies the first source.
   Check the linked pages yourself. The command makes no web requests.
-- **A new revision arrives.** Replace `HEAD~1` with the local commit you last reviewed.
+- **Catch up on the catalogue.** Give `--updates-since` the local commit you last reviewed.
+  **By change** groups current jobs by Added and Revised. It compares each heading and
+  its body by file and anchor, including links. A move to a different anchor counts as an
+  addition. A first-page notice counts missing old links across the whole catalogue.
+  Introductory text, ordering and priority alone do not count. In this view Change takes
+  the place of the first domain. Domain filtering still reads all citations. Use this
+  comparison only with opportunities.
+- **A linked file changes.** Give `--since` the local commit you last reviewed.
   The command compares the linked files against your working tree, including tracked
   changes. Stage new files before using their changes as a signal.
   Standard error lists the changed paths or matching URLs on the selected page.
