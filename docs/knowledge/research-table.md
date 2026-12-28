@@ -164,7 +164,7 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 
 1. Choose **Totals** on a table or board. Compare the number of matching
    records with the file size. The figures cover every page of the current
-   search and filters. Checks for a status change have no effect here.
+   search and filters. Checking records leaves these totals alone.
 2. Under **Summarize**, choose a count such as Witnesses, a single choice
    such as Evidence, or just Records. **Group by** compares those figures
    by Status or another choice. With no project questions, start directly
@@ -208,6 +208,29 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    to make a handout. Keep a JSON copy to save changes. Opening a file
    starts a fresh selection and undo history. See
    [the two logs](../research/product-visits/boardbatch.md).
+
+## Fill a property on checked records
+
+1. Check records as for [a status change](#change-several-statuses).
+   Choose **Review selection** and switch **Field** from Status to an
+   existing property. A question named Status appears as
+   **Properties · Status**. If there are no properties, add one before reviewing.
+2. Enter one value. Use one to nine digits for a count, up to 48 characters
+   on one line for text, or an existing option for a single choice. A
+   numbered option named **No value** is a real answer. Leaving the input
+   blank never clears answers.
+3. Check the proposed changes in file order. Only blanks fill by default.
+   Zero is an answer. Values already equal to your proposal stay as they
+   are. Uncheck individual exceptions, including any on later review pages.
+   **Replace existing values** also changes differing answers. Confirm
+   changes outside the filter separately. Changing the value or included
+   records resets both confirmations. Switching fields clears the input.
+4. **Apply** commits once across all review pages. **Undo** restores the
+   prior values, view, page and applied selection. **Cancel** discards
+   the proposal and keeps the original checks. To correct a record or
+   change a property first, cancel and start a fresh review afterward.
+   Keep a JSON copy to retain the answers. See the
+   [reading group example](../research/product-visits/propertyfill.md).
 
 ## Send selected columns
 
@@ -315,12 +338,15 @@ whole result and a missing choice. Calculation reads no notebook and adds
 nothing to the file.
 
 A selection limited to mounted rows would miss the thirteenth match.
-[Status review](../../apps/web/src/knowledge/table/batch.tsx) holds up to 200
+[Selection review](../../apps/web/src/knowledge/table/batch.tsx) holds up to 200
 file-local numbers and mounts six entries at a time. It collects the changed
 numbers, maps the file once, repeats the same filter and stable sort on that
 candidate, then indexes old and new result positions by number. Applying
-uses that candidate once. Neither selection nor review reads a notebook
-or changes a saved view.
+uses that candidate once. [Property edits](../../apps/web/src/knowledge/table/property-fill.tsx)
+compare one answer per included record with the current definition on each
+edit. The review belongs to one table, selection and view. An incomplete
+set of record numbers blocks application. Neither selection nor review
+reads a notebook or changes a saved view.
 
 The [memo reader](../../apps/web/src/knowledge/table/memo-sheet.ts) accepts
 one `rezics-memos-v1` JSON file up to 8 MiB with 1–10 entries. It checks the
