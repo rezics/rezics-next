@@ -36,6 +36,14 @@ export function LauncherImport(props: ImportProps) {
     }
   }
   const input = useRef<HTMLDivElement>(null);
+  async function reloadTimeline(button: HTMLButtonElement) {
+    await props.reload();
+    requestAnimationFrame(() => {
+      if (!button.isConnected && document.activeElement === document.body) {
+        input.current?.querySelector<HTMLElement>('h2, input')?.focus();
+      }
+    });
+  }
   return (
     <details className="space-y-3 border-t border-border pt-3">
       <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
@@ -49,7 +57,7 @@ export function LauncherImport(props: ImportProps) {
             variant="outline"
             className="ui-control"
             disabled={props.disabled}
-            onClick={() => void props.reload()}
+            onClick={(event) => void reloadTimeline(event.currentTarget)}
           >
             {m.footprint_run_refresh()}
           </Button>

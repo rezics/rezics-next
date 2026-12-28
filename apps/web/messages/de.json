@@ -6219,6 +6219,7 @@
   "footprint_run_line": "Zeile {line}",
   "footprint_run_match": "Entspricht dem privaten Verlauf",
   "footprint_run_omitted": "Übersprungene Zeilen · {count}",
+  "footprint_run_open": "Gesamten Verlauf in neuem Tab öffnen",
   "footprint_run_page": "Diese Seite auswählen",
   "footprint_run_pending": "Warte, bis der Speichervorgang abgeschlossen ist.",
   "footprint_run_read": "Datei nicht lesbar. Wähle sie erneut aus.",

@@ -6219,6 +6219,7 @@
   "footprint_run_line": "{line}번째 줄",
   "footprint_run_match": "비공개 기록과 일치",
   "footprint_run_omitted": "건너뛴 줄 · {count}",
+  "footprint_run_open": "새 탭에서 전체 타임라인 열기",
   "footprint_run_page": "이 페이지 선택",
   "footprint_run_pending": "저장이 끝날 때까지 기다리세요.",
   "footprint_run_read": "파일을 읽을 수 없습니다. 다시 선택하세요.",

@@ -6219,6 +6219,7 @@
   "footprint_run_line": "{line} 行目",
   "footprint_run_match": "非公開履歴と一致",
   "footprint_run_omitted": "除外した行 · {count}",
+  "footprint_run_open": "新しいタブでタイムライン全体を開く",
   "footprint_run_page": "このページをすべて選択",
   "footprint_run_pending": "保存が終わるまでお待ちください。",
   "footprint_run_read": "読み込めません。ファイルを選び直してください。",

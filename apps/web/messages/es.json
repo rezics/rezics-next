@@ -6219,6 +6219,7 @@
   "footprint_run_line": "Línea {line}",
   "footprint_run_match": "Coincide con el historial privado",
   "footprint_run_omitted": "Líneas omitidas · {count}",
+  "footprint_run_open": "Abrir la cronología completa en otra pestaña",
   "footprint_run_page": "Seleccionar esta página",
   "footprint_run_pending": "Espera a que termine el guardado.",
   "footprint_run_read": "No se puede leer el archivo. Vuelve a elegirlo.",

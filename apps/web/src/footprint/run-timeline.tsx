@@ -4,6 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { footprintTargetHref } from './target-href';
 import { cachedBrowserSession } from '../session/browser-state';
 import { roleLabel } from './filters';
 import { subjectRoles, type FootprintAddress } from './model';
@@ -55,8 +57,9 @@ export function RunTimeline({
       <Button
         ref={trigger}
         type="button"
-        variant="link"
-        className="ui-control px-0"
+        variant="outline"
+        aria-haspopup="dialog"
+        className="ui-control"
         disabled={disabled}
         onClick={() => show(true)}
       >
@@ -84,7 +87,10 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
   useEffect(() => {
     const request = new AbortController();
     const owner = { viewer, csrfToken };
-    if (!sameReader(client, owner)) return;
+    if (!sameReader(client, owner)) {
+      set(null);
+      return;
+    }
     void readFootprints({ data: { targetId, ...query }, signal: request.signal })
       .catch(() => null)
       .then((result) => {
@@ -109,7 +115,17 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
   }
   return (
     <div tabIndex={-1} ref={panel} className="min-w-0 space-y-3 text-sm wrap-anywhere">
-      <ResourceIdentifier value={targetId} label={m.footprint_target()} />
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <ResourceIdentifier value={targetId} label={m.footprint_target()} />
+        <a
+          href={footprintTargetHref(getLocale(), targetId, 'history')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ui-touch-target inline-flex items-center text-destination hover:underline"
+        >
+          {m.footprint_run_open()}
+        </a>
+      </div>
       {page === undefined ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : !page ? (

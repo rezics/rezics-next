@@ -51,13 +51,13 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   const [outcomes, setOutcomes] = useState(new Map<number, Outcome>());
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState(new Map<string, number[]>());
-  const [requests] = useState(() => new Map<number, RunCommand>());
+  const requests = useRef(new Map<number, RunCommand>());
   const { closeFile, prompt } = useRunDeparture(
     props,
     name,
     !!(drafts.size || software.length || device.length || outcomes.size),
     busy,
-    requests.size > 0,
+    Array.from(outcomes.values()).includes('retry'),
     close,
   );
   const heading = useRef<HTMLHeadingElement>(null);

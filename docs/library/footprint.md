@@ -122,7 +122,8 @@ Review looks up titles by exact Subject ID. Session details stay local until con
 Inspect skipped lines, then **Choose sessions** beside one title. Check UTC endpoints and
 elapsed time. Select individual rows or the current page, review the selection and choose
 **Save privately**. Software and device are optional across the file. Set them before the
-first submission. A different title, page or file requires a new selection.
+first submission. Back keeps checked rows with their title. Clear the selection before
+changing the session page. Only the visible confirmation can submit a batch.
 
 Keep the exact header. Ignore empty lines. Reject an unreadable file or one exceeding
 16 MiB or 50,000 lines after the header before any write. Read in 64 KiB slices and keep
@@ -138,8 +139,17 @@ page of at most twelve runs sends one request at a time using the original origi
 Web command key. Read back each acknowledgement by record ID. Count a match only for the same
 target, process interval, duration and roles. A different or removed record stays untouched.
 A refusal or uncertain response stops the batch. Retry an uncertain row with the original
-body. Confirm remaining rows separately. Reopening the file starts a fresh review. Neither
-the file nor the selection is saved in browser storage.
+body. Confirm remaining rows separately.
+
+Use **Timeline** during review to inspect the exact title, up to 20 records at a time.
+Close the preview to return to the checked rows or confirmation. For editing, open the
+full title timeline in a separate tab. Reopen the preview for current details. **Reload timeline**
+only repeats a read, including when the surrounding timeline is marked stale after a save.
+[Inspecting a correction](../research/product-visits/runinspect.md) cannot confirm an
+uncertain save or change the file. Wait for an active save before leaving. Keep working
+to retain local choices and the original retry, or deliberately discard them. Saved
+records remain private. The review lives only in the current page and session.
+Reopening the file starts a fresh review. No selection is saved in browser storage.
 
 ## Measurements and lifecycle
 
