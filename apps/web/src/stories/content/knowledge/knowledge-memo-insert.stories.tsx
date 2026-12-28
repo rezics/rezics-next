@@ -5,6 +5,8 @@ import {
   knowledgeCreateAdmission,
   knowledgeCreateSubject,
   prepareKnowledgeCreateFixture,
+  prepareSavedMemoPage,
+  savedMemoPath,
 } from '../../../kernel/fake/knowledge-create-entry';
 import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
 import { notebookDirectoryExample, prepareNotebookDirectory } from '../../../kernel/fake/knowledge-notebook-directory';
@@ -129,3 +131,25 @@ export const SharedAfterAppend: Story = {
   },
   render: screen(false, false, false, 'grant'),
 };
+
+function saved(mode: Parameters<typeof prepareSavedMemoPage>[0]): Story {
+  const prepare = () => {
+    const requests = prepareStoryServerRequests();
+    const memos = prepareMemos('append');
+    const writing = prepareSavedMemoPage(mode);
+    return () => { writing(); memos(); requests(); };
+  };
+  return {
+    parameters: { admitted: [...admitted, 'knowledge_document.revise', 'knowledge_notebook.metadata'] },
+    render: () => (
+      <PageStory visitor="Signed In" accountId={knowledgeCreateAccount}
+        credentialMode="session" path={savedMemoPath} prepareFixture={prepare}/>
+    ),
+  };
+}
+
+export const Tuesday: Story = saved('write');
+export const GrantDuringRevision: Story = saved('grant');
+export const SharedBeforeAppend: Story = saved('shared');
+export const LostRevision: Story = saved('lost');
+export const RevisedElsewhere: Story = saved('changed');

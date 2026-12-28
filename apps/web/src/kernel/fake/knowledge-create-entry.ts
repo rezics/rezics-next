@@ -1,5 +1,5 @@
 import { admitReferenceManifest, type KnowledgeReference } from '../../knowledge/reference-model';
-import { parseDocument, serializeDocument } from '@rezics/document';
+import { fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { storyAccountId } from './identities';
@@ -28,6 +28,11 @@ type Fixture = {
   admitted: boolean;
   loseFirstResponse: boolean;
   shareBeforeSave: boolean;
+  revision?: {
+    mode: RevisionMode;
+    head: string;
+    receipt?: { key: string; intent: string };
+  };
   subjectId: string;
   calls: ('create-notebook' | 'create-document' | 'read-exact-head' | 'read-lifecycle')[];
   notebook?: { key: string; title: string };
@@ -53,6 +58,33 @@ export function prepareKnowledgeCreateFixture(
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
+  };
+}
+
+type RevisionMode = 'write' | 'grant' | 'shared' | 'lost' | 'changed';
+export const savedMemoPath = `/knowledge/notebooks/${notebookId}/documents/${documentId}`;
+export function prepareSavedMemoPage(mode: RevisionMode) {
+  const visit: Fixture = {
+    admitted: true,
+    subjectId: knowledgeCreateSubject.id,
+    loseFirstResponse: false,
+    shareBeforeSave: false,
+    calls: [],
+    notebook: { key: 'monday', title: 'Reading journal' },
+    document: {
+      key: 'monday-note',
+      title: 'Monday observations',
+      language: 'en',
+      licence: 'MIT',
+      references: [],
+      canonical: serializeDocument(fromPlainText('The pilot draws a box instead of a sheep.', 'blocks')),
+      requireUnshared: true,
+    },
+    revision: { mode, head: revisionId },
+  };
+  active = visit;
+  return () => {
+    if (active === visit) active = undefined;
   };
 }
 
@@ -97,7 +129,7 @@ export const routes: FakeRoute[] = [
         subjectId: active.subjectId,
         metadataRevisionId: initialStructure,
         title: active.notebook.title,
-        unshared: true,
+        unshared: active.revision?.mode !== 'shared',
       };
     },
   },
@@ -200,6 +232,60 @@ export const routes: FakeRoute[] = [
     },
   },
   {
+    method: 'POST',
+    path: `/v1/knowledge/documents/${documentId}/revisions:revise`,
+    story: async ({ request }) => {
+      const visit = active;
+      if (!visit?.revision || !visit.document) return;
+      const key = idempotencyKey(request);
+      const body = await requestBody(request);
+      if (visit !== active || !currentWriter(request)) return denied;
+      const revision = visit.revision;
+      const guard = body?.unsharedDestination;
+      if (
+        !key ||
+        !body ||
+        typeof body.title !== 'string' ||
+        !isRecord(guard) ||
+        guard.notebookId !== notebookId ||
+        guard.placementId !== placementId ||
+        guard.structureRevisionId !== createdStructure ||
+        guard.metadataRevisionId !== initialStructure
+      )
+        return invalid;
+      const intent = JSON.stringify(body);
+      const receipt = () => ({ status: 200, headers: privateHeaders, documentId, revisionId: revision.head });
+      if (revision.receipt?.key === key) return revision.receipt.intent === intent ? receipt() : conflict;
+      if (revision.mode === 'grant') revision.mode = 'shared';
+      if (revision.mode === 'shared')
+        return {
+          status: 412,
+          code: 'precondition_failed',
+          reason: 'notebook_shared',
+          effect_status: 'not_applied',
+          headers: privateHeaders,
+        };
+      if (revision.mode === 'changed') {
+        revision.mode = 'write';
+        revision.head = crypto.randomUUID();
+        visit.document.title = 'Monday observations, corrected';
+      }
+      if (body.expectedHeadRevisionId !== revision.head)
+        return { status: 412, code: 'precondition_failed', effect_status: 'not_applied', headers: privateHeaders };
+      const snapshot = parseDocument(body.body);
+      const references = admitReferenceManifest(snapshot, body.references);
+      if (!references) return invalid;
+      visit.document = { ...visit.document, title: body.title, canonical: serializeDocument(snapshot), references };
+      revision.head = crypto.randomUUID();
+      revision.receipt = { key, intent };
+      if (revision.mode === 'lost') {
+        revision.mode = 'shared';
+        return { status: 503, code: 'service_unavailable', headers: privateHeaders };
+      }
+      return receipt();
+    },
+  },
+  {
     method: 'GET',
     path: exactHeadPath,
     story: async ({ request }) => {
@@ -222,7 +308,7 @@ export const routes: FakeRoute[] = [
         document: {
           documentId,
           notebookId,
-          revisionId,
+          revisionId: fixture.revision?.head ?? revisionId,
           publicationId: null,
           title: document.title,
           language: document.language,

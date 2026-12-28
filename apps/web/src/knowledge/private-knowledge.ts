@@ -88,7 +88,14 @@ export type KnowledgeDocumentCommand = Readonly<{
   idempotencyKey: string;
   authorization: string;
 }>;
+export type UnsharedDestination = Readonly<{
+  notebookId: string;
+  placementId: string;
+  structureRevisionId: string;
+  metadataRevisionId: string;
+}>;
 export type KnowledgeRevisionCommand = Readonly<{
+  unsharedDestination?: UnsharedDestination;
   documentId: string;
   expectedHeadRevisionId: string;
   title: string;
@@ -338,22 +345,20 @@ export async function createKnowledgePrivateDocument(
     },
     { headers },
   );
-  const problem: unknown = result.error?.value;
-  if (
-    input.requireUnshared &&
-    result.response &&
-    result.status === 412 &&
-    isRecord(problem) &&
-    problem.code === 'precondition_failed' &&
-    problem.reason === 'notebook_shared' &&
-    problem.effect_status === 'not_applied'
-  )
+  if (input.requireUnshared && sharedConflict(result))
     return { state: 'conflict', status: 412, reason: 'notebook_shared' };
   return commandResult(
     result,
     [200, 201],
     ['notebookId', 'documentId', 'placementId', 'revisionId', 'structureRevisionId'],
   );
+}
+
+function sharedConflict(result: Parameters<typeof commandResult>[0]) {
+  const problem = isRecord(result.error) && result.error.value;
+  return result.response && result.status === 412 && isRecord(problem) &&
+    problem.code === 'precondition_failed' && problem.reason === 'notebook_shared' &&
+    problem.effect_status === 'not_applied';
 }
 
 /** Revise only the exact current head observed by the caller. */
@@ -368,6 +373,8 @@ export async function reviseKnowledgePrivateDocument(
   const result = await client.knowledge
     .documents({ id: input.documentId })
     .revisions.$revise.post(knowledgeRevisionBody(input), { headers });
+  if (input.unsharedDestination && sharedConflict(result))
+    return { state: 'conflict', status: 412, reason: 'notebook_shared' };
   return admitKnowledgeRevisionResult(result);
 }
 
@@ -380,6 +387,7 @@ export function knowledgeRevisionBody(input: Omit<KnowledgeRevisionCommand, 'aut
     licence: input.licence,
     subjectIds: [...input.subjectIds],
     expectedHeadRevisionId: input.expectedHeadRevisionId,
+    ...(input.unsharedDestination && { unsharedDestination: input.unsharedDestination }),
   };
 }
 

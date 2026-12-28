@@ -7,6 +7,7 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgeAuthoringDestination } from './authoring';
 import { KnowledgeDestinationReview } from './authoring-controls';
+import { RevisionLocation, type RevisionTarget } from './revision-destination';
 import type { MemoCapture, MemoReceipt } from './memo';
 import type { useMemoPassage } from './memo-passage';
 import type { MemoPosition } from './memo-return';
@@ -19,16 +20,23 @@ type Props = {
   locale: string;
   reader: NotebookMemoReader;
   passage?: ReturnType<typeof useMemoPassage>;
-  destination: KnowledgeAuthoringDestination;
-  detail?: string | undefined;
-  subjectIds: readonly string[];
+
   lastMemoId?: string | undefined;
   checkDestination?: (() => Promise<'shared' | 'location' | 'failed' | undefined>) | undefined;
+
   draft?: DocumentSnapshot;
   disabled?: boolean;
   insert: (body: DocumentSnapshot, receipt: MemoReceipt) => void | 'draft' | 'large';
   retire: () => void;
-};
+} & (
+  | { target: RevisionTarget; destination?: never; detail?: never; subjectIds?: never }
+  | {
+      target?: never;
+      destination: KnowledgeAuthoringDestination;
+      detail?: string | undefined;
+      subjectIds: readonly string[];
+    }
+);
 
 export function InsertSavedMemo(props: Props) {
   const [open, setOpen] = useState(false);
@@ -47,7 +55,8 @@ export function InsertSavedMemo(props: Props) {
         ref={opener}
         type="button"
         variant={props.passage ? 'default' : 'outline'}
-        className={knowledgeControl}
+        title={title}
+        className={props.target ? knowledgeControl + ' min-w-11' : knowledgeControl}
         aria-haspopup="dialog"
         disabled={props.disabled}
         onClick={() => {
@@ -57,7 +66,7 @@ export function InsertSavedMemo(props: Props) {
         }}
       >
         {added ? <Check aria-hidden /> : <NotebookPen aria-hidden />}
-        {title}
+        <span className={props.target ? 'max-sm:sr-only' : undefined}>{title}</span>
       </Button>
       {props.draft && (
         <span role="status" className="sr-only text-sm text-muted-foreground md:not-sr-only">
@@ -101,6 +110,7 @@ function SavedMemoReview({
   retire,
   lastMemoId,
   draft,
+  target,
   checkDestination,
   position,
   remember,
@@ -311,15 +321,19 @@ function SavedMemoReview({
                   </p>
                 </div>
               )}
-              <KnowledgeDestinationReview
-                locale={locale}
-                destination={destination}
-                detail={detail}
-                subjectIds={subjectIds}
-                showSubject
-              />
+              {target ? (
+                <RevisionLocation target={target} locale={locale} />
+              ) : (
+                <KnowledgeDestinationReview
+                  locale={locale}
+                  destination={destination}
+                  detail={detail}
+                  subjectIds={subjectIds}
+                  showSubject
+                />
+              )}
               <p className="text-sm">
-                {checkDestination ? m.knowledge_memo_append_access() : m.knowledge_memo_insert_access()}
+                {checkDestination && !target ? m.knowledge_memo_append_access() : m.knowledge_memo_insert_access()}
               </p>
             </>
           )}
@@ -328,7 +342,9 @@ function SavedMemoReview({
               {error === 'shared'
                 ? m.knowledge_folder_shared()
                 : error === 'location'
-                  ? m.knowledge_private_structure_changed()
+                  ? target
+                    ? m.knowledge_private_conflict()
+                    : m.knowledge_private_structure_changed()
                   : error === 'draft'
                     ? m.knowledge_memo_append_changed()
                     : error === 'stale'
