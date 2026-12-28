@@ -296,11 +296,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/board-watch-notices.ts",
-          "edge": "value import \"../access/access-clock.ts\" #1 => services/kernel/src/access/access-clock.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/commands.ts",
           "edge": "value import \"../access/resource-roles.json\" #1 => services/kernel/src/access/resource-roles.json"
         },
@@ -371,11 +366,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/mention-notices.ts",
-          "edge": "value import \"../access/access-clock.ts\" #1 => services/kernel/src/access/access-clock.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/reads.ts",
           "edge": "value import \"../community/ban-current.sql\" #1 => services/kernel/src/community/ban-current.sql"
         },
@@ -393,11 +383,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/register.ts",
           "edge": "value import \"../access/resource-roles.json\" #1 => services/kernel/src/access/resource-roles.json"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/reply-notices.ts",
-          "edge": "value import \"../access/access-clock.ts\" #1 => services/kernel/src/access/access-clock.ts"
         },
         {
           "rule": "rule 2",
@@ -423,11 +408,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/review-context-eligibility.ts",
           "edge": "value import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/watch-notices.ts",
-          "edge": "value import \"../access/access-clock.ts\" #1 => services/kernel/src/access/access-clock.ts"
         },
         {
           "rule": "rule 3",
@@ -1907,32 +1887,12 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/import-anilist.tsx",
-          "edge": "value import \"../../library/personal-anilist-import\" #1 => apps/web/src/library/personal-anilist-import/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/import-anilist.tsx",
           "edge": "value import \"../../library/personal-anilist-import/states\" #1 => apps/web/src/library/personal-anilist-import/states.tsx"
         },
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/import-bangumi.tsx",
-          "edge": "value import \"../../library/personal-bangumi-import\" #1 => apps/web/src/library/personal-bangumi-import/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/import-bangumi.tsx",
           "edge": "value import \"../../library/personal-bangumi-import/states\" #1 => apps/web/src/library/personal-bangumi-import/states.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/import-mal.tsx",
-          "edge": "value import \"../../library/personal-mal-import\" #1 => apps/web/src/library/personal-mal-import/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/import-vndb.tsx",
-          "edge": "value import \"../../library/personal-list-import\" #1 => apps/web/src/library/personal-list-import/index.ts"
         },
         {
           "rule": "rule 2",
