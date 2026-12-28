@@ -253,42 +253,44 @@ export function Resources({
                 {folder.collapsed ? <Folder /> : <FolderOpen />}
                 <bdi>{folder.name}</bdi>
               </Button>
-              <Menu
-                title={folder.name}
-                entries={[
-                  {
-                    type: 'item',
-                    label: 'New subfolder',
-                    icon: <FolderPlus />,
-                    onSelect: () => organize({ action: 'create', parent: folder.id }),
-                  },
-                  {
-                    type: 'item',
-                    label: 'Edit folder',
-                    icon: <Pencil />,
-                    onSelect: () => organize({ action: 'edit', folder }),
-                  },
-                  {
-                    type: 'destructive',
-                    label: 'Remove folder',
-                    icon: <Trash2 />,
-                    onSelect: () => organize({ action: 'remove', folder }),
-                  },
-                ]}
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="ui-touch-target"
-                    aria-label={'Manage folder ' + folder.name}
-                  >
-                    <MoreHorizontal />
-                  </Button>
-                }
-              />
             </div>
             {!folder.collapsed && (
-              <div className={level < 3 ? 'folder-contents' : undefined}>{branch(folder.id, level + 1)}</div>
+              <div className={level < 3 ? 'folder-contents' : undefined}>
+                <Menu
+                  title={folder.name}
+                  entries={[
+                    {
+                      type: 'item',
+                      label: 'New subfolder',
+                      icon: <FolderPlus />,
+                      onSelect: () => organize({ action: 'create', parent: folder.id }),
+                    },
+                    {
+                      type: 'item',
+                      label: 'Edit folder',
+                      icon: <Pencil />,
+                      onSelect: () => organize({ action: 'edit', folder }),
+                    },
+                    {
+                      type: 'destructive',
+                      label: 'Remove folder',
+                      icon: <Trash2 />,
+                      onSelect: () => organize({ action: 'remove', folder }),
+                    },
+                  ]}
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ui-control-sm text-muted-foreground"
+                      aria-label={'Manage folder ' + folder.name}
+                    >
+                      <MoreHorizontal /> Manage folder
+                    </Button>
+                  }
+                />
+                {branch(folder.id, level + 1)}
+              </div>
             )}
           </div>
         ))}

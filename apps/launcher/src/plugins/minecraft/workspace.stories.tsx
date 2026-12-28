@@ -250,24 +250,27 @@ export const OlderModVersions: Story = {
     window.localStorage.setItem('rezics.launcher.mode', 'web');
     return close;
   },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
     await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Find mods' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Next projects' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Versions for Trail atlas atlas26' }));
-    const filter = await canvas.findByRole('searchbox', { name: 'Filter versions for Trail atlas' });
-    await expect(canvas.getAllByRole('button', { name: /^Review release / })).toHaveLength(12);
-    await userEvent.click(canvas.getByRole('button', { name: 'Next versions' }));
+    const browser = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: /^Find mods for/ }),
+    );
+    await userEvent.click(await browser.findByRole('button', { name: 'Next projects' }));
+    await userEvent.click(await browser.findByRole('button', { name: 'Versions for Trail atlas atlas26' }));
+    const filter = await browser.findByRole('searchbox', { name: 'Filter versions for Trail atlas' });
+    await expect(browser.getAllByRole('button', { name: /^Review release / })).toHaveLength(12);
+    await userEvent.click(browser.getByRole('button', { name: 'Next versions' }));
     await userEvent.keyboard('{PageDown}');
-    await expect(canvas.getByText('Stone bridges')).toBeVisible();
+    await expect(browser.getByText('Stone bridges')).toBeVisible();
     await userEvent.keyboard('{PageUp}');
-    await userEvent.click(canvas.getByRole('button', { name: 'Stable releases only' }));
-    await expect(canvas.getByRole('button', { name: 'Review release 2.2' })).toBeEnabled();
-    await expect(canvas.queryByText('Beta')).toBeNull();
+    await userEvent.click(browser.getByRole('button', { name: 'Stable releases only' }));
+    await expect(browser.getByRole('button', { name: 'Review release 2.2' })).toBeEnabled();
+    await expect(browser.queryByText('Beta')).toBeNull();
     await userEvent.type(filter, 'stone11');
-    await expect(canvas.getByRole('button', { name: 'Review release 1.1' })).toBeEnabled();
-    await expect(canvas.queryByText('River crossings')).toBeNull();
+    await expect(browser.getByRole('button', { name: 'Review release 1.1' })).toBeEnabled();
+    await expect(browser.queryByText('River crossings')).toBeNull();
   },
 };
 

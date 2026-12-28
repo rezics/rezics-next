@@ -88,10 +88,14 @@ export const BrowseCollectionInPlace: Story = {
     const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
     if (sidebar) await userEvent.click(sidebar);
     const rail = within(canvas.getByRole('navigation', { name: 'Game list' }));
-    await userEvent.click(rail.getByRole('button', { name: 'Expand Minecraft' }));
-    await expect(rail.getByRole('button', { name: 'Expand Favorites' })).toHaveAttribute('aria-expanded', 'false');
+    const collection = rail.getByRole('button', { name: 'Expand Minecraft' });
+    const favorites = rail.getByRole('button', { name: /^(Expand|Collapse) Favorites$/ });
+    const initial = favorites.getAttribute('aria-expanded') === 'true';
+    await userEvent.click(collection);
+    await expect(favorites).toHaveAttribute('aria-expanded', String(initial));
+    await expect(collection).toHaveAttribute('aria-expanded', 'true');
     await expect(canvas.getByRole('heading', { name: 'All games 68' })).toBeVisible();
-    await userEvent.click(rail.getByRole('button', { name: 'Show more (50)' }));
+    await userEvent.click(await rail.findByRole('button', { name: 'Show more (50)' }));
     await expect(canvas.getByRole('button', { name: 'Show more games (8)' })).toBeVisible();
     await userEvent.click(rail.getByRole('button', { name: 'Open Minecraft collection' }));
     await expect(await canvas.findByRole('heading', { name: 'Minecraft 58' })).toBeVisible();

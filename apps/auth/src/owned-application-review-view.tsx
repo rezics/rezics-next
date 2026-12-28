@@ -1,5 +1,5 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { ClientIdentifier } from './permission-identity';
+import { ChevronRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
@@ -101,38 +101,48 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
                 !row.display_name?.trim() ||
                 page.rows.some((other) => other !== row && other.display_name?.trim() === row.display_name?.trim());
               const expanded = review.expanded === row.client_id;
+              const identifier = ambiguous ? shortenIdentifier(row.client_id, peers) : undefined;
               const detailsId = `${id}-details-${index}`;
               return (
                 <Item key={row.client_id} render={<li />} size="sm">
                   <ItemContent className="min-w-0 gap-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="grid flex-1 basis-56 gap-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-base font-semibold wrap-anywhere">{name}</p>
-                          <Badge variant="secondary" className="max-w-full whitespace-normal wrap-anywhere">
+                    <button
+                      type="button"
+                      className="flex min-h-11 w-full items-center gap-3 rounded-lg text-start hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                      data-owned-control={index}
+                      aria-expanded={expanded}
+                      aria-controls={expanded ? detailsId : undefined}
+                      aria-describedby={detailsId + '-state'}
+                      aria-label={
+                        identifier
+                          ? m.auth_owned_details_for({ name, identifier })
+                          : m.auth_owned_details() + ' · ' + name
+                      }
+                      onClick={() => (expanded ? close(row.client_id, index) : review.toggle(row.client_id))}
+                    >
+                      <span className="grid min-w-0 flex-1 gap-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <bdi className="text-base font-semibold wrap-anywhere">{name}</bdi>
+                          <Badge
+                            id={detailsId + '-state'}
+                            variant="secondary"
+                            className="max-w-full whitespace-normal wrap-anywhere"
+                          >
                             {row.disabled ? m.auth_owned_disabled() : m.auth_owned_enabled()}
                           </Badge>
-                        </div>
-                        {ambiguous && !expanded && <ClientIdentifier id={row.client_id} peers={peers} />}
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="text-start"
-                        data-owned-control={index}
-                        aria-expanded={expanded}
-                        aria-controls={detailsId}
-                        aria-label={
-                          ambiguous
-                            ? m.auth_owned_details_for({ name, identifier: shortenIdentifier(row.client_id, peers) })
-                            : m.auth_owned_details() + ' · ' + name
-                        }
-                        onClick={() => (expanded ? close(row.client_id, index) : review.toggle(row.client_id))}
-                      >
-                        {expanded ? m.auth_owned_close() : m.auth_owned_details()}
-                      </Button>
-                    </div>
+                        </span>
+                        {identifier && (
+                          <code dir="ltr" className="text-xs text-muted-foreground wrap-anywhere">
+                            {identifier}
+                          </code>
+                        )}
+                      </span>
+                      <span className="text-sm font-medium">{m.auth_owned_details()}</span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className={expanded ? 'size-4 shrink-0 rotate-90' : 'size-4 shrink-0'}
+                      />
+                    </button>
                     {expanded ? (
                       <div
                         id={detailsId}

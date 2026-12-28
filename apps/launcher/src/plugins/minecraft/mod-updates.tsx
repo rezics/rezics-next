@@ -152,8 +152,8 @@ export function ModUpdates({
                     variant="outline"
                     size="sm"
                     aria-label={'Review update for ' + item.title}
-                    aria-expanded={review === item.id}
-                    disabled={locked || action.pending || !!review}
+                    aria-haspopup="dialog"
+                    disabled={locked || action.pending || (!!review && review !== item.id)}
                     onClick={() => setReview(item.id)}
                   >
                     Review update

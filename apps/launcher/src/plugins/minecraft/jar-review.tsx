@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Identifier } from '../../renderer/identifier';
 import { FabricRequirements } from './fabric-requirements';
@@ -11,7 +12,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Failure, Pending, useAction } from '../../renderer/actions';
 
 function JarFacts({ review }: { review: MinecraftJarReview }) {
@@ -105,6 +106,7 @@ function JarFacts({ review }: { review: MinecraftJarReview }) {
 }
 
 export function MinecraftJarImport({
+  trigger,
   api,
   instanceId,
   instanceName,
@@ -118,6 +120,7 @@ export function MinecraftJarImport({
   instanceName: string;
   minecraft: MinecraftSelection;
   locked: boolean;
+  trigger: RefObject<HTMLButtonElement | null>;
   close: () => void;
   installed: (review: MinecraftJarReview) => void;
 }) {
@@ -200,52 +203,67 @@ export function MinecraftJarImport({
   }
 
   return (
-    <section className="grid min-w-0 gap-3 rounded-md bg-muted/60 p-3 text-sm" aria-label="Review local mod">
-      <h3 className="font-semibold">
-        {review ? (
-          'Review local mod'
-        ) : (
+    <Dialog
+      open
+      disablePointerDismissal
+      onOpenChange={(open) => {
+        if (!open && !cancel.pending && !finishing) void cancel.run(stop);
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        finalFocus={trigger}
+        className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto sm:max-w-xl"
+      >
+        <DialogTitle className="leading-snug wrap-anywhere">
+          {review ? (
+            'Review local mod'
+          ) : (
+            <>
+              Import a local mod into <bdi>{instanceName}</bdi>
+            </>
+          )}
+        </DialogTitle>
+        {!review && <p>Choose a trusted JAR to inspect its IDs, file hash and changes before installation.</p>}
+        {review && (
           <>
-            Import a local mod into <bdi>{instanceName}</bdi>
+            <JarFacts review={review} />
+            {!review.conflicts.length && (
+              <Field orientation="horizontal">
+                <Checkbox id={permission} disabled={blocked} checked={allowed} onCheckedChange={setAllowed} />
+                <FieldLabel htmlFor={permission}>I trust this JAR and allow it to run code when I play.</FieldLabel>
+              </Field>
+            )}
           </>
         )}
-      </h3>
-      {!review && <p>Choose a trusted JAR to inspect its IDs, file hash and changes before installation.</p>}
-      {review && (
-        <>
-          <JarFacts review={review} />
-          {!review.conflicts.length && (
-            <Field orientation="horizontal">
-              <Checkbox id={permission} disabled={blocked} checked={allowed} onCheckedChange={setAllowed} />
-              <FieldLabel htmlFor={permission}>I trust this JAR and allow it to run code when I play.</FieldLabel>
-            </Field>
-          )}
-        </>
-      )}
-      <Failure error={action.error} />
-      <Failure error={cancel.error} />
-      {action.pending && (
-        <Pending>
-          {finishing
-            ? 'Finishing installation…'
-            : review
-              ? 'Verifying and installing the JAR…'
-              : 'Waiting for a JAR and checking it…'}
-        </Pending>
-      )}
-      <div className="actions">
-        {review && (
-          <Button disabled={blocked || !allowed || !!review.conflicts.length} onClick={() => void action.run(confirm)}>
-            Install and enable
-          </Button>
+        <Failure error={action.error} />
+        <Failure error={cancel.error} />
+        {action.pending && (
+          <Pending>
+            {finishing
+              ? 'Finishing installation…'
+              : review
+                ? 'Verifying and installing the JAR…'
+                : 'Waiting for a JAR and checking it…'}
+          </Pending>
         )}
-        <Button variant={review ? 'outline' : 'default'} disabled={blocked} onClick={() => void action.run(choose)}>
-          {review ? 'Choose another JAR' : 'Choose JAR'}
-        </Button>
-        <Button variant="ghost" disabled={cancel.pending || finishing} onClick={() => void cancel.run(stop)}>
-          Cancel
-        </Button>
-      </div>
-    </section>
+        <div className="actions">
+          {review && (
+            <Button
+              disabled={blocked || !allowed || !!review.conflicts.length}
+              onClick={() => void action.run(confirm)}
+            >
+              Install and enable
+            </Button>
+          )}
+          <Button variant={review ? 'outline' : 'default'} disabled={blocked} onClick={() => void action.run(choose)}>
+            {review ? 'Choose another JAR' : 'Choose JAR'}
+          </Button>
+          <Button variant="ghost" disabled={cancel.pending || finishing} onClick={() => void cancel.run(stop)}>
+            Cancel
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

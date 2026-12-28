@@ -3,7 +3,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Extension, type Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
@@ -299,7 +299,6 @@ export function EditorFind({
   });
   const [replacement, setReplacement] = useState('');
   const [showReplacement, setShowReplacement] = useState(initialIntent === 'replace');
-  const [optionsOpen, setOptionsOpen] = useState(false);
   const requestReplacementFocus = useRef(initialIntent === 'replace');
   const initial = useRef<EditorFindIntent | null>(initialIntent);
   const locale = editor.view.dom.getAttribute('lang') ?? undefined;
@@ -359,7 +358,7 @@ export function EditorFind({
       panel.style.insetBlockStart = offset;
       panel.style.maxBlockSize = `calc(100dvh - ${offset} - 1rem)`;
     }
-  }, [editor, result, index, from, to, pending, isCurrent, showReplacement, optionsOpen]);
+  }, [editor, result, index, from, to, pending, isCurrent, showReplacement]);
   useEffect(() => {
     const panel = search.current?.closest<HTMLElement>('.editor-navigation-panel');
     return () => {
@@ -522,55 +521,46 @@ export function EditorFind({
               : labels.noMatches
             : null}
         </p>
+
+        <Field orientation="horizontal" className="ui-touch-target w-auto gap-1.5">
+          <Checkbox
+            id={`${id}-case`}
+            checked={matchCase}
+            onCheckedChange={(checked) => {
+              setMatchCase(!!checked);
+              afterReplace.current = null;
+            }}
+          />
+          <FieldLabel htmlFor={`${id}-case`}>{labels.caseSensitive}</FieldLabel>
+        </Field>
+        <Field orientation="horizontal" className="ui-touch-target w-auto gap-1.5">
+          <Checkbox
+            id={`${id}-word`}
+            checked={wholeWord}
+            onCheckedChange={(checked) => {
+              setWholeWord(!!checked);
+              afterReplace.current = null;
+            }}
+          />
+          <FieldLabel htmlFor={`${id}-word`}>{labels.wholeWord}</FieldLabel>
+        </Field>
+      </div>
+      {editor.isEditable ? (
         <Button
           type="button"
           variant="ghost"
-          aria-expanded={optionsOpen}
-          onClick={() => setOptionsOpen((open) => !open)}
+          className="h-auto min-h-8 w-full justify-start text-start whitespace-normal"
+          aria-expanded={showReplacement}
+          onClick={() => {
+            if (showReplacement) {
+              setShowReplacement(false);
+              search.current?.focus({ preventScroll: true });
+            } else activate('replace');
+          }}
         >
-          {labels.caseSensitive} / {labels.wholeWord}
+          <ChevronDown aria-hidden className={showReplacement ? undefined : '-rotate-90'} />
+          {labels.replaceWith}
         </Button>
-        {editor.isEditable ? (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={showReplacement}
-            onClick={() => {
-              if (showReplacement) {
-                setShowReplacement(false);
-                search.current?.focus({ preventScroll: true });
-              } else activate('replace');
-            }}
-          >
-            {labels.replaceWith}
-          </Button>
-        ) : null}
-      </div>
-      {optionsOpen ? (
-        <FieldGroup className="flex-row flex-wrap gap-3">
-          <Field orientation="horizontal" className="w-auto">
-            <Checkbox
-              id={`${id}-case`}
-              checked={matchCase}
-              onCheckedChange={(checked) => {
-                setMatchCase(!!checked);
-                afterReplace.current = null;
-              }}
-            />
-            <FieldLabel htmlFor={`${id}-case`}>{labels.caseSensitive}</FieldLabel>
-          </Field>
-          <Field orientation="horizontal" className="w-auto">
-            <Checkbox
-              id={`${id}-word`}
-              checked={wholeWord}
-              onCheckedChange={(checked) => {
-                setWholeWord(!!checked);
-                afterReplace.current = null;
-              }}
-            />
-            <FieldLabel htmlFor={`${id}-word`}>{labels.wholeWord}</FieldLabel>
-          </Field>
-        </FieldGroup>
       ) : null}
       {showReplacement && editor.isEditable ? (
         <Field className="min-w-0 gap-2">

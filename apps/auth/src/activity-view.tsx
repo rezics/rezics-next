@@ -81,6 +81,14 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
               <a className={authFocusClass + ' activity-jump underline underline-offset-4'} href="#activity-security">
                 {m.auth_security_checkup()}
               </a>
+              {view.kind === 'ready' ? (
+                <a
+                  className={authFocusClass + ' inline-flex min-h-11 items-center underline underline-offset-4'}
+                  href={login + '&prompt=select_account'}
+                >
+                  {m.auth_login_switch_account()}
+                </a>
+              ) : null}
               <AuthButton
                 variant="outline"
                 size="sm"
@@ -132,15 +140,7 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                 </div>
               ) : view.kind === 'ready' ? (
                 <div key={view.accountId} className="grid gap-3">
-                  <div className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground">
-                    <AccountDisclosure accountId={view.accountId} />
-                    <a
-                      className={authFocusClass + ' inline-flex min-h-11 items-center underline underline-offset-4'}
-                      href={login + '&prompt=select_account'}
-                    >
-                      {m.auth_login_switch_account()}
-                    </a>
-                  </div>
+                  <AccountDisclosure accountId={view.accountId} />
                   <p className="text-sm text-muted-foreground">{t.description}</p>
                   {view.events.length ? (
                     <>

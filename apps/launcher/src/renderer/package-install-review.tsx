@@ -1,3 +1,4 @@
+import { Dialog, DialogContent } from '@rezics/ui/shadcn/dialog';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
 import type { CatalogInstallPreview, ModInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
@@ -5,7 +6,17 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
 
@@ -262,6 +273,43 @@ function PanelChange({ change, required }: { change: PackageReviewChange; requir
   );
 }
 
+// Keep an in-flight installation attached to its progress and explicit cancellation controls.
+const ReviewAttempt = createContext<RefObject<string | undefined> | null>(null);
+
+export function InstallReviewDialog({
+  title,
+  cancel,
+  children,
+}: {
+  title: string;
+  cancel: () => void;
+  children: ReactNode;
+}) {
+  const attempt = useRef<string | undefined>(undefined);
+  const panel = useRef<HTMLDivElement>(null);
+  return (
+    <Dialog
+      open
+      disablePointerDismissal
+      onOpenChange={(open, event) => {
+        if (open) return;
+        if (attempt.current) event.cancel();
+        else cancel();
+      }}
+    >
+      <DialogContent
+        aria-label={title}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-2xl"
+        showCloseButton={false}
+        ref={panel}
+        initialFocus={panel}
+      >
+        <ReviewAttempt.Provider value={attempt}>{children}</ReviewAttempt.Provider>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function PackageInstallReview({
   title,
   provider,
@@ -292,63 +340,65 @@ function PackageInstallReview({
   }
   const reviewed = preview.pending || preview.error ? undefined : preview.data;
   return (
-    <section className="grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
-      <h4 ref={reviewHeading} tabIndex={-1} className="text-sm font-semibold" id={heading}>
-        {title}
-      </h4>
-      {target ? (
-        <div className="grid gap-1 rounded-md bg-muted/60 p-3 text-sm wrap-anywhere">
-          <strong>
-            {provider} → <bdi>{target}</bdi>
-          </strong>
-          <p>Check the exact releases before installing. Mods run code when you play.</p>
-        </div>
-      ) : (
-        <p className="text-sm">{provider} · Changes on this device</p>
-      )}
-      {preview.pending && <Pending>Checking required packages…</Pending>}
-      <Failure error={preview.error} retry={refresh} />
-      {reviewed && (
-        <ul className="divide-y divide-border text-sm" aria-label="Package changes">
-          {reviewed.changes
-            .toSorted((a, b) => Number(b.key === root) - Number(a.key === root))
-            .map((change) => {
-              if (!target) return <PanelChange key={change.key} change={change} required={change.key !== root} />;
-              const version =
-                change.action === 'replace' && change.installedVersion
-                  ? change.installedVersion === change.version
-                    ? `${change.version} · ${shortenIdentifier(change.releaseId)}`
-                    : `${change.installedVersion} → ${change.version}`
-                  : change.title.endsWith(change.version)
-                    ? null
-                    : change.version;
-              return (
-                <li key={change.key} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-3">
-                  <strong className="wrap-anywhere">
-                    <bdi>{change.title}</bdi>
-                  </strong>
-                  {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
-                  <Badge variant="secondary">{packageInstallAction[change.action]}</Badge>
-                  {change.key !== root && <span className="text-muted-foreground">Required mod</span>}
-                  {change.enables && <span className="text-muted-foreground">Enables this package</span>}
-                  <PackageDetails change={change} />
-                </li>
-              );
-            })}
-        </ul>
-      )}
-      <PackageInstallControls
-        revision={reviewed?.revision}
-        {...(reviewed?.space ? { space: reviewed.space } : {})}
-        install={install}
-        stopInstall={stopInstall}
-        onProgress={onProgress}
-        locked={locked}
-        retryReview={refresh}
-        cancel={cancel}
-        done={done}
-      />
-    </section>
+    <InstallReviewDialog title={title} cancel={cancel}>
+      <section className="grid min-w-0 gap-3" aria-labelledby={heading}>
+        <h4 ref={reviewHeading} tabIndex={-1} className="text-sm font-semibold" id={heading}>
+          {title}
+        </h4>
+        {target ? (
+          <div className="grid gap-1 rounded-md bg-muted/60 p-3 text-sm wrap-anywhere">
+            <strong>
+              {provider} → <bdi>{target}</bdi>
+            </strong>
+            <p>Check the exact releases before installing. Mods run code when you play.</p>
+          </div>
+        ) : (
+          <p className="text-sm">{provider} · Changes on this device</p>
+        )}
+        {preview.pending && <Pending>Checking required packages…</Pending>}
+        <Failure error={preview.error} retry={refresh} />
+        {reviewed && (
+          <ul className="divide-y divide-border text-sm" aria-label="Package changes">
+            {reviewed.changes
+              .toSorted((a, b) => Number(b.key === root) - Number(a.key === root))
+              .map((change) => {
+                if (!target) return <PanelChange key={change.key} change={change} required={change.key !== root} />;
+                const version =
+                  change.action === 'replace' && change.installedVersion
+                    ? change.installedVersion === change.version
+                      ? `${change.version} · ${shortenIdentifier(change.releaseId)}`
+                      : `${change.installedVersion} → ${change.version}`
+                    : change.title.endsWith(change.version)
+                      ? null
+                      : change.version;
+                return (
+                  <li key={change.key} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-3">
+                    <strong className="wrap-anywhere">
+                      <bdi>{change.title}</bdi>
+                    </strong>
+                    {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
+                    <Badge variant="secondary">{packageInstallAction[change.action]}</Badge>
+                    {change.key !== root && <span className="text-muted-foreground">Required mod</span>}
+                    {change.enables && <span className="text-muted-foreground">Enables this package</span>}
+                    <PackageDetails change={change} />
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        <PackageInstallControls
+          revision={reviewed?.revision}
+          {...(reviewed?.space ? { space: reviewed.space } : {})}
+          install={install}
+          stopInstall={stopInstall}
+          onProgress={onProgress}
+          locked={locked}
+          retryReview={refresh}
+          cancel={cancel}
+          done={done}
+        />
+      </section>
+    </InstallReviewDialog>
   );
 }
 
@@ -376,7 +426,8 @@ export function PackageInstallControls<T>({
   const action = useAction();
   const stop = useAction();
   const handoff = useContext(InstallHandoff);
-  const attempt = useRef<string | undefined>(undefined);
+  const local = useRef<string | undefined>(undefined);
+  const attempt = useContext(ReviewAttempt) ?? local;
   const active = useRef(false);
   const confirm = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -402,7 +453,7 @@ export function PackageInstallControls<T>({
       active.current = false;
       if (attempt.current && !handoff?.current) void stopInstall(attempt.current).catch(() => {});
     };
-  }, [stopInstall, handoff]);
+  }, [stopInstall, handoff, attempt]);
   useEffect(() => {
     if (status === 'cancelled' && !action.pending) confirm.current?.focus();
   }, [status, action.pending]);
