@@ -2184,6 +2184,7 @@
         "apps/web/src/zones/directory/server.ts",
         "apps/web/src/zones/directory/unavailable.tsx",
         "apps/web/src/zones/public-zone-read.ts",
+        "apps/web/src/zones/public-guide.server.ts",
         "apps/web/src/zones/site-entry.ts",
         "apps/web/src/zones/visit.ts",
         "apps/web/src/zones/zone-shell.tsx",
@@ -2326,6 +2327,8 @@
       "publicEntries": [
         "apps/web/src/paths/address.ts",
         "apps/web/src/paths/destination.ts",
+        "apps/web/src/paths/guide-address.ts",
+        "apps/web/src/paths/guide-destination.server.ts",
         "apps/web/src/paths/editor.tsx",
         "apps/web/src/paths/landing.tsx",
         "apps/web/src/paths/menu.tsx",

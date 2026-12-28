@@ -1,5 +1,5 @@
 import { pickZoneName, platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
-import { pageText } from '../features/pages/shared';
+import { pageText } from '../features/pages/reading-values';
 import { m } from '../paraglide/messages.js';
 import type { ZonePublic } from './appearance';
 
