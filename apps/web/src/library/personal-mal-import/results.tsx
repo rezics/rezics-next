@@ -1,12 +1,7 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
-import {
-  ImportLabelReferences,
-  ImportDetails,
-  ImportEmpty,
-  ImportReturn,
-  ImportTarget,
-} from '../personal-list-import/presentation';
+import { ImportLabelReferences, ImportDetails, ImportEmpty, ImportTarget } from '../personal-list-import/presentation';
+import { ImportReturn } from '../personal-list-import/return';
 import { m } from '../../paraglide/messages.js';
 import type { SourceAdmissionOutcome } from '../rich-private-entry/admission';
 import { ImportSourceEvidence, ImportSourceOutcome } from '../rich-private-entry/source-confirm';
