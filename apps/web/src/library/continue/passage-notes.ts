@@ -6,10 +6,14 @@ import { noteLimit, storedNotes, type NoteChange } from './stored-notes';
 import { passageId } from './study-deck';
 
 export const passageNoteLimit = 1200;
-const note = v.strictObject({
+export const passageNoteRecord = v.strictObject({
   id: hostedId,
   address: passageBookmarkAddress,
   text: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(passageNoteLimit)),
+});
+export type PassageNoteRecord = v.InferOutput<typeof passageNoteRecord>;
+const note = v.strictObject({
+  ...passageNoteRecord.entries,
   version: v.pipe(v.string(), v.uuid()),
 });
 export type PassageNote = v.InferOutput<typeof note>;
@@ -31,7 +35,11 @@ const notes = v.pipe(
 );
 
 // Pair keys are strings. Keep single positions out of pair transfers and their quota.
-export function passageNotes(reader: string, signal: AbortSignal, change?: NoteChange<PassageNote>) {
+export function passageNotes(
+  reader: string,
+  signal: AbortSignal,
+  change?: NoteChange<PassageNote> | NoteChange<PassageNote>[],
+) {
   return storedNotes<PassageNote>(['passage', reader], signal, notes, noteKey, change);
 }
 
