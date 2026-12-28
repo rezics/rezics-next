@@ -10,7 +10,7 @@ import { CollectionPicker, type CollectionChoice } from '../library/collections/
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourcePicker, type ResourceChoice, type PickerSource } from '../resource-picker';
-import { zoneRouteHeading } from '../zones/zone-title';
+import { zonePageChoice } from '../zones/page-choice';
 import { findPathChoice, readPathDirectory, readPathIdentity, readZonePathPages } from './server';
 import { familyName, TargetIdentity } from './shared';
 import {
@@ -162,13 +162,7 @@ function ZonePages({
           disabled={choice.disabled || editing}
           onValueChange={choice.onValueChange}
           defaultValue={zone.home ? pages.find((page) => !page.route)?.id || '' : ''}
-          items={[
-            { value: '', label: m.paths_choose() },
-            ...pages.map(({ id, route }) => ({
-              value: id,
-              label: zoneRouteHeading(route, locale) + (route.includes('/') ? ' · /' + route : ''),
-            })),
-          ]}
+          items={[{ value: '', label: m.paths_choose() }, ...pages.map((page) => zonePageChoice(page, locale))]}
         />
       )}
       {pages !== undefined && !pages?.length && (

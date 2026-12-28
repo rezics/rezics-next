@@ -37,7 +37,6 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { PageHeading } from '../shell/page-heading';
 
 import type { Occupations, Role } from './occupations';
-export { occupationIds } from './occupations';
 
 const assetIcons = {
   model: Box,
