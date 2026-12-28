@@ -13,7 +13,8 @@ import type { TableCopy } from './copy';
 import { defaultView, stages, type ResearchTable, type Property, type View } from './records';
 
 export function ViewControls({
-  table: { properties = [], views = [] },
+  table: { properties = [], views = [], rows },
+  resultCount,
   view,
   change,
   copy,
@@ -21,6 +22,7 @@ export function ViewControls({
   totals,
 }: {
   table: ResearchTable;
+  resultCount: number;
   view: View;
   change: (view: View) => void;
   copy: TableCopy;
@@ -83,33 +85,40 @@ export function ViewControls({
       </div>
       {open && (
         <div className="grid items-end gap-3 border-y border-border py-3 @md:grid-cols-2 @3xl:grid-cols-3">
-          <ChoiceField<View['status']>
-            wrap
-            label={copy.status}
-            value={view.status}
-            items={[{ value: '', label: copy.all }, ...stages.map((value) => ({ value, label: copy[value] }))]}
-            onValueChange={(status) => change({ ...view, status })}
-          />
-          <FieldConditions view={view} copy={copy} properties={properties} change={change} />
-          <ChoiceField<View['sort']>
-            wrap
-            label={m.library_sort_by()}
-            items={sorts}
-            value={view.sort}
-            onValueChange={(sort) => change({ ...view, sort })}
-          />
-          {view.sort && (
-            <ChoiceField
+          <div className="grid grid-cols-2 items-end gap-2 @md:contents">
+            <ChoiceField<View['status']>
               wrap
-              aria-label={m.character_person_sort()}
-              items={[
-                { value: 'asc', label: m.sort_ascending() },
-                { value: 'desc', label: m.sort_descending() },
-              ]}
-              value={view.descending ? 'desc' : 'asc'}
-              onValueChange={(value) => change({ ...view, descending: value === 'desc' })}
+              label={copy.status}
+              value={view.status}
+              items={[{ value: '', label: copy.all }, ...stages.map((value) => ({ value, label: copy[value] }))]}
+              onValueChange={(status) => change({ ...view, status })}
             />
-          )}
+            <span className="ui-control inline-flex items-center justify-end text-sm text-muted-foreground tabular-nums @md:hidden">
+              {copy.records} {resultCount} / {rows.length}
+            </span>
+          </div>
+          <FieldConditions view={view} copy={copy} properties={properties} change={change} />
+          <div className={view.sort ? 'grid grid-cols-2 items-end gap-2 @md:contents' : 'contents'}>
+            <ChoiceField<View['sort']>
+              wrap
+              label={m.library_sort_by()}
+              items={sorts}
+              value={view.sort}
+              onValueChange={(sort) => change({ ...view, sort })}
+            />
+            {view.sort && (
+              <ChoiceField
+                wrap
+                aria-label={m.character_person_sort()}
+                items={[
+                  { value: 'asc', label: m.sort_ascending() },
+                  { value: 'desc', label: m.sort_descending() },
+                ]}
+                value={view.descending ? 'desc' : 'asc'}
+                onValueChange={(value) => change({ ...view, descending: value === 'desc' })}
+              />
+            )}
+          </div>
           {choices.length > 0 && (
             <ChoiceField<View['group']>
               wrap

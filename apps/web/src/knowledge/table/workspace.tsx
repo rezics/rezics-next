@@ -396,6 +396,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           )}
           {started || view.text || view.status || view.year || view.sort || view.presence ? (
             <ViewControls
+              resultCount={matches.length}
               copy={copy}
               table={table}
               view={view}
