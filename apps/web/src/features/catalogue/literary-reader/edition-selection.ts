@@ -6,10 +6,13 @@ export type EditionPoint = {
   cursor: string | null;
 };
 
+export type EditionPlan = { open: boolean; all: boolean; order: number[] };
+
 export type EditionSelection = {
   points: EditionPoint[];
   current: Record<string, string>;
   reviewing: boolean;
+  plan?: EditionPlan | undefined;
 };
 
 // A return may need up to eight extra index windows across both editions.
@@ -30,12 +33,16 @@ export function changeEntry(selection: EditionSelection, point: EditionPoint): E
   const removing = side.find((item) => item.statement === statement);
   // A changed target is a new choice only when the reader explicitly checks its row.
   if (removing && removing.chapter !== point.chapter)
-    return { ...selection, points: selection.points.map((item) => (item === removing ? point : item)) };
+    return {
+      ...selection,
+      plan: undefined,
+      points: selection.points.map((item) => (item === removing ? point : item)),
+    };
   if (!removing && side.length >= selectionLimit) return selection;
   const points = removing ? selection.points.filter((item) => item !== removing) : [...selection.points, point];
   const current = { ...selection.current };
   if (removing && current[holder] === statement) delete current[holder];
   const first = points.find((item) => item.holder === holder);
   if (first) current[holder] ??= first.statement;
-  return { ...selection, points, current };
+  return { ...selection, points, current, plan: undefined };
 }

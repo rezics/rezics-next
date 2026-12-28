@@ -1,6 +1,6 @@
 import { useChapterViewer } from '../../../books/reader/catalogue-contents';
-import { SaveReadingPlan, planCopy } from '../../../library/reading-plan';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Caption } from './edition-caption';
+import { EditionReadingPlan } from './edition-plan';
 import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
@@ -11,7 +11,7 @@ import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import { comparisonHref } from '../subject-comparison/address';
-import type { Edition, EditionVisit, Entry, OpenPlacement } from './edition-chapters';
+import type { Edition, EditionVisit, OpenPlacement } from './edition-chapters';
 import { editionEntries } from './edition-entries';
 import { changeEntry, sameEntry, selectedEntries, type EditionPoint, type EditionSelection } from './edition-selection';
 
@@ -51,26 +51,6 @@ function useChoice({ edition, point, generation }: ChoiceProps) {
     pending,
     controls: (reading.failed || reading.preparing) && reading.controls,
   };
-}
-
-function Caption({ entry, locale }: { entry: Entry; locale: Locale }) {
-  const { row, kind, ordinal } = entry;
-  const o = { locale };
-  return (
-    <span className="min-w-0 wrap-anywhere">
-      <bdi className="me-2 text-muted-foreground tabular-nums">
-        {row.position || m.literary_edition_chapters_unknown({}, o)}
-      </bdi>{' '}
-      <bdi lang={row.lang}>{row.label || m.subject_value_unlabelled({}, o)}</bdi>
-      {kind && (
-        <bdi lang={kind.language} className="ms-2 text-xs text-muted-foreground">
-          {' '}
-          {kind.value}
-        </bdi>
-      )}
-      {ordinal && <span className="ms-2 text-xs">{m.literary_edition_chapters_entry({ number: ordinal }, o)}</span>}
-    </span>
-  );
 }
 
 function Choice(props: ChoiceProps & { remove?: () => void }) {
@@ -279,24 +259,16 @@ export function EditionReference({
           ))}
         <p className="max-w-prose text-sm text-muted-foreground">{m.subject_compare_chapter_reading({}, o)}</p>
       </div>
-      {left && right && ready && context && context === editions[1]?.book?.context && (
-        <details className="text-sm">
-          <NativeDisclosureSummary className="w-fit font-medium">
-            {planCopy[locale].plan} · {left.edition} / {right.edition}
-          </NativeDisclosureSummary>
-          <SaveReadingPlan
-            context={context}
-            viewer={viewer}
-            locale={locale}
-            title={left.edition + ' / ' + right.edition}
-            stops={[left, right].map((item) => ({
-              chapterId: item.row.id,
-              statementId: item.row.statement,
-              holderId: item.holder,
-              label: item.edition,
-            }))}
-          />
-        </details>
+      {ready && context && context === editions[1]?.book?.context && (
+        <EditionReadingPlan
+          selection={selection}
+          update={update}
+          pair={sides.map(({ point }) => point)}
+          books={editions.map(({ book }) => book!)}
+          generation={generation}
+          viewer={viewer}
+          locale={locale}
+        />
       )}
     </div>
   );
