@@ -1,5 +1,8 @@
 # Catalogue creation
 
+[Choose a catalogue change](../../../../../docs/catalogue-editing.md) and check the
+[acceptance cases](../../../../../docs/areas/semantic.capabilities.md) for the same Subject and Context.
+
 ## Returning to a recovered proposal
 
 [My withdrawn proposals](../../routes/my/withdrawn-proposals.tsx) opens from Encyclopedia, the withdrawal
@@ -425,44 +428,51 @@ When the surrounding creation form already names a property, pass `heading="pare
 `StatementFields`. The editor supplies the guidance and fields. Keep one legend per citation group
 and show its number when several groups need distinguishing.
 
-Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.
+Use the Semantic [reading application](screen-reading-application.tsx) for Screen and episode continuation.
+Search installs the page, spoiler, link and return capabilities at `OverviewRoot` and `ScreenReadingBoundary`.
+Keep [navigation values](screen-episode-reader/navigation.ts) dependency-free. Order episodes only by
+`schema:position` on an admitted `schema:isPartOf` statement. Keep source episode numbers, kind and completion
+separate. The historical recording still lacks position.
 
-Decision: episode ordering uses only an admitted `schema:isPartOf` `schema:position` qualifier; source episode number, work kind and completion stay separate, and the historical recording remains unchanged with position unadmitted.
+Music context, catalogue file and Concept share [creation state](creation-host/use-creation-host.tsx).
+Keep mounted metadata, last good release, retained term and fact types, archived choices, refresh exclusion
+and review revision there. Refresh retires approval even for the same digest. Preserve archived choices on
+failure. Use `useCatalogueLifetime` for reader and address replacement. Profiles own preparation, commands,
+field admission and labels. Concept handles classification return and departure. File explains hashes and codecs.
+`CreateSubjectForm` owns term editing, review and submission.
 
-Music context, catalogue file and Concept creation use `creation-host/use-creation-host.tsx`
-for the mounted metadata reading, last good release, retained term/fact types, archived choices,
-refresh exclusion and review revision. Profiles retain native preparation, commands, field admission
-and labels. `CreateSubjectForm` remains the term editor and review/command authority.
+`CreatedSubjectIdentity` pairs the frozen submitted name with the acknowledged ID even if reading fails.
+Show a short reference with exact copy. Use full IDs for links and commands. An edition header names the
+existing work. Its relation field repeats the title, falling back to the ID.
 
-Creation receipts identify the subject by its submitted name, even when the reader is unavailable.
-`CreatedSubjectIdentity` uses the frozen submission and the acknowledged ID. Show the compact
-reference for inspection and exact copy. Links and further commands always use the complete ID.
-When adding an edition the header identifies the existing work. The relation field repeats its
-title and only needs the ID as a fallback for an unlabelled work.
+Default new dates to Gregorian when admitted. Preserve supplied calendars and explicit clears during edits.
+Never fill gaps in an existing record.
 
-New empty date fields show the Gregorian calendar when the active property accepts it. Editing a
-date keeps the selected calendar, including a deliberately cleared selection. Opening a supplied
-record never fills in missing calendar data.
+### Review statements
 
-Decision: a refresh attempt retires review authority even if recovery returns the same digest;
-archived choices remain available during a failed refresh so retained drafts can be recovered explicitly.
-The existing `useCatalogueLifetime` boundary fences reader/address replacement without another observer.
-Concept owns classification return and leave confirmation; file hash/codec explanations remain profile notices.
-The shared statement summary projects values through `PartValue`, preserves evidence order, and renders
-translated normal, preferred or deprecated rank meanings without reconstructing command operands.
+Album, Character, People, Literary, Screen, Addon, Recipe, publication and changed-fact reviews use
+[StatementSummary](statement-summary.tsx). Show released labels for the assertion, ordered qualifiers
+and numbered reference groups, including empty groups. Label each citation value by number and field.
+Use property IDs for missing labels. Put exact IDs and normal rank in technical details. Keep translated
+preferred and deprecated ranks visible.
 
-Album, Character, People, Literary, Screen, Addon, publication and changed-fact reviews adopt
-`statement-summary.tsx` directly within the catalogue UI boundary. Lead with the released labels on the main assertion, ordered qualifiers and each original
-reference group, including empty groups. Keep names and dates in the proposed column when a person picked
-a new target. Never use draft labels as current facts or as command operands. `PartValue` owns value states,
-time precision, calendars and uncertainty. Missing labels retain their property identifiers. Keep exact
-field IDs and normal rank in the technical disclosure. Keep preferred and deprecated ranks visible. Each reference value is labelled by its own citation number and disclosed field in
-that review. Only the caller's value renderer supplies links, even when a source title looks like a URL.
-Consumers retain their profile headings, admission notices, related labels and exact
-field-return controls. Album and Character still apply `creationStatement` before rendering; changed-fact
-review projects the current native rank separately so deprecated assertions remain deprecated without changing
-editable operands. Current and proposed assertions remain independent, with an explicit absent baseline.
-Review is a projection of the caller's captured draft: it neither prepares commands nor renews caller authority.
+`PartValue` preserves value states, precision, calendars and uncertainty. Only the caller’s renderer
+can supply links, even for URL-shaped titles. Profiles keep headings, admission notices, related labels
+and field returns. Label new targets and dates on the proposed side only. Keep absent baselines explicit.
+Album and Character apply `creationStatement` first. Changed facts project current rank separately so a
+deprecated assertion stays deprecated. Review renders the captured draft without preparing commands,
+promoting draft labels to facts or operands, or renewing authority.
+
+The [Album story](../../stories/catalogue/albums/album-current-visit.stories.tsx) imports `AlbumEditors`
+from the profile view. The [Game story](../../stories/catalogue/games/game-current-visit.stories.tsx)
+types statements with the generated `SubjectRead`.
+
+In [Recipe](../../../../../docs/catalogue/recipes.md#original-recipe-composition-and-correction),
+keep field meaning, term and row returns local. Show the validated `DocumentBody`, language and licence
+once per supplied side. Show originality only when proposed. Retain evidence IDs and fallback languages.
+`recipeEvidenceChanges` compares current and proposed groups independently, including replacements and
+removals. Group positions cannot establish citation identity. Editing retires unsent review. Review
+revisions with sanitized evidence. Uncertain commands retain their original operands.
 
 ### Recording an album
 
@@ -488,42 +498,32 @@ Open subject link. Retrying that read never sends another creation.
 
 ### Album editions
 
-Album Editions keeps the composed released album facts independent of its native windows. Deliberate Next and
-Previous reads retain at most eight previous exact addresses, one admitted page and one pending request; server
-tokens stay opaque. Previous rereads its address instead of caching page bodies. A retryable continuation failure
-marks the retained page and retries only the failed address; withheld and invalid reads clear rows and offer no
-retry. Sparse windows retain native order, continuation and caught-up availability without refill or target
-hydration. Source, session, locale, catalogue and Context retirement discard window history and fence late replies
-without restoring focus. Mounted acceptance covers navigation, failure/retry, bounded history and retirement;
-stories add only the ordinary paged, sparse and retry states at phone and desktop widths.
+Keep album facts independent of [edition checks](../../../../../docs/catalogue/music.md#imported-albums-and-their-editions).
+Next and Previous retain one admitted page, one pending request and eight prior addresses with opaque tokens.
+Previous rereads its address. On continuation failure mark the retained page and retry only that address.
+Clear withheld or invalid results without retry. Preserve native order, continuation and freshness on sparse
+pages without refill or target hydration. Source, session, locale, catalogue or Context replacement clears
+history and blocks late responses and focus changes. Mounted cases cover these transitions. Phone and desktop
+stories illustrate paging, sparse lists and retry.
 
-Decision: fewest tests pin user-visible publication behaviour and named-state stories only; the grant-controlled workspace is `/catalogue/definitions/publish`. The definition guide does not import kernel exposure; it shows the publication link as ordinary navigation, and the workspace remains the grant gate. Stories cover only review, build continuation, reconciliation and completed publication. Kernel `expansion.test.ts` remains the ten-Type and one-hundred-manifest measurement. The route imports workspace/actions public entries; session uses the existing definition-guide actions port; imported-document inspection stays off the release barrel. Native import preview and extension readback use the generated Kernel client, with a local typed seam until emission publishes those methods.
+### Publish definitions
 
-Recipe creation and correction also consume `StatementSummary` unchanged for ordinary assertions. Recipe keeps
-its field meaning, exact term/row return and authored-document presentation local: the validated `DocumentBody`,
-language and licence appear once per supplied side. Only a supplied proposed originality declaration is shown;
-current readings do not infer historical originality. Local document evidence uses the same `PartValue` semantics
-and retains property identifiers, fallback languages, ordered groups (including supplied empty groups) and rank.
-Correction lists render the existing `recipeEvidenceChanges` current/next observations independently, including
-replaced and removed groups, without claiming stable citation identities. Returning to a field retires unsent
-review; explicit revised review uses sanitized evidence while an uncertain command retains its original operands.
+The guide links to [the publication workspace](definition-publication/workspace.tsx) at
+`/catalogue/definitions/publish`. Check grants there. Keep Kernel exposure out of the guide and document
+inspection out of the release barrel. The route imports the workspace and [actions](definition-publication/actions.ts).
+Use the generated [Kernel client](definition-publication/native.ts) with local types for import preview
+and extension readback. Keep request, session and private headers in the server-only catalogue session.
+Exclude Cloudflare and server response APIs from shared Subject routes, including unused lifecycle imports.
 
-Decision: Mounted Zone editor lifecycle is one session-owned intent against the current resource reading; the fewest tests pin Delete1/Restore2, save-then-lifecycle, repeated activation, uncertain replay and owner replacement on the actual route/editor. Helper fixtures do not establish a mounted native/browser pass. A replacement capture remounts the admitted editor on admission and session signature.
-Decision: publication uses the generated native Kernel client and the existing catalogue session port. Release/source
-imports publish immutable Release1 bodies; an installed versioned catalogue pin starts its native build, continues by
-returned root, and activates against the separately read catalogue head. A missing artifact keeps its exact digest
-visible. An uncertain command locks replacement imports and retains its original body and key for explicit replay.
-Focused tests preserve current profile/route assertions and exercise native transport and mounted publication;
-persona, ten-Type/hundred-manifest growth, installation, independent publication readback and held browser journeys
-remain capability-row acceptance after product landing.
+Release and source imports publish immutable Release1 bodies. Build an installed catalogue pin, continue
+by the returned root and activate against the separately read head. Keep a missing artifact’s digest visible.
+Uncertain delivery locks replacement imports until explicit replay with the original body and key.
+[Mounted cases](../../../tests/definition-publication.test.tsx) cover publication and transport. Stories show
+review, continuation, reconciliation and completion. Check installation, grants, independent readback and
+[growth](../../../../../docs/areas/semantic.capabilities.md#extend-the-catalogue) separately.
 
-Reading319 receiving uses `catalogueEntries.quotations` as the navigation producer, including its bounded-address
-unsupported result. Graph inspection keeps exact returns when admitted and offers an explicit general quotation
-visit when the combined address exceeds that budget. Album stories consume the editor type from its exporting
-view; Game stories construct statements against the generated native Subject read type. Existing interaction
-assertions remain unchanged; one graph test pins the over-budget return behaviour.
+### Follow a quotation
 
-The exported catalogue session port is server-only: publication handlers retain request/session preparation and
-private response headers without admitting Cloudflare or server response APIs into the shared route client bundle.
-Contribution lifecycle actions import only the server APIs used by their handlers; an unused server import must
-not pull those APIs into the common Subject route client graph.
+Use `catalogueEntries.quotations` for [quotation links](../../../../../docs/catalogue/text.md#read-an-admitted-quotation).
+Graph inspection keeps an exact return when admitted. If the combined address exceeds its limit, offer a
+[general visit](../../../tests/quotation-public-entry.test.tsx).

@@ -17,6 +17,7 @@ const BUDGETS_PATH = 'docs/budgets.json';
 const BASELINE_PATH = 'docs/budgets-baseline.json';
 
 const CACHE_PATH = '.cache/docs-check/links';
+const REFERENCE_DEFINITION = /^\s{0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)/;
 
 function runGit(root: string, args: string[], input?: string): string {
   return execFileSync('git', args, {
@@ -125,7 +126,10 @@ function extractOwnerViolations(text: string): { rule: string; detail: string }[
     if (/^\s{0,3}#{1,6}\s+.*\b\d{4}-\d{2}-\d{2}\b/.test(line)) {
       errors.push({ rule: 'owner-dated-heading', detail: `line ${index + 1} has a dated heading` });
     }
-    const prose = line.replace(/`+[^`]*`+/g, '').replace(/\]\([^)\n]*\)/g, ']');
+    const prose = line
+      .replace(REFERENCE_DEFINITION, '[$1]:')
+      .replace(/`+[^`]*`+/g, '')
+      .replace(/\]\([^)\n]*\)/g, ']');
     if (
       /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(prose) ||
       /\b(?:TASK|GOAL|TICKET|ISSUE)[-_][A-Z0-9]{4,}(?:-[A-Z0-9]+)*\b/.test(prose)
@@ -184,7 +188,7 @@ function parseMarkdown(text: string): ParsedMarkdown {
       const id = match[2] ?? match[3];
       if (id) anchors.push(id);
     }
-    const definition = line.match(/^\s{0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)/);
+    const definition = line.match(REFERENCE_DEFINITION);
     if (definition) {
       const target = definition[2].replace(/^<|>$/g, '');
       definitions.set(definition[1].trim().toLocaleLowerCase('en'), { target, line: index + 1 });

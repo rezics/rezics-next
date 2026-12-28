@@ -78,8 +78,8 @@ Focused native coverage is in `services/kernel/test/library/personal-http.test.t
 ## Web receiving
 
 The signed-in [status management page](../../apps/web/src/library/records.md#manage-one-subjects-status)
-uses the typed page, addressed review and restore routes in
-`packages/client/src/kernel/library/personal-routes.d.ts`. Discovery supplies each visible operation to
+uses the [generated Kernel client](../../packages/client/src/kernel/http/kernel.d.ts) for
+`library_entry_state_history.list`, `.review` and `.restore`. Discovery supplies each visible operation to
 accounts with its corresponding scope. The native request independently authorizes the current reader.
 The public Subject actions issue no history read.
 
