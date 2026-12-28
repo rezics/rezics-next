@@ -20,6 +20,9 @@ import {
 } from '../src/index.ts';
 
 const clientId = 'rezics-website';
+// Follow redirects manually. The registered Website has its own HTTPS origin and receives no network calls.
+const websiteOrigin = 'https://website.rezics.test';
+const redirectUri = `${websiteOrigin}/auth/callback`;
 const audience = 'https://api.rezics.test';
 const password = 'correct horse battery staple';
 const website = mountedWebsiteConfiguration(declaredAccountActions());
@@ -34,7 +37,6 @@ let options: AuthServiceOptions;
 let clientKey: Awaited<ReturnType<typeof generateKeyPair>>;
 let publicJwks: PublicJwks;
 let issuer: string;
-let redirectUri: string;
 
 const unused = async (): Promise<never> => {
   throw new Error('Pages sign-in must not call Access');
@@ -64,7 +66,6 @@ beforeAll(async () => {
     fetch: (request) => service.handler(request),
   });
   issuer = `http://127.0.0.1:${server.port}`;
-  redirectUri = `${issuer}/website/callback`;
   const signingKey = {
     ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
     kid: 'pages-issuer-signing',
@@ -233,7 +234,7 @@ test('pages sign in with the login client resumes authorization and replaces the
   await service.internal.registerWebsiteClient({
     publicJwks,
     redirectUris: [redirectUri],
-    postLogoutRedirectUris: [`${issuer}/`],
+    postLogoutRedirectUris: [`${websiteOrigin}/`],
     scopes: website.scopes,
   });
   await service.internal.registerClient({ clientId: 'login', firstParty: true, scopes: [] });

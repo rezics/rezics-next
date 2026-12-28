@@ -199,14 +199,25 @@ if (import.meta.main) {
               const shape = await getMigrations(
                 betterAuthSchemaOptions(pool, 'https://auth.invalid', 'schema-verification-only-secret-32-bytes'),
               );
-              if (
-                shape.toBeCreated.length ||
-                shape.toBeAdded.length ||
-                shape.toBeAddedIndexes.length ||
-                shape.unsafeChanges.length ||
-                shape.schemaProblems.length
-              )
-                throw new Error('Committed schema differs from the installed Better Auth schema');
+              // Report model differences on the disposable database, without schema SQL or row values.
+              const issues = [
+                ...shape.toBeCreated.map(({ table }) => `missing table ${table}`),
+                ...shape.toBeAdded.map(
+                  ({ table, fields }) => `missing columns ${table} (${Object.keys(fields).join(', ')})`,
+                ),
+                ...shape.toBeAddedIndexes.map(({ table, name }) => `missing index ${table}.${name}`),
+                ...shape.unsafeChanges,
+                ...shape.schemaProblems,
+              ];
+              if (issues.length) {
+                const detail = issues
+                  .slice(0, 8)
+                  .map((issue) => issue.slice(0, 320))
+                  .join('\n');
+                throw new Error(
+                  `Committed schema differs from the installed Better Auth schema (${issues.length})\n${detail}`,
+                );
+              }
             } finally {
               await pool.end();
             }
