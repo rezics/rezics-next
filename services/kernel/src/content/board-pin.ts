@@ -5,7 +5,7 @@ import type { Pool } from 'pg';
 import { accessCommandAuthorization, deadlineClient } from './access-port.ts';
 import type { AccessCommandAuthorization, Access, AccessContext, Actor, Resource } from '../request/access.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
-import { realmReadEligibility } from '../community/realm.ts';
+import { realmReadEligibility } from '../community/realm-read.ts';
 import {
   principalCommandIdentity,
   runCommand,

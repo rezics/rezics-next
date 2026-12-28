@@ -1,8 +1,7 @@
-export const REALM_CHARACTERS_CATEGORY = 'characters';
-export const REALM_CATEGORY_KEYS = [REALM_CHARACTERS_CATEGORY, 'works', 'concepts'] as const;
+export const REALM_CATEGORY_KEYS = ['characters', 'works', 'concepts'] as const;
 export type RealmCategory = (typeof REALM_CATEGORY_KEYS)[number];
 
-export const REALM_CATEGORY_SUBJECT_TYPES = {
+const REALM_CATEGORY_SUBJECT_TYPES = {
   characters: 'wd:Q95074',
   works: 'schema:CreativeWork',
   concepts: 'skos:Concept',

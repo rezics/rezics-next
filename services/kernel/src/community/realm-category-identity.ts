@@ -1,26 +1,14 @@
 import type { Pool } from 'pg';
-import { CommandUnavailableError, type CommandTransaction } from '../command/command.ts';
+import { CommandUnavailableError } from '../command/command.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
-import { derivedId, partitionOf, routeOf } from '../route/route.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { categoryId } from './realm-category-derivation.ts';
 import { REALM_CATEGORY_KEYS, type RealmCategory } from './realm-categories.ts';
 
 type RealmCategoryIdentity = Readonly<{ id: string; realmId: string; key: RealmCategory }>;
 
-function categoryId(realmId: string, key: RealmCategory, route: number) {
-  return derivedId(realmId, `realm-category:${key}`, route);
-}
-
-export async function createRealmCategories(tx: CommandTransaction, realm: Readonly<{ route: number; id: string }>) {
-  const ids = REALM_CATEGORY_KEYS.map((key) => categoryId(realm.id, key, realm.route));
-  await tx.query(
-    `INSERT INTO community.realm_category (route, category_id, realm_id, category_key)
-     SELECT $1, category_id, $2, category_key
-     FROM unnest($3::uuid[], $4::text[]) AS categories(category_id, category_key)`,
-    [realm.route, realm.id, ids, REALM_CATEGORY_KEYS],
-  );
-}
-
+/** Verify a stored identity. The caller owns current Realm and Subject disclosure. */
 export async function readRealmCategoryById(
   pool: Pool,
   id: string,
