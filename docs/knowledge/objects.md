@@ -260,3 +260,37 @@ lookup. Compute the interval across one bounded revision (2 MiB) in linear time.
 Validate and render only the requested copy. Each read addresses one document. Each
 create checks one placement path and adds one revision. Reference review adds two exact
 reads and checks at most 64 source references. No sibling, descendant or title scan.
+
+## Start a blank outline
+
+In a saved personal document, place the cursor under the heading you want
+and choose **Copy to new page** → **Start a blank outline**. A text selection
+offers ordinary copy only. Use the [whole section](#copy-a-saved-passage-to-a-child-page)
+if it is already a clean master with instructions you need to keep.
+[Why the reading group chooses prompts](../research/product-visits/blankoutline.md)
+
+1. Read the exact phrases. Choose each parent before its children. Clearing
+   a parent excludes the entire branch. A heading may itself name a person.
+   Leave that branch out or begin at a narrower heading.
+2. **Open blank draft** checks the saved version again. Give the draft a
+   new title. Add plain answers in the empty fields or leave them blank.
+   **Change selection** returns to the phrases. Only selected rows and their
+   current answers enter the preview.
+3. **Preview draft** shows the new body. Check the reset tasks, title and
+   location. **Edit draft** returns to the fields. Only **Create child page**
+   saves a revision. The same unshared destination, receipt, retry and
+   separate reference review as section copy apply. A changed source or
+   placement stops the operation. The draft stays in this visit only.
+
+The [outline builder](../../apps/web/src/knowledge/blank-outline.ts) uses
+the same whole-section eligibility check as copy. A single pass takes
+top-level headings and tasks in top-level or directly nested task lists.
+It keeps the first line of each heading or first task paragraph up to a
+colon or through a question mark. It collapses whitespace and discards
+marks, other paragraphs, list continuations, quotes and code blocks.
+A missing label, invisible control or label over 160 UTF-16 units prevents
+reuse. Choose a section with at most 64 headings and tasks in total.
+Each new response can contain up to 4,096 UTF-16 units. Preview rebuilds
+the selected hierarchy with fresh block IDs, plain text, empty response
+paragraphs where needed and unchecked tasks. The source title, references,
+other attributes and completion states never seed the new fields.

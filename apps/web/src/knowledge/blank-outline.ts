@@ -9,8 +9,8 @@ import type { PageExcerpt } from './extract-page';
 
 export type Prompt = {
   label: string;
-  level?: number;
-  parent?: number;
+  level: number | undefined;
+  parent: number | undefined;
   depth: number;
   selected: boolean;
   answer: string;
