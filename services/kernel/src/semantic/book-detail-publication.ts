@@ -8,7 +8,7 @@ import { AccessUnavailableError, requireAccessDeadline } from '../access/unavail
 import { hasPretransactionReadSession, hasQueryAccounting } from '../database/pool.ts';
 import { requireLiveJob, type JobContext } from '../http/job.ts';
 import type { Admission } from '../http/request.ts';
-import { ReadArrivals } from '../http/read-arrivals.ts';
+import { ReadArrivals } from './book-detail-arrivals.ts';
 import { AdmissionRefusal } from '../http/problem-error.ts';
 import { observePublicBody, PublicRepresentations, type PublicRepresentation } from '../http/public-representation.ts';
 import type { Access, Actor } from '../request/access.ts';

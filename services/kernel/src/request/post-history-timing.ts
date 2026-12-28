@@ -1,9 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
-import { classifyUnavailability } from '../access/unavailable.ts';
-import { ProblemError } from '../http/problem-error.ts';
 
-type Phase =
+export type PostHistoryPhase =
   | 'reserved_admission'
   | 'normal_admission'
   | 'authentication'
@@ -28,14 +26,19 @@ type Phase =
 type Timing = {
   deadline: number;
   started: number;
-  phaseTimes: Partial<Record<Phase, number>>;
-  firstDeadline?: { phase: Phase; elapsed_ms: number };
+  phaseTimes: Partial<Record<PostHistoryPhase, number>>;
+  firstDeadline?: { phase: PostHistoryPhase; elapsed_ms: number };
   pool: { checkouts: number; pending: number; peak_waiting: number; max_checkout_ms: number };
   ended: boolean;
   logged: boolean;
 };
 
 const timingScope = new AsyncLocalStorage<Timing | undefined>();
+
+// Phase measurement shares this invocation without opening or closing the request scope.
+export const currentPostHistoryTiming: () =>
+  | Pick<Timing, 'started' | 'phaseTimes' | 'firstDeadline' | 'ended'>
+  | undefined = timingScope.getStore.bind(timingScope);
 
 export function withPostHistoryTiming<T>(deadline: number | undefined, run: () => T | Promise<T>): T | Promise<T> {
   if (deadline === undefined) return timingScope.getStore() ? timingScope.run(undefined, run) : run();
@@ -55,29 +58,6 @@ export function withPostHistoryTiming<T>(deadline: number | undefined, run: () =
       timing.ended = true;
     }
   });
-}
-
-/** Inclusive elapsed time by phase. Nested and concurrent work can overlap. */
-export function measurePostHistoryPhase<T>(phase: Phase, run: () => Promise<T>): Promise<T> {
-  const timing = timingScope.getStore();
-  if (!timing || timing.ended) return run();
-  const started = performance.now();
-  return (async () => {
-    try {
-      return await run();
-    } catch (error) {
-      if (
-        !timing.ended &&
-        !timing.firstDeadline &&
-        ((error instanceof ProblemError && error.code === 'deadline_exceeded') ||
-          classifyUnavailability(error) === 'deadline')
-      )
-        timing.firstDeadline = { phase, elapsed_ms: performance.now() - timing.started };
-      throw error;
-    } finally {
-      if (!timing.ended) timing.phaseTimes[phase] = (timing.phaseTimes[phase] ?? 0) + performance.now() - started;
-    }
-  })();
 }
 
 export function checkoutWithPostHistoryTiming(pool: Pool): Promise<PoolClient> {

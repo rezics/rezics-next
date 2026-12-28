@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { Pool, PoolClient } from 'pg';
 import { ProblemError } from '../../src/http/problem-error.ts';
+import { measurePostHistoryPhase } from '../../src/request/post-history-phase.ts';
 import {
   checkoutWithPostHistoryTiming,
-  measurePostHistoryPhase,
   postHistoryTimingSnapshot,
   withPostHistoryTiming,
 } from '../../src/request/post-history-timing.ts';
