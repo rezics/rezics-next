@@ -29,6 +29,10 @@ to compare a new service boundary with the existing local operation.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
    owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
+Before editing, use `bun run guide --path <source>` to see direct import findings in the working
+file. It separates existing exceptions from other findings by caller, target, rule and import
+occurrence. Use `--all` for more than four per group. This lookup only reads one caller.
+
 After publication, [worktree closeout](../../CONTRIBUTING.md#worktree-lifecycle) compares added and
 edited production sources with the previous Origin tip. It reports newly written imports of private
 entries and forbidden dependencies, including type imports. Follow the source line with

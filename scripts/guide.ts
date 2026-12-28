@@ -10,6 +10,7 @@ import {
   productionOwnership,
 } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
+import { sourceImportReview } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { capacityTerms, findJourneys, inJourneyTopic, journeyPath, journeyTopics } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
@@ -90,9 +91,18 @@ function ownerContext(path: string, all: boolean) {
   } catch {
     referencedBy = 'Unavailable outside a readable Git checkout.';
   }
+  let directImports;
+  if (production && !production.issue && existsSync(join(root, file))) {
+    try {
+      directImports = sourceImportReview(root, manifest, file, all);
+    } catch {
+      directImports = 'Could not read direct imports or the boundary baseline. Ownership is still available.';
+    }
+  }
   return {
     path: file,
     referencedBy,
+    directImports,
     documents: [...documents],
     handbook: handbook(documents, file),
     growth: 'docs/architecture.md#bounded-operations',
