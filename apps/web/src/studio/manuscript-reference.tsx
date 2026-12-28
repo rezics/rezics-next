@@ -13,6 +13,8 @@ import type { ManuscriptItem, ManuscriptPage } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
 import { referenceCopy } from './manuscript-reference-copy';
+import { SceneDialog, type SceneHost, type SceneRequest } from './chapter-scene-view';
+import { sceneCopy } from './chapter-scene-copy';
 import { ReferenceText } from './manuscript-reference-text';
 import {
   admitVersionAddress,
@@ -32,6 +34,7 @@ type Answer =
   | { kind: 'unavailable' | 'denied' };
 
 type Props = {
+  scenes?: SceneHost | undefined;
   panel: RefObject<HTMLElement | null>;
   binding: Pick<ManuscriptBinding, 'locale' | 'viewer'>;
   catalogueId: string;
@@ -43,12 +46,13 @@ type Props = {
 
 const first = (): Request => ({ kind: 'list', navigation: initialVersionNavigation() });
 
-/** The writer owns the only editable document. This visit holds one headers page or one text projection. */
-export function ManuscriptReference({ panel, binding, catalogueId, writingId, current, close, write }: Props) {
+/** The writer owns the only editable document. Scene review reads the chosen save separately from the text projection. */
+export function ManuscriptReference({ scenes, panel, binding, catalogueId, writingId, current, close, write }: Props) {
   const { viewer, locale } = binding;
   const options = { locale };
   const copy = referenceCopy[locale];
   const [request, setRequest] = useState<Request>(first);
+  const [scene, setScene] = useState<SceneRequest>();
   const [answer, setAnswer] = useState<Answer>();
   const [filter, setFilter] = useState('');
   const chapters = useRef(initialVersionNavigation());
@@ -144,6 +148,23 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
   const peers = rows.map((row) => (chapter ? row.revisionId : row.documentId));
   const denied = answer?.kind === 'denied';
   if (!active) return null;
+  function copyScene(row: ManuscriptItem) {
+    if (!scenes) return null;
+    const { state, visit } = scenes;
+    return (
+      <Button
+        className="ui-control shrink-0"
+        variant="outline"
+        type="button"
+        aria-haspopup="dialog"
+        onClick={({ currentTarget }) => {
+          if (visit.canStartScene(state)) setScene({ state, item: row, trigger: currentTarget });
+        }}
+      >
+        {sceneCopy[locale].entry}
+      </Button>
+    );
+  }
   return (
     <aside
       ref={panel}
@@ -151,13 +172,25 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
       className="studio-reference studio-stack scroll-mt-24"
       aria-label={copy.title}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing) {
+        if (!scene && event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing) {
           event.preventDefault();
           event.stopPropagation();
           close();
         }
       }}
     >
+      {scene && scenes && scene.state === scenes.state && (
+        <SceneDialog
+          host={scenes}
+          locale={locale}
+          request={scene}
+          close={(refresh) => {
+            setScene(undefined);
+            if (refresh) load(first());
+            else requestAnimationFrame(() => scene.trigger.focus());
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-1">
         <strong className="me-auto">{copy.title}</strong>
         <ToolbarButton label={m.studio_workspace_write({}, options)} onClick={write} />
@@ -258,6 +291,7 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
               <p className="studio-help" role="status">
                 {answer.latest ? copy.current : copy.older}
               </p>
+              {item && answer.latest && copyScene(item)}
               <ReferenceText text={answer.text} locale={locale} />
             </>
           )}
@@ -280,11 +314,11 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
               {visible.length > 0 && (
                 <ol className="min-h-24 divide-y overflow-y-auto overscroll-contain">
                   {visible.map((row) => (
-                    <li key={row.revisionId}>
+                    <li key={row.revisionId} className="flex items-center gap-1">
                       <Button
                         type="button"
                         variant="ghost"
-                        className="h-auto w-full flex-col items-start gap-1 rounded-lg px-2 py-2 text-start whitespace-normal wrap-anywhere"
+                        className="h-auto min-w-0 flex-1 flex-col items-start gap-1 rounded-lg px-2 py-2 text-start whitespace-normal wrap-anywhere"
                         onClick={() => {
                           if (!chapter) setDocumentPeers(peers);
                           load({ kind: 'read', item: row, peers: chapter ? peers : [] });
@@ -300,6 +334,7 @@ export function ManuscriptReference({ panel, binding, catalogueId, writingId, cu
                           </bdi>
                         </span>
                       </Button>
+                      {!chapter && copyScene(row)}
                     </li>
                   ))}
                 </ol>

@@ -58,6 +58,7 @@ import { ManuscriptReference } from './manuscript-reference';
 import { referenceCopy } from './manuscript-reference-copy';
 import { ChapterReturn } from './manuscript-return-view';
 import { ChapterCheckpoint } from './chapter-checkpoint-view';
+import { intakeCopy } from './manuscript-intake-copy';
 import { ManuscriptIntake } from './manuscript-intake-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
 import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
@@ -273,6 +274,13 @@ function Editor({
   const previewPanel = useRef<HTMLDivElement>(null);
   const [history, setHistory] = useState(false);
   const [reference, setReference] = useState(false);
+  const [sceneReceipt, setSceneReceipt] = useState<ReturnType<ManuscriptEditorVisit['startFromFile']>>();
+  const undoScene = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!sceneReceipt) return;
+    if (sceneReceipt.staged !== state) setSceneReceipt(undefined);
+    else undoScene.current?.focus();
+  }, [sceneReceipt, state]);
   const referencePanel = useRef<HTMLElement>(null);
   const returnToWriting = () => {
     const target = caret.restore();
@@ -857,6 +865,21 @@ function Editor({
         >
           {reference && canReference && selection.kind === 'chapter' && (
             <ManuscriptReference
+              scenes={
+                owner?.item.threadId === null &&
+                owner.item.catalogueId === selection.catalogueId &&
+                sameHostedViewer(owner.viewer, binding.viewer) &&
+                visit.canStartScene(state)
+                  ? {
+                      visit,
+                      state,
+                      applied(receipt) {
+                        setSceneReceipt(receipt);
+                        setReference(false);
+                      },
+                    }
+                  : undefined
+              }
               panel={referencePanel}
               binding={binding}
               catalogueId={selection.catalogueId}
@@ -926,6 +949,23 @@ function Editor({
                 <div className="studio-manuscript-state studio-help">
                   {placementContext}
                   {!saved && !previewing && <ManuscriptIntake state={state} visit={visit} locale={locale} />}
+                  {sceneReceipt?.staged === state && !previewing && (
+                    <div className="flex items-center gap-2">
+                      <span role="status">{intakeCopy[locale].added}</span>
+                      <Button
+                        type="button"
+                        className="ui-control"
+                        variant="outline"
+                        ref={undoScene}
+                        onClick={() => {
+                          sceneReceipt.undo();
+                          setReference(true);
+                        }}
+                      >
+                        {m.editor_undo({}, options)}
+                      </Button>
+                    </div>
+                  )}
                   {startNext && !previewing && !placementDirty && visit.canStartNextChapter(state) && (
                     <Button
                       className="ui-control text-foreground"

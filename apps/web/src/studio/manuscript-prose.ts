@@ -1,4 +1,4 @@
-import type { DocumentNode } from '@rezics/document';
+import { identifiableNodeNames, type DocumentNode } from '@rezics/document';
 
 const prose = new Set([
   'doc',
@@ -23,4 +23,14 @@ const prose = new Set([
 
 export function portableProse(node: DocumentNode) {
   return prose.has(node.type) && !node.marks?.some((mark) => mark.type === 'link');
+}
+
+/** Block identities and reference targets belong to the source, even for a copy from this document. */
+export function freshBlock(node: DocumentNode): DocumentNode {
+  if (!portableProse(node)) throw new TypeError('reference');
+  return {
+    ...node,
+    ...(identifiableNodeNames.has(node.type) ? { attrs: { ...node.attrs, id: crypto.randomUUID() } } : {}),
+    ...(node.content ? { content: node.content.map(freshBlock) } : {}),
+  };
 }

@@ -311,6 +311,19 @@ export const FirstSaveChanged: Story = {
   },
 };
 
+const startScene = prepareManuscript('scene');
+const changedScene = prepareManuscript('scene-change');
+
+export const CopyScene: Story = {
+  name: 'Start a chapter from the second crossing',
+  render: () => <PageStory {...manuscriptPreview} path={bookPath + '&chapter=new'} prepareFixture={startScene} />,
+};
+
+export const ChangedScene: Story = {
+  name: 'The crossing changes while the writer reviews it',
+  render: () => <PageStory {...manuscriptPreview} path={bookPath + '&chapter=new'} prepareFixture={changedScene} />,
+};
+
 export const SavedChapter: Story = {
   name: 'Saved chapter outside the outline',
   play: async ({ canvasElement }) => {

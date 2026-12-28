@@ -1,5 +1,5 @@
-import { portableProse } from './manuscript-prose';
-import { identifiableNodeNames, normalizeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { freshBlock } from './manuscript-prose';
+import { normalizeDocument, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
@@ -20,16 +20,6 @@ import { admitWriting, portableWritingLimits } from '../threads/portable-writing
 import { writingActionClass } from '../threads/portable-writing-preview';
 import { hostedImportLimits } from './hosted-import-archive';
 import type { ManuscriptEditorVisit } from './manuscript-editor-visit';
-
-/** Block identities and reference targets belong to the source, even for a copy from this document. */
-function freshBlock(node: DocumentNode): DocumentNode {
-  if (!portableProse(node)) throw new TypeError('reference');
-  return {
-    ...node,
-    ...(identifiableNodeNames.has(node.type) ? { attrs: { ...node.attrs, id: crypto.randomUUID() } } : {}),
-    ...(node.content ? { content: node.content.map(freshBlock) } : {}),
-  };
-}
 
 function readBody(source: string): DocumentSnapshot | null {
   if (source.length > portableWritingLimits.fileBytes) return null;
