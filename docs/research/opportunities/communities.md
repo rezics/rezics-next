@@ -68,6 +68,8 @@ copy wiki text for each mapping party. A returning coordinator can
 [duplicate a simple layout](../../zones/configuration.md#duplicate-a-layout)
 in My Zones, replace meeting points, dates and equipment instructions privately,
 then publish. Only an eligible owner can copy. Site grants stay behind.
+If both outings appear in the [public directory](../../zones.md#public-directory),
+open the equipment section on each card and check the date.
 Ask a local association to compare setup time for its second outing with the wiki.
 Keep the wiki if joint editing matters more or any old directions survive.
 
@@ -108,7 +110,9 @@ Stop if a bystander’s words cross over.
 ### Transfer a working bot
 
 **Direct.** A [Discord request](https://support.discord.com/hc/en-us/community/posts/360061152931-Transfer-Non-Team-Bot-Ownership)
-asks to move a personally owned bot. Before a volunteer leaves, the incoming operator
+asks to move a personally owned bot. For a new club, first check
+[who will be named as operator](../../../apps/auth/automation.md#automated-account-creation).
+Before a volunteer leaves, the incoming operator
 [accepts the handover](../../products/platform/automated-accounts.md#change-the-operator)
 and the current operator confirms. Test this on a spare REZICS account. Verify the
 public operator, ended sessions and the bot’s own permissions. Both parties must participate.
@@ -267,7 +271,8 @@ under **More → Post details**. Mark an earlier post as
 [the next to read](../../../apps/web/src/threads/actions.md#unread-markers). Jump to the end.
 Tomorrow check both after new replies arrive. One saved position and one marker can
 coexist. [Favorites](../../products/personal/saved.md#choose-where-to-keep-it) can keep a
-separate link and private note. If the saved reply disappears, try the opening instead. Compare with two
+separate link and private note. On another device, [check for a newer note](../../../services/kernel/src/content/private-favorites.md#ownership-and-bounds)
+before removing the link. If the saved reply disappears, try the opening instead. Compare with two
 browser bookmarks. A small aid for existing members gives a forum little reason to move.
 
 ## Keep an eye on a decision
@@ -372,6 +377,8 @@ answer in a support guide, open the saved exact reply and
 Find the disputed instruction in both versions. Check separately which revision is selected.
 The [discussion author or a moderator](../../products/community/posts.md#accept-a-reply)
 can make the choice where enabled. Cite the exact wording and retain its credit.
+For advice on a printing, [name the edition separately](../../catalogue/community.md#subject-discussion-and-questions).
+The address cannot tell the recipient which printing prompted the visit.
 
 Next shift, reverse one instruction while leaving the selection alone. Can the volunteer
 [explain both versions](../product-visits/answerchange.md)? A hidden choice proves nothing.
@@ -382,6 +389,8 @@ Inspect link destinations separately. Keep ordinary revision history if the sele
 **Direct.** A [support organizer](https://meta.discourse.org/t/search-before-posting/141170)
 asking for compulsory search had missed an earlier discussion of that very feature.
 From **No visible replies**, start a question about a fixed Subject in a public Realm.
+Try both an [empty result](../../realm-classification.md#start-from-an-empty-selection)
+and a [page of unrelated questions](../../realm-classification.md#ask-from-a-populated-selection).
 With directory access, choose [Find questions](../../../apps/web/src/threads/authoring.md#look-for-an-earlier-question)
 to search across sections. Submit a distinctive phrase. The draft body stays out of the request.
 
@@ -448,3 +457,33 @@ Check every title before copying. A standalone link loses the sequence.
 Next rehearsal, ask a volunteer to teach a different section. Keep the ordinary lesson
 index and reminder email if people still prepare only the highlighted passage.
 Withholding one reading can block sharing the set.
+
+## Follow up on a commitment
+
+### Check who confirmed a reading slot
+
+**Gated.** [Slack reported confusion between people with the same display name](https://slack.com/release-notes/ios).
+Keep [Slack's combined channel and sender search](https://slack.com/help/articles/202528808-Search-in-Slack)
+when the exchange already lives there. For individually approved accounts already in
+[Messages](../../products/community/messaging.md#find-a-message-by-sender), start inside
+one known conversation. Enter the proposed time. In **From**, check the handle before
+selecting one of two speakers with the same name.
+
+At the next rehearsal, put the delivery time in one message and the speaker's confirmation
+farther back. **Load older messages** until the relevant exchange appears. Check its
+context. If the sender is ambiguous, use **Anyone** and verify directly. A later group
+invitation cannot recover an earlier membership period. This requires no new messages.
+
+### Catch up on watched threads after a shift
+
+**Direct.** A [Discourse contributor](https://meta.discourse.org/t/introducing-the-unified-new-view-for-the-topic-list/404728?page=3&tl=en)
+found it confusing to mix new topics with activity on threads they tracked.
+In [Inbox](../../products/community/notifications.md#catch-up-on-watched-replies),
+combine **Unread** with **Watched replies**. Follow an exchange between two other
+people, return to that notice and open the next reply. Mark only the one you handled.
+
+Next shift stop watching and check an earlier delivery in **All**.
+[The watch filter](../../../apps/web/src/inbox/README.md#watched-replies)
+can retain it even when the topic leaves the watch list. Check older pages before
+calling the queue empty. The badge covers the whole Inbox. Keep a team help desk
+for assignment, shared ownership or an agreed response deadline.

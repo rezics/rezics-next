@@ -113,7 +113,7 @@ Drop a separate product if the field team already completes the specialist check
 **Direct.** [People keeping hundreds of tabs](https://www.reddit.com/r/productivity/comments/1lloi19)
 can already try [Workona](https://workona.com/). For a focused project, save
 [2–16 tabs and notes as a Browser layout](../../products/applications/browser.md#save-open-tabs-for-later).
-Restart with one page already open and choose the missing destinations. Switch to the
+Restart with one page already open and [review the missing destinations](../../../browser/docs/layouts.md#review-what-to-open). Switch to the
 existing draft. URLs with query strings or fragments are skipped. Try two references
 differing only by query. Reject use if the researcher needs exact restoration of all
 tabs, their scroll positions or unsaved text. Browser is a development client.
@@ -143,7 +143,9 @@ to students if rights, private annotations or cross-device progress make it unsu
 [Libby](https://help.libbyapp.com/en-us/6022.htm) supports offline loans.
 On an eligible Android build, [download a CC0 chapter](../../products/applications/mobile.md#take-a-chapter-with-you).
 Try the return trip without connectivity, then compare positions on reconnection.
-Devices hold eight chapters per site. Removing one clears all local positions in that copy.
+Devices hold eight chapters per site. If two names match, [check the references](../../../apps/web/src/books/reader/offline.md#switch-downloads-and-return-to-a-passage).
+[Review removal](../../../apps/web/src/books/reader/offline.md#review-one-removal) and cancel.
+Confirming would clear all local positions in that copy.
 This is a narrow trial for public-domain reading groups using eligible chapters.
 Do not infer support for borrowed ebooks or arbitrary files.
 
@@ -231,6 +233,7 @@ open [Journal → Review week](../../products/personal/knowledge.md#write-a-week
 select up to ten memos and choose [Plan next week](../../../apps/web/src/knowledge/writing.md#review-a-week).
 Select the open child of a completed parent. Save the preview as a new memo.
 
-Next Friday, have the planner find two identical calls on different days.
+Next Friday, reopen a [saved search](../../../apps/web/src/knowledge/README.md#saved-views)
+for unfinished calls. Have the planner find two identical calls on different days.
 Checking the new one must leave the previous shift's record intact. Skip the copy
 if the planner wants one shared due date or an automatically recurring reminder.

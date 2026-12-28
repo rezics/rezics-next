@@ -289,3 +289,20 @@ original manager. [Several author fields vary by exporter](../product-visits/ris
 On a second reading list, change the number on one version. Can a librarian identify
 the correct printing and the record that must stay outside Cite? Stop if a department
 needs a lossless round trip of article and chapter metadata.
+
+## Recover the instruction that matters now
+
+### Find one instruction across private project notebooks
+
+**Direct.** An [Obsidian user](https://forum.obsidian.md/t/add-super-global-search-over-all-open-vaults/106363)
+searched several vaults manually after forgetting where a note belonged.
+[Another user](https://forum.obsidian.md/t/search-across-vaults/35486) wanted to keep
+the vaults separate. In Notes choose **Your notebooks → Find text**.
+Use [one phrase within a paragraph](../../knowledge/outline.md#find-text-in-saved-pages).
+Continue past an empty group. Compare notebook names, references and the surrounding text.
+
+For a handover, put the old and new instructions under the same title in different
+owned notebooks. Have the author reopen the right wording after an edit.
+[Find page](../../knowledge/outline.md#find-a-live-page-by-title) helps when only the title
+is known. Search reads current saved text. Media, local drafts and earlier revisions need
+another route. Keep the operating system's search for a collection of local files.

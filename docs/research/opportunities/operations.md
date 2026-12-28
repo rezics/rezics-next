@@ -179,6 +179,8 @@ With individual access, use [Geo](../../products/knowledge/geo.md#find-a-place) 
 question about an already catalogued public venue. Compare two same-named locations, their
 administrative areas, coordinates, stated accuracy and citations. Return via the location link
 after a correction. Check what changed. Use public buildings only.
+For adjacent venues, keep the same [Nearby search](../../../apps/web/src/features/geography/README.md#nearby)
+while checking the next page. Moving the map does not rerun the search.
 
 A current boundary, a recorded relationship and a historical jurisdiction can all differ.
 Keep the original wording alongside the researcher's own evidence. Choose a historical
@@ -198,3 +200,22 @@ Have a direct editor accept the file against the same revision, save the first c
 in their new notebook and reopen it. Check the acknowledgement together. The file
 is readable by anyone who obtains it. No access, history or ownership transfers.
 Stop if the client needs the full workspace or cannot retain the file.
+
+## Verify a public handoff
+
+### Find out whether the whole reading list went out
+
+**Direct.** An [Obsidian publisher](https://forum.obsidian.md/t/specify-a-list-of-folders-that-cannot-be-published/13790)
+wanted to prevent private material from going out with a selected publication.
+[Zotero saved searches](https://www.zotero.org/support/searching#saved_searches)
+illustrate another risk. Today's results can differ from yesterday's.
+For a library reading list, **Choose items** reviews the current page.
+[Publish the whole Collection](../../../apps/web/src/library/collections/editor/README.md#collection-publication)
+covers eligible matches beyond that page. Check the scope and audience first.
+
+In a rehearsal with public test books, put a surprising match on page two. After an
+[interrupted response](../product-visits/publishhold.md), switch views. Identify the original
+request and revision. **Retry the same publication** until its ID is known, then
+**Read publication status**. Wait for completion. A new selection cannot explain
+what went out. Keep the tab open if recovery storage failed. Use a manual list when
+the curator needs to inspect every item individually before anyone sees it.

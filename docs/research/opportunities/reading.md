@@ -153,7 +153,9 @@ Its Host plan offers multiple dates at US$60 a year. That price covers schedulin
 other group features. Demand for edition matching remains open.
 
 [Compare contents](../../products/guides/books.md#compare-the-chapters-in-two-editions)
-and check the last scene in each copy. For indexed chapters, use
+and check the last scene in each copy. When one chapter becomes two,
+[select both parts](../../../apps/web/src/features/catalogue/README.md#following-a-split-chapter)
+on that side. For indexed chapters, use
 [Club assignment](../../products/personal/collections.md#plan-a-reading-club) to copy both
 stops into one public list entry or a group's [Realm schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
 Keep page references for a split chapter in the [club table](../../../examples/opportunities/club.research-table.json).
@@ -264,7 +266,9 @@ match the copy identifier. Can a collector move the paperback without moving the
 **Direct.** [Readers work through simultaneous translations](https://www.reddit.com/r/classicliterature/comments/1ncrmro).
 [A Douban group](https://www.douban.com/group/729043/?type=elite) compares translations.
 [A Japanese circle](https://note.com/eorini/n/n1514122d71a1) meets monthly to critique
-translations of the same passage. A tutor can [pair passages](../../../apps/web/src/library/continue/parallel-reading.md#keep-an-observation)
+translations of the same passage. In online Contents, [choose another edition](../../../apps/web/src/books/reader/contents.md#try-another-edition)
+and check which of two identically named chapters opens the scene.
+A tutor can [pair passages](../../../apps/web/src/library/continue/parallel-reading.md#keep-an-observation)
 and prepare a [reading report](../../library/passage-notebook.md#reading-report) for private review.
 Try a translator who compresses two paragraphs into one. Reopen both comparisons
 before the next lesson. A shared page number is insufficient. Account pairs
@@ -386,8 +390,75 @@ Its [version list](https://book.douban.com/works/1007621) shows the problem a cl
 can encounter. Start at the work's [Editions page](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions).
 Filter by language, year, publisher and format where available. **Apply filters to next page**
 repeats that selection. Open the candidate and check the translator against the assignment.
+Before promising a reading link, check [what the entry lets the student read](../../catalogue/books.md).
+[Compare chapter lists](../../../apps/web/src/features/catalogue/README.md#comparing-edition-contents)
+where available. Missing catalogue entries do not prove an abridgement.
 
 Have a second student choose between [two identical titles](../product-visits/editionfind.md).
 Put a readable but wrong translation first. Check the physical title page before paying.
 If translator evidence is missing, ask the instructor for the imprint or a sample.
+Try the reading link in a new tab. The sender's [return to Books](../../../apps/web/src/books/catalogue/README.md#discovery-and-reading)
+and personal checkpoint stay behind.
 Keep a specialist catalogue for an exhaustive list of a translator's publications.
+
+## When a plan or a chapter changes
+
+### Keep my question through a syllabus change
+
+**Direct.** [MIT's reading schedule](https://ocw.mit.edu/courses/es-260-womens-novels-a-weekly-book-club-spring-2006/pages/readings/)
+assigns the same edition of *Pride and Prejudice* twice. The second session begins at
+chapter 36. A [composition teacher](https://www.reddit.com/r/Professors/comments/1vmmlue)
+describes adjusting readings and questions as students work. In a public guide, choose
+[both assignments](../../library/guide-adaptation.md#check-the-selection) for a new private
+list. Prepare a question just for the second.
+
+Next week reverse their order and revise the public prompt. On the private list,
+[review guide changes](../../library/guide-adaptation.md#review-a-revised-guide).
+Can the student [reuse the right question](../../library/guide-adaptation.md#reuse-a-saved-question)
+on the first item of the new copy without altering the previous plan?
+Use up to ten selected readings. Skip a removed reading and check new choices separately.
+For a class that must follow all corrections, keep the teacher's live schedule.
+
+### Keep a changed reading date on a family calendar
+
+**Gap.** A [parent coordinating two schools](https://www.reddit.com/r/ProductivityApps/comments/1wtdxjg/)
+wanted to stop typing the same dates into a calendar. In **Reading dates**, choose two
+meetings for one book. [Save the plan when downloading](../../library/collections.md#a-calendar-for-selected-readings).
+Import into a test calendar. Move only the second meeting.
+**Compare saved plan** can help the reader find the change.
+
+The external event is still old. [Review the existing calendar](../product-visits/calendarout.md)
+and replace only the affected occurrence by hand. Keep a live feed from the school
+when updates or cancellations must arrive automatically.
+[Outlook distinguishes an import from a subscription](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web).
+The downloaded plan supplies no subscription.
+
+### Decide whether a familiar chapter needs another read
+
+**Direct.** A [Royal Road author](https://www.reddit.com/r/royalroad/comments/1lais45)
+reuploaded a chapter after rewriting most of it so readers would see it again.
+For a hosted serial, follow the edition. In
+[Book updates](../../../apps/web/src/feeds/README.md#reading-book-updates) open the unmarked
+chapters. **Other version read** means the earlier mark cannot settle the current text.
+Check the edition and language. A release time alone cannot date an edit.
+
+Next installment, compare a revised chapter against a second chapter with the same number.
+Can a reader mark the right one and still
+[resume the saved release](../../../apps/web/src/library/activity/README.md#compare-an-updated-release)?
+The indicator cannot tell a typo from a new ending. Keep author change notes for that.
+A separately uploaded chapter also needs independent evidence of the relationship.
+
+### Return to a paragraph inside a long offsite fic
+
+**Gap.** An [AO3 reader](https://www.reddit.com/r/AO3/comments/zzhc7o)
+kept losing their place in a single chapter of 75,000 words.
+[Connect](../../products/applications/connect.md#take-a-story-link-to-fic) can bring the
+work address into Fic. The chapter number alone gets this reader back to the beginning.
+A private cue in the reader's own words can help. Compare it with a browser tab
+that restores scroll position.
+
+Close the tab, change devices and try to recover the scene after an edit.
+[Progress in Fic](../../../apps/web/src/library/fic/README.md#read-privately)
+cannot return to an exact offsite paragraph. A hosted REZICS passage has its own
+address. Do not collect third-party page text or browsing activity to bridge this gap.
+Stop if manual cues are too slow.
