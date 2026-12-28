@@ -17,14 +17,19 @@ export type ExportPart = {
   copied?: Partial<Record<MemoExportFormat, string>>;
 };
 
-/** Only extend a part that has yet to be checked. Never move a memo out of a reviewed file. */
+/** Keep a single preview editable. Once a file is requested, new picks start a separate part. */
 export function addToParts(parts: ExportPart[], additions: MemoSelection[]): ExportPart[] {
   const next = [...parts];
   const last = next.at(-1);
   let offset = 0;
-  if (last && !last.state && !last.number.includes('.') && last.items.length < memoPortableLimit) {
+  if (
+    last &&
+    (!last.state || (parts.length === 1 && !last.requested && !last.copied)) &&
+    !last.number.includes('.') &&
+    last.items.length < memoPortableLimit
+  ) {
     const extra = additions.slice(0, memoPortableLimit - last.items.length);
-    next[next.length - 1] = { ...last, items: [...last.items, ...extra] };
+    next[next.length - 1] = { number: last.number, items: [...last.items, ...extra] };
     offset = extra.length;
   }
   let number = Number.parseInt(last?.number ?? '0', 10);
@@ -39,11 +44,16 @@ export function addToParts(parts: ExportPart[], additions: MemoSelection[]): Exp
 }
 
 export function removeFromParts(parts: ExportPart[], removed: Set<string>): ExportPart[] {
-  return parts.flatMap((part) => {
+  const remaining = parts.flatMap((part) => {
     const items = part.items.filter(({ memoId }) => !removed.has(memoId));
     if (items.length === part.items.length) return [part];
     return items.length ? [{ number: part.number, items }] : [];
   });
+  if (parts.some((part) => part.state || part.number.includes('.'))) return remaining;
+  return addToParts(
+    [],
+    remaining.flatMap((part) => part.items),
+  );
 }
 
 export function splitPart(parts: ExportPart[], part: ExportPart): ExportPart[] {

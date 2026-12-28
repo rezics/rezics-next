@@ -1,9 +1,32 @@
 # Take private memos with you
 
-Open **Import & export** in [Notes](README.md). Finish saving or resolving any edit first.
-**Export this memo** starts with the open saved version. **Choose memos** starts empty.
-Select up to ten across pages and filters, then choose **Preview**. Expand **Selected memos
-and dates** to check the order and local times or remove a memo.
+Finish saving or resolving any edit in [Notes](README.md). Open **Import & export**
+under **More** on a phone. **Export this memo** starts with the open saved version.
+**Choose memos** starts empty.
+
+## Choose the files
+
+1. Pick individual memos or choose **Select on this page** to add the remaining
+   visible results in order. The selection can span filters and pages, up to 100
+   different memos. To undo a whole page, use **Deselect page** when all its rows
+   are selected. Expand **Selected memos and dates** to check or remove entries.
+2. Choose **Preview** for one file. A larger selection opens **Files**. A file
+   holds up to ten memos in selection order. Expand a date range to check its
+   members and local times. Choose **Preview** on the file you want to read.
+3. Choose a format and check what will travel. Download or copy each file separately.
+   Return to **Files** to see the suggested filenames and which requests you made.
+   **Previewed** can refer to just the opening of a long file. For a download
+   request, check the actual file on your device before moving on.
+4. **Edit selection** returns to the same list page and filters. Editing a part
+   clears its status. Other parts keep their numbers and requests. If a file
+   exceeds 8 MiB, **Split into two files** keeps all entries and divides its number
+   too. For example, 2 becomes 2.1 and 2.2. Review each separately.
+
+Leaving the export picker or closing the dialog clears this record. Import one
+JSON file at a time. See [the second week of a field survey](../../../../docs/research/product-visits/memoarchive.md)
+for a worked example.
+
+## Choose a format
 
 | File | What travels | [Import](memo-import.md) |
 | --- | --- | --- |
@@ -22,8 +45,9 @@ accept a request without saving the file. If it does, try again or copy the comp
 to a protected local file. A file or clipboard copy is outside the account. Keep it private and
 respect the rights of other writers.
 
-A changed or missing memo stops the whole file. Select its current version or remove it.
-Retrying a failed read checks the selection again. Neither action writes to the originals.
+A changed or missing memo stops its file. Remove the stale selection, then pick
+the latest version if you still need it. Retrying a failed read checks that file again.
+Neither action writes to the originals.
 For notebooks, use the separate [native backup and restore](restore-panel.tsx) controls.
 
 ## Keep a visitor's note
@@ -68,7 +92,13 @@ that revision. Abort on edit or departure and check `current()` again before del
 ## What the Web visit reads
 
 [Selection](memo-export-panel.tsx) reuses the workspace list, its explicit continuation and
-the same admitted owner operations. The eleventh selection leaves the first ten intact.
+the same admitted owner operations. Listing and reading are both required for the
+picker. Filtering also needs search. The open saved version only needs read permission.
+The [file list](memo-export-parts.tsx) groups summaries without reading bodies. It
+keeps at most 100 selected identities with dates and excerpts, plus a suggested name
+for each requested or copied format per part. A new pick never extends a part with
+a recorded delivery request. Only the open preview holds file contents.
+
 [Preparation](memo-export.ts) reads one active head at a time with link resolution off.
 Each pass costs at most ten checked memo reads, independent of account size. The checks compare
 the memo, version, revision and dates, including the original date when present. A change to a pin
@@ -86,3 +116,5 @@ There is no automatic retry, URL handoff or persistent selection.
 
 [Mounted examples](../stories/content/knowledge/knowledge-memo-portability.stories.tsx)
 cover cross-page selection, a version change during review, a failed read and concealed text.
+For multiple files, open the [volunteer logs](../stories/content/knowledge/knowledge-memo-tags.stories.tsx)
+and filter by `trip/2025` from October 29, 2026 in New York.
