@@ -6,7 +6,7 @@ import type { Release } from '@rezics/definitions';
 import { readRecordingRelease, type RecordingReleaseRead } from '../src/features/catalogue/recording-reader/read';
 import type { RecordingReleaseLoader } from '../src/features/catalogue/recording-reader/review/release';
 import { albumFixture, albumId, artistId, seriesId } from '../src/kernel/fake/catalogue-album-profile';
-import { recordingType } from '../src/features/catalogue/recording-reader/model';
+import { recordingType } from '../src/features/catalogue/contract/media-types';
 import { connectionReturnHref } from '../src/features/pages/subject-visit-navigation';
 import { candidateContext } from '../src/subject/candidates';
 import { sessionQueryKey } from '../src/session/browser-state';

@@ -1,7 +1,6 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { ConnectionWindowResume } from '../../pages/subject-connections-window';
-import { m } from '../../../paraglide/messages.js';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 
 declare module '@tanstack/react-router' {
@@ -10,7 +9,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-function ordinaryClick(event: MouseEvent<HTMLAnchorElement>) {
+export function ordinaryClick(event: MouseEvent<HTMLAnchorElement>) {
   return (
     !event.defaultPrevented &&
     event.button === 0 &&
@@ -59,23 +58,16 @@ export function usePairVisit(origin: string) {
   };
 }
 
-export function useSoftwareFileReturn() {
-  const router = useRouter({ warn: false });
-  return (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!router || !ordinaryClick(event)) return;
-    const destination = destinations.get(router);
-    const current = router.history.location;
-    if (
-      destination &&
-      destination.key === current.state.__TSR_key &&
-      destination.href === current.href &&
-      destination.origin === event.currentTarget.getAttribute('href') &&
-      router.history.canGoBack()
-    ) {
-      event.preventDefault();
-      router.history.back();
-    }
-  };
+export function canReturnToFilePair(router: AnyRouter, event: MouseEvent<HTMLAnchorElement>) {
+  const destination = destinations.get(router);
+  const current = router.history.location;
+  return (
+    destination &&
+    destination.key === current.state.__TSR_key &&
+    destination.href === current.href &&
+    destination.origin === event.currentTarget.getAttribute('href') &&
+    router.history.canGoBack()
+  );
 }
 
 /** The file or notes reader links to the exact release heading, which can mount after navigation. */
@@ -89,38 +81,6 @@ export function useReleaseHeadingFocus(origin: string | undefined) {
     doc.getElementById('subject-heading')?.focus({ preventScroll: true });
   }, [origin, router]);
   return facts;
-}
-
-/** The Subject reader has already validated via. Keep focus intent local to this visit. */
-export function SoftwareHistoryReturn({
-  href,
-  locale,
-  release,
-  membership,
-}: {
-  href: string;
-  locale: string;
-  release: string;
-  membership: string;
-}) {
-  const router = useRouter({ warn: false });
-  return (
-    <a
-      href={href}
-      className="ui-touch-target inline-flex items-center font-medium text-primary underline underline-offset-4"
-      onClick={(event) => {
-        if (!router || !ordinaryClick(event)) return;
-        event.preventDefault();
-        const key = release + '/' + membership;
-        void router.navigate({
-          href,
-          state: { softwareReleaseRow: { href, key, pointer: event.detail !== 0 } },
-        });
-      }}
-    >
-      {m.software_history_return({}, { locale: locale as never })}
-    </a>
-  );
 }
 
 export function useReleaseHistoryFocus(returnTo: string) {

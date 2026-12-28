@@ -8,8 +8,8 @@ import {
   useFileFacts,
   useFileWindow,
   type FileDecision,
-  type FileScope,
 } from '../software-releases/files';
+import type { FileScope } from '../software-releases/file-scope';
 import type { ReleaseDestination } from '../software-releases/model';
 import { resume, type Build, type Picked } from './shortlist';
 

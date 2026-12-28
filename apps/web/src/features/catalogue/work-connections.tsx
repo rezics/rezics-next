@@ -28,7 +28,7 @@ import { childCreateHref } from './child-create';
 import { workLists, type WorkList } from './work-lists';
 import { workOccurrences, type WorkOccurrence } from './work-connection-model';
 import { MusicCueList, sceneFragment, sceneUses } from './music-scenes';
-import { recordingType } from './recording-reader/model';
+import { recordingType } from './contract/media-types';
 import { useCueSheet, cueFragment, type CuePoint } from './music-sheet';
 import { CueSheet, KeepCue } from './music-sheet-view';
 import { MusicCue } from './music-cue';

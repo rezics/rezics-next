@@ -32,7 +32,8 @@ import {
   type FactsCurrent,
   type FactsTransport,
 } from './subject-facts';
-import { storyArcFacts, storyArcType, type StoryArcRead } from './story-arc-profile';
+import { storyArcType } from './contract/media-types';
+import { storyArcFacts, type StoryArcRead } from './story-arc-profile';
 
 type SelectedStatement = SubjectRead['subject']['statements'][string][number];
 

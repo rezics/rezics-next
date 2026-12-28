@@ -7,6 +7,7 @@ import {
   recordingId,
   releaseId,
 } from '../src/stories/subjects/music/music-release-examples';
+import { musicReleaseEntry } from '../src/features/catalogue/contract/media-types';
 import {
   acceptMusicReleaseAddress,
   musicReleaseFirstAddress,
@@ -18,7 +19,6 @@ import {
   validMusicReleaseAddress,
   isMusicRelease,
   musicReleaseDate,
-  musicReleaseEntry,
   readMusicRelease,
 } from '../src/features/catalogue/music-release-reader/model';
 import { albumEditionProperty, readAlbumEditions } from '../src/features/catalogue/music-reader';

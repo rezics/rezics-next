@@ -1,5 +1,5 @@
 import { releaseDigest } from '@rezics/definitions';
-import { recordingType } from '../../../features/catalogue/recording-reader/model';
+import { recordingType } from '../../../features/catalogue/contract/media-types';
 import { readRecordingRelease, type RecordingReleaseRead } from '../../../features/catalogue/recording-reader/read';
 import { connectionReturnHref } from '../../../features/pages/subject-visit-navigation';
 import { albumFixture, albumId, artistId } from '../../../kernel/fake/catalogue-album-profile';

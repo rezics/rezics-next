@@ -5,7 +5,7 @@ import { isRecord, spoilerLevel } from '../pages/shared';
 import type { ConnectionRead } from '../pages/subject-connections-window';
 import { connectionWindowFragment } from '../pages/subject-visit-navigation';
 import { musicUsed, sceneUses } from './music-scenes';
-import { recordingType } from './recording-reader/model';
+import { recordingType } from './contract/media-types';
 import { workOccurrences, type WorkOccurrence } from './work-connection-model';
 
 export const sheetLimit = 6;

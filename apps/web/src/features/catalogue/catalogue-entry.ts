@@ -3,7 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { characterAppearanceOrigin, subjectVisitReturn } from '../pages/subject-visit-navigation';
 import { candidateContext } from './candidate-context';
-import { gameTypes } from './game-profile';
+import { gameTypes } from './contract/media-types';
 import type { Release } from '@rezics/definitions';
 import { isFileOrGroupType } from './catalogue-file-profile/model';
 import { addonPublicCorrectionHref, type AddonPublicOrigin } from './addon-public-visit';

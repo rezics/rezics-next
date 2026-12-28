@@ -15,7 +15,7 @@ import {
 import * as start from '../.storybook/react-start';
 import recordedPage from '../src/kernel/recorded/subject-page.json';
 import { storyArcProfileFixture, storyArcProfileId } from '../src/kernel/fake/catalogue-story-arc-profile';
-import { storyArcType } from '../src/features/catalogue/story-arc-profile';
+import { storyArcType } from '../src/features/catalogue/contract/media-types';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { subjectHref } from '../src/subject/subject-href';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';

@@ -1,7 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { albumType } from '../album-profile';
+import { albumType } from '../contract/media-types';
 import { albumUuid } from '../contract/album';
 import { validMusicReleaseAddress, type MusicReleaseAddress } from '../music-release-reader/model';
 import { partLabels, partStreams, type PartRow, type PartStream } from '../work-parts';

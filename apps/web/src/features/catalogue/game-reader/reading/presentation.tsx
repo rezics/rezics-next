@@ -45,7 +45,7 @@ type PreviewProps = {
   destinations?: GameDestinations | undefined;
 };
 
-function previewFields({ page, spoiler }: PreviewProps, properties: string[]) {
+export function previewFields({ page, spoiler }: PreviewProps, properties: string[]) {
   const fields = new Map(page.groups.flatMap(({ fields }) => fields.map((field) => [field.property, field])));
   return properties.flatMap((property) => {
     const field = fields.get(property);
@@ -55,7 +55,7 @@ function previewFields({ page, spoiler }: PreviewProps, properties: string[]) {
   });
 }
 
-function PreviewValues({
+export function PreviewValues({
   field,
   page,
   locale,
@@ -87,20 +87,6 @@ function PreviewValues({
         </li>
       )}
     </ul>
-  );
-}
-
-export function GameLeadFacts() {
-  const props = useContext(GameLeadContext);
-  if (!props) return null;
-  const [field] = previewFields(props, [
-    props.page.public.subject.type === 'wd:Q689445' ? 'schema:author' : 'wdt:P178',
-  ]);
-  if (!field) return null;
-  return (
-    <div data-slot="game-lead-facts" data-property={field.property} className="min-w-0 text-base font-medium">
-      <PreviewValues {...props} field={field} href={props.destinations?.credits} />
-    </div>
   );
 }
 

@@ -12,7 +12,7 @@ import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
-import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/overview';
+import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/related-visit';
 import { literaryAddress } from '../catalogue/literary-reader/navigation';
 import { useLiteraryVisitLocation } from '../catalogue/literary-visit/location';
 import { literaryFocusId } from '../catalogue/literary-visit/navigation';

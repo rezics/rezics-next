@@ -25,11 +25,11 @@ import { candidateContext } from '../candidate-context';
 import { catalogueEntries } from '../catalogue-entry';
 import { fileDescriptionLanguage } from '../file-description-language';
 import { fileDescriptionHref } from '../subject-terms-link';
-import { fileStream, fileWindow, technicalFacts, type FileScope, type ReleaseStream } from './file-model';
+import { fileStream, fileWindow, technicalFacts, type ReleaseStream } from './file-model';
+import type { FileScope } from './file-scope';
 import { SubjectLink, type Reading } from './links';
 import type { ReleaseDestination, ReleaseLinks } from './model';
 
-export type { FileScope };
 type Props = Reading & { files: ReleaseLinks; scope?: FileScope | undefined };
 type Visit = Props & { scope: FileScope; viewer?: string | undefined };
 type Item = Reading & {

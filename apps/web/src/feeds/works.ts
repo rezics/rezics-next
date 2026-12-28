@@ -2,9 +2,9 @@ import { positionKey } from './position-key';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { literaryReaderType, pickText, subjectOriginalLanguage } from '@rezics/composition';
 import { readCalendarDate, readNativeCalendarDate } from '@rezics/filter';
-import { gameTypes } from '../features/catalogue/game-profile';
-import { selectedStatements } from '../features/catalogue/release-fidelity/model';
+import { gameTypes } from '../features/catalogue/contract/media-types';
 import { admitWorkReleaseCards, editionProperty } from '../features/catalogue/work-release-cards';
+import { bestRank } from '../features/pages/reading-values';
 import { pageText, spoilerLevel } from '../features/pages/shared';
 import { StaleCursorError } from '../library/read-result';
 import { subjectHref } from '../subject/subject-href';
@@ -43,7 +43,7 @@ export function acceptsWork(source: FeedSource, feed: FeedDefinition): boolean {
 
 /** Keep calendar precision. A year, an uncertain date or an editorial revision cannot date a release. */
 function publicationDay(statements: Statement[] | undefined): string | undefined {
-  const dates = selectedStatements(statements);
+  const dates = bestRank(statements ?? []);
   const date = dates[0];
   if (
     dates.length !== 1 ||
@@ -62,7 +62,7 @@ function publicationDay(statements: Statement[] | undefined): string | undefined
 }
 
 function formatLabel(statements: Statement[] | undefined, label: (id: string) => string | undefined) {
-  const formats = selectedStatements(statements);
+  const formats = bestRank(statements ?? []);
   const fact = formats[0];
   if (
     formats.length !== 1 ||
@@ -106,13 +106,13 @@ function publication({ subject, related }: SubjectRead, locale: string): Publica
 function gameUpdate(subject: Subject) {
   if (subject.type !== gameRelease && subject.type !== gameAddon) return false;
   const property = subject.type === gameRelease ? replaces : expands;
-  return selectedStatements(subject.statements[property]).some(
+  return bestRank(subject.statements[property] ?? []).some(
     ({ value }) => value.type === 'value' && typeof value.content === 'string' && value.content !== subject.id,
   );
 }
 
 function hasRelation(subject: Subject, property: string, target: string) {
-  return selectedStatements(subject.statements[property]).some(
+  return bestRank(subject.statements[property] ?? []).some(
     (statement) =>
       statement.property.id === property &&
       statement.value.type === 'value' &&
@@ -123,7 +123,7 @@ function hasRelation(subject: Subject, property: string, target: string) {
 
 /** Software releases need a disclosed game association before appearing in a studio's games. */
 function gameVersion(read: SubjectRead) {
-  return selectedStatements(read.subject.statements[editionProperty]).some((statement) => {
+  return bestRank(read.subject.statements[editionProperty] ?? []).some((statement) => {
     if (statement.value.type !== 'value' || typeof statement.value.content !== 'string' || spoilerLevel(statement) > 0)
       return false;
     const work = read.related?.[statement.value.content];
