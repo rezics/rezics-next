@@ -17,6 +17,7 @@ export function ManuscriptFind({
   current,
   denied,
   resume,
+  reference,
   close,
   open,
 }: {
@@ -25,6 +26,7 @@ export function ManuscriptFind({
   current: () => boolean;
   denied: () => void;
   resume: DraftReturn;
+  reference?: { writingId: string | undefined; help: string };
   close: () => void;
   open: (selection: NonNullable<DraftReturn['selection']>) => void;
 }) {
@@ -60,7 +62,7 @@ export function ManuscriptFind({
       status.current?.focus({ preventScroll: true });
       status.current?.scrollIntoView({ block: 'nearest' });
     }
-    await findDraftText(results, catalogueId, binding, request.signal, current, denied, setPage);
+    await findDraftText(results, catalogueId, binding, request.signal, current, denied, setPage, reference?.writingId);
     if (!request.signal.aborted && current()) setBusy(false);
   }
   const hits = page?.hits ?? [];
@@ -72,7 +74,7 @@ export function ManuscriptFind({
   const changed = page?.issue === 'changed' || reordered;
   return (
     <section
-      className="studio-stack border-t pt-3"
+      className={reference ? 'studio-stack studio-reference-find' : 'studio-stack border-t pt-3'}
       aria-label={copy.title}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
@@ -83,14 +85,14 @@ export function ManuscriptFind({
       }}
     >
       <div className="studio-section-heading">
-        <h2>{copy.title}</h2>
+        {reference ? <strong>{copy.title}</strong> : <h2>{copy.title}</h2>}
         <ToolbarButton
           label={manuscriptCopy[locale].chapters}
           icon={<ArrowLeft className="rtl:rotate-180" />}
           onClick={close}
         />
       </div>
-      <p className="studio-help">{copy.help}</p>
+      {(!reference || !page) && <p className="studio-help">{reference?.help ?? copy.help}</p>}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -156,22 +158,19 @@ export function ManuscriptFind({
       </p>
       {page && !changed && (
         <>
-          <ol className="min-w-0">
+          <ol className={reference ? 'min-h-0 overflow-y-auto overscroll-contain empty:hidden' : 'min-w-0'}>
             {hits.map((hit, index) => {
               const { item, passage } = hit;
               const focused = hit === resume.selection?.hit;
               const first = item.documentId !== hits[index - 1]?.item.documentId;
-              const reference = peers.get(item.documentId);
+              const identifiers = peers.get(item.documentId);
+              const identity = reference || identifiers ? shortenIdentifier(item.documentId, identifiers) : null;
               return (
                 <li className={first ? 'border-t pt-3' : undefined} key={item.documentId + '-' + passage.from}>
                   {first && (
                     <div aria-hidden className="flex flex-wrap items-baseline gap-x-2 px-2 text-sm wrap-anywhere">
                       <bdi className="font-semibold">{item.title}</bdi>
-                      {reference && (
-                        <bdi className="font-mono text-xs text-muted-foreground">
-                          {shortenIdentifier(item.documentId, reference)}
-                        </bdi>
-                      )}
+                      {identity && <bdi className="font-mono text-xs text-muted-foreground">{identity}</bdi>}
                     </div>
                   )}
                   <Button
@@ -187,7 +186,7 @@ export function ManuscriptFind({
                     }}
                   >
                     <span className="sr-only">
-                      {item.title} · {reference && shortenIdentifier(item.documentId, reference)}
+                      {item.title} · {identity}
                     </span>
                     <bdi className="min-w-0 text-base font-normal wrap-anywhere">
                       {passage.before}

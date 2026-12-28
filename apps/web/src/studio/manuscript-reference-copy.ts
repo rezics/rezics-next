@@ -3,6 +3,7 @@ import type { Locale } from '../paraglide/runtime.js';
 const en = {
   title: 'Reference',
   close: 'Close reference',
+  find: 'Search the latest saves of other chapters in this book, including translations and unplaced drafts.',
   choose: 'Read another saved chapter alongside your draft. Text only, including spoilers.',
   empty: 'No other saved chapters on this page.',
   swap: 'Change chapter',
@@ -17,6 +18,7 @@ export const referenceCopy: Record<Locale, typeof en> = {
   'zh-Hans': {
     title: '章节参考',
     close: '关闭参考',
+    find: '搜索本书其他章节最新保存的正文，包括译文和未加入目录的草稿。',
     choose: '写作时对照另一章已保存的草稿。仅显示文字，包括剧透。',
     empty: '本页没有其他已保存的章节。',
     swap: '更换章节',
@@ -28,6 +30,7 @@ export const referenceCopy: Record<Locale, typeof en> = {
   'zh-Hant': {
     title: '章節參考',
     close: '關閉參考',
+    find: '搜尋本書其他章節最新儲存的內文，包括譯文與未加入目錄的草稿。',
     choose: '寫作時對照另一章已儲存的草稿。僅顯示文字，包括劇透。',
     empty: '本頁沒有其他已儲存的章節。',
     swap: '更換章節',
@@ -39,6 +42,7 @@ export const referenceCopy: Record<Locale, typeof en> = {
   ja: {
     title: '章を参照',
     close: '参照を閉じる',
+    find: 'この本のほかの章の最新保存版を検索します。翻訳や目次にない下書きも含みます。',
     choose: '執筆しながら、保存済みの別の章を読めます。ネタバレを含むテキストのみ表示します。',
     empty: 'このページにはほかに保存済みの章がありません。',
     swap: '章を変更',
@@ -50,6 +54,7 @@ export const referenceCopy: Record<Locale, typeof en> = {
   ko: {
     title: '다른 장 참조',
     close: '참조 닫기',
+    find: '이 책의 다른 장에서 마지막으로 저장한 내용을 검색합니다. 번역과 목차에 없는 초안도 포함됩니다.',
     choose: '집필하면서 저장된 다른 장을 읽어 보세요. 스포일러를 포함한 텍스트만 표시합니다.',
     empty: '이 페이지에는 저장된 다른 장이 없습니다.',
     swap: '장 변경',
@@ -61,6 +66,7 @@ export const referenceCopy: Record<Locale, typeof en> = {
   de: {
     title: 'Referenz',
     close: 'Referenz schließen',
+    find: 'Suche in der letzten gespeicherten Fassung der anderen Kapitel dieses Buchs, einschließlich Übersetzungen und Entwürfen außerhalb der Gliederung.',
     choose: 'Lies beim Schreiben ein anderes gespeichertes Kapitel. Nur Text, einschließlich Spoilern.',
     empty: 'Keine weiteren gespeicherten Kapitel auf dieser Seite.',
     swap: 'Kapitel wechseln',
@@ -72,6 +78,7 @@ export const referenceCopy: Record<Locale, typeof en> = {
   es: {
     title: 'Referencia',
     close: 'Cerrar referencia',
+    find: 'Busca en la última versión guardada de los demás capítulos de este libro, incluidas las traducciones y los borradores fuera del índice.',
     choose: 'Lee otro capítulo guardado mientras escribes. Solo se muestra el texto, incluidos los spoilers.',
     empty: 'No hay otros capítulos guardados en esta página.',
     swap: 'Cambiar de capítulo',
@@ -83,6 +90,7 @@ export const referenceCopy: Record<Locale, typeof en> = {
   fr: {
     title: 'Référence',
     close: 'Fermer la référence',
+    find: 'Recherchez dans la dernière version enregistrée des autres chapitres de ce livre, traductions et brouillons hors sommaire compris.',
     choose: 'Consultez un autre chapitre enregistré pendant la rédaction. Texte seul, spoilers compris.',
     empty: 'Aucun autre chapitre enregistré sur cette page.',
     swap: 'Changer de chapitre',

@@ -2,7 +2,7 @@ import { documentText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToolbarButton } from '@rezics/ui/toolbar';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { BookOpen, History, RefreshCw, X } from 'lucide-react';
+import { BookOpen, History, RefreshCw, Search, X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
@@ -11,6 +11,8 @@ import { sameHostedTarget } from './hosted-contract';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptItem, ManuscriptPage } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
+import { findCopy } from './manuscript-find-copy';
+import { ReferenceSearch } from './manuscript-reference-search';
 import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
 import { referenceCopy } from './manuscript-reference-copy';
 import { SceneDialog, type SceneHost, type SceneRequest } from './chapter-scene-view';
@@ -53,6 +55,8 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
   const copy = referenceCopy[locale];
   const [request, setRequest] = useState<Request>(first);
   const listId = useId();
+  const [finding, setFinding] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
   const [scene, setScene] = useState<SceneRequest>();
   const [answer, setAnswer] = useState<Answer>();
   const [filter, setFilter] = useState('');
@@ -210,6 +214,22 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
       </div>
       {denied ? (
         <p role="alert">{m.studio_book_denied({}, options)}</p>
+      ) : finding ? (
+        <ReferenceSearch
+          key={writingId}
+          binding={binding}
+          catalogueId={catalogueId}
+          writingId={writingId}
+          current={current}
+          denied={() => {
+            setAnswer({ kind: 'denied' });
+            panel.current?.focus();
+          }}
+          close={() => {
+            setFinding(false);
+            requestAnimationFrame(() => findButton.current?.focus());
+          }}
+        />
       ) : (
         <>
           {source ? (
@@ -303,13 +323,21 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
               {chapter ? (
                 <strong>{m.studio_revision_heading({}, options)}</strong>
               ) : (
-                <ManuscriptFilter
-                  value={filter}
-                  change={setFilter}
-                  locale={locale}
-                  shown={visible.length}
-                  total={rows.length}
-                />
+                <>
+                  <ToolbarButton
+                    label={findCopy[locale].title}
+                    icon={<Search />}
+                    ref={findButton}
+                    onClick={() => setFinding(true)}
+                  />
+                  <ManuscriptFilter
+                    value={filter}
+                    change={setFilter}
+                    locale={locale}
+                    shown={visible.length}
+                    total={rows.length}
+                  />
+                </>
               )}
               {!rows.length ? (
                 <p role="status">{chapter ? m.studio_book_history_page_empty({}, options) : copy.empty}</p>
