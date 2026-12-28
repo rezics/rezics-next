@@ -3537,7 +3537,13 @@
         "apps/web/src/features/pages/source-concept-reading/origin.ts",
         "apps/web/src/features/pages/source-concept-reading/visit.ts",
         "apps/web/src/features/pages/source-concept-view.tsx",
-        "apps/web/src/features/pages/catalogue-detail-view.tsx"
+        "apps/web/src/features/pages/catalogue-detail-view.tsx",
+        "apps/web/src/subject/artwork-editor.tsx",
+        "apps/web/src/subject/candidate-draft.ts",
+        "apps/web/src/subject/candidate-review.tsx",
+        "apps/web/src/subject/candidate-source-identity.tsx",
+        "apps/web/src/subject/correction-resubmission.ts",
+        "apps/web/src/subject/introduction-choices.ts"
       ],
       "publicEntries": [
         "apps/web/src/features/catalogue/type-directory.ts",
@@ -3669,7 +3675,8 @@
         "apps/web/src/features/catalogue/subject-comparison/entry.tsx",
         "apps/web/src/features/catalogue/subject-notes.tsx",
         "apps/web/src/features/catalogue/subject-resource-links.tsx",
-        "apps/web/src/features/catalogue/work-names/entry.tsx"
+        "apps/web/src/features/catalogue/work-names/entry.tsx",
+        "apps/web/src/subject/candidate-review.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -3948,7 +3955,13 @@
         "apps/web/src/paraglide/messages.js",
         "apps/web/src/paraglide/runtime.js",
         "apps/web/src/paraglide/server.js",
-        "apps/web/src/kernel/routed-id.ts"
+        "apps/web/src/kernel/routed-id.ts",
+        "apps/web/src/subject/artwork-editor.tsx",
+        "apps/web/src/subject/candidate-draft.ts",
+        "apps/web/src/subject/candidate-review.tsx",
+        "apps/web/src/subject/candidate-source-identity.tsx",
+        "apps/web/src/subject/correction-resubmission.ts",
+        "apps/web/src/subject/introduction-choices.ts"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -4179,7 +4192,8 @@
         "apps/web/src/platform/return-link.tsx",
         "apps/web/src/shell/workspace-section.tsx",
         "apps/web/src/staff/audit/data.ts",
-        "apps/web/src/staff/navigation.tsx"
+        "apps/web/src/staff/navigation.tsx",
+        "apps/web/src/subject/artwork-controls.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
