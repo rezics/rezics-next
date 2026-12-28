@@ -864,6 +864,8 @@
   "atlas_chronology_none": "No coinciden las fechas en distintos lugares marcados.",
   "atlas_chronology_compare": "Comparar lugares",
   "atlas_chronology_back": "Volver a «{title}»",
+  "atlas_rehearse_help": "Sin revelaciones manuales. Un capítulo en blanco indica que no hay progreso.",
+  "atlas_rehearse_blocked": "Desactiva las restricciones simuladas de publicaciones para revisar estas vistas.",
   "atlas_rehearse_keep": "Conservar para revisar",
   "atlas_rehearse_kept": "Se conservan hasta salir del borrador",
   "atlas_rehearse_replace": "Sustituir vistas",

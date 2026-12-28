@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { ArrowLeftRight, Eye, EyeOff, Pencil, Pin, PinOff, RefreshCw, Check } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { pageSize, usePage } from './exploration-row';
 import { previewDialog, previewTitle } from './gallery-parts';
@@ -163,7 +163,7 @@ function Verdict({
           {name}
           {block ? ' · ' + m.editor_preferences_hidden() : ''}
         </span>
-        <p>
+        <p className="text-pretty">
           {text}
           {sheet && (
             <>
@@ -321,6 +321,15 @@ function Comparison({
   const [sheet, select] = useState(initial?.sheet ?? scene.visit.sheet);
   const [query, search] = useState(initial?.query ?? '');
   const [changes, filter] = useState(initial?.changes ?? true);
+  const resultsArea = useRef<HTMLDivElement>(null);
+  const finding = useRef(false);
+  useLayoutEffect(() => {
+    if (!finding.current) return;
+    finding.current = false;
+    const item = resultsArea.current?.querySelector<HTMLElement>('li[aria-current="true"]');
+    item?.querySelector('button')?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: 'nearest' });
+  }, [query, changes]);
   const options = sheetOptions(definition.sheets);
   const names = new Map(options.map((item) => [item.value, item.label]));
   const selected = definition.sheets.find((item) => item.key === sheet) ?? definition.sheets[0]!;
@@ -349,6 +358,7 @@ function Comparison({
       names,
       target: initial && initial.tab === tab && initial.sheet === settings.sheet ? initial.target : undefined,
       clear: () => {
+        finding.current = true;
         search('');
         filter(false);
       },
@@ -390,7 +400,7 @@ function Comparison({
   }
   return (
     <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
-      <p>{m.atlas_worldcompare_help()}</p>
+      <p>{initial ? m.atlas_rehearse_help() : m.atlas_worldcompare_help()}</p>
       <div className="grid min-w-0 items-start gap-2 sm:grid-cols-2">
         <Settings name={m.collection_review_before()} definition={definition} value={a} change={setA} custom={custom} />
         <Settings name={m.collection_review_after()} definition={definition} value={b} change={setB} custom={custom} />
@@ -454,7 +464,9 @@ function Comparison({
             </p>
           )}
           {compared ? (
-            <div className="grid min-w-0 gap-2">{content(compared)}</div>
+            <div ref={resultsArea} className="grid min-w-0 gap-2">
+              {content(compared)}
+            </div>
           ) : (
             <p role="alert">{m.atlas_worldcompare_invalid({ start: definition.start, end: definition.end })}</p>
           )}
@@ -522,7 +534,7 @@ export function CompareViews(props: Props) {
           </Button>
           {(stale || blocked) && (
             <p className="basis-full text-muted-foreground" role="status">
-              {stale ? m.atlas_rehearse_stale() : m.atlas_rehearse_temporary()}
+              {stale ? m.atlas_rehearse_stale() : m.atlas_rehearse_blocked()}
             </p>
           )}
         </div>
