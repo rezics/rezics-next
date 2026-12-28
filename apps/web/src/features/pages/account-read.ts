@@ -5,7 +5,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { SessionEnv } from '../../session/client';
 import { accountFollowTarget } from '../../library/account-follow-target';
-import { readTargetFollowCount, type FollowCountTarget } from '../../library/private-follow-counts';
+import type { FollowCountTarget } from '../../library/follow-count-address';
+import { readTargetFollowCount } from '../../library/target-follow-count';
 
 export type AccountViewerActions =
   | { state: 'ready'; actions: { action: string; operations: string[] }[]; securityHref: string | null }

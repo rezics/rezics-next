@@ -3,19 +3,15 @@ import type { KernelClient } from '@rezics/client';
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { isPlatformClosedError } from '../session/reading-policy';
 import { personalRead } from '../session/reading-policy';
 import { MediaProblem } from '../media/kernel';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
+import { followCountsSearch, type FollowCountsSearch } from './follow-count-address';
+import { failure, readCount, type FollowCountState } from './follow-count-result';
+import { uuid } from './follow-count-shape';
+import { readTargetFollowCount } from './target-follow-count';
 
-type TargetRead = NonNullable<Awaited<ReturnType<ReturnType<ReturnType<KernelClient['followCounts']>>['get']>>['data']>;
-export type FollowCountTarget = Pick<TargetRead, 'targetType' | 'targetId'>;
-export type FollowCountsSearch = Partial<FollowCountTarget> & { invalidContext?: true };
-export type FollowCountState =
-  | { state: 'ready'; count: number }
-  | { state: 'loading' }
-  | { state: 'denied' | 'closed' | 'signed-out' | 'unavailable'; status?: number; code?: string; retryAfter?: string };
 export type FollowCountsRead = {
   context: FollowCountsSearch;
   outgoing: FollowCountState;
@@ -25,94 +21,6 @@ export type FollowCountsRead = {
 export type FollowCountsViewer = { subject: string; csrfToken: string | null };
 export type FollowCountsPage = FollowCountsRead & { viewer: FollowCountsViewer | null; locale?: string };
 export type FollowCountsReader = (input: { data: FollowCountsSearch }) => Promise<FollowCountsPage>;
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-/** A single current resource query is context, never a grant or an account selector. */
-export function followCountsSearch(input: unknown): FollowCountsSearch {
-  if (!record(input) || Object.keys(input).some((key) => key !== 'targetType' && key !== 'targetId'))
-    return { invalidContext: true };
-  if (input.targetType === undefined && input.targetId === undefined) return {};
-  if (
-    typeof input.targetType !== 'string' ||
-    !['subject', 'collection', 'realm'].includes(input.targetType) ||
-    typeof input.targetId !== 'string' ||
-    !uuid.test(input.targetId)
-  )
-    return { invalidContext: true };
-  return { targetType: input.targetType as FollowCountTarget['targetType'], targetId: input.targetId };
-}
-
-function failure(status?: number, body?: unknown, retryAfter?: string | null): FollowCountState {
-  const code = record(body) && typeof body.code === 'string' ? body.code : undefined;
-  const state =
-    status === 401
-      ? 'signed-out'
-      : status === 403 && code === 'platform_closed'
-        ? 'closed'
-        : status === 403 || status === 404
-          ? 'denied'
-          : 'unavailable';
-  return {
-    state,
-    ...(status === undefined ? {} : { status }),
-    ...(code ? { code } : {}),
-    ...(retryAfter ? { retryAfter } : {}),
-  };
-}
-
-type NativeResult = { status: number; data: unknown; error: unknown; response: Response };
-async function readCount(read: () => Promise<NativeResult>, target?: FollowCountTarget): Promise<FollowCountState> {
-  try {
-    const result = await read();
-    if (result.status !== 200 || result.error) {
-      const failed = failure(
-        result.status,
-        record(result.error) ? result.error.value : undefined,
-        result.response.headers.get('retry-after'),
-      );
-      // Outgoing has no resource to conceal: 404 means this runtime cannot serve the delivered route.
-      return result.status === 404 && !target ? { ...failed, state: 'unavailable' } : failed;
-    }
-    const body = result.data;
-    const field = target ? 'followerCount' : 'followingCount';
-    if (
-      !record(body) ||
-      Object.keys(body).length !== (target ? 3 : 1) ||
-      (target && (body.targetType !== target.targetType || body.targetId !== target.targetId)) ||
-      typeof body[field] !== 'number' ||
-      !Number.isSafeInteger(body[field]) ||
-      body[field] < 0
-    )
-      return { state: 'unavailable' };
-    return { state: 'ready', count: body[field] };
-  } catch (error) {
-    if (isPlatformClosedError(error)) return failure(error.status, error.problem);
-    return { state: 'unavailable' };
-  }
-}
-
-/** One current incoming count, admitted only by the installed target route. */
-export async function readTargetFollowCount(
-  client: KernelClient,
-  authorization: string,
-  target: FollowCountTarget,
-): Promise<FollowCountState> {
-  if (followCountsSearch(target).invalidContext) return { state: 'unavailable' };
-  return readCount(
-    () =>
-      client
-        .followCounts({ targetType: target.targetType })({ targetId: target.targetId })
-        .get({
-          headers: { authorization },
-          fetch: { cache: 'no-store', redirect: 'manual' },
-        }),
-    target,
-  );
-}
 
 /** One own GET and at most one contextual GET. Native follow_count.target alone decides management authority. */
 export async function readFollowCounts(

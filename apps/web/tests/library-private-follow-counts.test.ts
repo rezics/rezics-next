@@ -3,8 +3,8 @@ import { createKernelClient } from '@rezics/client';
 import { QueryClient } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { followCountsSearch } from '../src/library/follow-count-address';
 import {
-  followCountsSearch,
   loadPrivateFollowCounts,
   privateFollowCountsQuery,
   readFollowCounts,
