@@ -423,7 +423,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                       Paused · {paused.progress.choices.size} of {paused.progress.changes.length} chosen
                     </span>
                   ) : pause === 'replaced' ? (
-                    'The previous comparison ended. Review the new changes.'
+                    'The previous comparison ended.'
                   ) : session.reviewed ? (
                     'Save a Copy to keep your current draft.'
                   ) : (
@@ -516,7 +516,10 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
           session={session}
           paused={dialog.returning}
           onReady={openReview}
-          onCancel={() => setDialog(null)}
+          onCancel={() => {
+            if (session.conflict) setDialog(null);
+            else show(session.mode);
+          }}
         />
       )}
       {dialog && typeof dialog === 'object' && 'conflict' in dialog ? (
