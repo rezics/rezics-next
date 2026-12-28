@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { REALM_DISCOVERY_NATIVE_EVENTS, realmDiscoveryInvalidation } from './native-bindings.ts';
@@ -304,19 +305,25 @@ export function createSubjectIndexer(options: {
   };
 }
 
-const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
-  // These confirm receipt by other projections. Discovery invalidations
-  // arrive from the changed original, never from this derived bookkeeping.
-  LINKS_PROJECTED,
-  SUBJECT_PAGE_WORK_COMMITTED,
-  CANONICAL_GENERATION_COMMITTED,
-  CANONICAL_GENERATION_CONTINUATION,
-  CANONICAL_GENERATION_DELIVERED,
-  CANONICAL_GENERATION_REBUILD_CONTINUED,
-  SEMANTIC_LOCATOR_ADVANCED,
-  SEARCH_IDENTITY_WRITER_CHANGED,
-  DISCOVERY_CREDIT_POSITION_ADVANCED,
-]);
+function discoveryMaintenanceEvents(): ReadonlySet<string> {
+  return memoizedValue(
+    discoveryMaintenanceEvents,
+    () =>
+      new Set([
+        // These confirm receipt by other projections. Discovery invalidations
+        // arrive from the changed original, never from this derived bookkeeping.
+        LINKS_PROJECTED,
+        SUBJECT_PAGE_WORK_COMMITTED,
+        CANONICAL_GENERATION_COMMITTED,
+        CANONICAL_GENERATION_CONTINUATION,
+        CANONICAL_GENERATION_DELIVERED,
+        CANONICAL_GENERATION_REBUILD_CONTINUED,
+        SEMANTIC_LOCATOR_ADVANCED,
+        SEARCH_IDENTITY_WRITER_CHANGED,
+        DISCOVERY_CREDIT_POSITION_ADVANCED,
+      ]),
+  );
+}
 
 async function readDiscoverySubjectKeys(
   pool: Pool,
@@ -347,8 +354,9 @@ async function readDiscoverySubjectKeys(
 /** The shared relay captures both owners in one 64-envelope checkpoint obligation. */
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
   const intake = createProjectionIntake(pool, consumer);
+  const maintenanceEvents = discoveryMaintenanceEvents();
   const unaffected = (envelopes: readonly Envelope[]) =>
-    envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type)));
+    envelopes.every(({ events }) => events.every(({ type }) => maintenanceEvents.has(type)));
   let admitBirth: ReturnType<DiscoveryProjection['createBookBirthAdmission']> | undefined;
   return {
     consumer,

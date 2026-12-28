@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
@@ -60,7 +61,10 @@ const observationHash = (encoded: string) => createHash('sha256').update(encoded
 
 // The finished first-page child already contains the original ranked response.
 // Retain a locator for that child, with its original observation as the expiry owner.
-const firstStockRank = `FROM search.public_filter_observation o
+function firstStockRank() {
+  return memoizedValue(
+    firstStockRank,
+    () => `FROM search.public_filter_observation o
   JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
   JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(o.partition_no,o.observation,$3::text)
   JOIN search.public_filter_coverage_page p ON (p.partition_no,p.id)=(e.partition_no,e.page_id)
@@ -77,7 +81,9 @@ const firstStockRank = `FROM search.public_filter_observation o
     AND p.state IN ('sealed','finished') AND p.boundary IS NULL AND p.rounds=1 AND p.pending IS NULL
     AND e.page_ordinal=1 AND e.page_parent IS NULL AND e.page_consumed=0
     AND e.page_status='complete' AND e.page_engine_started AND e.page_raw BETWEEN 2 AND ${BOOK_RANK_WINDOW_LIMIT}
-    AND p.tail_consumed BETWEEN 1 AND e.page_raw-1 AND e.consumer_window IS NOT NULL`;
+    AND p.tail_consumed BETWEEN 1 AND e.page_raw-1 AND e.consumer_window IS NOT NULL`,
+  );
+}
 
 function coordinates(cursor: StockBookRankLocator, capture: string, deadline: number) {
   const { queried, execution } = cursor;
@@ -191,7 +197,7 @@ export function stockBookRankReferenceClose(
     name: 'stock_book_rank_retain_and_release_v2',
     text: `WITH admitted AS MATERIALIZED (
        SELECT o.partition_no,o.observation,t.incarnation,e.id::uuid AS execution
-       ${firstStockRank}
+       ${firstStockRank()}
        AND o.observation=$14 AND ($16::jsonb IS NULL OR EXISTS (
          SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
          WHERE field->>0='stockRankMembers' AND field->1=$16::jsonb))
@@ -256,7 +262,7 @@ function rankSelection(publicSession = false) {
   // the role to its single retained row before evaluating the opening cut.
   return `WITH retained AS ${publicSession ? 'MATERIALIZED ' : ''}(
   SELECT ${publicSession ? '$12::boolean AS fresh_opening,' : ''} e.consumer_window AS payload,e.page_raw AS count,o.registration,
-    o.book_rank_copy_cut AS original,b.bootstrap,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
+    o.book_rank_copy_cut AS original,b.bootstrap,o.expires_at ${firstStockRank()} AND o.stock_rank_execution::text=e.id
     AND ${membership}
 )
   SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
@@ -270,7 +276,10 @@ function rankSelection(publicSession = false) {
       AND c.locator->'stockWindow'=jsonb_build_object('registration',retained.registration,
         'incarnation',$5::text,'execution',$3::text,'expiresAt',retained.expires_at))`;
 }
-const readRank = rankSelection();
+
+function readRank() {
+  return memoizedValue(readRank, rankSelection);
+}
 
 // One continuous lane segment since a known cut. Each cell is the last
 // possible supplier of at least its indicated number of required terms.
@@ -309,7 +318,7 @@ export function prepareStockBookRankWindow(
   if ('member' in read ? member?.deadline !== deadline : !Number.isInteger(read.consumed) || read.consumed < 1) return;
   const values = coordinates(cursor, capture, deadline);
   return {
-    text: readRank,
+    text: readRank(),
     values: [
       ...values,
       `close:${prefix}`,
@@ -361,7 +370,7 @@ export function stockBookRankWindowProof(
   // A roster member is still opening page one. Only an authenticated cursor
   // can rely on the original rank without re-proving current membership.
   return {
-    text: `SELECT 1 FROM (${readRank}) stock
+    text: `SELECT 1 FROM (${readRank()}) stock
        WHERE stock.payload=$14 AND stock."erasureRevision"=$15 AND stock."writerRevision"=$16
          AND stock."originalCut"=$17::jsonb
          AND CASE WHEN $13::jsonb IS NULL THEN
@@ -389,7 +398,10 @@ export function stockBookRankWindowProof(
 // Retained custody and fresh membership are distinct claims on one cut.
 // Only the server requests the current interval. A continuation must have
 // authenticated the original order before joining this observation.
-const publicStock = `WITH stock AS MATERIALIZED (${rankSelection(true)})
+function publicStock() {
+  return memoizedValue(
+    publicStock,
+    () => `WITH stock AS MATERIALIZED (${rankSelection(true)})
   SELECT CASE WHEN stock.fresh_opening THEN stock."currentCut" IS NOT NULL AND (
     stock."originalCut"=stock."currentCut"
     OR ${continuousExclusion}
@@ -399,7 +411,9 @@ const publicStock = `WITH stock AS MATERIALIZED (${rankSelection(true)})
   WHERE encode(sha256(convert_to(stock.payload,'UTF8')),'hex')=$14 AND stock."erasureRevision"=$15
     AND stock."writerRevision"=$16 AND stock."originalCut"=$17::jsonb AND $18::jsonb IS NULL
     AND stock.fresh_opening IS NOT NULL
-    AND ${retainedBookCopiesSql('stock')}`;
+    AND ${retainedBookCopiesSql('stock')}`,
+  );
+}
 
 /** Same stock custody as an original continuation. Retain the hash of the
  * immutable payload, never the whole possibly private raw Search response.
@@ -414,7 +428,7 @@ export function publicStockRankProof(
   if (values[12] !== null) throw new TypeError('Public sessions require a signed continuation');
   values[11] = first;
   return {
-    text: publicStock,
+    text: publicStock(),
     values,
   };
 }

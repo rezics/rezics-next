@@ -101,6 +101,8 @@ Start at apps/web/src/stories/catalogue/presentation/curation-opening.stories.ts
 ## Home
 
 A ready feed with no rows, a feed still preparing and an unavailable catalogue section lead to different choices.
+The [Home loader](../../src/features/pages/home-queries.ts) requests the fallback catalogue only when Discover is not ready.
+Compare the [member’s Following feed](../../src/features/pages/home-feed-read.ts) with the separate [list of follows](library.md#following).
 Start at apps/web/src/stories/feeds/home/home-feed.stories.tsx#EmptyGuest for the built-in Book catalogue.
 In apps/web/src/stories/feeds/home/home-feed.stories.tsx#GuestFirstFailure the interruption lasts through
 the automatic first-page retry. The catalogue remains available while the reader retries Discover.
@@ -109,6 +111,8 @@ the automatic first-page retry. The catalogue remains available while the reader
 | --- | --- | --- | --- |
 | apps/web/src/routes/index.tsx | Browse a credited Work without Following | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut |
 | apps/web/src/routes/index.tsx | Resume personal reading or choose a recommendation | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn |
+| apps/web/src/routes/index.tsx | Switch to Following and check that Discover cards leave the feed | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Following |
+| apps/web/src/routes/index.tsx | Keep the previous cards inert while switching streams, then return to personal reading | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#MemberStreamReturn |
 | apps/web/src/routes/index.tsx | Use the Book catalogue from a ready empty feed and return | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#EmptyGuestReturn |
 | apps/web/src/routes/index.tsx | Reach the end with ready sources and no items | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Empty |
 | apps/web/src/routes/index.tsx | Read a long Work title | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#LongTitle |
