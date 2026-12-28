@@ -15,8 +15,8 @@ opens the current catalogue, directory or public Worlds filter. A plan is an ord
 ordinary curated occurrences. The [native Collection owner](../../../../../docs/library/collections.md)
 checks a placement against the chapter, holder and Context for the present reader.
 
-- [Choose chapters](../../books/reader/choose-chapters.tsx), a character trail, the two active
-  [edition entries](../../features/catalogue/literary-reader/edition-reference.tsx) and
+- [Choose chapters](../../books/reader/choose-chapters.tsx), a character trail, the active pair or ordered group of
+  [edition entries](../../features/catalogue/README.md#keep-the-reading-order) and
   [After the anime](../../features/catalogue/manga-reader/README.md#after-the-anime)
   share the [save action](plan/save.tsx). Keep the edition, statement and chapter IDs together.
   Never use a displayed number, title language or appearance to fill in a missing claim.

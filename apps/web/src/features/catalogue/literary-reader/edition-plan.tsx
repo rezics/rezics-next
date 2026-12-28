@@ -3,6 +3,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useState } from 'react';
 import type { ChapterBook } from '../../../books/reader/chapter-discovery';
 import { SaveReadingPlan, planCopy } from '../../../library/reading-plan';
 import { m } from '../../../paraglide/messages.js';
@@ -28,6 +29,7 @@ export function EditionReadingPlan({ selection, update, pair, ...props }: Props)
   const plan = selection.plan ?? { all: false, open: false, order: points.map((_, index) => index) };
   const change = (next: Partial<EditionPlan>) => update({ ...selection, plan: { ...plan, ...next } });
   const chosen = plan.all ? points : pair;
+  const editable = plan.all || points.length === 2;
   const copy = planCopy[locale];
   return (
     <details
@@ -63,8 +65,8 @@ export function EditionReadingPlan({ selection, update, pair, ...props }: Props)
             {...props}
             key={JSON.stringify([props.generation, chosen])}
             points={chosen}
-            order={plan.all ? plan.order : [0, 1]}
-            move={plan.all ? (order) => change({ order }) : undefined}
+            order={editable ? plan.order : [0, 1]}
+            move={editable ? (order) => change({ order }) : undefined}
           />
         </div>
       )}
@@ -87,10 +89,12 @@ function Review({
 }) {
   const o = { locale };
   const copy = planCopy[locale];
+  const [changed, setChanged] = useState(false);
   const query = useQuery({
     queryKey: ['edition-plan', generation, books, points],
     queryFn: ({ signal }) => readEditionPlan(books, points, locale, signal),
     retry: false,
+    networkMode: 'always',
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -98,6 +102,15 @@ function Review({
   if (query.isPending) return <p role="status">{m.discovery_loading({}, o)}</p>;
   const entries = query.isError ? null : query.data;
   const complete = entries && entries.every((entry) => entry !== null);
+  async function verify() {
+    // A cancelled read must never authorize delivery using the previous query result.
+    const fresh = await query.refetch({ throwOnError: true }).catch(() => undefined);
+    if (!fresh?.isSuccess) return false;
+    const same = JSON.stringify(fresh.data) === JSON.stringify(entries);
+    setChanged(!same);
+    return same;
+  }
+
   return (
     <>
       {move && <p className="text-muted-foreground">{m.subject_compare_chapter_plan_order({}, o)}</p>}
@@ -152,6 +165,7 @@ function Review({
         </ol>
       )}
       {query.isFetching && <p role="status">{m.discovery_loading({}, o)}</p>}
+      {changed && complete && <p role="alert">{copy.changed}</p>}
       {!complete ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert">{query.isError ? m.subject_section_failed({}, o) : copy.changed}</p>
@@ -171,6 +185,7 @@ function Review({
           viewer={viewer}
           locale={locale}
           title={books.map((book) => book.label).join(' / ')}
+          beforeHandoff={verify}
           stops={order.map((index) => {
             const item = entries[index]!;
             return {
