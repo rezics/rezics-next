@@ -38,6 +38,9 @@ import { reviewedCitations } from './citations';
 import { EvidenceReport } from './report';
 import { researchDraft, researchTextLimits } from './draft';
 import { ReplacementReview, confirmReplacement, type Replacement } from './replacement';
+import { SectionPicker } from './section-picker';
+import { useSectionAccess, type ReviewedSection, type SectionArrival } from './section-access';
+import { sectionLabels } from './section-labels';
 import { WorkingCopy } from './working-copy';
 import { workingLabels } from './working-labels';
 import type { WorkingComparison } from './working-file';
@@ -96,15 +99,55 @@ export function ResearchWorkspace({ evidence }: Entry) {
 
 function ResearchVisit({ evidence }: Entry) {
   const [note, setNote] = useState<KnowledgeInitialDraft | null>(null);
+  const [section, setSection] = useState<{
+    address: { kind: 'resume'; notebookId: string; documentId: string };
+    initial?: SectionArrival;
+  }>();
+  const [failed, setFailed] = useState(0);
+  function stage(review: ReviewedSection) {
+    const { notebookId, documentId } = review.destination.head;
+    const address = { kind: 'resume' as const, notebookId, documentId };
+    function finish(accepted: boolean) {
+      setSection(accepted ? { address } : undefined);
+      if (!accepted) setFailed((n) => n + 1);
+    }
+    setSection({ address, initial: { ...review, finish } });
+  }
   if (note) return <KnowledgePrivatePage address={{ kind: 'create', subjectId: note.subjectId }} initialDraft={note} />;
-  return <Workbench evidence={evidence} onContinue={setNote} />;
+  // Keep the comparison until the ordinary owner read has admitted the exact reviewed head.
+  return (
+    <>
+      {(!section || section.initial) && (
+        <div className={section ? 'hidden' : 'contents'}>
+          <Workbench evidence={evidence} onContinue={setNote} onAppend={stage} failed={failed} />
+        </div>
+      )}
+      {section?.initial && (
+        <Button type="button" className={knowledgeControl} variant="outline" onClick={() => setSection(undefined)}>
+          {m.editor_cancel()}
+        </Button>
+      )}
+      {section && <KnowledgePrivatePage address={section.address} initialSection={section.initial} />}
+    </>
+  );
 }
 
-function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: KnowledgeInitialDraft) => void }) {
+function Workbench({
+  evidence,
+  onContinue,
+  onAppend,
+  failed,
+}: Entry & {
+  onContinue: (draft: KnowledgeInitialDraft) => void;
+  onAppend: (review: ReviewedSection) => void;
+  failed: number;
+}) {
   const locale = getLocale();
   const session = useSession();
   const admitted = usePrivateNoteEntry();
-  const writable = session.state === 'signed-in' && !!session.subject && !!session.csrfToken && admitted;
+  const sectionAccess = useSectionAccess();
+  const writable =
+    session.state === 'signed-in' && !!session.subject && !!session.csrfToken && (admitted || !!sectionAccess);
   const initial = useMemo(() => sharedSources(evidence, locale), [evidence, locale]);
   const [sources, setSources] = useState<Source[]>(initial ?? []);
   const keepSources = usePublicSelectionDeparture(sources, initial);
@@ -133,6 +176,13 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     focus(target.current);
     target.current = null;
   });
+
+  useLayoutEffect(() => {
+    if (failed) {
+      setNotice(sectionLabels[locale].changed);
+      target.current = '[data-notice]';
+    }
+  }, [failed, locale]);
 
   const writing = [
     claim,
@@ -411,6 +461,16 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     setRemoved(null);
     void check(next, removed.index);
   }
+  function verifySection(fresh: Source[]) {
+    const changed = reassess(sources, fresh);
+    const missing = fresh.findIndex((row) => !row.document);
+    if (changed === -1 && missing === -1) return true;
+    change(fresh);
+    setSelection([]);
+    if (changed !== -1) setNotice(m.research_changed());
+    target.current = '[data-source="' + ((missing === -1 ? changed : missing) + 1) + '"]';
+    return false;
+  }
   function continueWriting() {
     if (!review || !canContinue || !session.subject || !session.csrfToken) return;
     const prepared = researchDraft(
@@ -629,9 +689,24 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             <p className="text-sm text-muted-foreground">{m.research_explain()}</p>
           )}
           {canContinue && review && (
-            <Button type="button" className={knowledgeControl} onClick={continueWriting}>
-              {m.research_continue()}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {admitted && (
+                <Button type="button" className={knowledgeControl} onClick={continueWriting}>
+                  {m.research_continue()}
+                </Button>
+              )}
+              {sectionAccess && (
+                <SectionPicker
+                  key={sectionAccess.key}
+                  access={sectionAccess}
+                  sources={sources}
+                  claim={claim}
+                  conclusion={conclusion}
+                  verify={verifySection}
+                  append={onAppend}
+                />
+              )}
+            </div>
           )}
         </section>
       )}
@@ -651,7 +726,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
           </a>
         </p>
       )}
-      {session.state === 'signed-in' && !admitted && (
+      {session.state === 'signed-in' && !admitted && !sectionAccess && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.knowledge_lifecycle_unavailable()}
         </p>

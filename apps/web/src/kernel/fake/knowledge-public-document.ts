@@ -61,7 +61,8 @@ type ReportVisit = {
     | 'stations'
     | 'basin'
     | 'lostOriginal'
-    | 'changedCorrection';
+    | 'changedCorrection'
+    | 'lostAtAppend';
 };
 export const researchReports = reports.map((row, i) => ({
   ...row,
@@ -180,6 +181,12 @@ export const routes: FakeRoute[] = [
       if (
         request.headers.has('authorization') ||
         (requested && ![paper.revisionId, correctedPaper.revisionId].includes(requested))
+      )
+        return { status: 404, code: 'not_found', headers };
+      if (
+        visit.research === 'lostAtAppend' &&
+        requested === paper.revisionId &&
+        visit.reads.filter((value) => value === requested).length >= 2
       )
         return { status: 404, code: 'not_found', headers };
       if (visit.research === 'withdrawCorrection') {
