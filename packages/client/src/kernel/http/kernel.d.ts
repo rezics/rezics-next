@@ -7227,7 +7227,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           "revisions": {
             "$revise": {
               "post": { // knowledge_document.revise
-                body: { title: string; language?: string | null; body: unknown; references?: { id: string; role: 'about' | 'cites' | 'explains' | 'inspired-by' | 'uses'; sourceBlockId?: string; target: { kind: 'subject'; subjectId: string; } | { kind: 'fact'; subjectId: string; property: string; statementId: string; revision: number; release: string; } | { kind: 'document'; documentId: string; } | { kind: 'conversation'; conversationId: string; revisionId: string; messageId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; } | null; }[]; licence: string; subjectIds: string[]; expectedHeadRevisionId: string; };
+                body: { title: string; language?: string | null; body: unknown; references?: { id: string; role: 'about' | 'cites' | 'explains' | 'inspired-by' | 'uses'; sourceBlockId?: string; target: { kind: 'subject'; subjectId: string; } | { kind: 'fact'; subjectId: string; property: string; statementId: string; revision: number; release: string; } | { kind: 'document'; documentId: string; } | { kind: 'conversation'; conversationId: string; revisionId: string; messageId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; } | null; }[]; licence: string; subjectIds: string[]; expectedHeadRevisionId: string; unsharedDestination?: { notebookId: string; placementId: string; structureRevisionId: string; metadataRevisionId: string; }; };
                 headers: { "idempotency-key": string; };
                 params: { id: string; };
                 query: unknown;
@@ -7238,7 +7238,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
                   404: ProblemDocument<'not_found'>;
                   409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
-                  412: ProblemDocument<'precondition_failed'>;
+                  412: (ProblemDocument<'precondition_failed'> & { "reason"?: 'notebook_shared'; });
                   413: ProblemDocument<'content_too_large'>;
                   422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
                   429: ProblemDocument<'rate_limited'>;
