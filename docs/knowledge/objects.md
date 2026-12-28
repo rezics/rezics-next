@@ -50,6 +50,11 @@ Pin work you want to revisit or give it personal labels. Pins and labels apply t
 Changing them leaves the writing history and the original capture time intact. Combine a label, pinned status
 and capture dates to narrow the list. Read oldest or newest first.
 
+If another device saves first, [review both changes](../research/product-visits/taskduet.md)
+against the same saved memo. Independent checks require unchanged tasks, wording
+and structure. Review the resulting labels and pin with the text. Applying the
+choice edits the draft. A subsequent save still requires the latest version.
+
 [Find a label by its beginning](../research/product-visits/tagdesk.md) across the owner's active memos.
 A label belongs to each memo that carries it. The latest active capture supplies the suggested spelling.
 A slash is part of a label. Choosing a name filters by that exact label or adds it to one draft.
