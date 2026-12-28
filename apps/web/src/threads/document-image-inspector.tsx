@@ -1,7 +1,6 @@
 import { Info, Maximize } from 'lucide-react';
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { GalleryInspection } from '@rezics/ui/gallery';
 import {
   actualPixelZoom,
   MediaButton,
@@ -17,8 +16,7 @@ import { DocumentImageCredit } from './document-image-credit-text';
 import { DocumentImageInspectionControls } from './document-image-inspection-controls';
 import { selectDocumentImageInspectionVariant, type DocumentImageInspectionMode } from './document-image-inspection';
 import { usePostImageViewer } from './post-image-viewer';
-
-export const DocumentImageGallery = createContext<GalleryInspection | undefined>(undefined);
+import { DocumentImageGallery } from './document-image-gallery';
 
 export type DocumentImageTile = { index: number; count: number; tabIndex: 0 | -1 };
 

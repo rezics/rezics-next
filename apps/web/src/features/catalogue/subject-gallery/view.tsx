@@ -11,7 +11,7 @@ import { canonicalMediaId } from '../subject-artwork/read';
 import { m } from '../../../paraglide/messages.js';
 import type { Related, Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
-import { DocumentImageGallery } from '../../../threads/document-image-inspector';
+import { DocumentImageGallery } from '../../../threads/document-image-gallery';
 import { pageText } from '../../pages/shared';
 import { SubjectArtworkSession } from '../subject-artwork/session';
 import { SubjectArtwork, SubjectArtworkBoundary, useArtworkVisit } from '../subject-artwork/view';
