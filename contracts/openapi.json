@@ -38600,7 +38600,9 @@
                 "passage-bookmarks",
                 "issue-stars",
                 "benchmarks",
-                "ending-guides"
+                "ending-guides",
+                "reader-display",
+                "opening-scenarios"
               ],
               "type": "string"
             }
@@ -38750,7 +38752,9 @@
                 "passage-bookmarks",
                 "issue-stars",
                 "benchmarks",
-                "ending-guides"
+                "ending-guides",
+                "reader-display",
+                "opening-scenarios"
               ],
               "type": "string"
             }

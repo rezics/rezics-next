@@ -225,7 +225,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               "get": { // application_data.sync_read
                 body: unknown;
                 headers: unknown;
-                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
                 query: { cursor?: string; };
                 response: {
                   200: { items: { id: string; revision: number; value: string | null; }[]; cursor: string; hasMore: boolean; generation: number; writable: boolean; };
@@ -241,7 +241,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               "put": { // application_data.sync_write
                 body: { operation: 'save'; generation: number; changes: { id: string; expectedRevision: number; value: string | null; }[]; } | { operation: 'clear'; cursor: string; };
                 headers: { "idempotency-key": string; };
-                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
                 query: unknown;
                 response: {
                   200: { generation: number; };
