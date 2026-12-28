@@ -56,8 +56,12 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     turn(event: MouseEvent<HTMLAnchorElement>) {
       if (picks.length && ordinaryLink(event)) carry(event.currentTarget.href);
     },
-    remember(event: MouseEvent, returnTo: string, selection?: EditionSelection) {
-      if (ordinaryLink(event)) carry(returnTo, selection);
+    remember(event: MouseEvent, returnTo?: string, selection?: EditionSelection) {
+      if (!ordinaryLink(event)) return;
+      if (returnTo) carry(returnTo, selection);
+      // A link in the Chapters tab uses Browser Back to reopen this comparison.
+      else if (router && visit)
+        pending.set(router, { destination: destination(visit.cursor, visit.focus), picks, selection });
     },
   };
 }

@@ -45,18 +45,18 @@ const workProperty = 'schema:exampleOfWork';
 const formatProperty = 'wdt:P437';
 const fields = [
   'schema:inLanguage',
+  editionTranslatorProperty,
+  'schema:isbn',
   formatProperty,
   'schema:publisher',
   'schema:datePublished',
   'schema:numberOfPages',
-  'schema:isbn',
-  editionTranslatorProperty,
 ] as const;
 
 type EditionChoiceProps = {
   picks: EditionPick[];
   setPicks(picks: EditionPick[]): void;
-  remember(event: MouseEvent, returnTo: string): void;
+  remember(event: MouseEvent, returnTo?: string): void;
   work: string;
   rows: readonly LiteraryRow[];
   notes: (row: LiteraryRow) => string[];
@@ -101,15 +101,16 @@ function editionColumn(
     ) ?? false;
   const body = page && subjectBody(page);
   const current =
-    !page?.account &&
-    !body?.account &&
-    page &&
+    !!page &&
+    !page.account &&
     subjectPageRealm(page) === realm &&
     body?.subject.id === row.id &&
+    !body.account &&
     body.subject.type === row.type &&
     body.subject.context === (context?.id ?? PAGE_GLOBAL_CONTEXT) &&
-    (page?.context?.id ?? null) === (context?.id ?? null) &&
-    page?.requestedReader === viewer &&
+    (page.context?.id ?? null) === (context?.id ?? null) &&
+    (page.context?.population.kind !== 'realm' || page.context.population.id === realm) &&
+    page.requestedReader === viewer &&
     catalogue?.state === 'released' &&
     catalogue.digest === digest &&
     catalogue.type === row.type &&
@@ -136,7 +137,8 @@ function editionColumn(
 
   const label = current ? pageText(body.subject.labels, locale) : row.source?.label;
   const title = label?.text || m.subject_value_unlabelled({}, o);
-  const description = current ? editionDescriptionLabel(body.summary?.description, title) : undefined;
+  const summary = current && body.summary?.id === row.id && body.summary.type === row.type ? body.summary : undefined;
+  const description = editionDescriptionLabel(summary?.description, title);
   const href = literaryDestination(row.id, title, locale, row.returnTo, realm, context);
   const heading = (
     <div className="min-w-0">
@@ -247,19 +249,9 @@ function editionColumn(
       })}
     </dl>
   ) : null;
-  const rateable =
-    current &&
-    !!page &&
-    !page.account &&
-    !body.account &&
-    row.type === 'bf:Instance' &&
-    catalogue.type === row.type &&
-    body.summary?.id === row.id &&
-    body.summary.type === row.type &&
-    subjectPageRealm(page) === realm &&
-    (page.context?.population.kind !== 'realm' || page.context.population.id === realm);
+  const rateable = !!summary && row.type === 'bf:Instance';
   const reviewsHref =
-    rateable && subjectTabs(page).some((tab) => tab.view === 'reviews')
+    rateable && page && subjectTabs(page).some((tab) => tab.view === 'reviews')
       ? subjectViewHref({ id: row.id, label: title }, locale, 'reviews')
       : undefined;
   return { id: row.id, heading, title, description, status, book, details, rateable, reviewsHref };
@@ -306,7 +298,8 @@ function EarlierChoices({
   remove(id: string): void;
   ordinal: (row: Candidate) => number | undefined;
 }) {
-  const columns = useColumns(rows, scope, useId(), ordinal);
+  const instance = useId();
+  const columns = useColumns(rows, scope, instance, ordinal);
   const o = { locale: scope.locale as Locale };
   return (
     <div className="space-y-1">
@@ -314,11 +307,19 @@ function EarlierChoices({
       {columns.map(({ id, title, description, status }, i) => (
         <div key={id} className="flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-sm">
           <div className="min-w-0 flex-1 wrap-anywhere">
-            #{ordinal(rows[i]!)} {title}
-            {description && <div className="text-muted-foreground">{description}</div>}
+            <div id={instance + id}>
+              #{ordinal(rows[i]!)} {title}
+              {description && <div className="text-muted-foreground">{description}</div>}
+            </div>
             {status}
           </div>
-          <Button type="button" variant="ghost" className="ui-control" onClick={() => remove(id)}>
+          <Button
+            aria-describedby={instance + id}
+            type="button"
+            variant="ghost"
+            className="ui-control"
+            onClick={() => remove(id)}
+          >
             {m.literary_edition_remove({}, o)}
           </Button>
         </div>
@@ -430,7 +431,12 @@ function EditionComparison({
           ))}
         </div>
       </TabsContent>
-      <TabsContent value="chapters" keepMounted={visited.includes('chapters')} className="min-w-0">
+      <TabsContent
+        value="chapters"
+        onClickCapture={(event) => remember(event)}
+        keepMounted={visited.includes('chapters')}
+        className="min-w-0"
+      >
         <EditionChapters
           columns={columns}
           owner={owner}
@@ -579,9 +585,13 @@ export function EditionChoice({
         )}
         <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
           {candidates.map((row, index) => {
-            const checked = picks.some((item) => item.id === row.id);
+            const position = picks.findIndex((item) => item.id === row.id);
+            const checked = position >= 0;
             const short = editionDescriptionLabel(row.description, row.label.text);
-            const attributes = short && ordinal(row) ? [short, ...notes(row)] : notes(row);
+            const attributes = [...notes(row)];
+            if (ordinal(row)) attributes.unshift(short || m.literary_edition_chapters_entry({ number: index + 1 }, o));
+            // The number always names a comparison column, even for choices from another page.
+            const number = checked && (earlier.length || ordinal(row)) ? position + 1 : undefined;
             const labelId = `${id}-label-${index}`;
             const attributesId = `${id}-attributes-${index}`;
             return (
@@ -603,7 +613,7 @@ export function EditionChoice({
                 <span className="min-w-0 break-words">
                   <span id={labelId}>
                     <span lang={row.label.lang}>{editionTitle(row, locale)}</span>
-                    {ordinal(row) && <small className="ms-1 text-muted-foreground">#{ordinal(row)}</small>}
+                    {number && <small className="ms-1 text-muted-foreground">#{number}</small>}
                   </span>
                   {attributes.length > 0 && (
                     <span id={attributesId} className="block text-xs text-muted-foreground">
