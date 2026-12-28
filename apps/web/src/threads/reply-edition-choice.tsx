@@ -5,13 +5,13 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { editionCorrectionSummary } from '../subject/reader';
+import { subjectHref } from '../subject/subject-href';
 import { exactRevisionHref, replySelector } from './exact-revision-href';
 import { checkReplyEvidence, type ReplyEdition, type ReplyEvidence } from './reply-evidence';
 
 /** Mounted only for the open row. Page, reader and revision changes unmount the disclosure. */
 export function ReplyEditionChoice({
   id,
-  path,
   reply,
   reader,
   current,
@@ -19,7 +19,6 @@ export function ReplyEditionChoice({
   onKeep,
 }: {
   id: string;
-  path: string;
   reply: ReplyEvidence;
   reader: string | null;
   current: () => boolean;
@@ -33,6 +32,7 @@ export function ReplyEditionChoice({
   const panel = useRef<HTMLDivElement>(null);
   const locale = getLocale();
   const { postId, revisionId } = reply;
+  const path = edition && subjectHref({ id, label: edition.title }, locale).href;
   useEffect(() => {
     if (!stillCurrent()) return;
     const controller = new AbortController();

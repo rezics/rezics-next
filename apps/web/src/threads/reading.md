@@ -218,6 +218,20 @@ retires the choices. A failed inspection can retry in place. Changing pages or
 closing the row drops the inspection. Reading all 128 records would take up to
 32 preview windows and 128 deliberate inspections. There is no speculative scan.
 
+To [compare two printings](../../../../docs/research/product-visits/printingpair.md),
+keep the first original ID and observed revision in this open chooser. The second
+selection and either **Edit** repeat admission and read both distinct originals
+in parallel under one deadline. Show only public Global editions. Use the
+existing reply excerpt when available and keep its exact link separate from the
+five catalogue fields. A page count must be a positive whole number with unit `1`
+and no uncertainty bounds. Ambiguous readings stay unknown.
+
+A different record revision or displayed reading at edit time cancels navigation
+and presents the fresh pair. Another explicit choice is required. Failed reads
+remove the pair and can retry. A changed association on inspection clears both
+choices. A withdrawn reply clears the picker results. **Change editions** returns
+to the second row and keeps the first ID. Closing ends the comparison.
+
 Only the target and Post/revision identity travel to the Global facts editor. It rechecks
 the association on entry and once before sealing any new included proposals that cite this
 link. The contributor can add a separate ordinary URL reference. Keep the evidence groups,

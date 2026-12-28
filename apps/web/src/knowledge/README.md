@@ -70,6 +70,11 @@ under search admission. Only the normalized prefix and last page boundary
 go to [tag lookup](../../../../services/kernel/src/content/knowledge-contract.md#organize-and-find-a-private-memo).
 Validate increasing folded keys, discard late replies, and retry a failed
 page at its original boundary. The tag picker has its own short page trail.
+On the searchable timeline, each label has its own action beside the
+excerpt. The excerpt opens a memo. A label changes only the exact tag.
+Keep label actions out of the dated journal, Trash, revisions and embedded
+selection rows. A phrase, tag or local date range can be removed individually.
+[Compare entry and return in Memos, flomo and Craft](../../../../ref/web/memo-entry.md).
 Adding just a tag to a search keeps one prior list position for removal.
 A typed prefix in the composer needs an explicit choice or addition before
 Save. Without search, manual organization remains available. The notebook

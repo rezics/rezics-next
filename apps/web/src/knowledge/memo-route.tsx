@@ -1,3 +1,4 @@
+import { NotebookTabs, Table2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useMemo, useState, useSyncExternalStore } from 'react';
@@ -16,7 +17,7 @@ import { usePrivateNoteEntry } from './note-entry';
 import { isKnowledgeId } from './private-knowledge';
 import { prepareKnowledgeOrganizationVisit, readKnowledgeMemoVisit, writeKnowledgeMemoVisit } from './private-server';
 import { selectionFallbackFocus } from './public-selection';
-import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { knowledgeActionLink, knowledgeControl, memoShortcut } from './workspace';
 import { tableCopy } from './table/copy';
 import { memoReturn } from './memo-return';
 import { MemoVisitor } from './memo-visitor';
@@ -131,17 +132,21 @@ export function KnowledgeHome({
       />
     );
   }
+  const destinationClass = buttonVariants({ variant: 'ghost', className: memoShortcut });
   const notebookAction = directory ? (
-    <Link to="/knowledge" search={{ view: 'notebooks' }} preload={false} className={knowledgeActionLink}>
+    <Link to="/knowledge" search={{ view: 'notebooks' }} preload={false} className={destinationClass}>
+      <NotebookTabs aria-hidden />
       {m.rw_knowledge_notebooks()}
     </Link>
   ) : choose ? (
-    <Link to="/knowledge/new" search={{ destination: 'notebook' }} preload={false} className={knowledgeActionLink}>
+    <Link to="/knowledge/new" search={{ destination: 'notebook' }} preload={false} className={destinationClass}>
+      <NotebookTabs aria-hidden />
       {m.knowledge_private_choose_notebook()}
     </Link>
   ) : null;
   const tableAction = !capture && (
-    <Link to="/knowledge" search={{ view: 'table' }} preload={false} className={knowledgeActionLink}>
+    <Link to="/knowledge" search={{ view: 'table' }} preload={false} className={destinationClass}>
+      <Table2 aria-hidden />
       {tableCopy[locale].name}
     </Link>
   );
@@ -151,7 +156,8 @@ export function KnowledgeHome({
     value.rejected ||
     exposure.isError ||
     exposure.data?.state === 'unavailable';
-  const visitor = !view && !capture && session.state === 'signed-out' && !failed && source.read()?.state === 'signed-out';
+  const visitor =
+    !view && !capture && session.state === 'signed-out' && !failed && source.read()?.state === 'signed-out';
   const admitted =
     view === 'journal' ? canList && access?.can('search') : view === 'templates' ? canCapture : canCapture || canList;
   const destination = `/${locale}/knowledge${capture ? '/new' : view ? '?view=' + view : ''}`;

@@ -32,9 +32,19 @@ a different printing.
 
 Choose the entry the evidence describes. For books with the same title, expand
 **Edition details** and compare the format, publication date, language and ISBN
-with your copy. Only unambiguous details appear. Open **Sources** or the reply
-version in a separate tab and return to the list. Check another page if needed.
-Choose **Edit this edition** when you recognize the printing.
+with your copy. Choose **Edit this edition** if you recognize the printing.
+
+For a closer look, choose **Keep for comparison**. Find the other printing
+on any page and select **Compare editions** in its row. The reply
+may count a map that the catalogue omits. Check the ISBN and imprint before
+using its page count. Bold values highlight differences. **Unknown**
+means the catalogue supplied no single clear value. Use **Sources** under
+either column or open the reply version in a separate tab.
+
+Choose **Change editions** to keep the first printing and try another, or
+**Clear** in the list to start over. **Edit** under either printing takes the
+same reply version to that entry. Check both columns again if the records
+change. Closing the picker clears the comparison.
 
 Edit a fact and cite your evidence, such as the publisher’s imprint. **Cite this reply
 version** adds a separate link to the public reply. It copies no text. Use **Open this reply version** to read it

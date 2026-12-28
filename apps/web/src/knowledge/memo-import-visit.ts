@@ -168,7 +168,7 @@ export class MemoImportVisit {
       results,
       restored: true,
       page: 1,
-      scope: uncertain.size
+      scope: [...uncertain].some((number) => !skipped.has(number))
         ? 'issues'
         : recorded.size + skipped.size < proposal.review.rows.length
           ? 'remaining'
@@ -236,24 +236,27 @@ export class MemoImportVisit {
     if (result.state === 'retired' || !this.access.can('read')) return this.clear();
     if (copy) {
       let verified: RecordedCopy['verified'] = 'unavailable';
+      let addedLine = false;
       if (result.state === 'missing') verified = 'changed';
       if (result.state === 'detail') {
         const detail = result.detail;
-        const original = documentText(row.preview!.body);
-        const text = documentText(detail.body);
-        // A user-supplied address can point to a different current memo in this account.
-        verified =
+        const current =
           detail.memoId === expected.memoId &&
           detail.versionId === expected.versionId &&
-          detail.revisionId === expected.revisionId &&
-          (!prior || copyTexts(row, original).includes(text))
-            ? 'same'
-            : 'changed';
+          detail.revisionId === expected.revisionId;
+        verified = current ? 'same' : 'changed';
+        if (prior && current) {
+          // A user-supplied address can point to a different current memo in this account.
+          const variants = copyTexts(row, documentText(row.preview!.body));
+          const match = variants.indexOf(documentText(detail.body));
+          if (match < 0) verified = 'changed';
+          addedLine = match === 1;
+        }
       }
       this.job = undefined;
       this.publish({
         ...(prior
-          ? { recorded: new Map(this.value.recorded).set(row.number, { ...prior, verified }) }
+          ? { recorded: new Map(this.value.recorded).set(row.number, { ...prior, verified, addedLine }) }
           : { saved: new Map(saved).set(row.number, { ...saved.get(row.number)!, verified }) }),
         working: undefined,
         current: undefined,

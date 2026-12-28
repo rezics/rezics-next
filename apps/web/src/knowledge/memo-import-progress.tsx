@@ -26,6 +26,9 @@ export function ImportProgress({
   const [status, setStatus] = useState<'reading' | 'invalid' | 'failed' | 'requested'>();
   const state = visit.snapshot();
   const review = state.review!;
+  useEffect(() => {
+    setStatus((previous) => (previous === 'requested' ? undefined : previous));
+  }, [state.skipped, state.results]);
   const admitted = () =>
     viewer &&
     operations.current() &&
@@ -103,7 +106,7 @@ export function ImportProgress({
                   {m.notes_import_record_summary({
                     copies: proposal.recorded.size,
                     skips: proposal.skipped.size,
-                    pending: proposal.uncertain.size,
+                    pending: [...proposal.uncertain].filter((number) => !proposal.skipped.has(number)).length,
                   })}
                 </p>
                 <Button

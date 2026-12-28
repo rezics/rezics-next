@@ -5,7 +5,7 @@ import { isKnowledgeId } from './private-knowledge';
 
 const format = 'rezics-memo-progress-v1';
 const maxBytes = 1024 * 1024;
-export type RecordedCopy = { receipt: MemoReceipt; verified?: 'same' | 'changed' | 'unavailable' };
+export type RecordedCopy = { receipt: MemoReceipt; addedLine?: boolean; verified?: 'same' | 'changed' | 'unavailable' };
 export type RecordProposal = {
   review: ImportReview;
   recorded: Map<number, RecordedCopy>;
@@ -38,9 +38,11 @@ export function progressFile(
   const rows = review.rows.map(({ number }) => {
     const receipt = (state.saved.get(number) ?? state.recorded.get(number))?.receipt;
     if (receipt) return [receipt.memoId, receipt.versionId, receipt.revisionId];
-    if (state.skipped.has(number)) return 'skip';
     const result = state.results.get(number);
-    return result === 'uncertain' || result === 'review' ? 'review' : null;
+    const unknown = result === 'uncertain' || result === 'review';
+    // Undoing a skip on another visit must still require a deliberate new-copy decision.
+    if (state.skipped.has(number)) return unknown ? 'skip-review' : 'skip';
+    return unknown ? 'review' : null;
   });
   const blob = new Blob([JSON.stringify({ format, source, rows })], { type: 'application/json' });
   if (blob.size > maxBytes) throw new Error();
@@ -71,8 +73,10 @@ export async function readProgress(file: File, source: string, review: ImportRev
     if (item === null) continue;
     const row = review.rows[index]!;
     if (!row.preview) throw new Error();
-    if (item === 'skip') skipped.add(row.number);
-    else if (item === 'review') uncertain.add(row.number);
+    if (item === 'skip' || item === 'skip-review') {
+      skipped.add(row.number);
+      if (item === 'skip-review') uncertain.add(row.number);
+    } else if (item === 'review') uncertain.add(row.number);
     else {
       if (!Array.isArray(item) || item.length !== 3) throw new Error();
       const [memoId, versionId, revisionId] = item;

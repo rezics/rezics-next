@@ -7,6 +7,7 @@ Preview runs on this device. Expand a row to inspect the text, date and warnings
 | --- | --- |
 | [Memos export](https://usememos.com/docs/usage/export-import) | One account ZIP up to 32 MiB and 4,096 names, including attachments. If the archive is too large or unsupported, select smaller groups of matching `.md` and `.json` files from its extracted `memos` directory. |
 | [flomo](https://help.flomoapp.com/basic/storage.html) | Extract your export and choose its single UTF-8 `.html` file (up to 4 MiB and 2,048 entries). Keep the ZIP and media folder separately. For smaller sets export by tag or search. |
+| [Browser notes](../../../../browser/docs/notes.md#take-notes-to-another-workspace) | Choose **Save backup** in Browser and open the single JSON file (1–128 notes, up to 2 MiB). |
 | Markdown or text | Each UTF-8 `.md`, `.markdown` or `.txt` file makes one memo. A combined reading export is also one memo. |
 | [Visitor file](memo-portability.md#keep-a-visitors-note) | One REZICS Text JSON file up to 1 MiB. Review its addresses before choosing **Include link destinations**. |
 | [Notes JSON](memo-portability.md) | One file up to 8 MiB with up to ten separate saved bodies. |
@@ -21,6 +22,18 @@ before keeping them. When the document contains spoilers, reveal destinations
 explicitly to see the choice. A destination can contain private information.
 Nothing follows a URL during review. Selecting the note and saving it are
 separate decisions. Comparing the words cannot verify the destinations.
+
+## Keep Browser notes separate
+
+In Browser, choose **Notes → Export → Review selection → Save backup**. In Web
+open the JSON file. Each entry has its own number even if two titles or bodies
+agree. Expand the item to check the text. **Include titles as first lines** starts
+on. Turn it off to keep just the bodies of unsaved entries. A title-only note
+always uses its title as the text. Skip it to leave it out. The file has no dates,
+so Notes uses the import date. Workspace references stay behind.
+
+**Save text** in Browser makes one reading file. A divider can also be part of
+a note. To recover separate entries, return to Browser and save a backup.
 
 ## Bring flomo entries across
 
@@ -74,7 +87,7 @@ restart to refresh the comparison. Even the end of the active list cannot rule o
 or trashed copies.
 
 Expand a possible match. **Check full text** compares that example with the file, allowing
-for an optional source line. If the first ending differs, use **Check next match** until
+for an optional source line or Browser title. If the first ending differs, use **Check next match** until
 the words agree or you reach the last candidate. If older memos remain, compare the next
 page too. Restart if an example changed. Formatting, dates and filing can differ even
 when the words agree. [The second sighting](../../../../docs/research/product-visits/importreview.md)
@@ -104,9 +117,34 @@ version is still current. A later edit or removal leaves the original save recor
 Verification and full-text checks require read access. Comparing excerpts needs list
 access. Every write creates a private copy. A previous import is never overwritten.
 
-Keep this review open until you have checked the results. Clearing, reloading or
-changing readers loses the retry and the record of decisions. Compare again before
-selecting files in a new review. Use Journal on the local capture day to revisit copies.
+## Leave and resume later
+
+For one Memos ZIP, flomo HTML file or Browser backup, use **Progress file** with
+the same signed-in account and permission to list, read and create memos.
+
+1. Finish or stop the current save. Retry an unknown result in this review if
+   you can. Only this visit holds the exact command.
+2. Choose **Save progress file** after a save, skip or unknown result. Check the
+   download and keep it private alongside the original. Save a new file after
+   further decisions. Closing clears the review, including any retry.
+3. Reopen the original with its exact name and contents. Before making choices,
+   use **Progress file → Load progress**. Check the counts, then choose **Resume
+   review**. No memos are sent. Restore only your own latest file.
+4. Open **Recorded** and use **Verify saved copy**. A fresh read checks the
+   version and text. A changed or missing copy stays recorded. **Saved** counts
+   only this visit. Check **Skipped** to undo a decision. Compare active memos
+   before selecting unmatched entries and choose import options again.
+5. An unknown save goes to **Issues**. Check for an existing copy or a later
+   edit. **Skip this item** sets it aside. **Select for a new copy** explicitly
+   includes it in a new save, which can create a duplicate.
+
+The [progress file](memo-import-record.ts) holds a digest of the account, filename
+and source bytes, plus one decision per original position. It is limited to 1 MiB.
+A confirmed save contributes memo, revision and version IDs. Unsent positions
+remain unresolved. Text, tags, selections, credentials and retry keys stay out.
+The digest checks for a different input. It cannot prove who made the record
+or detect later saves. A reordered export, a repacked ZIP or a different account
+requires a fresh review. See [two identical observations](../../../../docs/research/product-visits/importrecord.md).
 
 ## Reading untrusted sources
 
@@ -120,6 +158,12 @@ survive with its label. Other link attributes revert to document defaults.
 The reader retains a non-navigable body and, only when applicable, one linked
 alternative for the explicit save choice. Both respect the 2 MiB memo limit.
 This exception applies only to one standalone document.
+
+A Browser backup must use `rezics-browser-notes-v1` and an ordered `notes`
+array. Each entry contains just the strings `name` and `body`. The title is
+trimmed, on one line and at most 160 UTF-16 units. At least one field must
+contain writing. An invalid structure stops the whole backup. A Web text limit
+or null character blocks that entry while keeping its number.
 
 The [flomo reader](memo-flomo.ts) accepts an observed subset of the export.
 It parses a detached template and takes only text from direct content sections
@@ -170,7 +214,7 @@ uses the admitted owner's ordinary private
 [create operation](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
 with a 2 MiB canonical limit per memo. Each request has its own key. A group issues
 at most 100 sequential creates. A stop prevents the next request. The exact pending
-intent, tag drafts, choices and results live only in the current visit. The
+intent, tag drafts and selection live only in the current visit. The
 [mounted examples](../stories/content/knowledge/knowledge-memo-import.stories.tsx) cover a
 duplicate, an attachment, a second page and a Notes file with an invalid pin, malformed date
 and excess tags. The repeat visit covers same-day Memos pairs, a lost first response, an

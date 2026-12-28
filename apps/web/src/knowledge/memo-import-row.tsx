@@ -20,6 +20,8 @@ export function issueText(issue: ImportIssue) {
       return m.notes_import_flomo_limit();
     case 'withdrawn':
       return m.notes_import_flomo_withdrawn();
+    case 'browser':
+      return m.notes_import_browser_invalid();
     case 'invalid':
       return m.notes_import_invalid();
     case 'limit':
@@ -60,7 +62,9 @@ export function ReviewedRow({
   const prior = state.recorded.get(row.number);
   const verified = (prior ?? saved)?.verified;
   const skipped = state.skipped.has(row.number);
-  const copy = prior ? { source: false } : visit.copy(row);
+  const copy = prior
+    ? { source: !row.browser && !!prior.addedLine, titles: !!row.browser && !!prior.addedLine }
+    : visit.copy(row);
   const edit = state.edits.get(row.number);
   const labels = saved
     ? copy.organization

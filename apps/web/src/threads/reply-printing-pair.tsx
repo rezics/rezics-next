@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
-import { Fragment, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Fragment, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
@@ -13,7 +13,7 @@ type Pair = [ReplyEdition, ReplyEdition];
 type Review = { pair: Pair; changed: boolean };
 type Inspection = { edit?: { index: number; observed: Pair } };
 
-const link = 'ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4';
+const link = 'ui-touch-target inline-flex min-h-9 max-w-full flex-wrap items-center gap-1 underline underline-offset-4';
 
 function sameReading(a: ReplyEdition, b: ReplyEdition) {
   return (
@@ -45,6 +45,7 @@ export function ReplyPrintingPair({
 }) {
   const locale = getLocale();
   const router = useRouter();
+  const tableId = useId();
   const [inspection, inspect] = useState<Inspection>({});
   const [review, show] = useState<Review | null>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -78,7 +79,9 @@ export function ReplyPrintingPair({
       if (edit && !changed) {
         const target = pair[edit.index]!;
         const path = subjectHref({ id: target.id, label: target.title }, locale).href;
-        await router.navigate({ href: path + '/edit?reply=' + replySelector({ postId, revisionId }) });
+        // Pass the same raw selector as an editor link. The route parses it into a revision object.
+        router.history.push(path + '/edit?reply=' + replySelector({ postId, revisionId }));
+        return;
       }
       if (!signal.aborted && stillCurrent()) show({ pair, changed });
     }
@@ -102,7 +105,12 @@ export function ReplyPrintingPair({
   ];
   const peers = [id, second];
   return (
-    <div className="min-w-0 space-y-2 text-sm wrap-anywhere">
+    <div
+      className="min-w-0 space-y-2 text-sm wrap-anywhere"
+      onClickCapture={(event) => {
+        if (!current()) event.preventDefault();
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h3 className="text-base font-semibold" tabIndex={-1} ref={heading}>
           {m.literary_reader_editions()}
@@ -148,9 +156,14 @@ export function ReplyPrintingPair({
             <thead>
               <tr>
                 {review.pair.map((item) => (
-                  <th scope="col" key={item.id} className="border-b px-1 py-2 text-start align-top font-medium sm:px-3">
+                  <th
+                    id={tableId + item.id}
+                    scope="col"
+                    key={item.id}
+                    className="border-b px-1 py-2 text-center align-bottom font-medium sm:px-3"
+                  >
                     <bdi>{item.title}</bdi>
-                    <span className="mt-1 flex flex-wrap gap-x-2 text-xs font-normal text-muted-foreground">
+                    <span className="mt-1 flex flex-wrap justify-center gap-x-2 text-xs font-normal text-muted-foreground">
                       <bdi className="font-mono">{shortenIdentifier(item.id, peers)}</bdi>
                       {m.changes_revision({ revision: item.revision })}
                     </span>
@@ -165,7 +178,7 @@ export function ReplyPrintingPair({
                   <Fragment key={field}>
                     <tr>
                       <th
-                        scope="col"
+                        id={tableId + field}
                         colSpan={2}
                         className="pt-1 text-center text-xs font-normal text-muted-foreground"
                       >
@@ -174,7 +187,11 @@ export function ReplyPrintingPair({
                     </tr>
                     <tr>
                       {review.pair.map((item) => (
-                        <td key={item.id} className="border-b px-1 pb-1 text-center align-top">
+                        <td
+                          key={item.id}
+                          headers={tableId + item.id + ' ' + tableId + field}
+                          className="border-b px-1 pb-1 text-center align-top"
+                        >
                           {item.fields[field] ? (
                             <bdi className={different ? 'font-semibold' : ''}>{item.fields[field]}</bdi>
                           ) : (
