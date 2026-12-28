@@ -331,11 +331,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/board-page.ts",
-          "edge": "type import \"../community/participation.ts\" #1 => services/kernel/src/community/participation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/board-watch-notices.ts",
           "edge": "value import \"../access/access-clock.ts\" #1 => services/kernel/src/access/access-clock.ts"
         },
@@ -353,11 +348,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/commands.ts",
           "edge": "value import \"../community/membership-history.sql\" #1 => services/kernel/src/community/membership-history.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/commands.ts",
-          "edge": "value import \"../community/participation.ts\" #1 => services/kernel/src/community/participation.ts"
         },
         {
           "rule": "rule 2",
@@ -421,16 +411,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/media-parent.ts",
-          "edge": "type import \"../community/participation.ts\" #1 => services/kernel/src/community/participation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/media.ts",
-          "edge": "type import \"../community/participation.ts\" #1 => services/kernel/src/community/participation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/media.ts",
           "edge": "value import \"../access/account-read.sql\" #1 => services/kernel/src/access/account-read.sql"
         },
@@ -438,11 +418,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/mention-notices.ts",
           "edge": "value import \"../access/access-clock.ts\" #1 => services/kernel/src/access/access-clock.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/reactions.ts",
-          "edge": "value import \"../community/participation.ts\" #1 => services/kernel/src/community/participation.ts"
         },
         {
           "rule": "rule 2",
@@ -503,11 +478,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/review-context-eligibility.ts",
           "edge": "value import \"../rating/question-directory.ts\" #1 => services/kernel/src/rating/question-directory.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/subject-entry.ts",
-          "edge": "type import \"../community/participation.ts\" #1 => services/kernel/src/community/participation.ts"
         },
         {
           "rule": "rule 2",
@@ -3136,11 +3106,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/showcase-people/character.tsx",
-          "edge": "value import \"../../catalogue/person-reader/reader\" #1 => apps/web/src/features/catalogue/person-reader/reader.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/showcase-work/model.ts",
           "edge": "type import \"../../../subject/types\" #1 => apps/web/src/subject/types.ts"
         },
@@ -3196,16 +3161,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-connections.ts",
-          "edge": "type import \"../catalogue/definition-guide\" #1 => apps/web/src/features/catalogue/definition-guide.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-connections.ts",
-          "edge": "value import \"../catalogue/definition-guide\" #1 => apps/web/src/features/catalogue/definition-guide.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-frame.tsx",
           "edge": "value import \"../catalogue/addon-profile-entry\" #1 => apps/web/src/features/catalogue/addon-profile-entry.tsx"
         },
@@ -3247,17 +3202,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-frame.tsx",
-          "edge": "value import \"../catalogue/literary-profile-entry\" #1 => apps/web/src/features/catalogue/literary-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-frame.tsx",
           "edge": "value import \"../catalogue/manga-profile-entry\" #1 => apps/web/src/features/catalogue/manga-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-frame.tsx",
-          "edge": "value import \"../catalogue/people-profile-entry\" #1 => apps/web/src/features/catalogue/people-profile-entry.tsx"
         },
         {
           "rule": "rule 2",
@@ -3437,17 +3382,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/literary-profile-entry\" #1 => apps/web/src/features/catalogue/literary-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
           "edge": "value import \"../catalogue/literary-reader/entry\" #1 => apps/web/src/features/catalogue/literary-reader/entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/literary-reader/navigation\" #1 => apps/web/src/features/catalogue/literary-reader/navigation.ts"
         },
         {
           "rule": "rule 2",
@@ -3483,16 +3418,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject.tsx",
           "edge": "value import \"../catalogue/organization-reader/overview\" #1 => apps/web/src/features/catalogue/organization-reader/overview.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/people-profile-entry\" #1 => apps/web/src/features/catalogue/people-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/person-reader/reader\" #1 => apps/web/src/features/catalogue/person-reader/reader.tsx"
         },
         {
           "rule": "rule 2",
@@ -3543,11 +3468,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject.tsx",
           "edge": "value import \"../catalogue/subject-artwork/session\" #1 => apps/web/src/features/catalogue/subject-artwork/session.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/work-names/entry\" #1 => apps/web/src/features/catalogue/work-names/entry.tsx"
         },
         {
           "rule": "rule 2",
@@ -3912,11 +3832,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/literary-reader/model.ts",
-          "edge": "value import \"../../pages/relation-item-identity\" #1 => apps/web/src/features/pages/relation-item-identity.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/literary-reader/sections.tsx",
           "edge": "value import \"../../pages/cover-list\" #1 => apps/web/src/features/pages/cover-list.tsx"
         },
@@ -3939,11 +3854,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/manga-reader/entry.tsx",
           "edge": "type import \"../../pages/views\" #1 => apps/web/src/features/pages/views.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/manga-reader/model.ts",
-          "edge": "value import \"../../pages/relation-item-identity\" #1 => apps/web/src/features/pages/relation-item-identity.ts"
         },
         {
           "rule": "rule 2",
