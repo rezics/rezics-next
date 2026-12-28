@@ -81,14 +81,25 @@ export function CollectionPublicationWorkspace({
       ) : null}
       {modeNavigation}
 
-      {mode === 'query' ? (
-        <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2" data-publication-query-action>
-          {sourceIdentity}
-          <div className="min-w-0 border-t border-border pt-5 lg:border-t-0 lg:border-s lg:pt-0 lg:ps-6">
-            {queryAction}
-          </div>
+      {/* The owner-scoped action must survive chooser switches and source refetches even without tab storage. */}
+      <div
+        className={
+          mode === 'query' ? 'grid min-w-0 items-start gap-6 lg:grid-cols-2' : 'min-w-0 has-[>div:empty]:hidden'
+        }
+        data-publication-query-action
+      >
+        {mode === 'query' ? sourceIdentity : null}
+        <div
+          className={
+            mode === 'query'
+              ? 'min-w-0 border-t border-border pt-5 lg:border-t-0 lg:border-s lg:pt-0 lg:ps-6'
+              : 'max-w-prose border-s-2 border-primary ps-4'
+          }
+        >
+          {queryAction}
         </div>
-      ) : unavailable !== undefined ? (
+      </div>
+      {mode !== 'selected' ? null : unavailable !== undefined ? (
         <section className="min-w-0 space-y-4" aria-labelledby="publication-source-state">
           <h2 id="publication-source-state" className="text-xl font-semibold">
             {m.library_publication_current()}

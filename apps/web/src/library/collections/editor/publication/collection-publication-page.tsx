@@ -750,26 +750,25 @@ function CurrentPublicationPage({
         mode={mode}
         modeNavigation={modeNavigation}
         queryAction={
-          querySource ? (
-            <QueryPublicationView
-              key={JSON.stringify([subject, address.id, owner.lifetime])}
-              subject={subject}
-              collectionId={address.id}
-              revision={querySource.revision}
-              visibility={querySource.visibility}
-              isCurrent={owner.isOwnerCurrent}
-              canBegin={() => canPublish('query')}
-              onReload={reloadCurrent}
-              capture={() => {
-                const csrf = owner.credential();
-                if (!csrf || !owner.isCurrent()) return null;
-                return {
-                  begin: (input) => publishQueryCollection({ data: input, headers: { 'X-CSRF-Token': csrf } }),
-                  read: (input) => readQueryPublication({ data: input, headers: { 'X-CSRF-Token': csrf } }),
-                };
-              }}
-            />
-          ) : undefined
+          <QueryPublicationView
+            key={JSON.stringify([subject, address.id, owner.lifetime])}
+            subject={subject}
+            collectionId={address.id}
+            revision={querySource?.revision ?? null}
+            visibility={querySource?.visibility}
+            available={owner.isCurrent() && !!owner.credential()}
+            isCurrent={owner.isOwnerCurrent}
+            canBegin={() => canPublish('query')}
+            onReload={reloadCurrent}
+            capture={() => {
+              const csrf = owner.credential();
+              if (!csrf || !owner.isCurrent()) return null;
+              return {
+                begin: (input) => publishQueryCollection({ data: input, headers: { 'X-CSRF-Token': csrf } }),
+                read: (input) => readQueryPublication({ data: input, headers: { 'X-CSRF-Token': csrf } }),
+              };
+            }}
+          />
         }
         isCurrent={owner.isCurrent}
         isOwnerCurrent={owner.isOwnerCurrent}

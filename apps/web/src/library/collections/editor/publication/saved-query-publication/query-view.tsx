@@ -27,6 +27,7 @@ export function QueryPublicationView({
   collectionId,
   revision,
   visibility,
+  available = true,
   capture,
   isCurrent,
   canBegin,
@@ -34,35 +35,32 @@ export function QueryPublicationView({
 }: {
   subject: string;
   collectionId: string;
-  revision: number;
+  revision: number | null;
+  available?: boolean;
   visibility?: 'private' | 'public' | 'unlisted' | null | undefined;
   capture(): Transport | null;
   isCurrent(): boolean;
   canBegin(): boolean;
   onReload?(): void;
 }) {
-  const warningId = useId();
   const storageKey = JSON.stringify(['collection-query-publication', subject, collectionId]);
   const collectionHref = `/${getLocale()}/collections/${encodeURIComponent(collectionId)}`;
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [status, setStatus] = useState<QueryPublicationStatus | null>(null);
   const [failure, setFailure] = useState<Extract<QueryPublicationResult, { ok: false }>['reason'] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  const [target, setTarget] = useState<'public' | 'unlisted'>(visibility === 'public' ? 'public' : 'unlisted');
   const [retentionProblem, setRetentionProblem] = useState(false);
   const live = useRef(true);
   const running = useRef(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    live.current = true;
+    if (!available || loaded) return;
     let saved: string | null = null;
     try {
       saved = sessionStorage.getItem(storageKey);
     } catch {
       setRetentionProblem(true);
-      setConfirmed(false);
     }
     if (saved !== null) {
       try {
@@ -78,14 +76,17 @@ export function QueryPublicationView({
         if (transport) setAttempt({ input, id, transport });
       } catch {
         setRetentionProblem(true);
-        setConfirmed(false);
       }
     }
     setLoaded(true);
+  }, [storageKey, available, loaded]);
+
+  useEffect(() => {
+    live.current = true;
     return () => {
       live.current = false;
     };
-  }, [storageKey]);
+  }, []);
 
   function persist(current: Attempt) {
     try {
@@ -150,8 +151,8 @@ export function QueryPublicationView({
     }
   }
 
-  function begin() {
-    if (running.current || !loaded || !confirmed || !canBegin() || attempt) return;
+  function begin(target: 'public' | 'unlisted') {
+    if (running.current || !loaded || revision === null || !canBegin() || attempt) return;
     const transport = capture();
     if (!transport) return;
     const current: Attempt = {
@@ -165,48 +166,30 @@ export function QueryPublicationView({
 
   const complete = status?.phase === 'complete';
   const refused = status?.phase === 'refused';
+  const recovering = attempt && !complete && !refused && failure !== 'stale';
+  if (!available || (revision === null && !attempt)) return null;
   return (
     <section className="min-w-0 space-y-4" aria-label={m.library_query_publication_visibility()}>
-      {retentionProblem ? <p role="alert">{m.library_query_publication_unknown()}</p> : null}
-      {!attempt ? (
-        <>
-          <VisibilityField
-            publication
-            value={target}
-            disabled={busy}
-            onChange={(value) => {
-              if (value !== 'private' && value !== target) {
-                setTarget(value);
-                setConfirmed(false);
-              }
-            }}
-          />
-          <p id={warningId} className="border-s-2 border-primary ps-3 text-sm leading-relaxed">
-            {m.library_record_snapshot_warning()}
-          </p>
-          <label className="flex cursor-pointer items-start gap-3">
-            <NativeCheckbox
-              aria-describedby={warningId}
-              checked={confirmed}
-              onChange={(event) => setConfirmed(event.target.checked)}
-              className="mt-1 shrink-0"
-              disabled={busy}
-            />
-            <span>{m.library_query_publication_confirm()}</span>
-          </label>
-          <Button className="ui-control" disabled={!loaded || !confirmed || busy || !canBegin()} onClick={begin}>
-            {m.library_query_publication_publish()}
-          </Button>
-        </>
-      ) : (
+      {revision === null ? <h2 className="text-lg font-semibold">{m.library_query_publication_heading()}</h2> : null}
+      {retentionProblem && (!attempt || recovering) ? (
+        <p role="status" className="text-sm leading-relaxed">
+          {m.library_query_publication_visit_only()}
+        </p>
+      ) : null}
+      {!attempt && revision !== null ? (
+        <PublicationConfirmation
+          key={JSON.stringify([revision, visibility])}
+          visibility={visibility}
+          disabled={!loaded || !canBegin()}
+          begin={begin}
+        />
+      ) : attempt ? (
         <>
           <p className="font-medium">{visibilityLabel(status?.visibility ?? attempt.input.visibility)}</p>
           <p className="text-sm text-muted-foreground">
             {m.library_publication_revision({ revision: String(attempt.input.revision) })}
           </p>
-          {!complete && !refused && failure !== 'stale' && !retentionProblem ? (
-            <p>{m.library_query_publication_recovery()}</p>
-          ) : null}
+          {recovering && !retentionProblem ? <p>{m.library_query_publication_recovery()}</p> : null}
           {status && !complete && !refused ? <p role="status">{m.library_publication_pending()}</p> : null}
           {refused ? <p role="alert">{m.library_publication_denied()}</p> : null}
           {complete ? (
@@ -225,7 +208,7 @@ export function QueryPublicationView({
             </Button>
           )}
         </>
-      )}
+      ) : null}
       {busy ? <p role="status">{m.library_query_publication_loading()}</p> : null}
       {failure ? (
         <p role="alert">
@@ -239,15 +222,68 @@ export function QueryPublicationView({
         </p>
       ) : null}
       {failure === 'stale' && onReload ? (
-        <Button className="ui-control" disabled={busy || !isCurrent()} onClick={onReload}>
+        <Button
+          className="ui-control"
+          disabled={busy || !isCurrent()}
+          onClick={() => {
+            setAttempt(null);
+            setFailure(null);
+            onReload();
+          }}
+        >
           {m.library_collection_reload()}
         </Button>
       ) : null}
-      {!complete ? (
+      {!complete && revision !== null ? (
         <a className={buttonVariants({ variant: 'link' })} href={collectionHref}>
           {m.library_publication_back()}
         </a>
       ) : null}
     </section>
+  );
+}
+
+function PublicationConfirmation({
+  visibility,
+  disabled,
+  begin,
+}: {
+  visibility: 'private' | 'public' | 'unlisted' | null | undefined;
+  disabled: boolean;
+  begin(target: 'public' | 'unlisted'): void;
+}) {
+  const warningId = useId();
+  const [confirmed, setConfirmed] = useState(false);
+  const [target, setTarget] = useState<'public' | 'unlisted'>(visibility === 'public' ? 'public' : 'unlisted');
+  return (
+    <>
+      <VisibilityField
+        publication
+        value={target}
+        disabled={disabled}
+        onChange={(value) => {
+          if (value !== 'private' && value !== target) {
+            setTarget(value);
+            setConfirmed(false);
+          }
+        }}
+      />
+      <p id={warningId} className="border-s-2 border-primary ps-3 text-sm leading-relaxed">
+        {m.library_record_snapshot_warning()}
+      </p>
+      <label className="flex cursor-pointer items-start gap-3">
+        <NativeCheckbox
+          aria-describedby={warningId}
+          checked={confirmed}
+          onChange={(event) => setConfirmed(event.target.checked)}
+          className="mt-1 shrink-0"
+          disabled={disabled}
+        />
+        <span>{m.library_query_publication_confirm()}</span>
+      </label>
+      <Button className="ui-control" disabled={disabled || !confirmed} onClick={() => begin(target)}>
+        {m.library_query_publication_publish()}
+      </Button>
+    </>
   );
 }
