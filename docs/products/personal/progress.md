@@ -40,7 +40,11 @@ order** follows your selection. **Back to order** returns to the list.
 
 Your saved passage stays put. Mark a chapter read when you finish it.
 If a book changes, [check the choices again](../../../apps/web/src/library/continue/chapter-queue.md#choose-a-reading-order).
-Keep this tab open. Leaving the reading flow or reloading clears the order.
+Leaving or reloading clears an unsaved order. To keep one, choose
+[**Save on device**](../../../apps/web/src/library/continue/chapter-queue.md#keep-an-order-for-another-day)
+and name it. In the same browser and account, open **Catch up → Saved orders**.
+Review changed chapters before starting. Each of the eight saved orders can
+hold up to eight chapters. Clearing site data removes them.
 
 ## Resume or start again
 
