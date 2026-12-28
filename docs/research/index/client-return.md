@@ -4,7 +4,8 @@
 
 You left a note open, checked a second translation or edited a file elsewhere.
 Start with [a Browser tab](#find-the-tab-with-the-new-count), [a download](#return-to-a-downloaded-chapter),
-[a checklist](#continue-a-checklist-in-source) or [a manuscript](#keep-your-place-in-a-manuscript).
+[a Desktop window](#keep-typing-in-compare), [a checklist](#continue-a-checklist-in-source)
+or [a manuscript](#keep-your-place-in-a-manuscript).
 These comparisons use public manuals, source and local examples.
 Check [release scope](../../scope.md) before relying on a particular host.
 
@@ -62,6 +63,17 @@ On [Desktop](../../products/applications/desktop.md#open-a-workspace), [retry a 
 above an unfinished memo. Press Escape at the leave prompt and go Back
 to the memo. Type a word. Which window responds? Try [quitting with the memo open](../product-visits/nativeexit.md),
 then save and quit again.
+
+## Keep typing in Compare
+
+Leave a note open in Desktop. Choose **Workspace → Open in New Window → Compare**.
+In the [Linux example](../product-visits/backwindow.md), type `West pier log` in the second window.
+Press Ctrl+L. The link form opens over Notes. Press Escape and type a
+space and `wind` without clicking either window. Which field has the new word?
+
+Try again with Cite open. Close Compare before cancelling. Does Cite take
+the next word? The example uses real Desktop windows and local sample pages.
+Following a valid link opens it in the main window.
 
 ## Continue a checklist in Source
 
