@@ -4374,6 +4374,7 @@
         "apps/web/src/knowledge/memo-return.ts",
         "apps/web/src/knowledge/memo-route.tsx",
         "apps/web/src/knowledge/report-memo.ts",
+        "apps/web/src/knowledge/notebook-address.ts",
         "apps/web/src/knowledge/public-address.ts",
         "apps/web/src/knowledge/public-reference.ts",
         "apps/web/src/knowledge/memo-visitor-export.ts",
@@ -4520,7 +4521,9 @@
         "apps/web/src/favorites/menu.tsx",
         "apps/web/src/favorites/post.ts",
         "apps/web/src/favorites/reader.ts",
-        "apps/web/src/favorites/saved-source.ts"
+        "apps/web/src/favorites/saved-source.ts",
+        "apps/web/src/features/feed/home-work-library/action.tsx",
+        "apps/web/src/features/feed/home-work-library/catalogue.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4559,6 +4562,7 @@
         "apps/web/src/insights/participation/address.ts",
         "apps/web/src/insights/participation/page.tsx",
         "apps/web/src/insights/route.ts",
+        "apps/web/src/knowledge/chapter-subject.tsx",
         "apps/web/src/knowledge/document-request.ts",
         "apps/web/src/knowledge/notebook-collaboration-route.tsx",
         "apps/web/src/knowledge/private-page.tsx",

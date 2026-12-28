@@ -7,7 +7,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { admitKnowledgePrivateHead, createKnowledgePrivateDocument, reviseKnowledgePrivateDocument } =
-  await import('../src/knowledge/private-knowledge');
+  await import('../src/knowledge/private-document');
 const { admitKnowledgePublicResponse } = await import('../src/knowledge/public-read');
 const { inspectKnowledgeReference } = await import('../src/knowledge/reference-read');
 const { admitReferenceManifest, appendReferenceComponent, referenceIssues, repairReference, writeReference } =

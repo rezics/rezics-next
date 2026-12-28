@@ -1,5 +1,5 @@
 import { StarIcon } from 'lucide-react';
-import { WorkLibraryAction } from './action';
+import { CatalogueLibrarySignedIn, WorkLibraryAction } from './action';
 import { displayRating } from '../../../ratings/question-contract';
 import { PersonalRating } from '../../../shell/reader-facts';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
@@ -7,7 +7,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { browserObservation } from '../../../reader/lifetime/index';
 import { createHomeWorkLibraryAdmission } from './admission';
 import {
-  homeWorkLibraryRow,
+  homeWorkLibraryRows,
   homeRatingScale,
   isValidProjection,
   sameHomeWorkLibraryScope,
@@ -18,8 +18,8 @@ import {
   type HomeWorkLibraryScope,
 } from './contract';
 
-type HomeWorkLibraryContextValue = { projection?: HomeWorkLibraryProjection; signedIn: boolean; enabled: boolean };
-const HomeWorkLibraryContext = createContext<HomeWorkLibraryContextValue>({ signedIn: false, enabled: false });
+type HomeWorkLibraryContextValue = { row?: ReturnType<typeof homeWorkLibraryRows>; signedIn: boolean };
+const HomeWorkLibraryContext = createContext<HomeWorkLibraryContextValue>({ signedIn: false });
 const subscribeNothing = () => () => {};
 const snapshotNothing = () => 0;
 const readerNothing = () => undefined;
@@ -109,7 +109,7 @@ export function HomeWorkLibraryProvider({
   );
   const snapshot = useMemo(() => (lease ? () => lease.snapshot() : snapshotNothing), [lease]);
   const revision = useSyncExternalStore(subscribe, snapshot, snapshotNothing);
-  const current =
+  const row =
     hydrated &&
     enabled &&
     signedIn &&
@@ -120,19 +120,21 @@ export function HomeWorkLibraryProvider({
     projection.lease.isCurrent() &&
     sameHomeWorkLibraryScope(expectedScope, projection.scope) &&
     isValidProjection(projection)
-      ? { ...projection, lease: admission.lease }
+      ? homeWorkLibraryRows({ ...projection, lease: admission.lease })
       : undefined;
   return (
-    <HomeWorkLibraryContext.Provider value={{ ...(current ? { projection: current } : {}), signedIn, enabled }}>
-      {children}
-    </HomeWorkLibraryContext.Provider>
+    <CatalogueLibrarySignedIn.Provider value={enabled ? signedIn : undefined}>
+      <HomeWorkLibraryContext.Provider value={{ ...(row ? { row } : {}), signedIn }}>
+        {children}
+      </HomeWorkLibraryContext.Provider>
+    </CatalogueLibrarySignedIn.Provider>
   );
 }
 
 /** An admitted personal score describes this work, independently of bookmark or voting permissions. */
 export function HomeWorkRating({ rowKey, subjectId, locale }: { rowKey: string; subjectId: string; locale: string }) {
-  const { projection } = useContext(HomeWorkLibraryContext);
-  const score = homeWorkLibraryRow(projection, rowKey, subjectId)?.score;
+  const { row } = useContext(HomeWorkLibraryContext);
+  const score = row?.(rowKey, subjectId)?.score;
   if (
     score?.state !== 'present' ||
     score.value.kind !== 'ready' ||
@@ -165,7 +167,7 @@ export function HomeWorkLibraryAction({
   title: string;
 }) {
   const context = useContext(HomeWorkLibraryContext);
-  const entry = homeWorkLibraryRow(context.projection, rowKey, subjectId)?.entry.state;
+  const entry = context.row?.(rowKey, subjectId)?.entry.state;
   return (
     <WorkLibraryAction
       signedIn={signedInProp ?? context.signedIn}
@@ -175,8 +177,4 @@ export function HomeWorkLibraryAction({
       title={title}
     />
   );
-}
-
-export function useHomeWorkLibraryEnabled() {
-  return useContext(HomeWorkLibraryContext).enabled;
 }

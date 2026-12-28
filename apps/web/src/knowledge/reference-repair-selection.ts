@@ -4,7 +4,8 @@ import { viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-expos
 import { browserObservation } from '../reader/lifetime/index';
 import type { AuthoringLocation } from '../threads/authoring-departure';
 import { knowledgeOwnerExposureRevision } from './navigation-return';
-import { isKnowledgeId, type KnowledgePrivateAddress, type KnowledgePrivateHead } from './private-knowledge';
+import { privateKnowledgeId } from './notebook-address';
+import type { KnowledgePrivateAddress, KnowledgePrivateHead } from './private-knowledge';
 import type { KnowledgeReference, KnowledgeReferenceTarget } from './reference-model';
 
 type ExactTarget = Extract<KnowledgeReferenceTarget, { kind: 'revision' }>;
@@ -91,12 +92,8 @@ export function readReferenceRepair(
     : null;
 }
 
-export function referenceRepairToken(value: unknown): string | null {
-  return isKnowledgeId(value) ? value : null;
-}
-
 export function referenceRepairNavigationContext({ pathname, search }: AuthoringLocation): string {
-  const token = referenceRepairToken(search.referenceRepair);
+  const token = privateKnowledgeId(search.referenceRepair);
   return token ? JSON.stringify([pathname, token]) : pathname;
 }
 

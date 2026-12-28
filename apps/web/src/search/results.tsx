@@ -12,7 +12,7 @@ import {
 } from '@rezics/ui/cover';
 import { editionCues } from '../features/pages/catalogue-list-context/editions';
 import { catalogueText } from '../features/pages/catalogue-list-context/model';
-import { admittedCatalogueWorkId } from '../features/feed/home-work-library/contract';
+import { admittedCatalogueWorkId } from '../features/feed/home-work-library/catalogue';
 import { WorkLibraryAction } from '../features/feed/home-work-library/action';
 import { SearchResultRow } from '@rezics/ui/search-result';
 import { MetaLine, metaText } from '@rezics/ui/meta-line';
