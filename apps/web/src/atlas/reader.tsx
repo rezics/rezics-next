@@ -350,6 +350,7 @@ function Drawing({
 }: DrawingProps) {
   const { map, view, bindings, hidden, closed, prompt, missing } = drawing;
   const target = (key: string) => atlasTarget(sheet.key, key, bindings.get(key));
+  const place = (key: string) => JSON.stringify([sheet.key, key, target(key)]);
   function portalFor(key: string) {
     const to = bindings.get(key)?.to;
     return to && index.available.find((item) => item.key === to);
@@ -405,7 +406,9 @@ function Drawing({
         editing={!progress}
         position={visit.position}
         progress={
-          progress ? { visited: progress.visited, notes: progress.notes, toggle: progress.toggle, target } : undefined
+          progress
+            ? { ...progress, target, hasDraft: (key) => progress.hasDraft(place(key)) }
+            : undefined
         }
         destination={(marker) => {
           const portal = portalFor(marker.key);
@@ -428,7 +431,7 @@ function Drawing({
                 </Button>
               ) : null}
               <PlaceHistory index={index} visit={visit} target={target(marker.key)} openEvent={openEvent} />
-              {progress?.note(target(marker.key))}
+              {progress?.note(target(marker.key), place(marker.key))}
             </>
           );
         }}

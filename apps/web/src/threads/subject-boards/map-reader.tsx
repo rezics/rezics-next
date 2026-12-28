@@ -1,9 +1,10 @@
 import type { MapMarker, SubjectMap } from '@rezics/document';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowRight, Check, EyeOff, Layers, Maximize, NotebookPen, Search, X } from 'lucide-react';
+import { ArrowRight, Check, EyeOff, Expand, Layers, NotebookPen, PenLine, Search, X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAtlasSession } from '../../atlas/api';
 import { postExplorationId, useExploration } from '../../atlas/progress';
@@ -90,6 +91,7 @@ type ExplorerProps = {
         notes: ReadonlyMap<string, string>;
         toggle: (target: string) => void;
         target?: (marker: string) => string;
+        hasDraft: (marker: string) => boolean;
       }
     | undefined;
   destination?: (marker: MapMarker) => string | undefined;
@@ -114,7 +116,7 @@ export function MapExplorer({
   const controls = useId();
   const search = useRef<HTMLInputElement>(null);
   const detail = useRef<HTMLDivElement>(null);
-  const pending = useRef<'detail' | 'list' | 'group' | null>(null);
+  const pending = useRef<'detail' | 'list' | 'group' | 'note' | null>(null);
   const [nearby, group] = useState<ReadonlySet<string> | null>(null);
   function select(key: string | null) {
     if (key === null) opener.current = selection;
@@ -152,6 +154,14 @@ export function MapExplorer({
   const occurrences = new Map<string, number>();
   for (const marker of matches) occurrences.set(label(marker), (occurrences.get(label(marker)) ?? 0) + 1);
   const selected = results.find((marker) => marker.key === selection);
+  // Search and personal filters may close the editor. Only currently disclosed
+  // markers on enabled layers can offer a return, even for shared objectives.
+  const unfinished = progress ? allowed.filter((marker) => marker !== selected && progress.hasDraft(marker.key)) : [];
+  function resume(marker: MapMarker) {
+    pending.current = 'note';
+    group(null);
+    onChange({ ...view, selection: marker.key, query: '', hide: false, notesOnly: false });
+  }
   const target = map.markers.find((marker) => marker.key === selection);
   const concealed = target && !layers.has(target.layer) ? layerIndex.get(target.layer) : undefined;
   const list = useRef<HTMLDivElement>(null);
@@ -160,6 +170,12 @@ export function MapExplorer({
     const move = pending.current;
     if (!move) return;
     pending.current = null;
+    if (move === 'note') {
+      const input = detail.current?.querySelector('textarea');
+      input?.focus({ preventScroll: true });
+      input?.scrollIntoView({ block: 'center' });
+      return;
+    }
     const target =
       move === 'detail'
         ? detail.current
@@ -403,6 +419,7 @@ export function MapExplorer({
                   <bdi className="line-clamp-2 text-xs text-muted-foreground font-normal">{hint}</bdi>
                 ) : null}
               </span>
+              {progress?.hasDraft(marker.key) && <PenLine aria-label={m.atlas_progress_unsaved()} />}
               {notes.has(marker.key) ? <NotebookPen aria-label={m.atlas_progress_note()} /> : null}
               {visited.has(marker.key) ? <Check aria-label={m.subject_map_visited()} /> : null}
               <span className="max-w-1/3 text-xs font-normal text-muted-foreground wrap-anywhere">{layer.label}</span>
@@ -467,6 +484,29 @@ export function MapExplorer({
           </span>
         </Button>
       </div>
+      {unfinished.length === 1 ? (
+        <Button type="button" size="sm" variant="outline" className={action} onClick={() => resume(unfinished[0]!)}>
+          <PenLine aria-hidden />
+          {m.atlas_progress_resume_note()}
+        </Button>
+      ) : unfinished.length > 1 ? (
+        <NativeDisclosure label={m.atlas_progress_resume_note()}>
+          <div className="grid min-w-0 gap-1">
+            {unfinished.map((marker) => (
+              <Button
+                key={marker.key}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ui-control-sm justify-start whitespace-normal text-start wrap-anywhere"
+                onClick={() => resume(marker)}
+              >
+                <bdi>{allowed.indexOf(marker) + 1}. {label(marker)} · {layerIndex.get(marker.layer)?.label}</bdi>
+              </Button>
+            ))}
+          </div>
+        </NativeDisclosure>
+      ) : null}
       <div id={controls} hidden={!showLayers}>
         {filters}
       </div>
@@ -536,8 +576,8 @@ export function MapFrame({
             <strong className="me-auto min-w-0 wrap-anywhere">{title}</strong>
           )}
           <DialogTrigger render={<Button type="button" variant="ghost" size="sm" className={action} />}>
-            <Maximize aria-hidden />
-            <span className={toolbar ? 'sr-only sm:not-sr-only' : undefined}>{m.subject_map_expand()}</span>
+            <Expand aria-hidden />
+            <span>{m.subject_map_expand()}</span>
           </DialogTrigger>
         </div>
         {expanded ? (
