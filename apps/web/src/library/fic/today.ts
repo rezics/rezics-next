@@ -1,7 +1,7 @@
-import type { FicItem } from '@rezics/operations/fic';
+import type { FicDraft, FicItem } from '@rezics/operations/fic';
 import { ficReadiness, ficStatus } from './model';
 
-export function covered(item: FicItem) {
+export function covered(item: FicDraft) {
   const state = ficReadiness(item);
   return state === 'unknown' || state === 'waiting';
 }

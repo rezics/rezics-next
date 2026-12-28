@@ -56,10 +56,20 @@ export function withReading(item: FicDraft, next: FicReading, index = item.readi
   return { ...item, readings };
 }
 
-export function withChapter(item: FicDraft, chapter: number, day: string): FicDraft {
+export const readingStatuses = ['reading', 'paused', 'finished', 'dropped'] as const;
+
+export function activeReading(item: FicDraft) {
   const before = currentFicReading(item);
-  if (!before || before.status === 'finished' || before.status === 'dropped') {
-    return withReading(item, { status: 'reading', startedAt: day, chapter });
-  }
-  return withReading(item, { ...before, status: 'reading', chapter }, item.readings!.length - 1);
+  return before && (before.status === 'reading' || before.status === 'paused') ? before : undefined;
+}
+
+/** A chapter correction must not resume a paused reading or overwrite a completed one. */
+export function withProgress(
+  item: FicDraft,
+  change: Pick<FicReading, 'chapter' | 'status' | 'finishedAt'>,
+  day: string,
+): FicDraft {
+  const before = activeReading(item);
+  if (!before) return withReading(item, { startedAt: day, ...change });
+  return withReading(item, { ...before, ...change }, item.readings!.length - 1);
 }

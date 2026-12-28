@@ -15,7 +15,7 @@ import { useScan } from './discovery/scan';
 import { Status } from './discovery/status';
 import { ficEntryCopy } from './entry-copy';
 import { currentFicReading, ficReadiness, ficStatus } from './model';
-import { FicChoice, formatFicPoint } from './point';
+import { FicChoice, formatChapter, formatFicPoint } from './point';
 import { readCopy } from './read-copy';
 import { SavedRecommendations } from './saved-recommendations';
 import { FicDestination } from './source-notice';
@@ -52,16 +52,14 @@ function Current({ item }: { item: FicItem }) {
   const locale = getLocale();
   const text = ficCopy[locale];
   const copy = readCopy[locale];
-  const { open, refresh } = useFic();
+  const { open } = useFic();
   const [editing, edit] = useState(false);
   const chapter = currentFicReading(item)?.chapter;
+  const status = ficStatus(item);
   const current =
-    chapter !== undefined
-      ? text.chapter +
-        ' ' +
-        chapter.toLocaleString(locale) +
-        (item.chapters ? ' / ' + item.chapters.toLocaleString(locale) : '')
-      : text[ficStatus(item)];
+    chapter === undefined
+      ? text[status]
+      : (status === 'paused' ? text.paused + ' · ' : '') + formatChapter(chapter, locale, item.chapters);
   const action = !editing && (
     <Button variant={item.source ? 'outline' : 'default'} className={control} type="button" onClick={() => edit(true)}>
       {copy.progress}
@@ -103,16 +101,7 @@ function Current({ item }: { item: FicItem }) {
       ) : (
         action
       )}
-      {editing && (
-        <QuickProgress
-          item={item}
-          close={() => edit(false)}
-          updated={() => {
-            edit(false);
-            refresh();
-          }}
-        />
-      )}
+      {editing && <QuickProgress item={item} close={() => edit(false)} />}
     </div>
   );
 }
@@ -183,13 +172,7 @@ function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Map<string,
         const top = !!primary && i === 0;
         const postIds = cards?.get(item.id);
         const chapter = last?.chapter;
-        const progress =
-          chapter === undefined
-            ? undefined
-            : text.chapter +
-              ' ' +
-              chapter.toLocaleString(locale) +
-              (item.chapters ? ' / ' + item.chapters.toLocaleString(locale) : '');
+        const progress = chapter === undefined ? undefined : formatChapter(chapter, locale, item.chapters);
         const meta = shield
           ? [
               text[ficReadiness(item)],

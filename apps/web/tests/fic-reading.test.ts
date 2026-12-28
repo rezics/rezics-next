@@ -3,7 +3,7 @@ import type { FicItem, FicPoint } from '@rezics/operations/fic';
 import { ficAddress } from '../src/library/fic/address';
 import { findFic, initialFilter, type Filter } from '../src/library/fic/discovery/match';
 import { addYearPage, startYear, yearText } from '../src/library/fic/discovery/recap';
-import { ficDraft, pointReadiness, withChapter, withReading } from '../src/library/fic/model';
+import { ficDraft, pointReadiness, withProgress, withReading } from '../src/library/fic/model';
 import { portableFile, portableVersion, readFicFile } from '../src/library/fic/portable';
 import { savedLinks } from '../src/library/fic/saved-links';
 import type { FicShelf } from '../src/library/fic/shelf';
@@ -47,20 +47,17 @@ test('a finished version gains a new reading and a correction does not replace t
     note: 'First pass',
   } as const;
   const draft = withReading(ficDraft(entry), first);
-  const again = withChapter(draft, 1, '2026-01-01');
-  const moved = withChapter(again, 3, '2026-01-02');
+  const again = withProgress(draft, { status: 'reading', chapter: 1 }, '2026-01-01');
+  const moved = withProgress(again, { status: 'paused', chapter: 3 }, '2026-01-02');
   const corrected = withReading(moved, { ...first, chapter: 9 }, 0);
   expect(draft.readings).toEqual([first]);
   expect(corrected.readings).toEqual([
     { ...first, chapter: 9 },
-    { status: 'reading', startedAt: '2026-01-01', chapter: 3 },
+    { status: 'paused', startedAt: '2026-01-01', chapter: 3 },
   ]);
-  const year = addYearPage(startYear('2026'), [
-    {
-      ...entry,
-      ...withReading(corrected, { status: 'finished', startedAt: '2026-01-01', finishedAt: '2026-01-03' }, 1),
-    },
-  ]);
+  const finished = withProgress(corrected, { status: 'finished', finishedAt: '2026-01-03' }, '2026-01-03');
+  expect(finished.readings?.[1]).toMatchObject({ chapter: 3, startedAt: '2026-01-01' });
+  const year = addYearPage(startYear('2026'), [{ ...entry, ...finished }]);
   expect(year).toMatchObject({ finishes: 1, entries: 1, repeats: 1, linked: 1 });
   expect(
     yearText(year, ['repeats'], {

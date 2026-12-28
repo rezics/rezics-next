@@ -1,4 +1,4 @@
-import type { FicDraft, FicItem } from '@rezics/operations/fic';
+import { FIC_PAGE_LIMIT, type FicDraft, type FicItem } from '@rezics/operations/fic';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -14,9 +14,10 @@ import { Status } from './discovery/status';
 import { editCopy } from './edit-copy';
 import { FicEditor } from './editor';
 import { fileCopy } from './file-copy';
-import { formatFicPoint } from './point';
+import { formatChapter, formatFicPoint } from './point';
 import { fileBytes, fileLimit, portableFile, portableVersion, readFicFile } from './portable';
 import { readCopy } from './read-copy';
+import { covered } from './today';
 import { control, message, useFic } from './visit';
 
 type Move = { first?: string; part: number };
@@ -36,7 +37,7 @@ function Export() {
             first: move.first,
             initial: [] as FicDraft[],
             reduce: (before: FicDraft[], rows: FicItem[]) => [...before, ...rows.map(portableVersion)],
-            enough: (rows: FicDraft[]) => rows.length >= fileLimit,
+            enough: (rows: FicDraft[]) => rows.length + FIC_PAGE_LIMIT > fileLimit,
           }
         : undefined,
     [move],
@@ -120,7 +121,11 @@ function Summary({ version }: { version: FicDraft }) {
   const locale = getLocale();
   const text = ficCopy[locale];
   const edit = editCopy[locale];
+  const [open, setOpen] = useState(false);
   const rows = [
+    [text.label, version.label],
+    [text.author, version.author],
+    [text.version, version.version],
     [text.source, version.source],
     [text.reason, version.reason],
     [text.note, version.note],
@@ -148,36 +153,43 @@ function Summary({ version }: { version: FicDraft }) {
     ],
   ] as const;
   return (
-    <NativeDisclosure label={fileCopy[locale].contents}>
-      <dl className="space-y-2">
-        {rows.map(
-          ([title, value]) =>
-            value !== undefined && (
-              <div key={title}>
-                <dt className="font-medium">{title}</dt>
-                <dd dir="auto" className="whitespace-pre-wrap">
-                  {value === '' ? text.noWarnings : value}
-                </dd>
-              </div>
-            ),
-        )}
-      </dl>
-      {version.readings?.map((read, i) => (
-        <p className="mt-2 break-words" key={i}>
-          #{i + 1} ·{' '}
-          <bdi>
-            {[
-              text[read.status],
-              read.startedAt,
-              read.finishedAt,
-              read.chapter !== undefined ? text.chapter + ' ' + read.chapter : undefined,
-              read.note,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </bdi>
-        </p>
-      ))}
+    <NativeDisclosure
+      label={covered(version) ? edit.reveal + ' · ' + fileCopy[locale].contents : fileCopy[locale].contents}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      {open && (
+        <>
+          <dl className="space-y-2">
+            {rows.map(
+              ([title, value]) =>
+                value !== undefined && (
+                  <div key={title}>
+                    <dt className="font-medium">{title}</dt>
+                    <dd dir="auto" className="whitespace-pre-wrap">
+                      {value === '' ? text.noWarnings : value}
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+          {version.readings?.map((read, i) => (
+            <p className="mt-2 break-words" key={i}>
+              #{i + 1} ·{' '}
+              <bdi>
+                {[
+                  text[read.status],
+                  read.startedAt,
+                  read.finishedAt,
+                  read.chapter !== undefined ? formatChapter(read.chapter, locale) : undefined,
+                  read.note,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </bdi>
+            </p>
+          ))}
+        </>
+      )}
     </NativeDisclosure>
   );
 }
@@ -267,7 +279,12 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
                   onChange={(event) => toggle([index], event.currentTarget.checked)}
                 />
                 <span className="min-w-0">
-                  #{index + 1} · <bdi>{[draft.label, draft.author, draft.version].filter(Boolean).join(' · ')}</bdi>
+                  #{index + 1} ·{' '}
+                  <bdi>
+                    {draft.waiting && covered(draft)
+                      ? formatFicPoint(draft.waiting, locale)
+                      : [draft.label, draft.author, draft.version].filter(Boolean).join(' · ')}
+                  </bdi>
                 </span>
                 {saved.has(index) && <span>{copy.saved}</span>}
               </label>

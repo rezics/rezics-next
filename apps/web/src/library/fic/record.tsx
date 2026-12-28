@@ -83,14 +83,7 @@ function Version({ item, close }: { item: FicItem; close: () => void }) {
       )}
       {!hidden && item.source && <FicDestination source={item.source} primary />}
       {mode === 'progress' ? (
-        <QuickProgress
-          item={item}
-          close={back}
-          updated={() => {
-            back();
-            refresh();
-          }}
-        />
+        <QuickProgress item={item} close={back} />
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <Button

@@ -16,15 +16,19 @@ import { searchSubjectChoices, type SubjectChoice } from '../../subject/choice-s
 import { ficCopy } from './copy';
 import { useFic } from './visit';
 
+function ordinal(at: number, kind: FicPoint['unit'], locale: Locale) {
+  const number = at.toLocaleString(locale);
+  const unit = ficCopy[locale][kind];
+  if (kind === 'route') return unit + ' ' + number;
+  return /^zh|^ja/.test(locale) ? '第' + number + unit : locale === 'ko' ? number + unit : unit + ' ' + number;
+}
+
+export function formatChapter(at: number, locale: Locale, total?: number) {
+  return ordinal(at, 'chapter', locale) + (total ? ' / ' + total.toLocaleString(locale) : '');
+}
+
 export function formatFicPoint(point: FicPoint, locale: Locale) {
-  const number = point.chapter.toLocaleString(locale);
-  const unit = ficCopy[locale][point.unit];
-  const position = /^zh|^ja/.test(locale)
-    ? '第' + number + unit
-    : locale === 'ko'
-      ? number + unit
-      : unit + ' ' + number;
-  return point.version + ' · ' + position;
+  return point.version + ' · ' + ordinal(point.chapter, point.unit, locale);
 }
 
 export function FicOriginalLinks({ waiting, canon }: { waiting: FicPoint; canon?: FicPoint | undefined }) {

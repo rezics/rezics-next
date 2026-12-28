@@ -6,13 +6,10 @@ import { useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ficCopy } from './copy';
 import { editCopy } from './edit-copy';
-import { ficDraft, todayLocal, withReading } from './model';
-import { FicChoice } from './point';
+import { ficDraft, readingStatuses, todayLocal, withReading } from './model';
+import { FicChoice, formatChapter } from './point';
 import { readCopy } from './read-copy';
 import { control, useFic, useFicEdit } from './visit';
-
-const statuses = ['reading', 'paused', 'finished', 'dropped'] as const;
-type Status = (typeof statuses)[number];
 
 function EditReading({ item, index, close }: { item: FicItem; index: number; close: () => void }) {
   const locale = getLocale();
@@ -22,7 +19,7 @@ function EditReading({ item, index, close }: { item: FicItem; index: number; clo
   const { shelf, refresh } = useFic();
   const { busy, issue, failure, save } = useFicEdit();
   const before = item.readings?.[index];
-  const [status, select] = useState<Status>(before?.status ?? 'reading');
+  const [status, select] = useState<FicReading['status']>(before?.status ?? 'reading');
   const [startedAt, start] = useState(before?.startedAt ?? todayLocal());
   const [finishedAt, end] = useState(before?.finishedAt ?? (before?.status === 'finished' ? '' : todayLocal()));
   const [chapter, setChapter] = useState(before?.chapter === undefined ? '' : String(before.chapter));
@@ -67,7 +64,7 @@ function EditReading({ item, index, close }: { item: FicItem; index: number; clo
             disabled={locked || removing}
             value={status}
             onChange={select}
-            options={statuses.map((value) => ({ value, label: text[value] }))}
+            options={readingStatuses.map((value) => ({ value, label: text[value] }))}
           />
           <label className="grid min-w-0 gap-1 font-medium">
             {copy.position}
@@ -198,12 +195,7 @@ export function ReadingHistory({ item }: { item: FicItem }) {
                           <p className="font-medium">
                             {size > 1 && <>#{index + 1} · </>}
                             {text[reading.status]}
-                            {reading.chapter !== undefined && (
-                              <>
-                                {' '}
-                                · {text.chapter} {reading.chapter.toLocaleString(locale)}
-                              </>
-                            )}
+                            {reading.chapter !== undefined && ' · ' + formatChapter(reading.chapter, locale)}
                           </p>
                           <p className="text-sm text-muted-foreground tabular-nums">
                             {reading.startedAt}

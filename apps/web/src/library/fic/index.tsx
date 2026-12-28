@@ -36,7 +36,10 @@ export function FicPage({ start }: { start: FicStart }) {
     [viewer, admission.episode, version],
   );
   const ready = (session.state === 'signed-out' || !!viewer) && shelf.isCurrent();
-  const failed = session.state === 'unavailable' || (viewer && (access === 'denied' || access === 'unavailable'));
+  const failed =
+    session.state === 'unavailable' ||
+    (session.state === 'signed-in' &&
+      (!viewer || !session.csrfToken?.trim() || access === 'denied' || access === 'unavailable'));
   return (
     <article className="mx-auto w-full min-w-0 max-w-3xl space-y-5 text-sm text-foreground wrap-anywhere">
       {!ready && <PageHeading>REZICS Fic</PageHeading>}
@@ -54,6 +57,7 @@ export function FicPage({ start }: { start: FicStart }) {
           <Button className={control} type="button" variant="outline" onClick={() => window.location.reload()}>
             {ficCopy[locale].retry}
           </Button>
+          <FicAuthorControls />
         </div>
       ) : (
         <p role="status">{readCopy[locale].loading}</p>
