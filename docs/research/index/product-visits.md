@@ -71,6 +71,12 @@ checked the flight logs. If the name belongs in private notes, cancel,
 remove it, save and preview again. Inspect the full preview too.
 The comparison skips spoilers, images and footnotes.
 
+In a flood report the words match. [Check the references](../product-visits/refchange.md).
+*See study* moved from [2] to [3]. Which revision changed?
+**Back to preview** returns to [3]. Now follow each citation as a reader
+and choose **Inspect target**. Which revision gives 2% and an interval
+that includes zero?
+
 In a [public notebook](../product-visits/sitenav.md), [search the order](../product-visits/seriesfind.md). Reopen the lower of two identical readings via **Return to results**.
 Choose **Include notebook order**, check revisions and [copy the link](../product-visits/seriesreader.md).
 Check **Next note** for September’s correction and **Previous note** for the lower gauge.
@@ -163,6 +169,10 @@ A 20-minute run now shows 30 seconds. Is that a correction? Check Windows
 separately. Even a matching interval cannot confirm the first save.
 **Reload timeline** repeats the read. **Retry** repeats the original request.
 Leaving loses the local retry.
+
+On line 5, choose [**Compare session**](../product-visits/runcompare.md). The October 4 Switch
+run now appears under Windows on October 5. Which duration did you submit?
+Line 7 matches on inspection. Why is its save still unconfirmed?
 
 ## Tell participation from authority
 
@@ -283,8 +293,13 @@ Review, cancel and **Undo page selection**. Which two edits survive?
 
 [Save two pages together](../product-visits/episodefile.md). Which episode numbered 4 is on page two?
 [Compare marks](../product-visits/episodetransfer.md). A file adds 2, clears 1 and omits 3. Approve only 2.
-What survives? On Bangumi a special and a regular episode share a number.
-Which is which?
+What survives?
+
+Pair Bangumi’s EP 4 (101) with the first episode numbered 4.
+After confirmation, [**Save pairing progress**](../product-visits/bangumicopy.md).
+Reopen the unchanged original and choose **Resume from progress**.
+On page two pair SP 4 (102) with the third 4 and save again.
+Why is 101 on hold? Would clearing its mark free the pair?
 
 ### Check what recipients can reopen
 
@@ -310,6 +325,11 @@ before **Back to trial** clears the note.
 Reopen the [playtest report](../product-visits/storyreport.md) and replay both waits. Lending the lamp closed the stairs.
 In [Choice coverage](../product-visits/storycoverage.md), **Try choice** for the stairs. Which earlier choice kept them open?
 **Return to original** and reopen coverage. Which routes remain?
+
+Now [check two files called `playtest.json`](../product-visits/storybatch.md).
+The quay ending matches. **Replay** the first report. At step two,
+use **Go to source** and restore Rail junction. Apply, reopen the reports
+and **Check again**. Could both routes match if the last line changed?
 
 ### Return on another device or in another client
 
@@ -409,6 +429,12 @@ Your partner bought lentils and parsley. Choose [**Open JSON**](../product-visit
 and pick their copy. Select just lentils and parsley, then **Apply selection**.
 Check all three purchases before **Save JSON**. What if the carrots were combined?
 
+On a fresh list, check the combined 633⅓ g of carrots for soup, salad
+and a tart. In **Saved dishes**, open the soup.
+Choose **Save JSON**, then [**Verify file and leave**](../product-visits/shopstay.md).
+Reopen that file in the soup’s shopping list. How many purchases are
+checked before you split the total? Which cooking steps changed?
+
 [Save the second stir](../product-visits/cookmode.md) at five servings. [Switch to the tart](../product-visits/cookreturn.md) and save six servings.
 If **Finish** stops because the saved tart changed to seven, [**Reload saved dishes**](../product-visits/dishsave.md).
 How many servings does the open checklist show? Review both before trying again.
@@ -419,6 +445,10 @@ step four to five, which step opens?
 
 On a [cue sheet](../product-visits/cuesheet.md), keep both cuts’ 04:12 credits. One names the recording.
 Keep its second use at 42:18. If it [moves to page two](../product-visits/creditmove.md), can you update it in place?
+
+For the screening, choose [**Preview text**](../product-visits/cuepaper.md), then **Check and download .txt**.
+Both festival credits name *Low Water*. Which cites page 13?
+If a credit disappears during confirmation, preview again. What fills its place?
 
 Expand an album’s **Editions**. At option 20, RI-07, choose **Compare track lists**.
 On the [next page](../product-visits/twoeditions.md), check RI-07-D. Can a second listing of RI-07 fill its place?
@@ -441,28 +471,15 @@ Review and submit each proposal separately. Unsent entries stay on this page onl
 Revisit a [play plan](../product-visits/backlog.md) on another device. Can you play that release here?
 In [Time played](../product-visits/playreturn.md), filter October by platform. Where did seven minutes go?
 
-Compare [two translation packages](../product-visits/editionfit.md) for June’s Windows release.
-Check both Traditional Chinese citations. Visit the bilingual reader’s listing.
-Which source supports English?
-
-On the *Winter Notes* 2.4.0 page, choose [**Keep this release**](../product-visits/keeprelease.md).
-Open the shortlist and choose the desktop ZIP. Keep the preview release
-in the same tab. Open **On shortlist (2)** and retry the stable release.
-What changed under **Review file choice**?
-
-Two Birch ZIP files share a name. [Change the target CPU](../product-visits/repick.md) from arm64 to x64.
-Can either run with glibc 2.31? Which file stays checked?
+On June’s Windows release, [follow the bilingual reader’s requirement](release-choices.md#follow-a-language-pack).
+Which *Parallel text runtime* does it name? On a software shortlist,
+[compare two ZIPs](release-choices.md#compare-two-downloads) with identical names. Which lists arm64?
 
 ### Compare model releases against the same baseline
 
-Save a [model comparison](../product-visits/modelbrief.md) with a 7% error ceiling. Two labs disagree.
-[Try the other Kestrel](../product-visits/modelsheets.md) via **Copy and change B**.
-Keep release A fixed. In [**Compare sheets**](../product-visits/sheetdiff.md), check Kestrel
-IDs ending in 14 and 13. The first scored zero on the timetable test.
-The second lacks a translation score. How does **Outside this sheet**
-differ from **Not reported**? Check each target.
-Back in **Saved sheets**, compare the sheet address and [dated record](../product-visits/modelrecord.md).
-Can a colleague identify each lab’s qualifying release without your note?
+[Take a decision sheet to another browser](release-choices.md#carry-a-decision-sheet).
+Two releases say *Kestrel 3.3*. Which scored zero? When a report changes,
+can you still show a colleague the figures you read yesterday?
 
 ## Follow one item through delivery
 
