@@ -442,3 +442,19 @@ for Offered. Promise one of three to someone. Use another tray for the second co
 verify only the remaining offer before the next meeting. A total alone can double-promise
 one copy. Keep names, contacts and addresses outside the table. Use the existing gallery
 when a photograph is the only way to distinguish print runs. No marketplace is involved.
+
+## Answer a musical phrase
+
+### Trade two bars with a recording
+
+**Direct.** An [exercise in Elements of Jazz](https://mro.massey.ac.nz/server/api/core/bitstreams/5d8678b4-1ca1-4b01-b01f-fa362f54e907/content#page=155)
+leaves two bars after each recorded example. For one short call, use your own recording
+in [Audio player](../../products/creation/assets.md#repeat-a-phrase). Select two bars by ear.
+Set speed to 1× and start a loop with time to answer. Try the same call with a different
+ending. Clear the checkbox to check whether both ends still meet on the beat.
+
+Try the next phrase without preparing a second track. Compare with inserting silence in
+[Audacity](https://manual.audacityteam.org/man/silence.html). Keep the editor if the player
+needs a file for rehearsal. There is no beat detection, score or backing track during the
+gap. A busy browser [can delay a repeat](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer).
+Use a metronome or a dedicated practice track when timing is critical.

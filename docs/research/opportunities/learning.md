@@ -323,3 +323,21 @@ column and an actual second entry in the old issue. Both old records should be a
 to inspect. Compare pages and credited authors before changing either. Even the same
 title in one issue could belong to two reviewers. Use the journal's citation manager
 for full references. Keep the original when this check takes longer than sorting it.
+
+## Practise an answer aloud
+
+### Leave room to repeat one sentence
+
+**Direct.** A [language learner](https://www.reddit.com/r/languagelearning/comments/svzl51/)
+wants a pause as long as each phrase. In [Audio player](../../products/creation/assets.md#repeat-a-phrase)
+select one troublesome sentence yourself. Turn on **Loop** and the equal pause. Try
+three replies at normal speed without pressing Pause. Choose a new sentence during
+the gap. Check that the old voice never starts up over the new selection.
+
+Would a tutor reuse this for one difficult phrase instead of pausing a phone?
+Write down the two times for the next lesson. The player keeps no recording of you.
+At a different speed the pitch changes. [Reytool](https://reytool.com/shadowing-audio-loop-trainer/)
+offers pitch preservation. For the rest of that learner's request, [ShadowSub](https://shadowsub.com/shadowing-audio-pauser)
+offers automatic phrase detection and export free. [Repete Plus](https://nackpan.net/blog/repete-plus/)
+has free tools and lists premium at ¥200 monthly. Keep the manual step only when choosing
+one passage is an advantage.
