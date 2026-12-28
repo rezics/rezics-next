@@ -1377,8 +1377,8 @@ test('canonical reader links preserve native occurrence, frozen release and boun
 test('interactive reading returns only to the exact local chapter and its originating contents window', async () => {
   const { hostedBookHref, hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
   const { narrataPlayHref } = await import('../src/narrata/book');
-  const { freeReadingHref, parsePlaySearch, playReadingLinks, trialReturnHref } =
-    await import('../src/narrata/reading-address');
+  const { parsePlaySearch } = await import('../src/narrata/play-route');
+  const { freeReadingHref, playReadingLinks, trialReturnHref } = await import('../src/narrata/reading-address');
   const { withBookCatalogueReturn } = await import('../src/books/reader/catalogue-navigation');
   const book = createIllustrativeHostedBook();
   const origin = book.contents(ids.nested, illustrativeBookCursor);
