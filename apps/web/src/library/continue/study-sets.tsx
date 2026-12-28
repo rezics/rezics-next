@@ -3,6 +3,7 @@ import { ChevronRightIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
+import { useStudyText } from './reading-sync';
 import { passageId, setLimit, setNameLimit, setNameKey, type StudyCard, type StudySet } from './study-deck';
 
 export type SetView = 'list' | 'new' | 'edit';
@@ -25,6 +26,7 @@ type Props = {
 };
 
 export function StudySets({ view, sets, active, cards, now, held, busy, selected, save, cancel, select }: Props) {
+  const sync = useStudyText();
   const original = view === 'edit' ? active : undefined;
   const [name, setName] = useState(original?.name ?? '');
   const [confirm, setConfirm] = useState(false);
@@ -118,7 +120,9 @@ export function StudySets({ view, sets, active, cards, now, held, busy, selected
           <p className="text-base font-semibold" dir="auto">
             {original.name}
           </p>
-          <p>{m.study_group_confirm()}</p>
+          <p>
+            {m.study_group_confirm()} {sync?.changes}
+          </p>
           <Button
             variant="destructive"
             disabled={busy}
@@ -155,7 +159,7 @@ export function StudySets({ view, sets, active, cards, now, held, busy, selected
           <p>{m.study_group_changes({ added, removed, count: selected.size })}</p>
           {!!original?.retired && <p>{m.study_group_retired({ count: original.retired })}</p>}
           <p className="text-muted-foreground">
-            {m.study_group_scope()} {m.study_group_file()}
+            {sync?.sets ?? m.study_group_scope()} {m.study_group_file()}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button

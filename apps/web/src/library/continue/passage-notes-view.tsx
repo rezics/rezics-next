@@ -12,6 +12,7 @@ import {
 } from '@rezics/ui/shadcn/combobox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
+import { useReadingSync, useSyncText } from './reading-sync';
 import { comparisonLabels, ComparisonReference } from './comparison-reference';
 import { PassageNoteTransfer } from './passage-note-transfer';
 import { passageId } from './study-deck';
@@ -24,6 +25,7 @@ import {
   noteTarget,
   passageNoteLimit,
   passageNotes,
+  passageNotesSync,
   type NotePlace,
   type NoteRequest,
   type PassageNote,
@@ -63,6 +65,7 @@ export function usePassageNotes({
   const [confirm, setConfirm] = useState<'delete' | 'discard'>();
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [transferring, setTransferring] = useState(false);
   const operation = useRef<AbortController | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const finder = useRef<HTMLInputElement>(null);
@@ -71,11 +74,18 @@ export function usePassageNotes({
   const editing = draft !== undefined;
   const exact = typeof check === 'object';
   const peers = rows.map(noteTarget);
+  const sync = useSyncText(reader, 'passage-notes');
+  const control = useReadingSync(reader, passageNotesSync, !enabled || transferring || !!place || busy, () =>
+    setRevision((n) => n + 1),
+  );
 
   useLayoutEffect(() => {
     setRows([]);
     close();
-    if (!enabled || !reader) return;
+    if (!enabled || !reader) {
+      setTransferring(false);
+      return;
+    }
     const controller = new AbortController();
     void passageNotes(reader, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
@@ -237,7 +247,7 @@ export function usePassageNotes({
   function status() {
     if (busy) return m.library_passage_loading();
     if (failure === 'stale') return m.library_report_excerpt_stale();
-    if (failure === 'conflict') return m.library_passage_note_conflict();
+    if (failure === 'conflict') return sync?.conflict ?? m.library_passage_note_conflict();
     if (failure === 'full') return m.library_passage_note_full({ limit: noteLimit });
     if (failure) return m.library_passage_note_storage();
     if (check === 'missing') return m.library_passage_missing();
@@ -302,6 +312,8 @@ export function usePassageNotes({
         )
       )}
       <PassageNoteTransfer
+        open={transferring}
+        setOpen={setTransferring}
         reader={reader}
         rows={rows}
         disabled={disabled}
@@ -313,6 +325,7 @@ export function usePassageNotes({
         }}
         show={show}
       />
+      {control}
     </div>
   );
   const has = (target: PassageKey) => rows.some((row) => noteKey(row) === passageId(target));
@@ -334,7 +347,7 @@ export function usePassageNotes({
     <ResponsiveDialog
       open={!!place && enabled}
       title={selecting ? m.library_report_excerpt() : title}
-      description={selecting ? m.library_report_excerpt_scope() : m.library_passage_note_scope()}
+      description={selecting ? m.library_report_excerpt_scope() : (sync?.note ?? m.library_passage_note_scope())}
       closeLabel={m.library_destination_close()}
       onOpenChange={(value) => {
         if (!value) dismiss();
@@ -426,7 +439,9 @@ export function usePassageNotes({
           )}
           {confirm && (
             <p role="alert">
-              {confirm === 'delete' ? m.library_passage_note_delete() : m.library_passage_note_discard()}
+              {confirm === 'delete'
+                ? (sync?.remove ?? m.library_passage_note_delete())
+                : m.library_passage_note_discard()}
             </p>
           )}
           {!selecting && (

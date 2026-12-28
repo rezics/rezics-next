@@ -1,18 +1,29 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Star } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useReaderCurrentOrigin } from '../session/reader';
-import { issueKey, withMarks } from './issue-marks';
-import { readStars, setIssueStar } from './issue-stars';
+import { AccountSync } from '../account-sync';
+import { isPublicationScopeId } from '../threads/publication-scope';
+import { getLocale } from '../paraglide/runtime.js';
+import { issueMarkHints } from './issue-mark-hints';
+import { withMarks } from './issue-marks';
+import { issueStarAdapter, readStars, setIssueStar } from './issue-stars';
 import { operations, Retry, useUpdateRead } from './update-read';
 
 type Target = { accountId: string; threadId: string; title: string };
 
-export function ArchiveStar(props: Target) {
+export function ArchiveStarSync({ onApplied }: { onApplied: () => void }) {
+  const origin = useReaderCurrentOrigin('archive-stars', operations);
+  const reader = origin.current(0, false) ? origin.subject : null;
+  const adapter = useMemo(() => (isPublicationScopeId(reader) ? issueStarAdapter(reader) : null), [reader]);
+  return adapter && <AccountSync key={adapter.owner} adapter={adapter} onApplied={onApplied} />;
+}
+
+export function ArchiveStar(props: Target & { revision: number }) {
   const { accountId, threadId } = props;
-  const query = useUpdateRead(['star', accountId, threadId], true, async ({ data }) => {
-    const [starred] = await withMarks((db) => readStars(db, [issueKey(data.subject, accountId, threadId)]));
+  const query = useUpdateRead(['star', accountId, threadId, props.revision], true, async ({ data, signal }) => {
+    const [starred] = await withMarks((db) => readStars(db, data.subject, [{ accountId, threadId }], signal));
     return starred!;
   });
   if (query.isError) return <Retry message={m.feeds_queue_blocked()} retry={() => void query.refetch()} />;
@@ -60,7 +71,7 @@ export function IssueStar({
   title: string;
   change: () => void;
 }) {
-  const action = starred ? m.feeds_queue_unstar() : m.feeds_queue_star();
+  const action = starred ? m.feeds_queue_unstar() : issueMarkHints[getLocale()].star;
   return (
     <Button
       variant="ghost"

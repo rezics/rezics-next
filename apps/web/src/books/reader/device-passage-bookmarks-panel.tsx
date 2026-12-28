@@ -1,8 +1,21 @@
+import { QueryClientContext } from '@tanstack/react-query';
+import { readerSessionSource } from '../../reader/lifetime';
+import { quotationCopy } from './quotation-sync-copy';
+import { QuotationSync } from './quotation-sync';
+import { isQuotationOwner } from './quotation-sync-store';
 import { BookmarkPassage, usePassageDraft } from './passage-bookmark-draft';
 import { PassageBookmarkRow } from './passage-bookmark-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MonitorSmartphone } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useContext,
+  useSyncExternalStore,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
@@ -27,15 +40,7 @@ type DeviceAction =
 
 const bookmarkActionClassName = 'ui-control-sm py-1 text-start';
 
-export function DevicePassageBookmarks({
-  chapter,
-  page,
-  viewer,
-  locale,
-  isCurrent,
-  position,
-  reopen,
-}: {
+type Props = {
   chapter: PassageBookmarkChapter;
   page: BookChapterPage;
   viewer: string;
@@ -43,6 +48,69 @@ export function DevicePassageBookmarks({
   isCurrent: () => boolean;
   position: ReaderPassagePosition;
   reopen: (address: DevicePassageAddress) => void;
+};
+
+export function DevicePassageBookmarks(props: Props) {
+  const { viewer, chapter, page, isCurrent } = props;
+  const session = readerSessionSource(useContext(QueryClientContext));
+  const revision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
+  const syncPanel = useRef<HTMLDetailsElement>(null);
+  const admitted = useCallback(() => {
+    const account = session.read();
+    return (
+      account?.state === 'signed-in' &&
+      account.subject === viewer &&
+      isQuotationOwner(viewer) &&
+      session.snapshot() === revision &&
+      isCurrent()
+    );
+  }, [session, viewer, revision, isCurrent]);
+  const retained = (address: DevicePassageAddress) =>
+    address.publicationRevisionId !== (page.currentReleaseRevisionId ?? chapter.publicationRevisionId) ||
+    (address.occurrenceId === chapter.occurrenceId && !samePassageChapter(address, chapter));
+  const sync = admitted();
+  return (
+    <>
+      <DeviceList
+        {...props}
+        retained={retained}
+        showSync={
+          sync
+            ? () => {
+                const panel = syncPanel.current;
+                if (!admitted() || !panel) return;
+                panel.open = true;
+                panel.querySelector('summary')?.focus();
+              }
+            : undefined
+        }
+      />
+      {sync && (
+        <QuotationSync
+          {...props}
+          key={viewer + revision}
+          controls={syncPanel}
+          isCurrent={admitted}
+          retained={retained}
+        />
+      )}
+    </>
+  );
+}
+
+function DeviceList({
+  chapter,
+  page,
+  viewer,
+  locale,
+  isCurrent,
+  position,
+  reopen,
+  retained,
+  showSync,
+}: Props & {
+  retained: (address: DevicePassageAddress) => boolean;
+  showSync: (() => void) | undefined;
 }) {
   const [rows, setRows] = useState<DevicePassageBookmark[]>([]);
   const draft = usePassageDraft(position);
@@ -206,13 +274,6 @@ export function DevicePassageBookmarks({
     void reveal(address);
   }
 
-  function opensRetainedBody(address: DevicePassageAddress) {
-    return (
-      address.publicationRevisionId !== (page.currentReleaseRevisionId ?? chapter.publicationRevisionId) ||
-      (address.occurrenceId === chapter.occurrenceId && !samePassageChapter(address, chapter))
-    );
-  }
-
   const message =
     feedback === 'limit'
       ? m.book_reader_bookmarks_limit({}, options)
@@ -329,6 +390,21 @@ export function DevicePassageBookmarks({
             ))}
           </ol>
         ) : null}
+        {showSync && rows.some(({ address }) => address.quotation && samePassageChapter(address, chapter)) && (
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="ui-control-sm justify-self-start"
+            disabled={busy}
+            onClick={() => {
+              if (controls.current) controls.current.open = false;
+              showSync();
+            }}
+          >
+            {quotationCopy[locale].title}
+          </Button>
+        )}
         {rows.length ? (
           <ul className="min-w-0 divide-y">
             {rows.map(({ id, address, name }) => (
@@ -339,7 +415,7 @@ export function DevicePassageBookmarks({
                 locale={locale}
                 busy={busy}
                 elsewhere={!samePassageChapter(address, chapter)}
-                retained={opensRetainedBody(address)}
+                retained={retained(address)}
                 open={() => void access({ kind: 'open', row: { id, address, name } })}
                 remove={() => void access({ kind: 'remove', id })}
               />

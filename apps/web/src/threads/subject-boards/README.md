@@ -19,6 +19,32 @@ scope. Export writes the native extension envelope. The file reader accepts at m
 definition and version, validates the board and strips attachment references. Blank templates are
 already reset when exported. A full file preserves notes, labels, occurrence keys and order.
 
+### My boards
+
+Only standalone Rank provides the signed-in library. The Post picker and reviewed SDK export
+still use the browser store. A browser board needs an explicit **Save to My boards** after
+opening it. This writes a new ID in a separate database for the verified account. The original
+has no owner and stays accessible to other users of the browser. Each library has its own 16
+slots. Sign-in and sync enrollment never enumerate the shared database.
+
+The `rank-boards` adapter reads only that account’s saved boards. Each ID carries the save time
+and validated board including ordinary notes and placements. Local version, owner, previews,
+upload references, Challenge sessions, passes and reasons stay out. Preview access is checked
+again on open. Account changes retire the authoring workspace. Every committed account edit or
+removal signals sync. Incoming writes compare the expected payload under the same write lock,
+issue a fresh local version and refresh the saved list. A changed open board retains its history
+and offers a separate copy. A pending comparison rechecks the selected version in its own library.
+
+[Chrome’s account choices](https://support.google.com/chrome/answer/165139?hl=en) separate
+sign-in from choosing the data to keep. [Chromium’s bookmark uploader](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/sync_bookmarks/bookmark_local_data_batch_uploader.cc)
+supports migration by selected ID. Rank takes one inspected board at a time because the browser
+store can belong to several people. Both local and incoming changes rely on
+[IndexedDB transaction scheduling](https://www.w3.org/TR/IndexedDB-3/#transaction-scheduling)
+to serialize overlapping writes across tabs. To review, save a guest board in `pages-rank--blank`,
+then open `pages-rank--account-boards` in the same browser and choose which board to keep.
+
+### Discussion handoff
+
 Signed-in handoff uses the template editor’s tab-local, reader-retired invitation mechanism. A 45-second
 handoff carries a board in memory to the ordinary global discussion creation route. A dedicated
 Rank site admits only that exact composer path from Discussions. The worker, client router and both
@@ -81,7 +107,7 @@ if (result.kind === 'ready') {
 `isCurrent` must synchronously check the exact selection and live grant before and after the read.
 `readSelected(id, current)` returns the current `{ id, version, board }` or `null`, directly or by
 promise. A reader that waits before accessing the source should recheck `current()` then.
-For an approved **Saved boards** row on the same browser origin use
+For an approved **This browser** row on the same browser origin use
 `exportSavedRank(selection, isCurrent)`. It rechecks after opening IndexedDB and reads only
 that key in a read-only transaction. Neither entry lists boards, reads an unsent composer,
 looks up Subjects, writes a file or grants publication.
@@ -176,9 +202,9 @@ selection for comparison. Neither path writes a save or changes the editor's
 save target. Both stay inside the same subject-bound workspace. Browser saves
 remain device-wide.
 
-Use the existing bounded picker and its 16-save limit. The short version reference
+Each library has its own 16-save limit. The short version reference
 helps distinguish rows. On confirmation [read one key](rank-storage.ts) and require
-the reviewed ID and full version. Ignore completion after dismissal, reselection
+the reviewed library, ID and full version. Ignore completion after dismissal, reselection
 or workspace retirement. A missing, changed or unreadable save needs another
 selection. Compare the reviewed snapshot in memory until the reader leaves it.
 Updates after admission never silently rebase a correction.

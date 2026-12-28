@@ -130,6 +130,22 @@ Save or cancel a draft before changing sheets. Check for intervening writes befo
 record. Confirm removal of the active sheet separately. Clearing an unreadable record discards
 the entire local set for that scope. Report access and publication remain independent.
 
+**Account sync** is optional. Sign in and open **Reports → Decision sheet → Benchmark sheets**.
+Choose **Enable sync** to include the sheets and notes already saved here for this account.
+Guest sheets and other profiles stay separate. Keep using the editor offline. Saved changes
+and deletions can sync when you reconnect. A file added to a synced sheet collection follows
+the same rules, including the separate choice to keep the file’s note.
+
+Sync each ordered pair independently. Save the name, requirements, original evidence
+fingerprints, targets and note together. Keep the active selection and list order on the
+device. A new pair fills an open slot. Review competing edits to the same pair and make
+room before accepting a fifth pair. Incoming sheets carry no report data or conclusions
+about access. Read the public evidence again, even when a replacement uses the same IDs.
+If another device changes a sheet during editing, copy the draft before cancelling.
+The editor keeps it visible and rejects a stale save. Use **Review changes** to choose
+between competing saved versions. **Stop on this device** keeps local sheets. **Clear
+account copy** removes all synced sheets from the account and keeps the local copies.
+
 **Compare sheets** opens a [two-sheet review](research/product-visits/sheetdiff.md) for
 the active sheet and one other with the identical release A ID. Read the union of their ordered
 report scopes once per review, up to ten reads, twenty reports and 23 subject or release IDs for

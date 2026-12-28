@@ -14,6 +14,8 @@ import {
 } from './study-practice';
 import { StudyBreak, type BreakAction } from './study-break';
 import { StudySelection, StudyHint } from './study-selection';
+import { StudySyncText, useReadingSync, useSyncText } from './reading-sync';
+import { studySync } from './study-sync';
 import { StudyTransfer } from './study-transfer';
 import { changedDeck, editStudySet, type StudyChange } from './study-log';
 import { StudyHolds } from './study-holds';
@@ -197,6 +199,20 @@ export function useStudyCards({
       pending.current?.abort();
     };
   }, [ready, reader, revision]);
+
+  const sync = useSyncText(reader, 'study');
+  const control = useReadingSync(
+    reader,
+    studySync,
+    !ready || busy || !!draft || !!practice || mode !== 'review',
+    () => {
+      // A refreshed deck cannot inherit a revealed answer or an Undo from a different version.
+      hideSource();
+      setUndo(undefined);
+      setHeld(new Set());
+      setRevision((n) => n + 1);
+    },
+  );
 
   const expires = deck?.paused?.expires;
   const upcoming = expires && expires > now ? Math.min(expires, cards[due]?.due ?? Infinity) : cards[due]?.due;
@@ -486,37 +502,41 @@ export function useStudyCards({
   const studyPanel =
     !ready || (!deck && !storage) ? null : (
       <div className="min-w-0 text-sm wrap-anywhere">
-        <button
-          type="button"
-          ref={toggle}
-          aria-expanded={expanded}
-          className="group flex min-h-10 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-start font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-          onClick={() => (expanded ? pauseStudy() : review(current?.target))}
-          disabled={busy || editing}
-        >
-          <LayersIcon aria-hidden className="size-4" />
-          {label}
-          {cards.length > 0 && (
-            <span className="font-normal text-muted-foreground">
-              {practice?.selection || practice?.resumed
-                ? !expanded && selectionProgress(practice)
-                : m.study_count({ due, total: cards.length })}
-              {!expanded && !practice && expires && expires > now && (
-                <> · {m.study_break_until({ date: date(expires) })}</>
-              )}
-              {!expanded && !practice && held.size > 0 && <> · {m.study_held({ count: held.size })}</>}
-            </span>
-          )}
-          <ChevronDownIcon aria-hidden className="size-4 group-aria-expanded:rotate-180" />
-        </button>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <button
+            type="button"
+            ref={toggle}
+            aria-expanded={expanded}
+            className="group flex min-h-10 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-start font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+            onClick={() => (expanded ? pauseStudy() : review(current?.target))}
+            disabled={busy || editing}
+          >
+            <LayersIcon aria-hidden className="size-4" />
+            {label}
+            {cards.length > 0 && (
+              <span className="font-normal text-muted-foreground">
+                {practice?.selection || practice?.resumed
+                  ? !expanded && selectionProgress(practice)
+                  : m.study_count({ due, total: cards.length })}
+                {!expanded && !practice && expires && expires > now && (
+                  <> · {sync?.until.replace('{date}', date(expires)) ?? m.study_break_until({ date: date(expires) })}</>
+                )}
+                {!expanded && !practice && held.size > 0 && <> · {m.study_held({ count: held.size })}</>}
+              </span>
+            )}
+            <ChevronDownIcon aria-hidden className="size-4 group-aria-expanded:rotate-180" />
+          </button>
+          {control}
+        </div>
         {storage && (
           <div ref={warning} role="alert" className="flex scroll-my-24 flex-wrap items-center gap-2">
             {conflict
-              ? deck
-                ? mode === 'transfer'
-                  ? m.study_transfer_changed()
-                  : m.study_conflict()
-                : m.study_round_changed()
+              ? (sync?.conflict ??
+                (deck
+                  ? mode === 'transfer'
+                    ? m.study_transfer_changed()
+                    : m.study_conflict()
+                  : m.study_round_changed()))
               : storage === 'admission'
                 ? m.library_passage_error()
                 : m.study_storage()}
@@ -574,7 +594,7 @@ export function useStudyCards({
                 </Button>
               </div>
             ) : (
-              <p className="text-muted-foreground">{m.study_scope()}</p>
+              <p className="text-muted-foreground">{sync?.study ?? m.study_scope()}</p>
             )}
             {mode === 'held' ? (
               <StudyHolds
@@ -726,7 +746,9 @@ export function useStudyCards({
                 <StudyQuestion current={current} cards={cards} practice={!!practice} revealed={!!answer} />
                 {mode !== 'review' ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <p>{mode === 'remove' ? m.study_confirm() : m.study_choose()}</p>
+                    <p>
+                      {mode === 'remove' ? m.study_confirm() : m.study_choose()} {mode === 'remove' && sync?.changes}
+                    </p>
                     <Button variant="outline" size="sm" disabled={busy} onClick={cancel}>
                       {m.action_cancel()}
                     </Button>
@@ -913,7 +935,7 @@ export function useStudyCards({
     );
   return {
     studyAction,
-    studyPanel,
+    studyPanel: studyPanel && <StudySyncText.Provider value={sync}>{studyPanel}</StudySyncText.Provider>,
     studying: expanded,
     editing,
     pauseStudy,

@@ -25,6 +25,7 @@ type Props = {
   picks?: { items: IssueRef[]; full: boolean; toggle: (item: QueueRow) => void };
   opened?: string | undefined;
   preview?: boolean;
+  onReview?: (active: boolean) => void;
   alongside?: QueueRow[] | undefined;
   open: (event: MouseEvent<HTMLAnchorElement>, item: QueueRow) => void;
 };
@@ -41,6 +42,7 @@ export function QueueRows({
   opened,
   preview,
   alongside,
+  onReview,
 }: Props) {
   const origin = useReaderCurrentOrigin('queue-page', operations);
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
@@ -57,6 +59,12 @@ export function QueueRows({
     if (step.failed && document.activeElement === document.body) retry.current?.querySelector('button')?.focus();
   }, [step.failed]);
   const pending = saving || !!step.active;
+  const reviewing = selected !== undefined || pending;
+  useLayoutEffect(() => {
+    if (!reviewing || !onReview) return;
+    onReview(true);
+    return () => onReview(false);
+  }, [reviewing, onReview]);
   const peers = identityPeers(
     alongside ? [...items, ...alongside] : items,
     (item) => item.threadId,
@@ -83,6 +91,7 @@ export function QueueRows({
     const ok =
       'read' in change
         ? await setIssuesRead(
+            origin.subject,
             items.filter((item) => keys.includes(item.key)),
             change.read,
             current,

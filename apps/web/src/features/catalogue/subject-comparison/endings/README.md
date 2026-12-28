@@ -55,11 +55,42 @@ memory and, once saved, in browser storage. The view adds no requests or saved f
 
 ## Save, return and share
 
-Save explicitly in this browser. The key separates the current account from the shared guest slot.
-Anyone with access to the browser profile may read device storage. Compare saves only the private
-rule, selected IDs, guide data and per-path checklist positions. It checks the former saved value
-before replacing it and reads back the written value. A changed or inaccessible store leaves the
-draft in memory. Reopen to load another tab’s changes. Clear removes the local copy.
+Save explicitly in this browser, including offline. Each signed-in account has a separate device
+copy. Guests share a browser slot. Anyone with access to the browser profile may read device
+storage. Compare checks the previous value and reads back each write. Inaccessible storage leaves
+the draft in memory.
+
+### Continue on another device
+
+On either page open **Ending guides** and choose **Enable sync** on each device you want to use.
+That decision includes the current account’s existing saved shortlist, private guides, cited sources,
+checklists and preferences on this device. Guest and other account copies stay separate. Saving
+updates the device first. While enabled, the [account control](../../../../account-sync/index.tsx)
+syncs saved changes and deletions automatically, including on return or reconnect. Check its status
+before switching devices. **Clear** on the shortlist removes saved entries and preferences and
+syncs those deletions when enabled. **Stop on this device** leaves its local copy in place.
+
+Each [title](sync.ts) has its own document keyed by Subject ID. Keep release choices, routes and
+their exact checklist positions together. Preferences travel separately, with no document for
+defaults. Concurrent additions with the same selection position use Subject ID as the tie breaker.
+The public address, previews, unsaved edits and spoiler disclosures never enter these documents.
+A clean shelf reopens concealed after incoming changes and checks public identity again.
+
+An open edit stays in place. Save combines changes to different titles. If the same title or
+preferences changed, confirm **Use my changes** to replace the overlapping edits, or **Discard and
+reload** to return to the saved shelf. Another change invalidates the replacement decision.
+If two already saved copies disagree, open **Review changes** in the account control. Compare the
+device and account versions before keeping one. Summaries omit guide text and verdicts.
+
+[HTML Web Storage](https://html.spec.whatwg.org/multipage/webstorage.html#webstorage) warns that
+separate windows cannot assume a storage lock. Following the [Web Locks editor example](https://www.w3.org/TR/web-locks/),
+account saves and incoming updates take the same exclusive lock for that device key. Recheck the
+current reader and expected data inside the lock. Browsers without Web Locks retain local saving
+only. Validate every document against the shelf model and the 1 MiB UTF-8 limit before syncing.
+A large shelf can span several documents. An oversized title stays intact on the device and blocks
+sync until the reader reduces it. Save a copy of a release before removing it.
+
+### Follow and exchange a guide
 
 Switch releases and paths in the guide. Check choices in order, or undo the last check. The position
 belongs to the selected path. A changed path, prerequisite or sequence resets its position. Removing

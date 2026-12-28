@@ -8,16 +8,7 @@ const fileSchema = v.strictObject({
   format: v.literal(format),
   version: v.literal(1),
   sourceAccountId: hostedId,
-  cards: v.pipe(
-    studyCards,
-    v.minLength(1),
-    v.check((cards) =>
-      cards.every(
-        ({ reviews, misses, days }) =>
-          reviews < Number.MAX_SAFE_INTEGER && misses <= reviews && (days ? reviews > misses : !reviews || misses > 0),
-      ),
-    ),
-  ),
+  cards: v.pipe(studyCards, v.minLength(1)),
 });
 
 // The same closed schema projects the download and rejects foreign fields on input.

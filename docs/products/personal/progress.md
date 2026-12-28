@@ -22,7 +22,7 @@ doesn’t put a book here.
   follows. A different next chapter may be an insertion. A revision can have
   the same title as the earlier text. Open any of these from the beginning
   without moving your save. **Back to Books** checks the page again.
-- A read mark applies to that text in this browser. If you read five while
+- A read mark applies to that exact text. If you read five while
   keeping a passage in four, **Continue → Catch up** can find the next
   unmarked chapter. A missing mark doesn’t prove you haven’t read it.
 
@@ -42,9 +42,16 @@ Your saved passage stays put. Mark a chapter read when you finish it.
 If a book changes, [check the choices again](../../../apps/web/src/library/continue/chapter-queue.md#choose-a-reading-order).
 Leaving or reloading clears an unsaved order. To keep one, choose
 [**Save on device**](../../../apps/web/src/library/continue/chapter-queue.md#keep-an-order-for-another-day)
-and name it. In the same browser and account, open **Catch up → Saved orders**.
-Review changed chapters before starting. Each of the eight saved orders can
-hold up to eight chapters. Clearing site data removes them.
+or **Save order** and name it. Open **Catch up → Saved orders** to return.
+Review changed chapters before starting. Keep up to eight orders of eight
+chapters each.
+
+To switch devices, choose **Sync with account** in Catch up for chapter marks.
+Use the separate control inside **Saved orders** for names and chapter references.
+Confirm on each device to include existing copies and sync later changes and
+deletions. Neither choice moves your saved passage. If two devices change one
+order differently, [review the versions](../../../apps/web/src/library/continue/chapter-queue.md#use-another-device).
+Clearing browser data removes local copies and unsynced changes.
 
 ## Resume or start again
 

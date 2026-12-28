@@ -56,7 +56,11 @@ In **Review guide changes**, choose the readings and preview the new private
 list. For a [repeated reading](../research/product-visits/guidecontinuity.md)
 compare the original selection number, current assignment and editable note.
 **Review question saved in this browser** shows the [local preparation](collections.md#preparing-for-one-reading)
-for just that visit. On a shared browser check whose question it is. **Add to
+for just that visit. On a shared browser check whose question it is.
+With [reading sync](collections.md#sync-selected-club-readings) enabled,
+**Review my account question** uses only this reader’s account shelf.
+Check the same shelf before adding. A switch of account or shelf cannot
+substitute another answer in an open preview. **Add to
 my note** appends the text on a new line. Undo the addition or edit the draft
 before creating the list. Returning to selection keeps the edited note. Only
 creating the new list sends the text as an ordinary note. Anyone the reader
@@ -69,7 +73,7 @@ save the revised assignment first. Skip changed or unavailable destinations,
 extra readings, blank questions, duplicates and scheduled notes. Never create
 a schedule from an answer. Keep the entire note within 1,000 characters.
 
-Before revealing or appending, repeat the owner comparison and check the local
-save again. A lost comparison hides the source and leaves the personal draft
+Before revealing or appending, repeat the owner comparison and check the selected
+shelf again. A lost comparison hides the source and leaves the personal draft
 recoverable. Reopen the preview for a changed local answer. Leave both existing
-lists, the browser save, completion, private reading marks and discussion alone.
+lists, the saved preparation, completion, private reading marks and discussion alone.

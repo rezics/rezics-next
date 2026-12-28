@@ -1,0 +1,88 @@
+import type { Locale } from '../../paraglide/runtime.js';
+
+export const quotationCopy = {
+  en: {
+    title: 'Quotation sync',
+    scope:
+      'Enabling sync leaves device bookmarks private. Choose a bookmark to copy its name and exact position without the quoted text.',
+    pick: 'From this chapter on this device',
+    hint: 'Save an exact match in Device bookmarks, then choose it here.',
+    add: 'Copy for sync',
+    kept: 'Saved for sync',
+    changed: 'Bookmarks changed. Reopen to check them.',
+    full: 'Quotation storage is full. Remove a saved copy to make room.',
+  },
+  de: {
+    title: 'Zitatstellen synchronisieren',
+    scope:
+      'Nur ausgewählte Namen und genaue Positionen werden synchronisiert. Zitattexte bleiben ausgenommen. Gerätelesezeichen bleiben getrennt.',
+    pick: 'Aus diesem Kapitel auf diesem Gerät',
+    hint: 'Speichere einen genauen Treffer in den Gerätelesezeichen und wähle ihn dann hier aus.',
+    add: 'Für die Synchronisierung kopieren',
+    kept: 'Für die Synchronisierung gespeichert',
+    changed: 'Die Lesezeichen haben sich geändert. Öffne die Liste erneut.',
+    full: 'Der Speicher ist voll. Entferne eine gespeicherte Kopie.',
+  },
+  es: {
+    title: 'Sincronizar citas',
+    scope:
+      'Solo se sincronizan los nombres y las posiciones exactas que elijas. Se omite el texto citado. Los marcadores del dispositivo se mantienen aparte.',
+    pick: 'De este capítulo en el dispositivo',
+    hint: 'Guarda una coincidencia exacta en los marcadores del dispositivo y selecciónala aquí.',
+    add: 'Copiar para sincronizar',
+    kept: 'Guardado para sincronizar',
+    changed: 'Los marcadores cambiaron. Vuelve a abrir la lista.',
+    full: 'No hay espacio. Elimina una copia guardada.',
+  },
+  fr: {
+    title: 'Synchroniser les citations',
+    scope:
+      'Seuls les noms et les positions exactes choisis sont synchronisés. Le texte cité est exclu. Les signets de l’appareil restent séparés.',
+    pick: 'Dans ce chapitre sur cet appareil',
+    hint: 'Enregistrez une correspondance exacte dans les signets de l’appareil, puis sélectionnez-la ici.',
+    add: 'Copier pour synchroniser',
+    kept: 'Enregistré pour la synchronisation',
+    changed: 'Les signets ont changé. Rouvrez la liste pour les vérifier.',
+    full: 'Espace insuffisant. Supprimez une copie enregistrée.',
+  },
+  ja: {
+    title: '引用位置の同期',
+    scope: '選んだ名前と正確な位置だけを同期します。引用文は含まれません。端末のしおりは別に残ります。',
+    pick: 'この端末に保存したこの章の引用位置',
+    hint: '端末のしおりに一致箇所を保存してから、ここで選んでください。',
+    add: '同期用にコピー',
+    kept: '同期用に保存済み',
+    changed: 'しおりが変更されました。開き直して確認してください。',
+    full: '空き容量がありません。保存したコピーを削除してください。',
+  },
+  ko: {
+    title: '인용 위치 동기화',
+    scope: '선택한 이름과 정확한 위치만 동기화합니다. 인용문은 제외되며 기기의 책갈피는 별도로 유지됩니다.',
+    pick: '이 기기에 저장된 이 장의 인용 위치',
+    hint: '일치하는 위치를 기기 책갈피에 저장한 뒤 여기에서 선택하세요.',
+    add: '동기화용으로 복사',
+    kept: '동기화용으로 저장됨',
+    changed: '책갈피가 변경되었습니다. 다시 열어 확인하세요.',
+    full: '저장 공간이 부족합니다. 저장한 사본을 삭제하세요.',
+  },
+  'zh-Hans': {
+    title: '同步引文位置',
+    scope: '只同步你选中的书签名称和准确位置，不含引文内容。设备书签单独保留。',
+    pick: '本设备上保存的本章引文位置',
+    hint: '先在设备书签中保存准确的匹配位置，再到这里选择。',
+    add: '复制到同步列表',
+    kept: '已保存到同步列表',
+    changed: '书签已更改，请重新打开列表查看。',
+    full: '存储空间已满，请删除已保存的副本。',
+  },
+  'zh-Hant': {
+    title: '同步引文位置',
+    scope: '只同步你選取的書籤名稱和確切位置，不含引文內容。裝置書籤另外保留。',
+    pick: '此裝置儲存的本章引文位置',
+    hint: '先在裝置書籤中儲存確切的相符位置，再到這裡選取。',
+    add: '複製到同步清單',
+    kept: '已儲存到同步清單',
+    changed: '書籤已變更，請重新開啟清單查看。',
+    full: '儲存空間已滿，請刪除已儲存的副本。',
+  },
+} satisfies Record<Locale, Record<string, string>>;

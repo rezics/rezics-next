@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./protocol": "./src/protocol.ts",
+    "./account-sync": "./src/account-sync.ts",
     "./problem": "./src/problem.ts",
     "./entries": "./src/entries.ts",
     "./paths": "./src/paths.ts",

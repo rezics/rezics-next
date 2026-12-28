@@ -1,12 +1,14 @@
 import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ChallengeComparison, position } from './challenge-comparison';
 import { challengeFormat, copyNumbers, occurrence, standings } from './challenge-model';
 import { boardNames } from './model';
 import { SavedBoardChoices, type SnapshotChoice } from './rank-files';
+import { RankLibrary } from './rank-sync';
+import { libraryCopy } from './rank-library-copy';
 import { readSavedBoard } from './rank-storage';
 
 type Props = {
@@ -18,6 +20,7 @@ type Props = {
 };
 
 export function SnapshotComparison({ initial, ...comparison }: Props) {
+  const library = useContext(RankLibrary);
   const [choice, choose] = useState(initial);
   const [confirmed, confirm] = useState(false);
   const prompt = useRef<HTMLParagraphElement>(null);
@@ -28,7 +31,7 @@ export function SnapshotComparison({ initial, ...comparison }: Props) {
     return (
       <>
         <p ref={prompt} tabIndex={-1} className="outline-none">
-          {m.rank_device_help()}
+          {library ? m.rank_snapshot_saved() : m.rank_device_help()}
         </p>
         <SavedBoardChoices onCompare={choose} />
       </>
@@ -36,7 +39,12 @@ export function SnapshotComparison({ initial, ...comparison }: Props) {
   const { row, reference } = choice;
   const saved = row.board;
   const when = new Date(row.updated).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'medium' });
-  const label = [saved.title.trim() || boardNames()[saved.kind], when, reference].join(' · ');
+  const label = [
+    ...(library ? [row.owner ? libraryCopy().mine : libraryCopy().browser] : []),
+    saved.title.trim() || boardNames()[saved.kind],
+    when,
+    reference,
+  ].join(' · ');
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -80,6 +88,7 @@ function SnapshotReview({
   name: Props['name'];
   accept: () => void;
 }) {
+  const account = useContext(RankLibrary)?.account;
   const [busy, setBusy] = useState(false);
   const [failure, fail] = useState('');
   const button = useRef<HTMLButtonElement>(null);
@@ -101,7 +110,10 @@ function SnapshotReview({
     // A different selection, dismissed dialog or retired workspace invalidates the pending read.
     const active = () => trigger.isConnected && button.current === trigger;
     setBusy(true);
-    const fresh = await readSavedBoard(row.id, active).catch(() => null);
+    const fresh =
+      row.owner && row.owner !== account?.owner
+        ? null
+        : await readSavedBoard(row.id, active, row.owner ? account : undefined).catch(() => null);
     if (!active()) return;
     if (!fresh || fresh.id !== row.id || fresh.version !== row.version) {
       fail(fresh ? m.rank_snapshot_changed() : m.rank_snapshot_unavailable());

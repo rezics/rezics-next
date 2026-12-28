@@ -22,6 +22,13 @@ export const atlasAccess = {
   write: 'app_data:write',
 } as const;
 
+export const syncAccess = {
+  clientId: WEBSITE_CLIENT_ID,
+  operation: 'application_data.sync',
+  read: 'app_data:read',
+  write: 'app_data:write',
+} as const;
+
 // Native Book progress has its own exposure and does not enroll the client for Application Data.
 export const gamebookAccess = {
   clientId: WEBSITE_CLIENT_ID,
@@ -30,11 +37,13 @@ export const gamebookAccess = {
   write: 'progress_session:update',
 } as const;
 
-const products = [launcherAccess, atlasAccess, gameSaveAccess] as const;
+const products = [launcherAccess, atlasAccess, syncAccess, gameSaveAccess] as const;
 export type ApplicationAccess = (typeof products)[number];
 
-// Atlas and Launcher share scopes. Discovery must also match the mounted operation when it is known.
+// The Website and Launcher share scopes. Discovery must also match the mounted operation when it is known.
 function ownsOperation(product: ApplicationAccess, operationId: string) {
+  if (product === syncAccess)
+    return operationId === 'application_data.sync_read' || operationId === 'application_data.sync_write';
   if (product === atlasAccess)
     return operationId === 'application_data.atlas_read' || operationId === 'application_data.atlas_write';
   if (operationId === product.operation + '.read' || operationId === product.operation + '.write') return true;

@@ -2,7 +2,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, Check } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from 'react';
+import { AccountSync, syncChanged, useAccountSync, useSyncEnabled } from '../../account-sync';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
@@ -11,6 +12,7 @@ import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { languageName } from '../../subject/language';
 import { csrfHeaders } from '../../session/browser-state';
 import { chapterMarks, chapterMarkScope, type ChapterMarks } from './chapter-marks';
+import { chapterMarkSync } from './chapter-mark-sync';
 import { readChapterWindow, type ChapterWindow, type QueueChapter } from './chapter-queue-read';
 import type { AvailableChapter } from './hosted-checkpoint-comparison';
 import { orderLimit, samePick, type ReadingOrder, type ReadingPick } from './reading-order';
@@ -18,6 +20,8 @@ import { readingOrderCopy } from './reading-order-copy';
 import { ReadingOrderPanel } from './reading-order-panel';
 import { ReadingOrderSaves } from './reading-order-saves';
 import { deviceOrderCopy } from './reading-order-device-copy';
+import { readingOrderSync } from './reading-order-device';
+import { syncedReadingCopy } from './reading-sync-copy';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointItem } from './hosted-checkpoint-source';
 
 type WindowPosition = { direction: 'next' | 'previous'; cursor: string | undefined; trail: PageTrail };
@@ -106,7 +110,15 @@ export function ChapterQueue({
   const { order, changeOrder } = props.owner;
   const copy = readingOrderCopy[props.locale];
   const device = deviceOrderCopy[props.locale];
+  const synced = syncedReadingCopy[props.locale];
+  const { viewer } = props.owner;
+  const markAdapter = useMemo(() => chapterMarkSync(viewer), [viewer]);
+  const orderAdapter = useMemo(() => readingOrderSync(viewer, props.locale), [viewer, props.locale]);
+  const [markRevision, received] = useReducer((n: number) => n + 1, 0);
+  const enabled = useSyncEnabled(viewer, 'chapter-marks');
+  const ordersEnabled = useSyncEnabled(viewer, 'reading-orders');
   const [showSaves, setShowSaves] = useState(false);
+  useAccountSync(showSaves ? null : orderAdapter);
   const [opened, setOpened] = useState('');
   const [reviewKey, setReviewKey] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -160,11 +172,12 @@ export function ChapterQueue({
               setShowSaves(true);
             }}
           >
-            {reviewing ? device.keep : device.list}
+            {reviewing ? (ordersEnabled ? synced.keep : device.keep) : device.list}
           </Button>
         )}
         {showSaves && (
           <ReadingOrderSaves
+            key={viewer}
             owner={props.owner}
             locale={props.locale}
             recheck={() => setReviewKey((key) => key + 1)}
@@ -190,9 +203,20 @@ export function ChapterQueue({
       )}
       {!showSaves && (reviewing || items.length > 0) && (
         <p className="text-muted-foreground">
-          {reviewing ? copy.help : choosing ? copy.hint : m.chapterqueue_hint({}, options)}
+          {reviewing
+            ? copy.help
+            : choosing
+              ? ordersEnabled
+                ? synced.hint
+                : copy.hint
+              : enabled
+                ? synced.queue
+                : m.chapterqueue_hint({}, options)}
         </p>
       )}
+      <div hidden={showSaves || reviewing || choosing} className="empty:hidden">
+        <AccountSync key={viewer} adapter={markAdapter} onApplied={received} />
+      </div>
       <fieldset disabled={showSaves} hidden={showSaves && !reviewing} className="min-w-0">
         {reviewing ? (
           <ReadingOrderPanel
@@ -214,7 +238,7 @@ export function ChapterQueue({
             <ul className="grid gap-x-8 lg:grid-cols-2">
               {items.slice(start, start + 2).map((item, index) =>
                 item.availability === 'available' ? (
-                  <Work key={saveKey(item)} {...props} places={places} item={item} />
+                  <Work key={saveKey(item)} {...props} places={places} item={item} markRevision={markRevision} />
                 ) : (
                   <li key={index} className="border-b py-3 text-muted-foreground">
                     {m.book_reader_checkpoint_withheld({}, options)}
@@ -257,7 +281,8 @@ function Work({
   bookHref,
   clue,
   places,
-}: Props & { item: AvailableChapter; places: Places }) {
+  markRevision,
+}: Props & { item: AvailableChapter; places: Places; markRevision: number }) {
   const options = { locale };
   const router = useRouter();
   const host = useRef<HTMLLIElement>(null);
@@ -275,7 +300,11 @@ function Work({
   const [marks, setMarks] = useState<ChapterMarks | null>(null);
   const [writing, setWriting] = useState(false);
   const active = useRef<AbortController | null>(null);
-  const scope = chapterMarkScope(viewer, subjectId, item.catalogueId, language);
+  const scope = useMemo(
+    () => chapterMarkScope(viewer, subjectId, item.catalogueId, language),
+    [viewer, subjectId, item.catalogueId, language],
+  );
+  const seen = useRef(markRevision);
   const chapters = (page: Extract<ChapterWindow, { state: 'ready' }>) => [
     page.saved,
     ...page.items.filter((row): row is QueueChapter => !!row),
@@ -342,6 +371,17 @@ function Work({
   }, [item, viewer, locale, position, key, places]);
 
   useLayoutEffect(() => {
+    if (markRevision === seen.current || writing || result?.state !== 'ready') return;
+    const controller = new AbortController();
+    void chapterMarks(scope, chapters(result), controller.signal).then((next) => {
+      if (controller.signal.aborted || !owner.current()) return;
+      seen.current = markRevision;
+      setMarks(next);
+    });
+    return () => controller.abort();
+  }, [markRevision, result, scope, writing]);
+
+  useLayoutEffect(() => {
     const node = host.current;
     if (!result || !node || returning?.subjectId !== subjectId || !owner.current()) return;
     restoreHistoryReturnFocus(
@@ -374,7 +414,12 @@ function Work({
     const signal = active.current?.signal;
     if (!signal || signal.aborted || !owner.current() || writing || result?.state !== 'ready') return;
     setWriting(true);
-    const next = await chapterMarks(scope, chapters(result), signal, { chapter, read, current: owner.current });
+    const next = await chapterMarks(scope, chapters(result), signal, {
+      chapter,
+      read,
+      current: owner.current,
+      committed: () => syncChanged(viewer, 'chapter-marks'),
+    });
     if (signal.aborted || !owner.current()) return;
     setMarks(next);
     setWriting(false);

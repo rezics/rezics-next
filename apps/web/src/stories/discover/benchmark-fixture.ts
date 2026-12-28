@@ -411,6 +411,12 @@ export function prepareBenchmarks(
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    // The shared account fixture owns decision sheet sync, including writes from the report page.
+    if (
+      url.origin === storyKernelOrigin &&
+      /^\/v1\/accounts\/[^/]+\/application-data\/sync\/benchmarks$/.test(url.pathname)
+    )
+      return previous(input, init);
     if (review && url.origin === storyKernelOrigin && request.method !== 'GET') {
       // Nothing leaves the story. An interrupted publication has no confirmed receipt.
       return Response.json({}, { status: 503 });

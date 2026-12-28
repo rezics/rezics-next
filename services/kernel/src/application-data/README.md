@@ -22,7 +22,34 @@ checks current authority. All responses use private, no-store caching. Error res
 | --- | --- | --- | --- | --- |
 | `launcher` | `/launcher` | `rezics-launcher` | `app_data:read` | `app_data:write` |
 | `atlas` | `/atlas/exploration` | `rezics-website` | `app_data:read` | `app_data:write` |
+| `sync_*` | `/sync/{area}` | `rezics-website` | `app_data:read` | `app_data:write` |
 | `game_saves` | `/game-saves/{gameKey}` | `rezics-website` | `game_save:read` | `game_save:write` |
+
+## Selected Website data
+
+[Sync across devices](../../../../docs/accounts/device-sync.md) uses
+[two own-account operations](sync.ts) with a closed [area list](../../../../packages/operations/src/account-sync.ts).
+The [store](sync-store.ts) maps each literal to a separate namespace by replacing hyphens
+with underscores and adding the `sync_` prefix. No client-supplied namespace or owner
+inside a document has authority. Each value is a private, nonempty JSON object carried
+as a string. A feature decodes its own shape before local use. A received reference
+does not authorize content access, creation or publication.
+
+GET reads up to 32 physical records in one read transaction. A continuation can
+contain only pieces. Follow `hasMore` until false even on an empty page. Return
+only complete entries and explicit deleted entries. The signed continuation and
+generation are specific to the account and area. Both scopes are needed for
+automatic sync. An inaccessible read must never stand for an empty account.
+
+PUT accepts one UUID idempotency key, a generation and up to 16 distinct ID,
+expected-revision and value changes. A null value removes one entry. The combined
+document budget per batch is 1 MiB of UTF-8 before transport escaping. Each entry
+uses one head and up to seven additional 128 KiB pieces encoded as base64. All
+pieces, including retired tails, count against the namespace's key quota. Live
+encoded values count toward the byte quota. Check the head revision and write
+all changes in one transaction. A competing write rolls the batch back. A clear
+requires a fully read, still-current cursor and advances the generation, so a
+returning browser cannot silently restore a cleared set.
 
 ## Gamebook progress
 
