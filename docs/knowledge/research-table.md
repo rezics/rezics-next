@@ -1,7 +1,7 @@
 # A private research table in Notes
 
 Choose **Research table** from [Notes](../products/personal/knowledge.md) at
-`/knowledge?view=table`. Start with **Add record**, **Add property**, **Import CSV** or **Open table file**.
+`/knowledge?view=table`. Start with **Add record**, **Add property**, **Import rows** or **Open table file**.
 Visitors and signed-in writers have the same file controls. The working table lives
 on this page. Anyone who can read a downloaded file can read its contents.
 Keep it somewhere private. There is no account save, publication, team access or transfer to a notebook.
@@ -31,7 +31,7 @@ number of affected records before removing its answers across the file.
 
 1. In Notes, download a [memo JSON export](../../apps/web/src/knowledge/memo-portability.md)
    of your completed [templates](../../apps/web/src/knowledge/writing.md#start-a-report-with-blank-fields).
-   In Research table, open the import panel and select **Choose memo JSON**.
+   In Research table, choose **Import rows → Choose memo JSON**.
    Review one file at a time. **Open table file** remains for replacing
    the table from its own backup.
 2. Check the file name, memo numbers and answers. The heading gives the
@@ -57,7 +57,7 @@ number of affected records before removing its answers across the file.
 
 ## Bring in a spreadsheet
 
-1. Choose **Import CSV**. For a Notion full-page database, extract its CSV from
+1. Choose **Import rows → Choose CSV file**. For a Notion full-page database, extract its CSV from
    the Markdown & CSV export first. Choose only that file. Page bodies, relations
    and attachments stay outside the table. To update Library history, use the
    [Goodreads importer](../library/import-goodreads.md) or
@@ -87,7 +87,7 @@ number of affected records before removing its answers across the file.
 ## Compare a revised spreadsheet
 
 1. Keep a full JSON copy first. A CSV has no record numbers or table identity.
-   In **Import CSV**, set **Match by** to **Source or page** or an existing
+   In **Import rows**, set **Match by** to **Source or page** or an existing
    text property with a unique, stable value such as an accession code.
    Map that column and the fields to compare. Use existing fields only.
    To correct Source itself, match on a different key.

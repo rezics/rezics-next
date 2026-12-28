@@ -43,7 +43,7 @@ inspect? A missing viewing date can stay blank even when you know the day
 the viewer logged the film.
 
 For a [Notion spreadsheet](../product-visits/tablemove.md), open **Research table**
-and choose **Import CSV**. In Notes you can start there directly. Append
+and choose **Import rows → Choose CSV file**. In Notes you can start there directly. Append
 new observations or match corrections to existing records. **Open table file**
 replaces the table from a JSON backup.
 

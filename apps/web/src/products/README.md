@@ -35,7 +35,11 @@ why two links to one tool can still describe different tasks.
 ## Open an export
 
 Choose **Imports** and type the source or format. **Escape** clears the filter.
-Open the matching tool and use the action named under the source. For a Markdown
+Open the matching tool and use the action named under the source. Several
+JSON exports lead to Notes. Choose **Open table file** for a table backup.
+For completed templates, choose **Import rows → Choose memo JSON** to
+review answers as records. To recover the memos as notes, use
+**Import & export → Import files** in Notes instead. For a Markdown
 folder, choose your notebook first. The destination handles sign-in, access,
 file review and any save. Back from a tool returns focus to its source link.
 

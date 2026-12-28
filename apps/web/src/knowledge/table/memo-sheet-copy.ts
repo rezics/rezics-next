@@ -1,8 +1,9 @@
 import type { Locale } from '../../paraglide/runtime.js';
+import { tableFileActions } from './file-actions';
 
 export const memoSheetCopy = {
   en: {
-    choose: 'Choose memo JSON',
+    choose: tableFileActions.en.memo,
     hint: 'Use a Notes JSON export of completed templates. Review one local file at a time. The memos stay unchanged.',
     limits: '1–10 memos · 8 MiB',
     bad: 'Choose a REZICS memo export (.json, up to 10 memos and 8 MiB).',
@@ -22,7 +23,7 @@ export const memoSheetCopy = {
     heading: 'Same heading as',
   },
   'zh-Hans': {
-    choose: '选择随记 JSON',
+    choose: tableFileActions['zh-Hans'].memo,
     hint: '使用笔记导出的已填模板 JSON。每次在本地检查一个文件。原随记保持不变。',
     limits: '1–10 条随记 · 8 MiB',
     bad: '请选择 REZICS 随记导出文件（.json，最多 10 条，8 MiB）。',
@@ -41,7 +42,7 @@ export const memoSheetCopy = {
     heading: '标题相同',
   },
   'zh-Hant': {
-    choose: '選擇隨記 JSON',
+    choose: tableFileActions['zh-Hant'].memo,
     hint: '使用筆記匯出的已填範本 JSON。每次在本機檢查一個檔案。原隨記保持不變。',
     limits: '1–10 則隨記 · 8 MiB',
     bad: '請選擇 REZICS 隨記匯出檔案（.json，最多 10 筆，8 MiB）。',
@@ -60,7 +61,7 @@ export const memoSheetCopy = {
     heading: '標題相同',
   },
   ja: {
-    choose: 'メモの JSON を選択',
+    choose: tableFileActions.ja.memo,
     hint: 'テンプレートに記入したメモをノートから JSON で書き出してください。端末上で 1 ファイルずつ確認します。元のメモは変わりません。',
     limits: 'メモ 1～10 件 · 8 MiB',
     bad: 'REZICS のメモの書き出し（.json、10 件、8 MiB まで）を選んでください。',
@@ -79,7 +80,7 @@ export const memoSheetCopy = {
     heading: '同じ見出し',
   },
   ko: {
-    choose: '메모 JSON 선택',
+    choose: tableFileActions.ko.memo,
     hint: '노트에서 작성한 템플릿을 JSON으로 내보내세요. 기기에서 파일을 하나씩 검토합니다. 기존 메모는 그대로 유지됩니다.',
     limits: '메모 1~10개 · 8 MiB',
     bad: 'REZICS 메모 내보내기 파일(.json, 최대 10개, 8 MiB)을 선택하세요.',
@@ -98,7 +99,7 @@ export const memoSheetCopy = {
     heading: '같은 제목',
   },
   de: {
-    choose: 'Notiz-JSON auswählen',
+    choose: tableFileActions.de.memo,
     hint: 'Ausgefüllte Vorlagen als JSON aus Notizen exportieren. Je eine Datei lokal prüfen. Die Notizen bleiben unverändert.',
     limits: '1–10 Notizen · 8 MiB',
     bad: 'Einen Notiz-Export von REZICS wählen (.json, bis 10 Notizen und 8 MiB).',
@@ -118,7 +119,7 @@ export const memoSheetCopy = {
     heading: 'Gleiche Überschrift wie',
   },
   fr: {
-    choose: 'Choisir un JSON de mémos',
+    choose: tableFileActions.fr.memo,
     hint: 'Exportez les modèles remplis au format JSON depuis Notes. Vérifiez un fichier local à la fois. Les mémos restent intacts.',
     limits: '1 à 10 mémos · 8 Mio',
     bad: 'Choisissez un export de mémos REZICS (.json, 10 mémos et 8 Mio maximum).',
@@ -138,7 +139,7 @@ export const memoSheetCopy = {
     heading: 'Même titre que',
   },
   es: {
-    choose: 'Elegir JSON de notas',
+    choose: tableFileActions.es.memo,
     hint: 'Exporta las plantillas completadas como JSON desde Notas. Revisa un archivo local cada vez. Las notas no cambian.',
     limits: '1–10 notas · 8 MiB',
     bad: 'Elige una exportación de notas de REZICS (.json, hasta 10 notas y 8 MiB).',

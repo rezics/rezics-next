@@ -41,7 +41,13 @@ function sources(locale: Locale): Source[] {
   return [
     { ...memo, id: 'memos', name: 'Memos', format: 'ZIP', terms: 'usememos' },
     { ...memo, id: 'flomo', name: 'flomo', format: 'HTML', terms: '浮墨' },
-    { ...memo, id: 'text', name: 'Markdown · ' + notes, format: 'MD, TXT, JSON', terms: 'Markdown text Notes REZICS' },
+    {
+      ...memo,
+      id: 'text',
+      name: notes + ' · ' + m.knowledge_memo_new({}, o),
+      format: 'MD, TXT, JSON',
+      terms: 'Markdown text Notes memos REZICS',
+    },
     {
       id: 'folder',
       name: copy.folder,
@@ -91,8 +97,17 @@ function sources(locale: Locale): Source[] {
       format: 'CSV',
       path: productPaths.notes,
       search: { view: 'table' },
-      next: table.name + ' · ' + table.action,
+      next: [table.name, table.action, table.csv].join(' → '),
       terms: 'spreadsheet research table',
+    },
+    {
+      id: 'survey',
+      name: notes + ' · ' + m.notes_form_title({}, o),
+      format: 'JSON',
+      path: productPaths.notes,
+      search: { view: 'table' },
+      next: [table.name, table.action, table.memo].join(' → '),
+      terms: 'REZICS memos answers survey',
     },
     {
       id: 'rank',
