@@ -1,6 +1,6 @@
 import { mapExtent, type MapLayer, type MapMarker, type MapPoint, type SubjectMap } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Box, Flag, House, LocateFixed, MapPin, Minus, NotebookPen, Plus, Scan, Star, UserRound } from 'lucide-react';
+import { Box, Flag, House, LocateFixed, MapPin, Minus, NotebookPen, Plus, Shrink, Star, UserRound } from 'lucide-react';
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { PreviewImages } from '../../editor/preview-images';
 import { m } from '../../paraglide/messages.js';
@@ -331,15 +331,16 @@ function Drawing({
           <Plus aria-hidden />
         </Button>
         <Button
-          className="ui-touch-target"
+          className="ui-control-sm px-2"
           type="button"
-          size="icon"
+          size="sm"
           variant="ghost"
           aria-label={m.document_image_inspection_fit()}
           title={m.document_image_inspection_fit()}
           onClick={() => magnify(1)}
         >
-          <Scan aria-hidden />
+          <Shrink aria-hidden />
+          {m.board_preview_fit()}
         </Button>
         {indexed && current ? (
           <Button

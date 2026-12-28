@@ -22,12 +22,12 @@ import {
   emptyRun,
   fields,
   markTarget,
-  removeRun,
   saveRun,
   selectRun,
   type RunField,
   type RunLabels,
 } from './progress-model';
+import type { NoteDraft, NoteEdit } from './progress-drafts';
 import type { ProgressSession } from './progress-session';
 
 export const action = 'ui-control-sm';
@@ -106,7 +106,7 @@ export function DeleteRun({ run, session: { store, book } }: RunProps) {
     <Confirm
       label={m.atlas_progress_delete()}
       description={m.atlas_progress_confirm_delete({ name: runLabel(run, book.local.runs) })}
-      accept={() => store.edit(book, removeRun(book, run))}
+      accept={() => store.deleteRun(book, run)}
     />
   );
 }
@@ -175,10 +175,17 @@ export function RunEditor({ run, session, create = false }: RunProps & { create?
   );
 }
 
-export function PrivateNote({ run, target, session: { store, book } }: RunProps & { target: string }) {
+export function PrivateNote({
+  run,
+  target,
+  session: { store, book },
+  edit,
+}: RunProps & { target: string; edit?: NoteEdit }) {
   const id = useId();
   const note = run.targets.find((mark) => mark.target === target)?.note ?? '';
-  const [draft, setDraft] = useState<{ before: string; value: string } | null>(null);
+  const [local, setLocal] = useState<NoteDraft | null>(null);
+  const draft = edit ? edit.draft : local;
+  const setDraft = edit?.change ?? setLocal;
   const changed = draft && draft.before !== note;
   function save() {
     if (!draft || changed) return;
@@ -192,12 +199,15 @@ export function PrivateNote({ run, target, session: { store, book } }: RunProps 
         rows={2}
         maxLength={500}
         autoComplete="off"
+        readOnly={edit?.full}
         value={draft?.value ?? note}
         onChange={(event) => setDraft({ before: draft?.before ?? note, value: event.target.value })}
       />
+      {edit?.full ? <p role="status">{m.atlas_progress_note_limit()}</p> : null}
       {changed ? <p role="alert">{m.atlas_progress_changed()}</p> : null}
       {draft ? (
         <div className="flex flex-wrap items-center gap-2">
+          {edit && <span className="me-auto text-xs text-muted-foreground">{m.atlas_progress_unsaved()}</span>}
           <Button type="button" size="sm" className={action} onClick={save} disabled={!!changed}>
             {draft.value.trim() ? m.library_subject_save() : m.atlas_progress_remove_note()}
           </Button>
