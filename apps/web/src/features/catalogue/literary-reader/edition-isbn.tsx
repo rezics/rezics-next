@@ -205,7 +205,7 @@ export function EditionIsbn(props: Picker) {
   const isbn = catalogueIsbn(input);
   return (
     <form
-      className="space-y-2 text-sm"
+      className="max-w-xl space-y-2 text-sm"
       onSubmit={(event) => {
         event.preventDefault();
         setAttempt((n) => n + 1);
