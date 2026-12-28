@@ -1,0 +1,100 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Manuscript version",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Reader code",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Concern",
+      "type": "choice",
+      "options": [
+        "Continuity",
+        "Clarity",
+        "Pacing",
+        "Voice",
+        "Other"
+      ]
+    },
+    {
+      "key": "p4",
+      "name": "Decision",
+      "type": "choice",
+      "options": [
+        "Review",
+        "Revise",
+        "Keep",
+        "Recheck",
+        "Resolved"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "By decision",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    },
+    {
+      "name": "Compare readers",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "After editing",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Recheck"
+        },
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Missing version",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p1": "missing"
+        }
+      }
+    }
+  ]
+}

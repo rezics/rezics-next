@@ -1,0 +1,181 @@
+# What happens on the second trip, season or release?
+
+[Current contract](../../opportunities.md#discovery)
+
+These public comparisons and source readings were checked on 28 December 2026.
+A tool that helps someone remember a decision can still fail when another person needs
+live coordination. Try the handoff with changed inputs first. Named audiences and trials
+are hypotheses. [Release scope](../../scope.md#public-systems) applies throughout.
+For recipes and other non-book records start with a known, readable entry.
+
+## In the kitchen
+
+### Compare two versions of a family recipe
+
+**Direct.** [Families compiling old recipes](https://www.reddit.com/r/oldrecipes/comments/1xys6m7/question_does_anyone_have_experience_creating_a/)
+may want a printed book eventually. First try a cook who needs to decide which
+version to repeat. In a Global Recipe choose [Cooking checklist → Compare versions](../../catalogue/recipes.md#compare-family-versions).
+Name both versions, adjust a quantity in its original unit and scale both to the same
+servings. Keep family notes private. Try doubling one version after the first dinner.
+If preserving handwriting or printing a keepsake matters most, a scan or layout tool
+serves that task better.
+
+### Shop once for several meals
+
+**Direct.** A [meal planner asks for a combined list](https://www.reddit.com/r/MealPlanYourMacros/comments/1pxj68y/apps_that_build_a_grocery_list_automatically_from/).
+[Paprika](https://www.paprikaapp.com/help/v3/windows/) combines meal tools and ingredient scaling.
+Choose servings, [add selected ingredients](../../catalogue/recipes.md#shop-for-several-dishes),
+save JSON and reopen it at the next recipe. [Check the total](../../catalogue/recipes.md#review-a-shopping-total)
+against each use. Try two amounts in grams and one in cups for the same ingredient.
+Never infer a conversion from the name. Compare with the household's next weekly list.
+Eight dishes and manual file handoff set the limit.
+
+### Reconcile shopping done by two people
+
+**Direct.** [Shoppers want groceries grouped without losing context](https://www.reddit.com/r/umamirecipes/comments/1isfite).
+Try [comparing shopping files](../../catalogue/recipes.md#compare-two-shopping-files)
+when one person bought an ingredient for two dishes. Review which checks to keep.
+If the pantry item ran out, [add the missing ingredient](../../catalogue/recipes.md#add-omitted-ingredients)
+and save again. Have the second shopper name the dish behind every changed purchase.
+Stop if they need live updates at the store. A saved file cannot prevent concurrent purchases.
+
+### Continue a method after an interruption
+
+**Direct.** [Paprika's mobile guide](https://www.paprikaapp.com/help/v3/ios/) is a useful
+comparison for following a recipe in the kitchen. In [Follow the method](../../catalogue/recipes.md#follow-the-method)
+save the step, ingredients used and servings. Reopen the same dish. Change a quantity and
+inspect which checks survive. Test an edited source before the next attempt.
+A saved position cannot establish what happened in the kitchen. A cook who needs only
+a timer has little reason to switch.
+
+## At a workbench or in the field
+
+### Repeat a tea tasting
+
+**Combine.** [Tea drinkers compare notes on subsequent brews](https://www.reddit.com/r/tea/comments/1qp9nbz).
+Start with a [blank report](../../../examples/opportunities/tasting.txt).
+Use the same batch code for two sessions, with a different observation time.
+[Bring the answers into a table](../../knowledge/research-table.md#bring-in-answers-from-memos).
+Map the session to Title, batch to Source or page and impression to Finding.
+Can a collector reproduce a preferred steep a month later? A notebook wins if the
+table costs more time than it saves. A merchant's product listing cannot recover the
+reader's water and timing.
+
+### Keep the change that made the second sleeve fit
+
+**Combine.** [Knitters describe losing project details](https://www.reddit.com/r/knitting/comments/1v5cirs/whats_your_actual_system_for_tracking_projects/).
+[Ravelry's project notebook](https://www.ravelry.com/help/faq/) is a strong specialist alternative.
+Use a [project memo](../../../examples/opportunities/project.txt) for one modification,
+include a pattern locator, tag the project and [find it again](../../products/personal/knowledge.md#find-a-thought-again).
+Give two sizes different tags. Before casting on again, recover the change without copying
+the pattern. If the knitter needs pattern discovery, automatic row counting or a yarn
+inventory, keep those tasks in the specialist tool.
+
+### Compare garden trials across seasons
+
+**Combine.** [Gardeners describe spreadsheets](https://www.reddit.com/r/vegetablegardening/comments/mznwcq)
+and [end-of-season notes](https://www.reddit.com/r/vegetablegardening/comments/1nn0vlt).
+Use one [observation](../../../examples/opportunities/plot.txt) per plot and trial.
+When [reviewing a correction](../../knowledge/research-table.md#compare-corrected-memos),
+match trial code plus plot. Record zero seedlings explicitly and leave unobserved counts
+blank. Repeat next season with a new trial code. Reject the workflow if the gardener
+must rebuild last year's key or cannot tell a missed count from a failed sowing.
+
+### Reconcile a naturalist's incomplete observations
+
+**Combine.** [eBird distinguishes complete checklists from incidental sightings](https://support.ebird.org/en/support/solutions/articles/48000967748).
+For a volunteer's private field prep, [reuse the questions](../../products/personal/knowledge.md#repeat-a-field-report),
+mark the observation window and effort, then [trace totals to rows](../../knowledge/research-table.md#reconcile-totals).
+Check an outing cut short by rain. Keep sensitive locations off shared sheets.
+Do not treat an unreported species as absent or claim a submission to eBird.
+Drop a separate product if the field team already completes the specialist checklist on site.
+
+## On a second device or in a new session
+
+### Reopen a research desk after a week
+
+**Direct.** [People keeping hundreds of tabs](https://www.reddit.com/r/productivity/comments/1lloi19)
+can already try [Workona](https://workona.com/). For a focused project, save
+[2–16 tabs and notes as a Browser layout](../../products/applications/browser.md#save-open-tabs-for-later).
+Restart with one page already open and choose the missing destinations. Switch to the
+existing draft. URLs with query strings or fragments are skipped. Try two references
+differing only by query. Reject use if the researcher needs exact restoration of all
+tabs, their scroll positions or unsaved text. Browser is a development client.
+
+### Carry a private seminar packet between browsers
+
+**Direct.** [Pocket's closure](https://getpocket.com/home) illustrates dependence on a reading
+service. [Readwise](https://readwise.io/pricing/reader?period=annual&plan=reader_only)
+offers another reader. For permitted materials, put up to 32 clips in a
+[Connect set](../../products/applications/connect.md#read-a-set-in-order). Back up just that
+set and [restore it in another profile](../../products/applications/connect.md#move-saved-clips).
+Verify two captures with the same address, a highlight and their order. The course position
+stays behind. Anyone with the backup can read its contents. Drop this option for distribution
+to students if rights, private annotations or cross-device progress make it unsuitable.
+
+### Reopen one downloaded chapter on a commute
+
+**Direct.** [Readers report being unable to open a download offline](https://www.reddit.com/r/LibbyApp/comments/14ghmcd).
+[Libby](https://help.libbyapp.com/en-us/6022.htm) supports offline loans.
+On an eligible Android build, [download a CC0 chapter](../../products/applications/mobile.md#take-a-chapter-with-you).
+Try the return trip without connectivity, then compare positions on reconnection.
+Devices hold eight chapters per site. Removing one clears all local positions in that copy.
+This is a narrow trial for public-domain reading groups using eligible chapters.
+Do not infer support for borrowed ebooks or arbitrary files.
+
+### Estimate whether an article fits a break
+
+**Direct.** [Greasy Fork](https://greasyfork.org/en) illustrates how readers choose
+small browser changes. In the Scripts extension, [review Reading time](../../products/applications/scripts.md#try-a-reading-time-estimate)
+and enable it on the offered Wikipedia host only if appropriate. Compare the estimate
+with a second article containing tables. If setup takes longer than the decision,
+leave this as an extension example. An estimate says nothing about comprehension.
+
+### Ask an assistant to revise a copy of one manuscript
+
+**Direct.** [Obsidian's CLI](https://obsidian.md/help/cli) supports working with notes
+from a terminal. A technical editor can use a [headless Markdown session](../../products/applications/local-editor.md#headless-markdown-session)
+to search a specific temporary file, review changes and write a new copy with a trusted host.
+Try editing the original elsewhere before saving. Verify the exact outcome before retrying.
+A service could repeat this on each approved proof. Decline any workflow that depends on
+unattended access to the rest of the author's directory.
+
+## At the catalogue desk
+
+### Correct the printing behind a reading list
+
+**Direct.** [Open Library's editor guide](https://openlibrary.org/help/faq/editing/getting-started-guide?v=11)
+warns contributors to check records first. A volunteer maintaining a local bibliography
+can [check an ISBN against its source](../../products/knowledge/sources.md#check-a-source-against-an-edition)
+and submit a [cited correction](../../products/knowledge/wiki.md#correct-a-fact).
+Give the next editor a different printing with the same title. Check the selected fact
+after review. An accepted proposal can still be absent from the public display.
+This works for individual corrections. It does not authorize a bulk import.
+
+### Let a visitor save the exact edition from another site
+
+**Direct.** [Edition confusion on Douban](https://blog.douban.com/douban/2009/08/24/665/)
+illustrates why a work and a reader's choice of copy differ. A bookseller or reference
+blogger can [create a Save to REZICS link](../../products/platform/developers.md#add-a-save-button)
+for a public edition. Try a translated paperback and a similarly named hardcover.
+Check the destination after sign-in. The reader chooses whether to save.
+If a sponsor needs identifiable conversions, decline that requirement. The referring
+site gets no confirmation.
+
+### Compare two model reports before repeating a headline
+
+**Gated.** [Model cards](https://huggingface.co/docs/huggingface_hub/package_reference/cards)
+record evaluation details. [Artificial Analysis](https://artificialanalysis.ai/methodology/)
+explains its own measurement choices. An editor with access to [reported scores](../../products/knowledge/benchmarks.md#compare-reports)
+can check the method edition, units and conditions before comparing.
+Ask which two articles repeat one lab result. Reject a comparison that treats
+two citations as two independent runs. Public availability remains undecided.
+
+### Shortlist a model release against several requirements
+
+**Gated.** [Local model users question benchmark headlines](https://www.reddit.com/r/LocalLLaMA/comments/1yo0dmy/lies_damned_lies_and_ai_benchmarks/).
+With appropriate access, a team can put two releases and up to five requirements
+on a [decision sheet](../../benchmarks.md#decision-sheet), retain citations and replace
+one candidate. Try a missing metric and a changed report when the next model arrives.
+A match on one requirement cannot compensate for unknown conditions on another.
+No model execution or procurement recommendation follows. Public availability remains undecided.

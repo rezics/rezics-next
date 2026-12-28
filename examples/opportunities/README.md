@@ -1,0 +1,70 @@
+# Try a product idea with your own records
+
+A club host needs to decide where two editions should stop. A student needs to reconstruct
+which answer influenced a paragraph. Try each task with a few entries before building an
+integration. These are empty [Research tables](../../docs/knowledge/research-table.md) with
+four editable properties and saved views. No account, public catalogue entry or particular
+source site is needed to open a file.
+
+## Open a starter
+
+Download the raw JSON for one example. In **Products → Imports**, search for the filename,
+including `.research-table.json`. Or go straight to `/knowledge?view=table`.
+Choose **Open table file**, check the name, fields and initial view, then confirm.
+Opening a file replaces the current work in the editor. Take a private backup first.
+Choose **Add record**. The built-in status describes reading a source. Use the named
+property for your own decision. The example files are in English in every locale.
+
+| Starter | One row | What to check when you return |
+| --- | --- | --- |
+| [Fic log](fic-log.research-table.json) | Give one reading of one version your own title. Use Source or page for a clean work link if appropriate. Note who recommended it in your own words. Set **Reading** and the last chapter you actually finished. | In **Waiting for updates**, move one reading from Caught up to Finished. Use Year only for a known finish. For a reread, add a new row. **Finishes by year** lists readings, including rereads. |
+| [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
+| [AI use](ai-use.research-table.json) | Give one reviewed answer a task title. Identify a [local excerpt](../../docs/products/personal/conversations.md#take-a-text-excerpt) and turn number in Source or page. Record what changed and how you checked it in Finding. | **Review missing details** catches blank fields. **By use** separates considered and discarded answers from revisions. Follow the actual assignment rules. A log cannot prove authorship. |
+| [Beta notes](beta-notes.research-table.json) | Use the scene as Title and one paragraph as locator. Record one response in Finding. Use reader codes, an exact version and a decision. | **Compare readers** groups repeated titles. **After editing** finds Recheck rows. Return to the draft before closing a concern. Keep feedback private. |
+| [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |
+| [Discovery trial](trial.research-table.json) | Name one recurring job. Record the public evidence in Source or page, then its date, the obstacle, the exact REZICS action and what would disprove the fit in Finding. | Use **Try existing** before adding a tool. In **Counterexamples**, look for users who chose the previous method on a second visit. Keep private research out of the public index. |
+
+**Before leaving**, save a file or choose a [storage location](../../docs/knowledge/research-table.md#keep-a-working-table).
+A temporary table can disappear on reload. Anyone with the file or access to the browser profile
+may see your entries. A view hides rows on screen only. A full backup keeps all of them.
+For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
+Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
+
+## Try a repeated observation
+
+Use [a plot record](plot.txt) for two garden trials, [a tasting note](tasting.txt) for
+two steeps of the same tea or [a project note](project.txt) for a change to a knitting pattern.
+These UTF-8 files contain only field names and blanks.
+
+1. Sign in with permission to create memos. In **Notes → Templates → My templates**, choose
+   **Open .txt template**. Check the labels and set the [observation time](../../docs/products/personal/knowledge.md#repeat-a-field-report).
+2. Choose **Open in editor**, then **Fill blank** for each single-line answer. Save one private
+   memo per observation. Keep the labels in the same order. Leave an unknown count blank.
+3. To compare observations later, download the selected memos as JSON. In **Research table**,
+   [import rows from memo JSON](../../docs/knowledge/research-table.md#bring-in-answers-from-memos).
+   For a garden trial map Variety to Title, Plot to Source or page, Trial code and Sowing day
+   to text properties, the two counts to number properties and Observation to Finding.
+   Check a zero and an unanswered field separately before applying.
+
+## Bring the opportunity list into REZICS
+
+From the repository root, use the [catalogue reader](catalogue.ts) to make a local snapshot
+of the [research](../../docs/opportunities.md). It reads the Markdown headings and the first
+fit label under each one. The writer uses the [same format as Notes](../../packages/definitions/src/research-table.ts).
+No network, account or private research is involved.
+
+```sh
+mkdir -p .temp
+bun examples/opportunities/catalogue.ts > .temp/opportunities.research-table.json
+```
+
+Open the file like a starter. Choose **By fit** to compare direct visits with handoffs.
+**Missing steps** isolates gaps. Search a finding or the domain of its first public reference.
+Use the source path to
+check the cited evidence and follow the actual product guide. The page number and row
+numbers belong to this snapshot. To keep your own decisions, use a separate trial table.
+
+Each page holds up to 200 jobs in topic and article order. The command reports the total
+and the next page on standard error. Use `--page 2` with a fresh output name when needed.
+Regenerate from the same revision for a repeatable order. Moving a row or editing a local
+copy never changes an assessment in the handbook.

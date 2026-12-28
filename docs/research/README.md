@@ -6,6 +6,8 @@ REZICS decision. [Engineering reference](../reference.md) · [How to contribute 
 
 ## Choose a product for a task
 
+- **Who would return?** Start with [recurring jobs and small trials](../opportunities.md),
+  then [follow the evidence](../opportunities.md#discovery) to a case or counterexample.
 - **Which jobs can move?** Review [forty worked decisions](product-visits/replacement.md),
   then check [what survives a change of product or client](index/product-visits.md).
 

@@ -1,0 +1,105 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Language",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Preferred wording",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Kind",
+      "type": "choice",
+      "options": [
+        "Name",
+        "Place",
+        "Object",
+        "Phrase",
+        "Other"
+      ]
+    },
+    {
+      "key": "p4",
+      "name": "Decision",
+      "type": "choice",
+      "options": [
+        "Proposed",
+        "Confirmed",
+        "Exception",
+        "Retired"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "By original",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Unsettled",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Proposed"
+        },
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Before handoff",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "source": "missing",
+          "p1": "missing",
+          "p2": "missing",
+          "p4": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "Exceptions",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Exception"
+        },
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

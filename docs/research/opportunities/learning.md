@@ -1,0 +1,241 @@
+# When does someone need the original words again?
+
+[Current contract](../../opportunities.md#discovery)
+
+Start with a second visit that could expose a mistake. Did the grant writer reuse last
+year's headcount? Did the marker see the prompt that actually produced the answer?
+These are uses of the [existing workspaces](../../product-entries.md). The links below
+identify source paths and limits, without establishing [public availability](../../scope.md#what-a-release-promises).
+A request documents one person's problem. A course or form establishes a task.
+Each trial asks whether the practitioner or their organization has reason to return
+and pay. Neither outcome is verified. Dollar prices are US examples checked in December 2026.
+
+## Which answer did you use?
+
+[Dialogue](../../../apps/web/src/routes/studio_.conversations.tsx) lets a guest review supported
+exports at `/studio/conversations`. Check skipped messages. Leaving clears the review.
+Names and URLs can survive aliases. Keep the original private.
+
+### Document AI use in an assignment
+
+**Combine.** [NUS](https://fass.nus.edu.sg/globalstudies/wp-content/uploads/sites/27/2025/09/HT-Gen-AI-Usage-Declaration-Template-rev-Sept-2025.pdf#page=2)
+asks for separate prompts, outputs and use in specified cases. [UTM](https://comp.utm.my/psm/wp-content/uploads/sites/2566/2026/10/AI-Usage-Declaration-Form_FC.pdf#page=3)
+also asks for dates and revisions. For an assignment allowing AI, [choose exchanges](../../products/personal/conversations.md#take-a-text-excerpt),
+inspect the TXT and [open a private table](../../knowledge/research-table.md#keep-a-working-table)
+with the [AI use example](../../../examples/opportunities/ai-use.research-table.json).
+Summarize each use by hand and keep a reference to the reviewed excerpt. Complete the actual course form.
+
+Ask a writing centre to compare two submissions against [McMaster's Word or Excel log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook).
+Time recovery of the correct prompt after a branch. If copying dominates, try a separate local appendix
+using [paired turns](../../../apps/web/src/conversations/transcript-choices.tsx) and
+[reviewed text](../../../apps/web/src/conversations/transcript-file.ts) in the
+[preview](../../../apps/web/src/conversations/transcript-review.tsx). Leave tool, date and use
+for the student. Reject a version that guesses an omitted prompt, reveals a sibling reply
+or changes ordinary TXT. [Warwick describes why process logs](https://warwick.ac.uk/fac/cross_fac/education-academy/teaching-practice/assessment/declarations/)
+make poor evidence of authorship.
+
+### Compare two wrong answers in class
+
+**Direct.** [Northeastern students](https://learning.northeastern.edu/ai-gallery-post-redesigning-take-home-assignments-to-expose-ai-limitations/)
+solved a problem and checked two models' answers to it. An economics instructor can
+[compare two exports](../../products/personal/conversations.md#compare-two-exports),
+check that the prompts match and prepare two separate TXT handouts for the next section.
+Model metadata drops out, though the prose can give it away. Try one problem where both
+answers fail differently. Keep the method if a second class can locate both errors
+without accounts. Live model runs need another tool.
+
+### Investigate a book an assistant cited
+
+**Combine.** [Purdue Northwest](https://guides.pnw.edu/c.php?g=1549726&p=11623001)
+asks students to check both existence and support. A reference librarian can give an
+authorized agent the [exact public answer](../../../examples/agents/README.md#from-a-public-answer-to-a-private-note)
+to prepare a cited private note. In [Cite](../../products/knowledge/cite.md#pick-the-source-you-used),
+check the edition and author, then read the page separately before writing a correction.
+Try three desk questions involving a wrong author, a real book that contradicts the answer
+and a missing record. Reject any workflow that declares a book fictitious on a failed lookup.
+A withdrawn turn can leave a gap.
+
+## Which passage would change your mind?
+
+At [Research](../../../apps/web/src/routes/knowledge/research.tsx) (`/knowledge/research`),
+use up to four readable public REZICS passages or documents. [Check external identifiers](../../products/personal/knowledge.md#follow-the-evidence)
+separately. The following exercises depend on finding or preparing suitable published notes.
+
+### Spot two accounts repeating one source
+
+**Direct.** [Princeton's SIFT guide](https://libguides.princeton.edu/medialiteracy/sift)
+teaches readers to trace a claim to its original context. A media literacy librarian can
+[trace references](../../../apps/web/src/knowledge/public-reading.md#research-a-claim)
+from two summaries and open the passage both cite. The [grouping](../../../apps/web/src/knowledge/research/reference-index.ts)
+uses exact references across whole revisions. Check each attachment.
+Give the next class two nearly identical figures from different paragraphs.
+Can readers distinguish repetition from independent confirmation? An unlinked paraphrase stays invisible.
+
+### Exchange evidence before arguing the other side
+
+**Direct.** In [Arizona State's exercise](https://civics.asu.edu/sac), pairs gather evidence
+for different positions before seeking agreement. A civics tutor can give each pair two readings.
+[Copy a source link](../../../apps/web/src/knowledge/public-reading.md#research-a-claim)
+for the other side, then reopen the four readings together for discussion. The public link
+omits assessments. Private writing requires access. Repeat with a new question only if
+each pair can identify an opposing passage that changed its conclusion. A shared worksheet
+is simpler when everyone must edit together.
+
+## Which version should the reader open?
+
+[Cite](../../../apps/web/src/routes/cite.tsx) at `/cite` checks public records.
+A [project](../../../apps/web/src/features/catalogue/cite/project.ts) holds up to twelve distinct
+locations. The user supplies the location. [Export with locations](../../products/knowledge/cite.md#copy-a-list-with-locations)
+for a handout. CSL-JSON carries sources alone.
+
+### Set the same stopping point across printings
+
+**Direct.** A [professor assigning a novel with unnumbered chapters](https://www.reddit.com/r/Professors/comments/1x0qw5z/assigning_a_novel_how_to_break_into_chunks/)
+couldn't require one edition. [Select three printings](../../products/knowledge/cite.md#cite-two-or-three-editions-together)
+and enter the narrator, last few words and checked page for four meetings.
+Ask three readers to find next week's stop. If the last words alone work for everyone,
+skip the extra preparation. A department has a stronger reason to reuse the list when translations differ.
+
+### Catch a source swap before sending proofs
+
+**Combine.** [The Science Writer](https://www.thesciencewriter.org/annotation-and-factchecking)
+asks for sources down to page or paragraph. A freelance checker can save a Cite project
+with each draft of a book excerpt, [compare the files](../../products/knowledge/cite.md#check-pasted-citations-after-revising-a-list)
+and inspect every flagged marker in the manuscript. Swap two editions while keeping
+`[1, p. 10]` unchanged. Would an editor pay for a second pass that catches this?
+Cite cannot see which marker was pasted into Word. Keep the annotated draft.
+
+### Identify plates for a picture request
+
+**Direct.** [Thames & Hudson](https://www.thamesandhudson.com/pages/faqs) asks for the
+book title, page or illustration numbers and intended use. A picture researcher can
+[enter a plate and page together](../../products/knowledge/cite.md#build-and-revise-your-list)
+for each selection and save the project with the shortlist. Ask an art editor to
+swap the hardback for a reprint and locate plate 12 again. Keep the list only if it
+prevents a wrong image request. Check the image yourself. Send the purpose and
+handle permissions separately with the publisher.
+
+## What did the page say at the time?
+
+[Connect](../../products/applications/connect.md) is a separate Chrome 138+ extension in
+development. Anyone in the same browser profile can see local clips.
+[Readwise Reader](https://readwise.io/pricing/reader?period=annual&plan=reader_only)
+lists $7.99 per month billed annually for Reader alone. Test the need to recover context
+before assuming someone will pay for another highlighter.
+
+### Answer a challenge to a debate quotation
+
+**Direct.** A [high school debate organizer](https://www.reddit.com/r/policydebate/comments/18j9qin/)
+wanted short briefs while retaining the full article. Keep the article locally.
+[Order highlights](../../products/applications/connect.md#make-a-reading-note-from-several-articles)
+within each source and opt into each checked citation. At the next practice, challenge a repeated
+phrase and time how long it takes to show the qualifying paragraph.
+Verify missing credits yourself. Keep [free Verbatim](https://paperlessdebate.com/)
+for speech formatting. Do not pursue a team purchase if the Word file already answers challenges faster.
+
+### Recheck a quote after an unannounced edit
+
+**Direct.** [GIJN reports](https://gijn.org/stories/toolbox-search-text-spreadsheet-track-website-changes/)
+that reporters use Visualping for automatic alerts. After a tip or alert, a reporter with
+a previous text capture can save the same address again and [compare copies](../../../apps/browser-extension/README.md#compare-saved-copies).
+Move a highlight only after checking the surrounding words. Try a changed number next to
+an unchanged duplicate before filing the follow-up. Skip this for desks buying alerts or
+independent archival proof. Capture times cannot date the edit.
+
+## Which previous work is safe to reuse?
+
+Use [Notes](../../../apps/web/src/routes/knowledge/index.tsx) at `/knowledge`.
+Account memos and notebook revisions need the appropriate grants. A [research table](../../knowledge/research-table.md#keep-a-working-table)
+at `/knowledge?view=table` can stay on a trusted device. Guest tables share the browser
+profile. Keep a private backup. Each table holds up to 200 rows.
+
+### Reuse a grant answer after the numbers change
+
+**Combine.** A [grant writer requested an answer bank](https://www.reddit.com/r/grantwriting/comments/pbac4m/).
+[Another writer](https://www.reddit.com/r/nonprofit/comments/1s8gviq/) describes rewriting
+the same outcomes for different limits. Tag one approved answer per memo.
+[Link updates back to it](../../products/personal/knowledge.md#link-a-correction-to-the-right-survey).
+An authorized read-only [agent](../../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md#follow-a-private-memo-reference)
+can find the answer, page through incoming links separately and read the current text.
+A writer still checks the figure and adapts it for each funder.
+
+Try two applications with last year's count pinned and a later correction linked.
+Can a solo fundraiser find the right number faster than with a shared document?
+Links follow edits. Missing links cannot flag a change. [Instrumentl](https://help.instrumentl.com/en/articles/3730452-document-storage)
+offers a team library. [Grantable](https://grantable.co/pricing) lists a free plan and a $50/month
+Starter plan for a broader workflow.
+
+### Recall why a supervisor changed direction
+
+**Direct.** [Doctoral students](https://www.reddit.com/r/PhD/comments/1r2vaaz/)
+describe contradictory advice and sending recaps. Start with [Meeting decisions](../../products/personal/knowledge.md#start-from-a-template),
+link the later decision to the earlier memo and [review open tasks](../../products/personal/knowledge.md#finish-a-checklist)
+before the next meeting. Can the student identify which experiment was dropped and
+why after two meetings? Keep supervisor acknowledgement in the existing correspondence.
+A private note alone cannot establish agreement.
+
+### Recover an overlooked contribution at review time
+
+**Direct.** A [developer with scattered Markdown](https://www.reddit.com/r/ExperiencedDevs/comments/1hv6ybg/)
+struggled to reconstruct a year. Record an outcome and permitted evidence each Friday.
+[Filter by two tags](../../products/personal/knowledge.md#keep-a-search-in-the-sidebar)
+such as mentoring and impact. [Assemble selected memos](../../products/personal/knowledge.md#write-in-a-notebook)
+into a private page. Ask the developer to recover a contribution outside the ticket queue
+after a month. Include dates in the writing because memo metadata stays behind.
+Skip a paid tracker if a running document works as well. [BragDoc](https://www.bragdoc.ai/)
+already extracts contributions from Git commits.
+
+### Find the reviewer comment nobody answered
+
+**Direct.** A [conference author](https://www.reddit.com/r/PhD/comments/i95bmp/) was advised
+to make a spreadsheet after rejection. Give each numbered point its own row. Store reviewer
+and point as text, the reply as Finding and the revised page as a separate field.
+[Filter for missing answers](../../knowledge/research-table.md#find-incomplete-sources)
+and [match a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by reviewer and point within one round. Test a second pass with two comments numbered 3.
+Reject if one reply overwrites the other. Blank imports keep old values. Live coauthor editing
+belongs in the existing shared sheet.
+
+### Remember a search that found no ancestor
+
+**Direct.** [This FamilySearch research log guide](https://cms-b-assets.familysearch.org/01/25/c00a060d4c78a32196e4c0fd5917/research-logs-2021-koford.pdf#page=1)
+asks genealogists to keep unsuccessful searches. [Define fields](../../knowledge/research-table.md#ask-a-question-about-each-source)
+for register, years, spelling and hits. Enter zero for an unsuccessful search and leave an
+unsearched register blank. [Review missing counts](../../knowledge/research-table.md#find-incomplete-sources)
+before the next archive visit. Would a professional researcher avoid paying for a repeat
+lookup while still pursuing an unchecked spelling? Zero only describes the search performed.
+
+### Find the bulletins affected by one correction
+
+**Direct.** A [technical writer](https://www.reddit.com/r/technicalwriting/comments/xqdutn/)
+wanted to avoid editing six bulletins among 300 Word files. With bulletins already citing
+a saved Notes passage, a publications editor can [inspect backlinks](../../knowledge/references.md#check-and-repair-a-passage)
+one owned notebook at a time. Check live links separately. Try a changed date with three
+references and an unlinked paste. Only linked cases surface here. Repair changes the reference alone.
+Rule out this use when the buyer needs automatic propagation to Word or PDF.
+
+## Which words can you recall without the passage?
+
+Sign in at [Library → Continue](../../../apps/web/src/routes/library/continue.tsx)
+(`/library/continue?section=bookmarks`). [Create study cards](../../../apps/web/src/library/continue/study.md#choose-an-answer)
+from account bookmarks in readable hosted chapters. The browser stores up to 256 questions
+and checks access again on reveal. [Anki](https://apps.ankiweb.net/) has a free desktop version.
+
+### Rehearse an entrance from a cue
+
+**Direct.** [Performers](https://www.reddit.com/r/Theatre/comments/1pqw8f4/)
+put the preceding line on the front of a card. For a staged reading of a hosted novel,
+type the cue as the question and choose just the reply as the answer.
+[Practise misses](../../../apps/web/src/library/continue/study.md#practice-missed-cards)
+before the next rehearsal. Try two repeated cues with different scene names. If actors need
+recorded partners or imported scripts, [LineLearner](https://apps.apple.com/us/app/linelearner/id368070258)
+already offers audio rehearsal for $3.99 in the US store.
+
+### Recall a word before seeing its sentence
+
+**Direct.** A [Japanese learner](https://community.wanikani.com/t/christopherfritzs-study-log/37828?page=13)
+recognized familiar sentences but missed the same words elsewhere. Put a word alone
+on the card and reveal its original sentence. [Save a set](../../../apps/web/src/library/continue/study.md#saved-sets)
+across two books. Ask the learner to explain a fresh occurrence next week.
+The passage supplies context. For dictionary answers or automatic vocabulary extraction,
+[jpdb](https://jpdb.io/) fits better.

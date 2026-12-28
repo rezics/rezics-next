@@ -1,0 +1,206 @@
+# Product opportunities
+
+Start with a group already doing the work. A club that meets in two languages has to agree on
+where to stop every week. One reader may need a different volume. The club can compare editions,
+record the two stopping points and publish one assignment. The next meeting tells us whether that
+helped. A second calendar app would leave the hard part unsolved.
+
+**[Open this catalogue as a Research table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)**
+to search the evidence, group by fit or isolate missing steps. [Try a blank example](../examples/opportunities/README.md)
+with your own data. For the original forty decisions and their alternatives, use the
+[product entry plan](product-entries.md#portfolio-decisions).
+
+[Readers](#readers-and-clubs) · [Writers](#writers-and-editors) · [Publishing](#independent-publishing) ·
+[Study](#study-and-evidence) · [Operations](#organizations-and-integrations) ·
+[Communities](#communities-and-events) · [Media](#media-and-games) ·
+[Everyday use](#everyday-records) · [Access limits](#where-to-stop) · [Discovery](#discovery)
+
+## How to read a case
+
+Each link opens a short study with a public signal, a REZICS entry, a return visit to try and a
+reason to stop. The label describes the **specific task** in this revision.
+
+| Fit | What a practitioner can try |
+| --- | --- |
+| **Direct** | Follow an existing action to the stated result with eligible records and access. |
+| **Combine** | Carry a decision between tools, a template or another person. Check what must be copied or decided by hand. |
+| **Gap** | Try the part that works. A named missing step prevents the full result. |
+| **Gated** | Check the owning decision before considering a trial. Public availability is closed or undecided for the requested operation. |
+
+[Release scope](scope.md#public-systems) applies to every label. Direct can mean a development
+client, a known link, a particular platform or an account with permission. Books and hosted
+novels lead the first public release. Other catalogue links can work without general discovery.
+These cases overlap. Counting jobs, references or users of another product gives no estimate of
+our customers or revenue.
+
+## What to try first
+
+Prioritize a repeated error we can see over a large audience we cannot reach. The following are
+proposed comparisons. No one has agreed to buy or run them.
+
+| First participant | Why they might return or pay | Smallest useful comparison |
+| --- | --- | --- |
+| Host of a multilingual reading club | The group keeps the agreed stops through edition and schedule changes. [Bookclubs](https://bookclubs.com/bookclubber) offers a group plan. | Use the [club sheet](../examples/opportunities/club.research-table.json) for a split chapter. Move the next meeting. Count who reaches the right scene without asking, compared with the current chat pin. |
+| Moderator of a fan reading circle | Friends remember who recommended a work and why. [Fandom Shelf](https://fandomshelf.com/about) already offers friends and clubs. A reader may value a private record even if the group stays in chat. | With consent, exchange one recommendation. Give the second round to a different host. Compare successful returns and unwanted exposure against the original chat. Stop on any disclosure. |
+| Author revising with early readers | Avoiding an edit against the wrong paragraph has value every round. [BetaBooks](https://betabooks.co/pricing) competes for the broader job. | Give two readers different versions. Move one passage and return a late suggestion. Check whether [beta notes](../examples/opportunities/beta-notes.research-table.json) catch it sooner than the author's sheet. |
+| Chair choosing conference talks | A committee pays in meeting time when averages conceal disagreements. [Sessionize](https://sessionize.com/pricing/) can be free for community events. | Use coded proposals in Rank. Compare time to find two known disagreements with the current review meeting. Look for a skipped vote. Keep official scoring and conflicts outside Rank. |
+| Writing centre helping students disclose AI use | A tutor needs to recover the exact answer a student used, often after the conversation branched. [McMaster](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) offers a free log. | Try [AI use](../examples/opportunities/ai-use.research-table.json) across two assignments. Compare time and copied mistakes against that log. Stop if a sibling reply leaks or the course form already works. |
+
+A template or a summary alone is easy to reproduce with an assistant. Check whether the next
+person can recover the exact edition, occurrence, audience or earlier decision after a change.
+An assistant can help prepare that check. The group still controls what to trust and share.
+Ask the person who owns the budget about the **second** round. Treat any price as an offer until
+actual payment is observed.
+
+## Readers and clubs
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Fan reading circle | [Keep a private fic log](research/opportunities/reading.md#remember-the-fic-behind-an-old-recommendation), [pass one recommendation to the group](research/opportunities/reading.md#pass-a-recommendation-around-a-small-circle) and [return to the original author](research/opportunities/reading.md#return-thanks-to-the-author-after-a-discussion) with your own thanks. Keep personal scores out of the conversation. |
+| Organizer considering a cross-site service | Check [what happens when a writer objects](research/opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations) and [which readings a year can count](research/opportunities/reading.md#count-a-year-of-reading-across-sites). A link, a save and a finish mean different things. |
+| Bilingual club | [Match two editions](research/opportunities/reading.md#host-a-bilingual-readalong) before planning a Realm meeting. On a scheduled List, [save a private question](research/opportunities/reading.md#prepare-a-question-without-sharing-progress). In Loans, [recover the right copies before meeting](research/opportunities/reading.md#get-loan-copies-back-for-the-next-meeting). |
+| Reading guide editor | In Lists, [revisit one anthology twice](research/opportunities/reading.md#publish-an-order-that-revisits-the-same-book). With cited episode coverage, [continue an adaptation in the right novel](research/opportunities/reading.md#pick-up-a-novel-after-the-anime). |
+| Returning fiction reader | Set the last chapter for a [character refresher](research/opportunities/reading.md#recall-a-character-without-reading-ahead). Ask for a [romance verdict](research/opportunities/reading.md#choose-a-romance-without-opening-the-ending) only if even a yes or no is acceptable. |
+| Serial subscriber | [Catch up after a hiatus](research/opportunities/reading.md#follow-a-serial-through-a-hiatus) from the saved edition or [return to a writer's announcements](research/opportunities/reading.md#track-announcements-from-selected-writers) in Author updates. |
+| Collector or language tutor | [Check a second physical copy](research/opportunities/reading.md#distinguish-a-duplicate-from-a-second-copy) by identifier or [pair passages across translations](research/opportunities/reading.md#read-two-translations-in-parallel) when page numbers differ. |
+| Reviewer | In Library, [explain missing yearly totals](research/opportunities/reading.md#explain-missing-books-in-a-yearly-recap) and [review a rating's audience](research/opportunities/reading.md#keep-a-private-score-separate-from-a-review). For advance copies, [track deadlines from a permitted spreadsheet](research/opportunities/reading.md#track-advance-review-commitments). |
+
+## Writers and editors
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Serial author | In Studio, [correct a published chapter](research/opportunities/creation.md#correct-one-live-chapter-while-the-next-one-waits) with the next one private, [keep an alternative scene](research/opportunities/creation.md#keep-an-alternative-scene-without-changing-the-book) and [check an earlier promise](research/opportunities/creation.md#check-a-promise-the-protagonist-made-earlier) against a saved draft. |
+| Copy editor | [Keep name exceptions across volumes](research/opportunities/creation.md#catch-a-changed-name-across-volumes) in a terms sheet. In Local Editor, [move a scene with its children](research/opportunities/creation.md#rearrange-a-local-manuscript-without-losing-subscenes) in one Markdown file. |
+| Indie publisher | [Reconcile beta readers](research/opportunities/creation.md#reconcile-feedback-from-several-beta-readers) by version and paragraph. Use a Studio selection to [proof only changed chapters](research/opportunities/creation.md#proof-just-the-chapters-that-changed). |
+| Author seeking readers | [Send a public opening before listing](research/opportunities/creation.md#offer-a-sample-before-listing-a-book) or [feature the right reading order](research/opportunities/creation.md#make-a-byline-lead-to-the-right-reading-order) on a pen name's profile. |
+| Gamebook author | In Studio, [replay choices after a rule change](research/opportunities/creation.md#replay-a-route-after-editing-its-choices) and [translate a scene without changing its destination](research/opportunities/creation.md#translate-a-choice-without-changing-its-destination). |
+| Continuity editor or game master | In Worlds, [inspect conflicting sightings](research/opportunities/creation.md#catch-two-incompatible-sightings-in-a-story-world) or [send players to one map and story time](research/opportunities/creation.md#send-a-game-group-back-to-a-place-at-story-time). A shared view cannot keep later events secret. |
+
+## Independent publishing
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Illustrator or editor | [Reuse the questions in an illustration brief](research/opportunities/publishing.md#reuse-a-jacket-illustration-brief-without-the-last-clients-answers) or [choose two sample chapters for a private quote](research/opportunities/publishing.md#prepare-a-private-sample-for-an-editing-quote). Review the copy for private details. |
+| Picture researcher | [Keep free images distinct from unanswered quotes](research/opportunities/publishing.md#separate-a-free-picture-from-an-unanswered-quote). A zero counts. An unknown stays blank. |
+| Accessibility editor or novelist | [Reconcile corrected image descriptions](research/opportunities/publishing.md#deliver-corrected-image-descriptions-in-a-press-template) before preparing a Word file by hand. In Studio, [keep the intended reading with a Japanese name](research/opportunities/publishing.md#keep-a-japanese-name-and-its-intended-reading-together). |
+| Producer or designer | Use short local clips to [compare a narrator's retake](research/opportunities/publishing.md#check-a-narrators-retake-against-the-original-line) or a tiled preview to [spot the seam in patterned endpapers](research/opportunities/publishing.md#find-the-hairline-gap-in-patterned-endpapers). |
+| Print or digital production contractor | From a local inventory, [flag oversized stickers](research/opportunities/publishing.md#catch-oversized-stickers-before-handing-over-a-set) or [find the approved crop again](research/opportunities/publishing.md#recover-the-approved-crop-after-a-drive-move) after moving a project. |
+| Press coordinator | In Notes, [revisit promises of publication copies](research/opportunities/publishing.md#remember-which-museum-still-needs-a-publication-copy) as print and online editions appear. |
+
+## Study and evidence
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| AI writing tutor | From Dialogue, [record the turns used in a draft](research/opportunities/learning.md#document-ai-use-in-an-assignment) or [prepare two wrong answers for class](research/opportunities/learning.md#compare-two-wrong-answers-in-class). In Cite, [investigate a book an assistant named](research/opportunities/learning.md#investigate-a-book-an-assistant-cited) before reading the actual page. |
+| Media literacy teacher | In Research, [trace two summaries to one passage](research/opportunities/learning.md#spot-two-accounts-repeating-one-source) or [exchange evidence before switching sides](research/opportunities/learning.md#exchange-evidence-before-arguing-the-other-side). Assessments stay out of the shared link. |
+| Instructor, fact checker or picture researcher | In Cite, [align assigned pages across printings](research/opportunities/learning.md#set-the-same-stopping-point-across-printings), [catch a swapped source after revision](research/opportunities/learning.md#catch-a-source-swap-before-sending-proofs) or [locate the right illustration for a request](research/opportunities/learning.md#identify-plates-for-a-picture-request). |
+| Debate coach or reporter | In Connect, [reopen the context of a quotation](research/opportunities/learning.md#answer-a-challenge-to-a-debate-quotation) or [compare two captures after a silent edit](research/opportunities/learning.md#recheck-a-quote-after-an-unannounced-edit). Capture time alone cannot date a change. |
+| Grant writer, student or employee | In Notes, [follow a correction before reusing an answer](research/opportunities/learning.md#reuse-a-grant-answer-after-the-numbers-change), [explain a supervisor's reversal](research/opportunities/learning.md#recall-why-a-supervisor-changed-direction) or [recover work missing from the ticket queue](research/opportunities/learning.md#recover-an-overlooked-contribution-at-review-time). |
+| Researcher | In a table, [find unanswered reviewer comments](research/opportunities/learning.md#find-the-reviewer-comment-nobody-answered) or [preserve an unsuccessful archive search](research/opportunities/learning.md#remember-a-search-that-found-no-ancestor). An unknown count stays blank. |
+| Technical writer | Use passage backlinks to [find bulletins affected by a change](research/opportunities/learning.md#find-the-bulletins-affected-by-one-correction). A pasted copy has no link. |
+| Actor or language learner | From Library bookmarks, [rehearse the reply to a cue](research/opportunities/learning.md#rehearse-an-entrance-from-a-cue) or [recall a word before revealing its sentence](research/opportunities/learning.md#recall-a-word-before-seeing-its-sentence). |
+
+## Communities and events
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Selection committee or game night host | Send a Rank challenge to [find talks that split reviewers](research/opportunities/communities.md#find-the-talks-that-split-a-panel) or [choose a board game before arrival](research/opportunities/communities.md#choose-a-game-before-everyone-arrives). Exclude a withdrawn option. |
+| Exhibition or volunteer coordinator | Use static Zones to [keep printed links after a rename](research/opportunities/communities.md#keep-printed-exhibit-links-working) or [reuse a field day guide](research/opportunities/communities.md#reuse-a-volunteer-field-day-guide). For a room change, [check both languages of a Realm notice](research/opportunities/communities.md#correct-a-bilingual-notice). |
+| Support team | [Delegate a discussion byline](research/opportunities/communities.md#hand-the-byline-to-the-next-shift) for a shift. [Carry one solution out of Telegram](research/opportunities/communities.md#rescue-one-solution-from-telegram) with permission or [transfer a REZICS bot](research/opportunities/communities.md#transfer-a-working-bot) when the maintainer leaves. |
+| Moderators and reporters | [Align report reasons with a revised rule](research/opportunities/communities.md#make-reports-follow-the-rule-change) and [find a receipt after a lost confirmation](research/opportunities/communities.md#recover-a-report-after-a-lost-confirmation). |
+| Public reference editor | [Order support replies by problem and solution](research/opportunities/communities.md#build-a-trail-through-support-replies), [organize a citation drive](research/opportunities/communities.md#run-a-citation-drive) or [explain why a release date differs](research/opportunities/communities.md#explain-a-disputed-release-date) in two editorial contexts. |
+| Newsletter or support editor | [Check a weekly shortlist](research/opportunities/communities.md#shortlist-tips-for-the-weekly-roundup) from selected Following pages or [find revised release notes](research/opportunities/communities.md#recheck-revised-release-notes) before a shift. |
+| Specialist reader | [Read a few authors without following](research/opportunities/communities.md#read-specialists-without-following-them) or [reserve an event for one Home tab](research/opportunities/communities.md#separate-a-tournament-from-everyday-recommendations). Neither controls every feed. |
+
+## Organizations and integrations
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Public librarian or association webmaster | [Rebuild a staff picks page](research/opportunities/operations.md#publish-staff-picks-on-a-library-website) from a public list with titles and links. In a Zone, [repair a broken heading link](research/opportunities/operations.md#repair-a-link-whose-page-still-opens) even when the page still opens. |
+| Directory maintainer or student society | [Keep both names of a renamed plugin](research/opportunities/operations.md#keep-both-names-for-a-renamed-plugin) in an eligible namespace or [hand a sign-in client to the next committee](research/opportunities/operations.md#hand-over-a-student-societys-sign-in-client) through its organization. |
+| Integration operator | [Inspect one operation after an upgrade](research/opportunities/operations.md#ask-an-agent-for-one-operation-after-an-upgrade) or [review changed declarations in a script](research/opportunities/operations.md#review-what-a-club-script-now-requests) before recommending it. |
+| Archive volunteers | [Resolve missing band identifiers](research/opportunities/operations.md#resolve-missing-band-links-in-a-discography) or [send a dated source change to an editor](research/opportunities/operations.md#flag-a-source-change-for-the-next-editor) without treating it as a verified correction. |
+
+## Media and games
+
+Use existing readable records for these visits. [Launcher](products/applications/launcher.md)
+and [Overlay](products/applications/overlay.md) have separate device requirements.
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Viewing club or localization editor | [Put a special between episodes](research/opportunities/media.md#put-the-special-between-two-episodes) in Lists. Use the catalogue to [trace a franchise across formats](research/opportunities/media.md#trace-a-franchise-across-formats) or [identify the right dub actor](research/opportunities/media.md#check-a-dub-credit). |
+| Listening club or teacher | [Share recording order without files](research/opportunities/media.md#share-a-playlist-without-audio) or [mark the same phrase in two performances](research/opportunities/media.md#teach-two-interpretations-of-a-passage). Listeners supply audio. |
+| Music collector or archivist | [Compare duplicate records](research/opportunities/media.md#decide-which-duplicate-record-to-keep) with notes while separate grades remain a gap. Check [one night's guest musician](research/opportunities/media.md#credit-a-guest-musician-for-one-night) on the actual event. |
+| Game support or walkthrough author | [Trace an add-on to the right edition](research/opportunities/media.md#check-what-the-deluxe-edition-includes). In Compare, [distinguish one matching ending from all endings](research/opportunities/media.md#check-one-ending-against-every-ending) and [reveal just the next choice](research/opportunities/media.md#show-only-the-next-choice). |
+| Translation tester or returning player | Use Launcher to [recognize a backup's original setup](research/opportunities/media.md#recover-the-save-from-a-translation-test) or [open the map pinned to this installation](research/opportunities/media.md#open-the-map-for-this-installation). |
+| Modded game host | [Compare two offline mod lists](research/opportunities/media.md#match-mod-files-before-game-night), [find a disabled Fabric requirement](research/opportunities/media.md#find-the-disabled-fabric-dependency), [switch profiles for another group](research/opportunities/media.md#switch-between-two-groups-of-players) or [copy a world to another computer](research/opportunities/media.md#move-one-minecraft-world-without-replacing-the-source). |
+| Software buyer or game producer | [Compare declarations across releases](research/opportunities/media.md#trace-a-licence-change-between-releases) or [recheck credits on a changed package snapshot](research/opportunities/media.md#recheck-game-credits-after-a-patch). Review permissions separately. |
+| Production artist | [Check model paths across ComfyUI workflows](research/opportunities/media.md#check-a-batch-of-comfyui-workflows) on one workstation. A matching filename elsewhere may need attention. |
+
+## Everyday records
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Family cook | On a Recipe, [compare versions at equal servings](research/opportunities/everyday.md#compare-two-versions-of-a-family-recipe), [shop for several dishes](research/opportunities/everyday.md#shop-once-for-several-meals), [reconcile two shopping files](research/opportunities/everyday.md#reconcile-shopping-done-by-two-people) or [resume a method after a break](research/opportunities/everyday.md#continue-a-method-after-an-interruption). |
+| Tea enthusiast or knitter | Use blank memo questions to [repeat a tasting](research/opportunities/everyday.md#repeat-a-tea-tasting) or [recover a sleeve modification](research/opportunities/everyday.md#keep-the-change-that-made-the-second-sleeve-fit). |
+| Gardener or field volunteer | [Compare two growing seasons](research/opportunities/everyday.md#compare-garden-trials-across-seasons) or [identify incomplete observations](research/opportunities/everyday.md#reconcile-a-naturalists-incomplete-observations) with a memo export and table. |
+| Researcher or commuter | [Reopen a small Browser layout](research/opportunities/everyday.md#reopen-a-research-desk-after-a-week), [move selected clips to another browser](research/opportunities/everyday.md#carry-a-private-seminar-packet-between-browsers) in Connect or [reopen an eligible offline chapter](research/opportunities/everyday.md#reopen-one-downloaded-chapter-on-a-commute) on Android. |
+| Reader or technical editor | In Scripts, [estimate the time for one article](research/opportunities/everyday.md#estimate-whether-an-article-fits-a-break). In Local Editor, [have an assistant revise a manuscript copy](research/opportunities/everyday.md#ask-an-assistant-to-revise-a-copy-of-one-manuscript) in a limited session. |
+| Cataloguer or bookseller | [Propose a correction for a printing](research/opportunities/everyday.md#correct-the-printing-behind-a-reading-list) or [let a visitor save the exact edition](research/opportunities/everyday.md#let-a-visitor-save-the-exact-edition-from-another-site) from another site. |
+| Model report editor | With access, [compare conditions behind two reports](research/opportunities/everyday.md#compare-two-model-reports-before-repeating-a-headline) and [review releases against several requirements](research/opportunities/everyday.md#shortlist-a-model-release-against-several-requirements). Public access is undecided. |
+
+## Where to stop
+
+These are useful destinations when a request crosses a boundary. Leave restricted work with
+the named owner. An opportunity in an adjacent task gives no authority to open a system.
+
+- A screening organizer can read about [requests, dates and operating costs](products/guides/openings.md).
+  [Earth locations](products/knowledge/geo.md) and [private site messages](products/community/messaging.md)
+  also require individual access. A story map, public notice or club calendar does not provide those services.
+- For [trading assets](products/guides/trade.md), distinguish [issued copies](products/economy/inventory.md),
+  [orders](products/economy/orders.md), [subscriptions](products/economy/subscriptions.md)
+  and [creator sales](products/economy/creator-sales.md). Commerce and Economy are closed by default.
+  [Prediction markets](products/economy/predictions.md) use test units.
+- [Vault](products/applications/vault.md) covers local profiles and a restricted hosted beta.
+  Credentials belong outside notes and study material. Check [client choices](product-entries.md#choose-a-client)
+  before promising device access or offline work.
+- For other visits, check [personal knowledge](product-entries.md#keep-and-reuse-personal-knowledge),
+  [reading and discussion](product-entries.md#find-read-and-discuss-a-work),
+  [publication](product-entries.md#write-publish-and-follow) and
+  [cross-media evidence](product-entries.md#follow-the-evidence-across-media).
+  Reuse the [existing workspace](product-entries.md#choose-the-right-owner) when only the audience changes.
+
+## Discovery
+
+Revisit this catalogue when an owner changes an entry, a workaround recurs, a competitor
+changes an offer or someone returns with a failed attempt. Keep one case for one decision.
+The same job on another site often adds evidence to the first case.
+
+1. **Search for the work.** Pick a person, an object and the mistake on the second visit.
+   Look for a real spreadsheet, a step in an organizer's guide, an unresolved issue, a
+   paid service and a free alternative. Vary the language and community. For reading clubs
+   try `different editions buddy read`, `共读 不同版本 进度` and `読書会 進行表`.
+   Check the original page, date, region and scope of any offer. Trace negative reports too.
+2. **Follow the entry.** Use [Products](products/applications/web.md) and the
+   [owner guide](development/ownership.md). Change a version, withdraw access, repeat a
+   title or go past the first page. Record the smallest result the person can still recover.
+   A branch, mock, design or price alone cannot establish a public capability or sale.
+3. **Try the cheapest handoff.** Link to the owner if it works already. Reuse a
+   [blank file](../examples/opportunities/README.md) before adding fields to a shared model.
+   Fix a small missing action at the owner and check the return path. Leave a gap explicit
+   when it needs a policy, rights, access or data decision.
+4. **Look for a reason to drop it.** Compare with the participant's current method.
+   Set the window, denominator and stop condition [before observation](product-entries.md#decide-from-observed-visits).
+   Record missed returns and refusals alongside successes. Use consent and keep private text,
+   people, searches and work links out of published findings.
+5. **Update the evidence.** Follow the [research format](development/documentation.md#research).
+   In `docs/research/opportunities/` use one plain third-level heading per job. Begin its
+   first paragraph with `**Direct.**`, `**Combine.**`, `**Gap.**` or `**Gated.**`.
+   Include a dated public reference, owner link, return trial and counterexample.
+   Link it here. [Rebuild the local table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
+   from the articles. Keep unpublished observations in a separate [trial record](../examples/opportunities/trial.research-table.json).
+
+**Next evidence worth seeking.** Can a second host run a bilingual session from the two
+saved stops? Will a fan circle keep meeting without a public listing? Can a review chair
+find a disagreement while explaining every skipped vote? A participant who returns to
+the pinned message or existing sheet can answer those questions as clearly as one who stays.

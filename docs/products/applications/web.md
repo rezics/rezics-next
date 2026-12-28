@@ -16,8 +16,9 @@ To show someone your own work, use its sharing controls.
 Visit **Products → Shortcuts** to put up to six links in the grid menu next
 to a workspace name. Try **My tasks**, **New private note** and **Account
 bookmarks**. Move them into the order you use them and choose **Save**.
-These choices stay in this browser on this site. Each account and the guest
-have separate menus.
+Guest shortcuts stay in this browser on this site. Each account has its own menu.
+When available, enable [account sync for shortcuts](../../../apps/web/src/products/README.md#choose-shortcuts)
+on each device to share that account's order.
 
 In **Products**, type a task in the search field with **This page** selected,
 then press Enter. Try **Journal** to write about today or
@@ -50,8 +51,8 @@ that site.
 
 If your browser offers installation, open the product in your preferred language first.
 The shortcut returns to its start. Sign in to open private work. A separate product address
-may ask you to sign in again. Files you download and boards saved in one browser stay on
-that device unless you move them.
+may ask you to sign in again. Downloads and guest boards stay on that device unless you move them.
+Signed-in readers can [sync selected boards](../community/boards.md#keep-a-board-with-your-account).
 
 Try **book club** to find [Lists](../personal/collections.md#plan-a-reading-club).
 Open a public guide with scheduled chapters and choose **Reading dates**.
