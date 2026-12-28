@@ -910,7 +910,7 @@ export type LaneSuite = {
   createDatabase: (database: string) => Promise<void>;
   dropDatabase: (database: string) => Promise<void>;
   /** The environment of every process one test file starts. */
-  environment: (database: string) => NodeJS.ProcessEnv;
+  environment: (database: string, file: string) => NodeJS.ProcessEnv;
   /** Runs after each attempt and its database clone finish. Only initial timings are persisted. */
   onFileComplete?: (outcome: FileOutcome<string>, timing: FileTiming, retry: 'pending' | 'complete' | null) => void;
   /** Runs after tests and clone drops to retain this check's compiler/test phase split. */
@@ -974,7 +974,7 @@ export async function runLaneSuite(suite: LaneSuite): Promise<{ failed: string[]
       const result = await capture(
         'bun',
         testCommand(file, report, preload, suite.testArguments),
-        { ...suite.environment(database), ...slot?.env },
+        { ...suite.environment(database, file), ...slot?.env },
         suite.directory,
         { file, ...fileBounds(latest[file]), ...(latest[file] ? { record: latest[file] } : {}) },
       );

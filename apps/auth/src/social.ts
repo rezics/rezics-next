@@ -1,3 +1,4 @@
+import { signInPageQueryFits } from '@rezics/auth-contract';
 import { authPostBounded, type BoundedAuthPostResult } from './api';
 import { readJsonBounded } from './private-auth-json';
 import { privateAuthRead } from './private-auth-read';
@@ -49,10 +50,10 @@ function read(key: string, consume: boolean): (Record<string, unknown> & LinkInt
       value.expires > Date.now() &&
       isProvider(value.provider) &&
       typeof value.query === 'string' &&
+      signInPageQueryFits(value.query) &&
       (!value.query || value.query.startsWith('?')) &&
       !value.query.includes('#') &&
-      !new URLSearchParams(value.query).has('social') &&
-      new TextEncoder().encode(value.query).length <= 4096
+      !new URLSearchParams(value.query).has('social')
     )
       return { ...value, provider: value.provider, query: value.query };
   } catch {

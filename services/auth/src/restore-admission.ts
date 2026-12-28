@@ -127,10 +127,7 @@ export async function replayRestoredAuthPage(
 /** One unit of the existing native deployment classifier, also needed when
  * the original Source cut contains no account obligations. Caller has verified
  * and bound this generation before invoking it. */
-async function reconcileRestoredAuthCoverage(
-  database: Pool,
-  restored: AuthRestoredGeneration,
-): Promise<boolean> {
+async function reconcileRestoredAuthCoverage(database: Pool, restored: AuthRestoredGeneration): Promise<boolean> {
   const deployment = (
     await database.query<{ armed: boolean }>(
       'SELECT armed FROM auth_native_role_deployment WHERE singleton AND version=1',
@@ -164,7 +161,7 @@ async function reconcileRestoredAuthCoverage(
       await connection.query('ROLLBACK');
       throw error;
     } finally {
-      connection.release();
+      await connection.release();
     }
     return true;
   }
@@ -350,7 +347,7 @@ async function checkpointSource(
     await client.query('ROLLBACK');
     throw error;
   } finally {
-    client.release();
+    await client.release();
   }
 }
 async function checkpointVerification(
@@ -383,7 +380,7 @@ async function checkpointVerification(
     await client.query('ROLLBACK');
     throw error;
   } finally {
-    client.release();
+    await client.release();
   }
 }
 
@@ -485,7 +482,7 @@ async function attachOriginalReplayPage(database: Pool, generation: string): Pro
     await client.query('ROLLBACK');
     throw error;
   } finally {
-    client.release();
+    await client.release();
   }
 }
 

@@ -176,10 +176,12 @@ Include nested statements, rows, buffers, wire bytes and background work in [per
 
 ## Erasure cursors
 
-The [Auth baseline](db/migrations/) assigns an immutable ordinal when a user or
-consent is inserted. Client coverage resumes from the user ordinal. Client
-reduction resumes from the consent ordinal. Deleting a user removes its ordinal
-binding. Consent keeps its own ordinal until the delayed drain removes that row.
+The [Auth baseline](db/migrations/) uses a PostgreSQL identity column on each
+table. Client coverage resumes from the user ordinal. Client reduction resumes
+from the consent ordinal. Never compare ordinals between tables. Each sequence
+starts at one and can have gaps. The update guards reject reassignment through
+`SET traversal_ordinal = DEFAULT`. Deleting a user removes its ordinal binding.
+Consent keeps its own ordinal until the delayed drain removes that row.
 
 The [reduction worker](src/account-workflows.ts) accepts an empty first boundary
 or a canonical decimal ordinal. A replay returns the unacknowledged portion of

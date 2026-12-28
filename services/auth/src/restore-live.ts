@@ -208,7 +208,7 @@ export async function stageRestoredAuthLive(
       await client.query('ROLLBACK');
       throw error;
     } finally {
-      client.release();
+      await client.release();
     }
     checkpoint = (
       await database.query<Checkpoint>(
@@ -300,7 +300,7 @@ export async function stageRestoredAuthLive(
     await client.query('ROLLBACK');
     throw error;
   } finally {
-    client.release();
+    await client.release();
   }
   if (!committed || !current) return { pending: 'source-live-handoff-pending' };
   const count = (
@@ -339,7 +339,7 @@ async function nextNativeBoundary(database: Pool, generation: string): Promise<P
     await client.query('ROLLBACK');
     throw error;
   } finally {
-    client.release();
+    await client.release();
   }
   if (!covered) return { pending: 'native-replay-pending' };
   const native = await database.query(

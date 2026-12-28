@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { signInPageBounds } from '@rezics/auth-contract';
 import {
   recoveryContinuation,
   websiteSignInRequest,
@@ -30,6 +31,10 @@ test('a standard Website sign-in offers only the fixed recovery marker', () => {
   expect(websiteSignInRequest(fields.toString(), origin)?.cancelHref).toBe(
     `${origin}/auth/callback?error=access_denied&state=${fields.get('state')}`,
   );
+  fields.delete('scope');
+  const fullQuery = `?${fields}&scope=openid+offline_access+`.padEnd(signInPageBounds.queryBytes, 'x');
+  expect(recoveryEntryHref(fullQuery, origin)).toBe('/recovery?continue=website');
+  expect(recoveryEntryHref(fullQuery + 'x', origin)).toBe('/recovery');
 });
 
 test('cancel returns only to the matching registered site while a fresh recovery has no product selector', () => {
