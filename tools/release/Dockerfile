@@ -7,9 +7,37 @@ COPY --chown=bun:bun . .
 FROM workspace AS native
 # The native loader resolves SQL at startup. Keep the shipped engine, migration CLI and SQL files.
 RUN bun install --frozen-lockfile --ignore-scripts --filter @rezics/auth --filter @rezics/kernel
-RUN test -s /srv/rezics/tools/release/analysis/.reylo.yaml
 ENV NODE_ENV=production REYLO_CONFIG=/srv/rezics/tools/release/analysis/.reylo.yaml
 USER bun
+
+# Exercise the copied context as the runtime user. Import the delayed HTTP and Vault modules
+# directly so their SQL loads without starting a listener, worker or migration.
+RUN --network=none <<'SH'
+set -eu
+export BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+test -s "$REYLO_CONFIG"
+bun --no-install services/auth/scripts/production.ts bindings >/dev/null
+cd services/kernel
+bun --no-install node_modules/.bin/dbmate --version
+bun --no-install node_modules/.bin/dbos --version
+bun --no-install -e '
+  import { accessSync, constants } from "node:fs";
+  import { platformSharedMigrations } from "./scripts/migration-versions.ts";
+  for (const file of platformSharedMigrations(".")) accessSync("db/" + file, constants.R_OK);
+  await import("../auth/scripts/migrations.ts");
+  await import("./scripts/migrations.ts");
+  await import("./scripts/search.ts");
+  await import("../auth/src/index.ts");
+  await import("./src/vault-access.ts");
+  // Without the preload Bun returns a path string for SQL imports.
+  const grant = await import("./src/access/gates/explicit-account-grant.sql");
+  if (typeof grant.default.run !== "function") throw Error("Expected the native Reylo SQL loader");
+  await import("./src/access/gates/vault-admission.ts");
+  await import("./src/server.ts");
+  await import("./src/http/kernel.ts");
+  await import("./src/worker.ts");
+'
+SH
 
 FROM native AS account-api
 CMD ["bun", "services/auth/scripts/production.ts"]
