@@ -10570,7 +10570,7 @@
   "library_loans_copy_revision": "复本修订",
   "library_loans_copy_unavailable_action": "此复本不可用，暂时无法更改借还记录。",
   "library_loans_correct": "修改内容",
-  "library_loans_counterparty_concealed": "对方已隐藏",
+  "library_loans_counterparty_concealed": "（姓名已隐藏）",
   "library_loans_create": "新增借还记录",
   "library_loans_direction": "方向",
   "library_loans_due": "到期日",
