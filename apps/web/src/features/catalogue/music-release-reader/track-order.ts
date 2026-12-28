@@ -1,6 +1,6 @@
 import { m } from '../../../paraglide/messages.js';
 import { spoilerLevel } from '../../pages/shared';
-import { musicListingIdentity } from '../music-listing-row';
+import { musicListingPlacement } from '../music-listing-row';
 import { encodedBytes } from '../release-fidelity/encoding';
 import type { MusicReleaseAddress } from './model';
 import type { PressingPage } from './pressing';
@@ -18,7 +18,10 @@ export type Entry = {
   address: MusicReleaseAddress;
   title: string;
   statement: string;
+  target: string;
   recording?: string;
+  alternate?: string;
+  placement: string;
   identity: string;
   position: string;
   named: boolean;
@@ -44,6 +47,55 @@ export const startListing: Listing = {
   limited: false,
 };
 
+export function listingEntry(
+  row: PressingPage['rows'][number],
+  page: PressingPage,
+  pageNumber: number,
+  locale: string,
+): Entry {
+  const statement = row.statement!;
+  const summary = row.summary!;
+  const text = (id: string) =>
+    statement.qualifiers.flatMap((part) =>
+      part.property.id === id &&
+      part.property.data_type === 'string' &&
+      part.value.type === 'value' &&
+      typeof part.value.content === 'string' &&
+      part.value.content.trim()
+        ? [part.value.content.trim()]
+        : [],
+    );
+  const names = text('wdt:P1932');
+  const position = text('schema:position').join(' / ');
+  const placement = musicListingPlacement(row, page, locale);
+  const identity =
+    placement || m.music_listing_entry({ number: page.rows.indexOf(row) + 1 }, { locale: locale as never });
+  const sourcePage = m.subject_connections_page_status({ page: pageNumber }, { locale: locale as never });
+  const named = !!(names.length || summary.label?.value.trim());
+  return {
+    placement,
+    target: summary.id,
+    ...(names.length && summary.label?.value.trim() ? { alternate: summary.label.value.trim() } : {}),
+    address: page.address,
+    statement: row.statementId,
+    ...(summary.type === 'schema:MusicRecording' ? { recording: summary.id } : {}),
+    title:
+      names.join(' / ') || summary.label?.value.trim() || m.subject_value_unlabelled({}, { locale: locale as never }),
+    named,
+    identity: position ? identity : sourcePage + ' · ' + identity,
+    position,
+  };
+}
+
+// Only supplied values participate. Page and fallback row numbers are navigation aids.
+export function trackMatches(entry: Entry, query: string, locale: string) {
+  const fold = (value: string) => value.normalize('NFKC').toLocaleLowerCase(locale);
+  const text = fold([entry.named ? entry.title : '', entry.alternate, entry.placement].join(' '));
+  return fold(query.trim())
+    .split(/\s+/u)
+    .every((word) => text.includes(word));
+}
+
 // Keep a compact occurrence index. Source bodies and undisclosed targets never enter it.
 export function appendListing(
   old: Listing,
@@ -64,31 +116,7 @@ export function appendListing(
     }
     if (seen.has(row.statementId)) return;
     seen.add(row.statementId);
-    const text = (id: string) =>
-      statement.qualifiers.flatMap((part) =>
-        part.property.id === id &&
-        part.property.data_type === 'string' &&
-        part.value.type === 'value' &&
-        typeof part.value.content === 'string' &&
-        part.value.content.trim()
-          ? [part.value.content.trim()]
-          : [],
-      );
-    const names = text('wdt:P1932');
-    const position = text('schema:position').join(' / ');
-    const identity = musicListingIdentity(row, page, locale);
-    const sourcePage = m.subject_connections_page_status({ page: cursors.length }, { locale: locale as never });
-    const named = !!(names.length || summary.label?.value.trim());
-    entries.push({
-      address: page.address,
-      statement: row.statementId,
-      ...(summary.type === 'schema:MusicRecording' ? { recording: summary.id } : {}),
-      title:
-        names.join(' / ') || summary.label?.value.trim() || m.subject_value_unlabelled({}, { locale: locale as never }),
-      named,
-      identity: position ? identity : sourcePage + ' · ' + identity,
-      position,
-    });
+    entries.push(listingEntry(row, page, cursors.length, locale));
   }
 
   const bytes = old.bytes + encodedBytes(entries);
