@@ -3,7 +3,7 @@ import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { m } from './paraglide/messages.js';
 import type { OperatorIdentity } from './automated-account-create';
 
@@ -29,6 +29,7 @@ export function OperatorChoice({
   linked,
   operator,
   selected,
+  manual,
   busy,
   invalid,
   choose,
@@ -37,28 +38,38 @@ export function OperatorChoice({
   linked: string | null;
   operator: OperatorIdentity | null;
   selected: string;
+  manual: boolean;
   busy: boolean;
   invalid: boolean;
-  choose: (value: string) => void;
+  choose: (value: string, manual: boolean) => void;
 }) {
   const other = linked && linked !== accountId ? linked : null;
   const choices = other ? [other, accountId] : [accountId];
-  const [typing, setTyping] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
+  const fields = useRef<HTMLFieldSetElement>(null);
+  useLayoutEffect(() => {
+    // Only a return from review mounts with an existing selection.
+    if (!selected) return;
+    if (manual && details.current) {
+      details.current.open = true;
+      details.current.querySelector('input')?.focus();
+    } else {
+      fields.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+    }
+  }, []);
   return (
-    <fieldset className="grid min-w-0 gap-2" disabled={busy}>
+    <fieldset ref={fields} className="grid min-w-0 gap-2" disabled={busy}>
       <legend className="mb-2 text-sm font-semibold">{m.auth_automated_operator()}</legend>
       <RadioGroup
         aria-label={m.auth_automated_operator()}
         aria-invalid={invalid}
         aria-describedby={invalid ? 'automated-operator-error' : undefined}
         disabled={busy}
-        value={typing ? '' : selected}
+        value={manual ? '' : selected}
         onValueChange={(value) => {
           if (typeof value !== 'string' || !choices.includes(value)) return;
           if (details.current) details.current.open = false;
-          setTyping(false);
-          choose(value);
+          choose(value, false);
         }}
       >
         {choices.map((id, index) => {
@@ -84,7 +95,7 @@ export function OperatorChoice({
       <details ref={details}>
         <NativeDisclosureSummary className="auth-disclosure">
           {m.auth_automated_other()}
-          {typing && selected.trim() && (
+          {manual && selected.trim() && (
             <bdi className="ms-2 font-mono text-xs wrap-anywhere" dir="ltr">
               {shortenIdentifier(selected.trim(), choices)}
             </bdi>
@@ -98,13 +109,12 @@ export function OperatorChoice({
             autoCapitalize="none"
             spellCheck={false}
             autoComplete="off"
-            value={typing ? selected : ''}
+            value={manual ? selected : ''}
             disabled={busy}
             aria-invalid={invalid}
             aria-describedby={invalid ? 'automated-operator-error' : undefined}
             onChange={(event) => {
-              setTyping(true);
-              choose(event.target.value);
+              choose(event.target.value, true);
             }}
           />
         </Field>

@@ -80,6 +80,7 @@ export function AutomatedAccountCreatePage({
   const router = useRouter({ warn: false });
   const [accountId, setAccountId] = useState('');
   const [operatorId, setOperatorId] = useState('');
+  const [manualOperator, setManualOperator] = useState(false);
   const [handle, setHandle] = useState('');
   const [page, setPage] = useState<AutomatedCreationPage | null>(null);
   const [attempt, setAttempt] = useState<AutomatedAttempt | null>(null);
@@ -193,6 +194,7 @@ export function AutomatedAccountCreatePage({
       };
       setAccountId('');
       setOperatorId('');
+      setManualOperator(false);
       setHandle('');
       setPage(null);
       setAttempt(null);
@@ -262,6 +264,7 @@ export function AutomatedAccountCreatePage({
     setAccountId('');
     setAttempt(null);
     setOperatorId('');
+    setManualOperator(false);
     setHandle('');
     setEmail('');
     const onPageHide = () => retire(true, true);
@@ -419,9 +422,7 @@ export function AutomatedAccountCreatePage({
       return;
     }
     const selection = Object.freeze({ accountId, operatorId: operatorId.trim(), handle: normalized! });
-    work.current = { ...work.current, operatorId: selection.operatorId, handle: selection.handle };
-    setOperatorId(selection.operatorId);
-    setHandle(selection.handle);
+    // Keep the entered text in the mounted form. Only the review uses normalized values.
     // Ordinary sessions can authenticate before any privileged selected-operator read.
     if (page?.readiness === 'authentication-needed') {
       setDraft(selection);
@@ -442,6 +443,28 @@ export function AutomatedAccountCreatePage({
         setBusy(false);
       }
     }
+  }
+  const canChange =
+    attempt && page?.readiness === 'review' && !reauth && !possiblySent(attempt) && !unresolvedUnknown.current;
+  function changeDetails() {
+    if (!canChange || !attempt || !lifetime.current || lock.current || work.current.attempt !== attempt) return;
+    // A submitted marker can arrive without changing the operation key.
+    if (JSON.stringify(restoreAutomatedAttempt()) !== JSON.stringify(attempt)) {
+      revoked('refused');
+      return;
+    }
+    discardAutomatedReview(attempt);
+    if (restoreAutomatedAttempt() !== null) {
+      revoked('unavailable');
+      return;
+    }
+    const selected = operatorId || attempt.operation.operatorAccountId;
+    setManualOperator(manualOperator || (selected !== linked && selected !== accountId));
+    setOperatorId(selected);
+    setHandle(handle || attempt.operation.handle);
+    setConfirmed(false);
+    setStatus('');
+    setAttempt(null);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -650,9 +673,11 @@ export function AutomatedAccountCreatePage({
                 selected={operatorId}
                 busy={busy}
                 invalid={errors.operator}
-                choose={(value) => {
+                manual={manualOperator}
+                choose={(value, manual) => {
                   if (lock.current || !lifetime.current) return;
                   work.current = { ...work.current, operatorId: value };
+                  setManualOperator(manual);
                   setOperatorId(value);
                   setErrors((previous) => ({ ...previous, operator: false }));
                 }}
@@ -694,14 +719,21 @@ export function AutomatedAccountCreatePage({
             </form>
           ) : (
             <section className="space-y-4" aria-labelledby="automated-confirmation">
-              <h2
-                className="text-lg font-semibold outline-offset-4"
-                id="automated-confirmation"
-                ref={confirmation}
-                tabIndex={-1}
-              >
-                {m.auth_automated_confirm_heading()}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  className="text-lg font-semibold outline-offset-4"
+                  id="automated-confirmation"
+                  ref={confirmation}
+                  tabIndex={-1}
+                >
+                  {m.auth_automated_confirm_heading()}
+                </h2>
+                {canChange && (
+                  <Button type="button" variant="outline" onClick={changeDetails} disabled={busy}>
+                    {m.auth_automated_change()}
+                  </Button>
+                )}
+              </div>
               <dl className="divide-y">
                 <OperatedIdentity role="subject" label={m.auth_admin_automated()}>
                   <bdi dir="ltr" className="text-base font-semibold">

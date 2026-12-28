@@ -127,6 +127,7 @@
   "auth_admin_unknown": "変更が適用された可能性があります。再認証し、アカウントと操作履歴を確認してから再試行してください。",
   "auth_admin_until": "管理者の確認は {time} まで有効です",
   "auth_admin_verify": "管理者のパスキーでログインしてください。確認は5分間有効です。",
+  "auth_automated_change": "入力内容を変更",
   "auth_automated_confirm_check": "この運用者とハンドルを指定して作成することを確認しました。応答が失われた場合は、同じ作成要求だけを再試行します。",
   "auth_automated_confirm_heading": "運用者とハンドルを確認",
   "auth_automated_created": "作成したアカウント",
