@@ -95,9 +95,11 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
 | `bun scripts/architecture.ts --update-baseline` | Remove only unused entries after a full scan. Review the diff. Missing roots, parser or ownership errors prevent edits. Other findings still fail the audit |
 
-Closeout also looks for relative imports, named re-exports and destructured `await import()` calls
-when an edited production file drops a named value. This includes unchanged fixtures. Wildcards,
-computed access and unresolved paths still need owner review.
+When an edited production file drops a named value, closeout checks relative callers, including
+unchanged fixtures. It follows named imports and re-exports, namespace members in code and JSX,
+and members or object bindings of literal `await import()` calls. It pairs `Promise.all` only with
+matching lists of literal imports and object bindings. Owners still review computed access,
+wildcard exports, unresolved paths and any namespace or `Promise` shadowed in the caller file.
 
 Exit status 0 means success, 1 signals an architecture or manifest violation, and 2 means invalid
 input, unavailable cache or tool failure. A full check targets under 30 seconds. A cached check of

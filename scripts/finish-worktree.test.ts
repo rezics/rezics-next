@@ -302,16 +302,32 @@ test('published Kernel initializers and removed native bindings stay visible wit
   );
   const provider = dir + '/provider.ts';
   const caller = dir + '/consumer.ts';
-  const native = 'apps/web/tests/native/stack.ts';
+  const native = 'apps/web/tests/native/stack.tsx';
   mkdirSync(join(f.work, 'apps/web/tests/native'), { recursive: true });
   const setup = '../../../../services/kernel/src/provider.ts';
   f.commit(
     f.work,
     native,
-    `const { readSetup: start } = await import('${setup}');\n// import { sample } from '${setup}'`,
+    [
+      `const { readSetup: start = () => 0 } = await import('${setup}');`,
+      `import * as panel from '${setup}';`,
+      'const preview = <panel.Setup />;',
+      'const read = panel.readSetup;',
+      `const load = (await import('${setup}')).readSetup;`,
+      `const [{ readSetup: retry }] = await Promise.all([import('${setup}')]);`,
+      `import * as local from '${setup}';`,
+      'const render = (local: typeof panel) => local.sample;',
+      'type Example = { [panel.sample]: boolean };',
+      "const key = panel['sample'];",
+      `// import { sample } from '${setup}'`,
+    ].join('\n'),
   );
   const definition = 'export const count = Number("2");';
-  f.commit(f.work, provider, definition + ' export const readSetup = () => count; export const sample = 1;');
+  f.commit(
+    f.work,
+    provider,
+    definition + ' export const readSetup = () => count; export const Setup = () => null; export const sample = 1;',
+  );
   f.commit(f.work, dir + '/limits.ts', 'export const limit = 1;');
   const imports = "import { count } from './provider';\nimport { limit } from './limits';\n";
   const base = f.commit(f.work, caller, imports + 'export function size() { return count + limit; }');
@@ -324,7 +340,9 @@ test('published Kernel initializers and removed native bindings stay visible wit
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain('size reads count from ./provider at load time');
   expect(result.message).not.toContain('reads limit');
-  expect(result.message).toContain(`Review ${native}:1 — ${provider} no longer exports readSetup`);
+  expect(result.message).toContain(`Review ${native}:3 — ${provider} no longer exports Setup`);
+  for (const line of [1, 4, 5, 6])
+    expect(result.message).toContain(`Review ${native}:${line} — ${provider} no longer exports readSetup`);
   expect(result.message).not.toContain('no longer exports sample');
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
