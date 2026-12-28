@@ -168,7 +168,8 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
     heading.current?.focus();
     heading.current?.scrollIntoView({ block: 'start' });
   }, []);
-  const groups = align(a.list.entries, b.list.entries);
+  const ready = a.list.cursors.length > 0 && b.list.cursors.length > 0;
+  const groups = ready ? align(a.list.entries, b.list.entries) : [];
   const complete = settled(a.list) && settled(b.list);
   const empty = complete && (!a.list.entries.length || !b.list.entries.length);
   const hits = term ? new Set([...a.list.entries, ...b.list.entries].filter(trackMatcher(term, locale))) : undefined;
@@ -268,7 +269,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
             ? m.music_trackorder_summary({ count: groups.filter((group) => group.shared).length }, o)
             : m.music_trackorder_partial({}, o)}
       </p>
-      {(!!groups.length || !!a.list.next || !!b.list.next || !!query) && (
+      {ready && (!!groups.length || !!a.list.next || !!b.list.next || !!query) && (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <Input

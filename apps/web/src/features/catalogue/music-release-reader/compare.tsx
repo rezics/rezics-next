@@ -16,6 +16,9 @@ import { musicReleaseReturnHref } from './navigation';
 export type Comparison = { source: string; recording?: { id: string; name: string } } | undefined;
 export type RecordingChoice = {
   pair: Pressing[];
+  position: Pressing['position'];
+  paged: boolean;
+  retireChoice: (membership: string) => void;
   setPair: Dispatch<SetStateAction<Pressing[]>>;
   comparison: Comparison;
   choose: Dispatch<SetStateAction<Comparison>>;
@@ -37,25 +40,16 @@ type PressingProps = RecordingChoice & {
 /** Compare one recording across the open checks. An edition retains only its own cursor history. */
 export function PressingTracks(props: PressingProps) {
   const { title, overview, comparison, choose, pair, setPair, address, membership } = props;
-  const selected = pair.some((edition) => edition.membership === membership);
-  const other = pair[0];
-  useLayoutEffect(
-    () => () => {
-      setPair((old) => (old.some((edition) => edition.membership === membership) ? [] : old));
-    },
-    [
-      membership,
-      setPair,
-      address.id,
-      address.context,
-      address.expectedRevision,
-      address.expectedDigest,
-      overview.cacheReader,
-      overview.reader.spoilerLevel,
-      overview.locale,
-      overview.realm,
-    ],
+  const opener = useRef<HTMLButtonElement>(null);
+  const { position, paged, retireChoice } = props;
+  const selected = pair.some(
+    (edition) =>
+      edition.address.id === address.id &&
+      edition.membership === membership &&
+      edition.position.address.cursor === position.address.cursor,
   );
+  const other = pair[0];
+  const repeated = !selected && pair.some((edition) => edition.address.id === address.id);
   const source = useId();
   const picking = comparison?.source === source && !comparison.recording;
   const recording = comparison?.recording;
@@ -115,14 +109,16 @@ export function PressingTracks(props: PressingProps) {
             {m.music_pressing_close({}, o)}
           </Button>
         )}
-        {(!other || selected || (pair.length === 1 && other.address.id !== address.id)) && (
+        {repeated && <span className="text-sm text-muted-foreground">{m.music_edition_repeated({}, o)}</span>}
+        {!repeated && (selected || pair.length < 2) && (
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="ui-control-sm max-w-full h-auto whitespace-normal wrap-anywhere"
             aria-description={title}
-            onClick={(event) => {
+            ref={opener}
+            onClick={() => {
               choose(undefined);
               setPair(
                 selected
@@ -133,9 +129,12 @@ export function PressingTracks(props: PressingProps) {
                         address,
                         membership,
                         label: props.label,
-                        name: title,
-                        retire: props.retire,
-                        opener: event.currentTarget,
+                        name: paged
+                          ? m.subject_connections_page_status({ page: position.pageNumber ?? 1 }, o) + ' · ' + title
+                          : title,
+                        position,
+                        retire: () => retireChoice(membership),
+                        opener,
                       },
                     ],
               );

@@ -79,33 +79,66 @@ export function prepareShortWindows() {
 export function prepareTrackOrder() {
   interrupted = true;
 }
-export const routes = catalogue({
-  items: [
-    folio,
-    lens,
-    kiln,
-    alternate,
-    jetty,
-    mist,
-    sketch,
-    extra,
-    hidden,
-    ...studies,
-    item(20, 'skos:Concept', 'Disc 1 · 02'),
-    item(21, 'skos:Concept', 'Disc 2 · 11'),
-    edition(10, 'RI-07', [lens, jetty, kiln, mist, sketch, ...studies]),
-    edition(11, 'RI-07-D', [jetty, lens, alternate, extra, sketch, ...studies, lens, hidden]),
-    edition(12, 'RI-07-P', []),
-  ],
-  cover: () => null,
-  listing(subject, query) {
-    if (shortWindows && query.get('property') === 'schema:track' && subject.id === id(11)) return { limit: 5 };
-    if (subject.id !== id(11) || query.get('property') !== 'schema:track' || !query.has('cursor')) return;
-    const failEvidence = lateReads === 1;
-    if (lateReads > 0) lateReads -= 1;
-    if (interrupted || failEvidence) {
-      interrupted = false;
-      return { status: 503 };
-    }
-  },
-});
+const contents = [
+  folio,
+  lens,
+  kiln,
+  alternate,
+  jetty,
+  mist,
+  sketch,
+  extra,
+  hidden,
+  ...studies,
+  item(20, 'skos:Concept', 'Disc 1 · 02'),
+  item(21, 'skos:Concept', 'Disc 2 · 11'),
+  edition(10, 'RI-07', [lens, jetty, kiln, mist, sketch, ...studies]),
+  edition(11, 'RI-07-D', [jetty, lens, alternate, extra, sketch, ...studies, lens, hidden]),
+  edition(12, 'RI-07-P', []),
+];
+const original = contents.find((entry) => entry.id === id(10))!;
+const earlier = Array.from({ length: 19 }, (_, i) => edition(200 + i, 'RI-' + (30 + i), []));
+const membership = original.statements['schema:releaseOf']!;
+const repeated = fact('schema:releaseOf', folio.id);
+let changed = false;
+let paged = false;
+
+export function prepareEditionPages(mode: 'compare' | 'changed' | 'repeated') {
+  interrupted = false;
+  paged = true;
+  changed = mode === 'changed';
+  if (mode === 'repeated') membership.push(repeated);
+  return () => {
+    changed = false;
+    original.revision = 1;
+    if (mode === 'repeated') membership.pop();
+    paged = false;
+  };
+}
+
+export const routes = [
+  ...catalogue({
+    items: [...earlier, ...contents],
+    active: () => paged,
+    cover: () => null,
+    listing(subject, query) {
+      if (changed && subject === folio && query.get('property') === 'schema:releaseOf' && query.has('cursor'))
+        original.revision = 2;
+      return undefined;
+    },
+  }),
+  ...catalogue({
+    items: contents,
+    cover: () => null,
+    listing(subject, query) {
+      if (shortWindows && query.get('property') === 'schema:track' && subject.id === id(11)) return { limit: 5 };
+      if (subject.id !== id(11) || query.get('property') !== 'schema:track' || !query.has('cursor')) return;
+      const failEvidence = lateReads === 1;
+      if (lateReads > 0) lateReads -= 1;
+      if (interrupted || failEvidence) {
+        interrupted = false;
+        return { status: 503 };
+      }
+    },
+  }),
+];
