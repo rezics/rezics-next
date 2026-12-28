@@ -37,6 +37,7 @@ import { destinations } from './destinations';
 import { Layouts, RestoreLayout, SplitDialog } from './Layouts';
 import { supportsSplit } from './pairing';
 import { Notes } from './Notes';
+import { NewNoteDrafts } from './NewNote';
 import { createWorkspaceTab } from './tabMembership';
 import { Agents, useTasks } from './Agents';
 import { SiteBatch } from './SiteBatch';
@@ -178,13 +179,15 @@ export function Workspace(props: WorkspaceProps) {
     for (const id of sections.keys()) if (!props.spaces.some((space) => space.id === id)) sections.delete(id);
   }, [props.spaces, sections]);
   return (
-    <SpaceView
-      key={props.space.id}
-      {...props}
-      visited={sections}
-      noteReview={noteReview}
-      onNoteReview={setNoteReview}
-    />
+    <NewNoteDrafts space={props.space} spaces={props.spaces}>
+      <SpaceView
+        key={props.space.id}
+        {...props}
+        visited={sections}
+        noteReview={noteReview}
+        onNoteReview={setNoteReview}
+      />
+    </NewNoteDrafts>
   );
 }
 
