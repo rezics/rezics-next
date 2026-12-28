@@ -4,8 +4,13 @@ Use the nearest whole samples. Show boundary error instead of extrapolating
 the counters. Only a single-action control can supply a unit price. Failed
 attempts and fixed work remain in its numerator. This is an observed price,
 not an estimate of marginal cost or a qualification result.
+
+--budget READ_CORES WRITER_SLOTS TARGET_CREATES prices a hypothetical mixed offer
+using the measured cost of the same reads alone and a fixed writer budget.
+Keep the assumptions, interrupted offers and cold starts in the comparison.
 """
 import csv
+import math
 import sys
 from pathlib import Path
 
@@ -135,7 +140,46 @@ def difference(samples, counter):
     return values[-1] - values[0]
 
 
-def reduce_arm(name, path, resource_report=False, role_report=False):
+def creation_budget(arm, cost, reads, slots, target):
+    """What has to get cheaper if the host supplies the same CPU through drain?
+
+    The numerator includes the drain. The denominator is the offer, even when
+    recovery runs long. Use acknowledged originals, not physical births or the
+    number of writing accounts. Assigning all added CPU to PG is optimistic.
+
+    >>> case = dict(profile='book-journey', seconds=10, durable_acks=800, drained=1, stable=1, wrong=0)
+    >>> cpu = dict(total=90_000_000, postgres=40_000_000)
+    >>> bill = creation_budget(case, cpu, 5, 6, 100)
+    >>> bill['writer_limit_ms'], bill['save_cpu_ms_per_target'], bill['pg_cut_min_pct']
+    (60.0, 10.0, 20.0)
+    >>> creation_budget(dict(case, drained=0), cpu, 5, 6, 100)['save_cpu_ms_per_target']
+    ''
+    """
+    if arm['profile'] != 'book-journey':
+        raise ValueError('Expected a mixed Book offer')
+    if (not math.isfinite(reads) or reads <= 0 or type(slots) is not int or slots <= 0
+            or not math.isfinite(target) or target <= 0):
+        raise ValueError('Provide positive read cores, active writer slots and target creates/s')
+    seconds = arm['seconds']
+    total, pg = (cost[key] / (seconds * 1_000_000) for key in ('total', 'postgres'))
+    timely = arm['durable_acks'] / seconds
+    row = dict(read_cores=reads, writer_slots=slots, target_creates_s=target, timely_creates_s=round(timely, 3),
+               paid_cores=round(total, 4), paid_pg_cores=round(pg, 4), writer_limit_ms=round(slots * 1000 / target, 3),
+               save_cpu_ms_per_target='', pg_cut_min_pct='', unpriced='')
+    if not arm['drained'] or not arm['stable'] or arm['wrong']:
+        row['unpriced'] = 'incomplete drain, unstable or incorrect result'
+    elif timely <= 0:
+        row['unpriced'] = 'no timely acknowledgements'
+    elif total < reads:
+        row['unpriced'] = 'read control exceeds mixed cost'
+    else:
+        gap = (total - reads) * max(0, target / timely - 1)
+        row['save_cpu_ms_per_target'] = round(1000 * gap / target, 3)
+        row['pg_cut_min_pct'] = round(100 * gap / (pg + gap), 2) if gap else 0
+    return row
+
+
+def reduce_arm(name, path, resource_report=False, role_report=False, budget=None):
     start, arm = score(name, path)
     usage = read(path / 'samples.json')
     close = start + arm['seconds'] * 1000
@@ -158,6 +202,10 @@ def reduce_arm(name, path, resource_report=False, role_report=False):
         row['start_error_ms'] = errors[0]
         row[period + '_error_ms'] = errors[1]
         row[period + '_ms'] = elapsed
+        if budget:
+            if period == 'through':
+                row.update(creation_budget(arm, delta, *budget))
+            continue
         if resource_report:
             row.update({period + '_' + k: v for k, v in pressure(usage, start, stop).items()})
             continue
@@ -189,11 +237,19 @@ def reduce_arm(name, path, resource_report=False, role_report=False):
 
 def main(inputs):
     writer = None
+    budget = None
+    if inputs[:1] == ['--budget']:
+        if len(inputs) < 5:
+            raise ValueError('Expected --budget READ_CORES WRITER_SLOTS TARGET_CREATES series=PATH')
+        budget = float(inputs[1]), int(inputs[2]), float(inputs[3])
+        inputs = inputs[4:]
     resources = inputs[:1] == ['--pressure']
     placement = inputs[:1] == ['--placement']
+    if budget and (resources or placement):
+        raise ValueError('Choose one cost report')
     for arg in inputs[int(resources or placement):]:
         name, directory = arg.split('=', 1)
-        arms = sorted(reduce_arm(name, p.parent, resources, placement) for p in Path(directory).glob('book-*/proof.json'))
+        arms = sorted(reduce_arm(name, p.parent, resources, placement, budget) for p in Path(directory).glob('book-*/proof.json'))
         if not arms:
             raise ValueError('No finished arms in ' + name)
         for number, (_, costs) in enumerate(arms):
