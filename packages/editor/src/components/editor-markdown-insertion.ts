@@ -29,7 +29,7 @@ export function prepareMarkdownInsertion(editor: Editor, isCurrent: () => boolea
 function accountedFor(document: Node, lines: string[]): boolean {
   let line = 0;
   function nextLine() {
-    while (line < lines.length && !lines[line]!.trim()) line++;
+    while (line < lines.length && /^[ \t]*$/u.test(lines[line]!)) line++;
     return lines[line++];
   }
   for (let i = 0; i < document.childCount; i++) {
@@ -62,10 +62,18 @@ function accountedFor(document: Node, lines: string[]): boolean {
   return nextLine() === undefined;
 }
 
+const characterLimit = 16_384;
+const lineLimit = 256;
+
 export function reviewMarkdown(editor: Editor, source: string): DocumentSnapshot | 'markdownLimit' | 'markdownInvalid' {
-  if (source.length > 16384) return 'markdownLimit';
+  // Bound the allocation before counting code points in the user's selection.
+  if (
+    source.length > 2 * characterLimit ||
+    (source.length > characterLimit && Array.from(source).length > characterLimit)
+  )
+    return 'markdownLimit';
   const lines = source.split('\n');
-  if (lines.length > 256) return 'markdownLimit';
+  if (lines.length > lineLimit) return 'markdownLimit';
   if (!source.trim() || /[\0\r]/u.test(source)) return 'markdownInvalid';
   try {
     const { body } = fromMarkdownWithTasks(source, 'blocks');
