@@ -5671,6 +5671,7 @@
   "error_heading": "Une erreur est survenue",
   "error_message": "Veuillez réessayer.",
   "answer_find_title": "Chercher dans les deux versions",
+  "answer_find_jump": "Voir les modifications de ce bloc",
   "answer_find_edit": "Modification {position} sur {count}",
   "answer_find_before": "Modification précédente dans ce bloc",
   "answer_find_after": "Modification suivante dans ce bloc",

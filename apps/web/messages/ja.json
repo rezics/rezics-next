@@ -5671,6 +5671,7 @@
   "error_heading": "エラーが発生しました",
   "error_message": "もう一度お試しください。",
   "answer_find_title": "両方の版を検索",
+  "answer_find_jump": "このブロックの変更を表示",
   "answer_find_edit": "変更 {position}/{count}",
   "answer_find_before": "このブロックの前の変更",
   "answer_find_after": "このブロックの次の変更",

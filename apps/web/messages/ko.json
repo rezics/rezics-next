@@ -5671,6 +5671,7 @@
   "error_heading": "문제가 발생했습니다",
   "error_message": "다시 시도해 주세요.",
   "answer_find_title": "두 버전에서 찾기",
+  "answer_find_jump": "이 블록의 수정 내용 보기",
   "answer_find_edit": "수정 {position}/{count}",
   "answer_find_before": "이 블록의 이전 수정",
   "answer_find_after": "이 블록의 다음 수정",

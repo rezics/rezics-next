@@ -12,11 +12,13 @@ export function AnswerFind({
   body,
   show,
   close,
+  jump,
 }: {
   ready: AnswerChange;
   body: DocumentSnapshot;
   show: (hit?: Hit) => void;
   close: () => void;
+  jump: (() => void) | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -108,17 +110,29 @@ export function AnswerFind({
           <X />
         </Button>
       </div>
-      <p role="status" className="text-sm font-medium empty:hidden">
-        {result &&
-          (result.hit ? (
-            <>
-              {m.reader_find_position({ position: result.ordinal + 1, count: result.count })} ·{' '}
-              {result.hit.side === 0 ? m.exact_revision_heading() : m.library_copy_compare_current_revision()}
-            </>
-          ) : (
-            m.editor_workbench_no_matches()
-          ))}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3">
+        <p role="status" className="text-sm font-medium empty:hidden">
+          {result &&
+            (result.hit ? (
+              <>
+                {m.reader_find_position({ position: result.ordinal + 1, count: result.count })} ·{' '}
+                {result.hit.side === 0 ? m.exact_revision_heading() : m.library_copy_compare_current_revision()}
+              </>
+            ) : (
+              m.editor_workbench_no_matches()
+            ))}
+        </p>
+        {jump && (
+          <Button
+            type="button"
+            className="ui-control h-auto whitespace-normal px-0 text-sm underline"
+            variant="link"
+            onClick={jump}
+          >
+            {m.answer_find_jump()}
+          </Button>
+        )}
+      </div>
     </form>
   );
 }

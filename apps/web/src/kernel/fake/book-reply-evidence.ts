@@ -100,6 +100,14 @@ function printingNotes(current: boolean, privateOnly: boolean, register: boolean
     for (let i = 0; i < 40; i++) {
       paragraphs[i] = (current ? 'Verified' : 'Reported') + ' · ' + paragraphs[i];
     }
+    const leaves = Array.from({ length: 44 }, (_, i) => 'leaf ' + (i + 1) + ' at folio ' + (i * 4 + 1));
+    paragraphs[34] = [
+      current ? 'Verified index of inserted leaves.' : 'Provisional index of inserted leaves.',
+      leaves.join(', ') + '.',
+      'For cataloguing, the publisher describes this sample as ' +
+        (current ? 'stamped' : 'embossed') +
+        ' on the spine.',
+    ].join(' ');
     paragraphs[26] = [
       'The first count in the supplier’s register was ' + (current ? '350' : '348') + ' pages.',
       'I checked that entry against a copy with its original blue cloth binding and the folded chart in place.',

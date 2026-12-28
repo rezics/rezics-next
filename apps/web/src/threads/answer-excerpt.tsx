@@ -1,4 +1,4 @@
-import { comparePassages } from '../studio/manuscript-text-diff';
+import type { comparePassages } from '../studio/manuscript-text-diff';
 import type { Hit } from './answer-text';
 import { graphemes } from './prose-prefix';
 
@@ -57,7 +57,11 @@ function nearby(source: string, other: string, hit: Hit) {
 }
 
 export function excerptFocus(side: 0 | 1, result: Alignment, edits: Edit[], edit: number, hit?: Hit) {
-  if (!hit) return edits[edit]?.[side].start;
+  if (!hit) {
+    if (!result.limited) return Math.max(0, (edits[edit]?.[side].start ?? 0) - (edits.length < 2 ? 48 : 0));
+    // The unaligned display retains the untouched prefix, if any, in a separate run.
+    return result.before.length > 1 ? result.before[0]!.text.length : 0;
+  }
   if (side === hit.side) return hit.start;
   if (!result.limited) return opposite(hit, edits);
   const { left, right } = hit.pair;
@@ -73,7 +77,9 @@ export function AnswerExcerpt({
   runs,
   focus,
   match,
+  fullContext,
 }: {
+  fullContext: boolean;
   text: string;
   runs: Alignment['before'];
   focus: number;
@@ -81,8 +87,10 @@ export function AnswerExcerpt({
 }) {
   const segments = graphemes.segment(text);
   const boundary = (offset: number) => segments.containing(Math.max(0, offset))?.index ?? text.length;
-  const start = boundary(focus - 60);
-  const end = boundary(Math.min(start + 420, Math.max(focus + 76, (match?.end ?? focus) + 56)));
+  const start = boundary(focus - (fullContext ? 0 : 60));
+  const end = boundary(
+    fullContext ? start + 420 : Math.min(start + 420, Math.max(focus + 76, (match?.end ?? focus) + 56)),
+  );
   const from = match && boundary(match.start);
   const to = match && boundary(match.end - 1) + (segments.containing(match.end - 1)?.segment.length ?? 0);
   let cursor = 0;
