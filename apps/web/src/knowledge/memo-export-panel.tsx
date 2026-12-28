@@ -60,7 +60,7 @@ function issue(failure: MemoExportFailure) {
 function delivery(result: Result | undefined) {
   switch (result) {
     case 'requested':
-      return m.thread_portable_download_started();
+      return m.notes_export_requested() + ' · ' + m.notes_visitor_check();
     case 'blocked':
       return m.thread_portable_error_download();
     case 'copied':
@@ -99,7 +99,7 @@ function FileReview({
   const { subjects, links, mentions } = review.omitted;
   const hidden = review.spoilers && !revealed;
   const status = useRef<HTMLParagraphElement>(null);
-  const full = result === 'blocked' || result === 'copy-failed' || result === 'revealed' || result === 'requested';
+  const full = result === 'blocked' || result === 'copy-failed' || result === 'revealed';
   const manual = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (result) status.current?.scrollIntoView({ block: 'nearest' });
@@ -139,7 +139,7 @@ function FileReview({
           </Button>
         )}
       </div>
-      {selection}
+      {!hidden && selection}
       <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-6">
         <div className="min-w-0 space-y-2">
           {file ? (
@@ -223,22 +223,22 @@ function FileReview({
 }
 
 export function MemoExport({ head, operations, locale, back, reselect }: Props) {
-  const [parts, setParts] = useState<ExportPart[]>(() => (head ? [{ number: 1, items: [choose(head)] }] : []));
-  const [view, setView] = useState<'picker' | 'files' | number>(head ? 1 : 'picker');
+  const [parts, setParts] = useState<ExportPart[]>(() => (head ? [{ number: '1', items: [choose(head)] }] : []));
+  const [view, setView] = useState<'picker' | 'files' | { number: string }>(head ? { number: '1' } : 'picker');
   const [format, setFormat] = useState<MemoExportFormat>('txt');
   const [revision, setRevision] = useState(0);
   const [full, setFull] = useState(false);
-  const last = useRef<number | undefined>(undefined);
+  const [last, setLast] = useState<string>();
   const top = useRef<HTMLButtonElement>(null);
   const chosen = parts.flatMap((part) => part.items);
   const selected = new Set(chosen.map((item) => item.memoId));
-  const part = parts.find((item) => item.number === view);
-  const files = parts.length > 1;
+  const part = typeof view === 'object' ? parts.find((item) => item.number === view.number) : undefined;
+  const files = parts.length > 1 || parts.some((item) => item.requested || item.copied);
   const picking = view === 'picker';
   const label = m.notes_export_files({ count: parts.length });
 
   useLayoutEffect(() => {
-    if (view === 'files' && parts.some((item) => item.number === last.current)) return;
+    if (view === 'files' && parts.some((item) => item.number === last)) return;
     top.current?.focus();
     top.current?.scrollIntoView({ block: 'nearest' });
   }, [view]);
@@ -263,9 +263,9 @@ export function MemoExport({ head, operations, locale, back, reselect }: Props) 
   }
 
   function preview(next: ExportPart) {
-    last.current = next.number;
+    setLast(next.number);
     setFull(false);
-    setView(next.number);
+    setView({ number: next.number });
   }
 
   return (
@@ -283,7 +283,12 @@ export function MemoExport({ head, operations, locale, back, reselect }: Props) 
             {picking ? m.notes_transfer_back() : m.notes_week_edit()}
           </Button>
           <span className="ms-auto tabular-nums" role="status">
-            {m.notes_export_count({ count: chosen.length, limit: selectionLimit })}
+            <span className="max-sm:sr-only">
+              {m.notes_export_count({ count: chosen.length, limit: selectionLimit })}
+            </span>
+            <span aria-hidden className="sm:hidden">
+              {chosen.length} / {selectionLimit}
+            </span>
           </span>
           {picking && (
             <Button
@@ -315,7 +320,7 @@ export function MemoExport({ head, operations, locale, back, reselect }: Props) 
                 onClick={() => {
                   setFull(false);
                   setParts([]);
-                  last.current = undefined;
+                  setLast(undefined);
                 }}
               >
                 {m.library_selection_clear()}
@@ -347,7 +352,7 @@ export function MemoExport({ head, operations, locale, back, reselect }: Props) 
           />
         </div>
       )}
-      {view === 'files' && <ExportParts parts={parts} locale={locale} last={last.current} preview={preview} />}
+      {view === 'files' && <ExportParts parts={parts} locale={locale} last={last} preview={preview} />}
       {part && (
         <PartReview
           key={part.number}
@@ -364,6 +369,7 @@ export function MemoExport({ head, operations, locale, back, reselect }: Props) 
           remove={remove}
           split={() => {
             setParts(splitPart(parts, part));
+            setLast(part.number + '.1');
             setView('files');
           }}
           update={(patch) => {
@@ -440,11 +446,12 @@ function PartReview({
       }
       if (!head) {
         for (const file of Object.values(next.files)) {
-          if (file) file.filename = 'part-' + String(part.number).padStart(2, '0') + '-' + file.filename;
+          if (file) file.filename = 'part-' + part.number.padStart(2, '0') + '-' + file.filename;
         }
       }
       if (action === 'review') {
-        if (!next.spoilers) update({ state: 'previewed' });
+        if (!next.files[format]) update({ state: 'attention' });
+        else if (!next.spoilers) update({ state: 'previewed' });
         setRevealed(false);
         setReview(next);
         return;
@@ -469,16 +476,18 @@ function PartReview({
         const copied = await writeCodeToClipboard(file.content, currentClipboard());
         if (active()) {
           setResult(copied === 'copied' ? 'copied' : 'copy-failed');
-          if (copied === 'copied') update({ copied: { ...part.copied, [format]: file.filename } });
+          if (copied === 'copied') update({ state: 'previewed', copied: { ...part.copied, [format]: file.filename } });
+          else update({ state: 'attention' });
         }
       }
       if (action === 'download') {
         try {
           if (!('download' in HTMLAnchorElement.prototype)) throw new Error('No browser download');
           downloadLocalBlob(new Blob([file.content], { type: file.mediaType }), file.filename);
-          update({ requested: { ...part.requested, [format]: file.filename } });
+          update({ state: 'previewed', requested: { ...part.requested, [format]: file.filename } });
           setResult('requested');
         } catch {
+          update({ state: 'attention' });
           setResult('blocked');
         }
       }
@@ -571,6 +580,8 @@ function PartReview({
           batch={chosen.length > 1}
           chooseFormat={(value) => {
             setResult(undefined);
+            if (!review.files[value]) update({ state: 'attention' });
+            else if (!review.spoilers || revealed) update({ state: 'previewed' });
             setFormat(value);
           }}
           deliver={(action) => void run(action)}
