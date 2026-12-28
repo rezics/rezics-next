@@ -606,7 +606,8 @@ export function CurrentViewerProgressIndexPage({
       sourceRead: JSON.stringify(queryKey),
       keyboard,
     });
-    client.setQueryData(windowKey, staged);
+    const targetWindow = client.setQueryData(windowKey, staged);
+    dates?.stage(targetWindow?.staged);
     renderWindows((value) => value + 1);
     const search = {
       ...(subjectId ? { subjectId } : {}),
@@ -723,6 +724,7 @@ export function CurrentViewerProgressIndexPage({
     pageCanAdmitWindow ? result?.page : undefined,
     admittedCursor ?? null,
     visit.visit,
+    sameRouteMove ? windows?.staged : undefined,
     () => authority.isCurrent() && currentResult()?.page === result?.page,
   );
   if (addressIssue || (matches(result) && result?.page.addressIssue))
