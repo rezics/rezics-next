@@ -82,9 +82,10 @@ requiring manual repair. These checks would expose the operational cost of shari
 ## Reproduce the definition and filter experiment
 
 From the repository root, run the embedded JavaScript against the checked-out definitions.
+Compare counts only with the same catalogue revision as the study.
 
 ```sh
-bun -e "$(sed -n '/^```js$/,/^```$/p' docs/research/shared-index-capabilities-codex.md | sed '1d;$d')"
+bun -e "$(sed -n '/^```js$/,/^```$/p' docs/research/index/shared-index.md | sed '1d;$d')"
 ```
 
 The candidate changes only the strings returned by `bundledSources()`. UUIDs are placeholders.
