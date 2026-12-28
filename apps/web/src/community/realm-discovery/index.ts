@@ -29,4 +29,3 @@ export type RealmDiscoverySectionProps = Readonly<{
 }>;
 
 export { RealmDiscoverySection } from './RealmDiscoverySection';
-export { loadRealmDiscovery } from './source';

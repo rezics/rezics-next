@@ -8,9 +8,10 @@ Use the [Web cost units](../README.md#cost) for outbound requests and size limit
 
 ## Public Realm discovery
 
-Search and the public directory share `RealmDiscoverySection`, its state, sort, entry and props types, and
-`loadRealmDiscovery` from `community/realm-discovery/index.ts`. The section renders public state with optional
-Continue and Retry callbacks. For each valid page, the adapter calls `client.realms.discovery.get` once and
+Search and the public directory share [`RealmDiscoverySection` and its types](../src/community/realm-discovery/index.ts).
+The section renders public state with optional Continue and Retry callbacks. Search and Connect import
+[`loadRealmDiscovery`](../src/community/realm-discovery/source.ts) directly so a read can run without loading the section.
+For each valid page, the adapter calls `client.realms.discovery.get` once and
 validates the closed `{ realms, next }` response. An avatar is null or a same-Realm image with up to twelve
 published derivatives. Rows use guarded `MediaImage` or initials, preserve empty descriptions and link to
 localized `/realms/{realmId}`. Native image metadata supplies the available presentation without per-row reads.
