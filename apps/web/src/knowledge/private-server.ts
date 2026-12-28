@@ -74,10 +74,12 @@ import {
   knowledgeRevisionBody,
   createKnowledgePrivateDocument,
   createKnowledgePrivateNotebook,
-  isKnowledgeId,
-  parseKnowledgePrivateAddress,
   readKnowledgePrivateHead,
   reviseKnowledgePrivateDocument,
+} from './private-document';
+import {
+  isKnowledgeId,
+  parseKnowledgePrivateAddress,
   type KnowledgeDocumentCommand,
   type KnowledgePrivateAddress,
   type KnowledgePrivateHead,

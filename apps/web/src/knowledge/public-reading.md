@@ -623,7 +623,7 @@ with title, native body and ordered references. Each reference points to its ass
 paragraph, including when earlier comments span several lines.
 
 Only after confirming the destination and obtaining `account:update`, use the existing
-[typed first save](private-knowledge.ts) on the authorized client. Keep the writer’s language,
+[typed first save](private-document.ts) on the authorized client. Keep the writer’s language,
 licence, notebook and observed structure revision. Use `null` for a root placement.
 The Markdown-only `knowledge_create` tool cannot carry these paragraph anchors or the audience guard.
 

@@ -7,11 +7,13 @@ import {
   admitKnowledgePrivateHead,
   createKnowledgePrivateDocument,
   createKnowledgePrivateNotebook,
+  readKnowledgePrivateHead,
+  reviseKnowledgePrivateDocument,
+} from '../src/knowledge/private-document';
+import {
   isKnowledgeId,
   parseKnowledgePrivateAddress,
   parseKnowledgePrivateSubjectSearch,
-  readKnowledgePrivateHead,
-  reviseKnowledgePrivateDocument,
   type KnowledgePrivateAddress,
 } from '../src/knowledge/private-knowledge';
 import {

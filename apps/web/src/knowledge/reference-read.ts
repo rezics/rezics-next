@@ -4,7 +4,7 @@ import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-medi
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import { parseConversation } from '@rezics/document/conversation';
-import { admitKnowledgePrivateHead } from './private-knowledge';
+import { admitKnowledgePrivateHead } from './private-document';
 import { readKnowledgePublicDocument } from './public-read';
 import { referenceBlock, type KnowledgeReferenceTarget } from './reference-model';
 

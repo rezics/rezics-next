@@ -1,11 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { parseDocument, serializeDocument } from '@rezics/document';
-import {
-  admitKnowledgePrivateHead,
-  isKnowledgeId,
-  type KnowledgeDocumentReceipt,
-  type KnowledgePrivateHead,
-} from './private-knowledge';
+import { admitKnowledgePrivateHead } from './private-document';
+import { isKnowledgeId, type KnowledgeDocumentReceipt, type KnowledgePrivateHead } from './private-knowledge';
 import { parseReferenceManifest } from './reference-model';
 
 type CopyRoute = ReturnType<KernelClient['knowledge']['notebooks']>['documents']['$copy']['post'];
