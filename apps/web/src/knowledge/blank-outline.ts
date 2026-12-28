@@ -39,6 +39,18 @@ function label(node: DocumentNode | undefined) {
 // Only called with the admitted section. Refuse an ambiguous tree rather than reparenting children.
 export function outlineRows(excerpt: PageExcerpt): Prompt[] | undefined {
   if (excerpt.selection || excerpt.body.doc.content?.[0]?.type !== 'heading') return;
+  return promptRows(excerpt.body.doc, true);
+}
+
+// Memos supply a new date heading. Keep task ancestry independent of surrounding prose.
+export function checklistRows(doc: DocumentNode, total: number) {
+  if (total > 64) return;
+  const rows = promptRows(doc, false);
+  // Refuse tasks inside quotes or other containers whose context we would lose.
+  if (rows?.length === total && rows.every((row) => row.depth <= 5)) return rows;
+}
+
+function promptRows(doc: DocumentNode, includeHeadings: boolean) {
   const rows: Prompt[] = [];
   const headings: number[] = [];
   function append(node: DocumentNode | undefined, parent?: number, level?: number) {
@@ -47,7 +59,7 @@ export function outlineRows(excerpt: PageExcerpt): Prompt[] | undefined {
     const depth = parent === undefined ? 0 : rows[parent]!.depth + 1;
     return rows.push({ label: phrase, level, parent, depth, selected: false, answer: '' }) - 1;
   }
-  function tasks(list: DocumentNode, parent: number): boolean {
+  function tasks(list: DocumentNode, parent?: number): boolean {
     for (const item of list.content ?? []) {
       const index = append(item.content?.[0], parent);
       if (index === undefined) return false;
@@ -57,14 +69,14 @@ export function outlineRows(excerpt: PageExcerpt): Prompt[] | undefined {
     }
     return true;
   }
-  for (const block of excerpt.body.doc.content) {
-    if (block.type === 'heading') {
+  for (const block of doc.content ?? []) {
+    if (includeHeadings && block.type === 'heading') {
       const level = Number(block.attrs?.level);
       while (headings.length && rows[headings.at(-1)!]!.level! >= level) headings.pop();
       const index = append(block, headings.at(-1), level);
       if (index === undefined) return;
       headings.push(index);
-    } else if (block.type === 'taskList' && !tasks(block, headings.at(-1)!)) return;
+    } else if (block.type === 'taskList' && !tasks(block, headings.at(-1))) return;
   }
   return rows;
 }
@@ -89,7 +101,7 @@ function paragraph(text: string): DocumentNode {
   return { type: 'paragraph', content };
 }
 
-export function outlineBody(rows: Prompt[]) {
+export function promptBlocks(rows: Prompt[], includeAnswers: boolean) {
   const content: DocumentNode[] = [];
   const containers = new Map<number, DocumentNode[]>();
   for (const [index, row] of rows.entries()) {
@@ -104,12 +116,18 @@ export function outlineBody(rows: Prompt[]) {
       containers.set(index, content);
     } else {
       if (parent.at(-1)?.type !== 'taskList') parent.push({ type: 'taskList', content: [] });
-      const item = [paragraph(row.label), paragraph(row.answer)];
+      const item = [paragraph(row.label)];
+      if (includeAnswers) item.push(paragraph(row.answer));
       parent.at(-1)!.content!.push({ type: 'taskItem', attrs: { checked: false }, content: item });
       containers.set(index, item);
     }
   }
-  if (!content.length) return;
+  return content;
+}
+
+export function outlineBody(rows: Prompt[]) {
+  const content = promptBlocks(rows, true);
+  if (!content?.length) return;
   try {
     return normalizeDocument({
       version: documentVersion,

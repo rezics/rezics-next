@@ -9,7 +9,15 @@ import { m } from '../paraglide/messages.js';
 import { downloadLocalBlob } from '../shell/local-download';
 import type { MemoDetail, MemoReceipt } from './memo';
 import { MemoRows } from './memo-list';
-import { readTemplateFile, savedTemplate, templateBody, templateFile, type Template } from './memo-template';
+import {
+  checklistBody,
+  readTemplateFile,
+  savedTemplate,
+  templateBody,
+  templateFile,
+  type Template,
+} from './memo-template';
+import { roundCopy } from './memo-round-copy';
 import { TemplateReview, type TemplateChoice } from './memo-template-review';
 import type { MemoOperations } from './memo-workspace';
 import { isKnowledgeId } from './private-knowledge';
@@ -97,7 +105,11 @@ export function TemplatePicker({ operations, locale, head, disabled, insert }: O
   function deliver(choice: TemplateChoice) {
     if (!operations.current() || disabled || !operations.can('create')) return;
     if (!choice.download) {
-      insert(templateBody(choice.heading, choice.fields), choice.tags);
+      const body = choice.tasks
+        ? checklistBody(choice.heading, choice.tasks)
+        : templateBody(choice.heading, choice.fields);
+      if (!body) return exit(roundCopy().invalid);
+      insert(body, choice.tags);
       return;
     }
     try {
@@ -153,6 +165,7 @@ export function TemplatePicker({ operations, locale, head, disabled, insert }: O
       return exit(m.knowledge_memo_stale());
     }
     if (next === 'unsupported') return exit(m.knowledge_memo_insert_unsupported());
+    if (next === 'invalid-list') return exit(roundCopy().invalid);
     if (next === 'empty') return exit(m.notes_form_empty());
     if (choice) deliver(choice);
     else setTemplate(next);
@@ -167,7 +180,9 @@ export function TemplatePicker({ operations, locale, head, disabled, insert }: O
         className="scroll-mt-40 space-y-2 focus:outline-none"
       >
         {(canRead || !notice) && (
-          <p className="text-muted-foreground">{canRead ? m.notes_form_scope() : m.notes_form_file_error()}</p>
+          <p className="text-muted-foreground">
+            {canRead ? m.notes_form_scope() + ' ' + roundCopy().scope : m.notes_form_file_error()}
+          </p>
         )}
         <div className="flex flex-wrap gap-1">
           {canRead && head && (

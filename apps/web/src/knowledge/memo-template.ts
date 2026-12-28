@@ -1,11 +1,19 @@
-import { documentVersion, normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
+import {
+  documentChecklist,
+  documentVersion,
+  normalizeDocument,
+  withDocumentIds,
+  type DocumentNode,
+} from '@rezics/document';
 import { day } from './memo-days';
-import { savedMemoText } from './memo-selection';
+import { checklistRows, promptBlocks, type Prompt as TaskPrompt } from './blank-outline';
+import { savedMemoText, searchableMemoText } from './memo-selection';
 import type { MemoDetail, MemoReceipt } from './memo';
 
 export type Prompt = { label: string; blank: boolean };
 export type Template = {
   fields: Prompt[];
+  tasks?: TaskPrompt[];
   tags: string[];
   source?: MemoReceipt & { savedAt: string };
   filename?: string;
@@ -36,12 +44,18 @@ function prompts(text: string, file: boolean): Prompt[] | undefined {
 }
 
 export function savedTemplate(selected: MemoReceipt, detail: MemoDetail) {
-  const checked = savedMemoText(selected, detail);
+  const { total } = documentChecklist(detail.body.doc);
+  const checked = total ? searchableMemoText(selected, detail) : savedMemoText(selected, detail);
   if (checked.state !== 'ready') return checked.state;
+  const { memoId, versionId, revisionId, savedAt, tags } = detail;
+  const source = { memoId, versionId, revisionId, savedAt };
+  if (total) {
+    const tasks = checklistRows(detail.body.doc, total);
+    return tasks ? { tasks, fields: [], tags, source } : 'invalid-list';
+  }
   const fields = prompts(checked.text, false);
   if (!fields) return 'empty';
-  const { memoId, versionId, revisionId, savedAt, tags } = detail;
-  return { fields, tags, source: { memoId, versionId, revisionId, savedAt } };
+  return { fields, tags, source };
 }
 
 export async function readTemplateFile(file: File): Promise<Template | undefined> {
@@ -67,16 +81,28 @@ export function templateHeading(stamp: string) {
   if (Number.isFinite(date.getTime()) && localStamp(date) === stamp) return stamp.replace('T', ' · ');
 }
 
+export function checklistBody(heading: string, tasks: TaskPrompt[]) {
+  const list = promptBlocks(tasks, false);
+  if (list?.length) return stampedBody(heading, list);
+}
+
 export function templateBody(heading: string, fields: Prompt[]) {
-  const content: DocumentNode[] = [
-    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: heading }] },
-    ...fields.map(({ label }) => ({
+  return stampedBody(
+    heading,
+    fields.map(({ label }) => ({
       type: 'paragraph',
       content: [
         { type: 'text', text: label + ':', marks: [{ type: 'bold' }] },
         { type: 'text', text: ' ___' },
       ],
     })),
+  );
+}
+
+function stampedBody(heading: string, blocks: DocumentNode[]) {
+  const content: DocumentNode[] = [
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: heading }] },
+    ...blocks,
   ];
   return normalizeDocument({
     version: documentVersion,

@@ -105,6 +105,18 @@ export const Checklists: Story = {
   },
   render: screen('checklists'),
 };
+export const DailyRounds: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Reuse North bank via Templates. Select Dawn ferry and both Call Robin tasks. Check the second child in the new draft and save. Reopen both reports. Pick Mooring in Templates to meet a changed source on delivery. Rookery contains a hidden task.',
+      },
+    },
+  },
+  render: screen('rounds'),
+};
 export const Relations: Story = {
   parameters: {
     ...Recent.parameters,
