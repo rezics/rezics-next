@@ -124,12 +124,12 @@ export const checkReplyEvidence = createServerFn({ method: 'GET' })
         if (compare && !result.subjects.includes(compare)) return result;
         // The entire comparison shares one admission and deadline. Never follow a merge or forward viewer credentials.
         const { editionCorrectionReading } = await import('../subject/reader');
-        async function original(target: string): Promise<ReplyEdition | undefined> {
+        async function original(target: string): Promise<ReplyEdition | 'failed' | undefined> {
           const read = await client.subjects({ id: target }).get({
             fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
           });
           if (read.status !== 200 || read.error || !read.data?.subject) {
-            if (read.status >= 500 || read.status === 429 || !read.status) throw new Error('Edition read failed');
+            if (read.status >= 500 || [408, 429].includes(read.status) || !read.status) return 'failed';
             return;
           }
           const { subject, summary, account } = read.data;
@@ -147,6 +147,7 @@ export const checkReplyEvidence = createServerFn({ method: 'GET' })
         }
         const [first, second] = await Promise.all([original(id), compare ? original(compare) : undefined]);
         if (!first || (compare && !second)) return result;
+        if (first === 'failed' || second === 'failed') return { state: 'failed' };
         return { ...result, edition: first, ...(second && { compared: second }) };
       },
       request.signal,

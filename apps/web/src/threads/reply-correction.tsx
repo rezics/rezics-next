@@ -6,8 +6,8 @@ import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExterna
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime/index';
-import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { ResourceDetailsDialog } from '../resource-details';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { readOriginalSubjectWindow, type SubjectPreviewRecord } from '../subject/preview-lookup';
 import { subjectHref } from '../subject/subject-href';
 import { replySelector } from './exact-revision-href';
@@ -99,7 +99,8 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     if (page?.state === 'ready') previousIds.current = page.ids;
     restoreFocus.current = target ? '[data-edition="' + target + '"]' : 'li :is(a,button), button:enabled';
     expand(undefined);
-    setStart(next);
+    if (next === start) retry(attempt + 1);
+    else setStart(next);
   }
   const active = () =>
     current() &&
@@ -115,6 +116,10 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     setPage({ key, ids: [], records: new Map(), state });
   }
   const reset = useEffectEvent(retire);
+  const missingKept = useEffectEvent(
+    (ids: string[], previews: Map<string, SubjectPreviewRecord>) =>
+      kept && ids.includes(kept.id) && previews.get(kept.id)?.types[0] !== 'bf:Instance',
+  );
   const stillCurrent = useEffectEvent(active);
   useEffect(() => {
     if (reader === undefined || !stillCurrent()) return;
@@ -136,7 +141,9 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
       const records = window.length
         ? await readOriginalSubjectWindow(window, null, signal)
         : new Map<string, SubjectPreviewRecord>();
-      if (!signal.aborted && stillCurrent()) setPage({ key, ids, records, state: source.state });
+      if (signal.aborted || !stillCurrent()) return;
+      if (missingKept(window, records)) return reset('retired');
+      setPage({ key, ids, records, state: source.state });
     }
     void load(reader).catch(() => {
       if (!signal.aborted && stillCurrent()) setPage({ key, ids: [], records: new Map(), state: 'failed' });
@@ -164,10 +171,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
         reader={reader}
         current={active}
         onCheck={checkChoices}
-        back={() => {
-          restoreFocus.current = '[data-edition="' + expanded.id + '"]';
-          expand(undefined);
-        }}
+        back={() => navigate(start, expanded.id)}
       />
     );
   }
@@ -313,7 +317,6 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
             variant="outline"
             onClick={() => {
               navigate(page.state === 'ready' || page.state === 'failed' ? start : 0);
-              retry(attempt + 1);
             }}
           >
             {m.subject_view_retry()}
