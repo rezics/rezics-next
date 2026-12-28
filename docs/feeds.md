@@ -175,12 +175,24 @@ miss. A nonmatching saved post is still accessible.
 The first miss in a 160-unit preview can be the next word of the same opening.
 Search the admitted documents already fetched for each move. The queue examines
 up to 240 openings, Starred up to 25 recent openings plus five exact reads.
-For a fixed phrase limit, work grows with the returned document text. Show up
-to 48 UTF-16 units before the first visible hit and 64 after it. **Read more context**
-expands within the same run, up to 240 units before and 320 after plus the hit
-and omission marks. Send just this wider slice for a body hit. Opening or closing
-it needs no further source reads. A title hit alone can show up to 160 units
-from the first visible run. No global count or index is implied.
+Count non-overlapping literal matches in each opening, in document order.
+For a fixed phrase limit, work grows with the returned text. Keep one highlight
+and no list of offsets. Show up to 48 UTF-16 units before the chosen hit and
+64 after it. **Read more context** expands within the same run to 240 before
+and 320 after, without a new read. Send just the wider slice. Include complete
+edge graphemes in the highlight up to 256 units, otherwise show the literal hit
+alone between omission marks. A title hit alone can show up to 160 units from
+the first visible run. No global count or index is implied.
+
+[Previous and Next match](../apps/web/src/feeds/issue-context.tsx) stay inside
+one opening. Each step checks that writer’s directory entry and newest page,
+then searches the exact discussion. A failed check removes the affected rows
+from the list and bulk selection. Retain at most 16 recent thread IDs with their
+opening revision IDs and match positions in the current search. Reapply them
+only to admitted results. A different revision starts at the first current hit.
+The discussion link opens the thread as usual.
+[Why distinguish two mentions?](research/product-visits/allpassages.md)
+
 A sparse search of 300 posts by one author still requires 60 full native page
 reads across 20 explicit steps. Starred checks five references per step.
 
