@@ -16,7 +16,8 @@ import { KnowledgePrivatePage, type KnowledgeInitialDraft } from '../private-pag
 import { publicPasteOrigin } from '../reference-paste';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { ReferenceTrail } from './reference-trail';
-import { knowledgePublicDisclosure, type KnowledgeReadRequest } from '../public-read';
+import { citationRoles, type CitationOrigin } from './citation-check';
+import { sameKnowledgeRequest, knowledgePublicDisclosure, type KnowledgeReadRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
 import { selectionFallbackFocus, usePublicSelectionDeparture } from '../public-selection';
 import {
@@ -258,12 +259,36 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     return next;
   }
 
-  async function leaveTrail(request?: KnowledgeReadRequest) {
+  async function leaveTrail(request?: KnowledgeReadRequest, origin?: CitationOrigin) {
     setBusy(true);
+    // Recheck both ends before changing the selection. A reference may have
+    // disappeared even when both publications can still be read separately.
+    const id = ++visit.current;
+    const additions =
+      origin && request
+        ? await Promise.all(
+            [origin.request, request]
+              .filter((pin) => !duplicate(sources, pin))
+              .map((pin) => checkSource({ request: pin, comment: '' })),
+          )
+        : [];
+    if (id !== visit.current) return;
     const next = await refreshComparison();
     if (!next) return;
     setTracing(false);
-    if (request && next.length < sharedSourceLimit && !duplicate(next, request)) {
+    if (origin && request) {
+      setBusy(false);
+      const combined = [...next, ...additions];
+      const from = combined.find((row) => sameKnowledgeRequest(row.request, origin.request));
+      const to = combined.find((row) => sameKnowledgeRequest(row.request, request));
+      if (!from || !to || !citationRoles(from, to).has(origin.role) || combined.length > sharedSourceLimit) {
+        setNotice(m.research_pair_failed());
+        target.current = '[data-notice]';
+        return;
+      }
+      setSources(combined);
+      target.current = '[data-source="' + (next.length + 1) + '"]';
+    } else if (request && next.length < sharedSourceLimit && !duplicate(next, request)) {
       void check([...next, { request, comment: '' }], next.length);
     } else {
       setBusy(false);
@@ -465,7 +490,11 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
         </div>
       )}
       {!review && !full && <SourceLookup onAdd={add} busy={busy} comparison={sources} />}
-      {notice && <p role="alert">{notice}</p>}
+      {notice && (
+        <p role="alert" data-notice tabIndex={-1}>
+          {notice}
+        </p>
+      )}
       {review && citations.length > 0 && (
         <CitationList
           rows={citations}
