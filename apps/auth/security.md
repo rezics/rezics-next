@@ -143,8 +143,7 @@ same-owner review and deliberate finish preserve original unknown history and ne
 This keeps exactly `GET /session`, `GET /passkeys`, `GET /session` for successful review, the existing deliberate
 finish refresh cost, and zero enrollment, removal, approval or sign-in calls from review, Retry or focus.
 
-When the direct passkey review has no explicit completeness flag, a full 32-row result is shown as potentially
-truncated because the read is bounded at the native contract limit.
+Direct passkey review requires a boolean `truncated`. A full 32-row list is complete unless the query finds a 33rd row.
 
 ## Leave Security or restore the page
 
@@ -280,8 +279,7 @@ excluded credentials. These byte bounds add parsing only: no inventory refresh, 
 Registration uses the existing five-second issuer deadline through response-body completion; an uncertain acknowledgement holds the page operation boundary until an account-bound native passkey refresh and explicit review, never infers success from names or WebAuthn IDs, and never replays the ceremony or registration POST.
 
 Passkey history follows the mounted lifetime. Check current and Finish review remain separate actions; neither
-settles enrollment. Current rows/actions require native advice and bounded inventory. Without explicit completeness,
-a direct 32-row result is potentially truncated. Names and WebAuthn IDs never identify native rows. An acknowledged
+settles enrollment. Current rows/actions require native advice and bounded inventory. The issuer supplies completeness with every list. Names and WebAuthn IDs never identify native rows. An acknowledged
 registration remains acknowledged if later session readback fails, without restoring private details or navigation.
 
 Security entry, cached return and page Retry each make one existing bounded native Security read (64 sessions and 32
