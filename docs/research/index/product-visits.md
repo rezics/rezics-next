@@ -215,6 +215,9 @@ at the match. Check your saved position in another occurrence of that chapter.
   Check filing. Cancel. Which page returns? Would a topic label suffice?
 - Compare [Zulip topic following](https://zulip.com/help/follow-a-topic) and [read state](https://zulip.com/help/marking-messages-as-read). After reading a [message](../../products/community/messaging.md) on another device,
   which [notifications](../../products/community/notifications.md) remain? A mention can matter in a muted conversation.
+  With individual Messages access, [find “Friday at 4” by sender](../product-visits/speakerfind.md).
+  Which Sam confirmed the reading? Check the handle under **From**.
+  Load older messages. Does the same confirmation stay selected?
 - [Mastodon moderation controls](https://docs.joinmastodon.org/user/moderating/) allow personal protection and reporting.
   Follow a [review](../../products/community/reviews.md) into [moderation](../../products/community/moderation.md). Who can still see the reported version?
   Does a personal mute survive the decision?
@@ -293,27 +296,27 @@ Before sharing, ask what the recipient can reopen.
   Replace the middle report in a [recommended notebook](../product-visits/seriesprofile.md). Publish the revised link.
   Which report does an old bookmark request? What stays in the file?
 
-In Studio, replay a private [playtest report](../product-visits/storyreport.md)
-in which you lent the lamp. The stairs are unavailable at the last fork. Open
-[Choice coverage](../product-visits/storycoverage.md) and choose **Try choice**
-for the stairs. Which earlier choice let you through? **Return to original**
-and reopen coverage. What did the detour add to the recorded routes?
+In Studio, replay a [playtest report](../product-visits/storyreport.md). Lending the lamp closed the stairs.
+In [Choice coverage](../product-visits/storycoverage.md), **Try choice** for the stairs. Which earlier choice kept them open?
+**Return to original** and reopen coverage. Which routes remain?
 
-In Connect, check a clip for export. Find [the last mention of the bell](../product-visits/clipfind.md)
-in the oldest of three logs with one address. Find the keeper under
-**My notes**. Back in **Review**, which clip is still checked?
+In Connect, check a clip for export. Find [the last mention of the bell](../product-visits/clipfind.md) in the oldest of three logs
+at one address. Find the keeper under **My notes**. Which clip stays checked in **Review**?
 
-From June’s corrected survey, [compare saved copies](../product-visits/clipmerge.md)
-and choose May’s survey. June repeats “The lamp flashed twice” three times.
-Which occurrence belongs to the evening watch? Copy the highlight alone.
-Which copy still has the private note?
+From June’s survey, [compare saved copies](../product-visits/clipmerge.md) and pick May. June repeats “The lamp flashed twice”
+three times. Copy only the evening highlight. Which copy keeps the private note?
 
-[Collect the bell and the evening recording](../product-visits/highlightset.md)
-in **Reading note**. Put the recording first. Can you identify the right
-occurrence in the Markdown without including addresses or annotations?
+In **Copy highlights**, include a note and URL. Edit the note in another window.
+Choose **Copy Markdown**, then [review current highlights](../product-visits/freshhighlight.md).
+Which occurrence needs a new choice? Will the URL travel?
 
-In Launcher, [recover a failed Atlas request](../product-visits/guiderecovery.md) after Overlay closes.
-Revision 8 is gone. What if a browser tab already opened 8 at sign-in?
+[Collect the bell and the evening recording](../product-visits/highlightset.md) in **Reading note**. Put the recording first.
+Can you identify the occurrence without addresses or annotations?
+
+In Launcher or Overlay, focus **Open Atlas · r8**. If the link
+[changes to revision 10](../product-visits/changedatlas.md), what does Enter open?
+Choose again. In Launcher, [recover a failed Atlas request](../product-visits/guiderecovery.md) after Overlay closes.
+What if a browser tab already opened 8 at sign-in?
 
 In **Downloaded chapters**, [review removal of the French copy](../product-visits/keepdownload.md)
 while reading English. Check chapter and version. Whose saved places would
@@ -323,11 +326,11 @@ disappear on Android? Which library would change on Desktop?
 | --- | --- | --- |
 | [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | [Move a scene](../product-visits/chaptermove.md) to [the second *Return*](../product-visits/outlinejump.md). Find its [Preview stop](../product-visits/writereturn.md) in Jump history. Compare [renaming](../product-visits/replacepass.md) and [disk edits](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Does Preview follow the move? Edit two identical lines separately. Choose **Use disk** once, then **Go to Source**. [Resume the comparison](../product-visits/reviewreturn.md) after a disk edit. Which choices survive? |
 | [Desktop](../../products/applications/desktop.md#open-a-workspace) | Try to [quit with an unfinished memo](../product-visits/nativeexit.md) or [retry a downloaded chapter](../product-visits/carryover.md) above the editor. | Press Escape and type. Which window receives it? Save and quit again. |
-| [Browser](../../products/applications/browser.md) | From an unsaved count, [find saved tabs](../product-visits/tabsresume.md) across layouts. Compare [opening one layout](../product-visits/savedtabs.md). | The chart redirects. Does **Review remaining** offer the gannet note? Finish the count. [Attach West’s Index.md](../product-visits/referencefolder.md) when East’s title matches. What if folders match too? |
+| [Browser](../../products/applications/browser.md) | With an unsaved count, [find saved tabs](../product-visits/tabsresume.md) across layouts. Compare [opening one layout](../product-visits/savedtabs.md). The chart redirects. Does **Review remaining** offer the gannet note? | Switch workspaces. Return in the same tab and [resume the count](../product-visits/localdraft.md). [Attach West’s Index.md](../product-visits/referencefolder.md) when East’s title matches. What if folders match too? |
 | [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines and stop at the second. Reorder the set. Does another browser recover order, annotation and place without unrelated clips? |
 | [Mobile](../../products/applications/mobile.md#if-a-chapter-fails-to-load) and [Reader](../../products/applications/reader.md) | Compare [choosing another download](../product-visits/mobilebooks.md), [returning from a translation](../product-visits/offlineplace.md) and [calibre’s bookmarks and navigation](https://manual.calibre-ebook.com/en/viewer.html). | Two English chapters share a name. Which leads to the copper lantern? What opens offline without a confirmed account? |
-| [Vault](../../products/applications/vault.md) | [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) and [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/) describe a working vault and a portable copy | Before leaving a device, can someone identify the selected profile and the scope and recovery requirements of a copy? Use dummy records. |
-| [Scripts](../../products/applications/scripts.md) | Compare [Chrome enablement](https://developer.chrome.com/docs/extensions/reference/api/userScripts) and [Violentmonkey site rules](https://violentmonkey.github.io/api/matching/). Inspect an update that adds a site. Can you decline without removing the script? | Edit one of two scripts called *River walk*. [Cancel the switch](../product-visits/draftreset.md) to the other. Is your selection intact? |
+| [Vault](../../products/applications/vault.md) | Compare a working vault in [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) with a portable copy in [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/). Check the profile and recovery requirements using dummy records. | Two logins match `0000001f`. [Enter the longer Item reference](../product-visits/finditem.md) under **Search items**. What if **Notes** is selected? |
+| [Scripts](../../products/applications/scripts.md) | Compare [Chrome enablement](https://developer.chrome.com/docs/extensions/reference/api/userScripts) and [Violentmonkey site rules](https://violentmonkey.github.io/api/matching/). Can you decline a new site without removing the script? | Edit *River walk*. [Cancel the switch](../product-visits/draftreset.md) to its namesake. If 1.9.0 is taken, [compare headers](../product-visits/savetrouble.md). Why check 1.10.0 before editing `@version`? |
 
 ## Check a calendar after the plan changes
 
@@ -358,17 +361,18 @@ Does the city event give away the station’s spare key? **Keep for recheck**,
 edit the event and [repeat the comparison](../product-visits/rehearse.md).
 Did both readers see the repair?
 
-In [Dialogue](../product-visits/coursearchive.md), import two chats together.
-Reply 3 says east in one and west in the other. Check the year in each
-question. What will a student miss if you export just the replies separately?
+In [Dialogue](../product-visits/coursearchive.md), import two chats. Reply 3 says east in one and west in the other.
+Check the year in each prompt. What would exporting the replies alone hide?
 
-[Find *south gate*](../product-visits/conversationpick.md) on May 9, 2026 in New York.
-Use **Next match** in reply 46. Noon becomes dawn. Select the branch and
-review the excerpt. Why is the correction now in reply 45?
+[Find *south gate*](../product-visits/conversationpick.md) on May 9, 2026 in New York. Use **Next match** in reply 46.
+Noon becomes dawn. Select the branch. Why does the excerpt say reply 45?
 
-In **Private drafts**, [search three copies](../product-visits/dialoguefind.md)
-for *moon arch*. Which one needs **Read again**? At the second match in
-reply 44, choose **Read branch**. Why is question 40 directly above it?
+In **Private drafts**, [search three copies](../product-visits/dialoguefind.md) for *moon arch*. Which needs **Read again**?
+At the second match in reply 44, **Read branch**. Why is question 40 above it?
+
+In another exchange keep turns 2 and 4. Replace `Mira` with `Guest` and [search the final TXT](../product-visits/residual.md).
+Which original supplied the URL in TXT #2? Try **Match case**.
+Could `MIRA` still appear in a quote or code?
 
 Open a [library RIS file](../product-visits/risintake.md) in Cite. Two printings share an ISBN. Check binding and date.
 Reorder, then compare [first-use numbers](../product-visits/citehistory.md) with [Pandoc keys](../product-visits/citekeys.md).
@@ -382,28 +386,22 @@ Switch to a full note on page 74. Which translator and imprint return?
 Move the later passage first. Can readers distinguish the 2018 hardback
 from the 2019 paperback?
 
-Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and
-two versions of a tart. Combine the weighed carrots and keep the shaved
-garnish separate. After increasing servings, split the total to see which
-purchase changed.
+Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and two versions of a tart.
+Combine the weighed carrots. Keep the shaved garnish separate. Increase servings and
+split the total. Which purchase changed?
 
-[Save the second stir](../product-visits/cookmode.md) at five servings.
-[Switch to the tart](../product-visits/cookreturn.md) and save it too.
-Resume soup in the same tab. Are the lentils checked? If a new direction
-moves that stir from four to five, which step opens?
+[Save the second stir](../product-visits/cookmode.md) at five servings. [Switch to the tart](../product-visits/cookreturn.md) and save it.
+Resume soup in this tab. Are the lentils checked?
+If the stir moves from four to five, which step opens?
 
-On a [cue sheet](../product-visits/cuesheet.md), keep both cuts’ 04:12 credits.
-Only one names the recording. Keep its second use at 42:18. If that credit
-[moves to page two](../product-visits/creditmove.md), can you update its
-location without changing the order?
+On a [cue sheet](../product-visits/cuesheet.md), keep both cuts’ 04:12 credits. Only one names the recording.
+Keep its second use at 42:18. If it [moves to page two](../product-visits/creditmove.md), can you update it in place?
 
-Compare [track lists](../product-visits/trackorder.md). Find *Salt lens* again
-on disc two and [check the insert](../product-visits/disctrack.md). Change
-the search and choose **Show in list**. Which appearance comes back?
+Compare [track lists](../product-visits/trackorder.md). Find *Salt lens* again on disc two and [check the insert](../product-visits/disctrack.md).
+Change the search. Which appearance does **Show in list** restore?
 
-Revisit a [play plan](../product-visits/backlog.md) on another device.
-Can you play that release here? In [Time played](../product-visits/playreturn.md),
-compare October with and without the platform filter. Where did seven minutes go?
+Revisit a [play plan](../product-visits/backlog.md) on another device. Can you play that release here?
+In [Time played](../product-visits/playreturn.md), filter October by platform. Where did seven minutes go?
 
 Compare [two translation packages](../product-visits/editionfit.md) for June’s
 Windows release. Check both Traditional Chinese citations. Open the bilingual
@@ -412,31 +410,24 @@ reader’s listing and return. Which source supports English?
 Two ZIP files have the same name. [Change the target CPU](../product-visits/repick.md)
 from arm64 to x64. Can either run with glibc 2.31? Which file still has a check?
 
-Save a [model comparison](../product-visits/modelbrief.md) with a 7% error
-ceiling. Compare the sheet address with the [dated record](../product-visits/modelrecord.md).
-Can a colleague tell which release met the target at each lab without
-seeing your private note?
+Save a [model comparison](../product-visits/modelbrief.md) with a 7% error ceiling. Two labs disagree.
+[Try the other Kestrel](../product-visits/modelsheets.md) via **Copy and change B**.
+Compare IDs ending in 14 and 13. Can you still judge translation?
+Return via **Saved sheets**. Compare the sheet address and [dated record](../product-visits/modelrecord.md).
+Can a colleague tell which release qualified at each lab without seeing your note?
 
 ## Follow one item through delivery
 
-The [Godot asset submission guide](https://docs.godotengine.org/en/stable/community/asset_library/submitting_to_assetlib.html)
-checks the licence against the repository. [pretix products](https://docs.pretix.eu/guides/products/)
-distinguishes products and variations. Inspect an [asset](../../products/creation/assets.md),
-a [template](../../products/creation/templates.md) based on it and a later
-[package](../../products/creation/distribution.md). Can a creator distinguish the release
-offered for sale from the revision they are editing?
+The [Godot asset submission guide](https://docs.godotengine.org/en/stable/community/asset_library/submitting_to_assetlib.html) checks the licence against the repository.
+[pretix products](https://docs.pretix.eu/guides/products/) distinguishes products from variations.
+Follow an [asset](../../products/creation/assets.md), its [template](../../products/creation/templates.md) and a later [package](../../products/creation/distribution.md).
+Which release is on sale? Which is the creator editing?
 
-[Medusa fulfillment](https://docs.medusajs.com/user-guide/orders/fulfillments) separates
-the order from delivery. A reader buys two items in the [shop](../../products/economy/shop.md).
-Only one arrives. Follow each [order line](../../products/economy/orders.md) to the
-corresponding access or [copy](../../products/economy/inventory.md). Listing that copy on
-the [market](../../products/economy/market.md) must identify which item could change hands.
-An [exchange](../../products/economy/exchange.md) fill and a [test market](../../products/economy/predictions.md)
-resolution have their own records. Neither a listing nor a bid establishes completion.
+[Medusa fulfillment](https://docs.medusajs.com/user-guide/orders/fulfillments) separates orders from delivery.
+Of two items bought in the [shop](../../products/economy/shop.md), one arrives. Trace each [order line](../../products/economy/orders.md) to access or a [copy](../../products/economy/inventory.md).
+Which copy could change hands on the [market](../../products/economy/market.md)?
+Check the [exchange](../../products/economy/exchange.md) fill or [test market](../../products/economy/predictions.md) resolution. Listings and bids prove no completion.
 
-Stripe documents [cancellation timing](https://docs.stripe.com/billing/subscriptions/cancel)
-and [balance reporting](https://docs.stripe.com/reports/balance) separately. Ask when a
-[subscriber](../../products/economy/subscriptions.md) will lose access. Ask which
-[sale](../../products/economy/creator-sales.md) accounts for a [wallet](../../products/economy/wallet.md)
-entry. Answers need different records. This comparison concerns interface design only.
-[Release scope](../../scope.md) still controls availability.
+Stripe separates [cancellation timing](https://docs.stripe.com/billing/subscriptions/cancel) from [balance reporting](https://docs.stripe.com/reports/balance).
+When does a [subscriber](../../products/economy/subscriptions.md) lose access? Which [sale](../../products/economy/creator-sales.md) explains a [wallet](../../products/economy/wallet.md) entry?
+These are interface comparisons. [Release scope](../../scope.md) controls availability.
