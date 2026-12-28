@@ -22,7 +22,11 @@ function locate(text: string, query: string, matchCase: boolean) {
   return offsets.subarray(0, count);
 }
 
-export function TranscriptFind({ text, turns }: TranscriptFile) {
+export function TranscriptFind({
+  text,
+  turns,
+  choose,
+}: TranscriptFile & { choose?: ((source: number) => void) | undefined }) {
   const [query, setQuery] = useState('');
   const [matchCase, setMatchCase] = useState(false);
   const [index, setIndex] = useState(0);
@@ -166,6 +170,17 @@ export function TranscriptFind({ text, turns }: TranscriptFile) {
           </>
         )}
       </pre>
+      {choose && (
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control justify-self-start"
+          onClick={() => choose(turns[turn]?.source ?? turns[0]!.source)}
+        >
+          {m.conversation_txt_pick()}
+          {turn >= 0 && ' · #' + turns[turn]!.source}
+        </Button>
+      )}
     </div>
   );
 }
