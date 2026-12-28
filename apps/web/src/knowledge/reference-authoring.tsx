@@ -2,7 +2,7 @@ import type { FollowInlineReference } from './reference-quick';
 import { flushSync } from 'react-dom';
 import { FactPreview } from './fact-preview';
 import { factCitation, parseFactCitation } from './fact-citation';
-import type { FactInspection } from './fact-read';
+import type { FactInspection } from '../features/catalogue/source-fields';
 import type { SelectedFact } from '@rezics/composition';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';

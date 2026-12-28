@@ -8,7 +8,6 @@ import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { stepAt, stepLocator } from '../../../subject/step-locator';
 import { CopyDiscussionLink } from '../../../threads/copy-discussion-link';
 import { AddQuote } from '../../catalogue/quotation/add-quote';
-import { blankQuote } from '../../catalogue/quotation/create';
 import { contextHref } from '../context-navigation';
 import { statementDocument } from '../documents';
 import { DocumentValue } from '../document-value';
@@ -137,7 +136,7 @@ function StepActions({
                 returnTo={href}
                 title={label}
                 subjectType="schema:Recipe"
-                selection={() => ({ ...blankQuote(step.language), text: step.text, section: step.locator })}
+                selection={() => ({ language: step.language, text: step.text, section: step.locator })}
               />
               <div className="mt-1 grid border-t pt-1">
                 {place.supports('schema:citation') && (

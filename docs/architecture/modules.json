@@ -3773,6 +3773,7 @@
         "apps/web/src/features/catalogue/type-directory.ts",
         "apps/web/src/features/catalogue/collection-designation.tsx",
         "apps/web/src/features/catalogue/isbn-edition-facts.tsx",
+        "apps/web/src/features/catalogue/isbn-edition-row.tsx",
         "apps/web/src/features/catalogue/definition-publication/actions.ts",
         "apps/web/src/features/catalogue/definition-publication/workspace.tsx",
         "apps/web/src/features/catalogue/work-reading-port.tsx",
@@ -3926,7 +3927,12 @@
         "apps/web/src/features/catalogue/software-releases/view.tsx",
         "apps/web/src/features/catalogue/story-arc-reader/navigation.ts",
         "apps/web/src/features/catalogue/subject-gallery/publication.ts",
-        "apps/web/src/features/catalogue/subject-gallery/reading.tsx"
+        "apps/web/src/features/catalogue/subject-gallery/reading.tsx",
+        "apps/web/src/features/catalogue/quotation/add-quote.tsx",
+        "apps/web/src/zones/read-page.ts",
+        "apps/web/src/features/catalogue/cited-fact.ts",
+        "apps/web/src/features/catalogue/realm-source-choice.ts",
+        "apps/web/src/features/catalogue/source-fact-reading.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

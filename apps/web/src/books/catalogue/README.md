@@ -97,7 +97,7 @@ become Content's authored chapter table of contents. Missing creator or publicat
 
 The anonymous Semantic resolver supplies the currently readable Editions. A complete single match
 from a fresh submission opens the canonical Edition. An ISBN link or history return always presents
-the results in place. Distinct matches use the same on-demand [current facts](../../features/catalogue/encyclopedia-isbn.tsx)
+the results in place. Distinct matches use the same on-demand [current facts](../../features/catalogue/isbn-edition-row.tsx)
 as the Encyclopedia. Books offers the reading and copy destinations for each identified Edition.
 Add a copy carries only the selected Subject ID into the private inventory. Guests sign in on that
 action. Library owns editing, cancellation and submission.

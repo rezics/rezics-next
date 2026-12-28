@@ -2,13 +2,12 @@ import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { originalLanguage } from '../../subject/language';
 import { subjectViewHref } from '../../subject/subject-href';
 import type { Subject, Related } from '../../subject/read-contract';
+import { realmSourceChoice } from '../catalogue/realm-source-choice';
 import { sourceFact } from '../catalogue/source-fields';
-import { SourceFactValue } from '../catalogue/source-value';
+import { SourceFactValue } from '../catalogue/source-fact-reading';
 import { referencePresentation } from '../catalogue/subject-bibliography';
-import { publicSourceStatements } from '../catalogue/subject-sources';
 import { valueEvidenceHref } from '../catalogue/value-evidence';
 import { contextHref, selectionLabel } from './context-navigation';
 import { pageText, PlainLink, type Stmt } from './shared';
@@ -139,26 +138,7 @@ export function RealmReadingNote() {
       ? m.rwreading_unresolved({}, o)
       : m.rwreading_empty({}, o);
   }
-  const rows = subject.statementSelections;
-  let choice: { statement: Stmt; label: string } | undefined;
-  // The synopsis publishes its own exact choice below the passage. A different replacement still matters.
-  if (rows) {
-    const original = originalLanguage(subject);
-    for (const [property, entries] of Object.entries(subject.statements)) {
-      if (property === SUMMARY_PROPERTY) continue;
-      const candidates = publicSourceStatements(subject, property, entries as Stmt[], locale, original);
-      const selected =
-        candidates.find((item) => rows[item.id] === 'replace') ??
-        (!choice &&
-          !subject.statements[SUMMARY_PROPERTY]?.length &&
-          candidates.find((item) => rows[item.id] === 'inherit'));
-      if (!selected || ['document', 'media'].includes(selected.property.data_type)) continue;
-      const label = fieldLabel(reading, property).text;
-      if (!label) continue;
-      choice = { statement: selected, label };
-      if (rows[selected.id] === 'replace') break;
-    }
-  }
+  const choice = realmSourceChoice(subject, locale, (property) => fieldLabel(reading, property).text);
   if (!choice && !notice) return null;
   return (
     <div className="min-w-0 space-y-1 text-sm wrap-anywhere">

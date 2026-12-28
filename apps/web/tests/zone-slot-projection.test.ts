@@ -20,7 +20,7 @@ import { projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const { zoneTopicPage } = await import('../src/feeds/topic-read');
-const { readZonePage } = await import('../src/zones/zone-read');
+const { readZonePage } = await import('../src/zones/read-page');
 const { ZoneComposedPage } = await import('../src/zones/zone-shell');
 
 const zoneId = composedZoneMembersFake.zone.id;

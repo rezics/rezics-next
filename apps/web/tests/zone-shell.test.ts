@@ -8,7 +8,8 @@ import fixtures from '../src/kernel/fixtures.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { readZonePage, readZonePageForRoute } = await import('../src/zones/zone-read.ts');
+const { readZonePage } = await import('../src/zones/read-page.ts');
+const { readZonePageForRoute } = await import('../src/zones/zone-read.ts');
 const { loadSubjectPage } = await import('../src/features/pages/subject');
 
 const app = join(import.meta.dir, '..');

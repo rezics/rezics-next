@@ -13,8 +13,7 @@ import { facetRequest, readFacetPage } from '../search/refinement/request';
 import type { SearchLoaderDeps } from '../search/search-params';
 import { interestLabel, topicSelection, zoneListSelection, type TopicZone } from './topic-selection';
 import { appliesBookFilters, validZoneCursor } from '../zones/visit';
-import type { ReceivedZonePage } from '../zones/receive';
-import { readZonePage } from '../zones/zone-read';
+import { readZonePage, type ReceivedZonePage } from '../zones/read-page';
 import {
   bookFacetProperties,
   bookFacetSize,
