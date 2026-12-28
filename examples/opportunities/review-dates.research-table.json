@@ -1,0 +1,133 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "type": "text",
+      "name": "Day"
+    },
+    {
+      "key": "p2",
+      "type": "choice",
+      "name": "Meaning",
+      "options": [
+        "Archive",
+        "File expiry",
+        "Publication",
+        "Review opens",
+        "Review closes",
+        "Feedback due"
+      ]
+    },
+    {
+      "key": "p3",
+      "type": "choice",
+      "name": "Format",
+      "options": [
+        "Print",
+        "Ebook",
+        "Audio"
+      ]
+    },
+    {
+      "key": "p4",
+      "type": "choice",
+      "name": "Action",
+      "options": [
+        "Check",
+        "Planned",
+        "Done",
+        "Noted"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "All dates",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Next actions",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Planned"
+        },
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Confirm a date",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p1": "missing"
+        }
+      }
+    },
+    {
+      "name": "Feedback promised",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p2": "Feedback due"
+        },
+        "sort": "p1",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    },
+    {
+      "name": "By title",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "What the date means",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": true,
+        "group": "p2"
+      }
+    }
+  ]
+}
