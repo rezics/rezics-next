@@ -256,17 +256,22 @@ test('Home kind choices send directory-only pages and refuse result and count fi
 
 test('Home kind choices use exact released catalogue Types with Search closed', async () => {
   const calls: string[] = [];
+  let wrongType = false;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const call = new Request(input, init);
     const url = new URL(call.url);
     calls.push(decodeURIComponent(url.pathname));
     expect(call.headers.has('authorization')).toBe(false);
     if (url.pathname === '/v1/subjects:search') return Response.json({ code: 'platform_closed' }, { status: 403 });
-    const typeId = decodeURIComponent(url.pathname.split('/').at(-1)!);
+    const typeId = decodeURIComponent(url.pathname.split('/').at(-2)!);
     const definition = bundledRelease.types[typeId]!;
     expect(call.method).toBe('GET');
     expect(url.searchParams.get('locale')).toBe('en');
-    return Response.json({ typeId, label: definition.labels.en, language: 'en', definition });
+    return Response.json({
+      typeId: wrongType && typeId === BOOK_CATALOGUE_TYPES[0] ? BOOK_CATALOGUE_TYPES[1] : typeId,
+      label: definition.labels.en,
+      language: 'en',
+    });
   }) as typeof fetch;
   try {
     expect(await readHomeKinds({ data: { locale: 'en' } })).toMatchObject({
@@ -281,9 +286,11 @@ test('Home kind choices use exact released catalogue Types with Search closed', 
     });
     expect(calls).toEqual([
       '/v1/subjects:search',
-      ...BOOK_CATALOGUE_TYPES.map((id) => `/v1/definitionTypes/${id}`),
+      ...BOOK_CATALOGUE_TYPES.map((id) => `/v1/definitionTypes/${id}/frame`),
       '/v1/subjects:search',
     ]);
+    wrongType = true;
+    expect(await readHomeKinds({ data: { locale: 'en' } })).toEqual({ status: 'unavailable' });
   } finally {
     globalThis.fetch = liveFetch;
   }

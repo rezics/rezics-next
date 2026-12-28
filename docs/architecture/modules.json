@@ -3935,7 +3935,8 @@
         "apps/web/src/features/catalogue/cited-fact.ts",
         "apps/web/src/features/catalogue/realm-source-choice.ts",
         "apps/web/src/features/catalogue/source-fact-reading.tsx",
-        "apps/web/src/zones/book-editorial-registration.tsx"
+        "apps/web/src/zones/book-editorial-registration.tsx",
+        "apps/web/src/features/catalogue/type-frame.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

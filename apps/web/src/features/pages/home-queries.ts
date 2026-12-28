@@ -8,7 +8,7 @@ import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } fr
 import { kernelClient } from '../../kernel/client';
 import { requestLanguages } from '../../kernel/languages';
 import { readDiscoveryKindDirectory } from '../../search/discovery';
-import { readDirectoryDescriptor } from '../catalogue/type-directory-client';
+import { readDirectoryFrame } from '../catalogue/type-frame';
 import {
   homeFeedId,
   homeRealmAddress,
@@ -172,14 +172,14 @@ export const readHomeKinds = createServerFn({ method: 'GET', strict: false })
     if (result.status !== 'closed') return result;
     if (data.cursor !== undefined) return { status: 'restart' };
     const reads = await Promise.all(
-      BOOK_CATALOGUE_TYPES.map((id) => readDirectoryDescriptor(client, id, data.locale, signal)),
+      BOOK_CATALOGUE_TYPES.map((id) => readDirectoryFrame(client, id, data.locale, signal)),
     );
-    const descriptors = reads.flatMap((read) => (read.ok ? [read.descriptor] : []));
-    if (descriptors.length !== BOOK_CATALOGUE_TYPES.length) return { status: 'unavailable' };
+    const frames = reads.flatMap((read) => (read.ok ? [read.frame] : []));
+    if (frames.length !== BOOK_CATALOGUE_TYPES.length) return { status: 'unavailable' };
     return {
       status: 'ready',
       kinds: homeKindDescriptions({
-        values: descriptors.map(({ typeId, label, language }) => ({
+        values: frames.map(({ typeId, label, language }) => ({
           id: typeId,
           labels: { [language ?? 'und']: label },
           icon: 'file-text',

@@ -7,8 +7,7 @@ import { configuredKernelOrigin, kernelClient, requestLocale } from '../kernel/c
 import { relationDefinitions, type RelationDefinition } from './relations.ts';
 import type { KernelClient } from '@rezics/client';
 import { fetchGuideRelease, type GuideRelease } from '../features/catalogue/definition-guide';
-import { readTypeDescriptors } from '../features/catalogue/type-directory';
-import { readDirectoryFrame } from '../features/catalogue/type-directory-client.ts';
+import { readDirectoryFrame } from '../features/catalogue/type-frame';
 import { createDisplayDefinitionCache } from './display-definition-cache/index.ts';
 
 export type Release = FilterRelease & {
@@ -144,12 +143,24 @@ export function refreshRelease(): Promise<Release> {
 
 /** Current released names for only the requested Types, including Types from other active Releases. */
 export async function typeNames(types: Iterable<string>, locale: string): Promise<Map<string, string>> {
-  const descriptors = await readTypeDescriptors(types, locale);
-  return new Map(
-    [...descriptors].flatMap(([type, descriptor]) =>
-      descriptor.label ? [[type, displayTypeLabel(descriptor.label, descriptor.language ?? locale)] as const] : [],
-    ),
+  const wanted = [...new Set(types)];
+  const names = new Map<string, string>();
+  if (!wanted.length) return names;
+  // Each frame still checks the active directory and all required property IDs.
+  // A name never needs the definition or the property bodies used by editors.
+  const client = kernelClient(locale);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(4, wanted.length) }, async () => {
+      while (next < wanted.length) {
+        const type = wanted[next++]!;
+        const read = await readDirectoryFrame(client, type, locale);
+        if (read.ok && read.frame.label)
+          names.set(type, displayTypeLabel(read.frame.label, read.frame.language ?? locale));
+      }
+    }),
   );
+  return names;
 }
 
 /** Effective cover inheritance is compiled into the directory; schema metadata is explicit only. */
@@ -158,7 +169,8 @@ export async function typeFrame(
   locale: string,
   signal?: AbortSignal,
 ): Promise<{ label?: string; ratio?: CoverRatio; schemaOrgType?: string }> {
-  return displayTypeFrame(await readDirectoryFrame(kernelClient(locale), type, locale, signal), locale);
+  const read = await readDirectoryFrame(kernelClient(locale), type, locale, signal);
+  return read.ok ? displayTypeFrame(read.frame, locale) : {};
 }
 
 export function displayTypeFrame(

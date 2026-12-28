@@ -262,16 +262,12 @@ const fake = Bun.serve({
           libraryProfiles: { [bookProfile.id]: bookProfile },
         },
       });
-    if (decodeURIComponent(url.pathname) === '/v1/definitionTypes/schema:Book') {
+    if (decodeURIComponent(url.pathname) === '/v1/definitionTypes/schema:Book/frame') {
       const locale = url.searchParams.get('locale') === 'zh-Hans' ? 'zh-Hans' : 'en';
       return json({
         typeId: 'schema:Book',
-        releaseDigest: 'rebuild-1',
         label: bookType.labels[locale],
         language: locale,
-        description: bookType.descriptions[locale],
-        descriptionLanguage: locale,
-        definition: bookType,
       });
     }
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });

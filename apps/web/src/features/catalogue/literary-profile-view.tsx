@@ -23,7 +23,7 @@ import type { CandidateTransport } from '../../subject/candidates';
 import { createTypes, type CreateTransport, type CreatedReader, type InitialSubject } from './create-subject';
 import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { PublicationEditorEntry } from './publication-editor-entry';
-import { bookDiscoveryHref } from '../../books/catalogue/model';
+import { bookDiscoveryHref } from '../../search/search-params';
 import { BookRealmPublication } from './book-realm-publication';
 import { applyReuse, captureReuse, cloneReferenceGroup } from './reference-reuse';
 import { ReferenceReusePanel } from './reference-reuse-view';

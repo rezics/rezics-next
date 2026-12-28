@@ -1,5 +1,4 @@
 import type { KernelClient } from '@rezics/client';
-import { parseTypeDirectoryFrame, type TypeDirectoryFrame } from '@rezics/composition';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
 import { RELEASE_LIMITS } from '@rezics/definitions/contract';
 
@@ -10,8 +9,8 @@ type TypeDirectorySummary = {
   description: string | null;
   descriptionLanguage: string | null;
 };
-/** Effective released hints; display consumers do not need a property projection. */
-export type TypeDirectoryDescriptor = TypeDirectorySummary & {
+/** Current descriptor for operations that require the Type definition. */
+type TypeDirectoryDescriptor = TypeDirectorySummary & {
   definition: Record<string, unknown>;
   releaseDigest?: string;
   properties?: Record<string, PropertyDefinition>;
@@ -33,10 +32,7 @@ type DefinitionTypesApi = {
     query: { locale: string; query?: string; typeId?: string; cursor?: string; limit: number };
   }): Promise<ApiResult<{ types: TypeDirectorySummary[]; next: string | null }>>;
   (input: { typeId: string }): {
-    get(input: { query: { locale: string }; fetch?: RequestInit }): Promise<ApiResult<TypeDirectoryDescriptor>>;
-    frame: {
-      get(input: { query: { locale: string }; fetch: RequestInit }): Promise<ApiResult<TypeDirectoryFrame>>;
-    };
+    get(input: { query: { locale: string } }): Promise<ApiResult<TypeDirectoryDescriptor>>;
   };
 };
 
@@ -45,28 +41,9 @@ export function httpStatus(error: unknown): number | undefined {
   return typeof error.status === 'number' ? error.status : undefined;
 }
 
-/** One adapter for the delivered directory while KernelClient's generated surface catches up. */
+/** The generated list and descriptor queries still narrow locale to never. */
 export function definitionTypes(client: KernelClient): DefinitionTypesApi {
   return (client as unknown as { definitionTypes: DefinitionTypesApi }).definitionTypes;
-}
-
-/** Read the current directory frame with the same authority as the exact descriptor. */
-export async function readDirectoryFrame(
-  client: KernelClient,
-  typeId: string,
-  locale: string,
-  signal?: AbortSignal,
-): Promise<TypeDirectoryFrame | undefined> {
-  if (typeof typeId !== 'string' || !typeId.length || typeId.length > 4_194_304) return;
-  try {
-    const { data, error } = await definitionTypes(client)({ typeId }).frame.get({
-      query: { locale },
-      fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
-    });
-    return error ? undefined : parseTypeDirectoryFrame(data, typeId);
-  } catch {
-    return undefined;
-  }
 }
 
 /** Fresh caller-aware metadata: no descriptor outlives an authority or catalogue change. */
@@ -74,14 +51,12 @@ export async function readDirectoryDescriptor(
   client: KernelClient,
   typeId: string,
   locale: string,
-  signal?: AbortSignal,
 ): Promise<DescriptorRead> {
   if (typeof typeId !== 'string' || typeId.length === 0 || typeId.length > 4_194_304)
     return { ok: false, reason: 'missing' };
   try {
     const response = await definitionTypes(client)({ typeId }).get({
       query: { locale },
-      ...(signal === undefined ? {} : { fetch: { signal, cache: 'no-store', redirect: 'manual' } }),
     });
     if (response.error) return { ok: false, reason: httpStatus(response.error) === 404 ? 'missing' : 'unavailable' };
     const descriptor = response.data;

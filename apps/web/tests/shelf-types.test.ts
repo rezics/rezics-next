@@ -79,17 +79,11 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     const url = new URL(req.url);
     if (savedLayouts && url.pathname === `/v1/accounts/${id(700)}/preferences`)
       return Response.json({ version: 1, spoilerLevel: 0, suitability: 'blur', shelf: { layouts: savedLayouts } });
-    if (url.pathname.startsWith('/v1/definitionTypes/')) {
-      const typeId = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length));
+    if (url.pathname.startsWith('/v1/definitionTypes/') && url.pathname.endsWith('/frame')) {
+      const typeId = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length, -'/frame'.length));
       const definition = definitions.release.types[typeId as keyof typeof definitions.release.types];
       if (!definition) return new Response(null, { status: 404 });
-      return Response.json({
-        typeId,
-        releaseDigest: definitions.digest,
-        label: definition.labels.en,
-        language: 'en',
-        definition,
-      });
+      return Response.json({ typeId, label: definition.labels.en, language: 'en' });
     }
     if (url.pathname === '/v1/definitions/active') return Response.json({ digest: definitions.digest });
     if (url.pathname.startsWith('/v1/definitions/releases/')) return Response.json(definitions);

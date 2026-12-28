@@ -11,10 +11,10 @@ choices and offers recovery.
 
 The built-in Books Zone offers Book,
 BookSeries and Edition separately, using the exact released `schema:Book`, `schema:BookSeries` and `bf:Instance`
-identities. Each choice reads its current descriptor through the existing definitions directory. Missing and
-unavailable descriptors remain visible without an actionable catalogue or shelf destination; a failed read can
-reload the same three choices. Supplied labels retain their language. Short localized cues distinguish a work from its series and editions. A missing or technical label
-falls back to the localized display name for the type.
+identities. Each choice reads a [current frame](../../features/catalogue/type-frame.ts). The directory checks
+every required property ID without returning property bodies. Missing and unavailable choices remain visible
+without browse or shelf links. Retry reloads all three. Labels keep their language. A missing or technical
+name uses the localized Type name. Localized hints distinguish works, series and editions.
 
 An ordinary first-page Book title search also offers **Find originals by full title**.
 The reader can choose it even when a catalogue work has the same name. The
@@ -35,7 +35,7 @@ Guests get one Library link that explains sign-in. While session status is unkno
 private Library label. Signed-in readers can open each ready shelf and Continue, even when only Continue
 is available.
 
-A ready Book descriptor admits the [shared discovery shelves](../../feeds/book-discovery.tsx).
+A ready Book frame admits the [shared discovery shelves](../../feeds/book-discovery.tsx).
 Guests and readers without interests can try current catalogue topics. A signed-in reader can
 [choose interests and save feeds](../../../../../docs/feeds.md#book-interests-and-topic-feeds).
 The [Zone navigation](zone-bar.tsx) links Discover, Updates, Catalogue, My Library and Feeds. A compact checkpoint
@@ -62,7 +62,7 @@ link leaves the Discover selection and personal checkpoint behind.
 
 **Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
 the complete list of types with one Search preview of up to three Books in the supplied order.
-The preview needs the current Book descriptor, an empty field, an admitted work summary and
+The preview needs the current Book frame, an empty field, an admitted work summary and
 a readable title. Its cards use the supplied covers and author facts. Changing type, typing
 or starting an ISBN lookup removes the preview. The type links stay usable if it fails.
 Discover and Catalogue never load both sets of previews for the same view.
@@ -76,7 +76,7 @@ The header has one **Title or ISBN** field. For titles the chip shows the select
 header offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
 submits the query and exact type. Without a mounted header the same form supplies the
 input and selector. Replacing the ready set resets the selection. ISBN lookup remains available when
-none of the type descriptors can be read.
+none of the Type frames can be read.
 
 Books and the Encyclopedia use [one identifier rule](isbn-intake.ts) for ISBN-10, ISBN-13, labelled
 numbers and Open Library ISBN links. A title such as *1984* stays a title. The chip identifies an exact

@@ -1,3 +1,4 @@
+import type { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import {
   isSearchResourceScope,
   parseSearchResourceScope,
@@ -179,4 +180,15 @@ export function discoverySearchHref(
 ): string {
   const params = discoverySearchParams(state, target.cursorParam);
   return `${target.pathname ?? `/${encodeURIComponent(locale)}/search`}${params.size ? `?${params}` : ''}`;
+}
+
+/** Search owns query admission, filtering, native pagination and result rendering. */
+export function bookDiscoveryHref(locale: string, type: (typeof BOOK_CATALOGUE_TYPES)[number], query = ''): string {
+  return discoverySearchHref(locale, {
+    query,
+    type,
+    facets: {},
+    cursor: undefined,
+    sort: undefined,
+  });
 }

@@ -60,15 +60,14 @@ test('Type display resolves only distinct requested Types beyond the legacy rele
     { type: 'retired' },
   ]);
   expect(reads.map((read) => read.type).sort()).toEqual(['external:Poster', 'retired', 'schema:Book', 'unknown']);
-  expect(reads.every((read) => read.locale === 'de')).toBe(true);
+  expect(reads.every((read) => read.frame && read.locale === 'de' && read.authority === 'reader-a')).toBe(true);
   expect(await typeFrame('external:Poster', 'de')).toEqual({
     label: 'Écran',
     ratio: '9:16',
     schemaOrgType: 'https://schema.org/3DModel',
   });
-  expect(reads.filter((read) => read.frame)).toEqual([
-    { type: 'external:Poster', frame: true, locale: 'de', authority: 'reader-a' },
-  ]);
+  expect(reads).toHaveLength(5);
+  expect(reads.at(-1)).toEqual({ type: 'external:Poster', frame: true, locale: 'de', authority: 'reader-a' });
   expect(reads.some((read) => read.type === 'external:Base')).toBe(false);
   expect(displayTypeLabel('𐐨film', 'en')).toBe('𐐀film');
 });

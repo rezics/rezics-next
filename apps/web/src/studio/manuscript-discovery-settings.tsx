@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { bookDiscoveryHref } from '../books/catalogue/model';
+import { bookDiscoveryHref } from '../search/search-params';
 import { openingDiscoveryCopy } from '../books/opening-discovery-copy';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';

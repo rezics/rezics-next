@@ -15,7 +15,8 @@ import { PageHeading } from '../../shell/page-heading';
 import { BookSample, useCatalogueLinks } from './book-sample';
 import { useBookLookup, type BookLookup } from './isbn-intake-view';
 import { catalogueIsbn } from './isbn-intake';
-import { bookDiscoveryHref, type BookCatalogueChoice } from './model';
+import { bookDiscoveryHref } from '../../search/search-params';
+import type { BookCatalogueChoice } from './model';
 import { BookShelfLink, bookLinkClass } from './shelf-link';
 
 const bookKinds = {

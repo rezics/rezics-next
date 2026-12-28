@@ -163,22 +163,16 @@ const fake = Bun.serve({
     const url = new URL(request.url);
     const path = decodeURIComponent(url.pathname);
     calls.push({ method: request.method, path, accept: request.headers.get('accept-language') });
-    if (request.method === 'GET' && path.startsWith('/v1/definitionTypes/')) {
-      const typeId = path.slice('/v1/definitionTypes/'.length);
+    if (
+      request.method === 'GET' &&
+      url.pathname.startsWith('/v1/definitionTypes/') &&
+      url.pathname.endsWith('/frame')
+    ) {
+      const typeId = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length, -'/frame'.length));
       const definition = release.types[typeId as keyof typeof release.types];
       if (!definition) return json(problem(404, 'not_found'), 404);
       const label = pickText(definition.labels, url.searchParams.get('locale') ?? 'en');
-      return json({
-        typeId,
-        label: label.text,
-        language: label.lang,
-        description: null,
-        descriptionLanguage: null,
-        definition,
-        releaseDigest: digest,
-        parents: [],
-        properties: {},
-      });
+      return json({ typeId, label: label.text, language: label.lang });
     }
     if (url.pathname === '/v1/feedItems' && request.method === 'GET')
       return json(homeFeedStoryPage('en', false, 'empty'));
@@ -377,8 +371,8 @@ test(
       for (const expected of [
         'POST /v1/pages:read',
         'GET /v1/feedItems',
-        `GET /v1/definitionTypes/${book}`,
-        `GET /v1/definitionTypes/${film}`,
+        `GET /v1/definitionTypes/${book}/frame`,
+        `GET /v1/definitionTypes/${film}/frame`,
         `GET /v1/collections/${collectionId}`,
         `GET /v1/collections/${collectionId}/members`,
         'POST /v1/subjects:search',

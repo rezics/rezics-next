@@ -329,7 +329,7 @@ test('subject page stays within its bound as s grows', async () => {
     expect(definitions.length).toBeLessThanOrEqual(3);
     const page = kernelCalls.filter((call) => !call.includes('/v1/definitions/'));
     expect(page.map(decodeURIComponent).sort()).toEqual([
-      'GET /v1/definitionTypes/schema:Book?locale=en',
+      'GET /v1/definitionTypes/schema:Book/frame?locale=en',
       `GET /v1/subjects/${subjectId}`,
       'POST /v1/pages:read',
     ]);

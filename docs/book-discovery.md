@@ -21,7 +21,7 @@ as other configured Zones. Opening `/{locale}/books` creates no follow.
 
 | Host | Current behavior |
 | --- | --- |
-| No `BOOKS_ZONE_ID` | [Built-in Books](../apps/web/src/books/catalogue/README.md#discovery-and-reading) offers Discover and `?view=catalogue`. Each ready Work, Series or Edition descriptor admits its own browse and shelf links. Book also enables Discover shelves. |
+| No `BOOKS_ZONE_ID` | [Built-in Books](../apps/web/src/books/catalogue/README.md#discovery-and-reading) offers Discover and `?view=catalogue`. Each ready Work, Series or Edition frame admits its own browse and shelf links. Book also enables Discover shelves. |
 | Explicit binding | Open the admitted Zone's authored Home. Its identity governs navigation, Search, lists, follows and pins. An unavailable binding leaves retry and direct ISBN lookup. The empty Library shelf checks the same binding before offering suggestions. |
 | [Starter](../packages/definitions/presentation/book/zone.json) | Home requests six works. `works` and `editions` each request twelve in name order under [separate scopes](../packages/definitions/filters/book.yaml). It supplies no Zone ID and never updates saved copies. |
 
@@ -411,7 +411,7 @@ One and three billion records are planning scenarios. Vary the total population 
 hot partition or tag `H` independently of affected records `n`, source fanout `p`,
 returned rows `k_rows` and admitted bytes `k_bytes`.
 
-1. **Discover → Search → Back.** Charge descriptors, combined and split [facet reads](search/facets.md#cost),
+1. **Discover → Search → Back.** Charge the three Type frames, combined and split [facet reads](search/facets.md#cost),
    selected windows, card facts and fresh returns. For the [daily Book index](../services/kernel/src/search/docs/cost-filters.md#scope-direct-and-prepared-plans),
    at most two ranges together yield up to 21 keys for 20 slots including lookahead.
    Add index descent, the optional four-Book topic read and disclosure checks. Title fallback

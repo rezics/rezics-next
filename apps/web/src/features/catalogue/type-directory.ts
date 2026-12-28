@@ -8,17 +8,13 @@ import type { CreateType, TypeDescriptorRead, TypeDirectoryPage, TypeDirectoryQu
 import {
   definitionTypes,
   httpStatus,
-  readDirectoryDescriptor,
   readTypeDescriptor as readCurrentDescriptor,
-  type TypeDirectoryDescriptor,
-  type DescriptorRead,
   type CurrentTypeRead,
   type CurrentTypeDescriptor,
 } from './type-directory-client';
 import { musicContextKind } from './music-context-profile';
 import { isFileOrGroupType } from './catalogue-file-profile/model';
 import { conceptTypeAdmitted } from './source-concept-explorer';
-export type { TypeDirectoryDescriptor } from './type-directory-client';
 
 type CreateDescriptorRead =
   | { ok: true; descriptor: CurrentTypeDescriptor; specializedPath?: string }
@@ -104,31 +100,6 @@ async function readCreateDescriptor(typeId: string, locale: string): Promise<Cre
   } catch {
     return { ok: false, reason: 'unavailable' };
   }
-}
-
-/** A fresh caller-aware read every time: no descriptor survives authority or catalogue changes. */
-export async function readTypeDescriptor(typeId: string, locale: string): Promise<DescriptorRead> {
-  return readDirectoryDescriptor(kernelClient(locale), typeId, locale);
-}
-
-/** U exact reads for U distinct Types in the caller's finite page, with at most four in flight. */
-export async function readTypeDescriptors(
-  types: Iterable<string>,
-  locale: string,
-): Promise<Map<string, TypeDirectoryDescriptor>> {
-  const wanted = [...new Set(types)];
-  const descriptors = new Map<string, TypeDirectoryDescriptor>();
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(4, wanted.length) }, async () => {
-      while (next < wanted.length) {
-        const type = wanted[next++]!;
-        const result = await readTypeDescriptor(type, locale);
-        if (result.ok) descriptors.set(type, result.descriptor);
-      }
-    }),
-  );
-  return descriptors;
 }
 
 /** Relation editing requires the bounded effective properties of the exact current Type. */

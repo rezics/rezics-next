@@ -55,7 +55,8 @@ const {
   RouterProvider,
 } = await import('@tanstack/react-router');
 const { BookCataloguePage } = await import('../src/books/catalogue/page');
-const { bookCatalogueTypes, bookDiscoveryHref, readBookCatalogue } = await import('../src/books/catalogue/model');
+const { bookCatalogueTypes, readBookCatalogue } = await import('../src/books/catalogue/model');
+const { bookDiscoveryHref } = await import('../src/search/search-params');
 const { deLocalizeUrl, getLocale, locales, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 const { bindPreviewNavigation } = await import('../src/stories/support/preview-navigation');
@@ -156,7 +157,7 @@ test('entry resolves exactly three released Types, preserves partial metadata an
   const data = await readBookCatalogue('ja', async (type, locale) => {
     reads.push(`${locale}:${type}`);
     return type === 'schema:Book'
-      ? { ok: true, descriptor: { label: '港', language: 'ja', description: null, descriptionLanguage: null } }
+      ? { ok: true, frame: { typeId: type, label: '港', language: 'ja' } }
       : { ok: false, reason: type === 'schema:BookSeries' ? 'missing' : 'unavailable' };
   });
   expect(reads).toEqual(bookCatalogueTypes.map((type) => `ja:${type}`));
@@ -442,8 +443,6 @@ test('search precedes the type list, rows keep one browse action, and personal d
           state: 'ready',
           label: long,
           language: 'ja',
-          description: `${long} 解説`,
-          descriptionLanguage: 'ja',
         },
         { type: 'schema:BookSeries', state: 'missing' },
         { type: 'bf:Instance', state: 'unavailable' },

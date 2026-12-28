@@ -1,15 +1,19 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { readTypeDescriptor } from '../../features/catalogue/type-directory';
+import { readDirectoryFrame } from '../../features/catalogue/type-frame';
 import { kernelClient } from '../../kernel/client';
 import { getLocale, locales } from '../../paraglide/runtime.js';
 import { normalizeBookIsbn, type ReadBookIsbn } from './isbn-intake';
 import { readBookCatalogue } from './model';
 
 /** Admit catalogue destinations before the Books Zone loads its reader-specific shelves. */
-export const loadBookCatalogue = createServerFn({ method: 'GET' }).handler(() =>
-  readBookCatalogue(getLocale(), readTypeDescriptor),
-);
+export const loadBookCatalogue = createServerFn({ method: 'GET' }).handler(() => {
+  setResponseHeader('cache-control', 'private, no-store');
+  const locale = getLocale();
+  const client = kernelClient(locale);
+  const { signal } = getRequest();
+  return readBookCatalogue(locale, (type) => readDirectoryFrame(client, type, locale, signal));
+});
 
 const readIsbnWithLocale = createServerFn({ method: 'GET' })
   .validator((input: { isbn: string; locale: string }) => {
@@ -45,6 +49,6 @@ export const loadShelfBookDestination = createServerFn({ method: 'GET' }).handle
   const { resolveSiteZone } = await import('../../zones/directory/read.server');
   const host = await resolveSiteZone('books', locale, signal);
   if (host.kind !== 'builtin') return host;
-  const book = await readTypeDescriptor('schema:Book', locale);
+  const book = await readDirectoryFrame(kernelClient(locale), 'schema:Book', locale, signal);
   return book.ok ? host : { kind: 'unavailable' as const };
 });

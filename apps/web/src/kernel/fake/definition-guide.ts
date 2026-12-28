@@ -119,6 +119,20 @@ function recordedTypeDirectory(url: URL, scenario: GuideScenario = 'active') {
   return { status: 200, types, next: offset + limit < all.length ? String(offset + limit) : null };
 }
 
+function recordedTypeFrame(typeId: string, url: URL) {
+  const definition = activeRelease.types[typeId];
+  if (!definition) return { status: 404, code: 'not_found' };
+  const label = definitionText(definition.labels, url.searchParams.get('locale') ?? 'en');
+  return {
+    status: 200,
+    typeId,
+    label: label.text,
+    language: label.lang,
+    coverRatio: definition.coverRatio,
+    schemaOrgType: definition.schemaOrgType,
+  };
+}
+
 function recordedTypeDescriptor(typeId: string, url: URL, releaseDigest = definitions.digest) {
   const locale = url.searchParams.get('locale') ?? 'en';
   const definition = activeRelease.types[typeId];
@@ -144,6 +158,11 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/definitionTypes$/,
     story: ({ request }) => recordedTypeDirectory(new URL(request.url)),
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/definitionTypes\/([^/]+)\/frame$/,
+    story: ({ match, request }) => recordedTypeFrame(decodeURIComponent(match![1]!), new URL(request.url)),
   },
   {
     method: 'GET',
