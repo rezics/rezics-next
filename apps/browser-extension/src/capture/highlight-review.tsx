@@ -8,6 +8,40 @@ import { currentMark, readingNote, sourceLink, type PickedHighlight, type Source
 import type { SavedClip } from './saved';
 import { useCapture } from './services';
 
+function MoveButtons({
+  index,
+  count,
+  location,
+  move,
+}: {
+  index: number;
+  count: number;
+  location?: string;
+  move: (step: -1 | 1, button: HTMLButtonElement) => void;
+}) {
+  const target = (location ? 'highlight ' : 'source ') + (index + 1);
+  return ([-1, 1] as const).map((step) => {
+    const up = step < 0;
+    const Icon = up ? ArrowUp : ArrowDown;
+    const label = 'Move ' + target + (up ? ' up' : ' down');
+    return (
+      <Button
+        key={step}
+        className="ui-touch-target aria-disabled:opacity-50"
+        size="icon-sm"
+        variant="ghost"
+        title={label}
+        aria-label={location ? label + ' · ' + location : label}
+        focusableWhenDisabled={!!location}
+        disabled={up ? !index : index === count - 1}
+        onClick={(event) => move(step, event.currentTarget)}
+      >
+        <Icon />
+      </Button>
+    );
+  });
+}
+
 export function HighlightReview({
   picks,
   change,
@@ -27,6 +61,7 @@ export function HighlightReview({
   const [movement, announce] = useState('');
   const [error, fail] = useState(false);
   const output = useRef<HTMLDivElement>(null);
+  const problem = useRef<HTMLParagraphElement>(null);
   const rows = useRef<HTMLOListElement>(null);
   const groups = Map.groupBy(picks, (pick) => pick.id);
   const ids = [...groups.keys()];
@@ -60,7 +95,11 @@ export function HighlightReview({
     }
     include(new Set());
     choose(new Map());
-    window.scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      if (!problem.current || problem.current.closest('[hidden]')) return;
+      problem.current.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    });
     return false;
   }
 
@@ -78,6 +117,18 @@ export function HighlightReview({
     else history.delete(id);
     setUndo(history);
     change(ids.flatMap((key) => (key === id ? ordered : groups.get(key)!)));
+  }
+
+  function restoreOrder(id: string, index: number, marks: PickedHighlight[]) {
+    const previous = undo.get(id);
+    if (previous) orderMarks(id, previous);
+    else
+      orderMarks(
+        id,
+        marks.toSorted((a, b) => a.start - b.start),
+        marks,
+      );
+    announce((previous ? 'Previous order' : 'Reading order') + ' restored for source ' + (index + 1) + '.');
   }
 
   function moveMark(id: string, from: number, to: number, button: HTMLButtonElement) {
@@ -152,7 +203,9 @@ export function HighlightReview({
       </span>
       {error ? (
         <div className="stack items-start">
-          <p role="alert">Could not check the saved copies. Your selection is intact.</p>
+          <p role="alert" ref={problem} tabIndex={-1}>
+            Could not check the saved copies. Your selection is intact.
+          </p>
           <Button
             className="ui-control-sm"
             size="sm"
@@ -171,7 +224,7 @@ export function HighlightReview({
         <>
           {!sources && (
             <div className="stack items-start">
-              <p role="alert">
+              <p role="alert" ref={problem} tabIndex={-1}>
                 A saved copy changed or is missing. Remove the affected selections, then choose any replacements in
                 Highlights.
               </p>
@@ -202,26 +255,7 @@ export function HighlightReview({
                       <strong>Source {index + 1}</strong>
                       {ids.length > 1 && (
                         <div className="row">
-                          <Button
-                            className="ui-touch-target"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={'Move source ' + (index + 1) + ' up'}
-                            disabled={!index}
-                            onClick={() => arrange(index, -1)}
-                          >
-                            <ArrowUp />
-                          </Button>
-                          <Button
-                            className="ui-touch-target"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={'Move source ' + (index + 1) + ' down'}
-                            disabled={index === ids.length - 1}
-                            onClick={() => arrange(index, 1)}
-                          >
-                            <ArrowDown />
-                          </Button>
+                          <MoveButtons index={index} count={ids.length} move={(step) => arrange(index, step)} />
                         </div>
                       )}
                     </div>
@@ -269,19 +303,7 @@ export function HighlightReview({
                           className="ui-control-sm"
                           variant="outline"
                           disabled={inOrder && !previous}
-                          onClick={() => {
-                            orderMarks(
-                              id,
-                              previous ?? marks.toSorted((a, b) => a.start - b.start),
-                              previous ? undefined : marks,
-                            );
-                            announce(
-                              (previous ? 'Previous order' : 'Reading order') +
-                                ' restored for source ' +
-                                (index + 1) +
-                                '.',
-                            );
-                          }}
+                          onClick={() => restoreOrder(id, index, marks)}
                         >
                           {previous && <Undo2 aria-hidden />}
                           {previous ? 'Undo' : 'Reading order'}
@@ -302,36 +324,12 @@ export function HighlightReview({
                             </div>
                             <div className="flex">
                               {current && marks.length > 1 && (
-                                <>
-                                  {([-1, 1] as const).map((step) => {
-                                    const up = step < 0;
-                                    const Icon = up ? ArrowUp : ArrowDown;
-                                    return (
-                                      <Button
-                                        key={step}
-                                        variant="ghost"
-                                        className="ui-touch-target"
-                                        size="icon-sm"
-                                        focusableWhenDisabled
-                                        disabled={up ? !position : position === marks.length - 1}
-                                        aria-label={
-                                          'Move highlight ' +
-                                          (position + 1) +
-                                          (up ? ' up' : ' down') +
-                                          ' · Source ' +
-                                          (index + 1) +
-                                          ' · ' +
-                                          pick.label
-                                        }
-                                        onClick={(event) =>
-                                          moveMark(id, position, position + step, event.currentTarget)
-                                        }
-                                      >
-                                        <Icon />
-                                      </Button>
-                                    );
-                                  })}
-                                </>
+                                <MoveButtons
+                                  index={position}
+                                  count={marks.length}
+                                  location={'Source ' + (index + 1) + ' · ' + pick.label}
+                                  move={(step, button) => moveMark(id, position, position + step, button)}
+                                />
                               )}
                               <Button
                                 variant="ghost"

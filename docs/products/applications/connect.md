@@ -187,9 +187,14 @@ list and check the date and notes before choosing another copy.
    **Highlights** and check the part and character. The list starts with
    the newest saved copies, even if you just marked an older article.
 2. Choose **Reading note** to see every selection. Each saved copy gets
-   its own number. Move sources up or down. Within a source the words
-   follow the order you checked them. Removing an excerpt here keeps
-   the original highlight.
+   its own number. Use the arrows beside a source to move it as a group.
+   Inside each source, highlights start in the order you checked them.
+   Use the arrows beside a passage to move just that passage. Check the
+   part and character when the same words appear twice. With the keyboard,
+   focus an arrow and press Enter once for each move.
+   **Reading order** sorts that source by position. Choose **Undo** before
+   moving or removing another passage in that source. Removing an excerpt
+   here keeps the original highlight.
 3. The Markdown starts with source numbers, access dates, positions and
    the selected words. For each source, **Include citation** adds the title
    and available publication details. **Include full URL** adds the whole
@@ -198,7 +203,7 @@ list and check the date and notes before choosing another copy.
    for sensitive details. On a narrow screen use **Preview** to jump to
    the output.
 4. **Copy Markdown** for Notes or **Save .md** before closing this view.
-   Returning to **Highlights** keeps the selection and resets what you
+   Returning to **Highlights** keeps your order and resets what you
    chose to share. **Clear** releases the selection. Closing the panel
    or reloading loses it.
 
