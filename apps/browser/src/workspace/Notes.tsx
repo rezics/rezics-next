@@ -36,11 +36,6 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
   const [dialog, show] = useState<
     'export' | 'import' | { note: ResearchNote; title: string; detail: string; reference?: boolean; code?: string }
   >();
-  const close = () => {
-    show(undefined);
-    if (typeof dialog === 'object' && !space.notes?.some((note) => note.id === dialog.note.id))
-      (filter.current ?? heading.current)?.focus();
-  };
   const reviewing = dialog === 'export' || dialog === 'import';
   useEffect(() => {
     if (!reviewing) return;
@@ -48,6 +43,14 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
     return () => onReview?.();
   }, [reviewing, space.id, onReview]);
   const notes = space.notes ?? [];
+  const changed =
+    typeof dialog === 'object' &&
+    !notes.some((note) => note.id === dialog.note.id && note.updated === dialog.note.updated);
+  const warning = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (changed) warning.current?.focus();
+  }, [changed]);
+
   // Keep the same tie-breaker after filtering, including on a receipt outside the results.
   const codes = useMemo(() => {
     const groups = identityPeers(
@@ -69,6 +72,13 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
       const order = sort === 'updated' ? a.note.updated - b.note.updated : titles.compare(a.title, b.title);
       return direction === 'asc' ? order : -order;
     });
+  function close() {
+    show(undefined);
+    if (typeof dialog === 'object' && !results.some(({ note }) => note.id === dialog.note.id)) {
+      (filter.current ?? heading.current)?.focus();
+    }
+  }
+
   return (
     <section>
       <div className="section-head">
@@ -190,23 +200,43 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
         <NoteFiles space={space} importing={dialog === 'import'} close={close} onImport={() => search('')} />
       )}
       {typeof dialog === 'object' && (
-        <Dialog title="Delete note?" close={close} label="Delete" danger save={() => removeNote(space.id, dialog.note)}>
-          <p>
-            Delete “<bdi>{dialog.title}</bdi>”
-            {dialog.code && (
-              <>
-                {' '}
-                <code dir="ltr">{dialog.code}</code>
-              </>
-            )}{' '}
-            from <bdi>{space.name}</bdi>? Saved links and files stay in place.
-          </p>
-          {dialog.code && dialog.note.body ? (
-            <div className="max-h-[30dvh] overflow-y-auto whitespace-pre-wrap wrap-anywhere" tabIndex={0} dir="auto">
-              {dialog.note.body}
-            </div>
+        <Dialog
+          title="Delete note?"
+          close={close}
+          label="Delete"
+          danger
+          disabled={changed}
+          save={() => removeNote(space.id, dialog.note)}
+        >
+          {changed ? (
+            <p ref={warning} role="alert" tabIndex={-1}>
+              This note changed or was removed. Close this message and check the list again.
+            </p>
           ) : (
-            <bdi className={dialog.reference ? 'wrap-anywhere' : 'line-clamp-3'}>{dialog.detail}</bdi>
+            <>
+              <p>
+                Delete “<bdi>{dialog.title}</bdi>”
+                {dialog.code && (
+                  <>
+                    {' '}
+                    <code dir="ltr">{dialog.code}</code>
+                  </>
+                )}{' '}
+                from <bdi>{space.name}</bdi>? Saved links and files stay in place.
+              </p>
+              {dialog.reference && <bdi className="wrap-anywhere">{dialog.detail}</bdi>}
+              {dialog.code && dialog.note.body ? (
+                <div
+                  className="max-h-[30dvh] overflow-y-auto whitespace-pre-wrap wrap-anywhere"
+                  tabIndex={0}
+                  dir="auto"
+                >
+                  {dialog.note.body}
+                </div>
+              ) : (
+                !dialog.reference && <bdi className="line-clamp-3">{dialog.detail}</bdi>
+              )}
+            </>
           )}
         </Dialog>
       )}
