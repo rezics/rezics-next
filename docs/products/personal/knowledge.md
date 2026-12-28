@@ -197,6 +197,15 @@ item. The words you search for can appear anywhere in the memo. For example,
 [“call Robin” may already be checked](../../research/product-visits/taskmatch.md)
 while “wash boots” is still open.
 
+To [review the actual instructions](../../research/product-visits/unchecked.md)
+without searching for words, choose **Review tasks** on a memo and **Add to
+review** on another. Or select memos in **Journal** → **Review week** and
+choose **Review tasks**. The review shows up to ten memos and five open
+items at a time in each. Use the arrows to see more. Item numbers include
+checked boxes. Look at the date, parent and number to tell identical lines
+apart. Choose a line to open it in the original. Save or set aside any
+unfinished draft first. **Clear review** leaves the memos alone.
+
 Choose **Show match** to see whether the words are in a completed task, an
 unfinished task or the surrounding text. Use the arrows or jump to the
 unfinished match by number. A **+** after the count means more matches

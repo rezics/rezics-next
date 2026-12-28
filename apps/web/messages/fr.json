@@ -7410,6 +7410,7 @@
   "notes_unchecked_add": "Ajouter au bilan",
   "notes_unchecked_busy": "Terminez ou mettez de côté le brouillon pour ouvrir une tâche.",
   "notes_unchecked_changed": "Mise à jour depuis la sélection",
+  "notes_unchecked_hidden": "Ce mémo contient du texte masqué ou non pris en charge. L’aperçu des tâches est indisponible.",
   "notes_unchecked_none": "Cette version ne contient aucune liste de tâches.",
   "notes_unchecked_previous": "Tâches précédentes",
   "notes_unchecked_next": "Tâches suivantes",

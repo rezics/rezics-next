@@ -928,7 +928,12 @@ export function MemoWorkspace({
                         {m.knowledge_memo_private()}
                       </span>
                     )}
-                    <Button className={knowledgeControl} disabled={!canSave} onClick={save}>
+                    <Button
+                      className={knowledgeControl + ' aria-disabled:cursor-default aria-disabled:opacity-50'}
+                      disabled={!canSave}
+                      focusableWhenDisabled
+                      onClick={save}
+                    >
                       {m.knowledge_memo_save()}
                     </Button>
                   </>
@@ -1277,7 +1282,7 @@ export function MemoWorkspace({
                   ? firstMemos(list === 'active' && !place.active.beforeJournal ? place.active.filters : {})
                   : place[list]
               }
-              taskBlocked={dirty || blocked}
+              taskBlocked={dirty || switchBlocked}
               reviewWeek={
                 operations.can('read') && operations.can('create')
                   ? (date, onTasks) => (

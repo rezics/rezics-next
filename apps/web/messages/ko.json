@@ -7410,6 +7410,7 @@
   "notes_unchecked_add": "검토에 추가",
   "notes_unchecked_busy": "할 일을 열려면 초안을 마치거나 잠시 보관하세요.",
   "notes_unchecked_changed": "선택 후 변경됨",
+  "notes_unchecked_hidden": "숨겨진 텍스트나 지원하지 않는 텍스트가 있어 이 메모의 할 일을 미리 볼 수 없습니다.",
   "notes_unchecked_none": "이 버전에는 체크리스트가 없습니다.",
   "notes_unchecked_previous": "이전 할 일",
   "notes_unchecked_next": "다음 할 일",

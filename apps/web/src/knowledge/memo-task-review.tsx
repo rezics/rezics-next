@@ -30,6 +30,7 @@ type Props = {
 export function useTaskReview({ operations, enabled, blocked, revision, formatted, openId, open, returnFocus }: Props) {
   const [choices, setChoices] = useState<Choice[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
+  const groups = useRef<HTMLOListElement>(null);
   const current = enabled && operations.current() && operations.can('read');
   const pending = choices.find((choice) => choice.revision !== revision);
 
@@ -74,9 +75,9 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
     setChoices(rows.map((row) => ({ row, start: 0 })));
     reveal();
   }
-  function reveal(target?: HTMLElement | null) {
+  function reveal(index?: number) {
     requestAnimationFrame(() => {
-      const element = target ?? heading.current;
+      const element = index === undefined ? heading.current : groups.current?.children[index]?.querySelector('h4');
       element?.focus({ preventScroll: true });
       element?.scrollIntoView({ block: 'start' });
     });
@@ -88,7 +89,7 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
   }
   function action(row: MemoSummary) {
     if (!current || !row.checklist?.open) return null;
-    const included = choices.some((item) => item.row.memoId === row.memoId);
+    const index = choices.findIndex((item) => item.row.memoId === row.memoId);
     return (
       <Button
         type="button"
@@ -96,12 +97,14 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
         className={knowledgeControl}
         onClick={() => {
           if (!operations.current()) return;
-          if (!included && choices.length < weekLimit) setChoices([...choices, { row, start: 0 }]);
-          reveal();
+          if (index >= 0) return reveal(index);
+          if (choices.length === weekLimit) return reveal();
+          setChoices([...choices, { row, start: 0 }]);
+          reveal(choices.length || undefined);
         }}
       >
         <ListTodo aria-hidden />
-        {included ? m.notes_unchecked_view() : choices.length ? m.notes_unchecked_add() : m.notes_unchecked_review()}
+        {index >= 0 ? m.notes_unchecked_view() : choices.length ? m.notes_unchecked_add() : m.notes_unchecked_review()}
       </Button>
     );
   }
@@ -109,7 +112,7 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
   const panel = current && choices.length > 0 && (
     <section className="my-2 border-y border-border py-2 text-sm [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 text-base font-medium">
+        <h3 ref={heading} tabIndex={-1} className="scroll-mt-36 text-base font-medium lg:scroll-mt-24">
           {m.notes_unchecked_view()}
         </h3>
         <Button
@@ -130,15 +133,15 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
           : m.notes_export_count({ count: choices.length, limit: weekLimit })}
       </p>
       {blocked && <p>{m.notes_unchecked_busy()}</p>}
-      <ol className="divide-y divide-border">
+      <ol ref={groups} className="divide-y divide-border">
         {choices.map((choice, index) => {
           const { row } = choice;
           const result = choice.revision === revision ? choice.result : undefined;
           const page = typeof result === 'object' ? result : undefined;
           const date = memoCapturedAt(row);
-          function load(start: number, target: HTMLElement) {
+          function load(start: number) {
             if (!operations.current()) return;
-            reveal(target.closest('li')?.querySelector('h4'));
+            reveal(index);
             setChoices(choices.map((item) => (item === choice ? { row, start } : item)));
           }
           return (
@@ -147,7 +150,7 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
                 <h4
                   tabIndex={-1}
                   aria-current={openId === row.memoId ? 'true' : undefined}
-                  className="min-w-0 flex-1 scroll-mt-24"
+                  className="min-w-0 flex-1 scroll-mt-36 lg:scroll-mt-24"
                 >
                   <span className="block text-muted-foreground">
                     {index + 1} · <time dateTime={date}>{formatted(date)}</time>
@@ -173,14 +176,14 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
                     type="button"
                     className={knowledgeControl}
                     variant="outline"
-                    onClick={(event) => load(choice.start, event.currentTarget)}
+                    onClick={() => load(choice.start)}
                   >
                     {m.knowledge_retry()}
                   </Button>
                 </div>
               )}
               {result === 'missing' && <p role="status">{m.knowledge_memo_missing()}</p>}
-              {result === 'unsupported' && <p role="status">{m.notes_week_unsupported({ index: index + 1 })}</p>}
+              {result === 'unsupported' && <p role="status">{m.notes_unchecked_hidden()}</p>}
               {page && (
                 <>
                   <p role="status" className="text-muted-foreground">
@@ -204,7 +207,7 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
                       </>
                     );
                     const style =
-                      'my-1 flex min-h-12 w-full items-center gap-2 rounded-lg bg-muted px-2 py-2 text-start leading-snug';
+                      'my-1 flex min-h-12 w-full scroll-mt-32 items-center gap-2 rounded-lg bg-muted px-2 py-2 text-start leading-snug';
                     if (!passage || !operations.can('revise'))
                       return (
                         <p key={number} className={style}>
@@ -215,7 +218,10 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
                       <button
                         key={number}
                         type="button"
-                        className={style + ' hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'}
+                        className={
+                          style +
+                          ' cursor-pointer hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default'
+                        }
                         disabled={blocked}
                         onClick={() => {
                           if (!operations.current() || !operations.can('read') || !operations.can('revise')) return;
@@ -237,7 +243,7 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
                         aria-label={m.notes_unchecked_previous()}
                         className="ui-touch-target"
                         disabled={!page.offset}
-                        onClick={(event) => load(page.offset - taskPageSize, event.currentTarget)}
+                        onClick={() => load(page.offset - taskPageSize)}
                       >
                         <ChevronLeft aria-hidden className="rtl:rotate-180" />
                       </Button>
@@ -251,7 +257,7 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
                         aria-label={m.notes_unchecked_next()}
                         className="ui-touch-target"
                         disabled={page.offset + taskPageSize >= page.open}
-                        onClick={(event) => load(page.offset + taskPageSize, event.currentTarget)}
+                        onClick={() => load(page.offset + taskPageSize)}
                       >
                         <ChevronRight aria-hidden className="rtl:rotate-180" />
                       </Button>

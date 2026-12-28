@@ -7410,6 +7410,7 @@
   "notes_unchecked_add": "確認対象に追加",
   "notes_unchecked_busy": "タスクを開くには、下書きを仕上げるか一時保留にしてください。",
   "notes_unchecked_changed": "選択後に更新されました",
+  "notes_unchecked_hidden": "非表示または未対応のテキストが含まれるため、このメモのタスクはプレビューできません。",
   "notes_unchecked_none": "この版にはチェックリストがありません。",
   "notes_unchecked_previous": "前のタスク",
   "notes_unchecked_next": "次のタスク",

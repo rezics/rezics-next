@@ -7410,6 +7410,7 @@
   "notes_unchecked_add": "Add to review",
   "notes_unchecked_busy": "Finish or set aside your draft to open a task.",
   "notes_unchecked_changed": "Updated since selection",
+  "notes_unchecked_hidden": "This memo contains hidden or unsupported text. Its tasks can’t be previewed.",
   "notes_unchecked_none": "No checklist in this version.",
   "notes_unchecked_previous": "Previous tasks",
   "notes_unchecked_next": "Next tasks",
