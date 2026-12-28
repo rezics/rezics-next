@@ -396,6 +396,7 @@ export const ExtractChildLate: Story = { args: { scenario: 'extract-child-late' 
 export const ExtractAnchor: Story = { args: { scenario: 'extract-anchor' } };
 export const ExtractSaveRace: Story = { args: { scenario: 'extract-save-race' } };
 export const ExtractParentLost: Story = { args: { scenario: 'extract-parent-lost' } };
+export const ExtractRetryEdited: Story = { args: { scenario: 'extract-retry-edited' } };
 export const ExtractRetry: Story = {args:{scenario:'extract-retry'}};
 export const ExtractChanged: Story = {args:{scenario:'extract-changed'}};
 export const ExtractShared: Story = {args:{scenario:'extract-shared'}};

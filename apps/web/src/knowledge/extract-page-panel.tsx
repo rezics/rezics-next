@@ -154,7 +154,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
       }
       if (!review) return;
       if ((action === 'inspect' || action === 'replace') && receipt) {
-        if (outline || review.excerpt.selection) return;
+        if (outline || review.excerpt.selection || (action === 'replace' && !change)) return;
         const proof = { excerpt: review.excerpt, receipt, title: title.trim() };
         const child = await read(receipt.documentId);
         if (!alive() || !matchesSectionCopy(head, source.head, child?.head, proof)) {
@@ -163,7 +163,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         }
         if (action === 'inspect') {
           const proposal = sectionChange(source.head, proof);
-          if (proposal) setChange(proposal);
+          if (proposal === 'anchored') setFailure(labels.anchored);
+          else if (proposal) setChange(proposal);
           else setFailure(labels.blocked);
         } else if (change && stage(change, source.head)) {
           setOpen(false);
@@ -516,7 +517,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
               </div>
               <p>{labels.staged}</p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" className={knowledgeControl} disabled={busy || blocked} onClick={() => void run('replace')}>
+                <Button type="button" className={knowledgeControl} disabled={busy || blocked || !!failure}
+                  onClick={() => void run('replace')}>
                   {labels.apply}
                 </Button>
                 <Button type="button" variant="outline" className={knowledgeControl} disabled={busy}
@@ -542,20 +544,20 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                 <p>{copy.link}</p>
                 {linkAllowed ? (
                   <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    className={knowledgeControl}
-                    disabled={busy || blocked}
-                    onClick={() => void run('link')}
-                  >
-                    {copy.add}
-                  </Button>
-                  {!outline && excerpt && !excerpt.selection && excerpt.first < excerpt.last && (
-                    <Button type="button" variant="outline" className={knowledgeControl}
-                      disabled={busy || blocked} onClick={() => void run('inspect')}>
-                      {labels.open}
+                    <Button
+                      type="button"
+                      className={knowledgeControl}
+                      disabled={busy || blocked}
+                      onClick={() => void run('link')}
+                    >
+                      {copy.add}
                     </Button>
-                  )}
+                    {!outline && excerpt && !excerpt.selection && excerpt.first < excerpt.last && (
+                      <Button type="button" variant="outline" className={knowledgeControl}
+                        disabled={busy || blocked} onClick={() => void run('inspect')}>
+                        {labels.open}
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <p>{m.knowledge_reference_max({}, options)}</p>

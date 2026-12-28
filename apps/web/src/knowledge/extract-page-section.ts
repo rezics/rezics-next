@@ -29,6 +29,9 @@ export function matchesSectionCopy(
     source.placement.notebookTitle === head.placement.notebookTitle &&
     source.placement.notebookSubjectId === head.placement.notebookSubjectId &&
     source.title === head.title &&
+    source.language === head.language &&
+    source.licence === head.licence &&
+    JSON.stringify(source.subjectIds) === JSON.stringify(head.subjectIds) &&
     JSON.stringify(source.references ?? []) === JSON.stringify(head.references ?? []) &&
     serializeDocument(source.body) === serializeDocument(head.body) &&
     child?.sha256 &&
@@ -37,13 +40,16 @@ export function matchesSectionCopy(
     child.revisionId === receipt.revisionId &&
     child.placement?.placementId === receipt.placementId &&
     child.placement.structureRevisionId === receipt.structureRevisionId &&
-    child.title === title && !child.references?.length &&
+    child.title === title &&
+    child.language === head.language &&
+    child.licence === head.licence &&
+    !child.references?.length &&
     serializeDocument(child.body) === serializeDocument(excerpt.body)
   );
 }
 
 // Work on the exact admitted parent. Only the copied child has regenerated IDs.
-export function sectionChange(head: KnowledgePrivateHead, copy: SectionCopy): SectionChange | null {
+export function sectionChange(head: KnowledgePrivateHead, copy: SectionCopy): SectionChange | 'anchored' | null {
   const { excerpt, receipt, title } = copy;
   const { first, last, anchor } = excerpt;
   const blocks = head.body.doc.content;
@@ -64,7 +70,7 @@ export function sectionChange(head: KnowledgePrivateHead, copy: SectionCopy): Se
   const content = [...blocks.slice(0, first + 1), ...blocks.slice(end)];
   const reduced = normalizeDocument({ ...head.body, doc: { ...head.body.doc, content } });
   // Check all remaining components and sourceBlockIds, including IDs nested in removed lists.
-  if (!admitReferenceManifest(reduced, head.references ?? [])) return null;
+  if (!admitReferenceManifest(reduced, head.references ?? [])) return 'anchored';
   const linked = withPageReference({ ...head, body: reduced }, anchor, receipt.documentId, title);
   if (!linked) return null;
   const component = linked.body.doc.content!.at(-1)!;

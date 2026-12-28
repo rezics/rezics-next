@@ -115,7 +115,8 @@ export function extractionVisit(
         if (!parent && visit >= 2 && scenario === 'extract-child-away') return { state: 'not-found', status: 404 };
         if (
           (visit === 2 && scenario === (parent ? 'extract-parent-edited' : 'extract-child-edited')) ||
-          (!parent && visit === 3 && scenario === 'extract-child-late')
+          (!parent && visit === 3 && scenario === 'extract-child-late') ||
+          (!parent && visit === 4 && scenario === 'extract-retry-edited')
         ) {
           const changed = {
             ...head,
@@ -197,6 +198,7 @@ export function extractionVisit(
       return scenario === 'extract-retry' ? { state: 'uncertain' } : { state: 'acknowledged', receipt };
     },
     async revise(command) {
+      if (scenario === 'extract-retry-edited') return { state: 'uncertain' };
       if (scenario === 'extract-save-race') return { state: 'conflict', status: 412 };
       if (saved && saved.intent === JSON.stringify(command)) return { state: 'acknowledged', receipt: saved.receipt };
       const head = pages.get(command.documentId);
