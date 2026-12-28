@@ -2,8 +2,9 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { DiscussionMuteActions, type MuteChoice } from './discussion-mute-actions';
+import { DiscussionMuteActions, mutedDiscussionsHref, type MuteChoice } from '../threads/discussion-mute-actions';
 import type { InboxNotice } from './inbox-decode';
+import { inboxLinkVisit } from './inbox-return';
 import { forInboxViewer, type InboxViewer } from './inbox-viewer';
 
 export function mutableConversation(item: Pick<InboxNotice, 'kind' | 'target' | 'actions'>): string | null {
@@ -123,7 +124,7 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
     <div className="min-w-0 max-w-prose space-y-2 text-sm wrap-anywhere">
       <DiscussionMuteActions
         choice={choice}
-        onOpen={owner.onOpen}
+        onSettingsClick={inboxLinkVisit(mutedDiscussionsHref(), owner.onOpen)}
         request={(muted) => {
           if (visit.current) void request(visit.current, muted);
         }}

@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { DiscussionMuteActions, type MuteChoice as Choice } from '../inbox/discussion-mute-actions';
+import { DiscussionMuteActions, type MuteChoice as Choice } from './discussion-mute-actions';
 import { browserObservation, readerSessionSource } from '../reader/lifetime/index';
 
 type ThreadMuteProps = {

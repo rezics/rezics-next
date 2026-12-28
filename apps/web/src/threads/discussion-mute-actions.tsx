@@ -1,6 +1,5 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, type MouseEventHandler } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { inboxLinkVisit } from './inbox-return';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
@@ -31,11 +30,11 @@ export function mutedDiscussionsHref() {
 export function DiscussionMuteActions({
   choice,
   request,
-  onOpen,
+  onSettingsClick,
 }: {
   choice: MuteChoice;
   request: (muted?: boolean) => void;
-  onOpen?: ((href: string) => void) | undefined;
+  onSettingsClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   const statusId = useId();
   const checkButton = useRef<HTMLButtonElement>(null);
@@ -79,7 +78,7 @@ export function DiscussionMuteActions({
         <a
           data-inbox-muted-discussions=""
           href={mutedDiscussionsHref()}
-          onClick={inboxLinkVisit(mutedDiscussionsHref(), onOpen)}
+          onClick={onSettingsClick}
           className="inline-flex min-h-11 items-center underline underline-offset-4"
         >
           {m.settings_muted_discussions_heading()}
