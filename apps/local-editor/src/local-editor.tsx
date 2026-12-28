@@ -11,6 +11,7 @@ import {
   FolderOpen,
   History,
   ListTree,
+  Link2,
   Pencil,
   SavePen,
   Search,
@@ -21,6 +22,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LocalSession, type FileComparison, type LocalFailure, type EditorFilePort } from './local-session.ts';
+import type { FileLink } from './file-links.ts';
 import type { MoveRequest } from './scene-move.ts';
 import { ProofDialog } from './proof-dialog.tsx';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
@@ -55,7 +57,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'new' | 'open' | 'close' | 'history' | 'find' | 'proof' | { move: MoveRequest } | FileComparison;
+type Dialog = 'links' | { links: FileLink[] } | 'new' | 'open' | 'close' | 'history' | 'find' | 'proof' | { move: MoveRequest } | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: EditorFilePort }) {
@@ -138,9 +140,9 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       if (event.defaultPrevented || event.isComposing || event.altKey || (!event.ctrlKey && !event.metaKey)) return;
       const { dialog, session } = state.current;
       const key = event.key.toLowerCase();
-      if (key === 'j' && event.shiftKey && (isMac ? event.metaKey : event.ctrlKey)) {
+      if ((key === 'j' || key === 'l') && event.shiftKey && (isMac ? event.metaKey : event.ctrlKey)) {
         event.preventDefault();
-        if (!event.repeat && !dialog && !session.pending) setDialog('history');
+        if (!event.repeat && !dialog && !session.pending) setDialog(key === 'j' ? 'history' : 'links');
         return;
       }
       const proof = key === 'p' && event.shiftKey;
@@ -213,6 +215,13 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       title: isMac ? 'Open manuscript (⌘O)' : 'Open manuscript (Ctrl+O)',
       shortcut: isMac ? 'Meta+O' : 'Control+O',
       onSelect: () => replaceManuscript('open'),
+    },
+    {
+      label: 'File links',
+      icon: <Link2 />,
+      title: isMac ? 'File links (⇧⌘L)' : 'File links (Ctrl+Shift+L)',
+      shortcut: isMac ? 'Meta+Shift+L' : 'Control+Shift+L',
+      onSelect: () => setDialog('links'),
     },
     {
       label: 'Save As…',
@@ -435,6 +444,8 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
         present={present}
         finding={dialog === 'find'}
         historyOpen={dialog === 'history'}
+        links={dialog === 'links' ? 'all' : dialog && typeof dialog === 'object' && 'links' in dialog ? dialog.links : null}
+        onLinks={(links) => setDialog({ links })}
         move={dialog && typeof dialog === 'object' && 'move' in dialog ? dialog.move : undefined}
         onMove={(move) => setDialog({ move })}
         cancelDialog={() => setDialog(null)}
