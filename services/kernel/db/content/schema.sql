@@ -4870,6 +4870,20 @@ CREATE TABLE content.knowledge_memo_tag (
 
 
 --
+-- Name: knowledge_memo_views; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.knowledge_memo_views (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    views jsonb NOT NULL,
+    CONSTRAINT knowledge_memo_views_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT knowledge_memo_views_views_check CHECK (((jsonb_typeof(views) = 'array'::text) AND (jsonb_array_length(views) <= 24)))
+);
+
+
+--
 -- Name: knowledge_notebook; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -5071,6 +5085,33 @@ CREATE TABLE content.knowledge_structure_revision (
     CONSTRAINT knowledge_structure_revision_created_at_check CHECK (isfinite(created_at)),
     CONSTRAINT knowledge_structure_revision_revision_number_check CHECK ((revision_number > 0)),
     CONSTRAINT knowledge_structure_revision_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: knowledge_table; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.knowledge_table (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    table_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    name text NOT NULL,
+    row_count integer NOT NULL,
+    table_bytes bytea NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    saved_at timestamp with time zone NOT NULL,
+    legal_hold boolean DEFAULT false NOT NULL,
+    CONSTRAINT knowledge_table_check CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT knowledge_table_check1 CHECK ((route = ((get_byte(uuid_send(table_id), 10) * 256) + get_byte(uuid_send(table_id), 11)))),
+    CONSTRAINT knowledge_table_check2 CHECK ((route = ((get_byte(uuid_send(version_id), 10) * 256) + get_byte(uuid_send(version_id), 11)))),
+    CONSTRAINT knowledge_table_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT knowledge_table_name_check CHECK ((((char_length(name) >= 1) AND (char_length(name) <= 80)) AND (name !~ '[[:cntrl:]]'::text))),
+    CONSTRAINT knowledge_table_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT knowledge_table_row_count_check CHECK (((row_count >= 0) AND (row_count <= 200))),
+    CONSTRAINT knowledge_table_saved_at_check CHECK (isfinite(saved_at)),
+    CONSTRAINT knowledge_table_table_bytes_check CHECK (((octet_length(table_bytes) >= 1) AND (octet_length(table_bytes) <= 3145728)))
 );
 
 
@@ -8236,6 +8277,14 @@ ALTER TABLE ONLY content.knowledge_memo_tag
 
 
 --
+-- Name: knowledge_memo_views knowledge_memo_views_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_views
+    ADD CONSTRAINT knowledge_memo_views_pkey PRIMARY KEY (route, owner_account_id);
+
+
+--
 -- Name: knowledge_notebook knowledge_notebook_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8337,6 +8386,14 @@ ALTER TABLE ONLY content.knowledge_structure_revision
 
 ALTER TABLE ONLY content.knowledge_structure_revision
     ADD CONSTRAINT knowledge_structure_revision_pkey PRIMARY KEY (route, notebook_id, revision_id);
+
+
+--
+-- Name: knowledge_table knowledge_table_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_table
+    ADD CONSTRAINT knowledge_table_pkey PRIMARY KEY (route, owner_account_id, table_id);
 
 
 --
@@ -10039,6 +10096,20 @@ CREATE INDEX knowledge_structure_change_history ON content.knowledge_structure_c
 --
 
 CREATE INDEX knowledge_structure_parent_root_at ON content.knowledge_structure_parent_root USING btree (route, notebook_id, parent_id, revision_number DESC);
+
+
+--
+-- Name: knowledge_table_created; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_table_created ON content.knowledge_table USING btree (route, owner_account_id, created_at DESC, table_id DESC);
+
+
+--
+-- Name: knowledge_table_unheld; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_table_unheld ON content.knowledge_table USING btree (route, owner_account_id, table_id) WHERE (NOT legal_hold);
 
 
 --
