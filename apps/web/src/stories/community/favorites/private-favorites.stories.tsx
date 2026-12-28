@@ -447,7 +447,7 @@ function CollectionPicker() {
             triggerRef={trigger}
             onOpenChange={setOpen}
             current={() => true}
-            target={{ family: 'collection', id: 'reading' }}
+            target={{ family: 'subject', subjectOwner: 'library', id: 'reading' }}
           />
         </Toaster>
       </SavedPagesContext.Provider>

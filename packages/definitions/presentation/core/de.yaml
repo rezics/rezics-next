@@ -1,4 +1,5 @@
 types:
+  rezics:Collection: 'Sammlung'
   rezics:Platform: 'Plattform'
   wd:Q2095: Lebensmittel
   wd:Q2620972: 'Handlungsbogen'
@@ -159,6 +160,7 @@ inverseProperties:
   rezics:releaseGroup: 'Dateien dieser Release-Gruppe'
   schema:containedInPlace: 'Enthält Orte'
 typeDescriptions:
+  rezics:Collection: 'Eine Liste von Werken, Beiträgen oder anderen Einträgen, die jemand zusammenstellt oder nach einer Regel auswählt.'
   rezics:Platform: 'Ein Dienst, über den Werke oder Software erhältlich sind. Betreiber und Client-Apps haben eigene Einträge.'
   wd:Q2095: 'Ein Lebensmittel oder essbarer Stoff, etwa Mehl; ein Rezept beschreibt dessen Zubereitung.'
   wd:Q2620972: 'Ein benannter, geordneter Abschnitt aus Folgen oder Kapiteln eines Werks mit erster und letzter Teilnummer.'

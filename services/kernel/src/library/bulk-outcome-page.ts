@@ -1,4 +1,4 @@
-import { isCollectionTarget } from '@rezics/operations/resource';
+import { collectionTargetIdentity, isCatalogueTarget, isCollectionTarget } from '@rezics/operations/resource';
 import type { PoolClient } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import { partitionOf, routeOf, ROUTES } from '../route/route.ts';
@@ -175,10 +175,10 @@ export async function pageBulkOutcomes(
       !isCollectionTarget(target.resource) ||
       target.memberId !== row.memberId ||
       target.collectionId !== row.collectionId ||
-      (target.resource.family === 'subject' ? target.resource.id : null) !== row.subjectId
+      (isCatalogueTarget(target.resource) ? target.resource.id : null) !== row.subjectId
     )
       throw new TypeError('Invalid occurrence outcome');
-    return { family: target.resource.family, id: target.resource.id };
+    return collectionTargetIdentity(target.resource);
   }
   const outcomes = rows.slice(0, limit).map((row): OutcomeView => ({
     ordinal: row.ordinal,

@@ -22,6 +22,7 @@
     "./reading-choice": "./src/reading-choice.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./reading-signals": "./src/reading-signals.ts",
+    "./collection-designation": "./src/collection-designation.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",
     "./conversation-agent": "./src/conversation-agent.ts",
     "./question-management-schemas": "./src/question-management-schemas.ts"

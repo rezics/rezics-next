@@ -562,6 +562,21 @@
           "type": "string",
           "pattern": "^(?:[1-9]|[1-5][0-9]|6[0-4]):(?:[1-9]|[1-5][0-9]|6[0-4])$(?![\\s\\S])"
         },
+        "collection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["property", "direction", "capabilities"],
+          "properties": {
+            "property": { "$ref": "#/$defs/curie" },
+            "direction": { "enum": ["forward", "inverse"] },
+            "capabilities": {
+              "type": "array",
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": { "enum": ["playlist", "album", "series", "reading", "gallery"] }
+            }
+          }
+        },
         "listPresentation": {
           "type": "object",
           "additionalProperties": false,

@@ -1,3 +1,6 @@
+import type { CollectionCapability } from '@rezics/definitions';
+import { capabilityLabels } from '../collection-capabilities';
+import { CollectionCapabilityFields } from './collection-capability-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CollectionPresentationSummary } from '../../showcase-collection/presentation';
 import { useCollectionDraftNavigation } from './collection-draft-navigation';
@@ -24,6 +27,7 @@ type CreateIntent = {
     title: string;
     description: string;
     visibility: CollectionVisibility;
+    capabilities?: CollectionCapability[];
     presentationKind: string | null;
     idempotencyKey: string;
   };
@@ -50,6 +54,7 @@ export function NewCollectionForm({
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [retired, setRetired] = useState(false);
+  const [capabilities, setCapabilities] = useState<CollectionCapability[]>([]);
   const [kind, setKind] = useState<string | null>(null);
   const [failure, setFailure] = useState('');
   const [textSubmitted, setTextSubmitted] = useState(false);
@@ -86,7 +91,9 @@ export function NewCollectionForm({
   }
   const draftNavigation = useCollectionDraftNavigation({
     ...(confirmDeparture && { confirmDeparture }),
-    dirty: !retired && (Boolean(title.trim() || description.trim()) || choice !== undefined || kind !== null),
+    dirty:
+      !retired &&
+      (Boolean(title.trim() || description.trim()) || choice !== undefined || kind !== null || capabilities.length > 0),
     locked: !retired && (pending || uncertain),
     isCurrent: () => lifetime.current.active,
     creation: { commandMayHaveApplied: pending || uncertain, discard: retire },
@@ -124,6 +131,7 @@ export function NewCollectionForm({
             title,
             description,
             visibility,
+            ...(capabilities.length ? { capabilities } : {}),
             presentationKind: kind,
             idempotencyKey,
           },
@@ -216,12 +224,17 @@ export function NewCollectionForm({
             />
           </Field>
         </section>
-        <aside className="min-w-0 space-y-4" aria-label={m.library_collection_kind()}>
+        <aside className="min-w-0 space-y-4" aria-label={m.collection_capabilities_heading()}>
           <details className="min-w-0 border-t border-border pt-2" data-collection-presentation-settings>
             <NativeDisclosureSummary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              {m.library_collection_kind()}
+              {m.collection_capabilities_heading()}
             </NativeDisclosureSummary>
-            <div className="pt-3">
+            <div className="space-y-4 pt-3">
+              <CollectionCapabilityFields
+                value={capabilities}
+                onChange={setCapabilities}
+                disabled={retired || pending || uncertain}
+              />
               <CollectionPresentationFields
                 types={types}
                 kind={kind}
@@ -233,6 +246,7 @@ export function NewCollectionForm({
           </details>
         </aside>
       </fieldset>
+      {capabilities.length > 0 && <p className="text-sm">{capabilityLabels(capabilities)}</p>}
       {kind ? <CollectionPresentationSummary kind={kind} types={types} /> : null}
       <div className="min-w-0 scroll-my-20 space-y-3 border-t border-border py-3">
         {title && <bdi className="block font-medium wrap-anywhere whitespace-pre-wrap">{title}</bdi>}

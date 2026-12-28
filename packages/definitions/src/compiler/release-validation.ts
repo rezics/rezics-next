@@ -1,7 +1,16 @@
 import canonicalize from 'canonicalize';
 import { constructionValidator } from '../publication-construction.ts';
 import { libraryProfileSemantics, libraryProgressSemantics } from '../library-profile.ts';
-import { RELEASE_LIMITS, valueSchema, type Release, type ReleaseViolation, type ValueOptions } from '../portable.ts';
+import {
+  COLLECTION_MEMBER,
+  COLLECTION_TYPE,
+  isCollectionMembership,
+  RELEASE_LIMITS,
+  valueSchema,
+  type Release,
+  type ReleaseViolation,
+  type ValueOptions,
+} from '../portable.ts';
 import type { CompilerFilterIssue, CompilerHost } from './contract.ts';
 
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
@@ -127,6 +136,36 @@ function exceedsSize(value: unknown): boolean {
   return false;
 }
 
+/** Validate profile meaning for both authored and imported releases. Inverse streams need a real writer. */
+export function collectionProfileSemantics(
+  release: Release,
+  invalidType: (key: string) => void,
+  reservedProperty: (key: string) => void,
+) {
+  const sources = new Set<string>();
+  const inverses = new Map<string, number>();
+  for (const [key, property] of Object.entries(release.properties)) {
+    const inverse = property.relation?.inverse;
+    if (key === COLLECTION_MEMBER || inverse === COLLECTION_MEMBER) reservedProperty(key);
+    if (inverse) inverses.set(inverse, (inverses.get(inverse) ?? 0) + 1);
+  }
+  for (const [key, type] of Object.entries(release.types))
+    if (key !== COLLECTION_TYPE) for (const property of type.properties) sources.add(property);
+  for (const [key, type] of Object.entries(release.types)) {
+    const profile = type.collection;
+    if (!profile) {
+      if (key === COLLECTION_TYPE) invalidType(key);
+      continue;
+    }
+    const { property, direction } = profile;
+    if (!isCollectionMembership(release, key, property, direction)) invalidType(key);
+    else if (direction === 'inverse') {
+      const inverse = release.properties[property]?.relation?.inverse;
+      if (!sources.has(property) || !inverse || inverses.get(inverse) !== 1) invalidType(key);
+    }
+  }
+}
+
 function semantics(
   release: Release,
   host: CompilerHost,
@@ -183,6 +222,11 @@ function semantics(
       list(definition.mappings, at(pointer, 'mappings'));
     }
   }
+  collectionProfileSemantics(
+    release,
+    (key) => add(at(at('/types', key), 'collection')),
+    (key) => add(at('/properties', key)),
+  );
   for (const [key, type] of Object.entries(release.types)) {
     const pointer = at('/types', key);
     if (type.library && (!release.libraryProfiles || !own(release.libraryProfiles, type.library.profileId)))

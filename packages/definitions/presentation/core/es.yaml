@@ -1,4 +1,5 @@
 types:
+  rezics:Collection: 'colección'
   rezics:Platform: 'Plataforma'
   wd:Q2095: alimento
   wd:Q2620972: 'arco argumental'
@@ -159,6 +160,7 @@ inverseProperties:
   rezics:releaseGroup: 'archivos de este grupo de publicación'
   schema:containedInPlace: 'Contiene lugares'
 typeDescriptions:
+  rezics:Collection: 'Una lista de obras, publicaciones u otros elementos que alguien organiza o selecciona con una regla.'
   rezics:Platform: 'Servicio donde se pueden obtener obras o aplicaciones. La entidad operadora y las aplicaciones cliente tienen fichas propias.'
   wd:Q2095: 'Un alimento o sustancia comestible, como la harina; la receta describe cómo prepararlo.'
   wd:Q2620972: 'Un tramo narrativo con nombre y orden dentro de una obra, delimitado por números de episodios o capítulos.'

@@ -1,3 +1,4 @@
+import { COLLECTION_CAPABILITIES } from '@rezics/definitions/contract';
 import { memoizedValue } from '../memoized.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
@@ -49,6 +50,9 @@ const collectionProjection = {
   title: escaped(200),
   description: escaped(2000),
   visibility: 'unlisted',
+  type: 'rezics:Collection',
+  subjectOwner: 'library',
+  capabilities: COLLECTION_CAPABILITIES,
   presentationKind: '',
   coverMediaId: uuid,
   sourceGeneration: '9'.repeat(19),

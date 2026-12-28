@@ -1,4 +1,4 @@
-import type { CollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, type CollectionTarget } from '@rezics/operations/resource';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { withConnection } from '../database/pool.ts';
 import type { WorkContext } from '../work/registry.ts';
@@ -102,7 +102,7 @@ export function registerLibraryWork(context: WorkContext, maintenance?: ShelfMai
       types: ['com.rezics.library.collection.member.changed.v1'],
       async run(event) {
         const { target, collectionId } = event.data as { target: CollectionTarget; collectionId: string };
-        if (target.family !== 'subject') return;
+        if (!isCatalogueTarget(target)) return;
         const subjectId = target.id;
         await syncSubjectListing({ pool, client }, { subjectId, collectionId });
       },

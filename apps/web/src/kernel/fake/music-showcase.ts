@@ -442,6 +442,18 @@ export const routes = catalogueRoutes({
 });
 routes.push({
   method: 'GET',
+  path: '/v1/subjects/' + album.id + '/designation',
+  story: () => ({
+    status: 200,
+    targetRevision: album.revision,
+    revision: id(350),
+    designation: { purpose: 'album', issuer: { kind: 'global' } },
+    canManage: false,
+    purposes: ['collection', 'playlist', 'album'],
+  }),
+});
+routes.push({
+  method: 'GET',
   path: '/v1/subjects/' + musicSubjects.recording.id + '/source-updates',
   story: () => ({ status: 200, reports: [] }),
 });

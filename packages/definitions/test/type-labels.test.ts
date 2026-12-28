@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
 
 const labels = {
+  'rezics:Collection': ['收藏集', '收藏集', 'コレクション'],
   'rezics:DocumentWork': ['文档', '文件作品', 'ドキュメント'],
   'rezics:GameBundle': ['游戏合集', '遊戲合輯', 'ゲームセット'],
   'rezics:GameEdition': ['游戏版本', '遊戲版本', 'ゲームの版'],

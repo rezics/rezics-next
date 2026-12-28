@@ -1,3 +1,5 @@
+import { CollectionDesignationControl } from '../../../features/catalogue/collection-designation';
+import { CollectionCapabilityFields } from '../editor/collection-capability-fields';
 import { PrivateReading } from '../plan/reading';
 import { CollectionPageTrail, memberPageLabel, useCollectionPages } from '../directory/collection-page-trail';
 import { ReadingShift } from '../editor/reading-shift';
@@ -186,8 +188,9 @@ function collectionViewAddress(
   layout: 'grid' | 'list',
   cursor: string | undefined,
   search?: Record<string, string | string[]>,
+  defaultGrid = false,
 ) {
-  return collectionPageAddress(getLocale(), id, cursor, search, layout);
+  return collectionPageAddress(getLocale(), id, cursor, search, layout, defaultGrid);
 }
 
 type BoundaryMove = {
@@ -255,6 +258,7 @@ function collectionSnapshot(page: EditableCollectionPage) {
     page.title,
     page.description ?? '',
     page.following,
+    page.capabilities,
     page.presentationKind,
     page.presentationKindSource,
     page.coverMediaId,
@@ -296,7 +300,13 @@ export function CollectionPage(props: CollectionPageProps) {
   const rows = ready ? (page.filteredMembers ?? page.members) : [];
   const readPageKey = collectionReadingPageKey(
     currentHref,
-    collectionViewAddress(page.id, props.layout ?? 'list', props.cursor, props.search),
+    collectionViewAddress(
+      page.id,
+      props.layout ?? 'list',
+      props.cursor,
+      props.search,
+      page.capabilities?.includes('gallery'),
+    ),
     page.revision,
     rows,
   );
@@ -458,6 +468,9 @@ function CollectionPageLifetime({
   const [title, setTitle] = useState(page.title);
   const [textSubmitted, setTextSubmitted] = useState(false);
   const storedKind = draftPage.presentationKindSource === 'owner' ? (draftPage.presentationKind ?? null) : null;
+  const storedCapabilities = draftPage.capabilities ?? [];
+  const [capabilities, setCapabilities] = useState(storedCapabilities);
+  const capabilitiesChanged = capabilities.join() !== storedCapabilities.join();
   const [kind, setKind] = useState(storedKind);
   const [coverMediaId, setCoverMediaId] = useState(page.coverMediaId ?? null);
   const [undo, setUndo] = useState<CollectionRestoreOffer[]>([]);
@@ -491,6 +504,7 @@ function CollectionPageLifetime({
       title: draftPage.title,
       description: draftPage.description,
       visibility: draftPage.visibility,
+      capabilities: storedCapabilities,
       presentationKind: draftPage.presentationKindSource === 'owner' ? (draftPage.presentationKind ?? null) : null,
       coverMediaId: draftPage.coverMediaId ?? null,
     },
@@ -498,6 +512,7 @@ function CollectionPageLifetime({
       title,
       description,
       visibility,
+      capabilities,
       presentationKind: kind,
       coverMediaId,
     },
@@ -543,6 +558,8 @@ function CollectionPageLifetime({
     visibility,
     kind,
     storedKind,
+    capabilities,
+    capabilitiesChanged,
     coverMediaId,
     plan: savePlan,
     outcomes: initialCollectionSaveOutcomes(savePlan),
@@ -962,6 +979,7 @@ function CollectionPageLifetime({
       setMovedIds(new Set());
       setMembers(editable.members);
       setTitle(editable.title);
+      setCapabilities(editable.capabilities ?? []);
       setKind(editable.presentationKindSource === 'owner' ? (editable.presentationKind ?? null) : null);
       setCoverMediaId(editable.coverMediaId ?? null);
       setDescription(editable.description ?? '');
@@ -1000,6 +1018,7 @@ function CollectionPageLifetime({
     setMovedIds(new Set());
     setEditorMembers(null);
     setTitle(source.title);
+    setCapabilities(source.capabilities ?? []);
     setKind(source.presentationKindSource === 'owner' ? (source.presentationKind ?? null) : null);
     setCoverMediaId(source.coverMediaId ?? null);
     setDescription(source.description ?? '');
@@ -1103,6 +1122,7 @@ function CollectionPageLifetime({
           : null
         : run.kind,
     );
+    setCapabilities(metadataConfirmed ? (basis.capabilities ?? []) : run.capabilities);
     setCoverMediaId(metadataConfirmed ? (basis.coverMediaId ?? null) : run.coverMediaId);
     saveIntent.current = null;
     writeKeys.current.clear();
@@ -1164,6 +1184,7 @@ function CollectionPageLifetime({
         title: run.title,
         description: run.description,
         visibility: run.visibility,
+        ...(run.capabilitiesChanged ? { capabilities: run.capabilities } : {}),
         ...(run.kind !== run.storedKind ? { presentationKind: run.kind } : {}),
         ...(run.coverMediaId !== (run.page.coverMediaId ?? null) ? { coverMediaId: run.coverMediaId } : {}),
       };
@@ -1680,6 +1701,7 @@ function CollectionPageLifetime({
     title !== draftPage.title ||
     description !== (draftPage.description ?? '') ||
     visibility !== draftPage.visibility ||
+    capabilitiesChanged ||
     kind !== storedKind ||
     coverMediaId !== (draftPage.coverMediaId ?? null);
   const draftChanged =
@@ -1689,6 +1711,7 @@ function CollectionPageLifetime({
       title !== draftPage.title ||
       description !== (draftPage.description ?? '') ||
       visibility !== draftPage.visibility ||
+      capabilitiesChanged ||
       kind !== storedKind ||
       coverMediaId !== (draftPage.coverMediaId ?? null));
   const activeSave = saveIntent.current;
@@ -1716,7 +1739,13 @@ function CollectionPageLifetime({
   const shareMembers =
     page.publicMemberWindow && visibleVisibility === 'public' && readPageReady && !readingMembers
       ? {
-          pageHref: collectionViewAddress(page.id, layout, undefined),
+          pageHref: collectionViewAddress(
+            page.id,
+            layout,
+            undefined,
+            undefined,
+            page.capabilities?.includes('gallery'),
+          ),
           copy: writeCurrentLink,
         }
       : undefined;
@@ -1784,7 +1813,7 @@ function CollectionPageLifetime({
       page.provenance?.viewerId ?? viewerId,
       page.publicMemberWindow,
       page.revision,
-      collectionViewAddress(page.id, 'list', undefined, search),
+      collectionViewAddress(page.id, 'list', undefined, search, page.capabilities?.includes('gallery')),
     ]),
     ready: mayContinueMembers && !readingMembers && hydrated,
     current: readingCursor ?? null,
@@ -1838,7 +1867,13 @@ function CollectionPageLifetime({
     clearFilters = false,
     target = find,
   ) {
-    const href = collectionViewAddress(page.id, nextLayout, nextCursor, clearFilters ? undefined : search);
+    const href = collectionViewAddress(
+      page.id,
+      nextLayout,
+      nextCursor,
+      clearFilters ? undefined : search,
+      page.capabilities?.includes('gallery'),
+    );
     const origin = returnTo ? (href.includes('?') ? '&' : '?') + new URLSearchParams({ returnTo }).toString() : '';
     return href + origin + (target?.hash ?? '');
   }
@@ -1895,6 +1930,7 @@ function CollectionPageLifetime({
         <p>{m.collection_visitor_empty()}</p>
       ) : (
         <CollectionReadMembers
+          capabilities={page.capabilities}
           members={page.members}
           positionScope={readPositionScope}
           presentationLabel={page.presentationLabel}
@@ -1902,7 +1938,13 @@ function CollectionPageLifetime({
           typeRatios={page.typeRatios}
           listPresentations={page.listPresentations}
           comparisonDefinitions={page.comparisonDefinitions}
-          currentHref={collectionViewAddress(page.id, 'list', cursor)}
+          currentHref={collectionViewAddress(
+            page.id,
+            'list',
+            cursor,
+            undefined,
+            page.capabilities?.includes('gallery'),
+          )}
           returnSource={page}
           admitInitialReturn={false}
           shareMembers={shareMembers}
@@ -1993,6 +2035,18 @@ function CollectionPageLifetime({
               }
               visibility={visibleVisibility}
               updatedAt={page.updatedAt}
+              designation={
+                visibleVisibility === 'public' &&
+                !page.readNext && (
+                  <CollectionDesignationControl
+                    source="collections"
+                    id={page.id}
+                    targetRevision={page.revision}
+                    viewer={viewerId}
+                    csrf={admission.csrf('collection_designation.put')}
+                  />
+                )
+              }
               attribution={
                 viewerId &&
                 page.provenance?.viewerId === viewerId &&
@@ -2670,7 +2724,13 @@ function CollectionPageLifetime({
                               sourceId: source.id,
                               sourceTitle: source.title,
                               sourceRevision: source.revision,
-                              sourceHref: collectionViewAddress(source.id, layout, cursor, search),
+                              sourceHref: collectionViewAddress(
+                                source.id,
+                                layout,
+                                cursor,
+                                search,
+                                source.capabilities?.includes('gallery'),
+                              ),
                               destinationHref: collectionViewAddress(moveChoice.destination.id, 'list', undefined),
                               occurrences,
                               memberIds: selected.map((member) => member.id),
@@ -2765,6 +2825,7 @@ function CollectionPageLifetime({
                   reload={() => reloadCollection()}
                 >
                   <CollectionReadMembers<CollectionReadMember>
+                    capabilities={page.capabilities}
                     members={readMembers}
                     savedItem={savedItem}
                     editItem={
@@ -2894,6 +2955,7 @@ function CollectionPageLifetime({
             !draftPage.filteredMembers && (
               <CollectionDraftPreview
                 page={draftPage}
+                capabilities={capabilities}
                 title={title}
                 description={description}
                 visibility={visibility}
@@ -2939,8 +3001,21 @@ function CollectionPageLifetime({
                   }}
                 >
                   <details className="min-w-0 border-t border-border pt-1" data-collection-presentation-settings>
-                    <LibraryDisclosureSummary>{m.collection_choice_heading()}</LibraryDisclosureSummary>
-                    <div className="pt-3">
+                    <LibraryDisclosureSummary>{m.collection_capabilities_heading()}</LibraryDisclosureSummary>
+                    <div className="space-y-4 pt-3">
+                      <CollectionCapabilityFields
+                        value={capabilities}
+                        disabled={pending || draftFrozen || transfer !== null || !isCurrent('collection.update')}
+                        onChange={(value) => {
+                          if (
+                            isCurrent('collection.update') &&
+                            !inFlight.current &&
+                            saveIntent.current === null &&
+                            transfer === null
+                          )
+                            setCapabilities(value);
+                        }}
+                      />
                       <CollectionPresentationFields
                         types={draftPage.presentationTypes}
                         savedKind={storedKind}

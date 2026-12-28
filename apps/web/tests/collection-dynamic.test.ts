@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
@@ -114,7 +115,7 @@ test('one Collection read and one members read per document for dynamic and cura
                         memberCount: size,
                         createdAt: stamp,
                         updatedAt: stamp,
-                        membershipKind: 'curated',
+                        ...curatedCollectionFields(),
                       },
               });
             if (url.pathname === `/v1/collections/${id}/members`)

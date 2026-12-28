@@ -44,7 +44,7 @@ test('a concrete music edition keeps album and recording identities distinct and
   expect(page.public.subject.sourceRecords).toEqual(fixture.publicRead.subject.sourceRecords);
   expect(fixture.calls.map((url) => url.pathname)).toEqual([
     `/v1/subjects/${releaseId}`,
-    `/v1/subjects/${releaseId}/relations`,
+    `/v1/subjects/${releaseId}/members`,
   ]);
   const inverse = await fixture.read({ ...musicAddress, stream: 'inverse:wdt:P361' });
   expect(inverse.ok && inverse.rows[0]?.holder).toBe(recordingId);
@@ -279,7 +279,7 @@ test('bounded previous addresses reread their native direction, stream and opaqu
     expect(read.ok).toBe(true);
     expect(fixture.calls.at(-1)?.searchParams.get('cursor')).toBe(cursor);
     expect(fixture.calls.at(-1)?.searchParams.get('property')).toBe(first.stream.property);
-    expect(fixture.calls.at(-1)?.pathname).toEndWith('/relations');
+    expect(fixture.calls.at(-1)?.pathname).toEndWith('/members');
     navigation = acceptMusicReleaseAddress(navigation, first.stream.key);
   }
   expect(navigation.previous).toEqual(previousAddresses.slice(-8));

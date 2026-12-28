@@ -7,7 +7,7 @@ import {
   type PathPage,
   type PathTarget,
 } from '@rezics/operations/paths';
-import { isCollectionTarget, resourceKey, type CollectionTarget } from '@rezics/operations/resource';
+import { resourceKey } from '@rezics/operations/resource';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -21,6 +21,7 @@ import {
   getRow,
   invalid,
   location,
+  pathResource,
   reference,
   requireController,
   route,
@@ -87,17 +88,22 @@ function selectTarget({ family, id, zoneId }: BindingQuery): PathTarget | undefi
 async function hydrate(config: DestinationConfig, actor: Actor, rows: BindingRow[], deadline: number) {
   const visible = new Map<string, PathTarget | null>();
   const targets = rows.map(reference);
-  const resources: CollectionTarget[] = targets.filter(
-    (t): t is CollectionTarget => isCollectionTarget(t) && t.family !== 'zone',
-  );
+  const resources = targets.flatMap((target) => {
+    const resource = pathResource(target);
+    return resource && target.family !== 'zone' ? [{ target, resource }] : [];
+  });
   if (resources.length) {
-    const summaries = await config.readResources(actor, resources, deadline);
-    for (const [index, resource] of resources.entries()) {
+    const summaries = await config.readResources(
+      actor,
+      resources.map(({ resource }) => resource),
+      deadline,
+    );
+    for (const [index, { target }] of resources.entries()) {
       const summary = summaries[index];
       visible.set(
-        resourceKey(resource),
+        resourceKey(target),
         summary
-          ? { ...resource, title: summary.title, ...(summary.threadId ? { threadId: summary.threadId } : {}) }
+          ? { ...target, title: summary.title, ...(summary.threadId ? { threadId: summary.threadId } : {}) }
           : null,
       );
     }

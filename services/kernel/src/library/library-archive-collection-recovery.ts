@@ -1,4 +1,4 @@
-import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
 import type { ResourceReader } from '../resource/reader.ts';
 import { readableMemberTargets } from './member-target.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -1015,7 +1015,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       : ['', '00000000-0000-0000-0000-000000000000'];
     const page = await deps.pool.query(
       `SELECT source_id::text AS "sourceOccurrenceId",source_target AS "sourceTarget",
-         CASE WHEN source_target->>'family'='subject' THEN source_target->>'id' END AS "sourceSubjectId",note,
+         CASE WHEN source_target->>'family'='subject' AND source_target->>'subjectOwner' IS NULL THEN source_target->>'id' END AS "sourceSubjectId",note,
          note_present AS "notePresent",note_valid AS "noteValid",order_key AS "orderKey",order_present AS "orderPresent"
        FROM library.collection_archive_recovery_record
        WHERE route=$1 AND account_id=$2 AND upload_id=$3 AND record_kind='occurrence' AND collection_id=$4
@@ -1186,7 +1186,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     const validSubjectIds = [
       ...new Set(
         selected.rows.flatMap((row) =>
-          row.sourceTarget.family === 'subject' && row.orderPresent ? [row.sourceTarget.id] : [],
+          isCatalogueTarget(row.sourceTarget) && row.orderPresent ? [row.sourceTarget.id] : [],
         ),
       ),
     ].sort();
@@ -1206,7 +1206,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     const mappingBySource = new Map(mappings.map((mapping) => [mapping.sourceSubjectId, mapping]));
     const reviewId = newId(root.route);
     const reviewEpoch = root.reviewEpoch + 1;
-    const exact = selected.rows.filter((row) => row.orderPresent && row.sourceTarget.family !== 'subject');
+    const exact = selected.rows.filter((row) => row.orderPresent && !isCatalogueTarget(row.sourceTarget));
     const available = new Set<string>();
     const deadline = deadlineFor(10_000);
     for (let i = 0; i < exact.length; i += 50) {
@@ -1224,7 +1224,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     }
     const operands = selected.rows.map((row) => {
       const sourceTarget = row.sourceTarget;
-      const mapping = sourceTarget.family === 'subject' ? mappingBySource.get(sourceTarget.id) : undefined;
+      const mapping = isCatalogueTarget(sourceTarget) ? mappingBySource.get(sourceTarget.id) : undefined;
       const target =
         mapping?.state === 'mapped' && mapping.currentSubjectId
           ? { family: 'subject' as const, id: mapping.currentSubjectId }
@@ -1290,12 +1290,11 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         reason = 'order_unavailable';
       } else if (!row.target) {
         addState = 'unresolved';
-        reason =
-          row.sourceTarget.family !== 'subject'
-            ? 'resource_unavailable'
-            : mappingBySource.get(row.sourceTarget.id)?.state === 'canonical-changed'
-              ? 'canonical_mapping_changed'
-              : 'subject_unresolved';
+        reason = !isCatalogueTarget(row.sourceTarget)
+          ? 'resource_unavailable'
+          : mappingBySource.get(row.sourceTarget.id)?.state === 'canonical-changed'
+            ? 'canonical_mapping_changed'
+            : 'subject_unresolved';
       }
       return {
         source_id: row.memberId,
@@ -1468,7 +1467,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
               completeMembership: root.reviewSnapshot.completeMembership,
               selectedOccurrences: root.reviewSnapshot.selectedOccurrenceIds.length,
               unavailableOccurrenceIds: root.reviewSnapshot.operands.flatMap((row) =>
-                row.orderPresent && row.sourceTarget.family !== 'subject' && !row.target ? [row.memberId] : [],
+                row.orderPresent && !isCatalogueTarget(row.sourceTarget) && !row.target ? [row.memberId] : [],
               ),
               mappings: root.reviewSnapshot.mappings.map(
                 ({ sourceSubjectId, targetSubjectId, currentSubjectId, state }) => ({
@@ -2449,9 +2448,9 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
       outcomeReason: string | null;
     }>(
       `SELECT source_id::text AS "sourceOccurrenceId",source_target AS "sourceTarget",
-         CASE WHEN source_target->>'family'='subject' THEN source_target->>'id' END AS "sourceSubjectId",
+         CASE WHEN source_target->>'family'='subject' AND source_target->>'subjectOwner' IS NULL THEN source_target->>'id' END AS "sourceSubjectId",
          reviewed_target AS target,
-         CASE WHEN reviewed_target->>'family'='subject' THEN reviewed_target->>'id' END AS "targetSubjectId",native_member_id::text AS "nativeMemberId",note,
+         CASE WHEN reviewed_target->>'family'='subject' AND reviewed_target->>'subjectOwner' IS NULL THEN reviewed_target->>'id' END AS "targetSubjectId",native_member_id::text AS "nativeMemberId",note,
          note_present AS "notePresent",note_valid AS "noteValid",order_key AS "orderKey",order_present AS "orderPresent",
          add_state AS "addState",note_state AS "noteState",order_state AS "orderState",
          outcome_reason AS "outcomeReason"

@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.41"
+    "version": "1.0.42"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -81,6 +81,11 @@
       "schemaOrgType": "https://schema.org/Thing",
       "library": {
         "profileId": "catalogue.copies"
+      },
+      "collection": {
+        "property": "rezics:softwarePart",
+        "direction": "forward",
+        "capabilities": []
       },
       "descriptions": {
         "de": "Ein Modell, das mehrere Anwendungen nutzen können. Zu einem Modell kann es mehrere Versionen geben.",
@@ -216,6 +221,11 @@
       "schemaOrgType": "https://schema.org/Thing",
       "library": {
         "profileId": "catalogue.copies"
+      },
+      "collection": {
+        "property": "rezics:softwarePart",
+        "direction": "forward",
+        "capabilities": []
       },
       "descriptions": {
         "de": "Stand eines Modells, den der Anbieter durch Datum, Versionsnummer oder eine andere feste Kennung ausweist.",
@@ -466,6 +476,11 @@
       "library": {
         "profileId": "anime.episode"
       },
+      "collection": {
+        "property": "rezics:scene",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Eine eigenständig identifizierte Folge eines Anime-Werks, etwa Folge 3 oder ein Special; weder Wiedergabedatei noch ganze Staffel.",
         "en": "An independently identified installment of an anime work, such as episode 3 or a special; not a playback file or a whole season.",
@@ -682,6 +697,11 @@
       "library": {
         "profileId": "anime.film"
       },
+      "collection": {
+        "property": "rezics:scene",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Ein animierter Lang- oder Kurzfilm als Werk, unabhängig von seinen veröffentlichten Ausgaben.",
         "en": "An animated feature or short film as a work, independent of its distributed editions.",
@@ -808,6 +828,13 @@
       "schemaOrgType": "https://schema.org/TVSeason",
       "library": {
         "profileId": "anime.season"
+      },
+      "collection": {
+        "property": "schema:isPartOf",
+        "direction": "inverse",
+        "capabilities": [
+          "series"
+        ]
       },
       "descriptions": {
         "de": "Eine gesondert identifizierte Staffel einer animierten Fernsehserie, getrennt von Gesamtserie und einzelner Folge.",
@@ -939,6 +966,13 @@
       "schemaOrgType": "https://schema.org/TVSeries",
       "library": {
         "profileId": "anime.series"
+      },
+      "collection": {
+        "property": "schema:isPartOf",
+        "direction": "inverse",
+        "capabilities": [
+          "series"
+        ]
       },
       "descriptions": {
         "de": "Eine animierte Fernsehserie als Werk mit ihren Staffeln und Folgen, unabhängig von einer bestimmten Veröffentlichung.",
@@ -1776,6 +1810,11 @@
         ]
       },
       "schemaOrgType": "https://schema.org/Thing",
+      "collection": {
+        "property": "rezics:includesBenchmark",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Ein benanntes Verfahren oder eine Testsammlung für wiederholbare Messungen. Einzelne Durchläufe und Ergebnisse werden separat erfasst.",
         "en": "A named method or suite for repeatable evaluation. Record individual runs and scores separately.",
@@ -1991,6 +2030,13 @@
       "library": {
         "profileId": "book.edition"
       },
+      "collection": {
+        "property": "rezics:chapter",
+        "direction": "forward",
+        "capabilities": [
+          "reading"
+        ]
+      },
       "descriptions": {
         "de": "Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.",
         "en": "An identified published edition of a book work, such as a particular translation; separate from a personal copy.",
@@ -2111,6 +2157,13 @@
       "schemaOrgType": "https://schema.org/Book",
       "library": {
         "profileId": "book.reading"
+      },
+      "collection": {
+        "property": "rezics:chapter",
+        "direction": "forward",
+        "capabilities": [
+          "reading"
+        ]
       },
       "descriptions": {
         "de": "Ein Buch als Werk, unabhängig von einer bestimmten Ausgabe, Übersetzung oder einem persönlichen Exemplar.",
@@ -2402,6 +2455,88 @@
         "ko": "지리 목록에서 고유한 이름과 식별 정보를 갖는 도시입니다.",
         "zh-Hans": "在地理目录中有独立名称和标识的城市。",
         "zh-Hant": "在地理目錄中有獨立名稱和識別碼的城市。"
+      }
+    },
+    "rezics:Collection": {
+      "iri": "https://rezics.com/vocab/Collection",
+      "labels": {
+        "de": "Sammlung",
+        "en": "collection",
+        "es": "colección",
+        "fr": "collection",
+        "ja": "コレクション",
+        "ko": "컬렉션",
+        "zh-Hans": "收藏集",
+        "zh-Hant": "收藏集"
+      },
+      "mappings": [],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:aboutPost",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:editorialNote",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:contributor",
+        "schema:genre",
+        "schema:image",
+        "schema:keywords",
+        "schema:name",
+        "schema:sameAs",
+        "schema:url",
+        "wdt:P155",
+        "wdt:P179",
+        "wdt:P361"
+      ],
+      "facets": [
+        "schema:contributor",
+        "schema:genre",
+        "schema:keywords",
+        "wdt:P179"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": []
+      },
+      "schemaOrgType": "https://schema.org/ItemList",
+      "collection": {
+        "property": "rezics:member",
+        "direction": "forward",
+        "capabilities": [
+          "playlist",
+          "album",
+          "series",
+          "reading",
+          "gallery"
+        ]
+      },
+      "descriptions": {
+        "de": "Eine Liste von Werken, Beiträgen oder anderen Einträgen, die jemand zusammenstellt oder nach einer Regel auswählt.",
+        "en": "A list of works, posts or other items that someone arranges or selects with a rule.",
+        "es": "Una lista de obras, publicaciones u otros elementos que alguien organiza o selecciona con una regla.",
+        "fr": "Une liste d’œuvres, de publications ou d’autres éléments qu’une personne organise ou sélectionne selon une règle.",
+        "ja": "作品や投稿などを自分で並べたり、条件を指定して集めたりした一覧。",
+        "ko": "작품이나 게시물 등을 직접 정리하거나 조건에 따라 모은 목록입니다.",
+        "zh-Hans": "手动编排或按条件选出的列表，可以包含作品、帖子等不同内容。",
+        "zh-Hant": "手動編排或依條件選出的清單，可包含作品、貼文等不同內容。"
       }
     },
     "schema:Country": {
@@ -2934,6 +3069,13 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:arcPart",
+        "direction": "forward",
+        "capabilities": [
+          "series"
+        ]
+      },
       "descriptions": {
         "de": "Ein benannter, geordneter Abschnitt aus Folgen oder Kapiteln eines Werks mit erster und letzter Teilnummer.",
         "en": "A named, ordered span of episodes or chapters within a work, with first and last part numbers.",
@@ -3062,6 +3204,11 @@
       "library": {
         "profileId": "game.playing"
       },
+      "collection": {
+        "property": "rezics:gamePart",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Ein Videospiel als Werk mit zusammengefassten Plattformangaben; getrennt von einer bestimmten Softwareveröffentlichung und einem persönlichen Exemplar.",
         "en": "A video game work with its aggregate platform information; distinct from a specific software release or personal copy.",
@@ -3183,6 +3330,11 @@
       "schemaOrgType": "https://schema.org/CreativeWork",
       "library": {
         "profileId": "game.addon"
+      },
+      "collection": {
+        "property": "rezics:gamePart",
+        "direction": "forward",
+        "capabilities": []
       },
       "descriptions": {
         "de": "Ein eigenständig benennbares Zusatzwerk zu einem Spiel, einschließlich Erweiterungen und DLC; Patch, Download oder gebündelte Datei allein begründen kein Werk.",
@@ -3391,6 +3543,13 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "collection": {
+        "property": "rezics:chapter",
+        "direction": "forward",
+        "capabilities": [
+          "reading"
+        ]
+      },
       "descriptions": {
         "de": "Ein eigenständig benennbarer veröffentlichter Band eines Manga-Werks; Reihe verknüpfen und Bandnummer als Position angeben.",
         "en": "An independently referable published volume of a manga work; link its series and record its ordinal with position.",
@@ -3501,6 +3660,14 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "collection": {
+        "property": "wdt:P179",
+        "direction": "inverse",
+        "capabilities": [
+          "series",
+          "reading"
+        ]
+      },
       "descriptions": {
         "de": "Ein Manga- oder Comicserienwerk unabhängig von seinen veröffentlichten Bänden; nicht auf japanische Herkunft beschränkt.",
         "en": "A manga or comic-series work independent of its published volumes; not restricted to works of Japanese origin.",
@@ -3604,6 +3771,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/MusicEvent",
+      "collection": {
+        "property": "rezics:programme",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Eine bestimmte Musikveranstaltung mit eigener Zeit und eigenem Ort, getrennt von Aufführung und Veranstaltungsort.",
         "en": "An identified music event with its own time and place, distinct from a performance or venue.",
@@ -3727,6 +3899,13 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:chapter",
+        "direction": "forward",
+        "capabilities": [
+          "reading"
+        ]
+      },
       "descriptions": {
         "de": "Eine separat zitierbare Anleitung, ein Handbuch oder ein Dokument mit Versionshinweisen.",
         "en": "A guide, manual or release note that can be cited independently.",
@@ -3800,6 +3979,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:includedWork",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Eine benannte Zusammenstellung von Spielen oder Erweiterungen.",
         "en": "A named collection of games or add-ons.",
@@ -3873,6 +4057,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:includedWork",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Eine nach ihrem Inhalt benannte Ausgabe, etwa eine Sonderedition mit einem zusätzlichen Kapitel.",
         "en": "A named edition of a game with its own contents.",
@@ -4021,6 +4210,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:gamePart",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Ein einzelner spielbarer Abschnitt eines Spiels.",
         "en": "An identifiable level in a game or visual novel.",
@@ -4096,6 +4290,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:gamePart",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Eine Aufgabe mit einem eigenen Ziel in einem Spiel.",
         "en": "An identifiable quest in a game or visual novel.",
@@ -4171,6 +4370,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:gamePart",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Ein eigener Handlungsweg in einem Spiel oder einer Visual Novel.",
         "en": "An identifiable route in a game or visual novel.",
@@ -4246,6 +4450,13 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:performedWork",
+        "direction": "forward",
+        "capabilities": [
+          "playlist"
+        ]
+      },
       "descriptions": {
         "de": "Eine einzelne Darbietung bei einer Veranstaltung, zu der mehrere Aufnahmen gehören können.",
         "en": "One performance at a particular event, independent of any recording.",
@@ -4466,6 +4677,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:softwarePart",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Ein eigenständig benanntes Modul oder Plug-in.",
         "en": "An independently named module or plug-in.",
@@ -4543,6 +4759,11 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "collection": {
+        "property": "rezics:scene",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Ein eigenständiges Video wie ein Trailer oder Musikvideo, auch ohne verfügbare Wiedergabe.",
         "en": "An identified video such as a trailer or music video, with optional access links.",
@@ -4620,6 +4841,13 @@
       "schemaOrgType": "https://schema.org/Recipe",
       "library": {
         "profileId": "recipe.cooking"
+      },
+      "collection": {
+        "property": "rezics:recipeStep",
+        "direction": "forward",
+        "capabilities": [
+          "reading"
+        ]
       },
       "descriptions": {
         "de": "Anleitung und Zutaten zur Zubereitung von Speisen; getrennt vom Lebensmittel selbst und vom persönlichen Kochvorgang.",
@@ -4719,6 +4947,14 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "collection": {
+        "property": "wdt:P179",
+        "direction": "inverse",
+        "capabilities": [
+          "series",
+          "reading"
+        ]
+      },
       "descriptions": {
         "de": "Eine Buchreihe; jedes Mitglied verweist mit der Serienzugehörigkeit auf sie und kann seine Position angeben.",
         "en": "A group of related books. Each book can have a number indicating its place in the series.",
@@ -4804,15 +5040,22 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "collection": {
+        "property": "wdt:P179",
+        "direction": "inverse",
+        "capabilities": [
+          "series"
+        ]
+      },
       "descriptions": {
-        "de": "Eine benannte Werkreihe, auch mit Sachwerken oder verschiedenen Medien; eine persönlich kuratierte Liste ist dagegen eine Collection.",
-        "en": "A named series of creative works, including nonfiction or mixed media; a curated personal list is a Collection instead.",
-        "es": "Una serie de obras con nombre, también de no ficción o medios distintos; una lista personal seleccionada es una Collection.",
-        "fr": "Une série nommée d’œuvres, y compris documentaires ou de médias différents ; une liste personnelle sélectionnée relève d’une Collection.",
-        "ja": "ノンフィクションや複数媒体も含む、名前のある作品シリーズ。個人が選んだ一覧はコレクションとして扱います。",
-        "ko": "논픽션이나 여러 매체를 아우를 수 있는 이름 있는 작품 시리즈입니다. 개인이 고른 목록은 컬렉션으로 다룹니다.",
-        "zh-Hans": "有名称的创作作品系列，可包括非虚构或不同媒介作品；个人策划的列表属于收藏集。",
-        "zh-Hant": "具名稱的創作作品系列，可包含非虛構或不同媒介作品；個人策劃的清單屬於收藏集。"
+        "de": "Eine benannte Werkreihe, die mehrere Medien umfassen kann. Jedes Werk kann eine Position in der Reihe haben.",
+        "en": "A named series of works that can span several media. Each member can have a place in the series.",
+        "es": "Una serie de obras con un nombre común que puede abarcar varios medios. Cada obra puede tener una posición en la serie.",
+        "fr": "Une série d’œuvres qui porte un nom et peut réunir plusieurs médias. Chaque œuvre peut avoir une place dans la série.",
+        "ja": "共通の名前を持つ一連の作品。複数のメディアにまたがることがあり、各作品に順番を付けられます。",
+        "ko": "하나의 이름으로 묶인 일련의 작품입니다. 여러 매체에 걸쳐 있을 수 있으며 각 작품에 순서를 지정할 수 있습니다.",
+        "zh-Hans": "有名称的一组作品，可以跨越不同媒介，每部作品都可以标明在系列中的顺序。",
+        "zh-Hant": "有名稱的一組作品，可橫跨不同媒介，每部作品都能標明在系列中的順序。"
       }
     },
     "schema:SoftwareApplication": {
@@ -4879,6 +5122,11 @@
       "schemaOrgType": "https://schema.org/SoftwareApplication",
       "library": {
         "profileId": "catalogue.copies"
+      },
+      "collection": {
+        "property": "rezics:softwarePart",
+        "direction": "forward",
+        "capabilities": []
       },
       "descriptions": {
         "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
@@ -4954,6 +5202,11 @@
       "schemaOrgType": "https://schema.org/Thing",
       "library": {
         "profileId": "catalogue.copies"
+      },
+      "collection": {
+        "property": "rezics:softwarePart",
+        "direction": "forward",
+        "capabilities": []
       }
     },
     "wd:Q689445": {
@@ -5066,6 +5319,11 @@
       "library": {
         "profileId": "visual-novel.reading"
       },
+      "collection": {
+        "property": "rezics:gamePart",
+        "direction": "forward",
+        "capabilities": []
+      },
       "descriptions": {
         "de": "Eine Visual Novel als Werk, unabhängig von Sprach- oder Plattformveröffentlichungen; Figuren und Mitwirkende sind über Aussagen am Werk verknüpft.",
         "en": "A visual novel work, independent of its language or platform releases; its characters and staff are linked through work statements.",
@@ -5162,6 +5420,14 @@
       "schemaOrgType": "https://schema.org/MusicAlbum",
       "library": {
         "profileId": "catalogue.copies"
+      },
+      "collection": {
+        "property": "schema:track",
+        "direction": "forward",
+        "capabilities": [
+          "playlist",
+          "album"
+        ]
       },
       "descriptions": {
         "de": "Ein Musikalbum als Werk mit zusammengehörigen Titeln, unabhängig von einem bestimmten Exemplar oder einer vertriebenen Ausgabe.",
@@ -5444,6 +5710,14 @@
       "schemaOrgType": "https://schema.org/MusicRelease",
       "library": {
         "profileId": "music.release"
+      },
+      "collection": {
+        "property": "schema:track",
+        "direction": "forward",
+        "capabilities": [
+          "playlist",
+          "album"
+        ]
       },
       "descriptions": {
         "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und Titelliste. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",

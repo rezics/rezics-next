@@ -1,3 +1,4 @@
+import { curatedCollectionFields, savedCollectionFrom } from '../src/kernel/fixtures/collection-subject';
 import { settingsMediaFailure } from '../src/settings/adapters/content';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
@@ -62,7 +63,7 @@ function collection(id: string, title: string, visibility: 'private' | 'unlisted
     visibility,
     revision,
     curatorAccountId: 'alice',
-    membershipKind: 'curated',
+    ...curatedCollectionFields(),
     allowedVisibilityActions: (['private', 'unlisted', 'public'] as const).filter((value) => value !== visibility),
     state: 'active',
     memberCount: 0,
@@ -232,10 +233,9 @@ test('settings collection rows have a stable privacy-page contract', () => {
 });
 
 test('the strict owner decoder preserves curated, saved dynamic and logical identity plus native action advice', async () => {
-  const dynamic = { ...collection('saved-dynamic', 'Saved search', 'private', 9), membershipKind: 'dynamic' };
+  const dynamic = savedCollectionFrom(collection('saved-dynamic', 'Saved search', 'private', 9));
   const logical = {
-    ...collection('builtin-everything', 'Everything', 'private', 0),
-    membershipKind: 'dynamic',
+    ...savedCollectionFrom(collection('builtin-everything', 'Everything', 'private', 0)),
     builtinKind: 'everything',
     builtin: { kind: 'everything' },
     allowedVisibilityActions: [],

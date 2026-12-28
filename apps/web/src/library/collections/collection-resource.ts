@@ -1,4 +1,4 @@
-import type { CollectionTarget } from '@rezics/operations/resource';
+import { collectionTargetIdentity, nativeTargetFamily, type CollectionTarget } from '@rezics/operations/resource';
 import { pageText } from '../../features/pages/shared';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
@@ -12,14 +12,13 @@ type Member = Pick<CollectionMember, 'resource' | 'subjectId' | 'subject'>;
 export function memberTarget(member: Member): CollectionTarget | null {
   if (member.subject) return { family: 'subject', id: member.subjectId ?? member.subject.id };
   if (!member.resource) return null;
-  const { family, id } = member.resource;
-  return { family, id };
+  return collectionTargetIdentity(member.resource);
 }
 
 export function memberType({ subject, resource }: Member) {
   if (subject?.typeLabel) return { id: subject.type, label: subject.typeLabel };
   if (!resource) return;
-  const family = resource.post?.isReply ? 'reply' : resource.family;
+  const family = resource.post?.isReply ? 'reply' : nativeTargetFamily(resource);
   return { id: 'resource:' + family, label: resourceKindLabel(resource) };
 }
 

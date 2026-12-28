@@ -1,3 +1,4 @@
+import { COLLECTION_TYPE, parseCollectionCapabilities, type CollectionCapability } from '@rezics/definitions/contract';
 import { coverCrop } from '../media/cover-crop';
 import { accountContext } from './account-context/schema';
 import { resultFreshness } from './search-context/observation';
@@ -225,6 +226,9 @@ const publicCollectionCard = v.variant('membershipKind', [
     curator: collectionCurator,
     preview: collectionPreview,
     membershipKind: v.literal('curated'),
+    type: v.literal(COLLECTION_TYPE),
+    subjectOwner: v.literal('library'),
+    capabilities: v.custom<CollectionCapability[]>((value) => parseCollectionCapabilities(value) !== null),
     memberCount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
     orderEpoch: v.pipe(v.number(), v.integer(), v.minValue(0)),
     createdAt: v.string(),

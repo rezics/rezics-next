@@ -1,4 +1,4 @@
-import { isCollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, isCollectionTarget } from '@rezics/operations/resource';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -105,7 +105,7 @@ function targetKey(target: CollectionBulkTarget): string {
   }
   if (
     !isCollectionTarget(target.resource) ||
-    target.subjectId !== (target.resource.family === 'subject' ? target.resource.id : null)
+    target.subjectId !== (isCatalogueTarget(target.resource) ? target.resource.id : null)
   )
     throw new TypeError('Invalid occurrence resource');
   if (routeOf(target.collectionId) === null || routeOf(target.collectionId) !== routeOf(target.memberId))

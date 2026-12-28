@@ -165,7 +165,11 @@ function publicUrl(source: string) {
   return source;
 }
 
-export function subjectTools(context: AgentContext) {
+export function subjectTools(context: AgentContext, library = false) {
+  function requireLibrary() {
+    if (!library) throw new AgentError('Enable the Library topic to inspect a managed Collection.');
+    context.account();
+  }
   return [
     tool(
       'subject_types',
@@ -211,6 +215,7 @@ export function subjectTools(context: AgentContext) {
           label: current.label,
           description: current.description,
           releaseDigest: current.releaseDigest,
+          ...(current.definition.collection ? { collection: current.definition.collection } : {}),
           properties,
           nextOffset: !propertyId && ids.length > offset + 20 ? offset + 20 : null,
         };
@@ -225,12 +230,97 @@ export function subjectTools(context: AgentContext) {
       'read',
     ),
     tool(
+      'subject_members',
+      'Read ordered occurrences of a Collection, album, Series or other Subject with a collection profile. ' +
+        'Keep subjectOwner for Library Subjects. Omit both property and direction for the primary stream. ' +
+        'Continue with nextCursor even when a page is empty.',
+      t.Object(
+        {
+          subjectId: id,
+          subjectOwner: t.Optional(t.Literal('library')),
+          language: t.Optional(language),
+          context: t.Optional(id),
+          property: t.Optional(curie),
+          direction: t.Optional(t.Union([t.Literal('forward'), t.Literal('inverse')])),
+          cursor,
+        },
+        closed,
+      ),
+      async ({ subjectId, ...query }) => {
+        if (query.subjectOwner === 'library') requireLibrary();
+        if (!!query.property !== !!query.direction) throw new AgentError('Supply property and direction together.');
+        const page = result(
+          await context
+            .kernel()
+            .subjects({ id: subjectId })
+            .members.get({
+              query: { ...query, limit: 10 },
+              fetch: { cache: 'no-store', redirect: 'manual' },
+            }),
+        );
+        if (page.collection.id !== subjectId || page.collection.subjectOwner !== query.subjectOwner)
+          throw new AgentError('Restart with the exact Subject and owner.');
+        return {
+          collection: page.collection,
+          members: page.members.map(({ id, holder, target, summary, statement, resource, note }) => ({
+            id,
+            holder,
+            target,
+            label: summary?.label ?? resource?.title ?? null,
+            note,
+            ...(statement ? { evidence: statementPreview(statement) } : {}),
+          })),
+          freshness: page.freshness,
+          partial: page.partial,
+          nextCursor: page.next,
+        };
+      },
+      'read',
+    ),
+    tool(
       'subject_inspect',
       'Inspect a Subject preview, optionally filtered by propertyId. Use nextOffset as offset for more preview rows. ' +
         'For all current relations pass the property ID as relation. Follow nextCursor as cursor even on empty pages. ' +
         'Keep the revision and language when continuing either read.',
-      t.Object({ ...inspectionFields, propertyId: t.Optional(curie), relation: t.Optional(curie) }, closed),
+      t.Object(
+        {
+          ...inspectionFields,
+          subjectOwner: t.Optional(t.Literal('library')),
+          propertyId: t.Optional(curie),
+          relation: t.Optional(curie),
+        },
+        closed,
+      ),
       async (input) => {
+        if (input.subjectOwner === 'library') {
+          requireLibrary();
+          if (input.propertyId || input.relation || input.offset !== undefined || input.cursor)
+            throw new AgentError('Use subject_members for managed Collection entries.');
+          const { subject, collection } = result(
+            await context
+              .kernel()
+              .subjects({ id: input.subjectId })
+              .get({
+                query: { subjectOwner: input.subjectOwner },
+                fetch: { cache: 'no-store', redirect: 'manual' },
+              }),
+          );
+          if (
+            subject.id !== input.subjectId ||
+            collection?.subjectOwner !== input.subjectOwner ||
+            (input.revision !== undefined && input.revision !== subject.revision)
+          )
+            throw new AgentError('Restart with the exact managed Subject and current revision.');
+          return {
+            id: subject.id,
+            type: subject.type,
+            revision: subject.revision,
+            release: subject.release,
+            label: pickText(subject.labels, input.language ?? 'en'),
+            description: pickText(subject.descriptions, input.language ?? 'en'),
+            collection,
+          };
+        }
         const { subject, statements, page } = await inspectSubject(context.kernel(), input);
         const language = input.language ?? 'en';
         return {

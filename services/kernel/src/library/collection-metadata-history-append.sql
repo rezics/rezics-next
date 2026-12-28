@@ -7,6 +7,7 @@ WITH input AS NOT MATERIALIZED (
          :before_description::nullable(text) AS before_description,
          :after_description::nullable(text) AS after_description,
          :before_visibility::text AS before_visibility, :after_visibility::text AS after_visibility,
+         :before_capabilities::text[] AS before_capabilities, :after_capabilities::text[] AS after_capabilities,
          :before_presentation_kind::nullable(text) AS before_presentation_kind,
          :after_presentation_kind::nullable(text) AS after_presentation_kind,
          :before_cover_media_id::nullable(uuid) AS before_cover_media_id,
@@ -23,11 +24,11 @@ WITH input AS NOT MATERIALIZED (
 INSERT INTO library.collection_metadata_history
   (route, collection_id, curator_account_id, revision, transaction_id, recorded_at, changed_fields,
    before_title, after_title, before_description, after_description, before_visibility, after_visibility,
-   before_presentation_kind, after_presentation_kind, before_cover_media_id, after_cover_media_id)
+   before_capabilities, after_capabilities, before_presentation_kind, after_presentation_kind, before_cover_media_id, after_cover_media_id)
 SELECT input.route, input.collection_id, input.curator_account_id, input.revision, input.transaction_id,
        input.recorded_at, input.changed_fields, input.before_title, input.after_title,
        input.before_description, input.after_description, input.before_visibility, input.after_visibility,
-       input.before_presentation_kind, input.after_presentation_kind, input.before_cover_media_id,
+       input.before_capabilities, input.after_capabilities, input.before_presentation_kind, input.after_presentation_kind, input.before_cover_media_id,
        input.after_cover_media_id
 FROM input JOIN state USING (route, collection_id, curator_account_id)
 RETURNING revision;

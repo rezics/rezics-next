@@ -1,3 +1,4 @@
+import { curatedCollectionFields, savedCollectionFrom } from '../src/kernel/fixtures/collection-subject';
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dehydrate, QueryClient } from '@tanstack/react-query';
@@ -39,6 +40,7 @@ const member = {
   subject: { id: 'subject-a', type: 'schema:Book', label: 'Public book' },
 };
 const header = {
+  ...curatedCollectionFields(),
   id: 'collection-a',
   title: 'Public shelf',
   description: 'A reading list',
@@ -199,8 +201,7 @@ test('public saved Collections read only the selected membership for anonymous a
   let working = published;
   const { client, calls } = clientFor(({ path, authorization }) => {
     if (path.endsWith('/members')) return Response.json({ members: [authorization ? working : selected], next: null });
-    if (path === `/v1/collections/${header.id}`)
-      return Response.json({ collection: { ...header, membershipKind: 'dynamic' } });
+    if (path === `/v1/collections/${header.id}`) return Response.json({ collection: savedCollectionFrom(header) });
     return Response.json({ code: 'not_found' }, { status: 404 });
   });
   const expectSelected = async (id: string) => {

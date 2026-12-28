@@ -188,8 +188,8 @@ The [serving decision](development/performance/product-serving.md) identifies wh
 Design for [full rights coverage](overview.md#providing-the-works). Acquisition and delivery
 can scale independently of the index. A catalogue Chapter has a stable Subject identity even if its
 text has never been digitized. A book or edition can place that Subject in its own order. An album
-or release can likewise place a composition or an identified recording. A Collection keeps its own
-sequence and notes. Each placement identifies its target explicitly. A title, position, platform URL
+or release can likewise place a composition or an identified recording. A [Collection Subject](library/collection-subjects.md)
+uses that same ordered membership interface for mixed resources. Each placement identifies its target explicitly. A title, position, platform URL
 or similarity between files cannot establish that two Subjects are identical.
 
 Discussion, quotations and saved references target the Subject. A quotation can also specify a particular

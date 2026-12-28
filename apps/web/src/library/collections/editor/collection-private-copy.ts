@@ -1,4 +1,5 @@
 import {
+  collectionTargetIdentity,
   isCollectionTarget,
   sameResource,
   type CollectionTarget,
@@ -54,7 +55,7 @@ export function captureCollectionCopySelection(
         Object.freeze({
           id,
           ...(destination ? { destination } : {}),
-          target: Object.freeze({ family: target.family, id: target.id }),
+          target: Object.freeze(collectionTargetIdentity(target)),
         }),
       ),
     ),

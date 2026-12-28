@@ -4,6 +4,14 @@ import { useRouter } from '@tanstack/react-router';
 import type { CollectionPageOrder } from './collection-page-order';
 import type { CollectionReadMember } from './collection-member-details';
 
+export const albumTracksChoice = '@album-tracks';
+
+export function matchesReadingType(member: CollectionReadMember, type: string) {
+  if (type === albumTracksChoice)
+    return member.subject?.type === 'schema:MusicRecording' || member.subject?.type === 'schema:MusicComposition';
+  return memberType(member)?.id === type;
+}
+
 type View = { order: CollectionPageOrder; type: string };
 type Departure = View & { key: string; hash: string; viewer: string | null };
 const original: View = { order: 'original', type: '' };
@@ -30,7 +38,7 @@ export function useCollectionReadingView(
       back.entry === router.state.location.state.__TSR_key &&
       back.viewer === viewer &&
       back.key === key &&
-      (!back.type || members.some((member) => memberType(member)?.id === back.type))
+      (!back.type || members.some((member) => matchesReadingType(member, back.type)))
     ) {
       return { key, viewer, view: { order: back.order, type: back.type } };
     }
@@ -43,7 +51,7 @@ export function useCollectionReadingView(
           member.id &&
           hash === `collection-member-${member.id}` &&
           (member.subject || member.resource) &&
-          (!prior.type || memberType(member)?.id === prior.type),
+          (!prior.type || matchesReadingType(member, prior.type)),
       )
         ? { order: prior.order, type: prior.type }
         : original;

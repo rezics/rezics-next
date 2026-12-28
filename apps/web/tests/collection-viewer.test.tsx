@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, mock, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
@@ -207,7 +208,7 @@ function collectionReadSource(failPrivateProjection = false) {
         return Response.json({
           collection: {
             id: collectionId,
-            membershipKind: 'curated',
+            ...curatedCollectionFields(),
             curatorAccountId: 'curator',
             title: 'Shared Collection',
             description: null,

@@ -41,6 +41,7 @@ classes:
       - history
       - culturalImpact
     annotations:
+      collection: { property: rezics:includesBenchmark, direction: forward, capabilities: [] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:author, rezics:versionLabel, schema:datePublished]

@@ -88,7 +88,7 @@ export function useBookmark(
       ? result.states.favorite
       : undefined;
   const id = favorite === null ? null : favorite?.id || undefined;
-  const visit = useMemo(() => ({}), [target.family, target.id, reader, id, read, remove, list]);
+  const visit = useMemo(() => ({}), [target.family, target.subjectOwner, target.id, reader, id, read, remove, list]);
   const [checked, setChecked] = useState<object>();
   const [confirmation, setConfirmation] = useState<object | null>(null);
   const mutation = useFavoriteCommand(
@@ -109,7 +109,7 @@ export function useBookmark(
   const disabled = refreshing || mutation.busy;
   // Save can return an existing public link. Only the same ID in the refreshed owner read proves its audience.
   const receipt = useRef<{ notice: string; id: string | undefined } | null>(null);
-  const scope = useMemo(() => ({}), [reader, target.family, target.id, read, source]);
+  const scope = useMemo(() => ({}), [reader, target.family, target.subjectOwner, target.id, read, source]);
   const active = useRef(scope);
   useLayoutEffect(() => {
     active.current = scope;

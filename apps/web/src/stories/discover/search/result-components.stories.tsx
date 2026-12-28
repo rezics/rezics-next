@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../../../kernel/fixtures/collection-subject';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import {
   reviewBooks,
@@ -113,7 +114,7 @@ const collectionHit = {
           partial: false,
           truncated: true,
         },
-        membershipKind: 'curated',
+        ...curatedCollectionFields(),
         memberCount: reviewBooks.length,
         orderEpoch: 1,
         createdAt: reviewDate,

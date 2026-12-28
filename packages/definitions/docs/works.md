@@ -33,6 +33,11 @@ The [part schema](../catalogue/parts.yaml) and the domain schemas compile admiss
 qualifiers, order and inverse metadata. Write on the named holder. Read an inverse where one
 is defined. Only a disclosed statement establishes the occurrence.
 
+The [collection profile](authoring.md#choose-a-collection-stream) selects the default order
+from those statements. An album reads its tracks directly. A TV season reads the episodes
+that link to it. Reuse the same statements when displaying, playing or navigating the list.
+Use a Library `rezics:Collection` for a personal mix with its own order.
+
 | Holder | Property | Target |
 | --- | --- | --- |
 | Book, edition, comic series, volume or document | `rezics:chapter` | Chapter, including a serial chapter before any volume exists |

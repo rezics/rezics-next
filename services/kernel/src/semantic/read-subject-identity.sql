@@ -5,7 +5,7 @@ WITH input AS NOT MATERIALIZED (
          :link_consumer::text AS link_consumer,
          :observe_global_heads::boolean AS observe_global_heads
 )
-SELECT subject.visibility, subject.security_revision::text AS "securityRevision",
+SELECT subject.type, subject.visibility, subject.security_revision::text AS "securityRevision",
        redirect.target::text AS redirect,
        p.partition_no AS "partitionNo", p.epoch, p.position::text AS position,
        COALESCE(CASE WHEN pg_current_xact_id_if_assigned() IS NULL THEN subject.current_revision END, (

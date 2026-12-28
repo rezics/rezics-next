@@ -1,3 +1,6 @@
+import { collectionProfile } from '@rezics/definitions/contract';
+import { bundledCollectionProfile } from '@rezics/definitions/bundled-display';
+import { CollectionDesignationControl } from '../catalogue/collection-designation';
 import { footprintTargetHref } from '../../footprint/target-href';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
@@ -72,6 +75,12 @@ export function SubjectOverviewReader({
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
   const id = page.subject!;
   const coverRead = subjectBody(page);
+  const definitions = coverRead && subjectCatalogueTagDefinitions(coverRead.subject, page.catalogue);
+  const profile =
+    coverRead &&
+    (definitions
+      ? collectionProfile(definitions, coverRead.subject.type)
+      : bundledCollectionProfile(coverRead.subject.type));
   const coverReport = coverRead && reportCover(coverRead.subject, coverRead.summary?.cover);
   // The region checks this exact loader source. Observe it without starting a second read.
   useQuery({
@@ -144,7 +153,7 @@ export function SubjectOverviewReader({
             ? {
                 subject: coverRead.subject,
                 related: coverRead.related,
-                definitions: subjectCatalogueTagDefinitions(coverRead.subject, page.catalogue),
+                definitions: definitions || undefined,
                 locale,
                 spoilerThreshold: reader.spoilerLevel,
                 currentHref: returnTo,
@@ -227,6 +236,24 @@ export function SubjectOverviewReader({
                       }
                     : undefined,
                 }}
+                designation={
+                  coverRead &&
+                  !realm &&
+                  !page.requestedBoard &&
+                  !page.account &&
+                  !coverRead.account &&
+                  coverRead.subject.id === id &&
+                  coverRead.subject.context === PAGE_GLOBAL_CONTEXT &&
+                  profile && (
+                    <CollectionDesignationControl
+                      source="subjects"
+                      id={id}
+                      targetRevision={coverRead.subject.revision}
+                      viewer={session === 'signed-in' ? (browserSession.subject ?? null) : null}
+                      csrf={session === 'signed-in' ? (browserSession.csrfToken ?? null) : null}
+                    />
+                  )
+                }
                 supplementaryActions={
                   <OverviewHeaderActions
                     panelTarget={subjectPageTitle(page, locale)}

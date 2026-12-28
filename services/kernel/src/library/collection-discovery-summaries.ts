@@ -1,3 +1,5 @@
+import { COLLECTION_TYPE } from '@rezics/definitions/contract';
+import { collectionCapabilities } from './collection-capabilities.ts';
 /** Native public Collection card hydration. Search candidates and index hints carry no authority here. */
 import { createHash } from 'node:crypto';
 import {
@@ -344,6 +346,9 @@ function card(
   return {
     ...common,
     membershipKind: 'curated',
+    type: COLLECTION_TYPE,
+    subjectOwner: 'library',
+    capabilities: collectionCapabilities(row.capabilities),
     memberCount:
       row.memberCount === 0 ? 0 : row.memberCount === observed.members.length ? (disclosedCount ?? null) : null,
     orderEpoch: row.orderEpoch,

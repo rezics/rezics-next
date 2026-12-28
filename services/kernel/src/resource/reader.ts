@@ -1,4 +1,5 @@
 import {
+  collectionTargetIdentity,
   isCollectionTarget,
   resourceKey,
   sameResource,
@@ -32,7 +33,7 @@ export function createResourceReader(owners: ResourceOwners): ResourceReader {
     const keys = targets.map((target) => {
       if (!isCollectionTarget(target)) return null;
       const identity = resourceKey(target);
-      unique.set(identity, { family: target.family, id: target.id });
+      unique.set(identity, collectionTargetIdentity(target));
       return identity;
     });
 

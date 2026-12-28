@@ -1,3 +1,4 @@
+import { collectionCapabilities } from '../collection-capabilities';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -18,6 +19,7 @@ import {
   updateCollectionRecord,
   updateMemberNoteRecord,
   visibilityOf,
+  type CollectionPresentationSelection,
   type CollectionWriteResult,
 } from '../collection-records';
 
@@ -52,7 +54,8 @@ function record(input: unknown): Record<string, unknown> {
 }
 
 function selection(value: Record<string, unknown>) {
-  const selected: { presentationKind?: string | null; coverMediaId?: string | null } = {};
+  const selected: CollectionPresentationSelection = {};
+  if (value.capabilities !== undefined) selected.capabilities = collectionCapabilities(value.capabilities);
   for (const key of ['presentationKind', 'coverMediaId'] as const) {
     const choice = value[key];
     if (choice === undefined) continue;

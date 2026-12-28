@@ -1,3 +1,4 @@
+import { isCatalogueTarget, isLibraryCollectionTarget, libraryCollectionTarget } from '@rezics/operations/resource';
 import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 import { collection } from '../recorded/library-collection.json';
@@ -79,7 +80,7 @@ function readingList(locale: string) {
     reply(posts[2]!),
     { family: 'subject', id: subject.id, title: subject.labels.en },
     discussion,
-    { family: 'collection', id: collection.id, title: collection.title },
+    { ...libraryCollectionTarget(collection.id), title: collection.title },
     ...reviewBooks.slice(1).map(source),
     ...reviewMedia.slice(1).map(source),
     ...classicCatalogueBooks.slice(0, 6).map(source),
@@ -165,7 +166,7 @@ export function prepareUnavailableSaves(locale: string) {
 }
 
 export function prepareSavedCollection(locale: string, note: string, visible: () => boolean) {
-  const source = { family: 'collection', id: collection.id, title: collection.title };
+  const source = { ...libraryCollectionTarget(collection.id), title: collection.title };
   return installSavedLinks(
     [
       {
@@ -203,7 +204,7 @@ export function prepareCollectionSave(owner: string, visible: () => boolean, nam
   const close = installSavedLinks([
     {
       id: crypto.randomUUID(),
-      target: { family: 'collection', id: namesake.id, title: namesake.title },
+      target: { ...libraryCollectionTarget(namesake.id), title: namesake.title },
       audience: 'private',
       note: null,
       savedAt: '2026-11-24T08:00:00.000Z',
@@ -288,18 +289,18 @@ export const routes: FakeRoute[] = [
       if (!save || !rows) return;
       if (storyAccountId() !== save.owner || !request.headers.has('authorization')) return { status: 401 };
       const { target } = (await request.json()) as { target: { family: string; id: string } };
-      if (!request.headers.has('idempotency-key') || target.family !== 'collection' || target.id !== collection.id)
+      if (!request.headers.has('idempotency-key') || !isLibraryCollectionTarget(target) || target.id !== collection.id)
         return { status: 400 };
       const { visible } = save;
       if (!visible()) return { status: 404 };
-      const existing = rows.find((row) => row.target?.family === 'collection' && row.target.id === target.id);
+      const existing = rows.find((row) => isLibraryCollectionTarget(row.target) && row.target.id === target.id);
       const id = existing?.id ?? crypto.randomUUID();
       save.writes.push(id);
       if (!existing)
         rows.unshift({
           id,
           get target() {
-            return visible() ? { family: 'collection', id: collection.id, title: collection.title } : null;
+            return visible() ? { ...libraryCollectionTarget(collection.id), title: collection.title } : null;
           },
           audience: 'private',
           note: null,
@@ -314,8 +315,8 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!visit || !request.headers.has('authorization')) return;
       const query = new URL(request.url).searchParams;
-      if (query.get('family') !== 'collection' || query.has('postIds')) return;
-      const saved = visit.find(({ target }) => target?.family === 'collection' && target.id === query.get('id'));
+      if (query.get('family') !== 'subject' || query.get('subjectOwner') !== 'library' || query.has('postIds')) return;
+      const saved = visit.find(({ target }) => isLibraryCollectionTarget(target) && target.id === query.get('id'));
       if (collectionSave) {
         if (storyAccountId() !== collectionSave.owner) return { status: 401 };
         if (query.get('id') === collection.id && !saved)
@@ -341,9 +342,13 @@ export const routes: FakeRoute[] = [
       const entries = rows.map(({ id, target, savedAt, audience, note }) => ({
         id,
         audience,
-        target: target ? { family: target.family, id: target.id } : null,
+        target: isLibraryCollectionTarget(target)
+          ? libraryCollectionTarget(target.id)
+          : target
+            ? { family: target.family, id: target.id }
+            : null,
         resource: target,
-        subjectId: target?.family === 'subject' ? target.id : null,
+        subjectId: isCatalogueTarget(target) ? target.id : null,
         addedAt: savedAt,
         updatedAt: savedAt,
         note,

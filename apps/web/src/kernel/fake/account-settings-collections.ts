@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { FakeRoute } from '../fake-modules.ts';
 import { settingsCollection } from './collection-page-stories';
 
@@ -16,7 +17,7 @@ const record = (row: (typeof rows)[number]) => ({
   ...row,
   description: null,
   curatorAccountId: 'story-viewer',
-  membershipKind: 'curated',
+  ...curatedCollectionFields(),
   allowedVisibilityActions: ['private', 'unlisted', 'public'].filter((value) => value !== row.visibility),
   state: 'active',
   memberCount: 0,

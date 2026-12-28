@@ -7,7 +7,7 @@ properties:
 inverseProperties:
   wdt:P1433: 'Œuvres publiées ici'
 typeDescriptions:
-  wd:Q7725310: 'Une série nommée d’œuvres, y compris documentaires ou de médias différents ; une liste personnelle sélectionnée relève d’une Collection.'
+  wd:Q7725310: 'Une série d’œuvres qui porte un nom et peut réunir plusieurs médias. Chaque œuvre peut avoir une place dans la série.'
   schema:BookSeries: 'Une série de livres ; chaque membre s’y rattache par son appartenance à la série et peut préciser sa position.'
 propertyDescriptions:
   wdt:P2635: 'Nombre déclaré de parties en quantité entière non négative de volumes (wd:Q1238720) ou de chapitres (wd:Q1980247).'

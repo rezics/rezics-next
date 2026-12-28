@@ -70,7 +70,7 @@ test('preview captures only exact curated occurrences and confirmed replay prese
     entryKey(),
   );
   const nested = await f.make('private', owner);
-  const target = { family: 'collection', id: nested.id } as const;
+  const target = { family: 'subject', subjectOwner: 'library', id: nested.id } as const;
   const added = await f.send(owner.bearer, 'POST', `/v1/collections/${collection.id}/members`, { target }, entryKey());
   expect(added.status).toBe(201);
   const mixed = (await added.json()).member;
@@ -172,7 +172,7 @@ test('preview captures only exact curated occurrences and confirmed replay prese
     ...dependencies(),
     readResources: async (_actor, targets) =>
       targets.map((resource) =>
-        resource.family === 'collection' && resource.id === nested.id ? { ...resource, title: nested.title } : null,
+        resource.subjectOwner === 'library' && resource.id === nested.id ? { ...resource, title: nested.title } : null,
       ),
   };
   await runCollectionBulkPage(work, { route: key.route, operationId });

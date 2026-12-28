@@ -1,3 +1,4 @@
+import type { COLLECTION_TYPE, CollectionCapability } from '@rezics/definitions/contract';
 import type { ResourceSummary } from '@rezics/operations/resource';
 import type { LibraryCoverSummary } from './capabilities.ts';
 
@@ -51,6 +52,9 @@ export type PublicCollectionDiscoverySummary = PublicCollectionCard &
   (
     | Readonly<{
         membershipKind: 'curated';
+        type: typeof COLLECTION_TYPE;
+        subjectOwner: 'library';
+        capabilities: CollectionCapability[];
         memberCount: number | null;
         orderEpoch: number;
         createdAt: string;

@@ -134,6 +134,7 @@ classes:
       - partOfSeries
       - workFormat
     annotations:
+      collection: { property: schema:isPartOf, direction: inverse, capabilities: [series] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:director, schema:datePublished, schema:numberOfEpisodes]
@@ -205,6 +206,7 @@ classes:
       - partOfSeries
       - workFormat
     annotations:
+      collection: { property: rezics:scene, direction: forward, capabilities: [] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:director, schema:datePublished, schema:duration]
@@ -274,6 +276,7 @@ classes:
       - partOfSeries
       - workFormat
     annotations:
+      collection: { property: schema:isPartOf, direction: inverse, capabilities: [series] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:director, schema:datePublished, schema:numberOfEpisodes]
@@ -341,6 +344,7 @@ classes:
       - genre
       - keywords
     annotations:
+      collection: { property: rezics:scene, direction: forward, capabilities: [] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:director, schema:datePublished, schema:duration]

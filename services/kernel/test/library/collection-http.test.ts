@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import type { CollectionDesignation } from '@rezics/operations/collection-designation';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -37,6 +38,7 @@ const scopes = [
   'collection:update',
   'collection:delete',
   'subject:read',
+  'context:adopt',
   'exposure:open',
 ];
 const credentials = new Map<string, string>();
@@ -243,6 +245,7 @@ test('all Collection routes mount once and declare their exposure, actions and c
     '/v1/collections': ['get', 'post'],
     '/v1/collections/{collectionId}': ['get', 'patch', 'delete', 'post'],
     '/v1/collections/{collectionId}:restore': ['post'],
+    '/v1/collections/{collectionId}/designation': ['get', 'put'],
     '/v1/collections/{collectionId}/metadata-history': ['get'],
     '/v1/collections/{collectionId}/metadata-history/{revision}': ['get'],
     '/v1/collections/{collectionId}/members': ['get', 'post'],
@@ -504,6 +507,49 @@ test('metadata history keeps addressed private revisions owner-only, bounded and
   ).toHaveLength(50);
 });
 
+test('a managed Subject preserves occurrence identity, applies Library visibility and separates capabilities from authority', async () => {
+  const draft = { title: 'A personal album', visibility: 'private', capabilities: ['album', 'playlist'] };
+  const { collection: shelf } = await json<{ collection: CollectionView }>(
+    await request('POST', '/v1/collections', draft),
+    201,
+  );
+  const resource = `/v1/subjects/${shelf.id}`;
+  const query = '?subjectOwner=library';
+  const list = `${resource}/members${query}`;
+  const a = await add(shelf.id, { note: 'First cut' });
+  const b = await add(shelf.id, { note: 'Reprise' });
+  const header = await request('GET', resource + query);
+  expect(header.headers.get('cache-control')).toBe('private, no-store');
+  expect(await json(header)).toMatchObject({
+    subject: { id: shelf.id, type: 'rezics:Collection', labels: { und: draft.title } },
+    collection: { property: 'rezics:member', direction: 'forward', capabilities: ['playlist', 'album'] },
+  });
+  for (const url of [resource + query, list]) {
+    for (const viewer of ['anonymous', 'other'] as const)
+      await problem(await request('GET', url, undefined, viewer), 404, 'not_found');
+  }
+  await problem(await request('GET', resource), 404, 'not_found');
+  await problem(await request('GET', list + '&property=schema:track&direction=forward'), 400, 'invalid_request');
+  const page = await json<{ collection: { revision: number }; members: { id: string; note: string }[] }>(
+    await request('GET', list),
+  );
+  expect(page.members.map(({ id, note }) => [id, note])).toEqual([
+    [a.id, 'First cut'],
+    [b.id, 'Reprise'],
+  ]);
+  const revision = page.collection.revision;
+  const cleared = await json<{ collection: CollectionView }>(
+    await request('PATCH', path(shelf.id), { revision, capabilities: [] }),
+  );
+  expect(cleared.collection.capabilities).toEqual([]);
+  const change = await json(await request('GET', `${path(shelf.id)}/metadata-history/${cleared.collection.revision}`));
+  expect(change).toMatchObject({
+    changedFields: ['capabilities'],
+    before: { capabilities: ['playlist', 'album'] },
+    after: { capabilities: [] },
+  });
+});
+
 test('curator creates replays updates conflicts and deletes with only the contracted public view', async () => {
   const key = randomUUID();
   const draft = { title: 'First', visibility: 'private' };
@@ -516,6 +562,9 @@ test('curator creates replays updates conflicts and deletes with only the contra
     id: expect.any(String),
     curatorAccountId: owner,
     title: 'First',
+    type: 'rezics:Collection',
+    subjectOwner: 'library',
+    capabilities: [],
     description: null,
     presentationKind: null,
     presentationKindSource: 'mixed',
@@ -1170,4 +1219,42 @@ test('a Subject positive withdrawn during FULL presentation stays unavailable un
   await syncSubjectListing({ pool: db.pool }, { subjectId, collectionId: shelf.id });
   const result = await json<{ collections: { id: string }[] }>(await request('GET', url, undefined, 'anonymous'));
   expect(result.collections.map(({ id }) => id)).not.toContain(shelf.id);
+});
+
+test('only Global editors select a catalogue album and an old receipt cannot reinstate a withdrawn claim', async () => {
+  const { subject } = await json<{ subject: { id: string } }>(
+    await request('POST', '/v1/subjects', { type: 'schema:MusicAlbum', labels: { en: 'Studio album' } }),
+    201,
+  );
+  const url = `/v1/subjects/${subject.id}/designation`;
+  const read = async (as: Persona) => json<CollectionDesignation>(await request('GET', url, undefined, as));
+  const initial = await read('owner');
+  const select = { targetRevision: initial.targetRevision, revision: initial.revision, purpose: 'album' };
+  // Both actors have the token scope. Only the owner holds Global editorial authority.
+  expect(initial.canManage).toBe(true);
+  await problem(await request('PUT', url, select, 'other'), 403, 'forbidden');
+  await problem(await request('PUT', url, { ...select, purpose: 'series' }), 400, 'invalid_request');
+  const key = randomUUID();
+  const publish = () => request('PUT', url, select, 'owner', key);
+  const published = await json<CollectionDesignation>(await publish());
+  expect(await json(await publish())).toEqual(published);
+  expect(await read('anonymous')).toMatchObject({
+    canManage: false,
+    designation: { issuer: { kind: 'global' }, purpose: 'album' },
+  });
+  await json(await request('PUT', url, { ...select, revision: published.revision, purpose: null }));
+  await problem(await publish(), 412, 'precondition_failed');
+  expect((await read('anonymous')).designation).toBeNull();
+});
+
+test('a curator cannot issue an unverified designation or substitute Global authority on the same Subject', async () => {
+  const shelf = await collection('public');
+  const url = `${path(shelf.id)}/designation`;
+  const current = await json<CollectionDesignation>(await request('GET', url));
+  expect(current).toMatchObject({ canManage: false, designation: null });
+  const change = { targetRevision: current.targetRevision, revision: current.revision, purpose: 'collection' };
+  await problem(await request('PUT', url, change), 403, 'forbidden');
+  await problem(await request('PUT', `/v1/subjects/${shelf.id}/designation`, change), 404, 'not_found');
+  await json(await request('PATCH', path(shelf.id), { revision: shelf.revision, visibility: 'private' }));
+  await problem(await request('GET', url, undefined, 'anonymous'), 404, 'not_found');
 });

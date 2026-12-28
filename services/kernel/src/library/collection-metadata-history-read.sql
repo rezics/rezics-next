@@ -2,6 +2,7 @@ SELECT revision, transaction_id AS "transactionId", recorded_at AS "recordedAt",
        before_title AS "beforeTitle", after_title AS "afterTitle",
        before_description AS "beforeDescription", after_description AS "afterDescription",
        before_visibility AS "beforeVisibility", after_visibility AS "afterVisibility",
+       before_capabilities AS "beforeCapabilities", after_capabilities AS "afterCapabilities",
        before_presentation_kind AS "beforePresentationKind", after_presentation_kind AS "afterPresentationKind",
        before_cover_media_id AS "beforeCoverMediaId", after_cover_media_id AS "afterCoverMediaId"
 FROM library.collection_metadata_history

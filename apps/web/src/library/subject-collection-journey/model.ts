@@ -1,3 +1,4 @@
+import { parseCollectionCapabilities, type CollectionCapability } from '@rezics/definitions';
 import { libraryListQuery } from '../read-query';
 import { collectionCursor } from './cursor';
 import { firstCollectionVisit, type SubjectCollectionVisit } from './visit';
@@ -20,6 +21,7 @@ export type ChooserCollectionRow = {
   curatorAccountId: string;
   title: string;
   description?: string;
+  capabilities?: CollectionCapability[];
   presentationKind?: string | null;
   presentationLabel?: string;
   previewSubjectId?: string;
@@ -129,6 +131,7 @@ export function projectChooserCollection(row: unknown, subjectId?: string): Choo
   const value = row as Record<string, unknown>;
   if (typeof value.id !== 'string' || !value.id) return null;
   const title = typeof value.title === 'string' ? value.title : value.id;
+  const capabilities = parseCollectionCapabilities(value.capabilities);
   const kind =
     value.presentationKindSource === 'owner' && typeof value.presentationKind === 'string'
       ? value.presentationKind
@@ -157,6 +160,7 @@ export function projectChooserCollection(row: unknown, subjectId?: string): Choo
     ...(typeof value.description === 'string' && value.description.trim()
       ? { description: value.description.trim() }
       : {}),
+    ...(capabilities?.length ? { capabilities } : {}),
     ...(kind === undefined ? {} : { presentationKind: kind }),
     ...(subjectId && includesSubject ? { previewSubjectId: subjectId } : {}),
     ...(isMemberCount(value.memberCount) ? { memberCount: value.memberCount } : {}),

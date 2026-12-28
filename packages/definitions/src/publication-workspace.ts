@@ -85,15 +85,20 @@ function listed(value: unknown) {
 
 function typeShape(definition: unknown) {
   if (!record(definition)) return null;
+  const collection = record(definition.collection) ? definition.collection : {};
   return {
     properties: listed(definition.properties),
     bases: listed(definition.bases),
     facets: listed(definition.facets),
+    memberProperty: collection.property,
+    memberDirection: collection.direction,
+    capabilities: listed(collection.capabilities),
   };
 }
 
 function propertyShape(definition: unknown) {
   if (!record(definition)) return null;
+  const relation = record(definition.relation) ? definition.relation : {};
   return {
     datatype: typeof definition.datatype === 'string' ? definition.datatype : '',
     multivalued: definition.multivalued === true,
@@ -101,6 +106,10 @@ function propertyShape(definition: unknown) {
     units: listed(definition.units),
     qualifiers: listed(definition.qualifiers),
     disclosure: definition.disclosure === 'sourceOrConsent' ? 'sourceOrConsent' : null,
+    group: relation.group,
+    inverse: relation.inverse,
+    order: relation.order,
+    slotKey: relation.slotKey,
   };
 }
 
@@ -144,7 +153,14 @@ export function compareReleases(
     const a = typeShape(left);
     const b = typeShape(right);
     return Boolean(
-      a && b && strings(a.properties, b.properties) && strings(a.bases, b.bases) && strings(a.facets, b.facets),
+      a &&
+      b &&
+      strings(a.properties, b.properties) &&
+      strings(a.bases, b.bases) &&
+      strings(a.facets, b.facets) &&
+      a.memberProperty === b.memberProperty &&
+      a.memberDirection === b.memberDirection &&
+      strings(a.capabilities, b.capabilities),
     );
   });
   const properties = collectionDelta(current.properties, next.properties, (left, right) => {
@@ -156,6 +172,10 @@ export function compareReleases(
       a.datatype === b.datatype &&
       a.multivalued === b.multivalued &&
       a.disclosure === b.disclosure &&
+      a.group === b.group &&
+      a.inverse === b.inverse &&
+      a.order === b.order &&
+      a.slotKey === b.slotKey &&
       strings(a.targets, b.targets) &&
       strings(a.units, b.units) &&
       strings(a.qualifiers, b.qualifiers),

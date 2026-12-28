@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { Window } from 'happy-dom';
 import releaseRecording from '../src/kernel/recorded/definitions-release.json';
 import { libraryBrowserSuite } from './support/library-browser.ts';
@@ -94,7 +95,7 @@ const shelf = {
   title: 'Night shelf',
   description: null,
   visibility: 'public',
-  membershipKind: 'curated',
+  ...curatedCollectionFields(),
   revision: 1,
   memberCount: 3,
   createdAt: stamp,

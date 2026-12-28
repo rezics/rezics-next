@@ -2,7 +2,12 @@ import type { PageAuthor } from '../identity/read';
 import type { LibrarySubject } from '../library/subject-summary';
 import type { FavoriteSort, FavoriteEntry as NativeEntry, FavoritePage as NativePage } from '@rezics/client';
 
-import { isCollectionTarget, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import {
+  collectionTargetIdentity,
+  isCollectionTarget,
+  type CollectionTarget,
+  type ResourceSummary,
+} from '@rezics/operations/resource';
 export type { FavoriteSort, FavoriteStates } from '@rezics/client';
 export type FavoriteTarget = ResourceSummary & {
   subject?: LibrarySubject | undefined;
@@ -55,7 +60,7 @@ function id(value: unknown): string {
 
 export function collectionTarget(value: unknown): CollectionTarget {
   if (!isCollectionTarget(value)) throw new Error('Invalid target');
-  return { family: value.family, id: value.id };
+  return collectionTargetIdentity(value);
 }
 
 export function isFavoriteNote(value: unknown): value is string | null {

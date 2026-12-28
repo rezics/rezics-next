@@ -7,6 +7,7 @@ type LinkSelection = {
   context?: string;
   filter?: string;
   type?: string;
+  collection?: { type: string; revision: number };
   descending?: boolean;
   qualifier?: { property: string; value: string };
 };
@@ -20,6 +21,9 @@ export function linkPageBinding(
 ): CursorBinding {
   const common = {
     subject: selection.subject,
+    ...(selection.collection
+      ? { collectionType: selection.collection.type, collectionRevision: selection.collection.revision }
+      : {}),
     ...(selection.descending ? { descending: true } : {}),
     property: selection.property,
     filter: selection.filter ?? null,

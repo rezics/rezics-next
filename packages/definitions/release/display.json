@@ -1,4 +1,209 @@
 {
+  "collectionProfiles": {
+    "rezics:AIModel": {
+      "property": "rezics:softwarePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:AIModelRelease": {
+      "property": "rezics:softwarePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "schema:Episode": {
+      "property": "rezics:scene",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "schema:Movie": {
+      "property": "rezics:scene",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "schema:TVSeason": {
+      "property": "schema:isPartOf",
+      "direction": "inverse",
+      "capabilities": [
+        "series"
+      ]
+    },
+    "schema:TVSeries": {
+      "property": "schema:isPartOf",
+      "direction": "inverse",
+      "capabilities": [
+        "series"
+      ]
+    },
+    "rezics:Benchmark": {
+      "property": "rezics:includesBenchmark",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "bf:Instance": {
+      "property": "rezics:chapter",
+      "direction": "forward",
+      "capabilities": [
+        "reading"
+      ]
+    },
+    "schema:Book": {
+      "property": "rezics:chapter",
+      "direction": "forward",
+      "capabilities": [
+        "reading"
+      ]
+    },
+    "rezics:Collection": {
+      "property": "rezics:member",
+      "direction": "forward",
+      "capabilities": [
+        "playlist",
+        "album",
+        "series",
+        "reading",
+        "gallery"
+      ]
+    },
+    "wd:Q2620972": {
+      "property": "rezics:arcPart",
+      "direction": "forward",
+      "capabilities": [
+        "series"
+      ]
+    },
+    "schema:VideoGame": {
+      "property": "rezics:gamePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "wd:Q209163": {
+      "property": "rezics:gamePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "schema:PublicationVolume": {
+      "property": "rezics:chapter",
+      "direction": "forward",
+      "capabilities": [
+        "reading"
+      ]
+    },
+    "schema:ComicSeries": {
+      "property": "wdt:P179",
+      "direction": "inverse",
+      "capabilities": [
+        "series",
+        "reading"
+      ]
+    },
+    "schema:MusicEvent": {
+      "property": "rezics:programme",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:DocumentWork": {
+      "property": "rezics:chapter",
+      "direction": "forward",
+      "capabilities": [
+        "reading"
+      ]
+    },
+    "rezics:GameBundle": {
+      "property": "rezics:includedWork",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:GameEdition": {
+      "property": "rezics:includedWork",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:GameLevel": {
+      "property": "rezics:gamePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:GameQuest": {
+      "property": "rezics:gamePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:GameRoute": {
+      "property": "rezics:gamePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:Performance": {
+      "property": "rezics:performedWork",
+      "direction": "forward",
+      "capabilities": [
+        "playlist"
+      ]
+    },
+    "rezics:SoftwareComponent": {
+      "property": "rezics:softwarePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:VideoWork": {
+      "property": "rezics:scene",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "schema:Recipe": {
+      "property": "rezics:recipeStep",
+      "direction": "forward",
+      "capabilities": [
+        "reading"
+      ]
+    },
+    "schema:BookSeries": {
+      "property": "wdt:P179",
+      "direction": "inverse",
+      "capabilities": [
+        "series",
+        "reading"
+      ]
+    },
+    "wd:Q7725310": {
+      "property": "wdt:P179",
+      "direction": "inverse",
+      "capabilities": [
+        "series"
+      ]
+    },
+    "schema:SoftwareApplication": {
+      "property": "rezics:softwarePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "rezics:SoftwareRelease": {
+      "property": "rezics:softwarePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "wd:Q689445": {
+      "property": "rezics:gamePart",
+      "direction": "forward",
+      "capabilities": []
+    },
+    "schema:MusicAlbum": {
+      "property": "schema:track",
+      "direction": "forward",
+      "capabilities": [
+        "playlist",
+        "album"
+      ]
+    },
+    "schema:MusicRelease": {
+      "property": "schema:track",
+      "direction": "forward",
+      "capabilities": [
+        "playlist",
+        "album"
+      ]
+    }
+  },
   "typeDescriptions": {
     "rezics:AIModel": {
       "de": "Ein Modell, das mehrere Anwendungen nutzen können. Zu einem Modell kann es mehrere Versionen geben.",
@@ -229,6 +434,16 @@
       "ko": "지리 목록에서 고유한 이름과 식별 정보를 갖는 도시입니다.",
       "zh-Hans": "在地理目录中有独立名称和标识的城市。",
       "zh-Hant": "在地理目錄中有獨立名稱和識別碼的城市。"
+    },
+    "rezics:Collection": {
+      "de": "Eine Liste von Werken, Beiträgen oder anderen Einträgen, die jemand zusammenstellt oder nach einer Regel auswählt.",
+      "en": "A list of works, posts or other items that someone arranges or selects with a rule.",
+      "es": "Una lista de obras, publicaciones u otros elementos que alguien organiza o selecciona con una regla.",
+      "fr": "Une liste d’œuvres, de publications ou d’autres éléments qu’une personne organise ou sélectionne selon une règle.",
+      "ja": "作品や投稿などを自分で並べたり、条件を指定して集めたりした一覧。",
+      "ko": "작품이나 게시물 등을 직접 정리하거나 조건에 따라 모은 목록입니다.",
+      "zh-Hans": "手动编排或按条件选出的列表，可以包含作品、帖子等不同内容。",
+      "zh-Hant": "手動編排或依條件選出的清單，可包含作品、貼文等不同內容。"
     },
     "schema:Country": {
       "de": "Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.",
@@ -541,14 +756,14 @@
       "zh-Hant": "由多本書組成的叢書，各成員以所屬系列關係連結，並可記錄位置。"
     },
     "wd:Q7725310": {
-      "de": "Eine benannte Werkreihe, auch mit Sachwerken oder verschiedenen Medien; eine persönlich kuratierte Liste ist dagegen eine Collection.",
-      "en": "A named series of creative works, including nonfiction or mixed media; a curated personal list is a Collection instead.",
-      "es": "Una serie de obras con nombre, también de no ficción o medios distintos; una lista personal seleccionada es una Collection.",
-      "fr": "Une série nommée d’œuvres, y compris documentaires ou de médias différents ; une liste personnelle sélectionnée relève d’une Collection.",
-      "ja": "ノンフィクションや複数媒体も含む、名前のある作品シリーズ。個人が選んだ一覧はコレクションとして扱います。",
-      "ko": "논픽션이나 여러 매체를 아우를 수 있는 이름 있는 작품 시리즈입니다. 개인이 고른 목록은 컬렉션으로 다룹니다.",
-      "zh-Hans": "有名称的创作作品系列，可包括非虚构或不同媒介作品；个人策划的列表属于收藏集。",
-      "zh-Hant": "具名稱的創作作品系列，可包含非虛構或不同媒介作品；個人策劃的清單屬於收藏集。"
+      "de": "Eine benannte Werkreihe, die mehrere Medien umfassen kann. Jedes Werk kann eine Position in der Reihe haben.",
+      "en": "A named series of works that can span several media. Each member can have a place in the series.",
+      "es": "Una serie de obras con un nombre común que puede abarcar varios medios. Cada obra puede tener una posición en la serie.",
+      "fr": "Une série d’œuvres qui porte un nom et peut réunir plusieurs médias. Chaque œuvre peut avoir une place dans la série.",
+      "ja": "共通の名前を持つ一連の作品。複数のメディアにまたがることがあり、各作品に順番を付けられます。",
+      "ko": "하나의 이름으로 묶인 일련의 작품입니다. 여러 매체에 걸쳐 있을 수 있으며 각 작품에 순서를 지정할 수 있습니다.",
+      "zh-Hans": "有名称的一组作品，可以跨越不同媒介，每部作品都可以标明在系列中的顺序。",
+      "zh-Hant": "有名稱的一組作品，可橫跨不同媒介，每部作品都能標明在系列中的順序。"
     },
     "schema:SoftwareApplication": {
       "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",

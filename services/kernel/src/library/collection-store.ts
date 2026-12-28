@@ -1,4 +1,5 @@
-import type { ReadingDestination } from '@rezics/operations/resource';
+import { collectionCapabilities } from './collection-capabilities.ts';
+import { nativeTargetFamily, type ReadingDestination } from '@rezics/operations/resource';
 import { jsonObjectParameter } from '../database/json.ts';
 import type { PoolClient } from 'pg';
 import type {
@@ -61,6 +62,7 @@ function asCollection(
     title: row.title,
     description: row.description,
     visibility: row.visibility,
+    capabilities: collectionCapabilities(row.capabilities),
     presentationKind: row.presentationKind,
     coverMediaId: row.coverMediaId,
     state: row.state,
@@ -117,6 +119,7 @@ export async function insertCollection(
       title: collection.title,
       description: collection.description,
       visibility: collection.visibility,
+      capabilities: [...(collection.capabilities ?? [])],
       presentation_kind: collection.presentationKind ?? null,
       cover_media_id: collection.coverMediaId ?? null,
       ...write(context),
@@ -150,6 +153,8 @@ export async function updateCollection(
     title: changes.title,
     description: changes.description,
     visibility: changes.visibility,
+    set_capabilities: changes.capabilities !== undefined,
+    capabilities: [...(changes.capabilities ?? [])],
     set_presentation_kind: changes.presentationKind !== undefined,
     presentation_kind: changes.presentationKind ?? null,
     set_cover_media_id: changes.coverMediaId !== undefined,
@@ -241,7 +246,7 @@ export async function insertMember(
     route,
     collection_id: collectionId,
     member_id: member.id,
-    target_family: member.target.family,
+    target_family: nativeTargetFamily(member.target),
     target_id: member.target.id,
     note: member.note,
     destination: member.destination ? jsonObjectParameter(member.destination) : null,

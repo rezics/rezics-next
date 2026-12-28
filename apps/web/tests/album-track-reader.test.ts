@@ -18,7 +18,7 @@ test('one bounded native window preserves ordering, independent slots and exact 
     ['2', '1', '1'].map((content) => ({ type: 'value', content })),
   );
   expect(new Set(page.rows.map((row) => row.statementId)).size).toBe(3);
-  expect(page.rows[0]?.statement).toEqual(fixture.first.links[0]?.assertion);
+  expect(page.rows[0]?.statement).toEqual(fixture.first.members[0]?.statement);
   expect(page.rows[0]?.statement?.references[0]?.parts[0]?.value.content.precision).toBe(9);
   expect(page.types['schema:MusicRecording']?.text).toBe('recording');
   expect(page.rows[0]?.statement?.qualifiers[2]?.property.id).toBe('source:unknownPosition');
@@ -26,7 +26,7 @@ test('one bounded native window preserves ordering, independent slots and exact 
   expect(page.caughtUp).toBe(false);
   expect(fixture.calls.map((url) => url.pathname)).toEqual([
     `/v1/subjects/${exampleAlbum}`,
-    `/v1/subjects/${exampleAlbum}/links`,
+    `/v1/subjects/${exampleAlbum}/members`,
   ]);
   expect(Object.fromEntries(fixture.calls[1]!.searchParams)).toMatchObject({
     context: exampleAddress.context,
@@ -45,11 +45,12 @@ test('one bounded native window preserves ordering, independent slots and exact 
 test('the album opens ordered tracks first and refuses a pinned return after a revision change', async () => {
   const fixture = albumTrackExample();
   fixture.release.properties['schema:track'] = bundledRelease.properties['schema:track']!;
-  const statement = structuredClone(fixture.first.links[0]!.assertion!);
+  const statement = structuredClone(fixture.first.members[0]!.statement!);
   statement.property.id = 'schema:track';
   statement.value = { type: 'value', content: exampleRecording };
   fixture.respond({
-    relations: [{ statement, summary: fixture.first.links[0]!.summary, related: {} }],
+    collection: { ...fixture.first.collection, property: 'schema:track', direction: 'forward' },
+    members: [{ ...fixture.first.members[0]!, holder: exampleAlbum, statement, related: {} }],
     freshness: fixture.last.freshness,
     next: null,
   });
@@ -57,7 +58,7 @@ test('the album opens ordered tracks first and refuses a pinned return after a r
   expect(page.ok && page.stream?.key).toBe('forward:schema:track');
   expect(page.ok && page.rows[0]?.holder).toBe(exampleAlbum);
   expect(page.ok && page.rows[0]?.summary?.id).toBe(exampleRecording);
-  expect(fixture.calls[1]!.pathname.endsWith('/relations')).toBe(true);
+  expect(fixture.calls[1]!.pathname.endsWith('/members')).toBe(true);
   if (!page.ok) throw new Error('Expected ordered tracks');
   expect(
     await fixture.read({
@@ -82,7 +83,9 @@ test('missing configuration, empty, concealed, invalid continuation and over-bou
   const fixture = albumTrackExample();
   expect(await fixture.read({ ...exampleAddress, cursor: 'unbound' })).toEqual({ ok: false, reason: 'invalid' });
   expect(fixture.calls).toEqual([]);
-  fixture.respond({ ...fixture.first, links: Array(21).fill(fixture.first.links[0]) });
+  fixture.respond({ ...fixture.first, collection: { ...fixture.first.collection, revision: 2 } });
+  expect(await fixture.read()).toEqual({ ok: false, reason: 'unavailable' });
+  fixture.respond({ ...fixture.first, members: Array(21).fill(fixture.first.members[0]) });
   expect(await fixture.read()).toEqual({ ok: false, reason: 'unavailable' });
   const stream = albumTrackStreams(fixture.release, 'en')[0]!;
   fixture.respond({ ...fixture.first, next: 'same' });
@@ -92,7 +95,7 @@ test('missing configuration, empty, concealed, invalid continuation and over-bou
   });
   fixture.respond({
     ...fixture.first,
-    links: [{ ...fixture.first.links[0]!, summary: { ...fixture.first.links[0]!.summary!, id: exampleAlbum } }],
+    members: [{ ...fixture.first.members[0]!, summary: { ...fixture.first.members[0]!.summary!, id: exampleAlbum } }],
   });
   expect(await fixture.read()).toEqual({ ok: false, reason: 'unavailable' });
   const noRelease = Promise.reject(new Error('Definitions unavailable'));

@@ -34,6 +34,7 @@ classes:
       - associatedMedia
       - duration
     annotations:
+      collection: { property: rezics:scene, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/CreativeWork
   Scene:
     is_a: CreativeWork
@@ -65,6 +66,7 @@ classes:
       - gamePart
       - gameChoice
     annotations:
+      collection: { property: rezics:gamePart, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/CreativeWork
   GameQuest:
     is_a: CreativeWork
@@ -81,6 +83,7 @@ classes:
       - gamePart
       - gameChoice
     annotations:
+      collection: { property: rezics:gamePart, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/CreativeWork
   GameLevel:
     is_a: CreativeWork
@@ -97,6 +100,7 @@ classes:
       - gamePart
       - gameChoice
     annotations:
+      collection: { property: rezics:gamePart, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/CreativeWork
   GameEnding:
     is_a: CreativeWork
@@ -125,6 +129,7 @@ classes:
       - editionOfGame
       - includedWork
     annotations:
+      collection: { property: rezics:includedWork, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/CreativeWork
   GameBundle:
     is_a: CreativeWork
@@ -139,6 +144,7 @@ classes:
       - bundleOfGame
       - includedWork
     annotations:
+      collection: { property: rezics:includedWork, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/CreativeWork
   Performance:
     is_a: CreativeWork
@@ -155,6 +161,7 @@ classes:
       - performanceRecording
       - duration
     annotations:
+      collection: { property: rezics:performedWork, direction: forward, capabilities: [playlist] }
       schema_org_type: https://schema.org/CreativeWork
   DocumentWork:
     is_a: CreativeWork
@@ -169,6 +176,7 @@ classes:
       - chapterEntry
       - hasFile
     annotations:
+      collection: { property: rezics:chapter, direction: forward, capabilities: [reading] }
       schema_org_type: https://schema.org/CreativeWork
   SoftwareComponent:
     is_a: CreativeWork
@@ -184,6 +192,7 @@ classes:
       - documentation
       - hasFile
     annotations:
+      collection: { property: rezics:softwarePart, direction: forward, capabilities: [] }
       schema_org_type: https://schema.org/CreativeWork
   RecipeStep:
     is_a: CreativeWork

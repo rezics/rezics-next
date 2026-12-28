@@ -1,4 +1,10 @@
-import { sameResource, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import {
+  collectionTargetIdentity,
+  isCatalogueTarget,
+  sameResource,
+  type CollectionTarget,
+  type ResourceSummary,
+} from '@rezics/operations/resource';
 import type { BulkOperation, OperationAddress } from './bulk-operation-recovery-native';
 import type { BulkUndoOutcome, BulkUndoRead } from './bulk-operation-undo-evidence';
 import type {
@@ -51,7 +57,7 @@ export function captureBulkOccurrenceRemove(
     if (!target?.id || (member.subjectId !== undefined && member.subjectId !== subject?.id))
       return { ok: false, reason: 'unavailable' };
     // Keep only typed identity. Private labels and Post context do not belong in a receipt.
-    targets.push(Object.freeze({ memberId, target: Object.freeze({ family: target.family, id: target.id }) }));
+    targets.push(Object.freeze({ memberId, target: Object.freeze(collectionTargetIdentity(target)) }));
   }
   return Object.freeze({
     ok: true,
@@ -315,7 +321,7 @@ export function selectedOccurrence(capture: BulkOccurrenceRemoveCapture, outcome
     ({ memberId, target }) =>
       memberId === outcome.memberId &&
       sameResource(outcome.target, target) &&
-      outcome.subjectId === (target.family === 'subject' ? target.id : null),
+      outcome.subjectId === (isCatalogueTarget(target) ? target.id : null),
   );
 }
 

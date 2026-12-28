@@ -3,6 +3,7 @@ import { Value } from 'typebox/value';
 import type { LibraryExportPage, LibraryExportStatus } from '../index.ts';
 import { parseRetryAfterDeadline } from '../problem.ts';
 import { readingShelfTools } from './reading-shelf.ts';
+import { collectionDesignationTools } from './collection-designation.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
@@ -111,7 +112,7 @@ function exportPage(page: LibraryExportPage, exportId: string, accountId: string
 }
 
 export function libraryTools(context: AgentContext, allowLibraryExport: boolean) {
-  const shelf = [continueTool(context), ...readingShelfTools(context)];
+  const shelf = [continueTool(context), ...readingShelfTools(context), ...collectionDesignationTools(context)];
   if (allowLibraryExport !== true) return shelf;
   const capture = (exportId: string) => context.kernel().libraryExports({ id: exportId });
   return [

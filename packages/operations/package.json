@@ -17,6 +17,7 @@
     "./reading-report": "./src/reading-report.ts",
     "./fic": "./src/fic.ts",
     "./reading-signals": "./src/reading-signals.ts",
+    "./collection-designation": "./src/collection-designation.ts",
     "./fic-file": "./src/fic-file.ts",
     "./fic-source": "./src/fic-source.ts",
     "./fic-post": "./src/fic-post.ts"

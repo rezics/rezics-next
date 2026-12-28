@@ -78,8 +78,10 @@ test('continuation keeps the native anchor, property, language and cursor withou
   if (!first.ok || !first.stream) throw new Error('Expected a current page');
   const next = await fixture.transport.read(first.stream.key, first.next!, first.session);
   expect(next.ok && next.rows[0]!.summary?.label?.value).toBe('Volume Ten');
+  expect(next.ok && next.rows[0]?.statementId).not.toBe(first.rows[0]?.statementId);
+  expect(next.ok && next.rows[0]?.statement?.qualifiers[0]?.value).toEqual({ type: 'value', content: '10' });
   expect(next.ok && next.next).toBeNull();
-  const calls = fixture.calls.filter((call) => call.path.endsWith('/links'));
+  const calls = fixture.calls.filter((call) => call.path.endsWith('/members'));
   expect(calls[1]!.query).toMatchObject({ property: 'wdt:P179', cursor: 'native-next', language: 'ja', limit: '20' });
   expect(calls[1]!.session).toBe('parts-session');
   expect(fixture.calls.filter((call) => call.path === `/v1/subjects/${workPartId}`)).toHaveLength(0);

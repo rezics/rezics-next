@@ -1,4 +1,4 @@
-import { COLLECTION_TARGET_FAMILIES, isCollectionTarget } from '@rezics/operations/resource';
+import { COLLECTION_TARGET_FAMILIES, isCatalogueTarget, isCollectionTarget } from '@rezics/operations/resource';
 import * as v from 'valibot';
 import { routedIdSchema } from '../../kernel/routed-id';
 
@@ -15,17 +15,20 @@ export const collectionCurator = v.variant('state', [
     reason: v.picklist(['deidentified', 'withheld', 'native_projection']),
   }),
 ]);
+const memberFields = {
+  id: v.string(),
+  title: v.nullable(v.pipe(v.string(), v.maxLength(160))),
+  threadId: v.exactOptional(id),
+};
 const memberResource = v.pipe(
-  v.strictObject({
-    id: v.string(),
-    family: v.picklist(COLLECTION_TARGET_FAMILIES),
-    title: v.nullable(v.pipe(v.string(), v.maxLength(160))),
-    threadId: v.exactOptional(id),
-  }),
+  v.union([
+    v.strictObject({ ...memberFields, family: v.literal('subject'), subjectOwner: v.literal('library') }),
+    v.strictObject({ ...memberFields, family: v.picklist(COLLECTION_TARGET_FAMILIES) }),
+  ]),
   v.check(
     (value) =>
       isCollectionTarget(value) &&
-      value.family !== 'subject' &&
+      !isCatalogueTarget(value) &&
       (value.family === 'post' ? !!value.threadId : !value.threadId),
   ),
 );

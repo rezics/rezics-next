@@ -7,7 +7,7 @@ properties:
 inverseProperties:
   wdt:P1433: 'Enthaltene Werke'
 typeDescriptions:
-  wd:Q7725310: 'Eine benannte Werkreihe, auch mit Sachwerken oder verschiedenen Medien; eine persönlich kuratierte Liste ist dagegen eine Collection.'
+  wd:Q7725310: 'Eine benannte Werkreihe, die mehrere Medien umfassen kann. Jedes Werk kann eine Position in der Reihe haben.'
   schema:BookSeries: 'Eine Buchreihe; jedes Mitglied verweist mit der Serienzugehörigkeit auf sie und kann seine Position angeben.'
 propertyDescriptions:
   wdt:P2635: 'Angegebene Teilezahl als nichtnegative ganzzahlige Menge in Bänden (wd:Q1238720) oder Kapiteln (wd:Q1980247).'

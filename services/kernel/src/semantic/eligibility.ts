@@ -699,7 +699,7 @@ export async function readAuthorizedSubjectIdentity(
   observeGlobalHeads = false,
 ) {
   const identity = await readSubjectIdentity.run(
-    preparedStatementClient(client, readSubjectIdentity['~standard'].query.text, 'semantic_subject_identity_v3'),
+    preparedStatementClient(client, readSubjectIdentity['~standard'].query.text, 'semantic_subject_identity_v4'),
     {
       route,
       subject_id: subject,

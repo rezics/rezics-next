@@ -11,15 +11,19 @@ Open a membership’s technical details to copy its statement, holder, target an
 direction the album holds the statement about the recording or composition. An inverse membership lives
 on the listed item and points to the album. Its summary names the holder.
 
-Open the ordered forward `schema:track` stream first. A disclosed entry can point to the composition or to
-one recording. An album can list songs before any audio is available. The editor next to the reader owns
-searching for an existing Subject, linking it or creating a missing Subject. It also links a recording to
+Start with the [active collection profile](../work-parts.ts) for `schema:MusicAlbum`. The current
+Release selects forward `schema:track`. Read one window from `GET /v1/subjects/:id/members` with
+the selected property, direction, context, language and cursor. Check the album identity, revision,
+context, property and direction against the exact Subject read. Reject a partial result, an invalid
+occurrence or a target belonging to a different owner. Each continuation and return repeats these
+checks before replacing the accepted window.
+
+An entry can point to a composition or recording even before audio is available. The editor beside
+the reader owns finding or creating each Subject, adding it to the album and linking a recording to
 the composition it performs through `schema:recordingOf`.
 
-Use the existing work-parts owner's canonical `bf:hasPart` forward and `schema:isPartOf`, `wdt:P179`,
-`wdt:P1433`, `wdt:P361` inverse streams only when the effective Release admits them. Story arcs keep their
-separate owner. Each stream stays separate, in native order; a row is keyed by holder and statement, never by
-recording or label. All qualifiers and reference parts retain their native value state and precision with
+Use ordered membership streams admitted by Definitions in either direction. Each stream keeps its
+native order. The holder and statement identify a row even when a recording appears twice. All qualifiers and reference parts retain their native value state and precision with
 released labels or the raw property ID. Unknown source vocabulary remains visible in provenance and the
 existing correction reader. No local date, disc position, target type, release association or recording is inferred.
 
@@ -56,16 +60,17 @@ is rebound to replacement viewer authority. The stable heading receives focus if
 
 ## Playback
 
-Use **Collections** on a composition or recording to start a playlist or add it to an existing curated
-Collection. **Add another entry** gives the same recording an independent position. A page of compositions,
-recordings or both displays **Playlist** even when no audio exists. Each title carries a return to its own
-Collection occurrence.
+Use **Collections** on a composition or recording to create a list or add the work to an existing
+one. Choose **Playlist** in **Features and appearance** to enable queue repeat. The feature remains
+visible even in an empty list or one containing only compositions. **Add another entry** gives the
+same recording an independent position. Each title returns to its own Collection occurrence.
 
-Recording pages, ordered album and edition tracks, and the current list or grid of playlist members share
-[one player](../music-playback.tsx). A playlist follows the visible page's order and filters. Only disclosed,
-named recordings can enter the queue. Repeated occurrences play in sequence, sharing the same recording file.
-Missing audio, withheld targets, spoilers above the reader's setting and compositions are skipped. The queue
-never requests another page. A Play control appears when a file is available. Playback starts on user action.
+Recording pages, album and edition streams with the playlist capability, and mixed Collections share
+[one player](../music-playback.tsx). The queue follows the visible page’s order and filters. Only
+disclosed, named recordings enter the queue. Repeated occurrences play in sequence, sharing one file.
+A Post between recordings keeps its position and link. The player skips Posts, missing audio, withheld
+targets, spoilers above the reader’s setting and compositions. The queue never requests another page.
+Play appears when a file is available. Playback starts on user action.
 
 For public delivery, include only audio cleared for unrestricted public access in
 `apps/web/public/recordings/<recording-uuid>.<format>`. In [public-recordings.json](../public-recordings.json)
@@ -82,7 +87,7 @@ decoding and seeking, and reports missing or unsupported audio at the player.
 ## Cost
 
 One initial window costs one exact album read, one active-definition read, one immutable Release read and at most
-one relations/links page. Each deliberate next/retry/stream/restart repeats that same bounded plan. Definition
+one Subject members page. Each deliberate next/retry/stream/restart repeats that same bounded plan. Definition
 reads retain their existing 4 MiB, 1,024-Type and 4,096-property limits; at most 64 streams are retained. The
 ordinary scalar profile has its own existing three-read plan. This reader starts no session/exposure or target
 reads and performs no writes. Only one request can be initiated at a time per window; no polling or prefetch runs.

@@ -1,3 +1,4 @@
+import { isCatalogueTarget } from '@rezics/operations/resource';
 import { readPageAuthors } from '../identity/read';
 import { kernelClient, requestLocale } from '../kernel/client';
 import { getLocale } from '../paraglide/runtime.js';
@@ -33,7 +34,7 @@ export async function presentSavedTargets(
   authorization?: string,
 ) {
   const targets = entries.flatMap(({ target }) =>
-    target && 'family' in target && target.family === 'subject' ? [target] : [],
+    target && 'family' in target && isCatalogueTarget(target) ? [target] : [],
   );
   const posts = entries.flatMap(({ target }) =>
     authorization && target && 'family' in target && target.family === 'post' && target.post

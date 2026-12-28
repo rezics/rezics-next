@@ -2,7 +2,7 @@
 -- first recent page. Leave at least one recent row as a real continuation anchor.
 WITH eligible AS NOT MATERIALIZED (
   SELECT c.collection_id AS id, c.curator_account_id AS "curatorAccountId", c.title,
-         c.description, c.visibility, c.presentation_kind AS "presentationKind",
+         c.description, c.visibility, c.capabilities, c.presentation_kind AS "presentationKind",
          c.cover_media_id AS "coverMediaId", c.source_generation::text AS "sourceGeneration",
          c.membership_kind AS "membershipKind", c.builtin_kind AS "builtinKind", c.revision,
          c.member_count AS "memberCount", c.order_epoch AS "orderEpoch",
@@ -35,7 +35,7 @@ candidates AS (
   SELECT * FROM recent
   WHERE id <> ALL(:excluded::uuid[]) AND id NOT IN (SELECT id FROM suggestions)
 )
-SELECT id, "curatorAccountId", title, description, visibility, "presentationKind", "coverMediaId",
+SELECT id, "curatorAccountId", title, description, visibility, capabilities, "presentationKind", "coverMediaId",
        "sourceGeneration", "membershipKind", "builtinKind", revision, "memberCount", "orderEpoch",
        "createdAt", "updatedAt", priority < 2 AS promoted,
        COALESCE(to_char(stamp AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '') AS "updatedAtExact"

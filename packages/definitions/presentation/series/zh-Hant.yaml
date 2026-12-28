@@ -7,7 +7,7 @@ properties:
 inverseProperties:
   wdt:P1433: '收錄作品'
 typeDescriptions:
-  wd:Q7725310: '具名稱的創作作品系列，可包含非虛構或不同媒介作品；個人策劃的清單屬於收藏集。'
+  wd:Q7725310: '有名稱的一組作品，可橫跨不同媒介，每部作品都能標明在系列中的順序。'
   schema:BookSeries: '由多本書組成的叢書，各成員以所屬系列關係連結，並可記錄位置。'
 propertyDescriptions:
   wdt:P2635: '來源明示的系列部分數，以卷（wd:Q1238720）或章（wd:Q1980247）為單位的非負整數數量記錄。'

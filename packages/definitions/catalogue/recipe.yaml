@@ -42,6 +42,7 @@ classes:
       - keywords
       - suitableForDiet
     annotations:
+      collection: { property: rezics:recipeStep, direction: forward, capabilities: [reading] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:cookTime, schema:suitableForDiet]

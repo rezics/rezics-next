@@ -93,7 +93,7 @@ beforeAll(async () => {
   await json(source, 'PUT', `/v1/libraryPins/${collectionId}`, { revision: 0 });
   const mixed = await json(source, 'POST', '/v1/collections', { title: 'Mixed', visibility: 'private' }, 201);
   const path = `/v1/collections/${mixed.collection.id}/members`;
-  const target = { family: 'collection', id: collectionId };
+  const target = { family: 'subject', subjectOwner: 'library', id: collectionId };
   const first = await json(source, 'POST', path, { target, note: 'last' }, 201);
   const middle = await json(
     source,
@@ -140,7 +140,7 @@ test('mixed occurrences retain exact targets and independent order only for an a
     expect(chosen.review.unavailableOccurrenceIds).toHaveLength(owner === source ? 0 : 2);
     const done = await json(owner, 'POST', root + '/apply', chosen.confirmation);
     const members = (await json(owner, 'GET', `/v1/collections/${done.collectionId}/members`)).members;
-    const target = { family: 'collection', id: collectionId };
+    const target = { family: 'subject', subjectOwner: 'library', id: collectionId };
     const middle = { target: { family: 'subject', id: subject }, note: 'middle' };
     expect(members).toMatchObject(
       owner === source ? [{ target, note: 'first' }, middle, { target, note: 'last' }] : [middle],

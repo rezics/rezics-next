@@ -92,7 +92,7 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
     if (enabled('api')) tools.push(...catalogueTools(context));
     if (options.topics?.includes('reading'))
       tools.push(...readingTools(context, !!(options.token || options.accountId)));
-    if (enabled('subjects')) tools.push(...subjectTools(context));
+    if (enabled('subjects')) tools.push(...subjectTools(context, options.topics?.includes('library') === true));
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
     if (options.topics?.includes('openings'))
       tools.push(...openingTools(context, options.origin, options.openingSelection));

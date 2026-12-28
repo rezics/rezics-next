@@ -77,7 +77,9 @@ test('native private favorites preserve the owner’s notes and order through cu
       posts: [],
     });
     expect((await page(owner)).entries).toMatchObject([{ target: resource, subjectId: null }]);
-    expect((await save(owner, { family: 'collection', id: empty.collectionId })).status).toBe(400);
+    expect((await save(owner, { family: 'subject', subjectOwner: 'library', id: empty.collectionId })).status).toBe(
+      400,
+    );
     expect((await call(owner, 'PUT', favorites + '/target', { target: resource, audience: 'public' })).status).toBe(
       400,
     );
@@ -98,9 +100,17 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect(reference.status).toBe(201);
     const collectionId = reference.value.collection.id;
     expect((await call(owner, 'PUT', favorites + '/target', { target: resource, collectionId })).status).toBe(400);
-    const linked = { family: 'collection', id: collectionId } as const;
+    const linked = { family: 'subject', subjectOwner: 'library', id: collectionId } as const;
     const link = await save(owner, linked);
     expect(link.status).toBe(200);
+    expect(await get(owner, favorites + '/states?' + new URLSearchParams(linked))).toMatchObject({
+      status: 200,
+      value: { available: true, favorite: { id: link.value.id } },
+    });
+    expect(await get(owner, favorites + '/states?family=subject&id=' + collectionId)).toMatchObject({
+      status: 200,
+      value: { available: false, favorite: null },
+    });
     expect((await page(owner)).entries).toMatchObject([
       { id: link.value.id, target: linked, resource: { ...linked, title: 'Reference' } },
       { id: saved.value.id, target: resource },

@@ -38,6 +38,7 @@ classes:
       - alternateName
       - creativeWorkStatus
     annotations:
+      collection: { property: rezics:gamePart, direction: forward, capabilities: [] }
       facets: stylisticallyComparableTo distributedOn
       library:
         id: game.playing
@@ -218,6 +219,7 @@ classes:
       - numberOfPlayers
       - expansionOf
     annotations:
+      collection: { property: rezics:gamePart, direction: forward, capabilities: [] }
       library:
         id: game.addon
         entryStateSet:

@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { FeedItem, FeedPage } from '../src/features/pages/home-feed-read';
@@ -53,7 +54,7 @@ const shared = {
 };
 const curated = {
   ...shared,
-  membershipKind: 'curated' as const,
+  ...curatedCollectionFields(),
   memberCount: 4,
   orderEpoch: 1,
   createdAt: '2026-11-01T00:00:00Z',

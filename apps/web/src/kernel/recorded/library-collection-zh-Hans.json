@@ -1,6 +1,10 @@
 {
   "collection": {
     "id": "01a186da-7942-729f-85dd-1a12609e7990",
+    "type": "rezics:Collection",
+    "subjectOwner": "library",
+    "membershipKind": "curated",
+    "capabilities": [],
     "curatorAccountId": "01a186d9-4a54-7793-bc31-1a12a4175e35",
     "title": "Books I come back to",
     "description": "Short novels I reread every few years, in the order I would hand them to a friend.",

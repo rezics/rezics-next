@@ -38,6 +38,7 @@ classes:
       - byArtist
       - track
     annotations:
+      collection: { property: schema:track, direction: forward, capabilities: [playlist, album] }
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, schema:genre]
@@ -76,6 +77,7 @@ classes:
       - musicBy
       - contributor
     annotations:
+      collection: { property: schema:track, direction: forward, capabilities: [playlist, album] }
       library:
         id: music.release
         copies:

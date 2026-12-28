@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, test } from 'bun:test';
 import { renderedDocument } from './support/rendered-document';
 import { createElement } from 'react';
@@ -32,7 +33,7 @@ function collectionCard(id: string, title: string, description: string | null) {
     presentationKindSource: 'owner' as const,
     cover: null,
     coverSource: 'none' as const,
-    membershipKind: 'curated' as const,
+    ...curatedCollectionFields(),
     memberCount: 7,
     orderEpoch: 2,
     createdAt: '2026-11-01T00:00:00Z',

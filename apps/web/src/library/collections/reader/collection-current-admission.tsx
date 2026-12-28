@@ -10,7 +10,11 @@ import { sessionQuery, useSession } from '../../../session';
 export type CollectionOperation =
   | Extract<
       GatedOperation,
-      `collection.${string}` | `collection_member.${string}` | `fic.${string}` | `reading_feedback.${string}`
+      | `collection.${string}`
+      | `collection_designation.${string}`
+      | `collection_member.${string}`
+      | `fic.${string}`
+      | `reading_feedback.${string}`
     >
   | 'collection_member.restore'
   | 'collection_member.batch_remove'

@@ -1,5 +1,6 @@
+import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { SearchText } from '../../../../../packages/search-text/src/index.ts';
-import { isCollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, isCollectionTarget } from '@rezics/operations/resource';
 import { exampleSearchLink } from './search-link';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -375,8 +376,7 @@ const editVisit: NonNullable<FakeRoute['story']> = async ({ request, match }) =>
     };
   } else if (request.method === 'POST') {
     if (body.expectedVisibility !== metadata.visibility) return { status: 409, code: 'conflict' };
-    const item =
-      isCollectionTarget(body.target) && body.target.family === 'subject' && reviewItemMap.get(body.target.id);
+    const item = isCollectionTarget(body.target) && isCatalogueTarget(body.target) && reviewItemMap.get(body.target.id);
     if (!item) return invalid;
     const member = reviewMember(
       item,
@@ -604,7 +604,7 @@ export function collectionReviewCard(kind: ReviewCollection, members: ReturnType
       label: item.curator.displayName,
       destination: typeof kind === 'number' || kind === 'readingGroup' ? (`/@${item.curator.handle}` as const) : null,
     },
-    membershipKind: 'curated' as const,
+    ...curatedCollectionFields(item.capabilities),
     memberCount: members.length,
     orderEpoch: 1,
     createdAt: item.createdAt,

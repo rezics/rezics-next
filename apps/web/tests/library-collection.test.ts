@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
@@ -36,10 +37,9 @@ type Member = {
   addedAt: string;
   subject: Subject;
 };
-type Shelf = {
+type Shelf = ReturnType<typeof curatedCollectionFields> & {
   id: string;
   curatorAccountId: string | null;
-  membershipKind: 'curated';
   title: string;
   description: string | null;
   visibility: Visibility;
@@ -76,7 +76,7 @@ function shelf(
   return {
     id: id(n),
     curatorAccountId: curator?.id ?? null,
-    membershipKind: 'curated',
+    ...curatedCollectionFields(),
     title,
     description,
     visibility,

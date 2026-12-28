@@ -27,7 +27,7 @@ The adjacent catalogue editor owns changes to the track list.
 
 One selected stream follows native direction and order. Forward item relations must admit this release and target a
 released music identity; inverse relations must target this release and be admitted on a released music identity.
-The default window is admitted `schema:track`. Canonical containment still uses `bf:hasPart`/`schema:hasPart` forward
+The active Collection profile selects the default window and its playback capability. For music releases the current stream is forward `schema:track`. Canonical containment still uses `bf:hasPart`/`schema:hasPart` forward
 and `schema:isPartOf`/`wdt:P361`/`wdt:P1433` inverse when those streams are selected. Listing-occurrence Concepts on
 `wdt:P642` keep repeated recording slots distinct; `rezics:MusicMedium` stays unpublished. No album, file or generic
 CreativeWork target is relabelled as a recording or medium. Rows retain holder, statement, slot qualifiers and summary

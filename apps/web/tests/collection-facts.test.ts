@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
@@ -65,7 +66,7 @@ function source(kind: 'curated' | 'dynamic', status = 200) {
       return Response.json({
         collection: {
           id: collectionId,
-          membershipKind: kind,
+          ...(kind === 'curated' ? curatedCollectionFields() : { membershipKind: kind }),
           curatorAccountId: 'curator',
           title: 'Supplied facts',
           description: null,

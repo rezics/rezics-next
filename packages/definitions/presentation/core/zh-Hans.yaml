@@ -1,4 +1,5 @@
 types:
+  rezics:Collection: '收藏集'
   rezics:Platform: '平台'
   wd:Q2095: 食物
   wd:Q2620972: '故事篇章'
@@ -159,6 +160,7 @@ inverseProperties:
   rezics:releaseGroup: '此发布组的文件'
   schema:containedInPlace: '包含地点'
 typeDescriptions:
+  rezics:Collection: '手动编排或按条件选出的列表，可以包含作品、帖子等不同内容。'
   rezics:Platform: '提供作品或软件的服务。运营方和客户端应用各有独立条目。'
   wd:Q2095: '可食用的食物或物质，如面粉；食谱则描述如何制作食物。'
   wd:Q2620972: '作品中有名称且按顺序排列的一段集数或章节范围，以首尾编号界定。'

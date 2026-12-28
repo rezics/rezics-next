@@ -1,3 +1,4 @@
+import { collectionCapabilities } from '../../library/collections/collection-capabilities';
 import { musicPlaylists } from './music-showcase';
 import type { FakeRoute } from '../fake-modules';
 import collections from '../recorded/library-collections.json';
@@ -37,12 +38,14 @@ function shelf(
   description: string | null,
   index: number,
   visibility: string,
+  capabilities: unknown = [],
 ) {
   return {
     ...collections.collections[0]!,
     id: fixtureId('collection', 7200 + index),
     title,
     description,
+    capabilities: collectionCapabilities(capabilities),
     presentationKind,
     presentationKindSource: presentationKind ? 'owner' : 'mixed',
     visibility,
@@ -60,13 +63,14 @@ export async function createSubjectCollectionFixture(request: Request) {
   if (!key) return { status: 400, code: 'invalid_request' };
   const replay = creations.get(key);
   if (replay) return { status: 201, collection: { id: replay } };
-  const { title, presentationKind, description, visibility } = (await request.json()) as {
+  const { title, presentationKind, description, visibility, capabilities } = (await request.json()) as {
+    capabilities?: unknown;
     title: string;
     presentationKind: string | null;
     description: string | null;
     visibility: string;
   };
-  const row = shelf(title, presentationKind, description, library.length, visibility);
+  const row = shelf(title, presentationKind, description, library.length, visibility, capabilities);
   library.push(row);
   visit.set(row.id, { placements: new Map<string, string>(), visibility, publishOnAdd: false });
   creations.set(key, row.id);

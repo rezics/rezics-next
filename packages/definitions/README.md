@@ -30,6 +30,7 @@ preserves the same meaning for every existing user of the term.
 | A value, credit, classification or citation about one Subject | [Statements and evidence](docs/evidence.md) and the [catalogue editor](../../docs/catalogue/create.md) |
 | A place, role or relationship that already has a term | [Shared terms, direction and qualifiers](docs/relations.md). Check the target range and exact holder before adding a slot to another Type. |
 | A distinct work, edition, part, release or file | [Works and versions](docs/works.md) and [software, assets and distribution](docs/software.md). Reuse the Type if only the instance is new. |
+| An ordered set of members, such as tracks or chapters | [Choose a collection stream](docs/authoring.md#choose-a-collection-stream) on the existing Type. |
 | An editor label, explanation, cover frame or result field | [Presentation](docs/presentation.md). Use a facet for filtering and a list hint for display. |
 | A community default or a relation local to one Context | [Context defaults](docs/authoring.md#context-defaults-and-saved-filters) or a [term extension](docs/authoring.md#term-extensions) |
 | A genuinely different reusable property or Type | [Author and validate a definition](docs/authoring.md). Give changed meaning a new identifier. |

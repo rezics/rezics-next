@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
+import { COLLECTION_TYPE, type PropertyDefinition, type TypeDefinition } from '@rezics/definitions';
 import { checkSubjectStructure, type Violation } from '@rezics/definitions/validate';
 import type { CreateAuthority } from './identity-intake';
 import type { StatementInput } from './statement-editor';
@@ -70,6 +70,7 @@ export function createTypes(
 ): CreateType[] {
   return Object.entries(release.types)
     .flatMap(([id, definition]) => {
+      if (id === COLLECTION_TYPE) return [];
       const label = pickText(definition.labels ?? {}, locale).text;
       if (!label) return [];
       const bases = (definition.bases ?? []).filter((base) => typeof base === 'string' && base.length > 0);

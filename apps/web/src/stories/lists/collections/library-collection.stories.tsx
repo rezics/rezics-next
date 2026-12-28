@@ -575,6 +575,16 @@ export const DestinationOverflow: Story = {
   },
 };
 
+export const MixedAlbum: Story = {
+  name: 'Mixed album with a score and a reply',
+  render: () => render('mixed-album', 'Signed Out'),
+};
+
+export const MixedPlaylist: Story = {
+  name: 'Mixed playlist with a repeated recording',
+  render: () => render('mixed-playlist'),
+};
+
 export const MixedTypes: Story = {
   name: 'Different kinds of work',
   render: () => <PageStory visitor="Signed In" path={`/collections/${collectionReadStoryIds.mixed}`} />,

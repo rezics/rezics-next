@@ -84,6 +84,7 @@ import { readingInsightsRoutes } from '../library/reading-insights-routes.ts';
 import { yearlyCompletionGoalRoutes } from '../library/yearly-goal-routes.ts';
 import { diaryRoutes } from '../library/diary-routes.ts';
 import { readingSignalsRoutes } from '../library/reading-signals-routes.ts';
+import { collectionDesignationRoutes } from '../library/collection-designation-routes.ts';
 import { ficRoutes } from '../library/fic-routes.ts';
 import { hostedReadingRoutes } from '../library/hosted-reading-routes.ts';
 import { createSessionCommands } from '../library/sessions.ts';
@@ -738,6 +739,13 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   host.bindReading(() => contentDependencies.access);
+  collectionDesignationRoutes(app, {
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    tokens,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
   readingSignalsRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -981,6 +989,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   // Collection FULL facts use this server route key and the admitted route job deadline.
   collectionRoutes(app, {
+    exposeSubjects: host.exposeCollectionSubjects,
     readFavorites: (actor, options, deadline) => listFavorites(contentDependencies, actor, options, deadline),
     readResources,
     pool: dependencies.pool,
@@ -1227,6 +1236,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
   ReturnType<typeof readingSignalsRoutes> &
+  ReturnType<typeof collectionDesignationRoutes> &
   ReturnType<typeof ficRoutes> &
   ReturnType<typeof hostedReadingRoutes> &
   ReturnType<typeof diaryRoutes> &

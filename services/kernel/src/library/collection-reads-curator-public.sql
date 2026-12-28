@@ -10,7 +10,7 @@ WITH args AS NOT MATERIALIZED (
 candidates AS (
   (
     SELECT collection.collection_id AS id, collection.curator_account_id AS "curatorAccountId", collection.title,
-           collection.description, collection.visibility, collection.presentation_kind AS "presentationKind",
+           collection.description, collection.visibility, collection.capabilities, collection.presentation_kind AS "presentationKind",
            collection.cover_media_id AS "coverMediaId", collection.source_generation::text AS "sourceGeneration", collection.membership_kind AS "membershipKind", collection.builtin_kind AS "builtinKind", collection.revision, collection.member_count AS "memberCount", collection.order_epoch AS "orderEpoch",
            collection.created_at::text AS "createdAt", collection.updated_at::text AS "updatedAt",
            collection.updated_at AS "updatedAtOrder",
@@ -29,7 +29,7 @@ candidates AS (
   UNION ALL
   (
     SELECT collection.collection_id AS id, collection.curator_account_id AS "curatorAccountId", collection.title,
-           collection.description, collection.visibility, collection.presentation_kind AS "presentationKind",
+           collection.description, collection.visibility, collection.capabilities, collection.presentation_kind AS "presentationKind",
            collection.cover_media_id AS "coverMediaId", collection.source_generation::text AS "sourceGeneration", collection.membership_kind AS "membershipKind", collection.builtin_kind AS "builtinKind", collection.revision, collection.member_count AS "memberCount", collection.order_epoch AS "orderEpoch",
            collection.created_at::text AS "createdAt", collection.updated_at::text AS "updatedAt",
            collection.updated_at AS "updatedAtOrder",
@@ -48,7 +48,7 @@ candidates AS (
     LIMIT (SELECT page_limit FROM args)
   )
 )
-SELECT id, "curatorAccountId", title, description, visibility, "presentationKind", "coverMediaId", "sourceGeneration", "membershipKind", "builtinKind", revision, "memberCount", "orderEpoch",
+SELECT id, "curatorAccountId", title, description, visibility, capabilities, "presentationKind", "coverMediaId", "sourceGeneration", "membershipKind", "builtinKind", revision, "memberCount", "orderEpoch",
        "createdAt", "updatedAt", "updatedAtExact"
 FROM candidates
 ORDER BY "updatedAtOrder" DESC, id DESC

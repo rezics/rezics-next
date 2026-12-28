@@ -1,4 +1,5 @@
 types:
+  rezics:Collection: '收藏集'
   rezics:Platform: '平台'
   wd:Q2095: 食物
   wd:Q2620972: '故事篇章'
@@ -267,6 +268,7 @@ propertyDescriptions:
   schema:startDate: '來源所述對象時間範圍的起點，保留來源的精度與曆法。'
   schema:endDate: '來源所述對象時間範圍的終點，保留來源的精度與曆法。'
 typeDescriptions:
+  rezics:Collection: '手動編排或依條件選出的清單，可包含作品、貼文等不同內容。'
   rezics:Platform: '提供作品或軟體的服務。營運者與用戶端應用程式各有獨立條目。'
   wd:Q2095: '可供食用的食品或物質，例如麵粉；食譜則說明食物的製作方式。'
   wd:Q2620972: '作品內具有名稱且依序排列的一段集數或章節，以起訖編號界定範圍。'

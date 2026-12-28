@@ -365,3 +365,26 @@ test('native selection alone never promotes a different edition, an omitted row,
     expect(sent).toHaveLength(2);
   }
 });
+
+test('managed Subject reads require an opted-in Library account and preserve repeated occurrences', async () => {
+  const id = crypto.randomUUID();
+  const options = { origin: 'https://kernel.test', token: 'test-only', accountId: crypto.randomUUID() };
+  const query = { subjectId: id, subjectOwner: 'library' };
+  const requests: URL[] = [];
+  const collection = { id, subjectOwner: 'library', type: 'rezics:Collection', revision: 1, property: 'rezics:member' };
+  const target = { family: 'subject', id: modelId };
+  const members = ['Studio', 'Encore'].map((note) => ({ id: crypto.randomUUID(), target, holder: id, note }));
+  const transport = (async (input) => {
+    requests.push(new URL(input instanceof Request ? input.url : String(input)));
+    return Response.json({ collection, members, next: 'continue' });
+  }) as typeof fetch;
+  const subjects = rezicsAgent({ ...options, fetch: transport, topics: ['subjects'] });
+  await expect(subjects.call('subject_members', query)).rejects.toThrow();
+  await expect(subjects.call('subject_inspect', query)).rejects.toThrow();
+  expect(requests).toHaveLength(0);
+  const agent = rezicsAgent({ ...options, fetch: transport, topics: ['subjects', 'library'] });
+  const page = await agent.call('subject_members', query);
+  expect(requests[0]?.pathname).toBe(`/v1/subjects/${id}/members`);
+  expect(requests[0]?.searchParams.get('subjectOwner')).toBe('library');
+  expect(page).toMatchObject({ collection, members, nextCursor: 'continue' });
+});

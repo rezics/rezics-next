@@ -7,6 +7,10 @@ statements on the Book. Find the [candidate slot](#candidate-slots) before compa
 assertions. For a displayed value check the [selected Context](../../../../../docs/catalogue/context.md#realm-context)
 and [current disclosure](subject-reading.md#context-slot-reads).
 
+[Collection profiles](../../../../../docs/library/collection-subjects.md) select an ordered property and
+direction for a Subject. Share the original statement, position, qualifiers and disclosure decision
+when listing tracks, chapters or works in a series.
+
 The [relationship editor](../../../../../docs/catalogue/relationships.md#current-relationship-authority)
 batches Context operations with disclosure for each participant. The `semantic.subject`
 resolver uses the same visibility checks as released Type resolvers, including custom Types.

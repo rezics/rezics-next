@@ -1,3 +1,4 @@
+import { COLLECTION_CAPABILITIES } from '@rezics/definitions/contract';
 import { memoizedValue } from '../memoized.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { BOUND_AXES, declareBound, repeatBound, sumBounds, withinCeiling, type Bound } from '@rezics/bounds';
@@ -115,6 +116,9 @@ const collectionRow = Object.freeze({
   title: ESCAPED(200),
   description: ESCAPED(2000),
   visibility: 'unlisted',
+  type: 'rezics:Collection',
+  subjectOwner: 'library',
+  capabilities: COLLECTION_CAPABILITIES,
   presentationKind: '',
   coverMediaId: UUID,
   state: 'deleted',
@@ -567,11 +571,11 @@ function memberTrigger() {
     }),
   );
 }
-// The final parent delete cascades to at most one order-repair row, one structure-history head
-// and the Collection's 1,000 retained structure-history rows.
+// The final parent delete cascades to at most one order-repair row, one designation, one
+// structure-history head and the Collection's 1,000 retained structure-history rows.
 function structureCascade() {
   return memoizedValue(structureCascade, () =>
-    dimensions({ candidateKeys: 1002, nativeRows: 1002, nativePoints: 1, statements: 1 }),
+    dimensions({ candidateKeys: 1003, nativeRows: 1003, nativePoints: 2, statements: 2, emptySeeks: 1 }),
   );
 }
 // Removing a current pin updates one account row and its native-source trigger advances the
@@ -1205,6 +1209,9 @@ const mountedRestoreCollection = Object.freeze({
   orderEpoch: INT,
   createdAt: PG_TIMESTAMP,
   updatedAt: PG_TIMESTAMP,
+  type: 'rezics:Collection',
+  subjectOwner: 'library',
+  capabilities: COLLECTION_CAPABILITIES,
   presentationKind: '',
   presentationKindSource: 'owner',
   cover: {

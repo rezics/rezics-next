@@ -1,3 +1,4 @@
+import { isCatalogueTarget, isLibraryCollectionTarget } from '@rezics/operations/resource';
 import { BylinePortrait } from '../threads/byline-portrait';
 import { postAuthorName, savedPostByline } from './post';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -47,13 +48,12 @@ function kind(target: Target | null) {
       : { label: m.own_drafts_thread(), Icon: MessagesSquare };
   switch (target.family) {
     case 'subject':
+      if (isLibraryCollectionTarget(target)) return { label: m.library_following_kind_collection(), Icon: Folder };
       return { label: target.subject?.typeLabel ?? m.library_entry_review_subject(), Icon: Notebook };
     case 'realm':
       return { label: m.library_following_kind_realm(), Icon: Globe };
     case 'zone':
       return { label: m.library_following_kind_zone(), Icon: MapPin };
-    case 'collection':
-      return { label: m.library_following_kind_collection(), Icon: Folder };
     case 'conversation':
       return { label: m.conversation_title(), Icon: MessagesSquare };
   }
@@ -233,7 +233,7 @@ export function SavedItemVisual({ target }: { target: Target | null }) {
       </span>
     );
   const subject = target?.subject;
-  return subject && target && target.family === 'subject' && subject.id === target.id ? (
+  return subject && isCatalogueTarget(target) && subject.id === target.id ? (
     <SubjectCover subject={subject} ratio="2:3" size="xs" />
   ) : (
     <span

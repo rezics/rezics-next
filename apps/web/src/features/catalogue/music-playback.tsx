@@ -1,6 +1,6 @@
 import { AnchoredDisclosure } from '../anchored-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Play, SkipBack, SkipForward, X } from 'lucide-react';
+import { Play, Repeat, SkipBack, SkipForward, X } from 'lucide-react';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { spoilerLevel } from '../pages/shared';
@@ -12,6 +12,17 @@ import published from './public-recordings.json';
 
 type Track = { recording: string; occurrence: string; title: string };
 type QueueEntry = Track & { audio: File | string };
+
+export function recordingTrack(
+  subject: { id: string; type: string } | null | undefined,
+  occurrence: string | undefined,
+  label: string | undefined,
+): Track[] {
+  const title = label?.trim();
+  return occurrence && title && subject?.type === recordingType && title !== subject.id
+    ? [{ recording: subject.id, occurrence, title }]
+    : [];
+}
 
 // The deployment publishes only recordings cleared for unrestricted public delivery.
 // A catalogue URL, ownership declaration or matching title cannot supply bytes.
@@ -55,15 +66,14 @@ export function TrackPlayback({
   children: ReactNode;
 }) {
   const threshold = useContext(OverviewContext)?.reader?.spoilerLevel ?? 0;
-  if (page.stream?.property !== 'schema:track' || page.stream.direction !== 'forward') return children;
+  if (!page.stream?.capabilities?.includes('playlist')) return children;
   const tracks = page.rows.flatMap(({ statement, summary, statementId }) => {
-    const title = summary?.label?.value.trim();
-    return statement && spoilerLevel(statement) <= threshold && title && summary?.type === recordingType
-      ? [{ recording: summary.id, occurrence: statementId, title }]
+    return statement && spoilerLevel(statement) <= threshold
+      ? recordingTrack(summary, statementId, summary?.label?.value)
       : [];
   });
   return (
-    <MusicPlayback tracks={tracks} source={page} locale={locale}>
+    <MusicPlayback tracks={tracks} source={page} locale={locale} playlist>
       {children}
     </MusicPlayback>
   );
@@ -72,11 +82,13 @@ export function TrackPlayback({
 /** Bind files to a single current reading. Repeated positions deliberately share a recording. */
 export function MusicPlayback({
   tracks,
+  playlist = false,
   source,
   locale,
   children,
 }: {
   tracks: Track[];
+  playlist?: boolean;
   source?: object | undefined;
   locale: string;
   children?: ReactNode;
@@ -85,17 +97,33 @@ export function MusicPlayback({
   if (scope.source !== source) setScope({ source, generation: scope.generation + 1 });
   if (!tracks.length) return children;
   return (
-    <Player key={JSON.stringify([scope.generation, locale, tracks])} tracks={tracks} locale={locale}>
+    <Player
+      key={JSON.stringify([scope.generation, locale, playlist, tracks])}
+      tracks={tracks}
+      locale={locale}
+      playlist={playlist}
+    >
       {children}
     </Player>
   );
 }
 
-function Player({ tracks, locale, children }: { tracks: Track[]; locale: string; children: ReactNode }) {
+function Player({
+  tracks,
+  locale,
+  children,
+  playlist,
+}: {
+  tracks: Track[];
+  locale: string;
+  children: ReactNode;
+  playlist: boolean;
+}) {
   const o = { locale: locale as never };
   const [local, setLocal] = useState(new Map<string, File>());
   const [current, setCurrent] = useState<QueueEntry>();
   const [failed, setFailed] = useState(false);
+  const [repeat, setRepeat] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const inputs = useRef<HTMLUListElement>(null);
   const active = useRef<{ source: string; local: boolean } | undefined>(undefined);
@@ -143,6 +171,7 @@ function Player({ tracks, locale, children }: { tracks: Track[]; locale: string;
       setCurrent(undefined);
       setFailed(false);
       setLocal(new Map());
+      setRepeat(false);
     };
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', leave);
@@ -171,6 +200,18 @@ function Player({ tracks, locale, children }: { tracks: Track[]; locale: string;
             <Button type="button" className="ui-control rounded-full" onClick={() => play(0)}>
               <Play aria-hidden className="size-4" />
               {tracks.length === 1 ? m.asset_media_play({}, o) : m.music_playback_play({ count: queue.length }, o)}
+            </Button>
+          )}
+          {playlist && queue.length > 0 && (
+            <Button
+              type="button"
+              variant={repeat ? 'secondary' : 'ghost'}
+              className="ui-touch-target"
+              aria-pressed={repeat}
+              onClick={() => setRepeat(!repeat)}
+            >
+              <Repeat aria-hidden className="size-4" />
+              {m.collection_capability_repeat({}, o)}
             </Button>
           )}
           <AnchoredDisclosure label={m.music_playback_local({}, o)}>
@@ -241,7 +282,9 @@ function Player({ tracks, locale, children }: { tracks: Track[]; locale: string;
               aria-label={current?.title}
               className="h-11 min-w-0 flex-1"
               onEnded={() => {
-                if (!document.hidden && index >= 0 && index + 1 < queue.length) play(index + 1);
+                if (document.hidden || index < 0) return;
+                if (index + 1 < queue.length) play(index + 1);
+                else if (repeat) play(0);
               }}
               onPlaying={() => setFailed(false)}
               onError={() => {

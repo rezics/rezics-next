@@ -259,7 +259,7 @@ export function createCollectionBatchCommands(deps: MemberDependencies, mutate: 
         preparedAfter = anchor?.target ?? null;
         const targets = [...prepared.values()];
         await checkTargets(actor, anchor ? [...targets, anchor.target] : targets);
-        if (targets.some((target) => target.family === 'collection' && target.id === destinationId.toLowerCase()))
+        if (targets.some((target) => target.family === 'subject' && target.id === destinationId.toLowerCase()))
           invalid();
       },
     );

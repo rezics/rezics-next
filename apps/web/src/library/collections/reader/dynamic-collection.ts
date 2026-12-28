@@ -1,3 +1,4 @@
+import type { CollectionCapability } from '@rezics/definitions';
 import type { CollectionComparisonDefinitions } from '../collection-comparison/model';
 import { m } from '../../../paraglide/messages.js';
 import type { LibrarySubject } from '../../subject-summary';
@@ -24,6 +25,9 @@ export type DynamicCollectionRead = {
   curator?: { handle: string | null; displayName: string | null } | null;
 };
 export type CuratedCollectionRead = {
+  type: 'rezics:Collection';
+  subjectOwner: 'library';
+  capabilities: CollectionCapability[];
   reading?: import('@rezics/operations/resource').CollectionReading;
   id: string;
   membershipKind: 'curated';

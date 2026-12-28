@@ -382,6 +382,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.library.bulk.changed.v1': personal('owner'),
   'com.rezics.library.account-facts.purged.v1': personal('subject'),
   'com.rezics.library.collection.deleted.v1': personal('owner'),
+  'com.rezics.library.collection.designation.changed.v1': personal('actor'),
   'com.rezics.library.collection.listing.changed.v1': personal('owner'),
   'com.rezics.library.collection.member.changed.v1': personal('owner'),
   'com.rezics.library.reading-day.changed.v1': personal('owner'),

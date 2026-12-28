@@ -1,3 +1,4 @@
+import { collectionCapabilities } from './collection-capabilities.ts';
 import { collectionMutationApplication } from './collection-mutation.ts';
 import type { PoolClient } from 'pg';
 import type { Collection, CollectionDraft, CollectionVisibility } from './collection-model.ts';
@@ -134,7 +135,9 @@ export function collectionMetadataHistoryEntry(row: {
   afterDescription: string | null;
   beforeVisibility: string;
   afterVisibility: string;
+  beforeCapabilities: readonly (string | null)[];
   beforePresentationKind: string | null;
+  afterCapabilities: readonly (string | null)[];
   afterPresentationKind: string | null;
   beforeCoverMediaId: string | null;
   afterCoverMediaId: string | null;
@@ -154,6 +157,7 @@ export function collectionMetadataHistoryEntry(row: {
       title: row.beforeTitle,
       description: row.beforeDescription,
       visibility: visibility(row.beforeVisibility),
+      capabilities: collectionCapabilities(row.beforeCapabilities),
       presentationKind: row.beforePresentationKind,
       coverMediaId: row.beforeCoverMediaId,
     },
@@ -161,6 +165,7 @@ export function collectionMetadataHistoryEntry(row: {
       title: row.afterTitle,
       description: row.afterDescription,
       visibility: visibility(row.afterVisibility),
+      capabilities: collectionCapabilities(row.afterCapabilities),
       presentationKind: row.afterPresentationKind,
       coverMediaId: row.afterCoverMediaId,
     },

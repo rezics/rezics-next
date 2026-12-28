@@ -71,6 +71,13 @@ evidence; Web consumes an optional explicit `savedQueryCapability` value and nev
 
 ## Collection authoring workbench
 
+**Features and appearance** offers the ordered capabilities from Definitions in both creation
+and editing. Save the selected set on the Collection. Omit an unchanged set from an update and
+send an empty array to clear it. Include feature changes in navigation guards, previews, review
+and conflict recovery. The private metadata history reads one bounded page and compares selected
+revisions under the same curator and viewer. It can show changes to the feature set alongside
+the title, description, visibility, presentation type and cover.
+
 Expose Edit beside Add items when the current reader can edit. Keep deletion in More actions. Show
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
 its own item. In Add items, review the title, media type and available year. Keep an unsent note

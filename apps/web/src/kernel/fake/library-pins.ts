@@ -1,3 +1,4 @@
+import { curatedCollectionFields, savedCollectionFrom } from '../fixtures/collection-subject';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import collectionsRecording from '../recorded/library-collections.json';
@@ -163,11 +164,9 @@ export function mixedShelfCollections(locale: string) {
   ].map(({ title, members }, index) => ({
     members,
     collection: {
-      ...source,
+      ...(members === dynamic ? savedCollectionFrom(source) : { ...source, memberCount: members.length }),
       id: reviewId(9410 + index),
       title,
-      membershipKind: members === dynamic ? 'dynamic' : 'curated',
-      memberCount: members === dynamic ? null : members.length,
     },
   }));
 }
@@ -319,7 +318,7 @@ function pinTarget(collectionId: string, index: number): unknown {
       state.collectionTitles?.[recordedIndex] ??
       recorded?.title ??
       (index === 2 ? 'Weekend reading' : `Reading list ${index + 1}`),
-    membershipKind: 'curated',
+    ...curatedCollectionFields(),
     description: null,
     curatorAccountId: 'story-viewer',
     curator: null,

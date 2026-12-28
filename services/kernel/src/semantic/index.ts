@@ -1,4 +1,3 @@
-
 export { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from './account-agents.ts';
 export {
   AccountAgentLabelEditError,
@@ -223,6 +222,7 @@ export {
 } from './character-public-reading-documents.ts';
 export type { CharacterDocumentRelease } from './character-public-reading-documents.ts';
 export { globalReadEligibility, relatedReadEligibility } from './eligibility.ts';
+export { catalogueDesignation } from './catalogue-designation.ts';
 export { readItemDetails, readItemTypes, readSubjectPageStates } from './public-subject-facts.ts';
 export type { ItemTypeDetails, SubjectPageState } from './public-subject-facts.ts';
 export {

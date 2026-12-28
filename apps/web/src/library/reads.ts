@@ -1,4 +1,10 @@
-import type { CollectionMembership, CollectionReading, ResourceSummary } from '@rezics/operations/resource';
+import {
+  isCatalogueTarget,
+  sameResource,
+  type CollectionMembership,
+  type CollectionReading,
+  type ResourceSummary,
+} from '@rezics/operations/resource';
 import type { KernelClient } from '@rezics/client';
 import { notFound } from '@tanstack/react-router';
 import { libraryFullQuery, libraryListQuery } from './read-query';
@@ -68,7 +74,7 @@ export type RawMember = CollectionMembership & {
 export function collectionMemberOf(member: RawMember): CollectionMember {
   const { id, addedAt, note, target, resource, subjectId } = member;
   // A stored target can resolve to a canonical Subject after a merge. Keep both identities.
-  const subject = target?.family === 'subject' && target.id === subjectId ? subjectOf(member.subject) : null;
+  const subject = isCatalogueTarget(target) && target.id === subjectId ? subjectOf(member.subject) : null;
   return {
     id,
     addedAt,
@@ -79,9 +85,8 @@ export function collectionMemberOf(member: RawMember): CollectionMember {
     ...(subject && member.readingChoice ? { readingChoice: member.readingChoice } : {}),
     ...(subject && member.facts !== undefined ? { facts: member.facts } : {}),
     ...(resource &&
-    resource.family !== 'subject' &&
-    resource.family === target?.family &&
-    resource.id === target.id &&
+    !isCatalogueTarget(resource) &&
+    sameResource(target, resource) &&
     (resource.family !== 'post' || resource.threadId)
       ? { resource }
       : {}),

@@ -1,4 +1,4 @@
-import { bookCountProperties, isBookCount } from '../../subject/book-count-properties';
+import { bookCountProperties, isBookCount as isBookCountProperty } from '../../subject/book-count-properties';
 import type { KernelClient } from '@rezics/client';
 import { nativeOperationAvailability } from '../../subject/candidate-contract';
 import { candidateContext, candidateFailure } from '../pages/visit-host-port';
@@ -157,7 +157,7 @@ export function countCommandInput(value: unknown): CountCommand {
     const { key, property, expectedCandidate, statement } = change;
     if (
       !uuid(key) ||
-      !isBookCount(property) ||
+      !isBookCountProperty(property) ||
       seen.has(property) ||
       (expectedCandidate !== null && !uuid(expectedCandidate)) ||
       (statement === null
@@ -179,7 +179,7 @@ async function writeCount(
   { property, expectedCandidate, statement, key }: CountChange,
 ): Promise<{ result: CountReceipt | CountFailure; session?: string }> {
   try {
-    if (!isBookCount(property)) return { result: { ok: false, reason: 'invalid' } };
+    if (!isBookCountProperty(property)) return { result: { ok: false, reason: 'invalid' } };
     const headers = { authorization, 'idempotency-key': JSON.stringify(key) };
     const response = await client
       .subjects({ id })

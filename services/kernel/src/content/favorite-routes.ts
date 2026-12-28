@@ -1,7 +1,7 @@
 import { withHeaders } from '@elysia/openapi';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { t } from 'elysia';
-import { collectionTargetSchema, resourceSummarySchema } from '../resource/schemas.ts';
+import { collectionTargetSchema, resourceSummarySchema, resourceTargetSchema } from '../resource/schemas.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
@@ -68,9 +68,15 @@ export function favoriteRoutes(app: ReturnType<typeof createApp>, deps: Favorite
   const nullableSummary = t.Union([summary, t.Null()]);
   const publicRecords = t.Object(
     {
-      entries: t.Array(t.Object({ target: t.Omit(summary, ['post'], closed) }, closed), {
-        maxItems: FAVORITE_PAGE_LIMIT,
-      }),
+      entries: t.Array(
+        t.Object(
+          { target: resourceTargetSchema({ title: t.Union([t.String(), t.Null()]), threadId: t.Optional(id) }) },
+          closed,
+        ),
+        {
+          maxItems: FAVORITE_PAGE_LIMIT,
+        },
+      ),
       next: t.Union([cursor, t.Null()]),
     },
     closed,
@@ -171,13 +177,9 @@ export function favoriteRoutes(app: ReturnType<typeof createApp>, deps: Favorite
     .get(
       `${FAVORITES_PATH}/states`,
       {
-        query: t.Object(
-          {
-            ...resource.properties,
-            postIds: t.Optional(t.String({ minLength: 36, maxLength: FAVORITE_POST_STATE_LIMIT * 37 - 1 })),
-          },
-          closed,
-        ),
+        query: resourceTargetSchema({
+          postIds: t.Optional(t.String({ minLength: 36, maxLength: FAVORITE_POST_STATE_LIMIT * 37 - 1 })),
+        }),
         response: { 200: states, ...readFailures },
         detail: detail('content_favorite.states'),
       },
@@ -202,7 +204,7 @@ export function favoriteRoutes(app: ReturnType<typeof createApp>, deps: Favorite
             actor,
             {
               kind: 'save',
-              target: { family: body.target.family, id: body.target.id },
+              target: body.target,
             },
             { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
           ),

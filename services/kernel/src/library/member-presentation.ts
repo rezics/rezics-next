@@ -1,4 +1,4 @@
-import type { CollectionMembership, CollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, type CollectionMembership, type CollectionTarget } from '@rezics/operations/resource';
 import { discloseDestinations } from './collection-destinations.ts';
 import type { Actor } from '../request/access.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
@@ -20,7 +20,7 @@ function occurrence(row: Occurrence): CollectionMembership & { target: Collectio
   return {
     id: row.id,
     target,
-    subjectId: target.family === 'subject' ? target.id : null,
+    subjectId: isCatalogueTarget(target) ? target.id : null,
     note: row.note,
     ...(row.readingChoice === 'skip' || row.readingChoice === 'done' ? { readingChoice: row.readingChoice } : {}),
     addedAt: new Date(row.addedAt).toISOString(),
@@ -70,7 +70,7 @@ export async function discloseOccurrences(
   const subjects = members.flatMap((member) =>
     member.subjectId === null ? [] : [{ ...member, subjectId: member.subjectId }],
   );
-  const others = members.filter((member) => member.target.family !== 'subject');
+  const others = members.filter((member) => !isCatalogueTarget(member.target));
   const shown = new Map<string, PresentedMember>();
   const resources = await memberResources(
     deps,

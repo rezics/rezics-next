@@ -1,3 +1,4 @@
+import type { CollectionCapability } from '@rezics/definitions';
 import type { CollectionTarget, ReadingDestination } from '@rezics/operations/resource';
 
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';
@@ -11,6 +12,7 @@ export type CollectionRow = {
   title: string;
   description: string | null;
   visibility: CollectionVisibility;
+  capabilities?: readonly CollectionCapability[];
   presentationKind: string | null;
   coverMediaId: string | null;
   state: CollectionState;
@@ -34,13 +36,14 @@ export type CollectionDraft = {
   title: string;
   description: string | null;
   visibility: CollectionVisibility;
+  capabilities?: readonly CollectionCapability[];
   presentationKind?: string | null;
   coverMediaId?: string | null;
 };
 
 export type CollectionChanges = Pick<
   CollectionDraft,
-  'title' | 'description' | 'visibility' | 'presentationKind' | 'coverMediaId'
+  'title' | 'description' | 'visibility' | 'presentationKind' | 'capabilities' | 'coverMediaId'
 >;
 
 /** Database projection for one ordered member. */

@@ -18,8 +18,10 @@ export const portableReading = v.strictObject({
   target: v.pipe(
     sessionNote.entries.target,
     v.check((value) => {
-      const [family, id, ...extra] = value.split('/');
-      return !extra.length && isCollectionTarget({ family, id });
+      const parts = value.split('/');
+      const subjectOwner = parts.length === 3 ? parts.shift() : undefined;
+      const [family, id] = parts;
+      return parts.length === 2 && isCollectionTarget({ family, id, subjectOwner });
     }),
   ),
   chapter: v.pipe(

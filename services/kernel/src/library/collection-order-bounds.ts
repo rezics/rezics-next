@@ -1,3 +1,5 @@
+import { libraryCollectionTarget } from '@rezics/operations/resource';
+import { COLLECTION_CAPABILITIES } from '@rezics/definitions/contract';
 import { memoizedValue } from '../memoized.ts';
 import { BOUND_AXES, declareBound, repeatBound, sumBounds, withinCeiling, type Bound } from '@rezics/bounds';
 import { collectionAuthorizationPreparationWork } from './access-port.ts';
@@ -605,7 +607,8 @@ function continuationRequest() {
 
 const jsonSize = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const uuid = '0'.repeat(uuidBytes);
-const widestTarget = { family: 'conversation', id: uuid };
+const widestTarget = libraryCollectionTarget(uuid);
+const nativeFamilyBytes = 'conversation'.length;
 const timestamp = '\0'.repeat(64);
 function memberResult() {
   return memoizedValue(memberResult, () => ({
@@ -685,6 +688,9 @@ function collectionRow() {
         title: '\0'.repeat(200),
         description: '\0'.repeat(2000),
         visibility: 'unlisted',
+        type: 'rezics:Collection',
+        subjectOwner: 'library',
+        capabilities: COLLECTION_CAPABILITIES,
         presentationKind: '\0'.repeat(64),
         coverMediaId: uuid,
         state: 'deleted',
@@ -800,7 +806,7 @@ function structureAppend() {
           uuidBytes +
           16 +
           2 * uuidBytes +
-          widestTarget.family.length +
+          nativeFamilyBytes +
           bigintBytes +
           2 * 32_768,
         0,
@@ -838,7 +844,7 @@ function insertMemberCost() {
       memberInsert.sql,
       routeBytes +
         3 * uuidBytes +
-        widestTarget.family.length +
+        nativeFamilyBytes +
         destinationBytes +
         NOTE_LIMIT * 6 +
         ordinalBytes() +
