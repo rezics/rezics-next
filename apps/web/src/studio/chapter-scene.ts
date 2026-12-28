@@ -11,12 +11,13 @@ import { freshBlock, portableProse } from './manuscript-prose';
 export type SceneRange = { first: number; last: number };
 type Row = SceneRange & { label: string | null; level: number; parent?: string | undefined };
 
-function visible(node: DocumentNode): boolean {
+function visible(node: DocumentNode, depth = 1): boolean {
   return (
+    depth <= hostedImportLimits.documentDepth &&
     portableProse(node) &&
     node.attrs?.conceal !== true &&
     !node.marks?.some((mark) => mark.type === 'spoiler') &&
-    (node.content?.every(visible) ?? true)
+    (node.content?.every((child) => visible(child, depth + 1)) ?? true)
   );
 }
 
@@ -57,6 +58,11 @@ export function prepareScene(source: ReturnType<typeof sceneIndex>, { first, las
   try {
     const { body } = source;
     const content = body.doc.content!.slice(first - 1, last);
+    // Check the selected tree before allocating new identities for its nested blocks.
+    let nodes = 1;
+    const fits = (node: DocumentNode): boolean =>
+      ++nodes <= hostedImportLimits.documentNodes && (node.content?.every(fits) ?? true);
+    if (!content.every(fits)) return 'limit';
     const result = normalizeDocument({ ...body, profile: 'blocks', doc: freshBlock({ ...body.doc, content }) });
     if (new TextEncoder().encode(serializeDocument(result)).byteLength > hostedImportLimits.documentBytes)
       return 'limit';
