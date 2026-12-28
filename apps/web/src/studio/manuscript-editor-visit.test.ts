@@ -4,7 +4,7 @@ import { atlasDefinition } from '@rezics/document/atlas';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { HostedDraftPointRequest, HostedOwnedBook, HostedRootAppendRequest } from './hosted-contract';
 import type { ManuscriptNative, ManuscriptView } from './manuscript-contract';
-import { applyParagraphs, chapterCopy, compareChapter } from './manuscript-review-file';
+import { applyReview, chapterCopy } from './manuscript-review-file';
 import { exactTarget, ManuscriptEditorVisit, type ManuscriptSelection } from './manuscript-editor-visit';
 
 const id = (n: number) => '00000000-0000-8000-8000-' + String(n).padStart(12, '0');
@@ -709,13 +709,48 @@ test('the returned second of two identical paragraphs keeps its ID after a local
   if (typeof copy === 'string' || typeof twin === 'string') throw new Error('Missing review copy');
   const text = (await copy.file.text()).replace('[1] At dawn.', '[1] Early.').replace('[2] At dawn.', '[2] Late.');
   const file = new File([text], 'review.txt');
-  expect(await compareChapter(file, twin.header, saved, current)).toBe('mismatch');
-  const changes = await compareChapter(file, copy.header, saved, current);
+  expect(await twin.compare(file, current)).toBe('mismatch');
+  const changes = await copy.compare(file, current);
   if (typeof changes === 'string') throw new Error(changes);
-  expect(applyParagraphs(current, changes, new Set([0, 1]))).toBeNull();
-  const content = applyParagraphs(current, changes, new Set([1]))?.doc.content;
+  expect(applyReview(current, changes, new Set([0, 1]))).toBeNull();
+  const content = applyReview(current, changes, new Set([1]))?.doc.content;
   expect(content?.slice(0, 2)).toEqual(current.doc.content!.slice(0, 2));
   expect(content?.[2]).toEqual({ ...second, content: [{ type: 'text', text: 'Late.' }] });
+});
+
+test('two uses of one drawing need separate consent and a description cannot follow a moved image', async () => {
+  const panel = (n: number, alt: string, conceal = false) => ({
+    type: 'image',
+    attrs: { id: id(n), src: id(30), title: 'private.png', width: 320, alt, conceal },
+  });
+  const content = [
+    panel(31, 'Mara waits.'),
+    ...chapter.body.doc.content!,
+    panel(32, 'Mara boards.'),
+    panel(33, 'Secret.', true),
+  ];
+  const body = normalizeDocument({ ...chapter.body, doc: { type: 'doc', content } });
+  const saved = { ...chapter, body };
+  const hidden = await chapterCopy(saved);
+  const shared = await chapterCopy(saved, 'en', new Set([2, 0]));
+  if (typeof hidden === 'string' || typeof shared === 'string') throw new Error('Missing review copy');
+  expect(await hidden.file.text()).not.toContain('Mara');
+  const text = await shared.file.text();
+  expect(text).toContain('[1] ⟦ALT⟧ Mara waits.');
+  expect(text).not.toMatch(/private\.png|Secret|00000000-/u);
+  const returned = (s: string) => new File([s], 'review.txt');
+  const edits = returned(text.replace('Mara waits.', 'Someone waits.').replace('Mara boards.', 'She boards.'));
+  expect(await hidden.compare(edits, body)).toBe('mismatch');
+  expect(await shared.compare(returned(text.replace('[4] ⟦—⟧', '[4] ⟦ALT⟧ Exposed')), body)).toBe('[4]');
+  const changes = await shared.compare(edits, body);
+  if (typeof changes === 'string') throw new Error(changes);
+  const next = applyReview(body, changes, new Set([0]));
+  expect(next?.doc.content?.[0]?.attrs).toEqual({ ...body.doc.content![0]!.attrs, alt: 'Someone waits.' });
+  expect(next?.doc.content?.slice(1)).toEqual(body.doc.content!.slice(1));
+  const shifted = normalizeDocument({ ...body, doc: { type: 'doc', content: [panel(34, 'A light.'), ...content] } });
+  const moved = await shared.compare(edits, shifted);
+  if (typeof moved === 'string') throw new Error(moved);
+  expect(moved.map((change) => change.target)).toEqual([null, null]);
 });
 
 test('an intervening save blocks a returned draft and undo cannot discard later typing', async () => {

@@ -1,6 +1,24 @@
 import { fromPlainText } from '@rezics/document';
 import type { ManuscriptInput } from '../../../studio/manuscript-contract';
 
+export function illustratedDraft(id: (n: number) => string) {
+  let block = 3000;
+  const body = fromPlainText('“Who is it?”\n“Who is it?”', 'blocks', () => id(++block));
+  const panel = (alt: string, conceal = false) => ({
+    type: 'image',
+    attrs: { id: id(++block), src: id(81), alt, conceal, title: 'landing.png', width: 360 },
+  });
+  const [first, second] = body.doc.content!;
+  const content = [
+    panel('Mara waits in the shadows beside the ticket booth.'),
+    first!,
+    panel('Mara steps into the light, wearing a yellow scarf.'),
+    second!,
+    panel('The boat is empty.', true),
+  ];
+  return { ...body, doc: { ...body.doc, content } };
+}
+
 export function crossingDraft(id: (n: number) => string) {
   let block = 3000;
   return fromPlainText(

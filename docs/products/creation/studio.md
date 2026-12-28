@@ -223,18 +223,24 @@ prepare and share a chat transcript.
 
 ## Check a returned chapter
 
-Open a saved chapter. Under **Draft actions → Chapter review copy**, note the version,
-then choose **Download .txt**. Give the file privately to a reader. Keep the first lines,
-title, numbers and order. Ask them to edit plain words on the existing lines. Some text
-is protected. A hidden block keeps its place as ⟦—⟧.
+Open a saved chapter. Under **Draft actions → Chapter review copy**, note the version.
+Images stay out of the file. To share a description, check its numbered line under
+**Include image descriptions**. If a drawing appears twice, choose each use separately.
+The preview shows the exact wording. Concealed images stay hidden.
 
-1. In the same chapter, open **Chapter review copy → Compare returned file**.
-   Review one change at a time. The number in brackets is the paragraph in the copy.
+Choose **Download .txt** and give the file privately to a reader. Keep the first lines,
+title, numbers and order. Ask them to edit plain words on existing lines. On a description
+line, edit only the words after ⟦ALT⟧. A hidden block keeps its place as ⟦—⟧.
+
+1. Reopen **Chapter review copy** on the same saved version. Check the same description
+   lines again, then choose **Compare returned file**. The number in brackets identifies
+   the line in the copy.
 2. When a sentence repeats, open **Context in the original review copy**. Read the lines
    around it. Leave this open to follow the next change. This shows the saved version
    you gave the reader. Their other suggestions and your unsaved changes stay separate.
-3. Check **Use this paragraph** only where you want the change. **Apply to draft**
-   updates your working text. Undo immediately if necessary. Check it before saving.
+3. Check **Use this paragraph** or **Use this description** only where you want the change.
+   Studio skips images that moved, changed or disappeared. **Apply to draft** updates the
+   working copy. Undo immediately if necessary. Check it before saving.
 
 A later save ends that comparison. Check an older copy against **Version history →
 Inspect version**. If a suggestion still applies, edit today's text by hand. Avoid restoring

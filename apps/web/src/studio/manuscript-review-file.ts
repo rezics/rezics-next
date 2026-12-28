@@ -10,15 +10,31 @@ const unsafeLine = /[\p{Cc}\p{Cs}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u;
 const reserved = /[⟦⟧]/u;
 const emphasis = new Set(['bold', 'italic', 'underline', 'strike']);
 const omitted = '⟦—⟧';
+const altPrefix = '⟦ALT⟧ ';
+const imageReference =
+  /\/\/|\b(?:data|file|blob):|www\.|\.(?:avif|gif|jpe?g|png|svg|webp)\b|\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/iu;
 const marker = (index: number) => ('[' + (index + 1) + ']') as `[${number}]`;
 const instructions = (copy: typeof returnCopy.en) => copy.guide + ' ' + copy.protected;
 
 type Part = { before: string; after: string; locked: boolean };
-export type ParagraphEdit = {
+export type ReviewEdit = {
   index: number;
+  description: boolean;
   parts: Part[];
   target: DocumentNode | null;
 };
+
+// Only an authored line qualifies. Never substitute a title, source or other media metadata.
+function descriptionLine(text: unknown): text is string {
+  return (
+    typeof text === 'string' &&
+    text.length <= 8192 &&
+    !!text.trim() &&
+    !unsafeLine.test(text) &&
+    !reserved.test(text) &&
+    !imageReference.test(text)
+  );
+}
 
 // The file inserts delimiters between runs. Check the actual text without those
 // delimiters too, so a combining mark cannot change the adjacent protected glyph.
@@ -77,10 +93,14 @@ export function reviewLines(saved: ManuscriptView) {
       block.content?.some((run) => run.type !== 'text' || run.marks?.length || unsafeLine.test(run.text ?? '')),
   );
   const lines = [];
+  const descriptions: { index: number; text: string }[] = [];
   let editable = 0;
   let example: string | undefined;
   let withheld = 0;
   for (const [index, block] of blocks.entries()) {
+    const attrs = block.attrs;
+    if (block.type === 'image' && attrs?.id && !attrs.conceal && !block.marks?.length && descriptionLine(attrs.alt))
+      descriptions.push({ index, text: marker(index) + ' ' + altPrefix + attrs.alt });
     const parts = paragraph(block, mixed);
     const text = parts ? parts.map((part) => part.before).join('') : omitted;
     const line = marker(index) + (text ? ' ' + text : '');
@@ -92,22 +112,41 @@ export function reviewLines(saved: ManuscriptView) {
     }
   }
   if (!editable) return 'unsupported' as const;
-  return { lines, editable, example, withheld, mixed: !!example || !!withheld };
+  return { lines, descriptions, editable, example, withheld, mixed: !!example || !!withheld };
 }
 
 /** The fingerprint names an expected source. It grants no access and authenticates no reviewer. */
-export async function chapterCopy(saved: ManuscriptView, locale: Locale = 'en') {
+export async function chapterCopy(
+  saved: ManuscriptView,
+  locale: Locale = 'en',
+  shared: ReadonlySet<number> = new Set(),
+) {
   const source = reviewLines(saved);
   if (typeof source === 'string') return source;
   const { catalogueId, documentId, revisionId, sha256, title } = saved;
-  const key = encoder.encode(JSON.stringify([catalogueId, documentId, revisionId, sha256]));
+  // Bind the author's choices in chapter order, even if two blocks point to the same image.
+  const choices = [];
+  for (const { index, text } of source.descriptions) {
+    if (!shared.has(index)) continue;
+    source.lines[index] = text;
+    choices.push([index, saved.body.doc.content![index]!.attrs!.id]);
+  }
+  if (choices.length !== shared.size) return 'unsupported' as const;
+  const key = encoder.encode(JSON.stringify([catalogueId, documentId, revisionId, sha256, ...choices]));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', key));
   const fingerprint = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
   const header = (source.mixed ? 'REZICS Chapter 2 · ' : 'REZICS Chapter 1 · ') + fingerprint;
   const preface = source.mixed ? [header, title, instructions(returnCopy[locale])] : [header, title];
   const file = new Blob([[...preface, ...source.lines].join('\n\n') + '\n'], { type: 'text/plain;charset=utf-8' });
   if (file.size > hostedImportLimits.sourceBytes) return 'limit' as const;
-  return { header, file, name: 'chapter-' + fingerprint.slice(0, 12) + '.txt' };
+  const { lines, mixed } = source;
+  return {
+    file,
+    name: 'chapter-' + fingerprint.slice(0, 12) + '.txt',
+    lines,
+    compare: (returned: File, working: DocumentSnapshot) =>
+      compareChapter(returned, { saved, header, lines, mixed }, working),
+  };
 }
 
 // Consume the exact saved runs in order. There is no editable gap before,
@@ -137,16 +176,14 @@ function readParts(block: DocumentNode, text: string, mixed: boolean): Part[] | 
   return edits;
 }
 
-export async function compareChapter(
+async function compareChapter(
   file: File,
-  header: string,
-  saved: ManuscriptView,
+  source: { saved: ManuscriptView; header: string; lines: string[]; mixed: boolean },
   working: DocumentSnapshot,
-): Promise<'limit' | 'invalid' | 'mismatch' | `[${number}]` | ParagraphEdit[]> {
+): Promise<'limit' | 'invalid' | 'mismatch' | `[${number}]` | ReviewEdit[]> {
   if (file.size > hostedImportLimits.sourceBytes) return 'limit';
   if (!/\.txt$/i.test(file.name)) return 'invalid';
-  const source = reviewLines(saved);
-  if (typeof source === 'string') return 'invalid';
+  const { saved, header } = source;
   const offset = source.mixed ? 3 : 2;
   const count = source.lines.length + offset;
   let lines;
@@ -165,32 +202,45 @@ export async function compareChapter(
 
   const schema = schemaForProfile(working.profile);
   const live = new Map(working.doc.content?.map((node) => [node.attrs?.id, node]));
-  const changes: ParagraphEdit[] = [];
+  const changes: ReviewEdit[] = [];
   for (const [index, block] of saved.body.doc.content!.entries()) {
     const line = lines[index + offset]!;
     if (line === source.lines[index]) continue;
     const prefix = marker(index);
     if (!line.startsWith(prefix + ' ')) return prefix;
-    const parts = readParts(block, line.slice(prefix.length + 1), source.mixed);
-    if (!parts) return prefix;
-    const current = live.get(block.attrs!.id);
-    // A local insertion can shift every paragraph. Never replace a deleted, formatted or edited block.
+    const description = block.type === 'image';
+    let parts: Part[] | null;
+    if (description) {
+      const start = prefix + ' ' + altPrefix;
+      const before = source.lines[index]!;
+      const after = line.slice(start.length);
+      if (!before.startsWith(start) || !line.startsWith(start) || !descriptionLine(after)) return prefix;
+      parts = [{ before: before.slice(start.length), after, locked: false }];
+    } else {
+      parts = readParts(block, line.slice(prefix.length + 1), source.mixed);
+      if (!parts) return prefix;
+    }
+    // Paragraphs follow their IDs. An image also needs its original position in the story.
+    const current = description ? working.doc.content?.[index] : live.get(block.attrs!.id);
     const target = current && schema.nodeFromJSON(current).eq(schema.nodeFromJSON(block)) ? current : null;
-    changes.push({ index, parts, target });
+    changes.push({ index, description, parts, target });
   }
   return changes;
 }
 
-export function applyParagraphs(body: DocumentSnapshot, changes: ParagraphEdit[], selected: Set<number>) {
+export function applyReview(body: DocumentSnapshot, changes: ReviewEdit[], selected: Set<number>) {
   const patches = new Map<DocumentNode, Part[]>();
   for (const change of changes) {
-    if (change.target && selected.has(change.index)) patches.set(change.target, change.parts);
+    if (!change.target || !selected.has(change.index)) continue;
+    if (change.description && change.target !== body.doc.content?.[change.index]) return null;
+    patches.set(change.target, change.parts);
   }
   if (!patches.size || patches.size !== selected.size) return null;
   const content = body.doc.content!.map((node) => {
     const parts = patches.get(node);
     if (!parts) return node;
     patches.delete(node);
+    if (node.type === 'image') return { ...node, attrs: { ...node.attrs, alt: parts[0]!.after } };
     return {
       ...node,
       content: parts.map((part, i) => (part.locked ? node.content![i]! : { type: 'text', text: part.after })),

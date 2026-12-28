@@ -301,22 +301,29 @@ the same selection. Read each section, then check all the page breaks in **Print
 
 ## Ask for corrections to one chapter
 
-Open the saved draft in **Chapter drafts**. Under **Draft actions**, choose **Chapter review copy**
-and **Download .txt**. Send this file privately. It contains only the saved chapter. The whole
-manuscript export and paper proof are for reading. They cannot be used for this comparison.
+Open the saved draft in **Chapter drafts**. Under **Draft actions**, choose **Chapter review copy**.
+By default, every image stays hidden. Under **Include image descriptions**, check only the
+numbered lines you want to share. Each shows the exact text, even if a drawing appears
+more than once. Only visible top-level images with suitable single-line alt text appear.
+Concealed and decorative images stay hidden. The chapter still needs some editable prose.
+
+Choose **Download .txt** and send it privately. The file contains only the saved chapter.
+The manuscript export and paper proof are for reading. They cannot be used for this comparison.
 
 Check the editable paragraph count and any hidden blocks before sending a mixed chapter.
 For example, in `[1] At dawn the ⟦1 Silver Gull⟧ sailed.` the reviewer can change “dawn”
 or “sailed” while the ship’s name stays italic. Keep everything inside ⟦…⟧ and the brackets
-themselves intact. A line with ⟦—⟧ stands for an omitted block, such as a paragraph containing
+themselves intact. On `[3] ⟦ALT⟧ A figure waits.` the reader can change “A figure waits.”
+Keep the description on one line. A line with ⟦—⟧ stands for an omitted block, such as a paragraph containing
 a link. Keep the header, title, instructions and numbered lines in order. Save as UTF-8 text.
 If Studio flags a number, restore that line from the download and redo just the plain edits.
 A new save requires a fresh copy.
 
-Reopen **Chapter review copy** on the same draft. Choose **Compare returned file**. Read both
-paragraphs on each page. Check **Use this paragraph** for each correction you want. Studio protects
-paragraphs you have already changed or removed. Cancel to clear the choices or choose **Apply to
-draft** to bring the selected paragraphs into the editor. Use **Undo** under **Draft actions**
+Reopen **Chapter review copy** on the same draft. Check the same description lines again
+before choosing **Compare returned file**. Read each change. Check **Use this paragraph**
+or **Use this description** where you want the correction. Studio protects changed or deleted
+blocks and images that moved to another position. **Cancel** clears both sets of choices.
+**Apply to draft** brings the selected edits into the editor. Use **Undo** under **Draft actions**
 immediately to restore the previous working draft. Use **Save draft** to keep the result privately.
 [Comparison limits](manuscript-contract.md#review-a-returned-chapter) ·
 [When to compare in another editor](../../../../docs/research/product-visits/returnproof.md) ·
