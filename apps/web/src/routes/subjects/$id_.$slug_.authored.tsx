@@ -16,7 +16,7 @@ import {
   confirmAuthoredField,
 } from '../../features/catalogue/authored-field-actions';
 import { EditorFailure } from '../../features/catalogue/statement-editor-view';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
