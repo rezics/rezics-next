@@ -35,6 +35,35 @@ may see your entries. A view hides rows on screen only. A full backup keeps all 
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
+## Recover two answers to the same prompt
+
+Use [three invented conversations](assignment.json) in
+[Dialogue](../../docs/products/personal/conversations.md#import-a-private-copy).
+You can do this signed out. The input contains extra replies and a question that must
+stay out of the handouts. Keep it separate. The tool label, dates and assignments are fictional.
+
+1. Open **Chart A · Count**. Choose **Select all messages → Review TXT → Choose exchanges**.
+   Select #1 + #2 and review the two messages again. Check the file before using
+   **Download TXT**. Save it as `sheet-17.txt`. The reply says six more people signed in.
+2. Close the preview. Choose **All conversations → Discard changes**. This keeps the other
+   conversations available. In **Chart B · Change**, repeat with #1 + #3. Save as `sheet-04.txt`.
+   The reply says 25%. In each saved file, the answer is **#2**.
+3. Return to **Discussion · Cause**. Leave only **Include #2** checked. Use **Review TXT**.
+   The reply is now **#1** and the previous message is marked **[omitted]**. Save as
+   `sheet-23.txt`. Check for the word `Private` in all three files. It should be absent.
+4. Open [AI use](ai-use.research-table.json) in a temporary table. Choose **Import rows →
+   Choose CSV file** and [three sample decisions](assignment.csv). Preview and add once.
+   In **By use**, find one used answer, one revision and one rejection. Check the filenames
+   against the ones you kept. The separate reading status has no bearing on the decision.
+5. **Review missing details** returns no rows. Every field it checks has a value.
+   Open `sheet-23.txt` anyway. Can you recover the question from this file? Could the counts
+   tell you why attendance changed?
+
+For [the delayed comparison](../../docs/research/product-visits/opportunitytrials.md#retrieve-an-answer-a-week-later),
+let the tutor try the three approved TXT files before showing the decisions. The CSV gives
+away the answers. The table does not check the files, link them automatically or certify a
+submission. Use a separate approved process when the course needs the entire history.
+
 ## Check a review promise
 
 Open [Review dates](review-dates.research-table.json). Choose **Import rows → Choose CSV file**

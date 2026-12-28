@@ -125,8 +125,10 @@ reviewing raw scores takes less time or the meeting only needs the median.
 
 ## Retrieve an answer a week later
 
-Use two fictional assignments that permit the same prompt. Each has a different chosen reply
-and a private marker in a sibling branch. In a third example leave out the previous message.
+Use the [attendance exercise](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
+with two assignments, the same prompt and a private marker in each unchosen reply.
+Leave the previous message out of the third excerpt. Tell the tutor one caption should
+show a count and the other a percentage. Keep the decision sheet back until the tutor answers.
 Compare with [McMaster's log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) and
 the actual course form. [Birmingham City](https://libguides.bcu.ac.uk/c.php?g=735891&p=5377762)
 describes assignments with different evidence requirements.
@@ -138,7 +140,8 @@ describes assignments with different evidence requirements.
    Ask the writer to explain each decision against the revised text, as in
    [McGill's teaching examples](https://teachingkb.mcgill.ca/tlk/strategies-from-mcgill-instructors).
 3. A week later ask the tutor to identify both chosen replies from the approved handout and
-   spot the missing context in the third. Require two correct matches, the omission noticed
+   spot the missing context in the third. Ask for the figures and the two weekdays being compared.
+   Require two correct matches, the omission noticed
    and no private marker in any shared file. Count time spent preparing as well as finding.
 
 Keep any required full appendix separately. TXT leaves out attachments and model metadata.

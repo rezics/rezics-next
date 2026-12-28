@@ -1,0 +1,313 @@
+[
+  {
+    "version": "rezics-conversation-v1",
+    "title": "Chart A · Count",
+    "participants": [
+      {
+        "id": "p1",
+        "kind": "human",
+        "displayName": "Participant 1"
+      },
+      {
+        "id": "p2",
+        "kind": "agent",
+        "displayName": "Agent 2"
+      }
+    ],
+    "messages": [
+      {
+        "id": "m1",
+        "participantId": "p1",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Suggest a caption. On Tuesday 24 people signed in. On Friday 30 people signed in."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "createdAt": "2026-11-04T12:00:00.000Z"
+      },
+      {
+        "id": "m2",
+        "participantId": "p2",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Six more people signed in on Friday than on Tuesday."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "parentId": "m1",
+        "createdAt": "2026-11-04T12:01:00.000Z",
+        "generation": {
+          "provenance": "declared",
+          "sourceModelName": "Example Writer 1"
+        }
+      },
+      {
+        "id": "m3",
+        "participantId": "p2",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Private A. Both days had 24 sign-ins."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "parentId": "m1",
+        "createdAt": "2026-11-04T12:02:00.000Z",
+        "generation": {
+          "provenance": "declared",
+          "sourceModelName": "Example Writer 1"
+        }
+      }
+    ]
+  },
+  {
+    "version": "rezics-conversation-v1",
+    "title": "Chart B · Change",
+    "participants": [
+      {
+        "id": "p1",
+        "kind": "human",
+        "displayName": "Participant 1"
+      },
+      {
+        "id": "p2",
+        "kind": "agent",
+        "displayName": "Agent 2"
+      }
+    ],
+    "messages": [
+      {
+        "id": "m1",
+        "participantId": "p1",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Suggest a caption. On Tuesday 24 people signed in. On Friday 30 people signed in."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "createdAt": "2026-11-05T12:00:00.000Z"
+      },
+      {
+        "id": "m2",
+        "participantId": "p2",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Private B. Attendance doubled on Friday."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "parentId": "m1",
+        "createdAt": "2026-11-05T12:01:00.000Z",
+        "generation": {
+          "provenance": "declared",
+          "sourceModelName": "Example Writer 1"
+        }
+      },
+      {
+        "id": "m3",
+        "participantId": "p2",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Attendance increased by 25%."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "parentId": "m1",
+        "createdAt": "2026-11-05T12:02:00.000Z",
+        "generation": {
+          "provenance": "declared",
+          "sourceModelName": "Example Writer 1"
+        }
+      }
+    ]
+  },
+  {
+    "version": "rezics-conversation-v1",
+    "title": "Discussion · Cause",
+    "participants": [
+      {
+        "id": "p1",
+        "kind": "human",
+        "displayName": "Participant 1"
+      },
+      {
+        "id": "p2",
+        "kind": "agent",
+        "displayName": "Agent 2"
+      }
+    ],
+    "messages": [
+      {
+        "id": "m1",
+        "participantId": "p1",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Private C. Why did the number change between the two days?"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "createdAt": "2026-11-06T12:00:00.000Z"
+      },
+      {
+        "id": "m2",
+        "participantId": "p2",
+        "body": {
+          "version": "rezics-document-v1",
+          "profile": "blocks",
+          "doc": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "textAlign": null,
+                  "id": "b1",
+                  "lang": null,
+                  "dir": null
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Advertising caused the increase."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "parentId": "m1",
+        "createdAt": "2026-11-06T12:01:00.000Z",
+        "generation": {
+          "provenance": "declared",
+          "sourceModelName": "Example Writer 1"
+        }
+      }
+    ]
+  }
+]

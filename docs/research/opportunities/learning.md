@@ -27,6 +27,11 @@ Give each downloaded `transcript.txt` a distinct local name. Record that name an
 the answer number **inside that file**. Each excerpt starts at #1. Enter the tool
 and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
 the course form.
+[Try two identical prompts](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
+and one omitted question. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
+gives an example of disclosing prompts, outputs and where they were used.
+For [a Tsinghua programming project](https://edu.cs.tsinghua.edu.cn/ai-prog/course/project/)
+that needs complete AI interactions and Git history, a selected TXT cannot meet the requirement.
 [LogAI](https://www.logai.com.au/terms) already offers a limited free student plan
 with a declaration. Try this narrower option for work in existing local exports.
 
