@@ -1,5 +1,7 @@
+import { insertHistoryScene } from './history-scene';
+import type { SceneRange } from './chapter-scene';
 import { chapterEdits, type Side } from './chapter-edits';
-import { fromPlainText, hasDocumentContent, type DocumentNode } from '@rezics/document';
+import { fromPlainText, hasDocumentContent, serializeDocument, type DocumentNode } from '@rezics/document';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { sameBookDocument, type BookStructure, type StudioFailure, type StudioResult } from './contract';
@@ -430,6 +432,59 @@ export class ManuscriptEditorVisit {
     } catch {
       if (this.isCurrent()) this.fail(unavailable);
     }
+  };
+
+  /** History can add prose only to the exact, clean chapter whose gaps the writer reviewed. */
+  insertScene = async (
+    state: EditorState,
+    source: ManuscriptView,
+    range: SceneRange,
+    gap: number,
+    caller: AbortSignal,
+  ) => {
+    const saved = state.saved;
+    const signal = AbortSignal.any([caller, this.signal]);
+    const current = () => !signal.aborted && this.state === state && this.reviewBase() === saved;
+    if (
+      !saved ||
+      !current() ||
+      state.error ||
+      state.copiedFrom ||
+      this.selection.kind !== 'chapter' ||
+      saved.catalogueId !== this.selection.catalogueId ||
+      source.catalogueId !== saved.catalogueId ||
+      source.documentId !== saved.documentId ||
+      source.authorId !== this.address.expectedViewer.accountId ||
+      source.visibility !== 'draft' ||
+      saved.visibility !== 'draft' ||
+      source.revisionId === saved.revisionId ||
+      source.headRevisionId !== saved.revisionId ||
+      saved.headRevisionId !== saved.revisionId
+    )
+      return;
+    const { catalogueId, documentId, revisionId } = source;
+    const reviewed = { ...range };
+    const read = await this.ports.native.readDocument({ ...this.address, catalogueId, documentId, revisionId }, signal);
+    if (!current()) return;
+    if (!read.ok) {
+      if (read.error.kind === 'denied' || read.error.kind === 'withdrawn') this.dispose();
+      else if (read.error.kind === 'stale') this.fail(stale);
+      return;
+    }
+    const fresh = read.value;
+    if (fresh.authorId !== source.authorId || fresh.visibility !== 'draft' || !sameHostedTarget(fresh, source))
+      return this.dispose();
+    if (
+      fresh.headRevisionId !== saved.revisionId ||
+      fresh.title !== source.title ||
+      serializeDocument(fresh.body) !== serializeDocument(source.body)
+    )
+      return this.fail(stale);
+    const body = insertHistoryScene(state.working.body, fresh.body, reviewed, gap);
+    if (!body) return 'limit' as const;
+    // Reuse the owner, outline and live-head checks, retaining the ordinary conditional save.
+    const receipt = await this.restoreChapter(state, { body, title: state.working.title }, signal);
+    return receipt && { ...receipt, range: reviewed, gap, revisionId };
   };
 
   /** Revalidate this open draft only. A returned file never chooses a read or write address. */

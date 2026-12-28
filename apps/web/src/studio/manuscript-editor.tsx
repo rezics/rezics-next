@@ -1,3 +1,4 @@
+import type { SceneInsertion } from './history-scene-view';
 import { ShareOpening } from './manuscript-opening-share';
 import { IdentifierDetail } from '../resource-identifier';
 import { HostedPublicationPointLink } from './hosted-publication-point-link';
@@ -284,6 +285,13 @@ function Editor({
   const [history, setHistory] = useState(false);
   const [reference, setReference] = useState(false);
   const [sceneReceipt, setSceneReceipt] = useState<ReturnType<ManuscriptEditorVisit['startFromFile']>>();
+  const [inserted, setInserted] = useState<SceneInsertion>();
+  const undoInsertion = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!inserted) return;
+    if (inserted.staged !== state) setInserted(undefined);
+    else if (!history) undoInsertion.current?.focus();
+  }, [inserted, state, history]);
   const undoScene = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!sceneReceipt) return;
@@ -1042,6 +1050,50 @@ function Editor({
                 </div>
               </>
             )}
+            {inserted?.staged === state && !previewing && !history && (
+              <div className="studio-stack rounded-md bg-muted/40 p-3 text-sm">
+                <p role="status">
+                  {intakeCopy[locale].added} · {sceneCopy[locale].blocks} {inserted.gap + 1}–
+                  {inserted.gap + inserted.range.last - inserted.range.first + 1}
+                </p>
+                <div className="studio-action-row">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ui-control"
+                    ref={undoInsertion}
+                    onClick={() => {
+                      inserted.undo();
+                      returnToWriting();
+                    }}
+                  >
+                    {m.editor_undo({}, options)}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="ui-control"
+                    onClick={() => {
+                      const marker = working.body.doc.content?.[inserted.gap]?.attrs?.id;
+                      if (typeof marker === 'string')
+                        writing.current
+                          ?.querySelector('[data-block-id="' + CSS.escape(marker) + '"]')
+                          ?.scrollIntoView({ block: 'center' });
+                    }}
+                  >
+                    {m.study_reveal({}, options)}
+                  </Button>
+                  <RevisionReference
+                    value={inserted.revisionId}
+                    message={m.studio_book_history_version_value}
+                    locale={locale}
+                  />
+                  <span>
+                    {sceneCopy[locale].blocks} {inserted.range.first}–{inserted.range.last}
+                  </span>
+                </div>
+              </div>
+            )}
             {!placement && !published && !previewing && reviewActions}
             {missed && !dirty && !state.acknowledged && (
               <p role="status" className="studio-help">
@@ -1281,6 +1333,18 @@ function Editor({
               head={saved}
               stale={stale}
               observeHistoryHead={visit.observeHistoryHead}
+              scene={
+                selection.kind === 'chapter' && !state.error
+                  ? {
+                      visit,
+                      state,
+                      applied: (receipt) => {
+                        setInserted(receipt);
+                        setHistory(false);
+                      },
+                    }
+                  : undefined
+              }
               copyBlocked={
                 stale
                   ? copy.stale

@@ -1,0 +1,88 @@
+import type { Locale } from '../paraglide/runtime.js';
+
+export function historySceneCopy(locale: Locale) {
+  const t = (en: string, zh: string, tw: string, ja: string, ko: string, de: string, fr: string, es: string) =>
+    ({ en, 'zh-Hans': zh, 'zh-Hant': tw, ja, ko, de, fr, es })[locale];
+  return {
+    entry: t(
+      'Insert scene',
+      '插入场景',
+      '插入場景',
+      'シーンを挿入',
+      '장면 삽입',
+      'Szene einfügen',
+      'Insérer une scène',
+      'Insertar escena',
+    ),
+    help: t(
+      'Choose part of this version to add to your current chapter. The title and existing text stay in place.',
+      '选择此版本中的一段，添加到当前章节。保留标题和现有正文。',
+      '選擇此版本中的一段，加入目前章節。保留標題和現有內文。',
+      'この版の一部を現在の章に追加します。タイトルと既存の本文はそのまま残ります。',
+      '이 버전에서 현재 장에 추가할 부분을 선택하세요. 제목과 기존 본문은 유지됩니다.',
+      'Wähle einen Abschnitt für das aktuelle Kapitel. Titel und bisheriger Text bleiben erhalten.',
+      'Choisissez un passage de cette version à ajouter au chapitre actuel. Le titre et le texte existant sont conservés.',
+      'Elige un pasaje de esta versión para añadirlo al capítulo actual. Se conservan el título y el texto existente.',
+    ),
+    choose: t(
+      'Choose insertion point',
+      '选择插入位置',
+      '選擇插入位置',
+      '挿入位置を選択',
+      '삽입 위치 선택',
+      'Einfügestelle wählen',
+      'Choisir l’emplacement',
+      'Elegir dónde insertar',
+    ),
+    start: t(
+      'Start of chapter',
+      '章节开头',
+      '章節開頭',
+      '章の先頭',
+      '장 시작',
+      'Kapitelanfang',
+      'Début du chapitre',
+      'Inicio del capítulo',
+    ),
+    end: t(
+      'End of chapter',
+      '章节末尾',
+      '章節結尾',
+      '章の末尾',
+      '장 끝',
+      'Kapitelende',
+      'Fin du chapitre',
+      'Fin del capítulo',
+    ),
+    hidden: t(
+      'Preview unavailable',
+      '无法预览',
+      '無法預覽',
+      'プレビュー不可',
+      '미리보기 불가',
+      'Vorschau nicht verfügbar',
+      'Aperçu indisponible',
+      'Vista previa no disponible',
+    ),
+    limit: t(
+      'This passage or chapter exceeds the insertion limits. Nothing was added.',
+      '所选内容或章节超过插入限制，未添加任何内容。',
+      '所選內容或章節超出插入限制，未加入任何內容。',
+      '選択範囲または章が挿入の上限を超えています。追加されていません。',
+      '선택한 부분이나 장이 삽입 한도를 초과하여 추가되지 않았습니다.',
+      'Der Abschnitt oder das Kapitel überschreitet die Grenze. Nichts wurde eingefügt.',
+      'Le passage ou le chapitre dépasse les limites. Aucun ajout effectué.',
+      'El pasaje o el capítulo supera los límites. No se añadió nada.',
+    ),
+    confirm: t(
+      'Add these blocks as an unsaved edit. You can undo before editing further.',
+      '将这些块作为未保存的修改插入。继续编辑前可以撤销。',
+      '將這些區塊插入為未儲存的修改。繼續編輯前可以復原。',
+      '未保存の編集として追加します。次の編集まで取り消せます。',
+      '저장하지 않고 블록을 추가합니다. 다음 수정 전에 실행 취소할 수 있습니다.',
+      'Die Blöcke werden ungespeichert eingefügt. Bis zur nächsten Änderung kannst du dies rückgängig machen.',
+      'Ajoutez ces blocs sans enregistrer. Vous pouvez annuler avant la prochaine modification.',
+      'Añade los bloques sin guardar. Puedes deshacer antes de seguir editando.',
+    ),
+  };
+}
