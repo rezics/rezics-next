@@ -25,9 +25,13 @@ const notify = () => listeners.forEach((fn) => fn());
 const active = new Map<string, Controller>();
 const disabled = () => false;
 const idle = () => off;
-function optedIn(key: string) {
+export function syncAllowed(key: string) {
   try {
-    return !!key && localStorage.getItem(key) === 'enabled';
+    if (!key) return false;
+    // An account starts with automatic sync. Pausing must outlive a reload,
+    // a sign-out and any clear observed in another browser.
+    const choice = localStorage.getItem(key);
+    return choice === null || choice === 'enabled';
   } catch {
     return false;
   }
@@ -85,7 +89,7 @@ class Controller {
     window.addEventListener('online', this.wake);
     window.addEventListener('storage', this.onStorage);
     document.addEventListener('visibilitychange', this.wake);
-    if (optedIn(this.key)) {
+    if (syncAllowed(this.key)) {
       this.state = { enabled: true, status: 'working', conflicts: [] };
       this.wake();
     }
@@ -104,14 +108,14 @@ class Controller {
     if (this.views.size) return;
     // Closing a dialog immediately after Save must not cancel the only pending upload.
     // Keep the account fence, drop the view callback and bound the remaining lifetime.
-    if ((this.#changedHere || this.#request) && signedIn(this.owner) && optedIn(this.key)) {
+    if ((this.#changedHere || this.#request) && signedIn(this.owner) && syncAllowed(this.key)) {
       this.#last = adapter;
       this.#releaseTimer = window.setTimeout(() => this.dispose(), 30000);
       if (!this.#request) this.wake();
     } else this.dispose();
   }
   localChange() {
-    if (!optedIn(this.key)) return;
+    if (!syncAllowed(this.key)) return;
     this.#changedHere = true;
     if (this.state.status === 'current') this.publish({ enabled: true, status: 'working', conflicts: [] });
     this.wake();
@@ -138,9 +142,9 @@ class Controller {
   onStorage = (event: StorageEvent) => {
     if (event.key === null || event.key === this.key) {
       this.cancel();
-      if (optedIn(this.key)) this.wake();
+      if (syncAllowed(this.key)) this.wake();
       else this.publish(off);
-    } else if (event.key === this.key + ':changed' && optedIn(this.key) && signedIn(this.owner)) {
+    } else if (event.key === this.key + ':changed' && syncAllowed(this.key) && signedIn(this.owner)) {
       this.refresh();
       this.wake();
     }
@@ -152,7 +156,7 @@ class Controller {
     this.cancel();
     try {
       if (value) localStorage.setItem(this.key, 'enabled');
-      else localStorage.removeItem(this.key);
+      else localStorage.setItem(this.key, 'paused');
     } catch {
       this.publish({ ...off, status: 'error' });
       return;
@@ -161,7 +165,7 @@ class Controller {
     if (value) this.wake();
   }
   wake = () => {
-    if (!optedIn(this.key)) return;
+    if (!syncAllowed(this.key)) return;
     if (this.#request) {
       this.#again = true;
       return;
@@ -170,7 +174,7 @@ class Controller {
     this.#timer = window.setTimeout(() => void this.run(), 30);
   };
   async run(choice?: Command) {
-    if (!optedIn(this.key) || !signedIn(this.owner)) return;
+    if (!syncAllowed(this.key) || !signedIn(this.owner)) return;
     if (this.#request) {
       // A background refresh leaves the review visible. Recheck this exact choice
       // against the next read instead of discarding a click during the refresh.
@@ -192,7 +196,7 @@ class Controller {
     };
     const execute = async () => {
       signal.throwIfAborted();
-      if (!signedIn(this.owner) || !optedIn(this.key)) return;
+      if (!signedIn(this.owner) || !syncAllowed(this.key)) return;
       if (choice?.use === 'clear') {
         await clearRemote(adapter, choice.cursor, signal, full);
         if (!signal.aborted) this.enable(false);
@@ -236,7 +240,7 @@ class Controller {
         // Pause before forgetting the previous generation. An interrupted reset must never
         // make an old device appear to be starting its first upload.
         try {
-          localStorage.removeItem(this.key);
+          localStorage.setItem(this.key, 'paused');
           const history = await journal(this.key, signal);
           await journal(this.key, signal, { stamp: history.stamp, rows: new Map() });
           if (!signal.aborted) this.publish({ ...off, status: 'reset' });
@@ -256,7 +260,7 @@ class Controller {
               ? 'offline'
               : 'error';
       this.publish({
-        enabled: optedIn(this.key),
+        enabled: syncAllowed(this.key),
         status,
         conflicts: [],
         ...(status === 'capacity' && reviewed ? { cursor: reviewed } : {}),
@@ -292,7 +296,7 @@ class Controller {
 export function syncChanged(owner: string, area: SyncArea) {
   const key = scope({ owner, area });
   active.get(key)?.localChange();
-  if (optedIn(key) && signedIn(owner)) {
+  if (syncAllowed(key) && signedIn(owner)) {
     try {
       localStorage.setItem(key + ':changed', crypto.randomUUID());
     } catch {
@@ -303,7 +307,7 @@ export function syncChanged(owner: string, area: SyncArea) {
 
 export function useSyncEnabled(owner: string | null | undefined, area: SyncArea) {
   const key = owner ? scope({ owner, area }) : '';
-  return useSyncExternalStore(observeSelection, () => optedIn(key), disabled);
+  return useSyncExternalStore(observeSelection, () => syncAllowed(key), disabled);
 }
 
 export function useAccountSync(adapter: SyncAdapter | null, onApplied?: () => void) {
@@ -341,7 +345,7 @@ export function useSyncedCount(owner: string, areas: readonly SyncArea[]) {
 }
 
 function enabledKey(owner: string) {
-  return syncAreas.map((area) => (optedIn(scope({ owner, area })) ? '1' : '0')).join('');
+  return syncAreas.map((area) => (syncAllowed(scope({ owner, area })) ? '1' : '0')).join('');
 }
 export function useDeviceSelection(owner: string) {
   const current = useSyncExternalStore(
@@ -358,8 +362,8 @@ export function useDeviceSelection(owner: string) {
         const manager = active.get(key);
         if (manager) manager.enable(next.has(area));
         else if (next.has(area)) localStorage.setItem(key, 'enabled');
-        else localStorage.removeItem(key);
-        if (optedIn(key) !== next.has(area)) return false;
+        else localStorage.setItem(key, 'paused');
+        if (syncAllowed(key) !== next.has(area)) return false;
       }
       return true;
     } catch {

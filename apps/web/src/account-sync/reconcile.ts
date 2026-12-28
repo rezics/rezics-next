@@ -164,6 +164,6 @@ export async function clearRemote(adapter: SyncAdapter, cursor: string, signal: 
   if (!full && (history.cursor !== cursor || history.pending)) throw new SyncRace();
   await sendChanges(adapter, { operation: 'clear', cursor }, crypto.randomUUID(), signal);
   // A close between forgetting the generation and pausing could refill the account.
-  localStorage.removeItem(key);
+  localStorage.setItem(key, 'paused');
   await journal(key, signal, { stamp: history.stamp, rows: new Map() });
 }
