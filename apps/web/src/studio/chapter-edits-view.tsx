@@ -51,6 +51,7 @@ export function ChapterChanges({
   locale,
   disabled,
   apply,
+  cancel,
 }: {
   changes: ChapterChange[];
   placement: ManuscriptPlacement | undefined;
@@ -58,6 +59,7 @@ export function ChapterChanges({
   latest: ManuscriptView;
   locale: Locale;
   disabled: boolean;
+  cancel: () => void;
   apply: (choices: ReadonlyMap<number, Side>) => void;
 }) {
   const copy = chapterEditsCopy(locale);
@@ -90,11 +92,14 @@ export function ChapterChanges({
             locale={locale}
           />
         </p>
-        <p className="text-muted-foreground text-sm">
-          {copy.base} <ResourceIdentifier value={base.revisionId} peers={peers} label={copy.base} locale={locale} /> →{' '}
-          {copy.latest}{' '}
-          <ResourceIdentifier value={latest.revisionId} peers={peers} label={copy.latest} locale={locale} />
-        </p>
+        <div className="grid grid-cols-2 gap-x-2 text-sm text-muted-foreground sm:flex sm:flex-wrap sm:gap-x-4">
+          {[copy.base, copy.latest].map((label, i) => (
+            <div key={label} className="min-w-0">
+              <span className="block sm:inline">{label}</span>{' '}
+              <ResourceIdentifier value={peers[i]!} peers={peers} label={label} locale={locale} />
+            </div>
+          ))}
+        </div>
       </div>
       <p className="text-sm">{copy.hint}</p>
       {changes.map((row) => {
@@ -149,6 +154,9 @@ export function ChapterChanges({
           onClick={() => apply(choices)}
         >
           {returnCopy[locale].apply}
+        </Button>
+        <Button type="button" variant="ghost" className="ui-control" onClick={cancel}>
+          {m.action_cancel({}, options)}
         </Button>
         <span role="status" className="text-sm">
           {remaining > 0 && (
