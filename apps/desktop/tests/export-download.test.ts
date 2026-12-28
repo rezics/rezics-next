@@ -92,6 +92,8 @@ test('only explains known browser exports on the matching product page', () => {
   const file = { ...library, mediaType: 'text/csv', filename: 'research-records-2026-08-17T01-02-03-004Z.csv' };
   const table = webOrigin + '/zh-Hant/knowledge?view=table';
   expect(admittedExportFilename(webOrigin, file)).toBeUndefined();
+  expect(admittedExportFilename(webOrigin, file, table)).toBeUndefined();
+  expect(admittedExportFilename(webOrigin, file, webOrigin + '/library')).toBeUndefined();
   expect(browserExportHelp(webOrigin, table, file)).toBeDefined();
   expect(browserExportHelp(webOrigin, webOrigin + '/knowledge', file)).toBeUndefined();
   expect(browserExportHelp(webOrigin, table, { ...file, filename: 'private.csv' })).toBeUndefined();
@@ -139,18 +141,32 @@ test('limits reviewed files to their issuing page, format and known byte budget'
   const model = '/benchmarks?view=reports&sheet=1';
   const episode = '/library/progress/' + exportId;
   const subject = '/subjects/' + exportId + '/the-crossing';
+  const pair = `/catalogue/compare?left=${exportId}&right=${blobId}`;
+  const holding = '/library/copies/' + exportId;
   for (const [filename, page, limit, other] of [
     ['rezics-shelf.json', '/library/copies?location=North+bookcase', 256, '/library/copies/' + exportId],
+    ['rezics-shelf.csv', '/library?layout=table&page=20', 1024, '/library?assets=1'],
+    [`copy-${exportId}.txt`, holding + '?loanFilter=history&loanDirection=lent', 8, '/library/copies/' + blobId],
+    [`copy-${exportId}.txt`, '/library/copies?location=North', 8, '/library'],
+    [`rezics-${exportId}.csl.json`, subject + '#literary-reader', 128, subject.replace(exportId, blobId)],
+    ['rezics-comparison.txt', pair + '&view=different&needs=pages', 256, pair + '&story=routes'],
+    ['citation-review.txt', '/cite?source=' + exportId, 128, subject],
     ['rezics-bangumi-progress.json', episode + '?units=next', 32, '/library/progress'],
     ['rezics-cue-sheet.txt', subject + '#work-parts?stream=in%3Arezics%3AusesMusic', 64, subject + '/recipe'],
     ['rezics-decision-sheet.json', model, 16, '/benchmarks?view=reports'],
     ['rezics-decision.txt', model, 128, model + '&sheet=1'],
     ['shopping.json', subject + '/recipe', 1024, subject],
   ] as const) {
-    const mediaType = filename.endsWith('.txt') ? 'text/plain' : 'application/json';
+    const mediaType = filename.endsWith('.txt')
+      ? 'text/plain'
+      : filename.endsWith('.csv')
+        ? 'text/csv'
+        : 'application/json';
     const file = { ...library, filename, mediaType, totalBytes: limit * 1024 };
     const url = webOrigin + '/en' + page;
     expect(admittedExportFilename(webOrigin, file, url)).toBe(filename);
+    const mismatch = mediaType === 'text/plain' ? 'application/json' : 'text/plain';
+    expect(admittedExportFilename(webOrigin, { ...file, mediaType: mismatch }, url)).toBeUndefined();
     expect(admittedExportFilename(webOrigin, file, webOrigin + '/en' + other)).toBeUndefined();
     expect(admittedExportFilename(webOrigin, file)).toBeUndefined();
     for (const totalBytes of [0, file.totalBytes + 1])
