@@ -1,3 +1,4 @@
+import { useShoppingChoice } from './recipe-shopping-departure';
 import { useState } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,6 +24,7 @@ export function ShoppingImportReview({
   const o = { locale: locale as never };
   const [choices] = useState(() => reviewShopping(review));
   const [selected, setSelected] = useState(new Set<Dish | ShoppingLine>());
+  useShoppingChoice(selected.size > 0);
   const [error, setError] = useState('');
   const all = [...dishes, ...review.incoming];
   const added = review.incoming.filter((item) => selected.has(item)).length;

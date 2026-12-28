@@ -15,6 +15,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { WorkIdentity } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { StatementReferenceGroups } from './statement-reference-groups';
+import { ShoppingWorkspace } from './recipe-shopping-departure';
 import { RecipeCookingList } from './recipe-cooking-list';
 import { RecipeVisitNotice } from './recipe-current-visit-view';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -866,7 +867,7 @@ function RecipeEditorLive({
       ? { id: read.public.subject.id, label: pickText(read.public.subject.labels, locale).text }
       : undefined;
   const Workspace = id ? 'div' : 'form';
-  return (
+  const editor = (
     <article className="mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-8 [overflow-wrap:anywhere] sm:px-6">
       <div ref={readingHeader} className="min-w-0 space-y-2 border-b border-border pb-3">
         {id && read && releasedRecipe && currentHref ? (
@@ -1580,6 +1581,7 @@ function RecipeEditorLive({
       <RecipeNavigationGuard active={lifetime.active()} dirty={draftDirty} pending={pendingWrite} />
     </article>
   );
+  return id ? <ShoppingWorkspace locale={locale}>{editor}</ShoppingWorkspace> : editor;
 }
 
 function RecipeItemPart({
