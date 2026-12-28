@@ -19,7 +19,7 @@ import { Choice } from '../subject/artwork-controls';
 import { inWindow, onTimeline, sheetPath } from './reader-model';
 import { useAtlasSession } from './reader-session';
 import { useAtlasDetail, useAtlasList } from './api';
-import { EmbedStatus, EmbedView } from './embed';
+import { EmbedStatus, EmbedView } from './embed-view';
 import {
   concealed,
   makeReference,
