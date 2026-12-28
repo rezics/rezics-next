@@ -193,7 +193,7 @@ export function SeriesReading({
         className="sticky top-(--shell-header-height) z-10 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border bg-background py-1"
       >
         <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => navigate(null)}>
-          <ListOrdered aria-hidden />
+          <ListOrdered aria-hidden className={lookup ? 'hidden sm:block' : undefined} />
           {lookup && (
             <span aria-hidden className="sm:hidden">
               {m.search_results()}
@@ -202,7 +202,14 @@ export function SeriesReading({
           <span className={lookup ? 'sr-only sm:not-sr-only' : undefined}>{returnLabel}</span>
         </Button>
         <span className="me-auto text-sm tabular-nums text-muted-foreground">
-          {m.knowledge_series_position({ current: index + 1, count })}
+          {lookup && (
+            <span aria-hidden className="sm:hidden">
+              {index + 1} / {count}
+            </span>
+          )}
+          <span className={lookup ? 'sr-only sm:not-sr-only' : undefined}>
+            {m.knowledge_series_position({ current: index + 1, count })}
+          </span>
         </span>
         {note && (
           <PassageNavigation
