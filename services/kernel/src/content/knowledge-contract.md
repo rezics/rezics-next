@@ -15,7 +15,7 @@ organization cannot open a memo. Responses use private, no-store caching and the
 | --- | --- |
 | POST collection | Save one nonblank text-profile snapshot, up to 2 MiB of canonical bytes. The owner route receives a memo, version and first revision. |
 | GET collection | Page through active memos by capture time or request `state=trashed` for restorable memos by deletion time. |
-| POST collection:search | Read an active page by capture range, pin, tag, tasks and literal text, or request a label page, day counts or one direction of private references. Keep private criteria in the JSON body. |
+| POST collection:search | Read an active page by capture range, pin, tag, tasks, selected Subject link and literal text, or request a label page, day counts or one direction of private references. Keep private criteria in the JSON body. |
 | GET entry | Read the active head or an exact `revisionId` with its digest, current memo version and currently readable link slots. |
 | GET entry/history | Page through immutable save summaries by save time. |
 | PUT entry | Send `expectedVersionId` with body, Subject link, pinned or tags in any combination, or with a single private memo relation. Preserve omitted fields. |
@@ -42,7 +42,7 @@ Each revision stores up to 16 distinct original Subject IDs in order. Add with `
 by zero-based position with `{remove: index}`. [Disclosure](memos/authority.ts) checks both the original
 and the currently released terminal. A missing, hidden or changed mapping yields a null slot on read.
 Removing that slot or editing the text requires no access to the target. Link changes append a revision with
-the previous canonical bytes when the body is omitted. No reverse Subject lookup is created.
+the previous canonical bytes when the body is omitted. Subject pages and indexes carry no reverse reference to these memos.
 
 [List and history pages](memos/reads.ts) use descending timestamp and routed ID pairs. They select 20 summaries by default,
 up to 50 plus one lookahead, using the owner or revision index. Each summary includes at most 160 Unicode
@@ -109,9 +109,27 @@ uses the same private operation. For a page select any combination of the follow
 | `order` | `newest` by default or `oldest`, ordering both capture time and memo ID in the requested direction. |
 | `pinned` | True selects pinned work. False selects unpinned work. Omit for both. |
 | `tag` | One exact normalized label. |
+| `topic` | An admitted original Subject link selected from the current detail, described below. |
 | `tasks` | `open` for at least one unchecked item, `done` for a nonempty checklist with none open, `any` for either. Omit for no checklist restriction. |
 | `q` | A literal substring of 1–128 code points in the current plain text. Both sides use Unicode lowercase and collapsed whitespace. Punctuation is literal. |
 | `limit`, `cursor` | Same page limits as the ordinary list. Resume with the same filters, order, account, client and page size. |
+
+To find active memos linked to one original Subject, choose a visible slot on a current
+`knowledge_memo.read`. With links present the response includes `subjectSearch` aligned with
+`subjectIds`, at most 16 entries. A hidden slot has null in both arrays. A visible slot adds
+`{ terminalId, proof }` so a client can check the current preview destination. Exact revision
+reads omit these choices. Send `topic: { memoId, versionId, slot, proof }` with the zero-based
+slot on every search page. The proof uses the [cursor](../tokens/cursor.ts) lifetime of 15 minutes
+and binds owner, client, requester, authentication epoch, scopes, partition epoch, source version,
+slot, original ID, terminal ID and released mapping epoch. A continuation binds the same proof.
+
+For each such request [read the slot](memos/topic.sql) under owner authority, prepare
+[disclosure](memos/authority.ts) and recheck the active source, version, slot, mapping and
+both permissions in the snapshot selecting the results. A changed or unavailable link, stale
+source or expired proof returns 404 without results or progress. Reopen the source and select
+again. Match the original ID in the current revision of each bounded candidate, even when
+multiple originals resolve to one terminal. Title changes alone do not affect membership.
+This adds no write work, public lookup or account-wide index.
 
 To find a label send only `tagLookup` with `prefix` (empty for all, otherwise normalized like a tag)
 and optionally `after`, a label with that prefix. [Tag pages](memos/tag-page.sql) return
@@ -133,25 +151,25 @@ hide every earlier day from the first page. One authorized snapshot instead seek
 capture index up to 31 times, taking at most 651 keys without reading text or revisions. No new write
 cost. Later day pages may reflect changes since this read.
 
-The [reader](memos/search.ts) takes one repeatable-read snapshot after preparing account authority. The first
-statement seeks the account's tag, checklist, pin or active capture index, in that priority, within the requested date range. All
+The [reader](memos/search.ts) selects candidates in one repeatable-read snapshot after preparing authority. The first
+candidate statement seeks the account's tag, checklist, pin or active capture index, in that priority, within the requested date range. All
 use `captured_at`, the stored `COALESCE(original_captured_at, created_at)` on the head, copied to each
 active tag on creation, retagging or restore. This puts a newly imported October memo in the October range
 even when millions of later captures precede it. Active lists and searches use the same key for ordering
 and continuation. A head with tasks occupies two additional partial indexes, one for all checklists
-and one grouped by open or done. A text query or a combination of at least two of tag, checklist and
+and one grouped by open or done. A text query, a selected Subject or a combination of at least two of tag, checklist and
 pin examines up to 128 keys
 and one lookahead. A direct range takes the requested limit and one lookahead. Size probes use the keyed active
 head. Admit a contiguous prefix with at most 4 MiB of normalized text for comparison. The [second statement](memos/search-page.sql)
 checks active ownership, pin and checklist state, compares text literally in PostgreSQL and joins only current summaries.
-It returns at most the requested page plus one match. No canonical body, Subject or revision history is fetched.
+It returns at most the requested page plus one match. Candidate probes fetch no canonical bodies, Subject details or revision history.
 
 `examined` counts the keys consumed by this page. A further match resumes just before that match.
 Otherwise resume after the last admitted key when more keys remain. An empty page with `next` still has
 coverage left. Keep the query on the client and request another window explicitly. Only a null continuation
 proves exhaustion for this walk over unchanged data. The cursor authenticates the exact query and range
 without carrying either the query text or the tag. Refresh after changes to pick up earlier matches.
-Sparse text can require a linear number of candidate checks across repeated requests. A deadline failure
+Sparse text or links can require a linear number of candidate checks across repeated requests. A deadline failure
 never establishes absence.
 
 A body save replaces one folded text value on the head. Each tag change replaces up to 12 keyed active
