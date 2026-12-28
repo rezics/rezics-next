@@ -28,14 +28,20 @@ checks current authority. All responses use private, no-store caching. Error res
 ## Selected Website data
 
 [Sync across devices](../../../../docs/accounts/device-sync.md) uses
-[two own-account operations](sync.ts) with a closed [area list](../../../../packages/operations/src/account-sync.ts).
+[own-account operations](sync.ts) with a closed [area list](../../../../packages/operations/src/account-sync.ts).
 The [store](sync-store.ts) maps each literal to a separate namespace by replacing hyphens
 with underscores and adding the `sync_` prefix. No client-supplied namespace or owner
 inside a document has authority. Each value is a private, nonempty JSON object carried
 as a string. A feature decodes its own shape before local use. A received reference
 does not authorize content access, creation or publication.
 
-GET reads up to 32 physical records in one read transaction. A continuation can
+GET `/sync-heads` returns generation and decimal change sequence for each existing
+Website category in one [bounded query](sync-heads.sql). An empty or cleared
+namespace can still have a generation. Only the Website list participates in
+this summary. The two extension areas use the per-area routes through the
+[Website companion endpoint](../../../../apps/web/src/account-sync/companion.server.ts).
+
+GET `/sync/{area}` reads up to 32 physical records in one read transaction. A continuation can
 contain only pieces. Follow `hasMore` until false even on an empty page. Return
 only complete entries and explicit deleted entries. The signed continuation and
 generation are specific to the account and area. Both scopes are needed for

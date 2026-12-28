@@ -28,9 +28,9 @@ None of these choices rates a Subject.
 2. Open one of your own browser boards. Check the labels, notes, Subject IDs and
    placements. Choose **Save** → **Save to My boards**. The original stays in
    this browser. Challenge passes and reasons stay out of the copy.
-3. For new boards use the same **Save to My boards** action. To sync, turn on
-   account sync in Rank on each device where it is available. Signing in or
-   enabling sync leaves the shared browser boards alone.
+3. For new boards use the same **Save to My boards** action. Your account’s
+   boards sync by default. You can pause or resume in Rank on each device.
+   Signing in and resuming sync leave shared browser boards alone.
 4. Open **Saved boards** → **My boards** to continue. **Update saved board**
    changes that copy. Removing it also removes it on devices that sync.
 

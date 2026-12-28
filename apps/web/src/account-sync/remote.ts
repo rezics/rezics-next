@@ -1,23 +1,29 @@
 import { createServerFn } from '@tanstack/react-start';
 import {
   isSyncArea,
-  isSyncId,
-  syncDocumentBytes,
-  syncLimits,
+  syncAreas,
+  type SyncHeads,
   type SyncArea,
   type SyncMutation,
   type SyncPage,
 } from '@rezics/operations/account-sync';
 import { getLocale } from '../paraglide/runtime.js';
 import { sessionCsrfToken } from '../reader/lifetime/index';
-import { SyncCapacityError, SyncAccessError, SyncRace, type SyncAdapter } from './types';
+import {
+  validMutation,
+  checkedPage,
+  checkSyncResponse,
+  revision,
+  validCursor,
+  SyncAccessError,
+  type SyncTransport,
+} from '@rezics/account-sync/core';
+import type { SyncAdapter } from './types';
 
 type Target = { owner: string; area: SyncArea; locale: string };
 type PageRequest = Target & { cursor?: string };
 type WriteRequest = Target & { key: string; mutation: SyncMutation };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const revision = (input: number) => Number.isSafeInteger(input) && input >= 0 && input <= syncLimits.revision;
-const validCursor = (value: unknown): value is string => typeof value === 'string' && !!value && value.length <= 4096;
 function target(input: Target) {
   if (!input || !isSyncArea(input.area) || typeof input.owner !== 'string' || !uuid.test(input.owner))
     throw new Error('Invalid account selection');
@@ -42,24 +48,7 @@ const page = createServerFn({ method: 'GET', strict: false })
 const write = createServerFn({ method: 'POST', strict: false })
   .validator((input: WriteRequest) => {
     target(input);
-    const body = input.mutation;
-    if (
-      typeof input.key !== 'string' ||
-      !uuid.test(input.key) ||
-      !body ||
-      (body.operation === 'clear'
-        ? !validCursor(body.cursor)
-        : body.operation !== 'save' ||
-          !revision(body.generation) ||
-          !Array.isArray(body.changes) ||
-          !body.changes.length ||
-          body.changes.length > syncLimits.batch ||
-          body.changes.some(
-            (c) =>
-              !isSyncId(c.id) || !revision(c.expectedRevision) || (c.value !== null && !syncDocumentBytes(c.value)),
-          ))
-    )
-      throw new Error('Invalid account change');
+    if (!validMutation(input.key, input.mutation)) throw new Error('Invalid account change');
     return input;
   })
   .handler(async ({ data }): Promise<{ status: number; generation?: number }> => {
@@ -73,58 +62,58 @@ const write = createServerFn({ method: 'POST', strict: false })
     return result.data ? { status: result.status, generation: result.data.generation } : { status: result.status };
   });
 
-function check(status: number) {
-  if (status === 401 || status === 403) throw new SyncAccessError();
-  if (status === 409) throw new SyncRace();
-  if (status === 413) throw new SyncCapacityError();
-  if (status !== 200) throw new Error('Account storage unavailable');
+export function websiteTransport({ owner, area }: SyncAdapter): SyncTransport {
+  return {
+    async read(cursor, signal) {
+      const response = await page({
+        data: { owner, area, locale: getLocale(), ...(cursor ? { cursor } : {}) },
+        signal,
+      });
+      signal.throwIfAborted();
+      return checkedPage(response, cursor);
+    },
+    async write(mutation, key, signal) {
+      const token = sessionCsrfToken();
+      if (!token) throw new SyncAccessError();
+      const result = await write({
+        data: { owner, area, mutation, key, locale: getLocale() },
+        headers: { 'X-CSRF-Token': token },
+        signal,
+      });
+      signal.throwIfAborted();
+      checkSyncResponse(result.status);
+      if (
+        result.generation === undefined ||
+        !revision(result.generation) ||
+        (mutation.operation === 'save' && result.generation !== mutation.generation)
+      )
+        throw new Error('Invalid account save');
+    },
+  };
 }
 
-export async function fetchPage({ owner, area }: SyncAdapter, cursor: string | undefined, signal: AbortSignal) {
-  const response = await page({ data: { owner, area, locale: getLocale(), ...(cursor ? { cursor } : {}) }, signal });
-  signal.throwIfAborted();
-  if (cursor && (response.status === 400 || response.status === 409)) return null;
-  check(response.status);
-  const remote = response.page;
-  if (
-    !remote ||
-    !revision(remote.generation) ||
-    !validCursor(remote.cursor) ||
-    typeof remote.hasMore !== 'boolean' ||
-    !Array.isArray(remote.items) ||
-    remote.items.length > 32 ||
-    remote.items.some(
-      (item) =>
-        !isSyncId(item.id) ||
-        !revision(item.revision) ||
-        !item.revision ||
-        (item.value !== null && !syncDocumentBytes(item.value)),
-    )
-  )
-    throw new Error('Invalid account data');
-  if (remote.writable !== true) throw new SyncAccessError();
-  return remote;
-}
-
-export async function sendChanges(
-  { owner, area }: SyncAdapter,
-  mutation: SyncMutation,
-  key: string,
-  signal: AbortSignal,
-) {
-  const token = sessionCsrfToken();
-  if (!token) throw new SyncAccessError();
-  const result = await write({
-    data: { owner, area, mutation, key, locale: getLocale() },
-    headers: { 'X-CSRF-Token': token },
-    signal,
+const heads = createServerFn({ method: 'GET', strict: false })
+  .validator((input: Omit<Target, 'area'>) => {
+    if (!input || !uuid.test(input.owner)) throw new Error('Invalid account');
+    return input;
+  })
+  .handler(async ({ data }): Promise<SyncHeads | null> => {
+    const { accountClient } = await import('./request.server');
+    const session = await accountClient(data.owner, data.locale);
+    if (!session) return null;
+    const result = await session.account['application-data']['sync-heads'].get({
+      fetch: { signal: session.signal, cache: 'no-store' },
+    });
+    return result.data ?? null;
   });
-  signal.throwIfAborted();
-  check(result.status);
-  if (
-    result.generation === undefined ||
-    !revision(result.generation) ||
-    (mutation.operation === 'save' && result.generation !== mutation.generation)
-  )
-    throw new Error('Invalid account save');
+
+export async function readHeads(owner: string, signal: AbortSignal) {
+  const result = await heads({ data: { owner, locale: getLocale() }, signal });
+  if (!result?.writable || !Array.isArray(result.items) || result.items.length > syncAreas.length) return null;
+  const list = new Map<SyncArea, string>();
+  for (const { area, generation, sequence } of result.items) {
+    if (!isSyncArea(area) || list.has(area) || !revision(generation) || !/^[0-9]{1,16}$/.test(sequence)) return null;
+    list.set(area, String(generation) + ':' + sequence);
+  }
+  return list;
 }

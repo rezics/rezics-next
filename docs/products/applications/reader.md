@@ -17,10 +17,11 @@ Choose a release and use **Contents** to find a chapter. Open **Tools** to chang
 the display, search inside the chapter or switch to an available translation.
 A chapter can appear twice in a book. Each place has its own neighbours.
 
-To keep the same typeface on two screens, open **Tools → Reading appearance**
-and [sync Reader display](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
-on each one. Choose **Use this browser’s layout** to review the differences
-before copying an existing layout. Leave sync off on a phone that needs larger type.
+To use the same typeface on two screens, sign in and select it under
+**Tools → Reading appearance**. [Reader display](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
+syncs your account choices by default. Other settings keep the browser layout.
+Choose **Use this browser’s layout** to review and copy differences. To set
+larger type just on your phone, pause Reader display there before changing it.
 
 In **Search chapters**, try a character or tag to find recorded appearances.
 A chapter can be readable without a linked entry. Switch to **All chapters**
@@ -39,8 +40,8 @@ to check the full outline if a search misses it.
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
 - **To return to the exact words**, open [**Tools → Quotation sync**](../../../apps/web/src/books/reader/progress.md#passage-bookmarks)
   in the original chapter. Use **Preview match** and **Copy for sync** to include
-  one named selection. Enable [Quotation bookmarks](../../accounts/device-sync.md)
-  on each device. The selection uses a range and a digest. The quotation stays in the book.
+  one named selection. [Quotation bookmarks](../../accounts/device-sync.md)
+  syncs these chosen copies by default. The selection uses a range and a digest. The quotation stays in the book.
 - **To find a passage on another device**, sign in to the same account. In **My Library**,
   choose **Account bookmarks** or open it from **Continue**. This works with an empty shelf.
   Choose a name to check the saved chapter and language. The book may have a new title.
@@ -49,8 +50,9 @@ to check the full outline if a search misses it.
 - **To practice recall**, open a name in **Account bookmarks** in Library. Choose
   **Create study card** and write a question the passage answers. Return to **Study cards**,
   try to recall the answer, then choose **Show passage**. Each rating shows when the question
-  will come back. Questions and progress stay in this browser unless
-  you [enable study deck sync](../../../apps/web/src/library/continue/study.md#sync-the-study-deck).
+  will come back. Questions and progress sync by default. Use
+  [Study deck](../../../apps/web/src/library/continue/study.md#sync-the-study-deck)
+  to pause or resume on this device.
   You can change the source or remove a card without deleting its bookmark.
 - **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
   Opening a chapter or returning to a bookmark leaves that history alone.

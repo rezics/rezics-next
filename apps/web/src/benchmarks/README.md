@@ -51,7 +51,7 @@ use the unfiltered version.
   report read. [Sheet actions](sheet-actions.tsx) select the active pair by ID and copy requirements
   after a fresh read. [Local storage](decision-store.ts) keeps all pairs in one bounded write.
   The [sync adapter](decision-sync.ts) uses the lowercased ordered release UUIDs joined by
-  an underscore. The signed-in editor owns consent and conflict controls. Report and release
+  an underscore. The signed-in editor owns sync and conflict controls. Report and release
   entry points register the same adapter so a save can sync before the editor opens.
   The [HTML storage specification](https://html.spec.whatwg.org/multipage/webstorage.html#introduction)
   warns against assuming that browser storage serializes a read followed by a write.

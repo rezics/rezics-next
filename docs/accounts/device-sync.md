@@ -1,29 +1,51 @@
 # Sync across devices
 
-Use **Settings → Account → Sync across devices** to move saved work between trusted
-browsers. Sign in to the same account on each device. Website access to
-[private Application Data](../../services/kernel/src/application-data/README.md#selected-website-data)
-is required. Desktop and Mobile use these controls when showing that Website.
-Each browser profile has its own choices for each account.
+Sign in with your **REZICS account** on both devices. On the Website, saved work
+for that account syncs automatically wherever the account has private
+[Application Data access](../../services/kernel/src/application-data/README.md#selected-website-data).
+The same settings apply inside Desktop and Mobile when they show the Website.
+There is no separate sync account.
 
-1. On the original device, choose the items you want to take with you.
-   **Select all** includes every category below. **Clear selection** only edits
-   the list of choices. **Cancel** discards those edits.
-2. Choose **Save and sync**. Check the results below the list. The top count
-   shows permission on this device. **Synced** counts categories that completed
-   a pass, including empty ones. Use **Sync now** to check saved choices again.
-   Wait for the categories you need before leaving the original device.
-3. On the other device, enable the same categories. Alternatively, open one
-   feature and enable **Sync with account** there. Its ordinary editor and
-   Settings use the same local store. Check access to books and sources again
-   before reading them.
+In **Settings → Account → Sync across devices**, every supported category starts
+on. **Pause all** or uncheck a category to stop on this device. **Enable all** or
+check a category to resume. Changes take effect immediately. This browser
+remembers the choice for each account, including after you sign out and back in.
+The top count shows what is enabled. Use **Sync now** to check delivery. **Synced**
+counts categories that completed a pass, including empty ones. Open a result to
+review a disagreement, pause or clear that category.
 
-Changes to saved items, including removals, travel automatically while the
-feature or its sync results are open. A return to the foreground, reconnecting
-or reopening checks for missed changes. Work offline where the product allows
-local saves. Keep the browser data until the account has accepted them.
-Closing a tab can interrupt delivery. Reopen it and check the status.
-An open unsaved editor still needs a deliberate save.
+A visible signed-in page checks for changes even when the original editor is
+closed. Returning to the foreground or reconnecting checks again. Open the
+product to see its latest status or save offline where supported. Closing a tab
+can interrupt delivery. Keep the original browser data until the save succeeds.
+An unsaved draft still needs a deliberate save. Access to a book or source is
+checked again before the new device opens it.
+
+## Use the same account in Browser and Connect
+
+In each extension, open **REZICS account → Use REZICS account**. Allow access
+to the REZICS site when the browser asks. If the site is already signed in, the
+extension uses that account. Otherwise finish signing in on the site and return.
+Sync starts automatically for the private library. Browser permissions and
+cookie settings can prevent the extension from confirming a sign-in. In that
+case you can still use the device library.
+
+- [Browser Workspace](../../apps/browser/README.md#account-notes-and-site-sets)
+  carries private notes, selected public references and named sets of sites.
+  Review an older device note before copying it. Restore a site set deliberately.
+  Open tabs, window layouts, history and local files stay on the device.
+- [Connect](../products/applications/connect.md#read-a-clip-on-another-device)
+  carries saved text editions, selected highlights, annotations and reading
+  positions. Review the text before copying a device clip. Original addresses,
+  page context, conversations and device sets stay outside the private library.
+
+**Pause on this device** keeps the signed-in local copy. **Disconnect** hides it
+and stops this extension using the account. It leaves the Website signed in.
+A different Website account cannot inherit that library. Reconnect to choose
+the current sign-in. Closing the extension can interrupt delivery. Reopen it to
+confirm the save. **Clear account copy** only affects the current product.
+The Website category switches control the Website. Each extension manages its
+own site access and pause setting.
 
 ## Choose what to carry
 
@@ -59,9 +81,9 @@ as described below, even after choosing every category.
   is open. Disjoint changes can merge where the feature understands them.
   If either version changed during review, check the new pair. Device clocks
   never settle a conflict.
-- **Stop on this device** or deselect a category and save. Both copies remain.
-  A product with a separate shared shelf can show that shelf again. Enabling
-  later reconciles changes since the last common version.
+- **Stop on this device** or uncheck a category. Both copies remain.
+  Private work stays with the signed-in account. Resume later to reconcile
+  changes since the last common version.
 - **Clear account copy** asks for confirmation for one entire category.
   It requires a current account read. It stops sync here and leaves local
   copies on each device. Other enrolled copies pause when they next see the
@@ -85,8 +107,6 @@ explains why the browser profile alone cannot identify an owner.
 | Web preferences and browsing | [Account settings](preferences.md#reading-and-layout), editor preferences and [recent searches](../../apps/web/src/search/reuse.md) follow their own rules. Keep browser-wide feed loading, search operators, screen geometry and temporary catalogue tools such as recipe steps, cue sheets and shortlists with the current device or tab. |
 | [Desktop](../../apps/desktop/src/workspace-restore.ts) and [Mobile](../products/applications/mobile.md) | Window bounds, local pins, sign-in return, downloaded files and cache availability belong to each installation. Reconcile a saved offline position against current Library access. |
 | [Launcher](../launcher/cloud-sync.md) and [Overlay](../../apps/overlay/README.md) | Launcher already moves selected profiles, shelf references, collections, journals, mod selections and Overlay preferences. Use the game's own save transfer. Local paths, running processes and attachment permissions remain on the machine. |
-| [Connect](../../apps/browser-extension/README.md#private-library-backups) | A browser profile can contain several people's clips, conversations and highlights. Use reviewed excerpts in Notes or a private backup. Backups of clips and sets do not restore every named highlight selection and resume point. |
-| [Browser](../../apps/browser/README.md) | Use a reviewed Notes import or a selected Vault handoff. A text copy cannot recreate every source link. The workspace has no Website credential. Do not infer identity from hostnames or transfer signed URLs. |
 | [Vault](../vault.md) | Paired replicas have their own custody and recovery rules. Keep keys, local profiles and unlock state out of Website storage. |
 | [Local Editor](../products/applications/local-editor.md) | A manuscript, proof and working copy are user-selected files. The editor has no account shelf. Keep paths, handles and recovery inputs with the file owner. |
 | [Scripts](../../apps/browser-scripts/README.md) | Each installation owns script grants, local values and execution policy. A public lookup never authorizes a transfer. |

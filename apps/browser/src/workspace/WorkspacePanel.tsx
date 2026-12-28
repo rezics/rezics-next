@@ -7,6 +7,7 @@ import { ArrowUpRight, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { openReaderTab } from '../agent/reader-tabs';
 import { matchingCommands } from './CommandBar';
+import { WorkspaceAccount, useShelf } from './WorkspaceAccount';
 import { destinations } from './destinations';
 import { errorText, selectSpace, type Run, type Workspace } from './library';
 import { Reader } from './Reader';
@@ -18,16 +19,39 @@ type PanelProps = { space: Workspace; spaces: Workspace[]; draft?: string };
 function PanelIndex({ space, tabs, run }: { space: Workspace; tabs: ReturnType<typeof useTabs>['tabs']; run: Run }) {
   const [query, search] = useState('');
   const needle = query.trim().toLowerCase();
-  const { live, notes, links } = destinations(space, tabs, run);
+  const { active, personal, choose } = useShelf();
+  const { live, notes, links } = destinations(space, tabs, run, active?.notes);
   const sections = [
     { title: 'Open tabs', entries: live },
-    { title: 'Notes', entries: notes },
+    { title: active ? 'Account notes' : 'Workspace notes', entries: notes },
     { title: 'Saved resources', entries: links },
   ]
     .map(({ title, entries }) => ({ title, entries: matchingCommands(entries, needle) }))
     .filter(({ entries }) => entries.length);
   return (
     <div className="pt-3">
+      {personal && (
+        <div className="actions mb-2" role="group" aria-label="Note library">
+          <Button
+            className="ui-control"
+            size="sm"
+            variant={active ? 'secondary' : 'ghost'}
+            aria-pressed={!!active}
+            onClick={() => choose(true)}
+          >
+            Account notes
+          </Button>
+          <Button
+            className="ui-control"
+            size="sm"
+            variant={active ? 'ghost' : 'secondary'}
+            aria-pressed={!active}
+            onClick={() => choose(false)}
+          >
+            This workspace
+          </Button>
+        </div>
+      )}
       <Input
         type="search"
         aria-label="Find tabs, links and notes"
@@ -69,7 +93,15 @@ function PanelIndex({ space, tabs, run }: { space: Workspace; tabs: ReturnType<t
   );
 }
 
-export function WorkspacePanel({ space, spaces, draft }: PanelProps) {
+export function WorkspacePanel(props: PanelProps) {
+  return (
+    <WorkspaceAccount>
+      <Panel {...props} />
+    </WorkspaceAccount>
+  );
+}
+function Panel({ space, spaces, draft }: PanelProps) {
+  const shelf = useShelf();
   const [browse, show] = useState(false);
   const [failure, report] = useState('');
   const tabs = useTabs(space, spaces);
@@ -126,7 +158,7 @@ export function WorkspacePanel({ space, spaces, draft }: PanelProps) {
       )}
       <ReaderDrafts spaces={spaces}>
         {browse ? (
-          <PanelIndex key={space.id} space={space} tabs={tabs.tabs} run={run} />
+          <PanelIndex key={space.id + (shelf.personal?.owner ?? '')} space={space} tabs={tabs.tabs} run={run} />
         ) : (
           <Reader key={space.id} space={space} tabs={tabs.tabs} assistant draft={draft} />
         )}

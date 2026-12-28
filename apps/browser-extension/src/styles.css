@@ -1,4 +1,5 @@
 @import '@rezics/ui/styles.css';
 @import './appearance.css';
 @source '../../../packages/ui/src/**/*.{ts,tsx}';
+@source '../../../packages/account-sync/src/**/*.{ts,tsx}';
 @source not './stories';

@@ -1,3 +1,5 @@
+import type { Companion } from '@rezics/account-sync/companion';
+import { accountNote } from './account-library';
 import { errorText } from './library';
 import { noteRecord, validateNoteText, type NoteText, type ResearchNote } from './note-library';
 import { edit, readLibrary, workspace, type Library, type Workspace } from './store';
@@ -49,13 +51,24 @@ function readingText(notes: NoteText[]) {
   return notes.map(({ name, body }) => (name ? name + '\n\n' : '') + body).join('\n\n────────\n\n');
 }
 
-export async function downloadNotes(space: Workspace, selected: ResearchNote[], backup: boolean, signal: AbortSignal) {
+export async function downloadNotes(
+  space: Workspace,
+  selected: ResearchNote[],
+  backup: boolean,
+  signal: AbortSignal,
+  account?: Companion,
+) {
   checkCount(selected.length);
-  const current = reviewedSpace(await readLibrary(), space);
+  const changed = 'A selected note changed or was removed. Close and select the saved notes again.';
+  if (account) {
+    if (!account.ready || selected.some((note) => account.items.get(note.id) !== accountNote(note)))
+      throw new Error(changed);
+  } else {
+    const current = reviewedSpace(await readLibrary(), space);
+    const revisions = new Map(current.notes?.map((note) => [note.id, note.updated]));
+    if (selected.some((note) => revisions.get(note.id) !== note.updated)) throw new Error(changed);
+  }
   signal.throwIfAborted();
-  const revisions = new Map(current.notes?.map((note) => [note.id, note.updated]));
-  if (selected.some((note) => revisions.get(note.id) !== note.updated))
-    throw new Error('A selected note changed or was removed. Close and select the saved notes again.');
 
   // Only project the two reviewed text fields, even if the local note gains new properties.
   const notes = selected.map(checkText);

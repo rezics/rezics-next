@@ -66,6 +66,7 @@
       "dependencies": {
         "@fontsource-variable/geist-mono": "6.0.1",
         "@fontsource-variable/manrope": "6.0.0",
+        "@rezics/account-sync": "workspace:*",
         "@rezics/browser-contract": "workspace:*",
         "@rezics/ui": "workspace:*",
         "@rezics/updater": "workspace:*",
@@ -92,6 +93,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@fontsource-variable/manrope": "6.0.0",
+        "@rezics/account-sync": "workspace:*",
         "@rezics/conversation-export": "workspace:*",
         "@rezics/document": "workspace:*",
         "@rezics/ui": "workspace:*",
@@ -329,6 +331,7 @@
         "@noble/hashes": "2.5.1",
         "@puckeditor/core": "0.24.3",
         "@resvg/resvg-wasm": "2.6.2",
+        "@rezics/account-sync": "workspace:*",
         "@rezics/auth-contract": "workspace:*",
         "@rezics/client": "workspace:*",
         "@rezics/composition": "workspace:*",
@@ -409,6 +412,22 @@
       "version": "0.1.0",
       "devDependencies": {
         "@types/bun": "1.5.0",
+      },
+    },
+    "packages/account-sync": {
+      "name": "@rezics/account-sync",
+      "version": "0.1.0",
+      "dependencies": {
+        "@rezics/browser-contract": "workspace:*",
+        "@rezics/operations": "workspace:*",
+        "@rezics/ui": "workspace:*",
+        "lucide-react": "1.96.0",
+        "react": "19.3.1",
+      },
+      "devDependencies": {
+        "@types/chrome": "0.3.10",
+        "@types/react": "19.3.4",
+        "typescript": "7.1.2",
       },
     },
     "packages/auth-contract": {
@@ -1851,6 +1870,8 @@
     "@reylosql/engine-win32-x64": ["@reylosql/engine-win32-x64@0.13.0", "", { "os": "win32", "cpu": "x64" }, "sha512-bYASueMmDaoYSawFGp8VsRhaK8p5jiHkVCOimT/vaUWSo9/7C685CCOTR/sSEnXXNbeI2ou7AZNgb+lz39y+fw=="],
 
     "@rezics/access": ["@rezics/access@workspace:packages/access"],
+
+    "@rezics/account-sync": ["@rezics/account-sync@workspace:packages/account-sync"],
 
     "@rezics/auth": ["@rezics/auth@workspace:services/auth"],
 

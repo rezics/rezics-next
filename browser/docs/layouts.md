@@ -8,6 +8,22 @@ You can also start from **Split with…** in an open tab’s menu. Chromium move
 left one when needed. Both tabs must be in this workspace and window, have the same group and pin status,
 and be outside other split views. Choose **Separate tabs** on either side to keep both tabs open independently.
 
+## Keep a site set in your account
+
+Link your REZICS account on the new tab page. Under **Account site sets**, choose **New set**
+and name the group. Select 2–16 pinned public HTTPS sites in opening order. Check the complete
+addresses, especially when names repeat. Clear and reselect a site to move it to the end.
+Choose whether the first two should split on supported desktops and select **Save to account**.
+
+On another linked browser, choose the set on Home. Review the order and name a local copy.
+**Save local layout** reuses matching pins and adds missing ones to this workspace. Anyone
+using this profile can see the copy even after you disconnect. No page opens during the copy.
+Select the resulting layout under **Layouts** to [review the tabs](#review-what-to-open).
+
+Edit or remove a set from **Account site sets**. These changes sync independently of local layouts.
+Only the chosen names, public addresses, order and split preference travel. Open tabs, local files,
+servers, notes and site permissions stay out of a set.
+
 ## Open the same set again
 
 1. Choose **New layout → From saved items** and enter a unique name for this workspace.

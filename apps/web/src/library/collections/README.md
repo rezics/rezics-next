@@ -363,10 +363,13 @@ admission; Library owns accepted rule execution and Collection membership.
 
 ## Sync selected club readings
 
-In Lists, open **Club readings** and enable sync to use **Saved readings in my account**.
-New saves go to a separate shelf for this account. The browser shelf remains
-available to everyone using this browser, including after sign-out. Enabling sync
-never imports it. To bring over one reading, expand its browser entry and choose
+When signed in, choose **Save to my readings** on a guide. In Lists, open
+**My saved readings** to return. **Club readings** shows sync status.
+This account’s shelf syncs by default. Pausing leaves it available for
+reading, saving and editing.
+
+The shared shelf stays available to everyone using this browser, including
+after sign-out. Signing in and resuming sync never import shared readings. To bring over one reading, expand its browser entry and choose
 **Review for my account**. Check the current assignment. Choose **Include my
 question** only if the question is yours, then save. The [same review as a file](../../../../../docs/library/collections.md#carry-one-preparation-between-browsers)
 compares the public occurrence, typed target and existing answer. An earlier
@@ -384,8 +387,9 @@ Write the selected local shelf first, including while offline. Keep the last
 read version during editing. Incoming changes can refresh an idle editor.
 If another device changed a draft's saved copy, keep the draft for copying
 or download before reloading. Refuse stale or over-capacity writes without
-evicting another reading. Stopping sync returns to the browser shelf. It leaves local account data on
-this device. Signing out or changing accounts hides the previous account shelf.
+evicting another reading. Stopping sync in another tab leaves an unfinished
+question, its completion checkbox and the selected shelf intact. Signing
+out or changing accounts hides the previous account shelf.
 
 [Chrome's instructions for device data](https://support.google.com/chrome/answer/165139?hl=en)
 separate signing in from saving earlier device items. A shared browser may

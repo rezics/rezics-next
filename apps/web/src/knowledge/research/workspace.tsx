@@ -184,7 +184,7 @@ function Workbench({
   const [selection, setSelection] = useState<string[] | null>(null);
   const comparisonData = { claim, conclusion, sources };
   const project = useResearchProject(session, comparisonData, busy);
-  const projectPrivacy = project.enabled ? syncedLabels[locale].private : projectLabels[locale].device;
+  const projectPrivacy = project.adapter ? syncedLabels[locale].private : projectLabels[locale].device;
   const canAnnotate = writable || !!project.active;
   const keepSources = usePublicSelectionDeparture(sources, project.saved ? sources : initial);
   const visit = useRef(0);
@@ -607,7 +607,12 @@ function Workbench({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="research" />
           {project.adapter && (
-            <AccountSync key={project.adapter.owner} adapter={project.adapter} onApplied={project.applied} />
+            <AccountSync
+              key={project.adapter.owner}
+              adapter={project.adapter}
+              onApplied={project.applied}
+              explain={syncedLabels[locale].scope}
+            />
           )}
           {!busy && (
             <ProjectShelf
@@ -873,7 +878,16 @@ function Workbench({
         </Button>
       )}
       {!writable && !project.active && project.store && (
-        <p className="text-sm text-muted-foreground">{projectLabels[locale].hint}</p>
+        <p className="text-sm text-muted-foreground">
+          {project.adapter ? (
+            <>
+              {syncedLabels[locale].projects} →{' '}
+              {sources.length || claim || conclusion ? projectLabels[locale].keep : projectLabels[locale].create}
+            </>
+          ) : (
+            projectLabels[locale].hint
+          )}
+        </p>
       )}
       {!writable && session.state !== 'unknown' && (
         <p className="text-sm text-muted-foreground">{workingLabels[locale].access}</p>
