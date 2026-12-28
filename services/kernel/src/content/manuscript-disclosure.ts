@@ -16,7 +16,8 @@ import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import { prepareManuscriptOwner, prepareManuscriptPublic } from './manuscript-authority.ts';
 import openingSql from './manuscript-opening.sql';
 import type { ReadContext } from './model.ts';
-import { ContentNotFoundError, snapshot } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
+import { snapshot } from './reads.ts';
 import type { RevisionDisclosureMembership } from './revision-disclosure-model.ts';
 
 type Dependencies = Pick<HostedDependencies, 'pool' | 'access'>;

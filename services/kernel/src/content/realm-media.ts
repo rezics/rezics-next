@@ -6,7 +6,7 @@ import { GrantDeniedError } from '../access/contract/index.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { ReadContext } from './model.ts';
-import { MediaUnavailableError } from './media.ts';
+import { MediaUnavailableError } from './media-errors.ts';
 import claim from './realm-media-claim.sql';
 import settings from './realm-media-settings.sql';
 import { authorizedRealmMedia, realmMediaVariants } from './realm-media-read.ts';
