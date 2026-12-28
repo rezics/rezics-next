@@ -17,6 +17,10 @@ type ScenarioOptions = {
   legacyWalkState?: boolean;
 };
 
+function installsBrowser(event: Event) {
+  return event.command === 'bun' && event.args[0] === 'x' && !event.args.includes('--dry-run');
+}
+
 let root: string;
 let counter = 0;
 const canRecoverAsNobody =
@@ -105,8 +109,8 @@ process.stderr.write(result.stderr ?? '');
 process.exit(result.status ?? 1);
 `;
   const fakeCommand = `#!${bunExecutable}
-import { appendFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 const command = basename(process.argv[1]!);
 const args = process.argv.slice(2);
 const event = { command, args };
@@ -117,6 +121,23 @@ if (command === 'dpkg') process.exit(installed.includes(args[1]!) ? 0 : 1);
 if (command === 'bun' && args[0] === '--version') {
   console.log('1.4.3');
   process.exit(0);
+}
+if (command === 'bun' && args[0] === 'x' && args[2] === 'install') {
+  const root = process.env.PLAYWRIGHT_BROWSERS_PATH!;
+  const platform = process.arch === 'arm64' ? 'linux-arm64' : 'linux64';
+  for (const [revision, program] of [
+    ['chromium-123', 'chrome'],
+    ['chromium_headless_shell-456', 'chrome-headless-shell'],
+  ]) {
+    const location = join(root, revision);
+    if (args.includes('--dry-run')) {
+      console.log('  Install location:    ' + location);
+    } else {
+      const directory = join(location, program + '-' + platform);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, program), 'fixture', { mode: 0o755 });
+    }
+  }
 }
 if (command === 'bun') process.exit(0);
 if (command === 'node' && args[0] === '--version') {
@@ -260,11 +281,12 @@ test('a Debian host still installs missing packages with apt', () => {
     '--no-install-recommends',
     ...packages,
   ]);
-  expect(events.find((event) => event.command === 'bun' && event.args[0] === 'x')?.args).toEqual([
+  expect(events.find(installsBrowser)?.args).toEqual([
     'x',
     'playwright@1.66.1',
     'install',
     '--with-deps',
+    '--no-remove',
     'chromium',
   ]);
   expect(events.find((event) => event.command === 'systemctl' && event.args[0] === 'reload')?.args).toEqual([
@@ -317,23 +339,28 @@ test('arguments with spaces and shell characters reach the remote script unchang
   const result = fixture.run();
 
   expect(result.status, result.stderr).toBe(0);
-  expect(fixture.events().find((event) => event.command === 'bun' && event.args[0] === 'x')?.args).toEqual([
+  expect(fixture.events().find(installsBrowser)?.args).toEqual([
     'x',
     `playwright@${specialArgument}`,
     'install',
+    '--no-remove',
     'chromium',
   ]);
   expect(existsSync(sentinel)).toBe(false);
 });
 
-test('a Fedora host installs the Playwright browser without the apt dependency installer', () => {
+test('a Fedora host repairs a marker without browsers and skips the apt dependency installer', () => {
   const fixture = scenario({ osRelease: 'ID=fedora\nID_LIKE="rhel fedora"\n' });
+
+  const browsers = join(fixture.directory, 'srv/rezics-check/browsers');
+  mkdirSync(browsers, { recursive: true });
+  writeFileSync(join(browsers, '.chromium-1.66.1'), '');
 
   const result = fixture.run();
 
   expect(result.status, result.stderr).toBe(0);
-  const browserInstall = fixture.events().find((event) => event.command === 'bun' && event.args[0] === 'x');
-  expect(browserInstall?.args).toEqual(['x', 'playwright@1.66.1', 'install', 'chromium']);
+  const browserInstall = fixture.events().find(installsBrowser);
+  expect(browserInstall?.args).toEqual(['x', 'playwright@1.66.1', 'install', '--no-remove', 'chromium']);
   expect(fixture.events().some((event) => event.command === 'apt-get')).toBe(false);
 });
 

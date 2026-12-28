@@ -183,8 +183,13 @@ It installs missing Git, rsync, archive, download, certificate, locking, Bash an
 Python 3 must provide `os.pidfd_open` and `signal.pidfd_send_signal` (3.9 or newer), and Linux must support pidfds
 and `PR_SET_CHILD_SUBREAPER`. Provisioning validates those primitives before admitting the host.
 It installs pinned Bun and Node versions under `/usr/local` when their versions differ.
-It installs the pinned Playwright Chromium once per version in the shared browser directory.
-Debian uses Playwright’s `--with-deps`. Fedora installs Chromium without that apt-based dependency step.
+It asks the pinned Playwright CLI for the Chromium and headless shell locations in the shared browser directory.
+A version marker is reusable only when both expected files are regular executables for the host architecture.
+The provisioner rejects symlinked executables.
+Debian uses Playwright’s `--with-deps`. Fedora skips that apt-based step. Both keep other installed versions.
+If Playwright reports an install but an executable is still missing or invalid, drain browser checks on the host.
+Move only the reported revision directories, if present, out of the shared browser directory. Rerun
+`scripts/provision-check-host.sh` with the same arguments. The script verifies both files before writing the marker.
 Docker and any remaining browser system libraries must already be available.
 It removes the two old shared Bun runtime transpiler caches and creates the check directories.
 It writes `MemoryMax` and `CPUQuota` into `rezics-check.slice`, reloads systemd when needed and starts the slice.
