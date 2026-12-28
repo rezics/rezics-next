@@ -131,6 +131,8 @@ export const readNativeHostedBook = createServerFn({ method: 'GET' })
           structureRevisionId: data.currentStructureRevisionId,
         },
         async (document, target) => {
+          // The validated Text profile excludes images and extensions with uploads.
+          if (document.profile === 'text') return;
           const ids = [...documentPhotoAlts(document.doc, true).keys()]
             .filter((id) => v.is(hostedId, id))
             .slice(0, DOCUMENT_MEDIA_LIMIT);
