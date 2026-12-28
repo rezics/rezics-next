@@ -973,7 +973,7 @@ function Editor({
                     </Button>
                   }
                 >
-                  {!previewing && pass?.controls}
+                  {!previewing && !placementDirty && pass?.controls}
                   {!previewing && <ScrolledTitle canvas={writing} title={working.title} />}
                   {canReference && (
                     <ToolbarButton
