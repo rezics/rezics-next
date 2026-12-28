@@ -4,8 +4,8 @@ import { signalCopy } from '../reading-signals/copy';
 import type { ExportFailureKind, ExportSection, ExportState } from './contract';
 
 export function exportSectionLabel(section: string): string {
-  if (section === 'fic') return 'REZICS Fic';
-  if (section === 'readingFeedback') return signalCopy[getLocale()].add;
+  if (section === 'fic') return m.library_export_section_fic();
+  if (section === 'readingFeedback') return m.library_export_section_reading_feedback();
   if (section === 'entries') return m.library_export_section_entries();
   if (section === 'labels') return m.library_export_section_labels();
   if (section === 'assignments') return m.library_export_section_assignments();
@@ -19,7 +19,7 @@ export function exportSectionLabel(section: string): string {
   if (section === 'annotations') return m.library_export_section_annotations();
   if (section === 'provenance') return m.library_export_section_provenance();
   if (section === 'hostedReading') return m.library_export_section_hosted_reading();
-  if (section === 'readingDays') return m.library_reading_days_title();
+  if (section === 'readingDays') return m.library_export_section_reading_days();
   if (section === 'journals') return m.library_export_section_journals();
   if (section === 'bangumiUploads' || section === 'bangumiEvidence') return m.library_export_section_bangumi();
   if (section === 'malImports' || section === 'malEvidence') return m.library_export_section_mal();
