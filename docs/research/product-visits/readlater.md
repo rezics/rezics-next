@@ -14,6 +14,11 @@ earlier occurrence.
 These are observations from public help and pinned source. I did not open
 a personal library or exercise another product's sync.
 
+- Raindrop ties [archived copies](https://help.raindrop.io/web-archive) to the bookmark
+  and requires site access to [return to highlights](https://help.raindrop.io/highlights).
+  Connect keeps source and saved words together without background archiving or automatic site checks.
+- Readwise Reader [groups views by location](https://docs.readwise.io/reader/docs/faqs/filtered-views).
+  Connect uses a searchable queue with an explicit return point.
 - [Readwise Reader's progress explanation](https://docs.readwise.io/reader/docs/faqs)
   distinguishes the furthest point read from the last location. Skimming
   and rereading move the indicators differently. Its
@@ -36,6 +41,9 @@ a personal library or exercise another product's sync.
   uses local storage keyed by entry, multiplies by current document height
   and animates on initial retrieval. The resize call passes a flag that
   skips that animation. This describes that Web implementation only.
+- The [wallabag guide](https://doc.wallabag.org/user/articles/) describes moving
+  unread articles to the archive. Its [2.6.12 controller](https://github.com/wallabag/wallabag/blob/2.6.12/src/Wallabag/CoreBundle/Controller/EntryController.php)
+  separates archiving from deletion. Connect keeps removed queue items in All clips, avoiding a second archive.
 
 ## Follow the reader
 
