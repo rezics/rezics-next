@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { PatternStory } from '../../page';
 import { lookupFixture } from '../../support/subject-lookup';
+import { AccountPicker } from '../../../accounts/account-picker';
 import { ShopSubmissions } from '../../../economy/asset-shop-submissions';
 import { EconomyFrame } from '../../../economy/frame';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -23,6 +24,7 @@ function CreatorOffer() {
       <div className="mx-auto max-w-4xl p-4">
         <EconomyFrame current="wallet" locale={locale}>
           <ShopSubmissions
+            AccountPicker={AccountPicker}
             locale={locale}
             subject={seller}
             admission={{
