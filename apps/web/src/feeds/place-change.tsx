@@ -18,8 +18,10 @@ type Receipt = {
   current: Marker;
   earlier: Marker[];
   session: object;
+  tiedWith: Marker;
 };
 type Request = {
+  session: object;
   source: Subscription;
   target: Marker;
   undo: boolean;
@@ -32,6 +34,17 @@ export function usePlaceChanges(refresh: () => void) {
   const [history, setHistory] = useState<Receipt[]>([]);
   const [request, review] = useState<Request>();
   const notices = useRef(new Map<string, HTMLDivElement>());
+  const acknowledged = useRef<Request | undefined>(undefined);
+  useLayoutEffect(() => {
+    const done = acknowledged.current;
+    if (!done || request) return;
+    const frame = requestAnimationFrame(() => {
+      acknowledged.current = undefined;
+      if (document.activeElement === document.body || document.activeElement === done.opener)
+        notices.current.get(done.source.accountId)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [request]);
   const active = history.filter(
     (item) =>
       item.session === feedSession &&
@@ -42,55 +55,63 @@ export function usePlaceChanges(refresh: () => void) {
   }, [active, history]);
 
   function change(source: Subscription, target: Marker, opener: HTMLButtonElement) {
-    review({ source, target, opener, undo: false });
+    if (feedSession) review({ session: feedSession, source, target, opener, undo: false });
   }
 
-  function notice({ accountId }: Subscription) {
+  function notice(source: Subscription) {
+    const { accountId } = source;
     const receipt = active.find((row) => row.accountId === accountId);
+    if (!receipt) return null;
     return (
       <div
         tabIndex={-1}
-        className="min-w-0 scroll-m-20"
+        className="min-w-0 scroll-m-20 rounded-sm"
         ref={(node) => {
           if (node) notices.current.set(accountId, node);
           else notices.current.delete(accountId);
         }}
       >
-        {receipt && (
-          <div className="flex flex-wrap items-center justify-between gap-x-2 border-s-2 ps-3 text-sm">
-            <span role="status">{receipt.current ? m.feeds_placement_saved() : m.feeds_placement_cleared()}</span>
-            {!!receipt.earlier.length && save && (
-              <Button
-                variant="ghost"
-                className="ui-control"
-                disabled={busy}
-                onClick={(e) =>
-                  review({
-                    source: { accountId, ...(receipt.current ? { threadId: receipt.current } : {}) },
-                    target: receipt.earlier.at(-1),
-                    undo: true,
-                    opener: e.currentTarget,
-                  })
-                }
-              >
-                <Undo2 aria-hidden />
-                {m.feeds_placement_undo()}
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="mb-1 flex flex-wrap items-center gap-x-2 rounded-xl bg-muted px-3 py-1 text-sm">
+          <span role="status">{receipt.current ? m.feeds_placement_saved() : m.feeds_placement_cleared()}</span>
+          {receipt.current && receipt.tiedWith && (
+            <ResourceIdentifier
+              label={m.book_reader_checkpoint_place()}
+              value={receipt.current}
+              peers={[receipt.tiedWith, receipt.current]}
+            />
+          )}
+          {!!receipt.earlier.length && save && (
+            <Button
+              variant="ghost"
+              className="ui-control ms-auto"
+              disabled={busy}
+              onClick={(e) =>
+                review({
+                  session: receipt.session,
+                  source,
+                  target: receipt.earlier.at(-1),
+                  undo: true,
+                  opener: e.currentTarget,
+                })
+              }
+            >
+              <Undo2 aria-hidden />
+              {m.feeds_placement_undo()}
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
 
   const accountId = request?.source.accountId;
-  const dialog = request && feedSession && (
+  const dialog = request && request.session === feedSession && (
     <PlaceReview
       request={request}
       close={() => review(undefined)}
       refresh={refresh}
-      fallback={() => notices.current.get(request.source.accountId)}
-      finish={(recoverable) => {
+      finish={(recoverable, tied) => {
+        acknowledged.current = request;
         const earlier =
           history.find(
             (item) =>
@@ -106,6 +127,7 @@ export function usePlaceChanges(refresh: () => void) {
           {
             accountId: request.source.accountId,
             current: request.target,
+            tiedWith: tied ? request.source.threadId : undefined,
             earlier: prior,
             session: feedSession,
           },
@@ -123,13 +145,11 @@ function PlaceReview({
   request,
   close,
   finish,
-  fallback,
   refresh,
 }: {
   request: Request;
   close: () => void;
-  finish: (recoverable: boolean) => void;
-  fallback: () => HTMLElement | undefined;
+  finish: (recoverable: boolean, tied: boolean) => void;
   refresh: () => void;
 }) {
   const { source, target, undo, opener } = request;
@@ -142,43 +162,53 @@ function PlaceReview({
   const locked = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const local = settings.authorUpdates?.find((row) => row.accountId === accountId);
-  const review = useUpdateRead(['place', accountId, threadId, target], true, async (options) => {
-    const { loadAuthorUpdates, updateAuthors } = await import('./actions');
-    const { readSidebarSettings } = await import('../shell/sidebar-settings');
-    const [snapshot, writers] = await Promise.all([
-      readSidebarSettings({ signal: options.signal }),
-      updateAuthors({ ...options, data: { ...options.data, lookup: { ids: [accountId] } } }),
-    ]);
-    const subscription = snapshot.settings?.authorUpdates?.find((row) => row.accountId === accountId);
-    const writer = writers.find((row) => row.id === accountId);
-    if (
-      !writer ||
-      !snapshot.editable ||
-      snapshot.subject !== options.data.subject ||
-      !subscription ||
-      subscription.threadId !== threadId
-    )
-      return null;
+  // The confirmation read must finish or fail now. Never queue a consented write for reconnect.
+  const review = useUpdateRead(
+    ['place', accountId, threadId, target],
+    true,
+    async (options) => {
+      const { loadAuthorUpdates, updateAuthors } = await import('./actions');
+      const { readSidebarSettings } = await import('../shell/sidebar-settings');
+      const [snapshot, writers] = await Promise.all([
+        readSidebarSettings({ signal: options.signal }),
+        updateAuthors({ ...options, data: { ...options.data, lookup: { ids: [accountId] } } }),
+      ]);
+      const subscription = snapshot.settings?.authorUpdates?.find((row) => row.accountId === accountId);
+      const writer = writers.find((row) => row.id === accountId);
+      if (
+        !writer ||
+        !snapshot.editable ||
+        snapshot.subject !== options.data.subject ||
+        !subscription ||
+        subscription.threadId !== threadId
+      )
+        return null;
 
-    // A readable permalink does not establish access to the writer's list.
-    const data = { ...options.data, accountId };
-    const latest = await loadAuthorUpdates({
-      ...options,
-      data: { ...data, selection: { order: 'newest', cursor: null } },
-    });
-    if (!latest || latest === 'expired') return null;
-    async function exact(id: Marker) {
-      if (!id) return;
-      const result = await loadAuthorUpdates({ ...options, data: { ...data, selection: { threadId: id } } });
-      if (result && result !== 'expired') return result.items.find((row) => row.threadId === id);
-    }
-    const [before, after] = await Promise.all([exact(threadId), exact(target)]);
-    if ((target && !after) || (undo && threadId && !before)) return null;
-    return { handle: writer.handle, before, after };
-  });
+      // A readable permalink does not establish access to the writer's list.
+      const data = { ...options.data, accountId };
+      const latest = await loadAuthorUpdates({
+        ...options,
+        data: { ...data, selection: { order: 'newest', cursor: null } },
+      });
+      if (!latest || latest === 'expired') return null;
+      async function exact(id: Marker) {
+        if (!id) return;
+        const result = await loadAuthorUpdates({ ...options, data: { ...data, selection: { threadId: id } } });
+        if (result && result !== 'expired') return result.items.find((row) => row.threadId === id);
+      }
+      const [before, after] = await Promise.all([exact(threadId), exact(target)]);
+      if ((target && !after) || (undo && threadId && !before)) return null;
+      return { handle: writer.handle, before, after };
+    },
+    'always',
+  );
 
   const stale = !save || !local || local.threadId !== threadId || changed || review.data === null;
   const comparison = !stale && !failed && !review.isError ? review.data : undefined;
+  const recovery = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!pending && (stale || failed || review.isError)) recovery.current?.focus();
+  }, [pending, stale, failed, review.isError]);
   const title = undo
     ? m.feeds_placement_restore()
     : !target
@@ -209,7 +239,11 @@ function PlaceReview({
         if (origin.current(0)) fail(true);
         return;
       }
-      if (origin.current(0)) finish(!threadId || !!comparison.before);
+      if (origin.current(0))
+        finish(
+          !threadId || !!comparison.before,
+          !!comparison.before && comparison.before.title === comparison.after?.title,
+        );
     } finally {
       locked.current = false;
       setPending(false);
@@ -226,7 +260,7 @@ function PlaceReview({
       <DialogContent
         showCloseButton={false}
         initialFocus={cancel}
-        finalFocus={() => (opener.isConnected ? opener : (fallback() ?? false))}
+        finalFocus={() => (opener.isConnected ? opener : false)}
         className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-5 sm:max-w-lg"
       >
         <div className="grid gap-1 wrap-anywhere">
@@ -243,7 +277,7 @@ function PlaceReview({
               <p className="font-semibold">
                 <bdi>@{comparison.handle}</bdi>
               </p>
-              <dl className="mt-2 divide-y border-y">
+              <dl className="mt-2 grid gap-2">
                 <Opening
                   label={m.book_reader_checkpoint_place()}
                   issue={comparison.before}
@@ -259,11 +293,12 @@ function PlaceReview({
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" className="ui-control" ref={cancel} disabled={pending} onClick={close}>
-            {m.action_cancel()}
+            {failed || stale ? m.conversation_close() : m.action_cancel()}
           </Button>
           {failed || stale ? (
             <Button
               className="ui-control"
+              ref={recovery}
               disabled={pending}
               onClick={() => {
                 close();
@@ -274,7 +309,12 @@ function PlaceReview({
               {m.library_progress_index_refresh()}
             </Button>
           ) : review.isError || review.isPaused ? (
-            <Button className="ui-control" onClick={() => void review.refetch()}>
+            <Button
+              className="ui-control"
+              ref={recovery}
+              disabled={pending || review.isFetching}
+              onClick={() => void review.refetch()}
+            >
               {m.library_follow_retry()}
             </Button>
           ) : (
@@ -304,13 +344,9 @@ function Opening({
   missing?: boolean;
 }) {
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-  const tied =
-    issue &&
-    other &&
-    issue.title === other.title &&
-    date.format(new Date(issue.at)) === date.format(new Date(other.at));
+  const tied = issue && other && issue.title === other.title;
   return (
-    <div className="grid gap-1 py-3">
+    <div className="grid min-w-0 gap-1 rounded-xl bg-muted p-3">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="grid min-w-0 gap-1">
         {issue ? (
