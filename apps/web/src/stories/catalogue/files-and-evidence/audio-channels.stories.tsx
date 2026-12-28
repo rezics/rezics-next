@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -9,7 +10,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-function chimes(mode: 'original' | 'edit' | 'opposite' | 'guide-left' | 'guide-right') {
+function chimes(mode: 'original' | 'edit' | 'opposite' | 'guide-left' | 'guide-right', lastRightChange = 1) {
   const rate = 48_000;
   const rising = [330, 392, 440, 494];
   const falling = [294, 262, 247, 220];
@@ -39,7 +40,7 @@ function chimes(mode: 'original' | 'edit' | 'opposite' | 'guide-left' | 'guide-r
     const left = note(parts?.[0]?.[beat] ?? 330, t);
     let right = parts ? note(parts[1]![beat]!, t) : left;
     if (mode === 'opposite' && i >= rate) right = -left;
-    if (mode === 'edit' && i === rate - 1) right++;
+    if (mode === 'edit' && i === rate - 1) right += lastRightChange;
     wav.setInt16(44 + 4 * i, left, true);
     wav.setInt16(46 + 4 * i, right, true);
   }
@@ -63,6 +64,50 @@ export const OneChangedSample: StoryObj<typeof meta> = {
     await userEvent.upload(second.getByLabelText(m.asset_tool_file()), chimes('edit'));
     const end = await second.findByRole('spinbutton', { name: m.asset_media_end() }, loaded);
     await enterTime(end, '0.5');
+  },
+};
+
+export const TwoExports: StoryObj<typeof meta> = {
+  name: 'Two exports with the same name and the same channel counts',
+  render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=audio" />,
+  play: async ({ canvas }) => {
+    const loaded = { timeout: 15_000 };
+    await userEvent.upload(await canvas.findByLabelText(m.asset_tool_file(), {}, loaded), chimes('edit'));
+    await canvas.findByRole('spinbutton', { name: m.asset_media_start() }, loaded);
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_tool_compare() }));
+    const second = within(await canvas.findByRole('region', { name: m.asset_tool_audio() + ' B' }));
+    await userEvent.upload(second.getByLabelText(m.asset_tool_file()), chimes('edit', 2));
+    await canvas.findAllByText(
+      m.asset_media_pair_first({
+        channel: m.asset_media_pair_right(),
+        seconds: (0.999).toLocaleString(getLocale()),
+        frame: (48_000).toLocaleString(getLocale()),
+      }),
+      { normalizer: (text) => text },
+      loaded,
+    );
+  },
+};
+
+export const ReplaceExport: StoryObj<typeof meta> = {
+  ...TwoExports,
+  name: 'Select the last frame and replace the other export without losing the cue',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await TwoExports.play!(context);
+    const { canvas } = context;
+    const a = within(canvas.getByRole('region', { name: m.asset_tool_audio() + ' A' }));
+    const b = within(canvas.getByRole('region', { name: m.asset_tool_audio() + ' B' }));
+    const cue = { name: m.asset_media_pair_select({ seconds: (0.999).toLocaleString(getLocale()) }) };
+    await userEvent.click(b.getByRole('button', cue));
+    const head = b.getByRole('slider', { name: m.asset_media_position() });
+    await expect(head).toHaveAttribute('aria-valuenow', '0.499');
+    await expect(head).toHaveAttribute('max', '1');
+    await expect(a.getByRole('slider', { name: m.asset_media_position() })).toHaveAttribute('aria-valuenow', '0');
+    await userEvent.upload(a.getByLabelText(m.asset_tool_file()), chimes('edit', 2));
+    await canvas.findAllByText(m.asset_media_pair_match(), {}, { timeout: 15_000 });
+    await expect(b.queryByRole('button', cue)).toBeNull();
+    await expect(head).toHaveAttribute('aria-valuenow', '0.499');
   },
 };
 

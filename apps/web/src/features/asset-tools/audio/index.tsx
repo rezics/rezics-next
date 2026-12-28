@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { choiceGridGroupClass, choiceGridItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -14,10 +14,12 @@ import { readTrack, selection, type Region, type Track } from './signal';
 type Props = {
   locale: string;
   file: File | null;
+  onSamples?: ((samples: AudioBuffer | undefined) => void) | undefined;
+  difference?: number | undefined;
   settings?: { frameRate?: number; spriteColumns?: number; spriteRows?: number } | undefined;
 };
 
-export default function AudioTool({ file, locale }: Props) {
+export default function AudioTool({ file, locale, onSamples, difference }: Props) {
   const o = { locale: locale as never };
   const [read, setRead] = useState<{ file: File | null; track: Track | 'error' }>();
   useEffect(() => {
@@ -30,6 +32,13 @@ export default function AudioTool({ file, locale }: Props) {
     return () => request.abort();
   }, [file]);
   const track = read && read.file === file ? read.track : undefined;
+  const samples = file && track && track !== 'error' ? track.samples : undefined;
+  // Withdraw the previous reading before the new picker label can paint, even for a same-name replacement.
+  useLayoutEffect(() => {
+    if (!samples || !onSamples) return;
+    onSamples(samples);
+    return () => onSamples(undefined);
+  }, [samples, onSamples]);
   if (track === 'error') return <p role="alert">{m.asset_media_bad_audio({}, o)}</p>;
   if (!track)
     return (
@@ -38,7 +47,7 @@ export default function AudioTool({ file, locale }: Props) {
         <Skeleton className="h-60 w-full motion-reduce:animate-none" />
       </div>
     );
-  return <Player track={track} locale={locale} demo={!file} />;
+  return <Player track={track} locale={locale} demo={!file} difference={difference} />;
 }
 
 type Loop = 'off' | 'continuous' | 'gap';
@@ -221,7 +230,17 @@ function Control({
   );
 }
 
-function Player({ track, locale, demo }: { track: Track; locale: string; demo: boolean }) {
+function Player({
+  track,
+  locale,
+  demo,
+  difference,
+}: {
+  track: Track;
+  locale: string;
+  demo: boolean;
+  difference: number | undefined;
+}) {
   const o = { locale: locale as never };
   const { samples, waves, peak } = track;
   const channels = useMemo(() => {
@@ -380,6 +399,17 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
           <RotateCcw aria-hidden />
           {m.asset_media_reset({}, o)}
         </Button>
+        {difference !== undefined && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-9 max-w-full whitespace-normal tabular-nums"
+            disabled={!!draft}
+            onClick={() => choose(selection(difference - 0.5, difference + 0.5, duration))}
+          >
+            {m.asset_media_pair_select({ seconds: difference.toLocaleString(locale, { minimumFractionDigits: 3 }) }, o)}
+          </Button>
+        )}
         {samples.numberOfChannels === 2 && (
           <ToggleGroup
             value={[player.channel]}

@@ -168,6 +168,21 @@ enter the new End to enable **Play**. Press Escape in either field to cancel an 
 [Playback](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer)
 uses your selection. It records no response. Keep the times separately for your next visit.
 
+## Compare two audio exports
+
+In **Audio player**, open the approved take, choose **Add a second local file** and open
+the revised export in B. Use two mono or two stereo files that start together.
+[A vs B](../../../apps/web/src/features/asset-tools/audio/README.md#compare-two-files)
+compares both full clips as this browser decodes them at 48 kHz, even with a passage selected.
+It reports the first difference on each channel and any extra frames at the end.
+
+If the right channel first differs near 0.999 s, choose **Select around 0.999 s** in B,
+then **Right only → Play**. Try the same in A. A single changed sample can be inaudible.
+If one export has a longer lead-in, find the corresponding passage by ear in each.
+
+A match covers decoded samples. The files can still differ in their bytes and tags.
+For a blind audition, check the final file's tags separately.
+
 ## Listen for a missing part in mono
 
 In **Audio player**, open a local stereo clip. Select the transition you want to
