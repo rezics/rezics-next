@@ -49,13 +49,12 @@ export {
 } from './contribution-attribution.ts';
 export { applyAccountAgentEffect, createAccountAgentEffect } from './account-agent-effect.ts';
 export { AccessUnavailableError } from './unavailable.ts';
-export {
-  createContentEditionBuyerFact,
-  type ContentEditionBenefit,
-  type ContentEditionBuyerFact,
-  type ContentEditionBuyerFactInput,
-  type ContentEditionBuyerFactReader,
-} from './authenticated-benefit.ts';
+export type { ContentEditionBuyerFactInput } from './authenticated-benefit.ts';
+export type {
+  ContentEditionBenefit,
+  ContentEditionBuyerFact,
+  ContentEditionBuyerFactReader,
+} from './content-benefit.ts';
 export { createRatingCounter, type RatingCounter } from './rating-counter.ts';
 export { accessClock } from './access-clock.ts';
 export { accessEvidenceDeadline } from './evidence-deadline.ts';

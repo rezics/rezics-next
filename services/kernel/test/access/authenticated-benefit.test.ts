@@ -3,10 +3,9 @@ import { Pool } from 'pg';
 import {
   createContentEditionBuyerFact,
   matchesContentEditionBuyerFact,
-  type ContentEditionBenefit,
   type ContentEditionBuyerFactInput,
-  type ContentEditionBuyerFactReader,
 } from '../../src/access/authenticated-benefit.ts';
+import type { ContentEditionBenefit, ContentEditionBuyerFactReader } from '../../src/access/content-benefit.ts';
 import { createAccess, type PermissionConfig, type PermissionContext } from '../../src/access/permission.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { createResourcePublicEligibility } from '../../src/access/eligibility.ts';

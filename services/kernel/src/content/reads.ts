@@ -82,11 +82,8 @@ import type {
   Resource as AccessResource,
 } from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
-import {
-  contentPostBenefitForPost,
-  withPostListingBuyerPlan,
-  type ContentPostBenefit,
-} from '../access/authenticated-benefit.ts';
+import { contentPostBenefitForPost, type ContentPostBenefit } from '../access/content-benefit.ts';
+import { withPostListingBuyerPlan } from '../access/post-listing-plan.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
