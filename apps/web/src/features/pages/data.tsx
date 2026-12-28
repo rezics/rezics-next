@@ -688,7 +688,7 @@ function subjectHeader(
           <>
             {headerActions}
             {purchase}
-            <BookPersonalRating />
+            <BookPersonalRating showRatings={options.bookLead.showRatings} />
           </>
         }
       >

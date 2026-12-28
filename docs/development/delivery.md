@@ -26,30 +26,25 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Reuse a decision
 
-`bun run guide --path <file>` finds nearby documents and examples, even for a new file.
-Try `bun run guide --path services/kernel/src/search/discovery.ts`. The
-[architecture map](../architecture/README.md) names engineering owners and public entries.
-The [product area](../areas/README.md) can differ, as in [Library](../../apps/web/src/library/README.md).
-Add an interface task or search by task alone, for example `bun run guide pagination`.
+`bun run guide --path <file>` finds local examples and [engineering owners](../architecture/README.md).
+Its `referencedBy` rows point into area briefs, the [native journey map](native-journey-map.md)
+and [Storybook coverage](../../apps/web/.storybook/coverage/README.md). Try
+`bun run guide --path apps/web/src/routes/library/progress.index.tsx`. A new file can have no
+references. Follow its caller and [product area](../areas/README.md) as in
+[Library](../../apps/web/src/library/README.md). For a UI decision try `bun run guide pagination`.
 
-Read the rule and follow a real caller. State the assumption that makes the example fit.
-Resolve contradictions with the owner. When assumptions change, update rules and examples
-together. Separate observations from inferences.
+When behavior moves, update the affected callers, evidence links and fixtures together. Remove
+retired examples, assertions and exceptions. A reference locates evidence. Only a matching
+[receipt](checks/evidence.md#evidence-and-repair) establishes execution.
 
-When agents repeat a mistake, search with the words in the brief. Fix the first misleading
-step. Improve a hard-to-find entry, expose common behavior through a public API or explain
-a necessary exception at its owner. Remove misleading examples, exports and checks.
-Enforce mechanically only what a tool can recognize without inferring intent.
+Read the rule and state what makes it apply. Resolve contradictions with the owner. When a
+mistake recurs, try the brief's wording without hints. Observe a fresh owner's first approach
+before review. Fix the first misleading instruction, example or API. Automate only what a tool
+can determine without inferring intent. Keep observations separate from inferences.
 
-Try the original wording without solution hints. For independent work, observe a fresh
-owner's first approach before diagnostics or review. Improve the source that misled them
-and reuse the result. No standing review stage is needed.
-
-Keep the smallest useful record. The [Collection test](../../services/kernel/test/library/collections.test.ts)
+Preserve the decision and what would change it near the code or at its cross-product owner.
+Link to a [focused test](verification.md#test-value) when useful. The [Collection case](../../services/kernel/test/library/collections.test.ts)
 removes one of two entries for the same Subject and checks which survives.
-Preserve a non-obvious reason near the code or in the cross-product owner document,
-including what would change the decision. Link to the rule or
-[focused test](verification.md#test-value) when one is needed.
 
 ## Before assigning work
 
@@ -86,30 +81,23 @@ A bounded change can finish in one turn. Keep ongoing work with its owner and pr
 
 ## Parallel ownership
 
-For ongoing product work, keep a named owner for each active product area across batches. Give them the
-user's goal, product decisions, the real constraints and a starting point. They choose priorities, direct
-independent work in their area, fix shared causes and follow through on every affected journey. Send
-only unresolved dependencies, conflicts and decisions requiring the manager's input directly.
-Record ready revisions, evidence, limits and publication needs once in the shared journey journal.
-The manager reads it during integration. Skip progress pings and duplicate completion messages. Reuse the same
-owner for the next issue in the area. Distinguish requirements from
-suggestions. The owner can replace the proposed design, remove steps or supply a missing capability when
-the user's path calls for it. They own affected callers, fixtures, stories and guidance through integration.
+Keep one owner per active product area across batches. Give them the goal, decisions, constraints
+and a starting point. Distinguish requirements from suggestions. They choose the design and
+priorities, direct independent work and own the affected callers, fixtures, stories and guidance.
+Send the manager unresolved dependencies, conflicts and decisions. Record ready commits, evidence,
+limits and publication needs once in the shared journey journal. The manager reads it at integration.
 
-- Split when another owner can finish a distinct outcome independently. Where several routes share a cause,
-  assign the shared contract and its integration to one person. Agree on the interface before callers diverge.
-- Group sampled pages by the decisions a user makes. Keep the entry point, action, resulting state and
-  return together. For example, the same owner decides where to offer a review, how to rate while writing
-  and what the reader sees on return. If two owners keep waiting for each other's decisions, reunite the work.
-- In an ongoing area, keep the next consequential user problem in the existing journey journal. Choose it
-  from observed friction, missed routes or an unresolved consequence of the current change. When a change
-  is ready, hand off its exact commit and continue unfinished work on the same outcome. The manager integrates
-  that commit while the owner works ahead. Leave handed-off history intact and agree before retiring the checkout.
-- When a dependency blocks one path, continue independent work. If the area has no useful work left,
-  return the slot with the remaining uncertainty. Route new findings to the original owner.
-- For a site-wide cleanup, inventory the actual entry points. Trace repeated components to every relevant
-  placement. Review ordinary populated pages first, then narrow layouts, missing data, access changes and
-  failure recovery. Delete obsolete behavior, strings, examples and tests together.
+- Split independent outcomes. Agree on shared interfaces early. Give each shared contract and its
+  integration to one owner. Reunite work when owners keep waiting on each other.
+- Keep the entry point, action, result and return together. For reviews that includes the invitation,
+  rating while writing and what the reader sees on return.
+- Choose the next problem from observed friction, missed routes or consequences of the change.
+  Record it in the same journal. Hand off each ready commit intact and continue independent work
+  while the manager integrates. Agree before retiring the checkout. Release an idle slot with the
+  remaining uncertainty and route new findings back to the owner.
+- During site-wide cleanup, trace repeated components to their actual placements. Review populated
+  pages first, then narrow layouts, missing data, access changes and recovery. Remove obsolete
+  behavior, strings, examples and tests together.
 - The journey owner decides acceptance. Hand off the revision, observed outcome, supporting evidence,
   limits and any dependency on another change. Reuse the existing journal. A single handoff suffices.
   Managers integrate accepted changes without replaying the owner's work. Review how the combined source

@@ -35,7 +35,13 @@ import {
   type PersonalScoreWriteResult,
 } from '../../library/score-write';
 import { readSubjectRatings, subjectOwnRatingQuery, subjectRatingQuery } from './subject-queries';
-import { QUESTION, validRatingUnits, type RatingQuestion, type SubjectOwnRating } from './subject-ratings';
+import {
+  QUESTION,
+  displayRating,
+  validRatingUnits,
+  type RatingQuestion,
+  type SubjectOwnRating,
+} from './subject-ratings';
 import type { OwnRatingRetry, SubjectPersonalLease } from './subject-personal-reader';
 
 export type RatingControlState =
@@ -369,6 +375,12 @@ export function RatingControlView({
             <legend id={labelId} className="sr-only">
               {question.label}
             </legend>
+            {!hideValue && !personalQuestion && question.grain === 'work' && state.units !== null && !unchanged && (
+              <p className="text-sm tabular-nums">
+                {m.work_rating_saved({ score: display(state.units) }, options)} ·{' '}
+                {audienceLabel(savedAudience, options)}
+              </p>
+            )}
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span id={scaleId} className="text-sm text-muted-foreground tabular-nums">
                 {m.rating_native_scale(
@@ -690,7 +702,7 @@ type SubjectRatingControlProps = {
 } & (
   | { question: RatingQuestion; render?: never }
   // Keep the surrounding page mounted while a shared question is loading or retrying.
-  | { question: RatingQuestion | undefined; render: (control: ReactNode) => ReactNode }
+  | { question: RatingQuestion | undefined; render: (control: ReactNode, overall?: number) => ReactNode }
 );
 
 export function SubjectRatingControl(props: SubjectRatingControlProps) {
@@ -963,8 +975,17 @@ function MountedSubjectRatingControl({
   }
 
   const original = retryable ? pendingCommand.current : null;
+  const recovering = original !== null || !!conflict;
+  const score =
+    state.kind === 'ready' &&
+    state.units !== null &&
+    isStarRating(question) &&
+    validRatingUnits(state.units, question.scale)
+      ? displayRating(state.units, question.scale)
+      : undefined;
   const control = (
     <CoverRating
+      score={score}
       saved={savedCount}
       {...(binding && !reviewComposer && binding.subjectId === subjectId && binding.locale === locale && { binding })}
       inDialog={inDialog}
@@ -973,7 +994,7 @@ function MountedSubjectRatingControl({
       locale={locale}
       returnTo={returnTo}
       pending={pending}
-      recovering={original !== null || !!conflict}
+      recovering={recovering}
       failure={failure}
       fallback={
         reviewComposer ? null : (
@@ -1058,5 +1079,7 @@ function MountedSubjectRatingControl({
       </div>
     </CoverRating>
   );
-  return render ? render(control) : control;
+  if (!render) return control;
+  // Overview must never report an optimistic, uncertain or conflicting cover edit as saved.
+  return render(control, !pending && !recovering && own?.kind === 'ready' && !own.provisional ? score : undefined);
 }

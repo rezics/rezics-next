@@ -312,22 +312,22 @@ SQL/bytes/row coefficients, owner integration and default-worker progress remain
 
 ## Smallest Store change and primary evidence
 
-`identity-epoch-store.ts:admit` currently writes a pending job/control/groups directly;
-`admitBoundIdentityEpoch` in `identity-epoch-admission.ts` currently calls `acquire.sql` during first preparation
-and has an immediate colocated promotion path. Native `acquire_identity_epoch_admission` writes group/control
-pending fields; `identity-epoch-admission-promote.sql` checks only planned acquired receipts. These are the exact
-places to split PREPARE reservation from claim and require the new pre-arm seal before any pending write.
-`stepIdentityEpochAdmission` must advance retained enrollment/custody before claims, then final promotion;
-`identity-epoch-binding.ts` keeps its original immutable binding and authorization-before-replay behavior.
+Trace `admit` in the [identity store](identity-adapters/index.ts) and `admitBoundIdentityEpoch`
+in [admission](identity-epoch-admission.ts). Both record preparation before acquiring a pending
+claim. The immediate path requires a [sealed empty directory](identity-epoch-prearm.ts) on
+the same home. Otherwise release the transaction and use `prepareAdmission(pool, authority, input)`.
+Its receipt records durable preparation. It cannot establish successful publication.
 
-Keep all existing public callable/intent signatures. `prepareAdmission(pool, authority, input)` still returns
-durable preparation, never a successful operation. `admit(tx, input)` can consume an already custodied sealed
-plan, or a genuinely bounded colocated empty-directory proof; otherwise it must report retryable unavailability
-and the pool-level caller uses preparation after releasing its transaction. It cannot synchronously fan out or
-open foreign homes. Public callers wait for actual admission/publication at their existing boundaries. Internal
-pre-arm receiving receipts have a distinct preparation purpose; they are not admitted effect receipts or mapping/
-participant ACKs. The Source owner supplies that native internal producer; the current provisional `arm` adapter
-and receiving selection alone do not supply it. No public Source method or new user authority is inferred.
+`stepIdentityEpochAdmission` advances enrollment and custody before
+[acquisition](identity-epoch-admission-acquire.sql). [Promotion](identity-epoch-admission-promote.sql)
+requires the sealed or claiming phase, a pre-arm transaction on the job and every input,
+and both prepared and acquired receipts on every planned home. Keep the
+[immutable binding](identity-adapters/identity-epoch-binding.ts) and authorize before replay.
+
+Keep public callable and intent signatures intact. A transaction cannot fan out or open foreign
+homes. Public callers wait for actual admission or publication. The [Source receiver](identity-scoped-prearm.ts)
+records preparation separately from effects and participant acknowledgements. No new public
+Source method or user authority follows from this protocol.
 
 The design follows these inspected primary sources, read 2026-10-31:
 
@@ -347,7 +347,8 @@ The design follows these inspected primary sources, read 2026-10-31:
   as a blocking range fence. [`_bt_first`](https://github.com/postgres/postgres/blob/0b8bff042a997fe50fcd1c4c83b9ef1cc9ed8a89/src/backend/access/nbtree/nbtsearch.c#L960)
   supplies the B-tree boundary-key implementation behind the required equality-prefix/keyset access shapes;
   it does not prove any future SQL plan meets its budget.
-- Repository sources inspected: `identity-epoch-contract.ts/.md`, Store/admission/binding and their acquire/promote/
+- Repository evidence includes the [store contract](identity-adapters/identity-epoch-contract.ts),
+  [publication contract](identity-epoch-contract.md), Store/admission/binding and their acquire/promote/
   pending/source-hold SQL; command `runCommand`/`fence.sql`; `identity-scope-types.ts`, scoped observations/public
   capture adapters and public Source binding/contract; Library `native-source-custody.ts`, finish/proof SQL and
   `collection-source-native.ts`; `docs/library/collection-source.md`, `docs/filtered-lists.md` and Library owner requirements.

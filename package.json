@@ -11,8 +11,9 @@
   "scripts": {
     "release": "bun tools/release/cli.ts",
     "check": "bun scripts/gate.ts",
-    "format": "oxfmt .",
-    "format:check": "oxfmt --check .",
+    "format": "bun scripts/format.ts",
+    "format:check": "bun scripts/format.ts --check",
+    "format:messages": "bun scripts/format.ts --messages",
     "typecheck": "bun scripts/typecheck.ts",
     "browser:package": "bun apps/browser-extension/scripts/package.ts",
     "worktree:finish": "bun scripts/finish-worktree.ts",
@@ -41,11 +42,9 @@
   "devDependencies": {
     "@go-task/cli": "3.55.0",
     "@rezics/auth": "workspace:*",
-    "@rezics/bounds": "workspace:*",
     "@rezics/client": "workspace:*",
     "@rezics/definitions": "workspace:*",
     "@rezics/document": "workspace:*",
-    "@rezics/operations": "workspace:*",
     "@types/bun": "1.5.0",
     "bun": "1.5.0",
     "cf": "1.4.0",

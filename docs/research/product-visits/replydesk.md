@@ -1,6 +1,8 @@
 # Catching up with watched discussions
 
-[Current contract](../../../apps/web/src/inbox/README.md#watched-replies) · [Reader guide](../../products/community/notifications.md#catch-up-on-watched-replies)
+[Current contract](../../../apps/web/src/inbox/README.md#watched-replies)
+
+[Reader guide](../../products/community/notifications.md#catch-up-on-watched-replies)
 
 I watch a discussion about a translation. Others are replying to each other.
 The latest twenty notices in my Inbox are mentions and direct replies on other

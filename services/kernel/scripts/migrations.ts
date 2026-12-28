@@ -1,10 +1,11 @@
 /** Shared by the deployment job and local CLI. No test placement, Docker or listener imports. */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { resolveBinary } from 'dbmate';
 import { Client } from 'pg';
+import { platformSharedMigrations } from './migration-versions.ts';
 
 const directory = resolve(import.meta.dir, '..');
 // src/events/effects.ts launches DBOS on this schema.
@@ -117,14 +118,10 @@ async function checkTarget(url: string, target: 'platform' | 'main') {
 export async function migratePlatform(url: string, root = directory): Promise<void> {
   await checkTarget(url, 'platform');
   const database = resolve(root, '../platform/db');
-  const shared = readFileSync(resolve(database, 'shared.txt'), 'utf8').trim().split('\n');
+  const shared = platformSharedMigrations(root);
   const stage = mkdtempSync(resolve(tmpdir(), 'rezics-platform-'));
   try {
-    const versions = new Set<string>();
     for (const path of shared) {
-      const match = /^(?:(?:access|application_data)\/)?migrations\/(\d+)_[a-z0-9_]+\.sql$/.exec(path);
-      if (!match || versions.has(match[1]!)) throw Error('Invalid shared Platform migration entry');
-      versions.add(match[1]!);
       copyFileSync(resolve(root, 'db', path), resolve(stage, basename(path)));
     }
     installDbosSchema(url, root);

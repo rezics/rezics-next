@@ -28,7 +28,7 @@ the pin or artifact source. Missing or mismatched candidate artifacts fail befor
 is acquired.
 
 Run `bun scripts/gate.ts` for the [root release gate](../release.md#qualifying-and-publishing) and `bun run typecheck` for
-the root typecheck. The [dev verifier](../verification.md#continuous-development-checks) selects checks after source integration. The
+the root typecheck. Follow [development check selection](../verification.md#continuous-development-checks). The
 root gate also runs `scripts/toolchain.test.ts` and `scripts/toolchain-workspaces.test.ts`, which check formatter
 compatibility, all six configured lint rules and their options, TypeScript diagnostics,
 every workspace's checker selection and the declaration compiler.
@@ -38,7 +38,7 @@ Declaration generation continues to use tsc.
 
 ### Formatting
 
-Use the repository's oxfmt pin for `bun run format`, `bun run format:check` and workspace gates.
+Root formatting uses pinned oxfmt and [message ordering](../../../scripts/docs/source-checks.md#message-order).
 The [formatter fixture](../../../scripts/toolchain.test.ts) includes a line that starts with an
 equals sign followed by a code span. A formatter that escapes that character changes the Markdown.
 Compare the output byte for byte when changing the pin.

@@ -10,6 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
+import pageData from '../../../scripts/page-data-sections.json';
 import {
   createHomeFeedWindow,
   homeFeedViewer,
@@ -614,9 +615,20 @@ test('The default home route renders a bounded mixed discovery Following and Con
   const questionOptions = () => fixture.options(m.home_question_label());
   const lastFeed = () => [...calls].reverse().find((call) => new URL(call.url).pathname === '/v1/feedItems')!;
   const query = () => new URL(lastFeed().url).searchParams;
+  const checkProbe = (id: string) => {
+    const probe = pageData.pages.find((page) => page.id === 'home')!.sections.find((section) => section.id === id)!;
+    const request = lastFeed();
+    const url = new URL(request.url);
+    expect(probe.native).toMatchObject({ method: request.method, path: url.pathname, items: '/feedItems' });
+    expect('query' in probe.native && probe.native.query).toEqual(Object.fromEntries(url.searchParams));
+    const region = host.querySelector(probe.selector);
+    expect(region?.getAttribute('aria-label')).toBe('heading' in probe && probe.heading);
+    expect(region?.querySelector(probe.itemSelector)).toBeTruthy();
+  };
   try {
     await setSession({ state: 'signed-out', csrfToken: null, subject: null });
     await render();
+    checkProbe('public-feed');
     const beforeChoices = calls.length;
     await click(m.home_kinds_load());
     expect(calls.length).toBe(beforeChoices + 1);
@@ -670,7 +682,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     pause = undefined;
     await click(m.home_feed_following());
     await settle();
-    expect(query().toString()).toBe('stream=following&limit=20');
+    checkProbe('following-feed');
     const issued = calls.length;
     const followingRows = () =>
       [...host.querySelectorAll<HTMLElement>('[data-feed-id]')].map((row) => row.dataset.feedId);
@@ -686,6 +698,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(host.querySelector('[data-feed-source="continue"]')).toBeNull();
     await click(m.feeds_tabs_for_you());
     await settle();
+    checkProbe('home-feed');
     await click(m.home_kinds_load());
     await choose(nativeKind);
     expect(query().get('kind')).toBe(nativeKind);

@@ -241,7 +241,10 @@ that revision. When the opening changes, retire the old card and its actions tog
 
 [Web's card reader](../../apps/web/src/features/pages/community.md#current-thread-projection) checks the
 Subject, place and kind for a scoped region. The recorded review citation identifies the author's vote.
-The current question in `reviewContext` cannot establish the historical scale. Follow the
+On the review, distinguish what the author published from a later change to their vote.
+Show the standard score out of ten. For other citations in `reviewContext`, show the recorded
+units and explain that the original scale is unavailable. Identify a current question by name
+when supplied. Its scale cannot describe the earlier vote. Follow the
 [historical card contract](../../apps/web/src/features/pages/community.md#consumer-card-seam) for the
 exact citation, original target and revision-specific media.
 

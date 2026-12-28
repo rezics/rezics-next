@@ -12,7 +12,7 @@ import {
 import { creationDeclares, accessCommandAuthorization } from './access-port.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError } from './commands.ts';
+import { ContentNotFoundError } from './command-errors.ts';
 import { admitAuthoredLanguage, admitAuthoredRevision, authoredFieldContainsMedia } from './core/index.ts';
 import { readAuthoredFieldHistorySource } from './authored-fields-history.ts';
 import { validateContentDocument } from './document.ts';

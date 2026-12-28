@@ -202,6 +202,10 @@ describe('documentation links and owner rules', () => {
       'docs/development/owner.md',
       [
         'A task-specific goal-author follows the task-custody protocol.',
+        '[Public source][guide]',
+        '',
+        '[guide]: https://example.org/guide/0193e100-0000-7000-8000-000000000010',
+        '',
         'Write output to `.temp/screenshots`.',
         '```sh',
         'tool --out .temp/screenshots # TASK-ABCD',

@@ -54,6 +54,7 @@ const available: OwnClassification = {
 };
 type Mode =
   | 'ready'
+  | 'time-loop'
   | 'empty'
   | 'sparse'
   | 'withheld'
@@ -89,6 +90,30 @@ function occurrence(index: number): OwnClassification {
 function sample(mode: Mode): OwnClassificationsPage {
   let row = structuredClone(available);
   if (mode === 'ready') row.own.pending = 'current';
+  if (mode === 'time-loop' && row.state === 'available') {
+    // Independent example of keeping the flag on the second Time loop in Assess Tags.
+    const book = '00000000-0000-4000-8000-000000000001';
+    const concept = '00000000-0000-4000-8000-000000000101';
+    const assignment = '00000000-0000-4000-8000-000000000201';
+    row.subjectId = row.association.subjectId = row.subject.id = book;
+    row.associationId = row.association.associationId = row.association.slotId = assignment;
+    row.association.targetId = row.target.id = concept;
+    row.association.property = 'schema:genre';
+    row.association.release = 'storybook-release';
+    row.subject.label = 'The Summer We Remember';
+    row.target.label = 'Time loop';
+    row.subject.href = `/v1/subjects/${book}`;
+    row.target.href = `/v1/subjects/${concept}`;
+    row.own.pending = 'current';
+    if (row.aggregate) row.aggregate.associationId = assignment;
+    const exact = `/v1/subjects/${book}/classification-associations/${assignment}/assessment`;
+    row.actions = {
+      state: 'editable',
+      set: `${exact}?expectedRevision=1`,
+      clear: `${exact}?expectedRevision=1`,
+      readback: exact,
+    };
+  }
   if (mode === 'long' && row.state === 'available') {
     row.subject.label = 'A long disclosed title with several parts and a changing current destination · '.repeat(20);
     row.target.label = 'A carefully qualified classification concept · '.repeat(20);
@@ -199,8 +224,14 @@ function StoryScreen({ mode }: { mode: Mode }) {
               (item) => item.associationId === intent.associationId && item.subjectId === intent.subjectId,
             );
             if (item && intent.body) {
-              item.own = { ...item.own, ...intent.body, revision: '2' };
-              item.actions = { state: 'read-only', set: null, clear: null, readback: intent.readback };
+              const revision = String(Number(item.own.revision) + 1);
+              item.own = { ...item.own, ...intent.body, revision };
+              if (mode === 'time-loop' && intent.readback) {
+                const change = `${intent.readback}?expectedRevision=${revision}`;
+                item.actions = { state: 'editable', set: change, clear: change, readback: intent.readback };
+              } else {
+                item.actions = { state: 'read-only', set: null, clear: null, readback: intent.readback };
+              }
             }
           }
           refreshed.current = next;
@@ -256,7 +287,19 @@ const meta = {
 export default meta;
 type StoryType = StoryObj<typeof meta>;
 export const Ready: StoryType = {
+  args: { mode: 'time-loop' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A separate example of a saved vote on the narrative structure in The Summer We Remember. Changes in the work story stay in that story.',
+      },
+    },
+  },
+};
+export const InspectReferences: StoryType = {
   args: { mode: 'ready' },
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const opener = await canvas.findByRole('button', { name: m.subject_classification_assessment_inspect() });
@@ -266,13 +309,19 @@ export const Ready: StoryType = {
     const title = 'The Left Hand of Darkness · Science fiction';
     const heading = canvas.getByRole('heading', { level: 2, name: title });
     await expect(heading).toContainElement(subject);
-    await expect(within(heading).getByRole('link', { name: 'Science fiction' })).toBeVisible();
+    const concept = within(heading).getByRole('link', { name: 'Science fiction' });
+    await expect(concept).toBeVisible();
+    await expect(concept).toHaveAttribute('href', expect.stringContaining(`/subjects/${targetId}/`));
+    await expect(concept.getAttribute('href')).not.toContain('fiction');
     await expect(opener).toHaveAccessibleDescription(title);
     await userEvent.click(opener);
     const region = canvas.getByRole('region');
     await expect(region).toHaveAccessibleName(title);
     await expect(region).toHaveAttribute('aria-labelledby', heading.id);
+    const definition = within(region).getByRole('link', { name: m.subject_classification_meaning() });
+    await expect(definition).toHaveAttribute('href', concept.getAttribute('href') + '/concepts');
     const details = within(region).getByText(m.own_classifications_technical()).closest('summary')!;
+    await expect(details.closest('details')).toHaveProperty('open', false);
     await userEvent.click(details);
     await expect(details.closest('details')).toHaveProperty('open', true);
     await expect(within(region).getByText(m.own_classifications_snapshot_current())).toBeVisible();
@@ -395,6 +444,17 @@ export const KeyboardAssessmentChange: StoryType = {
   },
 };
 export const SelectedOffPage: StoryType = { args: { mode: 'selected' } };
+export const LocateSelection: StoryType = {
+  ...SelectedOffPage,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.own_classifications_jump() }));
+    const selected = canvas.getByRole('button', { name: m.own_classifications_close() });
+    await expect(selected).toHaveFocus();
+    await expect(selected).toHaveAccessibleDescription(/Reading group 21$/);
+  },
+};
 export const FirstOfTwenty: StoryType = {
   args: { mode: 'first-twenty' },
   play: async ({ canvasElement }) => {

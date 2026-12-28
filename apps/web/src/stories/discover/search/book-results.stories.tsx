@@ -250,6 +250,31 @@ function prepareAlmanacs() {
   return () => selectBookListReview(undefined, false);
 }
 
+function almanacTag({ id, scheme }: typeof stargazing) {
+  return { statement: { property: 'schema:keywords', in: [id], concept: { scheme: scheme.id } } };
+}
+
+function almanacPath(excludeWarfare: boolean) {
+  const required = almanacTag(stargazing);
+  const minimum = (gte: string) => JSON.stringify({ type: 'quantity', unit: '1', gte });
+  return (
+    bookSearchPath +
+    '&' +
+    new URLSearchParams({
+      q: almanacQuery,
+      'r.rezics:characterCount': minimum('1000000'),
+      'r.rezics:chapterCount': minimum('100'),
+      condition: JSON.stringify(excludeWarfare ? { and: [required, { not: almanacTag(warfare) }] } : required),
+    })
+  );
+}
+
+async function almanacResults(canvasElement: HTMLElement) {
+  const results = within(await searchStoryResults(canvasElement));
+  await results.findByRole('link', { name: miraWork.creator.label }, { timeout: 10_000 });
+  return results.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+}
+
 export const GlassAlmanac: Story = {
   name: 'Find The Glass Almanac by length and tags',
   parameters: {
@@ -266,6 +291,27 @@ export const GlassAlmanac: Story = {
       prepare={prepareAlmanacs}
     />
   ),
+  play: async ({ canvasElement }) => {
+    await almanacResults(canvasElement);
+  },
+};
+
+export const LengthAndTags: Story = {
+  name: 'Add an exclusion to a book search',
+  render: () => <BookResultsReturn path={almanacPath(false)} prepare={prepareAlmanacs} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const filters = await almanacResults(canvasElement);
+    if (filters.getAttribute('aria-expanded') !== 'true') await userEvent.click(filters);
+    await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.search_book_add_tag() });
+  },
+};
+
+export const MatchingAlmanac: Story = {
+  name: 'Remove just Warfare from the filtered matches',
+  render: () => <BookResultsReturn path={almanacPath(true)} prepare={prepareAlmanacs} />,
+  play: async ({ canvasElement }) => {
+    await almanacResults(canvasElement);
+  },
 };
 
 export const GlassAlmanacReturn: Story = {
@@ -303,17 +349,14 @@ export const GlassAlmanacReturn: Story = {
       await waitFor(() => expect(choice).toBeEnabled());
       await userEvent.click(choice);
     };
-    const tagClause = ({ id, scheme }: typeof stargazing) => ({
-      statement: { property: 'schema:keywords', in: [id], concept: { scheme: scheme.id } },
-    });
-    const required = tagClause(stargazing);
+    const required = almanacTag(stargazing);
     const excluded = m.search_book_tag_excluded({ tag: warfare.label + ' · ' + warfare.scheme.label });
     const checkSearch = (withExclusion: boolean) => {
       const params = new URL(router.state.location.publicHref, location.origin).searchParams;
       expect(params.get('q')).toBe(almanacQuery);
       expect(params.get('type')).toBe('schema:Book');
       expect(JSON.parse(params.get('condition')!)).toEqual(
-        withExclusion ? { and: [required, { not: tagClause(warfare) }] } : required,
+        withExclusion ? { and: [required, { not: almanacTag(warfare) }] } : required,
       );
       for (const [property, gte] of [
         ['characterCount', '1000000'],

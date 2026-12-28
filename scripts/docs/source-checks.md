@@ -30,20 +30,30 @@ covers the cache, baseline and failure modes.
 
 ## Workspace imports
 
-Run `bun scripts/workspace-imports.ts` to report undeclared packages with the
-workspace and source path. Exit 1 means at least one finding. Check the manifest
-of the importing workspace, including for declaration files. Root `specs/`
-uses the root manifest. Dependencies, dev dependencies, peers and optional
-dependencies all count. Built-ins, relative imports, aliases and self-imports
-follow [the scanner’s exemptions](../workspace-imports.ts).
+Run `bun scripts/workspace-imports.ts` to report each undeclared package once
+per importing file. Exit 1 means at least one finding. Check the manifest
+of the importing workspace, including for generated declaration files. Root
+`scripts/`, `specs/` and `tools/` use the root manifest. Dependencies, dev
+dependencies, peers and optional dependencies all count. Astro supplies
+`astro:content` through the `astro` package. The k6 runtime supplies its own
+modules to JavaScript load scripts under `scripts/performance/`.
+[The scanner](../workspace-imports.ts) skips build outputs, scratch files,
+built-ins, relative imports, path aliases and self-imports.
 
-The pinned `oxc-parser` reads TypeScript and TSX syntax. It covers static
-imports, re-exports, literal dynamic imports, import types, import-equals and
-literal CommonJS `require` calls. JSX expressions and template substitutions
-count. Titles, comments, strings, regular expressions and JSX text do not.
+The pinned `oxc-parser` reads JavaScript and TypeScript, including JSX. It
+covers static imports, re-exports, literal dynamic imports, import types,
+import-equals and literal calls to `require` and `import.meta.resolve`.
+JSX expressions and template substitutions count. Titles, comments, strings,
+regular expressions and JSX text do not.
 A parse error names the file and stops an incomplete scan.
 [Workspace import fixtures](../workspace-imports.test.ts) give the full scan
 60 seconds and keep the normal deadline for small syntax and dependency cases.
+
+## Message order
+
+Run `bun run format:messages apps/web/messages/*.json` or select individual Web and Auth locale files.
+Add `--check` to report unordered keys without writing. Unfiltered `bun run format` and `bun run format:check`
+include all configured locales. With paths or other options, those two commands use oxfmt's selection alone.
 
 ## UI control lint
 

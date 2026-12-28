@@ -5,22 +5,12 @@ import readRevisionBatch from '../../../src/content/read-revision-batch.sql';
 import { anchorRoute, routeOf } from '../../../src/route/route.ts';
 import { hostedChaptersFixture } from '../../content/support/hosted-chapters-fixture.ts';
 import type { PublicationPost } from '../../content/support/post-publication-fixture.ts';
-import { nativeOperator } from '../../content/support/native-system.ts';
+import { openReadingProgress } from './hosted-reading.ts';
 
 export async function hostedReadingFixture() {
   const f = await hostedChaptersFixture();
   try {
-    const { system } = f.native;
-    const response = await system.kernel.handle(
-      new Request('https://content.test/v1/platform/exposure/reading_progress:open', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${nativeOperator(system).bearer}`,
-          'idempotency-key': JSON.stringify(crypto.randomUUID()),
-        },
-      }),
-    );
-    expect(response.status, await response.text()).toBe(200);
+    await openReadingProgress(f.native.system);
   } catch (error) {
     await f.close();
     throw error;

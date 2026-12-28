@@ -246,6 +246,7 @@ single-work request. Use it only for row density. It cannot establish that filte
 | apps/web/src/routes/library/operations/$id_.undo.tsx | Identify restorable receipts and retry an uncertain attempt in the Undo region | owner with restore access | apps/web/src/stories/library/shelf/library-bulk-operation-undo.stories.tsx#ReviewAndRetry |
 | apps/web/src/routes/library/operations/$id_.undo.tsx | Review an uncertain attempt after restore permission is lost | supplied read-only view | apps/web/src/stories/library/shelf/library-bulk-operation-undo.stories.tsx#RetiredWriteAdmission |
 | apps/web/src/routes/library/operations/$id_.undo.tsx | A status change has no eligible removal to undo | supplied owner view | apps/web/src/stories/library/shelf/library-bulk-operation-undo.stories.tsx#WrongOperationAction |
+| apps/web/src/routes/library/operations/$id.tsx | Inspect the one restorable removal in a mixed report | owner with restore access | apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx#EligibleRemoval |
 | apps/web/src/routes/library/operations/$id_.undo.tsx | Follow Undo from a report, restore its eligible removal and return to the same operation | owner with restore access | apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx#RestoreFromReport |
 
 Open [EligibleRemoval](../../src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx) to try

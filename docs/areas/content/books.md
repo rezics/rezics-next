@@ -19,10 +19,12 @@ a separate Post author, a guest, a member and a moderator.
 3. Publish the opening independently. Confirm a reader can open it while chapter one remains
    private. Choose exact saved chapter versions and languages for the release. A newer private
    draft cannot replace a reviewed choice. Inspect the complete selection before activation.
-4. Open the released table of contents, previous and next links and exact chapter from another
-   session. Compare source identity, body, revision, digest, title, language and occurrence.
+4. Open the released table of contents, [previous and next links](../../../services/kernel/test/content/hosted-version-navigation.test.ts)
+   and exact chapter from another session. Compare source identity, body, revision, digest, title,
+   language and occurrence.
    Move the draft and save a correction. Old links retain the published selection. Selecting
-   a corrected placement changes the draft outline. Publishing it requires a separate decision.
+   a corrected placement changes the draft outline. [Publishing it](../../../services/kernel/test/content/hosted-publication-point-http.test.ts)
+   requires a separate decision.
 5. Withdraw the opening. Recheck current and historical reading while the discovery index
    still lists the Book. Preserve the drafts and releases. On republication, verify the current
    authority on every source before making any earlier release readable.
@@ -31,16 +33,39 @@ a separate Post author, a guest, a member and a moderator.
    personal position cannot reveal an unavailable chapter or a different reader’s progress.
 
 Check explicit [chapter language associations](../../../services/kernel/src/content/hosted-authoring.md#chapter-body-languages).
-Offer two actual authored alternatives. Opening one by preference must identify the selected
-language. A pinned link retains the selected revision despite later language preferences.
+Offer two [authored alternatives](../../../services/kernel/test/content/hosted-chapter-languages.test.ts). Opening one by
+preference must identify the selected language. A pinned link retains the selected revision
+despite later language preferences.
 Changing language deliberately makes a new exact selection. A mismatched digest, translation,
 source kind or document cannot substitute similar text. Compare a private working title with
 the public placement title after a correction.
 
 [Native manuscript journeys](../../../services/kernel/test/content/support/manuscript-journey.md) ·
-[Translated chapter and resume](../../../services/kernel/test/content/book-publish-resume-journey-http.test.ts) ·
 [Served Book](../../../apps/web/tests/native/hosted-book-journey.host.test.ts) ·
 [Reader progress](../../../apps/web/tests/native/hosted-book-library-progress.host.test.ts)
+
+## Resume a translated chapter
+
+From `services/kernel`, run both cases against the candidate’s mounted API and disposable
+migrated databases. Each case creates its own Book Subject and delivers committed events to
+the Subject projection. Record the source revision with the result. Confirm one matching
+test ran in each file.
+
+```sh
+bun scripts/check.ts --tests-only test/content/manuscript-journey-readers.test.ts \
+  test/content/book-publish-resume-journey-http.test.ts -- --test-name-pattern '^Book readers '
+```
+
+- [Original manuscript](../../../services/kernel/test/content/manuscript-journey-readers.test.ts).
+  Publish one of two chapters with the same title. The guest follows the Subject listing to
+  the reviewed French text despite a newer private draft. Save its second paragraph as a
+  separate reader. Publish the correction and retry the earlier publication. Discovery must
+  keep the correction. After signing in again, check the original release, language, bytes,
+  block and offset through [Library](../../../services/kernel/src/library/hosted-reading.md#checkpoint-save-resume-and-export).
+  Withdrawing the opening must close the exact link and resume even before the index updates.
+- [Reused Post](../../../services/kernel/test/content/book-publish-resume-journey-http.test.ts).
+  Revoke consent for the private Chinese translation. Its saved address must survive without
+  a readable body. A guest can still open the English chapter.
 
 ## Reuse a Post without widening access
 

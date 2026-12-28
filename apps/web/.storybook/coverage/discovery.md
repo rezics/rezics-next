@@ -101,6 +101,8 @@ Start at apps/web/src/stories/catalogue/presentation/curation-opening.stories.ts
 ## Home
 
 A ready feed with no rows, a feed still preparing and an unavailable catalogue section lead to different choices.
+The [Home loader](../../src/features/pages/home-queries.ts) requests the fallback catalogue only when Discover is not ready.
+Compare the [member’s Following feed](../../src/features/pages/home-feed-read.ts) with the separate [list of follows](library.md#following).
 Start at apps/web/src/stories/feeds/home/home-feed.stories.tsx#EmptyGuest for the built-in Book catalogue.
 In apps/web/src/stories/feeds/home/home-feed.stories.tsx#GuestFirstFailure the interruption lasts through
 the automatic first-page retry. The catalogue remains available while the reader retries Discover.
@@ -109,6 +111,8 @@ the automatic first-page retry. The catalogue remains available while the reader
 | --- | --- | --- | --- |
 | apps/web/src/routes/index.tsx | Browse a credited Work without Following | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut |
 | apps/web/src/routes/index.tsx | Resume personal reading or choose a recommendation | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn |
+| apps/web/src/routes/index.tsx | Switch to Following and check that Discover cards leave the feed | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Following |
+| apps/web/src/routes/index.tsx | Keep the previous cards inert while switching streams, then return to personal reading | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#MemberStreamReturn |
 | apps/web/src/routes/index.tsx | Use the Book catalogue from a ready empty feed and return | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#EmptyGuestReturn |
 | apps/web/src/routes/index.tsx | Reach the end with ready sources and no items | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Empty |
 | apps/web/src/routes/index.tsx | Read a long Work title | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#LongTitle |
@@ -190,6 +194,8 @@ Glass Almanac of the Siege. Eric Lin’s namesake has no chapter count. His pock
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/search.tsx | Compare the two authors in the four title matches before refining | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#GlassAlmanac |
+| apps/web/src/routes/search.tsx | Add an exclusion to the open form with two minimums and a required tag | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#LengthAndTags |
+| apps/web/src/routes/search.tsx | Read the sole match and remove the Warfare exclusion independently | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#MatchingAlmanac |
 | apps/web/src/routes/search.tsx | Enter from Books, refine, remove only Warfare and restore the surviving row and filters after Back | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#GlassAlmanacReturn |
 | apps/web/src/routes/search.tsx | Compare the Work, its edition, an unknown count and an explicit zero in result rows | anonymous | apps/web/src/stories/discover/search/result-components.stories.tsx#GlassAlmanac |
 | apps/web/src/routes/search.tsx | Compare the two Lantern Ferry authors and available search actions | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#Namesakes |
