@@ -156,7 +156,8 @@ is a reason to investigate. Count a distinct job only when the person's decision
    appropriate next step. Link each supporting case and a public alternative
    or budget. Identify the person who could decide and a reason to stop.
    [Rebuild the local table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
-   from the articles. Keep unpublished observations in a separate [trial record](../examples/opportunities/trial.research-table.json).
+   from the articles. [Recheck the pages behind several decisions](../examples/opportunities/README.md#recheck-the-sources-behind-a-decision)
+   together. Keep unpublished observations in a separate [trial record](../examples/opportunities/trial.research-table.json).
 
 **Next evidence worth seeking.** Can a second host run a bilingual session from the two
 saved stops? Will a fan circle keep meeting without a public listing? Can a review chair

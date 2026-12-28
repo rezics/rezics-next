@@ -493,3 +493,55 @@ page means no matches. A shared file is a review lead. A study can cover a singl
 control, repeat a job in another client or describe a proposal. Check the current
 owner and [look for independent evidence](../../docs/opportunities.md#discovery)
 before adding a job. Keep unsupported requests and release limits visible.
+
+## Recheck the sources behind a decision
+
+When a price, policy or example changes, ask which decisions relied on that page.
+Generate a separate file. These commands read local citations without contacting any site.
+
+```sh
+mkdir -p .temp
+bun examples/opportunities/catalogue.ts --ideas --trials --sources > .temp/first-sources.research-table.json
+bun examples/opportunities/catalogue.ts --domain worldanvil.com --sources > .temp/map-sources.research-table.json
+bun examples/opportunities/catalogue.ts --visits --sources > .temp/study-sources.research-table.json
+```
+
+- Without `--ideas` or `--visits`, **Related entries** counts distinct jobs.
+  With `--ideas`, a citation in a linked job also counts for that proposal.
+  With `--visits`, only the study's own citations count. The same entry counts
+  once per URL. Read **Finding** for every affected path in that selection.
+- Open **Most entries**. Check the full URL in **Source or page**. Two sites can
+  have the same label. Two reviews on a listing can have different fragments.
+  The map example has two URLs even though the headings match.
+  `--domain` keeps matching URLs only. Grouping happens before the 200-row page
+  limit. Get each remaining page in its own file.
+- In **To check**, open one item. Read the page yourself. Add a short note beside
+  each affected path. Record **Checked on** and **Review**. Use **Revisit** for a
+  changed claim, **Could not check** for missing evidence. Either removes the row
+  from **To check**. The ordinary reading status is separate.
+- Enter **Next check** as `YYYY-MM-DD`. **Next checks** sorts those text values
+  with the earliest first. **Set a date** shows undated revisits. Choose
+  **Oldest checks** to review earlier work. There is no automatic date check or reminder.
+  [Keep a copy](../../docs/knowledge/research-table.md#keep-the-whole-table)
+  before leaving.
+
+Keep that annotated file. Generate future selections under **new names**.
+With `--updates-since`, counts only include the selected entries and each contributes
+all its current citations. To check overall impact, repeat with the domain alone in
+the same catalogue. Match by full URL, including the fragment. If one claim moved,
+read both pages before changing the earlier note.
+
+For one change, update the paths and count together in your working file. Leave
+the note and dates in place. For a batch, keep the original untouched snapshot too.
+
+1. Generate the **same selection** again and check every page. One missing or
+   reordered line can have the same count. A narrower filter can change the title.
+2. [Export all records](../../docs/knowledge/research-table.md#send-selected-columns)
+   from the new file with only **Source or page**, **Finding** and **Related entries**.
+   Leaving out Title blocks additions. Leaving out Status preserves reading progress.
+3. [Compare by Source or page](../../docs/knowledge/research-table.md#compare-a-revised-spreadsheet)
+   against the untouched snapshot first. Preview without applying. Resolve duplicate
+   URLs and investigate removals separately. An absent row stays in the old file.
+4. Repeat on a copy of your annotated file for the confirmed changes. Edit the
+   proposed Finding to keep your notes before accepting it. A note alone can
+   make an unchanged citation appear different.

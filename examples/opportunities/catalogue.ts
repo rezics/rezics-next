@@ -11,6 +11,7 @@ import {
 import { changedFiles, changeSince, folder, previousSections, sections } from './history.ts';
 import { ideaLayout, productIdeas } from './ideas.ts';
 import { fileOf, finding, publicSources, references, type Candidate } from './links.ts';
+import { sourceLayout, sourceQueue } from './sources.ts';
 import { productVisits, visitLayout } from './visits.ts';
 
 const fit = ['Direct', 'Combine', 'Gap', 'Gated'];
@@ -24,6 +25,7 @@ const { values } = parseArgs({
     topic: { type: 'string' },
     fit: { type: 'string' },
     trials: { type: 'boolean' },
+    sources: { type: 'boolean' },
     visits: { type: 'boolean' },
     ideas: { type: 'boolean' },
   },
@@ -36,7 +38,7 @@ if (domain !== undefined && !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))
 const revision = values['updates-since'];
 const jobFilter = values.fit !== undefined || values.topic !== undefined || values.trials || revision !== undefined;
 if (values.visits && (jobFilter || values.ideas))
-  throw new Error('Combine --visits only with --owner, --domain, --since or --page.');
+  throw new Error('Combine --visits only with --owner, --domain, --since, --sources or --page.');
 if (values.ideas && (values.fit !== undefined || values.topic !== undefined))
   throw new Error('Use --fit and --topic for individual jobs. An idea can span several topics and fits.');
 const selectedFit = fit.find((label) => label.toLowerCase() === values.fit?.toLowerCase());
@@ -116,20 +118,32 @@ const changed =
     ? undefined
     : changedFiles(values.since, [...new Set(selected.flatMap(({ links }) => links.map(fileOf)))]);
 const start = (page - 1) * capacity;
-let total = 0;
-const rows: Study[] = [];
-for (const { row, links, sources } of selected) {
-  if (owner && !links.some((link) => link === owner || fileOf(link) === owner)) continue;
+const matches = selected.flatMap(({ row, links, sources }) => {
+  if (owner && !links.some((link) => link === owner || fileOf(link) === owner)) return [];
   const owners = changed && [...new Set(links.map(fileOf).filter((link) => changed.has(link)))];
-  const matches = domain
+  if (owners?.length === 0) return [];
+  const urls = domain
     ? sources.filter(({ hostname }) => hostname === domain || hostname.endsWith('.' + domain))
-    : undefined;
-  if (owners?.length === 0 || matches?.length === 0) continue;
-  if (total++ < start || rows.length === capacity) continue;
-  if (owners || matches) console.error(row.source, ...(owners ?? []), ...(matches ?? []).map((url) => url.href));
+    : sources;
+  if (domain && !urls.length) return [];
+  return [{ row, owners, sources: urls }];
+});
+const sources = values.sources ? sourceQueue(matches) : undefined;
+const total = sources?.length ?? matches.length;
+const rows: Study[] = [];
+function add(row: Candidate['row']) {
   rows.push({ ...row, id: rows.length + 1, status: 'queue', year: null });
 }
-if (!rows.length && (page !== 1 || (!changed && !domain && !owner && !jobFilter)))
+if (sources) {
+  for (const row of sources.slice(start, start + capacity)) add(row);
+} else {
+  for (const { row, owners, sources } of matches.slice(start, start + capacity)) {
+    if (owners || domain)
+      console.error(row.source, ...(owners ?? []), ...(domain ? sources.map((url) => url.href) : []));
+    add(row);
+  }
+}
+if (!rows.length && (page !== 1 || (!changed && !domain && !owner && !jobFilter && !sources)))
   throw new Error(`No page ${page} among ${total} entries`);
 const layout = {
   properties: [
@@ -150,13 +164,15 @@ const layout = {
     { name: 'Try a handoff', view: { ...defaultView, where: { p1: 'Combine' } } },
   ],
 } satisfies Pick<ResearchTable, 'properties' | 'views'>;
-const fields = values.visits ? visitLayout : values.ideas ? ideaLayout(!!before) : layout;
+const fields = sources ? sourceLayout : values.visits ? visitLayout : values.ideas ? ideaLayout(!!before) : layout;
 const file = writeTable({ ...emptyTable, nextId: rows.length + 1, ...fields, rows }, false);
-const label = values.visits ? 'Visits' : values.ideas ? 'Ideas' : 'Jobs';
+const label = sources ? 'Sources' : values.visits ? 'Visits' : values.ideas ? 'Ideas' : 'Jobs';
 console.error(
   total
     ? `${label} ${start + 1}–${start + rows.length} of ${total}. ` +
         (start + rows.length < total ? `Continue with --page ${page + 1}` : 'End of catalogue.')
-    : 'No matching cases.',
+    : sources
+      ? 'No matching sources.'
+      : 'No matching cases.',
 );
 await Bun.write(Bun.stdout, file + '\n');
