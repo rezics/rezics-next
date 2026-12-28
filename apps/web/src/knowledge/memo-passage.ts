@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { useLayoutEffect } from 'react';
+import { useEffectEvent, useLayoutEffect, useSyncExternalStore } from 'react';
 import { browserObservation } from '../reader/lifetime';
 import type { MemoReceipt } from './memo';
 
@@ -10,9 +10,12 @@ type Trip = {
   choose: (subjectId: string) => void;
   back: () => void;
   close: () => void;
+  subscribe: (listener: () => void) => () => void;
 };
 
 const trips = new WeakMap<AnyRouter, Trip>();
+const inactive = () => undefined;
+const unsubscribed = () => inactive;
 
 // Only these two deliberate pushes can carry a saved revision. Revisiting the same URL in
 // another entry is a blank start. The reader's own return coordinate still owns list position.
@@ -26,14 +29,15 @@ function start(
   if (!current()) return;
   trips.get(router)?.close();
   const { history } = router;
-  const origin = history.location.state;
-  if (!origin.__TSR_key) return;
-  const keys = [origin.__TSR_key];
+  const { __TSR_key: source, __TSR_index: origin } = history.location.state;
+  if (!source) return;
+  const listeners = new Set<() => void>();
+  const keys = [source];
   const stages = ['memo', 'subject', 'notebook'] as const;
   let expected: string | undefined;
   function at() {
     const { state } = history.location;
-    const step = state.__TSR_index - origin.__TSR_index;
+    const step = state.__TSR_index - origin;
     if (!keys[1]) return;
     if (trips.get(router) === trip && current() && state.__TSR_key && keys[step] === state.__TSR_key)
       return stages[step];
@@ -52,6 +56,8 @@ function start(
     stopSession();
     stopExposure();
     window.removeEventListener('pagehide', close);
+    for (const listener of listeners) lifetime.publish(listener);
+    listeners.clear();
   }
   const trip: Trip = {
     receipt: { memoId, revisionId, versionId },
@@ -65,6 +71,10 @@ function start(
       if (stage === 'notebook') history.go(-2);
     },
     close,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
   trips.set(router, trip);
   const lifetime = browserObservation(client);
@@ -75,7 +85,7 @@ function start(
   window.addEventListener('pagehide', close);
   const stopRoute = history.subscribe(({ location, action }) => {
     const { __TSR_key: key, __TSR_index: index } = location.state;
-    const step = index - origin.__TSR_index;
+    const step = index - origin;
     if (action.type === 'PUSH' && key && expected === location.href && (step === 1 || step === 2)) {
       keys[step] = key;
       expected = undefined;
@@ -88,13 +98,14 @@ function start(
 export function useMemoPassage() {
   const router = useRouter({ warn: false });
   const trip = router && trips.get(router);
-  const stage = trip?.at();
+  const stage = useSyncExternalStore(trip?.subscribe ?? unsubscribed, trip?.at ?? inactive, inactive);
   if (stage === 'subject' || stage === 'notebook') return trip;
 }
 
 export function useMemoWriting(locale: string, current: () => boolean, reopen: (memoId: string) => void) {
   const router = useRouter();
   const client = useQueryClient();
+  const onReturn = useEffectEvent(reopen);
   useLayoutEffect(() => {
     const trip = trips.get(router);
     if (trip?.at() !== 'memo') return;
@@ -102,11 +113,11 @@ export function useMemoWriting(locale: string, current: () => boolean, reopen: (
     queueMicrotask(() => {
       if (!active || trip.at() !== 'memo' || !current()) return;
       trip.close();
-      reopen(trip.receipt.memoId);
+      onReturn(trip.receipt.memoId);
     });
     return () => {
       active = false;
     };
-  }, [router, current, reopen]);
+  }, [router, current]);
   return (memo: MemoReceipt) => start(router, client, locale, current, memo);
 }
