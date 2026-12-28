@@ -3028,6 +3028,66 @@ CREATE TABLE content.benchmark_response (
 
 
 --
+-- Name: benchmark_sponsor_call; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.benchmark_sponsor_call (
+    id uuid NOT NULL,
+    account_id uuid,
+    version_id uuid,
+    entry_id uuid,
+    release_id uuid NOT NULL,
+    leg text NOT NULL,
+    day date NOT NULL,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    provider text NOT NULL,
+    model text NOT NULL,
+    output_type text NOT NULL,
+    max_input integer,
+    max_output integer,
+    input_pico_usd bigint,
+    output_pico_usd bigint,
+    maximum_pico_usd bigint NOT NULL,
+    state text DEFAULT 'held'::text NOT NULL,
+    input_tokens integer,
+    output_tokens integer,
+    cost_pico_usd numeric(38,0),
+    settled_at timestamp with time zone,
+    operator_id uuid,
+    evidence_id uuid,
+    CONSTRAINT benchmark_sponsor_call_check CHECK ((num_nonnulls(account_id, version_id, entry_id) = ANY (ARRAY[0, 3]))),
+    CONSTRAINT benchmark_sponsor_call_check1 CHECK ((day = ((created_at AT TIME ZONE 'UTC'::text))::date)),
+    CONSTRAINT benchmark_sponsor_call_check2 CHECK ((((length(provider) >= 1) AND (length(provider) <= 80)) AND ((length(model) >= 1) AND (length(model) <= 256)))),
+    CONSTRAINT benchmark_sponsor_call_check3 CHECK ((((output_type = ANY (ARRAY['text'::text, 'code'::text])) AND (num_nonnulls(max_input, max_output, input_pico_usd, output_pico_usd) = 4) AND ((max_input >= 1) AND (max_input <= 1048832)) AND ((max_output >= 1) AND (max_output <= 4096)) AND (input_pico_usd >= 0) AND (output_pico_usd >= 0) AND (maximum_pico_usd = ((max_input * input_pico_usd) + (max_output * output_pico_usd)))) OR ((output_type = ANY (ARRAY['image'::text, 'video'::text])) AND (num_nonnulls(max_input, max_output, input_pico_usd, output_pico_usd) = 0)))),
+    CONSTRAINT benchmark_sponsor_call_check4 CHECK (((operator_id IS NULL) OR (evidence_id IS NOT NULL))),
+    CONSTRAINT benchmark_sponsor_call_check5 CHECK ((((state = 'held'::text) AND (settled_at IS NULL) AND (evidence_id IS NULL) AND (cost_pico_usd IS NULL) AND (input_tokens IS NULL) AND (output_tokens IS NULL)) OR ((state = 'released'::text) AND (settled_at IS NOT NULL) AND (cost_pico_usd IS NOT NULL) AND (cost_pico_usd = (0)::numeric) AND (input_tokens IS NULL) AND (output_tokens IS NULL)) OR ((state = 'captured'::text) AND (settled_at IS NOT NULL) AND (cost_pico_usd IS NOT NULL) AND (((max_input IS NULL) AND (input_tokens IS NULL) AND (output_tokens IS NULL) AND (cost_pico_usd = (maximum_pico_usd)::numeric)) OR ((max_input IS NOT NULL) AND (input_tokens IS NOT NULL) AND (output_tokens IS NOT NULL) AND (input_tokens >= 0) AND (output_tokens >= 0) AND ((evidence_id IS NOT NULL) OR ((input_tokens <= max_input) AND (output_tokens <= max_output))) AND (cost_pico_usd = (((input_tokens)::numeric * (input_pico_usd)::numeric) + ((output_tokens)::numeric * (output_pico_usd)::numeric)))))))),
+    CONSTRAINT benchmark_sponsor_call_leg_check CHECK ((leg = ANY (ARRAY['target'::text, 'opponent'::text, 'judge'::text]))),
+    CONSTRAINT benchmark_sponsor_call_maximum_pico_usd_check CHECK (((maximum_pico_usd >= 0) AND (maximum_pico_usd <= '1000000000000000000'::bigint))),
+    CONSTRAINT benchmark_sponsor_call_output_type_check CHECK ((output_type = ANY (ARRAY['text'::text, 'code'::text, 'image'::text, 'video'::text]))),
+    CONSTRAINT benchmark_sponsor_call_state_check CHECK ((state = ANY (ARRAY['held'::text, 'captured'::text, 'released'::text])))
+);
+
+
+--
+-- Name: benchmark_sponsor_day; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.benchmark_sponsor_day (
+    scope_id uuid NOT NULL,
+    day date NOT NULL,
+    calls bigint NOT NULL,
+    held bigint NOT NULL,
+    released bigint DEFAULT 0 NOT NULL,
+    input_tokens bigint DEFAULT 0 NOT NULL,
+    output_tokens bigint DEFAULT 0 NOT NULL,
+    cost_pico_usd numeric(38,0) DEFAULT 0 NOT NULL,
+    held_pico_usd numeric(38,0) NOT NULL,
+    CONSTRAINT benchmark_sponsor_day_check CHECK (((held >= 0) AND (released >= 0) AND (calls >= (held + released)))),
+    CONSTRAINT benchmark_sponsor_day_check1 CHECK (((input_tokens >= 0) AND (output_tokens >= 0) AND (cost_pico_usd >= (0)::numeric) AND (held_pico_usd >= (0)::numeric)))
+);
+
+
+--
 -- Name: benchmark_version; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -7437,6 +7497,38 @@ ALTER TABLE ONLY content.benchmark_response
 
 
 --
+-- Name: benchmark_sponsor_call benchmark_sponsor_call_evidence_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_sponsor_call
+    ADD CONSTRAINT benchmark_sponsor_call_evidence_id_key UNIQUE (evidence_id);
+
+
+--
+-- Name: benchmark_sponsor_call benchmark_sponsor_call_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_sponsor_call
+    ADD CONSTRAINT benchmark_sponsor_call_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: benchmark_sponsor_call benchmark_sponsor_call_version_id_entry_id_leg_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_sponsor_call
+    ADD CONSTRAINT benchmark_sponsor_call_version_id_entry_id_leg_key UNIQUE (version_id, entry_id, leg);
+
+
+--
+-- Name: benchmark_sponsor_day benchmark_sponsor_day_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_sponsor_day
+    ADD CONSTRAINT benchmark_sponsor_day_pkey PRIMARY KEY (scope_id, day);
+
+
+--
 -- Name: benchmark_version benchmark_version_owner_id_subject_id_version_key; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9365,6 +9457,27 @@ CREATE INDEX benchmark_report_subject ON content.benchmark_report USING btree (s
 --
 
 CREATE INDEX benchmark_respondent ON content.benchmark_response USING btree (account_id, version_id, target_id, task);
+
+
+--
+-- Name: benchmark_sponsor_account; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_sponsor_account ON content.benchmark_sponsor_call USING btree (account_id, id) WHERE (account_id IS NOT NULL);
+
+
+--
+-- Name: benchmark_sponsor_held; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_sponsor_held ON content.benchmark_sponsor_call USING btree (id) WHERE (state = 'held'::text);
+
+
+--
+-- Name: benchmark_sponsor_operator; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_sponsor_operator ON content.benchmark_sponsor_call USING btree (operator_id, id) WHERE (operator_id IS NOT NULL);
 
 
 --
