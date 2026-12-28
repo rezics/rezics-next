@@ -165,7 +165,11 @@ function Prepared({
   );
 }
 
-type ReviewProps = Input & { disabled: boolean; savedSource?: SavedSource | undefined };
+type ReviewProps = Input & {
+  disabled: boolean;
+  savedSource?: SavedSource | undefined;
+  sourceNotice?: string | undefined;
+};
 
 export function TranscriptReview({ visitor, ...props }: ReviewProps & { visitor: boolean }) {
   // A guest file stays local even if a different tab signs in during review.
@@ -177,7 +181,13 @@ function MemberReview(props: ReviewProps) {
   return <Actions {...props} memo={memo} />;
 }
 
-function Actions({ conversation, selection, disabled, memo }: ReviewProps & { memo?: DialogueMemo | undefined }) {
+function Actions({
+  conversation,
+  selection,
+  disabled,
+  memo,
+  sourceNotice,
+}: ReviewProps & { memo?: DialogueMemo | undefined }) {
   const trigger = useRef<HTMLElement>(null);
   const result = useRef<HTMLButtonElement>(null);
   const [mode, show] = useState<'txt' | 'memo' | 'from-txt'>();
@@ -264,7 +274,7 @@ function Actions({ conversation, selection, disabled, memo }: ReviewProps & { me
         finalFocus={() => trigger.current ?? false}
         title={writing && memo ? memo.copy.review : 'transcript.txt'}
         className="sm:max-w-2xl"
-        description={null}
+        description={sourceNotice ?? null}
         closeLabel={m.conversation_close()}
       >
         {mode && !completed && !disabled && (

@@ -3709,6 +3709,7 @@
   "conversation_import_selected": "Selección de {count} de {total}",
   "conversation_import_selection_help": "Elige mensajes del original y revisa los nombres y reemplazos en la vista previa.",
   "conversation_import_stopped": "Lectura detenida. Vuelve a intentarlo o elige otro origen.",
+  "conversation_import_writing_blocks": "Se omitieron los bloques de escritura de ChatGPT. Revisa el borrador guardado antes de citar una respuesta.",
   "conversation_imported": "Datos del modelo importados",
   "conversation_include": "Incluir n.º {number}",
   "conversation_input_tokens": "Tokens de entrada · {count}",

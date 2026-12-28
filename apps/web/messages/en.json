@@ -3709,6 +3709,7 @@
   "conversation_import_selected": "Selected {count} of {total}",
   "conversation_import_selection_help": "Choose messages from the original below. Check names and replacements in the preview.",
   "conversation_import_stopped": "Reading stopped. Retry with the same input or choose another source.",
+  "conversation_import_writing_blocks": "ChatGPT writing blocks were skipped. Check your saved draft before quoting a reply.",
   "conversation_imported": "Imported model details",
   "conversation_include": "Include #{number}",
   "conversation_input_tokens": "Input tokens · {count}",

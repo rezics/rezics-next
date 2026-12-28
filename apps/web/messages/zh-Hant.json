@@ -3709,6 +3709,7 @@
   "conversation_import_selected": "已選 {count} 則，共 {total} 則",
   "conversation_import_selection_help": "在下方原文中選取訊息，在預覽中檢查姓名和取代結果。",
   "conversation_import_stopped": "已停止讀取。可用原內容重試或選擇其他來源。",
+  "conversation_import_writing_blocks": "匯入時略過了 ChatGPT 寫作區塊。引用回覆前，請核對已儲存的草稿。",
   "conversation_imported": "匯入的模型資訊",
   "conversation_include": "包含第 {number} 則",
   "conversation_input_tokens": "輸入權杖 · {count}",
