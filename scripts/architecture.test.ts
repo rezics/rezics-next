@@ -91,6 +91,7 @@ describe('architecture boundaries', () => {
         owner: 'platform',
         paths: ['src/peer/**'],
         publicEntries: ['src/peer/index.ts'],
+        compositionEntries: ['src/peer/private.ts'],
         allowedDependencies: [],
         capabilities: [],
       },
@@ -127,7 +128,7 @@ describe('architecture boundaries', () => {
         owner: 'web',
         paths: ['apps/web/src/**'],
         publicEntries: [],
-        allowedDependencies: [],
+        allowedDependencies: ['peer'],
         capabilities: [],
       },
     ]);
@@ -148,7 +149,11 @@ describe('architecture boundaries', () => {
       JSON.stringify({ name: '@fixture/foo', exports: { './world.js': './src/index.ts' } }),
     );
     put(root, 'packages/foo/src/index.ts', 'import "../../../apps/web/src/main";\n');
-    put(root, 'apps/web/src/main.ts', 'export const app = true;\n');
+    put(
+      root,
+      'apps/web/src/main.ts',
+      'import type { Private } from "../../../src/peer/private"; export const app = true;\n',
+    );
 
     const graph = buildGraph(root, current);
     expect(graph.imports['main.ts']?.[0]?.targets).toEqual(['packages/foo/src/index.ts']);
@@ -158,6 +163,8 @@ describe('architecture boundaries', () => {
     expect(report).toContain('rule 3: src/main/a.ts:');
     expect(report).toContain('value-import cycle');
     expect(report).toContain('rule 2: src/main/a.ts:');
+    expect(graph.imports['apps/web/src/main.ts']?.[0]?.targets).toEqual(['src/peer/private.ts']);
+    expect(report).not.toContain('rule 2: apps/web/src/main.ts:');
     expect(report).toContain('type import');
     expect(report).toContain('src/peer/private.ts');
     expect(report).toContain('rule 4: src/core/pure.ts:');
@@ -167,6 +174,8 @@ describe('architecture boundaries', () => {
     expect(report).toContain('rule 7: packages/foo/src/index.ts:');
     expect(report).toContain('apps/web/src/main.ts');
     const peer = current.modules.find(({ id }) => id === 'peer')!;
+    peer.compositionEntries!.push('src/peer/*');
+    expect(validateManifest(current).join('\n')).toContain('composition entry must be an exact source path');
     peer.publicEntries.push('src/peer/index.ts');
     expect(validateManifest(current)).toContain('peer: duplicate publicEntries entry src/peer/index.ts');
   });
