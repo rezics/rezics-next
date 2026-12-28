@@ -31,7 +31,10 @@ to compare a new service boundary with the existing local operation.
 
 Before editing, use `bun run guide --path <source>` to see direct import findings in the working
 file. It separates existing exceptions from other findings by caller, target, rule and import
-occurrence. Use `--all` for more than four per group. This lookup inspects one caller.
+occurrence. Before moving an export, also check `callersOutsideProduction` for named values
+used in tracked scripts, stories and tests outside the graph. It resolves relative literals
+in the working tree, up to 128 candidate files and 8 MiB. Review computed imports and untracked
+callers separately. Use `--all` for more than four findings per group.
 
 For Kernel source, the guide and publication review also report imported values read during
 initialization, even when only the use changed. They read direct dependencies to identify literal

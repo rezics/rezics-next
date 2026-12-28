@@ -10,7 +10,7 @@ import {
   productionOwnership,
 } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
-import { sourceImportReview } from './architecture.ts';
+import { outsideCallers, sourceImportReview } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { capacityTerms, findJourneys, inJourneyTopic, journeyPath, journeyTopics } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
@@ -100,17 +100,24 @@ function ownerContext(path: string, all: boolean) {
     referencedBy = 'Unavailable outside a readable Git checkout.';
   }
   let directImports;
+  let callersOutsideProduction;
   if (production && !production.issue && existsSync(join(root, file))) {
     try {
       directImports = sourceImportReview(root, manifest, file, all);
     } catch {
       directImports = 'Could not read direct imports or the boundary baseline. Ownership is still available.';
     }
+    try {
+      callersOutsideProduction = outsideCallers(root, manifest, file, all);
+    } catch {
+      callersOutsideProduction = 'Review scripts, stories and tests directly. Caller lookup was unavailable.';
+    }
   }
   return {
     path: file,
     referencedBy,
     directImports,
+    callersOutsideProduction,
     documents: [...documents],
     handbook: handbook(documents, file),
     growth: 'docs/architecture.md#bounded-operations',
@@ -218,7 +225,7 @@ if (import.meta.main) {
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
-    console.log('Use --all for all cited story exports, module entries and dependencies.');
+    console.log('Use --all for all cited stories, module entries, dependencies and caller locations.');
     console.log('bun run guide journeys [topic, task or story ID]');
     console.log('bun run guide capacity [topic, task or story ID] [--path <caller>]');
     console.log('bun run guide journeys time loop');
