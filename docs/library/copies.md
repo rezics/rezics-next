@@ -97,8 +97,8 @@ leave Copies and loans unchanged. [Two bookcases](../research/product-visits/inv
    A copy already at the destination needs no retry. A changed record needs a
    new shelf check and selection. Recheck a withheld copy or an unavailable
    loan after access recovers. For an unconfirmed save still at the original
-   revision, confirm again to retry the same request. Stay here until resolved.
-   Leaving loses the retry details. Check both locations before starting over.
+   revision, confirm again to retry the same request. See [leaving the review](#leaving-a-copy-review)
+   if a result is still uncertain.
 5. **Return to shelf** after a save attempt clears the selection and reads the
    first page again. Revisit later pages for current counts. Check the destination
    separately to see what is there now.
@@ -111,6 +111,24 @@ existing Copy permissions and at most 12 sequential, revision-checked updates
 per confirmation. Each request sends just the revision and location for its Copy ID.
 A loan read describes that moment. An independent loan can open later. Moving a
 copy never edits a loan. [Worked example](../research/product-visits/relocate.md)
+
+## Leaving a Copy review
+
+When a move result is unconfirmed, **Return to shelf** or navigating away
+opens a choice. **Stay** receives focus first. Choose it or press Escape to
+return to **Recheck remaining copies** with the same destination, results and
+retry details. Rechecking reads the current records. Only a separate confirmation
+sends any eligible moves.
+
+**Leave and clear retry details** drops the information needed to repeat an
+unconfirmed request. Saved moves remain in effect. Leaving neither retries nor
+undoes them. Check the original shelf and destination before starting again.
+Reloading or closing the tab can also lose those details.
+
+For an ordinary Copy draft, **Discard** drops the unsaved edits. Any separately
+saved loan stands. During a request, stay until it finishes. If an individual
+Copy or loan command remains unconfirmed, stay in that editor and retry the
+original command. [Why these choices differ](../research/product-visits/leavecopies.md)
 
 ## Open and compare the right Copies
 
