@@ -94,6 +94,36 @@ It stays out of the address. Focus returns to the same row unless the reader alr
 **Back to passage** returns to the numbered marker in the argument. See
 [Conflicting sources and recovery](../stories/content/knowledge/knowledge-public-document-route.stories.tsx).
 
+## Compare before republishing
+
+In **Publication → Preview publication**, choose **Compare with the current publication**
+once the panel has verified the published revision. The owner compares one saved public
+preview with one live publication. Unsaved edits stay out. Check the two titles, revision
+codes, languages, licences and primary Subjects. **Added** and **Removed** beside Subject
+links describe changes in membership by ID. Changed links come first on each side.
+A label can change independently. Show more links four at a time.
+
+Use **Next difference** and **Previous difference** to visit one changed visible block at a
+time. Block numbers give positions in each document. Shared IDs identify edits and changes
+in relative order. A new ID can appear as a removal and addition even for identical words.
+The comparison follows public order, then visits blocks found only in the preview.
+An excerpt emphasizes the span from the first to the last change, which may include unchanged
+words. Use **Show more** for the full visible text of a long block.
+
+Matching visible text leaves formatting, spoilers, footnotes, images, link destinations and
+reference disclosures unchecked. **Close comparison** returns to the full preview.
+Inspect it before **Publish this exact version**, or cancel to edit. See the
+[flight correction](../../../../docs/research/product-visits/publishdiff.md) for a worked decision.
+
+Opening the [comparison](publication-comparison.tsx) checks the anonymous live document against
+the observed publication and revision. It repeats the [owner preview](publication.ts) for the
+same saved head and verifies the original proof. Each body uses the existing 2 MiB canonical
+read limit. The comparison fetches no revision history, related documents or image bytes.
+Hiding the page drops the pair. Returning requires fresh reads. An interrupted check, lost
+access or a different selection clears the review. Use **Check for updates** before starting
+again. Session retirement ends the visit. Only the separate publish command can change the
+selection and the server rechecks its preconditions.
+
 ## Find a reference across branches
 
 In **References → Add reference**, choose a note from this notebook. **Filter loaded titles** stays
