@@ -43,7 +43,8 @@ import { useRealmPageLifetime } from '../realm-page-lifetime';
 import type { RealmPageData } from '../realm-page-model';
 import { RealmAppearancePanel } from '../realm-presentation-panel';
 import { RealmSetupEntry, useRealmSetupRead } from '../realm-setup-page';
-import { managementOrigin, permittedSections, realmReturnPath, type managementSearch, type Section } from './address';
+import { managementOrigin, realmReturnPath, type managementSearch } from './address';
+import { permittedSections, type Section } from './sections';
 
 const labels = {
   overview: () => m.rw_realm_overview(),

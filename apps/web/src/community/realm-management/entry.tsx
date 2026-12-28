@@ -4,7 +4,8 @@ import { Settings2Icon, ShieldAlertIcon, ShieldBanIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
 import type { RealmHome } from '../realm-page-model';
-import { managementOrigin, type RealmPermissions } from './address';
+import { managementOrigin } from './address';
+import type { RealmPermissions } from './sections';
 
 type Opener = { key: string; entry: 'overview' | 'settings' | 'bans' | 'moderation' };
 const openers = new WeakMap<AnyRouter, Opener>();

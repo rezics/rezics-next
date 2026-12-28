@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ReviewCopyResult, ReviewWriting } from '../threads/contract/review-writing';
 import { ExistingReviewNotice } from '../threads/write-prompts';
 import { readReviewDestination } from '../threads/review-destination-read';
-import { readMyRealmsPageForReview } from '../community/realm-actions';
+import { readMyRealmsPageForReview } from '../community/my-realms-actions';
 import { findJoinedRealm } from '../community/joined-realm-actions';
 import { JoinedRealmLookup, type JoinedRealmLookupProps } from '../community/joined-realm-lookup';
 import { realmChoiceReferences, realmReference } from '../community/realm-place';

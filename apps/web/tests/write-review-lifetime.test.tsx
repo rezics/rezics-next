@@ -136,7 +136,7 @@ const { ReviewPlaceChooser } = await import('../src/subject/write-review');
 const { GLOBAL } = await import('../src/features/pages/subject-ratings');
 const navigations: string[] = [];
 const { subjectPublicationHref } = await import('../src/features/pages/subject-community-navigation');
-const { readMyRealmsPageForReview } = await import('../src/community/realm-actions');
+const { readMyRealmsPageForReview } = await import('../src/community/my-realms-actions');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 

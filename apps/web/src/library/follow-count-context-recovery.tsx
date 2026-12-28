@@ -44,7 +44,7 @@ async function choices(
 ): Promise<Choices> {
   const data = cursor ? { cursor } : {};
   if (type === 'realm') {
-    const { readMyRealmsPage } = await import('../community/realm-actions');
+    const { readMyRealmsPage } = await import('../community/my-realms-actions');
     const result = await readMyRealmsPage({ data, signal });
     if (result.readerOrigin?.kind !== 'session' || result.readerOrigin.subject !== viewer)
       throw new Error('Changed Realm reader');

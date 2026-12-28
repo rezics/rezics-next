@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { safeParse } from 'valibot';
 import { ContainerRecoveryPage } from '../../community/container-recovery-page';
-import { containerLifecycleTargetSchema } from '../../community/container-lifecycle-native';
+import { containerLifecycleTargetSchema } from '../../community/container-lifecycle-input';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';

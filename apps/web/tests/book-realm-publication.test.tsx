@@ -31,7 +31,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 // The injected transport is deliberately not evidence of a native production round-trip.
-mock.module('../src/community/realm-actions', () => ({
+mock.module('../src/community/realm-publication-actions', () => ({
   changeRealmPublication: () => {
     throw new Error('Unexpected native write');
   },

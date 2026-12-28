@@ -5,17 +5,19 @@ import { realmShelfReturn } from '../../community/realm-reading-return';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PublicationControls, usePublicationControls } from '../../community/publication-controls-view';
-import type { PublicationSend } from '../../community/publication-subject-picker';
-import type { PublicationPrepare } from '../../community/realm-publication-preparation';
+import type { CommunityRealmReading } from '../../community';
 import {
   changeRealmPublication,
   readRealmPublicationPreparation,
   resolveBookPublicationRealmAddress,
-} from '../../community/realm-actions';
+} from '../../community/realm-publication-actions';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, locales } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { BookRealmSameHome, type BookRealmHomeTransport } from './book-realm-same-home';
+
+type PublicationPrepare = CommunityRealmReading['transport']['prepare'];
+type PublicationSend = CommunityRealmReading['transport']['change'];
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const address = /^[a-z0-9][a-z0-9_-]{0,63}$/i;

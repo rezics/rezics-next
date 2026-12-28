@@ -2,11 +2,8 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
-import {
-  RealmDiscoverySection,
-  loadRealmDiscovery,
-  type RealmDiscoverySectionProps,
-} from '../src/community/realm-discovery';
+import { RealmDiscoverySection, type RealmDiscoverySectionProps } from '../src/community/realm-discovery';
+import { loadRealmDiscovery } from '../src/community/realm-discovery/source';
 import { createSearchRealmDiscoveryPage } from '../src/search/realm-discovery-section';
 import { discoveryRealm as card } from '../src/stories/realms/directory/discovery/fixtures';
 import { m } from '../src/paraglide/messages.js';

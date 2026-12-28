@@ -6,7 +6,7 @@ import type { MyRealmsPage } from '../src/community/realm-page-model';
 import { getLocale } from '../src/paraglide/runtime.js';
 
 let read: () => Promise<MyRealmsPage>;
-mock.module('../src/community/realm-actions', () => ({ readMyRealmsPage: () => read() }));
+mock.module('../src/community/my-realms-actions', () => ({ readMyRealmsPage: () => read() }));
 
 const session = { state: 'signed-in', subject: 'member', csrfToken: 'first-token' };
 const input = () => ({ locale: getLocale(), credentialMode: 'session' as const });
