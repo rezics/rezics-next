@@ -41,7 +41,7 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
   const labels = matchCopy[getLocale()];
   const words = csvCopy[getLocale()];
   const [choices, setChoices] = useState<Decisions>(() => new Map());
-  const [editing, setEditing] = useState<number>();
+  const [editing, setEditing] = useState<{ index: number; visible: number[] }>();
   const [show, setShow] = useState(false);
   const [page, setPage] = useState(1);
   const [review, setReview] = useState(false);
@@ -60,7 +60,12 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
     fields.some((field) => field.index === index) ? [] : [index + 1 + ' · ' + (name || '—')],
   );
   const same = comparisons.filter(unchanged).length;
-  const visible = review ? selected : comparisons.filter((item) => show || item.index === editing || !unchanged(item));
+  // Correcting a key can hide an earlier duplicate. Keep the open editor on its page until close.
+  const visible = review
+    ? selected
+    : editing
+      ? editing.visible.map((index) => comparisons[index]!)
+      : comparisons.filter((item) => show || !unchanged(item));
   const pages = Math.ceil(visible.length / pageSize);
   const current = Math.min(page, pages || 1);
   const start = (current - 1) * pageSize;
@@ -113,6 +118,7 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
                 <Checkbox
                   checked={show}
                   onCheckedChange={(checked) => {
+                    setEditing(undefined);
                     setShow(checked);
                     setPage(1);
                   }}
@@ -135,7 +141,13 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
           {review ? labels.apply : labels.review} · {selected.length}
         </Button>
         <span role="status" className={additions > room ? 'text-destructive' : ''}>
-          {counts(selected)} · {words.room} {room}
+          {review && <>{counts(selected)} · </>}
+          {!review && additions > room && (
+            <>
+              {labels.newRows} {additions} ·{' '}
+            </>
+          )}
+          {words.room} · {room}
         </span>
       </div>
       {failed && <p role="alert">{words.bad}</p>}
@@ -155,8 +167,10 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
                 else next.delete(index);
                 setChoices(next);
               }}
-              editing={editing === index}
-              edit={() => setEditing(editing === index ? undefined : index)}
+              editing={editing?.index === index}
+              edit={() =>
+                setEditing(editing?.index === index ? undefined : { index, visible: visible.map((row) => row.index) })
+              }
               correct={(column, value) => {
                 const next = new Map(choices);
                 next.delete(index);
@@ -251,9 +265,12 @@ function ComparisonRow({
         ) : review ? (
           <strong>{existing ? labels.updates : copy.add}</strong>
         ) : (
+          !editing &&
           (!existing || changes.length > 1) && (
             <label className="flex min-h-11 items-center gap-2">
               <Checkbox
+                className="data-indeterminate:before:h-0.5 data-indeterminate:before:w-2.5 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
+                indeterminate={chosen.length > 0 && chosen.length < all.length}
                 checked={chosen.length === all.length}
                 onCheckedChange={(checked) => choose(checked ? all : [])}
               />
@@ -286,6 +303,11 @@ function ComparisonRow({
         </>
       ) : block ? (
         <div>
+          {existing && proposed.title && existing.title !== proposed.title && (
+            <p>
+              {labels.proposed} · {copy.title} · <Value value={proposed.title} />
+            </p>
+          )}
           {fields
             .filter((field) => errors.has(field.index))
             .map((field) => (
