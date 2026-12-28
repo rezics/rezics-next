@@ -634,7 +634,8 @@
         "services/kernel/src/access/content-adapter.ts",
         "services/kernel/src/access/adapters/library.ts",
         "services/kernel/src/access/live-copy.ts",
-        "services/kernel/src/access/resource-roles.ts"
+        "services/kernel/src/access/resource-roles.ts",
+        "services/kernel/src/access/adapters/permission-statement-work.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -1036,7 +1037,9 @@
         "services/kernel/src/community/membership-role-batch.sql",
         "services/kernel/src/community/native-realm-role-reader.ts",
         "services/kernel/src/community/realm.ts",
-        "services/kernel/src/community/subject-community-realms.ts"
+        "services/kernel/src/community/subject-community-realms.ts",
+        "services/kernel/src/community/active-realm-head.ts",
+        "services/kernel/src/community/realm-head-bounds.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1485,7 +1488,11 @@
         "services/kernel/src/semantic/identity-scope-committed-receipt.ts",
         "services/kernel/src/semantic/identity-public-output-work.ts",
         "services/kernel/src/semantic/title-sort-key.ts",
-        "services/kernel/src/semantic/private-catalogue-range.ts"
+        "services/kernel/src/semantic/private-catalogue-range.ts",
+        "services/kernel/src/semantic/active-context-read.ts",
+        "services/kernel/src/semantic/global-context-read.ts",
+        "services/kernel/src/semantic/subject-marker.ts",
+        "services/kernel/src/semantic/subject-visibility-point.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1934,7 +1941,8 @@
         "services/kernel/src/command/timing.ts",
         "services/kernel/src/partition/read.sql",
         "services/kernel/src/partition/read-batch.sql",
-        "services/kernel/src/database/read-snapshot.ts"
+        "services/kernel/src/database/read-snapshot.ts",
+        "services/kernel/src/database/normalize-native-statement.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
