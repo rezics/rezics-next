@@ -62,32 +62,6 @@ export { SourceFenceQuerySchema, SourceFenceResponseSchema } from './source-fenc
 export const ContentIdSchema = t.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
-const WatchChoiceSchema = t.Object(
-  {
-    choiceId: DiscussionChoices.items,
-    fieldName: t.String({ minLength: 1, maxLength: 80 }),
-    name: t.String({ minLength: 1, maxLength: 512 }),
-  },
-  closed,
-);
-const watchPolicyRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
-export const WatchSelectionSchema = t.Object(
-  {
-    choiceIds: t.Array(DiscussionChoices.items, { minItems: 1, maxItems: 32, uniqueItems: true }),
-    policyRevision: watchPolicyRevision,
-  },
-  closed,
-);
-export const WatchScopeSchema = t.Object(
-  {
-    choices: t.Array(WatchChoiceSchema, { minItems: 1, maxItems: 32 }),
-    policyRevision: watchPolicyRevision,
-    incomplete: t.Boolean(),
-  },
-  closed,
-);
-export type WatchScope = Static<typeof WatchScopeSchema>;
-export type WatchSelection = Static<typeof WatchSelectionSchema>;
 export const WatchManagementKindSchema = t.Union([t.Literal('thread'), t.Literal('publication')]);
 export const WatchManagementAdviceSchema = t.Union([t.Literal('available'), t.Literal('denied')]);
 export const WatchManagementViewerSchema = t.Object(
@@ -109,53 +83,96 @@ const watchManagementIdentity = {
   revision: t.Integer({ minimum: 1, maximum: 2147483646 }),
   createdAt: t.String({ format: 'date-time' }),
 };
-export const WatchManagementItemSchema = t.Union([
-  t.Object(
+
+export function watchSchemas() {
+  return memoizedValue(watchSchemas, buildWatchSchemas);
+}
+
+function buildWatchSchemas() {
+  const WatchChoiceSchema = t.Object(
     {
-      ...watchManagementIdentity,
-      kind: t.Literal('thread'),
-      state: t.Literal('available'),
-      resourceId: ContentIdSchema,
-      title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-      place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
-      command: WatchManagementCommandSchema,
+      choiceId: DiscussionChoices.items,
+      fieldName: t.String({ minLength: 1, maxLength: 80 }),
+      name: t.String({ minLength: 1, maxLength: 512 }),
     },
     closed,
-  ),
-  t.Object(
+  );
+  const watchPolicyRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
+  const WatchSelectionSchema = t.Object(
     {
-      ...watchManagementIdentity,
-      kind: t.Literal('publication'),
-      state: t.Literal('available'),
-      scope: t.Optional(WatchScopeSchema),
-      resourceId: ContentIdSchema,
-      title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-      place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
-      command: WatchManagementCommandSchema,
+      choiceIds: t.Array(DiscussionChoices.items, { minItems: 1, maxItems: 32, uniqueItems: true }),
+      policyRevision: watchPolicyRevision,
     },
     closed,
-  ),
-  t.Object(
-    { ...watchManagementIdentity, state: t.Literal('unavailable'), command: WatchManagementCommandSchema },
+  );
+  const WatchScopeSchema = t.Object(
+    {
+      choices: t.Array(WatchChoiceSchema, { minItems: 1, maxItems: 32 }),
+      policyRevision: watchPolicyRevision,
+      incomplete: t.Boolean(),
+    },
     closed,
-  ),
-]);
-export const WatchManagementPageSchema = t.Object(
-  {
-    viewer: WatchManagementViewerSchema,
-    actions: WatchManagementActionsSchema,
-    items: t.Array(WatchManagementItemSchema, { maxItems: 20 }),
-    next: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
-  },
-  closed,
-);
+  );
+  const WatchManagementItemSchema = t.Union([
+    t.Object(
+      {
+        ...watchManagementIdentity,
+        kind: t.Literal('thread'),
+        state: t.Literal('available'),
+        resourceId: ContentIdSchema,
+        title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+        place: t.Object(
+          { placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) },
+          closed,
+        ),
+        command: WatchManagementCommandSchema,
+      },
+      closed,
+    ),
+    t.Object(
+      {
+        ...watchManagementIdentity,
+        kind: t.Literal('publication'),
+        state: t.Literal('available'),
+        scope: t.Optional(WatchScopeSchema),
+        resourceId: ContentIdSchema,
+        title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+        place: t.Object(
+          { placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) },
+          closed,
+        ),
+        command: WatchManagementCommandSchema,
+      },
+      closed,
+    ),
+    t.Object(
+      { ...watchManagementIdentity, state: t.Literal('unavailable'), command: WatchManagementCommandSchema },
+      closed,
+    ),
+  ]);
+  const WatchManagementPageSchema = t.Object(
+    {
+      viewer: WatchManagementViewerSchema,
+      actions: WatchManagementActionsSchema,
+      items: t.Array(WatchManagementItemSchema, { maxItems: 20 }),
+      next: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
+    },
+    closed,
+  );
+  return { WatchSelectionSchema, WatchScopeSchema, WatchManagementItemSchema, WatchManagementPageSchema };
+}
+
+type WatchSchemas = ReturnType<typeof watchSchemas>;
+export type WatchScope = Static<WatchSchemas['WatchScopeSchema']>;
+export type WatchSelection = Static<WatchSchemas['WatchSelectionSchema']>;
+export type WatchManagementItem = Static<WatchSchemas['WatchManagementItemSchema']>;
+export type WatchManagementPage = Static<WatchSchemas['WatchManagementPageSchema']>;
 export type WatchManagementKind = Static<typeof WatchManagementKindSchema>;
 export type WatchManagementAdvice = Static<typeof WatchManagementAdviceSchema>;
 export type WatchManagementViewer = Static<typeof WatchManagementViewerSchema>;
 export type WatchManagementActions = Static<typeof WatchManagementActionsSchema>;
 export type WatchManagementCommand = Static<typeof WatchManagementCommandSchema>;
-export type WatchManagementItem = Static<typeof WatchManagementItemSchema>;
-export type WatchManagementPage = Static<typeof WatchManagementPageSchema>;
+
 const nullableId = t.Union([ContentIdSchema, t.Null()]);
 const reportTarget = t.Object(
   {
