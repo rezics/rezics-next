@@ -116,11 +116,7 @@ export function ImportPicker({
         <>
           <p className="text-sm text-muted-foreground">{m.rank_import_help({ count: remaining })}</p>
           <div className="flex flex-wrap items-center justify-between gap-1">
-            {review ? (
-              <Button type="button" className="ui-control" variant="outline" onClick={() => setReview(false)}>
-                {m.rank_challenge_back()}
-              </Button>
-            ) : (
+            {!review ? (
               <VisitedPageNavigation
                 section={title}
                 current={page.cursor}
@@ -129,6 +125,8 @@ export function ImportPicker({
                 busy={busy}
                 onSelect={(cursor, move) => load(cursor, advanceTrail(page.trail, page.cursor, cursor, move))}
               />
+            ) : (
+              <p className="font-medium">{m.board_layout_selected({ count })}</p>
             )}
             {!review && available.length > 0 && available.length <= remaining - count ? (
               <Button
@@ -176,7 +174,10 @@ export function ImportPicker({
                       onChange={() => {
                         if (included) {
                           select(selected.filter((row) => row.key !== key));
-                          if (review && count === 1) setReview(false);
+                          if (review) {
+                            if (count === 1) setReview(false);
+                            else heading.current?.focus();
+                          }
                         } else if (count < remaining) select([...selected, entry].sort(inOrder));
                       }}
                     />
@@ -214,9 +215,7 @@ export function ImportPicker({
               disabled={busy}
               search={searchSubjectChoices}
               value={extra}
-              onValueChange={(items) => {
-                if (selected.length + items.length <= remaining) setExtra(items);
-              }}
+              onValueChange={setExtra}
               src={coverSrc}
               label={m.search_label()}
               placeholder={m.board_preview_search()}
@@ -224,6 +223,7 @@ export function ImportPicker({
           ) : null}
         </>
       ) : null}
+      {count > remaining ? <p role="alert">{m.rank_import_limit({ count: remaining })}</p> : null}
       {busy ? <p role="status">{m.candidate_loading()}</p> : null}
       {page ? (
         <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t bg-popover pt-2">
@@ -231,14 +231,17 @@ export function ImportPicker({
             type="button"
             className="ui-control"
             variant="outline"
-            disabled={busy || !count}
-            aria-pressed={review}
-            title={review ? m.rank_challenge_back() : m.rank_review()}
+            disabled={busy || (!review && !count)}
             onClick={() => setReview(!review)}
           >
-            {m.board_layout_selected({ count })}
+            {review ? m.rank_challenge_back() : m.rank_import_show({ count })}
           </Button>
-          <Button type="button" className="ui-control" disabled={busy || !count || count > remaining} onClick={confirm}>
+          <Button
+            type="button"
+            className="ui-control"
+            disabled={busy || !count || count > remaining}
+            onClick={confirm}
+          >
             {count === 1 ? m.rank_import_one() : m.board_preview_add({ count })}
           </Button>
         </div>

@@ -107,6 +107,8 @@ export function BoardFields({
 }) {
   const { board, selected, select, valid, files, change, latest, error, setError } = editor;
   const [adding, add] = useState<number | null>(null);
+  const layout = useRef<HTMLDivElement>(null);
+  const addedKey = useRef<string | undefined>(undefined);
   const [settings, configure] = useState<'all' | 'selected' | null>(null);
   const ids = board.items.flatMap((i) => (i.subjectId ? [i.subjectId] : []));
   const records = usePreviews(ids);
@@ -206,7 +208,7 @@ export function BoardFields({
         <span role="alert">{m.board_preview_upload_failed()}</span>
       ) : null}
 
-      <div className={standalone ? 'min-w-0' : 'min-h-0 overflow-auto overscroll-contain p-1'}>
+      <div ref={layout} className={standalone ? 'min-w-0' : 'min-h-0 overflow-auto overscroll-contain p-1'}>
         <BoardLayout
           standalone={standalone}
           board={board}
@@ -260,13 +262,32 @@ export function BoardFields({
             if (!open && !files.busy) add(null);
           }}
         >
-          <DialogContent showCloseButton={!files.busy} className={panel}>
+          <DialogContent
+            showCloseButton={!files.busy}
+            className={panel}
+            finalFocus={() => {
+              const key = addedKey.current;
+              addedKey.current = undefined;
+              if (!key) return;
+              const item = layout.current?.querySelector<HTMLButtonElement>(
+                '[data-board-key="' + CSS.escape(key) + '"] > button[aria-pressed]',
+              );
+              item?.scrollIntoView({ block: 'center' });
+              return item ?? undefined;
+            }}
+          >
             <DialogTitle className="pe-8">{m.board_preview_items()}</DialogTitle>
             <AddItems
               files={files}
               cell={adding}
               remaining={boardItemLimit - board.items.length}
               onAdd={(items) => {
+                if (board !== latest.current || board.items.length + items.length > boardItemLimit) {
+                  setError(true);
+                  add(null);
+                  return;
+                }
+                addedKey.current = items[0]?.key;
                 change({ ...board, items: [...board.items, ...items] });
                 add(null);
                 select([]);

@@ -54,7 +54,8 @@ function ItemPicker({ reader, cell, remaining, files, onAdd }: PickerProps & { r
   const field = useRef<HTMLInputElement>(null);
 
   function load(value: string) {
-    if (source !== 'subject' && !files.busy) setReview({ kind: source, input: value.trim(), reader });
+    if (source === 'subject' || files.busy || (source === 'collection' && !reader)) return;
+    setReview({ kind: source, input: value.trim(), reader });
   }
   function add(ids: string[]) {
     if (ids.length && ids.length <= remaining && !files.busy)
@@ -97,6 +98,8 @@ function ItemPicker({ reader, cell, remaining, files, onAdd }: PickerProps & { r
           <p>{m.board_preview_characters()}</p>
           <PickSubject choose={load} />
         </>
+      ) : source === 'collection' && !reader ? (
+        <p role="status">{m.rank_import_sign_in()}</p>
       ) : source !== 'subject' ? (
         <div className="flex gap-2">
           <Input
@@ -124,7 +127,7 @@ function ItemPicker({ reader, cell, remaining, files, onAdd }: PickerProps & { r
           </Button>
         </div>
       ) : null}
-      {selected.length > remaining ? <p role="status">{m.board_preview_partial({ count: remaining })}</p> : null}
+      {selected.length > remaining ? <p role="status">{m.rank_import_limit({ count: remaining })}</p> : null}
       {source === 'subject' ? (
         <EntityPicker
           multiple
