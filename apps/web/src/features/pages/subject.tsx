@@ -51,7 +51,7 @@ import { catalogueFileSourceId, fileEvidenceAt } from '../catalogue/catalogue-fi
 import { isScreenType, musicReleaseEntry, recordingType } from '../catalogue/contract/media-types';
 import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
-import { SoftwareHistoryReturn, useSoftwareFileReturn } from '../catalogue/software-releases/navigation';
+import { SoftwareHistoryReturn, useSoftwareFileReturn } from '../catalogue/software-releases/return';
 import { releaseFileScope } from '../catalogue/software-releases/file-scope';
 import { projectSoftwareFacts, softwareReleaseType } from '../catalogue/software-releases/model';
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
