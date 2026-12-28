@@ -13,8 +13,6 @@ export const GRAPH_EDGE_BUDGET = 500;
 export const GRAPH_DETAIL_CAP = 2;
 export const GRAPH_LIST_ROW_CAP = 25;
 export const GRAPH_DETAIL_BYTE_CAP = 262_144;
-export const QUOTATION_PAGE_CAP = 20;
-export const CONCEPT_PAGE_CAP = 20;
 export const MUSIC_CONTEXT_PAGE_CAP = 20;
 
 export type GraphDepth = (typeof GRAPH_DEPTHS)[number];
@@ -121,9 +119,6 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isExploreId(value: string): boolean {
   return uuid.test(value);
 }
-
-export { typeExtends } from '@rezics/definitions/contract';
-import { typeExtends } from '@rezics/definitions/contract';
 
 export function graphQueryOf(input: {
   property?: string | readonly string[] | undefined;

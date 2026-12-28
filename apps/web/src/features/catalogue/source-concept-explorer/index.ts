@@ -1,6 +1,6 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { facetProperties, readNativeSpoilerLevel, type FilterRelease } from '@rezics/filter';
 import { spoilerLevel } from '../../pages/shared';
 import { personEvidenceFits } from '../person-reader/model';
@@ -10,7 +10,6 @@ import { conditionMetadata, type ConditionMetadata } from '../../../search/condi
 import {
   emptyMembership,
   readConceptMembership,
-  typeExtends,
   validMembershipCursor,
   type ConceptHierarchyState,
   type ConceptMembership,
@@ -31,7 +30,6 @@ export {
   membershipPageCap,
   membershipProperties,
   readConceptMembership,
-  typeExtends,
   validMembershipCursor,
 } from './membership';
 

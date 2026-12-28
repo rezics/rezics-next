@@ -455,18 +455,6 @@ function gameReturnMessage(status: GameReturnStatus, locale: string) {
                 : m.game_visit_selection_unsupported({}, o);
 }
 
-function catalogueTypeIsA(
-  definitions: PublicationDefinitions,
-  type: string,
-  base: string,
-  seen = new Set<string>(),
-): boolean {
-  if (type === base) return true;
-  if (!definitions.types[type] || seen.has(type)) return false;
-  seen.add(type);
-  return (definitions.types[type]?.bases ?? []).some((parent) => catalogueTypeIsA(definitions, parent, base, seen));
-}
-
 const reviewLink = buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' });
 
 const expectedGameKinds = {
@@ -494,8 +482,8 @@ export function gamePageInitial(
   if (!profiles.gameReader && publicationOverlayKind(subject.type, definitions) !== 'game') return;
   const admitted =
     profiles.gameType &&
-    !catalogueTypeIsA(definitions, subject.type, 'wd:Q20631656') &&
-    !catalogueTypeIsA(definitions, subject.type, 'wd:Q209163');
+    !typeExtends(definitions, subject.type, 'wd:Q20631656') &&
+    !typeExtends(definitions, subject.type, 'wd:Q209163');
   const groups = admitted
     ? (Object.entries(profiles.gameGroups) as [GameGroup, string[]][]).map(([id, properties]) => ({
         id,

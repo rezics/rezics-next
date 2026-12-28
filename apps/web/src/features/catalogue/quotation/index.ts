@@ -1,6 +1,6 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
+import { quotationSource, typeExtends, type Release } from '@rezics/definitions/contract';
 import { checkDocument } from '@rezics/document';
 import {
   candidateContext,
@@ -10,10 +10,10 @@ import {
   type ViewerActionComponent,
 } from '../../../subject/candidates';
 import { personBounds, personEvidenceFits } from '../person-reader/model';
-import { quotationSource } from '@rezics/definitions/contract';
-import { typeExtends, QUOTATION_PAGE_CAP } from '../../pages/graph-browser';
 import { spoilerLevel, webUrl } from '../../pages/shared';
 import { readAuthoredBody, type AuthoredBody, type AuthoredDocument } from '../authored-field';
+
+const QUOTATION_PAGE_CAP = 20;
 
 export const quotationRequested = {
   type: 'schema:Quotation',

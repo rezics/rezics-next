@@ -1,5 +1,5 @@
 import type { KernelClient, SubjectLinksResponse } from '@rezics/client';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 
 export const membershipPageCap = 20;
 export const membershipEvidenceBytes = 1024 * 1024;
@@ -42,13 +42,6 @@ export type ConceptMembershipCursors = Partial<Record<MembershipProperty, string
 
 type Definitions = Pick<Release, 'types' | 'properties'> & { digest?: string };
 type LinkAssertion = NonNullable<SubjectLinksResponse['links'][number]['assertion']>;
-
-export function typeExtends(release: Definitions, type: string, target: string, seen = new Set<string>()): boolean {
-  if (type === target) return true;
-  if (seen.has(type)) return false;
-  seen.add(type);
-  return (release.types[type]?.bases ?? []).some((base) => typeExtends(release, base, target, seen));
-}
 
 function headersOf(authorization?: string, session?: string) {
   return {

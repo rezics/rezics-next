@@ -1,6 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
+import { isRecord } from '../../pages/reading-values';
 import { profileSourceRecords, type ProfileSourceRecord } from '../music-reader';
 import { candidateContext } from '../../../subject/candidates';
 import {
@@ -15,7 +16,7 @@ import {
   selectedStatements,
   type FileStream,
 } from '../catalogue-file-profile/model';
-import { fileTypeCandidates, groupTypeCandidates, isA, isReleaseType } from '../release-fidelity/model';
+import { fileTypeCandidates, groupTypeCandidates, isReleaseType } from '../release-fidelity/model';
 import type { ProfileBound, ProfileRelationPage } from '../../pages/page-model';
 
 type Statement = SubjectRead['subject']['statements'][string][number];
@@ -60,10 +61,6 @@ export type CatalogueFileReaderVisit = {
 export function catalogueFileReaderCandidate(read: SubjectRead): boolean {
   const known = new Set([read.subject.type, ...(read.summary?.types ?? [])]);
   return [...fileTypeCandidates, ...groupTypeCandidates].some((type) => known.has(type));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isStatement(value: unknown): value is Statement {
@@ -120,7 +117,7 @@ function summaryOf(value: unknown): { id: string; type: string; label: string; l
 
 function associationKind(release: Definitions, type: string): FileStream['kind'] | undefined {
   if (!release.types[type]) return;
-  if (type === 'schema:Episode' || isA(release, type, 'schema:Episode')) return 'episode';
+  if (typeExtends(release, type, 'schema:Episode')) return 'episode';
   if (isReleaseType(release, type)) return 'release';
   if (isCatalogueFileType(release, type)) return 'file';
   if (isReleaseGroupType(release, type)) return 'group';
@@ -163,7 +160,7 @@ function associations(
     if (stream.direction === 'forward') {
       if (relatedTarget(statement) !== relatedId) return;
       const allowedTargets = release.properties[stream.property]?.targets ?? [];
-      if (!allowedTargets.some((target) => info.type === target || isA(release, info.type, target))) return;
+      if (!allowedTargets.some((target) => typeExtends(release, info.type, target))) return;
     } else if (relatedTarget(statement) !== publicRead.subject.id) return;
     const kind = associationKind(release, info.type);
     if (!kind) return;

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { GameInitialFactRemove, GameStatementFields } from './game-profile-fields';
@@ -22,7 +22,6 @@ import {
   type MusicContextCreateReuse,
 } from './music-context-create';
 import { musicContextKind } from './music-context-profile';
-import { typeExtends } from '../pages/graph-browser';
 import { reuseIsStale } from './reference-reuse';
 import { MusicContextStatementSummary } from './music-context-create-review';
 

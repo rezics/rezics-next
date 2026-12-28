@@ -1,8 +1,8 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { candidateContext, candidateFailure, type CandidateFailure } from '../../../subject/candidates';
-import { isExploreId, MUSIC_CONTEXT_PAGE_CAP, typeExtends } from '../../pages/graph-browser';
+import { isExploreId, MUSIC_CONTEXT_PAGE_CAP } from '../../pages/graph-browser';
 import { relationFields, type RelationField } from '../../../subject/relation-candidates';
 import { timePresentation, type TimePresentation } from '../../../subject/time-presentation';
 import { isMusicContextCursor, isMusicContextStream } from './navigation';

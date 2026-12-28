@@ -1,13 +1,13 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
+import { isRecord } from '../pages/reading-values';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import type { ProfileBound } from '../pages/page-model';
 import { libraryChoices, libraryProfile } from '../../library/profiles';
 import { catalogueEntries } from './catalogue-entry';
 import { albumFields, albumType } from './album-profile';
 import { albumUuid } from './contract/album';
 import type { GuideRelease } from './definition-guide';
-import { isA } from './release-fidelity/model';
 import { encodedBytes } from './release-fidelity/encoding';
 
 export type ProfileReaderState =
@@ -180,10 +180,6 @@ const skipped = new Set([
   'rezics:representativeEdition',
 ]);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function statementList(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
@@ -326,10 +322,11 @@ export function albumEditionsAdmitted(release: Pick<Release, 'types' | 'properti
     !!release.types[albumType] &&
     !!relation?.relation?.inverse &&
     relation.relation.inverse !== 'none' &&
-    !!relation.targets?.some((target) => isA(release, albumType, target)) &&
+    !!relation.targets?.some((target) => typeExtends(release, albumType, target)) &&
     Object.keys(release.types).some(
       (type) =>
-        isA(release, type, 'schema:MusicRelease') && release.types[type]?.properties.includes(albumEditionProperty),
+        typeExtends(release, type, 'schema:MusicRelease') &&
+        release.types[type]?.properties.includes(albumEditionProperty),
     )
   );
 }

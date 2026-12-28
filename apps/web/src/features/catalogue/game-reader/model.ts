@@ -6,9 +6,11 @@ import type {
   WorkReleaseCards,
 } from '@rezics/client';
 import { pickText } from '@rezics/composition';
+import { isRecord } from '../../pages/reading-values';
+import { typeExtends } from '@rezics/definitions/contract';
 import { gameGroups, gameType, gameUuid, type GameGroup } from '../game-profile';
 import type { GuideRelease } from '../definition-guide';
-import { isA, selectedStatements } from '../release-fidelity/model';
+import { selectedStatements } from '../release-fidelity/model';
 import { gameDestinationFields } from './external';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { admitWorkReleaseCards, editionProperty } from '../work-release-cards';
@@ -50,7 +52,9 @@ export type GameReaderReady = Extract<GameReaderRead, { ok: true }>;
 
 /** The ordinary reader owns works. Add-ons and actual software releases retain their separate readers. */
 export function gameWork(release: GuideRelease, type: string): boolean {
-  return gameType(release, type) && !isA(release, type, 'wd:Q20631656') && !isA(release, type, 'wd:Q209163');
+  return (
+    gameType(release, type) && !typeExtends(release, type, 'wd:Q20631656') && !typeExtends(release, type, 'wd:Q209163')
+  );
 }
 export function gameReaderEntry(type: string, bases?: readonly string[]): boolean {
   return (
@@ -139,13 +143,13 @@ export async function readGameReader(
         )
       )
         unsupported.push(kind);
-    const editionTypes = Object.keys(release.types).filter((type) => isA(release, type, 'wd:Q20631656'));
+    const editionTypes = Object.keys(release.types).filter((type) => typeExtends(release, type, 'wd:Q20631656'));
     const relation = release.properties[editionProperty];
     const editionsAdmitted =
       admitted &&
       !!relation?.relation?.inverse &&
       relation.relation.inverse !== 'none' &&
-      !!relation.targets?.some((target) => isA(release, address.type, target)) &&
+      !!relation.targets?.some((target) => typeExtends(release, address.type, target)) &&
       editionTypes.some((type) => release.types[type]?.properties.includes(editionProperty));
     if (address.cursor && !editionsAdmitted) return { ok: false, reason: 'invalid' };
     const common: GameReaderReady = {
@@ -182,10 +186,6 @@ export async function readGameReader(
   }
 }
 
-function responseObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** Admit the same native inverse page whether it arrived in composition or through explicit continuation. */
 export function gameReaderEditionPage(
   common: GameReaderReady,
@@ -196,9 +196,9 @@ export function gameReaderEditionPage(
   // The links owner currently reports both stale and invalid cursors as invalid_request.
   // Neither means that the native stream is exhausted or that retrying the token will help.
   if (status === 400 && address.cursor) return { ok: false, reason: 'restart' };
-  if (status !== 200 || !responseObject(body)) return failure(status);
+  if (status !== 200 || !isRecord(body)) return failure(status);
   const page = body as SubjectLinksResponse;
-  if (!Array.isArray(page.links) || !responseObject(page.freshness) || typeof page.freshness.caught_up !== 'boolean')
+  if (!Array.isArray(page.links) || !isRecord(page.freshness) || typeof page.freshness.caught_up !== 'boolean')
     return { ok: false, reason: 'unavailable' };
   const { workReleaseCards, ...membershipPage } = page;
   if (
@@ -210,7 +210,7 @@ export function gameReaderEditionPage(
     return { ok: false, reason: 'unavailable' };
   const seen = new Set<string>();
   for (const row of page.links) {
-    if (!responseObject(row) || typeof row.subject !== 'string' || typeof row.statement !== 'string')
+    if (!isRecord(row) || typeof row.subject !== 'string' || typeof row.statement !== 'string')
       return { ok: false, reason: 'unavailable' };
     const key = `${row.subject}:${row.statement}`;
     if (
@@ -219,12 +219,12 @@ export function gameReaderEditionPage(
       !gameUuid.test(row.subject) ||
       !gameUuid.test(row.statement) ||
       row.property !== editionProperty ||
-      (row.summary != null && (!responseObject(row.summary) || row.summary.id !== row.subject)) ||
+      (row.summary != null && (!isRecord(row.summary) || row.summary.id !== row.subject)) ||
       (row.assertion !== undefined &&
-        (!responseObject(row.assertion) ||
+        (!isRecord(row.assertion) ||
           row.assertion.id !== row.statement ||
-          !responseObject(row.assertion.property) ||
-          !responseObject(row.assertion.value) ||
+          !isRecord(row.assertion.property) ||
+          !isRecord(row.assertion.value) ||
           row.assertion.property.id !== editionProperty ||
           row.assertion.value.type !== 'value' ||
           row.assertion.value.content !== address.id))
