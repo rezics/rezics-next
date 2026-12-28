@@ -79,8 +79,10 @@ returns to Reader access if reading is still admitted. Changes to unrelated oper
 
 A Reader can load the current outline and active draft. An Editor can also submit a whole-document revision against
 the observed head and compare two saved revisions to recover from a collision. The editor keeps its local writing
-alongside the saved base and freshly read head. Choosing the latest save basis leaves local writing intact and
-requires a deliberate save against that revision. Editors can keep or remove images in the observed head. Image
+alongside the saved base and freshly read head. An admitted writer can
+[choose individual edits](../../apps/web/src/knowledge/history-recovery.md#when-another-writer-saves-first)
+or keep the whole draft. Either path requires a deliberate save against the reviewed revision to change the note.
+Editors can keep or remove images in the observed head. Image
 upload and private image delivery follow the owner's existing Media path. Private copy provenance is withheld from
 collaborators. Notebook organisation, history browsing, lifecycle transitions, backup, export and publication belong
 to their existing authorities. A draft save leaves the selected public revision readable under its current public policy.
