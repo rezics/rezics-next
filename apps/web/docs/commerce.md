@@ -125,6 +125,10 @@ Source contracts: the Commerce owner README's financial-evidence and recorded-di
 the generated payout client and existing statement fixtures/pages.
 Focused recovery acceptance lives in `tests/creator-statement-current-read.test.ts` and `tests/creator-statements.test.ts`.
 
+Each statement read binds the prepared subject to the locale, list or line cursor, statement ID and return
+position where applicable. A foreign statement, mismatched line or denied line read conceals the statement.
+A temporary line outage can leave the verified statement visible with its evidence marked unavailable.
+
 Statement recovery uses the
 [shared creator read and command admission contract](#creator-read-and-command-admission); healthy reads require
 no CSRF, and payment mutations retain their original credential, operands and request identity.
@@ -156,8 +160,7 @@ The endpoint DTO owns the sanitized boundary: captured amounts and historic unkn
 preparing versus complete empty, and genuine denied/error/stale/unavailable states. There are no buyer details,
 Library telemetry, guessed current-offer links, mixed-currency totals or payout/entitlement claims. The mounted
 operation uses the existing selling gate and exact action/catalogue/website scope helpers without widening consent.
-Use the generated Client and canonical operation declaration for the transport. Standalone ambient
-declarations cannot expand the contract.
+The generated response reports partial sales through `projectionState: preparing` on a successful page.
 Named Sales Storybook states remain constructed PatternStory plus AppShell examples; ActualRoute mounts the served
 path without claiming admitted producer-owned availability.
 The later-empty Sales ready projection keeps the original incoming cursor and supplied next, so a page with

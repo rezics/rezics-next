@@ -6,7 +6,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { assertPublicCacheReadAllowed } from '../security/page-cache';
+import { freshPrivateRequest } from './private-read';
 import { locales } from '../paraglide/runtime.js';
 import { UUID } from './price';
 
@@ -174,37 +174,26 @@ function validLine(row: CreatorStatementLine, statement: CreatorStatement): bool
   );
 }
 
-async function prepareStatementRead(request: Request, sessionEnv: Partial<SessionEnv>, current: boolean) {
+async function prepareStatementRead(request: Request, sessionEnv: Partial<SessionEnv>) {
   if (await prepareSession(request, sessionEnv)) return null;
   const authorization = viewerCredential(request);
-  // Explicit bearer reads remain supported by the pure API, but cannot certify a browser session.
   const subject = request.headers.has('authorization') ? null : sessionSubject(request) || null;
-  if (!authorization || (current && (!subject?.trim() || !/^Bearer \S+$/.test(authorization)))) return null;
+  if (!authorization || !subject?.trim() || !/^Bearer \S+$/.test(authorization)) return null;
   return { authorization, subject };
 }
 
 /** One native owner-self page. No creator selector, earnings calculation or per-row reads. */
-export async function loadCreatorStatements(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: StatementSearch,
-): Promise<CreatorStatementsData> {
-  return (await loadStatementsBody(client, request, sessionEnv, input, false)).page;
-}
-
 async function loadStatementsBody(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   input: StatementSearch,
-  current: boolean,
 ): Promise<PreparedRead<CreatorStatementsData>> {
   let subject: string | null = null;
   const finish = (page: CreatorStatementsData) => ({ sessionSubject: subject, page });
   try {
     const query = nativeStatementSearch(input);
-    const prepared = await prepareStatementRead(request, sessionEnv, current);
+    const prepared = await prepareStatementRead(request, sessionEnv);
     if (!prepared) return finish({ kind: 'denied' });
     const { authorization } = prepared;
     subject = prepared.subject;
@@ -219,7 +208,7 @@ async function loadStatementsBody(
       !page ||
       !Array.isArray(page.payoutStatements) ||
       page.payoutStatements.length > STATEMENT_PAGE_SIZE ||
-      !page.payoutStatements.every((row) => validStatement(row) && (!current || row.creatorAccountId === subject)) ||
+      !page.payoutStatements.every((row) => validStatement(row) && row.creatorAccountId === subject) ||
       !nextCursor(page.next)
     )
       return finish({ kind: 'unavailable' });
@@ -230,27 +219,17 @@ async function loadStatementsBody(
 }
 
 /** The native point read and lines route each enforce current creator equality and permission. */
-export async function loadCreatorStatement(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: { id: string; cursor?: string },
-): Promise<CreatorStatementData> {
-  return (await loadStatementBody(client, request, sessionEnv, input, false)).page;
-}
-
 async function loadStatementBody(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   input: { id: string; cursor?: string },
-  current: boolean,
 ): Promise<PreparedRead<CreatorStatementData>> {
   let subject: string | null = null;
   const finish = (page: CreatorStatementData) => ({ sessionSubject: subject, page });
   try {
     const { id, ...query } = detailInput(input);
-    const prepared = await prepareStatementRead(request, sessionEnv, current);
+    const prepared = await prepareStatementRead(request, sessionEnv);
     if (!prepared) return finish({ kind: 'denied' });
     const { authorization } = prepared;
     subject = prepared.subject;
@@ -261,12 +240,7 @@ async function loadStatementBody(
     });
     if (result.error) return finish(failure(result.status, result.error.value));
     const statement = result.data?.statement;
-    if (
-      !statement ||
-      !validStatement(statement) ||
-      statement.id !== id ||
-      (current && statement.creatorAccountId !== subject)
-    )
+    if (!statement || !validStatement(statement) || statement.id !== id || statement.creatorAccountId !== subject)
       return finish({ kind: 'unavailable' });
     let lines: CreatorLinesData;
     try {
@@ -282,14 +256,10 @@ async function loadStatementBody(
       } else {
         const page = result.data;
         // Unrelated line provenance cannot certify this current inspector.
-        if (current && page && Array.isArray(page.lines) && page.lines.some((line) => !validLine(line, statement)))
+        if (page && Array.isArray(page.lines) && page.lines.some((line) => !validLine(line, statement)))
           return finish({ kind: 'unavailable' });
         lines =
-          page &&
-          Array.isArray(page.lines) &&
-          page.lines.length <= STATEMENT_PAGE_SIZE &&
-          page.lines.every((line) => validLine(line, statement)) &&
-          nextCursor(page.next)
+          page && Array.isArray(page.lines) && page.lines.length <= STATEMENT_PAGE_SIZE && nextCursor(page.next)
             ? { kind: 'ready', lines: page.lines, next: page.next }
             : { kind: 'unavailable' };
       }
@@ -301,30 +271,6 @@ async function loadStatementBody(
     return finish({ kind: 'unavailable' });
   }
 }
-
-export const readCreatorStatements = createServerFn({ method: 'GET' })
-  .validator(nativeStatementSearch)
-  .handler(async ({ data }): Promise<CreatorStatementsData> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    setResponseHeader('x-robots-tag', 'noindex, nofollow');
-    try {
-      return await loadCreatorStatements(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-    } catch {
-      return { kind: 'unavailable' };
-    }
-  });
-
-export const readCreatorStatement = createServerFn({ method: 'GET' })
-  .validator(detailInput)
-  .handler(async ({ data }): Promise<CreatorStatementData> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    setResponseHeader('x-robots-tag', 'noindex, nofollow');
-    try {
-      return await loadCreatorStatement(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-    } catch {
-      return { kind: 'unavailable' };
-    }
-  });
 
 function currentListInput(value: unknown) {
   const input = object(value);
@@ -341,13 +287,6 @@ function currentDetailInput(value: unknown) {
   return { ...list, ...detail, ...(search.from ? { from: search.from } : {}) };
 }
 
-function freshStatementRequest() {
-  const request = getRequest();
-  assertPublicCacheReadAllowed(request, 'session');
-  // Request-local associations from an earlier preparation cannot attest a new read.
-  return new Request(request);
-}
-
 export const readCreatorStatementsCurrent = createServerFn({ method: 'GET' })
   .validator(currentListInput)
   .handler(async ({ data }): Promise<CreatorStatementsCurrentRead> => {
@@ -357,10 +296,9 @@ export const readCreatorStatementsCurrent = createServerFn({ method: 'GET' })
     try {
       const result = await loadStatementsBody(
         kernelClient(data.locale),
-        freshStatementRequest(),
+        freshPrivateRequest(getRequest()),
         env as Partial<SessionEnv>,
         data,
-        true,
       );
       return { ...result, requested };
     } catch {
@@ -383,10 +321,9 @@ export const readCreatorStatementCurrent = createServerFn({ method: 'GET' })
     try {
       const result = await loadStatementBody(
         kernelClient(data.locale),
-        freshStatementRequest(),
+        freshPrivateRequest(getRequest()),
         env as Partial<SessionEnv>,
         data,
-        true,
       );
       return { ...result, requested };
     } catch {

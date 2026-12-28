@@ -1,3 +1,4 @@
+import type { KernelClient } from '@rezics/client';
 import { notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -8,29 +9,15 @@ import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { isSessionUnavailableError } from '../session/unavailable';
-import { recordedMoneyUnit, recordedTaxBehavior, type StripeMoneyUnit } from './money-schema';
+import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
+import { freshPrivateRequest } from './private-read';
 import { UUID } from './price';
 
 export const CREATOR_SALES_PAGE_SIZE = 20;
 export type CreatorSalesQuery = { cursor?: string };
 export type CreatorSalesSearch = CreatorSalesQuery | { kind: 'invalid-address'; cursor?: string };
-export type CreatorSale = {
-  orderId: string;
-  offerId: string;
-  title: string;
-  targetSubjectId: string;
-  currency: string;
-  unitAmountMinor: number;
-  moneyUnit: StripeMoneyUnit | null;
-  taxBehavior: 'exclusive' | null;
-  settlement: 'paid' | 'pending' | 'failed' | 'unknown';
-  createdAt: string;
-};
-export type CreatorSalesPage = {
-  sales: CreatorSale[];
-  next: string | null;
-  projectionState: 'ready' | 'preparing';
-};
+export type CreatorSalesPage = NonNullable<Awaited<ReturnType<KernelClient['commerceSales']['get']>>['data']>;
+export type CreatorSale = CreatorSalesPage['sales'][number];
 export type CreatorSalesData =
   | ({ kind: 'ready' } & CreatorSalesPage)
   | { kind: 'denied' | 'unavailable' | 'error' | 'stale' | 'loading' };
@@ -39,43 +26,6 @@ export type CreatorSalesCurrentRead = {
   requested: { cursor: string | null };
   selling: boolean;
   page: CreatorSalesData;
-};
-
-/** GET /v1/commerceSales; commerce_sale.list, exact commerce_sale:list, own-account. */
-export interface CreatorSalesCaller {
-  get(input: {
-    query: { limit: 20; cursor?: string };
-    headers: { authorization: string };
-  }): Promise<{ status: number; data: unknown }>;
-}
-
-/** Narrow bridge until the controller's canonical generated client includes this mounted endpoint. */
-type CreatorSalesKernelClient = {
-  commerceSales: {
-    get(
-      input: Parameters<CreatorSalesCaller['get']>[0] & {
-        fetch: { cache: 'no-store'; redirect: 'manual' };
-      },
-    ): Promise<{ status: number; data?: unknown; error?: unknown }>;
-  };
-};
-
-const nativeCreatorSalesCaller: CreatorSalesCaller = {
-  async get(input) {
-    const client = kernelClient() as unknown as CreatorSalesKernelClient;
-    const result = await client.commerceSales.get({
-      ...input,
-      fetch: { cache: 'no-store', redirect: 'manual' },
-    });
-    return { status: result.status, data: result.error ? null : result.data };
-  },
-};
-
-/** Explicit unavailable source for injected callers without a native binding. */
-export const unavailableCreatorSalesCaller: CreatorSalesCaller = {
-  async get() {
-    return { status: 503, data: null };
-  },
 };
 
 const id = v.pipe(v.string(), v.regex(UUID));
@@ -90,8 +40,8 @@ const pageSchema = v.object({
         targetSubjectId: id,
         currency: v.pipe(v.string(), v.regex(/^[a-z]{3}$/i)),
         unitAmountMinor: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
-        moneyUnit: v.optional(v.unknown()),
-        taxBehavior: v.optional(v.unknown()),
+        moneyUnit: v.unknown(),
+        taxBehavior: v.unknown(),
         settlement: v.picklist(['paid', 'pending', 'failed', 'unknown']),
         createdAt: v.pipe(
           v.string(),
@@ -145,61 +95,12 @@ export function parseCreatorSalesPage(value: unknown): CreatorSalesPage | null {
   };
 }
 
-/** One bounded source read with this request's credential. Native alone decides current authority. */
-export async function loadCreatorSales(
-  caller: CreatorSalesCaller,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  search: CreatorSalesQuery,
-): Promise<CreatorSalesData> {
-  const query = creatorSalesSearch(search);
-  if ('kind' in query) throw notFound();
-  try {
-    const stale = await prepareSession(request, sessionEnv);
-    const authorization = viewerCredential(request);
-    if (stale || !authorization) return { kind: 'denied' };
-    return await loadPreparedCreatorSales(caller, authorization, query);
-  } catch (error) {
-    if (isSessionUnavailableError(error)) throw error;
-    return { kind: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
-  }
-}
-
-async function loadPreparedCreatorSales(
-  caller: CreatorSalesCaller,
-  authorization: string,
-  query: CreatorSalesQuery,
-): Promise<CreatorSalesData> {
-  try {
-    const result = await caller.get({
-      query: { limit: CREATOR_SALES_PAGE_SIZE, ...query },
-      headers: { authorization },
-    });
-    const failure = creatorSalesFailure(result.status);
-    if (failure) return failure;
-    if (result.status !== 200 && result.status !== 202) return { kind: 'unavailable' };
-    const page = parseCreatorSalesPage(result.data);
-    if (!page || (result.status === 202 && page.projectionState !== 'preparing')) return { kind: 'unavailable' };
-    return { kind: 'ready', ...page };
-  } catch (error) {
-    return { kind: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
-  }
-}
-
 function creatorSalesFailure(status: number): CreatorSalesData | null {
   if ([401, 403, 404].includes(status)) return { kind: 'denied' };
   if (status === 409) return { kind: 'stale' };
   if (status === 400) return { kind: 'error' };
   return null;
 }
-
-export const readCreatorSales = createServerFn({ method: 'GET' })
-  .validator(input)
-  .handler(async ({ data }): Promise<CreatorSalesData> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    setResponseHeader('x-robots-tag', 'noindex, nofollow');
-    return loadCreatorSales(nativeCreatorSalesCaller, getRequest(), env as Partial<SessionEnv>, data);
-  });
 
 /** Viewer/address evidence and both reads belong to this one fresh session preparation. */
 export const readCreatorSalesCurrent = createServerFn({ method: 'GET' })
@@ -214,7 +115,7 @@ export const readCreatorSalesCurrent = createServerFn({ method: 'GET' })
       page: { kind: 'denied' },
     };
     try {
-      const request = new Request(getRequest());
+      const request = freshPrivateRequest(getRequest());
       if (await prepareSession(request, env as Partial<SessionEnv>)) return result;
       const authorization = viewerCredential(request);
       const subject = request.headers.has('authorization') ? null : sessionSubject(request);
@@ -230,7 +131,15 @@ export const readCreatorSalesCurrent = createServerFn({ method: 'GET' })
       if (exposure.error || !exposure.data) return { ...result, page: { kind: 'unavailable' } };
       if (!exposure.data.admitted.includes('commerce_sale.list')) return result;
       result.selling = true;
-      result.page = await loadPreparedCreatorSales(nativeCreatorSalesCaller, authorization, data);
+      const sales = await client.commerceSales.get({
+        query: { limit: CREATOR_SALES_PAGE_SIZE, ...data },
+        headers: { authorization },
+        fetch: { cache: 'no-store', redirect: 'manual' },
+      });
+      const refused = creatorSalesFailure(sales.status);
+      if (refused) return { ...result, page: refused };
+      const page = sales.status === 200 && !sales.error ? parseCreatorSalesPage(sales.data) : null;
+      result.page = page ? { kind: 'ready', ...page } : { kind: 'unavailable' };
       return result;
     } catch (error) {
       if (isSessionUnavailableError(error)) throw error;

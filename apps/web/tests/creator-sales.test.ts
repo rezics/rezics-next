@@ -2,8 +2,8 @@ import { describe, expect, mock, test } from 'bun:test';
 import { CreatorCommerceAccess } from '../src/checkout/creator-commerce-navigation';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import type { CreatorSalesCaller, CreatorSalesData } from '../src/checkout/creator-sales';
-import { creatorSaleFixture, creatorSalesPersonas, creatorSalesStoryPage } from '../src/kernel/fake/creator-sales';
+import type { CreatorSalesData } from '../src/checkout/creator-sales';
+import { creatorSaleFixture, creatorSalesStoryPage } from '../src/kernel/fake/creator-sales';
 import { websiteRegistrationScopes, websiteRequestedScopes } from '../src/session/website-scopes';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -11,21 +11,12 @@ mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => new Request('https://site.test'),
   setResponseHeader: () => {},
 }));
-const {
-  creatorSalesAddressLoad,
-  loadCreatorSales,
-  creatorSalesSearch,
-  parseCreatorSalesPage,
-  unavailableCreatorSalesCaller,
-} = await import('../src/checkout/creator-sales');
+const { creatorSalesAddressLoad, creatorSalesSearch, parseCreatorSalesPage } =
+  await import('../src/checkout/creator-sales');
 const { CreatorSalesPage, creatorSalesHref } = await import('../src/checkout/creator-sales-page');
 const { isSignedInPath } = await import('../src/session/guard');
 const { operationIsAdmitted } = await import('../src/kernel/exposure');
 const { setLocale } = await import('../src/paraglide/runtime.js');
-const request = (credential = 'creator') =>
-  new Request('https://site.test/en/creator/sales', {
-    headers: { authorization: `Bearer ${credential}` },
-  });
 const page = (sales: unknown[] = [creatorSaleFixture]) => ({ sales, next: null, projectionState: 'ready' });
 const render = (data: CreatorSalesData, cursor?: string, selling = false) =>
   renderToString(
@@ -37,99 +28,7 @@ const render = (data: CreatorSalesData, cursor?: string, selling = false) =>
   );
 
 describe("Creator's real private sales history page and statement navigation", () => {
-  test('one bounded current-credential read, signed cursor and same-route creator isolation without account selection', async () => {
-    const calls: Parameters<CreatorSalesCaller['get']>[0][] = [];
-    const caller: CreatorSalesCaller = {
-      async get(input) {
-        calls.push(input);
-        // Explicit upstream responses, not a substitute for native authorization.
-        if (input.headers.authorization === 'Bearer creator')
-          return { status: 200, data: page(creatorSalesPersonas.creator.sales) };
-        if (input.headers.authorization === 'Bearer other')
-          return { status: 200, data: page(creatorSalesPersonas.otherCreator.sales) };
-        return { status: 404, data: null };
-      },
-    };
-    const search = creatorSalesSearch({ cursor: 'signed+current/=', creatorAccountId: 'foreign', limit: 100 });
-    expect(search).toEqual({ cursor: 'signed+current/=' });
-    const own = await loadCreatorSales(caller, request(), {}, search);
-    const other = await loadCreatorSales(caller, request('other'), {}, search);
-    expect(own).toEqual({ kind: 'ready', ...page(creatorSalesPersonas.creator.sales) });
-    expect(other).toEqual({ kind: 'ready', ...page(creatorSalesPersonas.otherCreator.sales) });
-    expect(JSON.stringify(other)).not.toContain(creatorSaleFixture.title);
-    expect(calls).toEqual(
-      ['creator', 'other'].map((credential) => ({
-        query: { limit: 20, cursor: 'signed+current/=' },
-        headers: { authorization: `Bearer ${credential}` },
-      })),
-    );
-    expect(await loadCreatorSales(caller, request('refused'), {}, search)).toEqual({ kind: 'denied' });
-    expect(await loadCreatorSales(caller, new Request('https://site.test/en/creator/sales'), {}, {})).toEqual({
-      kind: 'denied',
-    });
-    expect(calls).toHaveLength(3);
-    expect(JSON.stringify(own)).not.toContain('Bearer');
-  });
-
-  test('missing native binding, refusal, invalid/stale cursors and failures never become successful empty history', async () => {
-    expect(await loadCreatorSales(unavailableCreatorSalesCaller, request(), {}, {})).toEqual({ kind: 'unavailable' });
-    for (const [status, kind] of [
-      [401, 'denied'],
-      [403, 'denied'],
-      [404, 'denied'],
-      [400, 'error'],
-      [409, 'stale'],
-      [503, 'unavailable'],
-    ] as const) {
-      expect(
-        await loadCreatorSales(
-          {
-            async get() {
-              return { status, data: page([]) };
-            },
-          },
-          request(),
-          {},
-          {},
-        ),
-      ).toEqual({ kind });
-    }
-    expect(
-      await loadCreatorSales(
-        {
-          async get() {
-            throw new Error('source offline');
-          },
-        },
-        request(),
-        {},
-        {},
-      ),
-    ).toEqual({ kind: 'unavailable' });
-    expect(
-      await loadCreatorSales(
-        {
-          async get() {
-            return { status: 202, data: page([]) };
-          },
-        },
-        request(),
-        {},
-        {},
-      ),
-    ).toEqual({ kind: 'unavailable' });
-    expect(
-      await loadCreatorSales(
-        {
-          async get() {
-            return { status: 202, data: { ...page([]), projectionState: 'preparing' } };
-          },
-        },
-        request(),
-        {},
-        {},
-      ),
-    ).toEqual({ kind: 'ready', ...page([]), projectionState: 'preparing' });
+  test('sales addresses reject invalid positions before a private read', () => {
     const nonString = creatorSalesSearch({ cursor: 3 });
     const longValue = 'x'.repeat(4097);
     const overlong = creatorSalesSearch({ cursor: longValue });
@@ -170,9 +69,7 @@ describe("Creator's real private sales history page and statement navigation", (
       ),
     ])
       expect(parseCreatorSalesPage(invalid)).toBeNull();
-    const historic = parseCreatorSalesPage(
-      page([{ ...creatorSaleFixture, moneyUnit: undefined, taxBehavior: undefined }]),
-    );
+    const historic = parseCreatorSalesPage(page([{ ...creatorSaleFixture, moneyUnit: null, taxBehavior: null }]));
     expect(historic?.sales[0]?.moneyUnit).toBeNull();
     expect(historic?.sales[0]?.taxBehavior).toBeNull();
   });
