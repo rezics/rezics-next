@@ -10632,6 +10632,7 @@
   "library_goodreads_reviewed": "Auswahl geprüft",
   "library_goodreads_shelves": "Eigene Regale",
   "library_goodreads_shelf_open": "Regal mit Label versehen",
+  "library_goodreads_shelf_scope": "Jede Ausgabe erhält das Label einzeln. Bei einem Fehler bleiben frühere Zuweisungen bestehen.",
   "library_goodreads_shelf_help": "Wähle ein CSV-Regal, ein vorhandenes privates Label und bis zu acht Ausgaben. Nur behaltene oder hinzugefügte Bücher sind aufgeführt.",
   "library_goodreads_shelf_change": "Regal wechseln",
   "library_goodreads_shelf_empty": "Keine passenden eigenen Regale.",

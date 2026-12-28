@@ -2,7 +2,7 @@ import { readShelfLabelAssignment, readSubjectLabelPage } from '../labels-action
 import type { VndbVisit } from '../personal-list-import/visit';
 import { inspectShelfLabel, labelReviewSkip, type ShelfAssignmentRead } from '../shelf/shelf-label-request';
 import { mutateSubjectLabelAction } from '../subject-slot-actions';
-import type { LibraryLabelSummary } from '../subject-labels.ts';
+import type { LabelAssignment, LibraryLabelSummary } from '../subject-labels.ts';
 import { GOODREADS_PAGE_SIZE } from './limits';
 import type { GoodreadsPort } from './port';
 import type { Receipt, SourceEvidence } from './progress-file';
@@ -19,7 +19,7 @@ export type LabelRow = {
   item: Receipt;
   status: 'add' | 'present' | 'capacity' | 'changed' | 'failed' | 'unsent' | 'unknown' | 'verify' | 'assigned';
   key?: string;
-  assignmentId?: string;
+  receipt?: LabelAssignment;
 };
 
 async function currentLabel({ current, label, visit }: ShelfContext) {
@@ -71,24 +71,7 @@ async function available(ctx: ShelfContext, items: Receipt[]) {
       throw new Error('Preview unavailable');
     for (const item of items) {
       const row = reply.value.rows[item.ordinal - start];
-      if (
-        !row ||
-        row.ordinal !== item.ordinal ||
-        !source.matches(row) ||
-        !row.rowToken ||
-        (row.match !== 'exact' && row.match !== 'multiple') ||
-        !source.shelves.get(item.ordinal)?.includes(shelf)
-      )
-        continue;
-      if (
-        row.candidates.some(
-          (candidate) =>
-            candidate.id === item.targetId &&
-            candidate.label === item.edition.label &&
-            candidate.existingState === item.stateId,
-        )
-      )
-        valid.add(item.ordinal);
+      if (source.shelves.get(item.ordinal)?.includes(shelf) && source.matches(item, row)) valid.add(item.ordinal);
     }
   }
   return valid;
@@ -127,13 +110,15 @@ export async function assignLabel(ctx: ShelfContext, row: LabelRow): Promise<Lab
   const { label, current, visit } = ctx;
   const subjectId = item.targetId;
   let interrupted: LabelRow['status'] = row.status === 'unknown' || row.status === 'verify' ? row.status : 'failed';
-  let assignmentId = row.assignmentId;
+  let receipt = row.receipt;
+  const matches = (assignment: LabelAssignment | null) =>
+    !!receipt && receipt.id === assignment?.id && receipt.revision === assignment.revision;
   try {
     if (!key || !(await available(ctx, [item])).has(item.ordinal) || !(await currentLabel(ctx)))
       return { ...row, status: 'changed' };
     const read = await membership(ctx, subjectId);
     if (!read.ok || !current()) return { ...row, status: interrupted };
-    if (assignmentId) return { ...row, status: read.assignment?.id === assignmentId ? 'assigned' : 'changed' };
+    if (receipt) return { ...row, status: matches(read.assignment) ? 'assigned' : 'changed' };
     if (read.assignment) return { ...row, status: 'present' };
     if (read.full) return { ...row, status: 'capacity' };
     interrupted = 'unknown';
@@ -149,15 +134,15 @@ export async function assignLabel(ctx: ShelfContext, row: LabelRow): Promise<Lab
         status: result.reason === 'capacity' ? 'capacity' : result.reason === 'unavailable' ? 'unknown' : 'changed',
       };
     if (!result.assignment?.id || !(result.assignment.revision > 0)) return { ...row, status: 'unknown' };
-    assignmentId = result.assignment.id;
+    receipt = result.assignment;
     interrupted = 'verify';
     const checked = await membership(ctx, subjectId);
     return {
       ...row,
-      assignmentId,
-      status: !checked.ok ? 'verify' : checked.assignment?.id === assignmentId ? 'assigned' : 'changed',
+      receipt,
+      status: !checked.ok ? 'verify' : matches(checked.assignment) ? 'assigned' : 'changed',
     };
   } catch {
-    return { ...row, ...(assignmentId && { assignmentId }), status: interrupted };
+    return { ...row, ...(receipt && { receipt }), status: interrupted };
   }
 }

@@ -55,6 +55,8 @@ function csv(data: string[][], memberships?: string[]) {
 }
 export const transferCsv = csv(rows);
 const small = rows.slice(0, 9);
+// Same title as row one, different author. Keep row three's unmatched ISBN unique.
+small[8] = [atlas, 'Leila Haddad', '', '', 'to-read'];
 export const shelfCsv = csv(small, [
   'read, book club, coast',
   'to-read,  book club , book club, Loaned',
@@ -66,6 +68,7 @@ export const shelfCsv = csv(small, [
   'coast',
   'to-read, book club',
 ]);
+export const changedShelves = shelfCsv.replace('to-read,  book club , book club, Loaned', 'to-read, Loaned');
 // Move the tied printings to page twenty. Keep catalogue IDs stable across sorting.
 const order = rows.map((_, index) => index);
 [order[0], order[159]] = [159, 0];
@@ -87,7 +90,7 @@ export function transferFixture(interrupt: boolean, shelves = false): GoodreadsP
   let corrected = false;
   function previewRow(ordinal: number): GoodreadsRow {
     const original = corrected ? order[ordinal]! : ordinal;
-    const [title, author, isbn, isbn13, shelf] = (corrected ? revised : rows)[ordinal]!;
+    const [title, author, isbn, isbn13, shelf] = (corrected ? revised : population)[ordinal]!;
     const duplicateOf =
       ordinal === 160 ? 9 : ordinal === 161 ? (corrected ? 159 : 0) : corrected && ordinal === 6 ? 5 : null;
     const id = '0192f3a0-6c1e-7b2a-9d4e-' + String(original).padStart(12, '0');
@@ -134,7 +137,7 @@ export function transferFixture(interrupt: boolean, shelves = false): GoodreadsP
   return {
     async preview({ csv, after = -1 }) {
       if (csv.trim() === 'Title') return { kind: 'ok', value: { after, next: null, total: 0, rows: [] } };
-      if (shelves ? csv !== shelfCsv : csv !== transferCsv && csv !== revisedCsv)
+      if (shelves ? csv !== shelfCsv && csv !== changedShelves : csv !== transferCsv && csv !== revisedCsv)
         return { kind: 'refused', status: 422 };
       if (corrected !== (csv === revisedCsv)) {
         corrected = !corrected;

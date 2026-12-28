@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { libraryCsvRecords } from '../csv-records';
-import type { Decisions } from './decisions';
+import type { Decision, Decisions } from './decisions';
 import { GOODREADS_MAX_ROWS } from './limits';
 import type { GoodreadsRow } from './native';
 
@@ -87,7 +87,6 @@ function customShelves(cell: string, exclusive: string | null) {
   return [...new Set(names.filter((name) => !reserved.has(name.toLowerCase())))];
 }
 
-// Refuse both sides of repeated evidence, including ISBN-10 and its 978 counterpart.
 export function sourceEvidence(csv: string, total: number) {
   const shelves = new Map<number, string[]>();
   const days = new Map<number, string | null>();
@@ -105,6 +104,7 @@ export function sourceEvidence(csv: string, total: number) {
         (!count || count === '1') && /^\d{4}([/-])\d{2}\1\d{2}$/u.test(date) ? date.replaceAll('/', '-') : null,
       );
   });
+  // Hold dates on both sides of repeated evidence, including ISBN-10 and its 978 counterpart.
   const first = new Map<string, number>();
   const normalized = (value: string) => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
   if (days.size)
@@ -129,13 +129,26 @@ export function sourceEvidence(csv: string, total: number) {
     total,
     days,
     shelves,
-    matches: (row: GoodreadsRow) =>
-      row.duplicateOf === null && rows[row.ordinal] !== undefined && key(rows[row.ordinal]!) === key(row),
+    author: (item: Receipt) => rows[item.ordinal]?.author,
+    matches: (item: Receipt, row: GoodreadsRow | undefined) =>
+      !!row &&
+      row.ordinal === item.ordinal &&
+      row.duplicateOf === null &&
+      !!row.rowToken &&
+      (row.match === 'exact' || row.match === 'multiple') &&
+      rows[item.ordinal] !== undefined &&
+      key(rows[item.ordinal]!) === key(row) &&
+      row.candidates.some(
+        (candidate) =>
+          candidate.id === item.targetId &&
+          candidate.label === item.edition.label &&
+          candidate.existingState === item.stateId,
+      ),
   };
 }
 
 export type SourceEvidence = ReturnType<typeof sourceEvidence>;
-export type Receipt = Extract<import('./decisions').Decision, { kind: 'applied' | 'retained' }>;
+export type Receipt = Extract<Decision, { kind: 'applied' | 'retained' }>;
 
 export async function compareProgress(file: File, reader: string, csv: string, total: number) {
   if (!file.size || file.size > maxBytes) throw new Error('Invalid progress size');

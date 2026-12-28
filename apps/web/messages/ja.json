@@ -10632,6 +10632,7 @@
   "library_goodreads_reviewed": "確認済み",
   "library_goodreads_shelves": "カスタム本棚",
   "library_goodreads_shelf_open": "本棚にラベルを付ける",
+  "library_goodreads_shelf_scope": "ラベルは版ごとに付けます。途中で失敗しても、それまでに付けたラベルは残ります。",
   "library_goodreads_shelf_help": "CSV の本棚、既存の非公開ラベル、最大 8 件の版を選びます。保持または追加した本だけが表示されます。",
   "library_goodreads_shelf_change": "本棚を変更",
   "library_goodreads_shelf_empty": "一致するカスタム本棚はありません。",
