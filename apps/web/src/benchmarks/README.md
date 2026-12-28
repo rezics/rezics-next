@@ -51,6 +51,9 @@ use the unfiltered version.
   report read. [Sheet actions](sheet-actions.tsx) select the active pair by ID and copy requirements
   after a fresh read. [Local storage](decision-store.ts) keeps all pairs in one bounded write.
   [Storage and limits](../../../../docs/benchmarks.md#decision-sheet)
+- **Compare sheets** opens a [read-only comparison](sheet-comparison.tsx) for the same A.
+  One read per distinct report selection feeds both sets of requirement facts. The editor
+  remounts on return. Keep the two sheet names and the temporary choice out of URLs.
 - **Export decision** rechecks every saved row and opens a read-only text preview.
   [Requirement facts](requirement.ts) drive both the editor and [record](decision-text.ts).
   [Review and export](decision-record.tsx) owns the note choice, copy recovery and local file.
@@ -165,7 +168,11 @@ Check that the old accuracy minimum no longer applies.
 **Keep comparisons with matching release names** gives releases ending in 13 and 14 the same
 name. On the sheet for 10 and 14, use **Copy and change B** to compare 10 and 13. Give both sheets
 the same name. Check 88% and the missing translation observations. Switch back by ID and check
-the original note and zero. Try clearing the sheet, cancel, then confirm and revisit the survivor.
+the original note and zero. In **Compare sheets**, check both scores and both translation
+sources, then return. Open **Review saved sheets after reports change** in the same guest
+session. Compare again. Only release 13 changed on the extraction test. The second translation
+source now permits a dictionary and the latency report is unavailable. Return to the first
+story. Try clearing the sheet, cancel, then confirm and revisit the survivor.
 
 **Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.
