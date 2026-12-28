@@ -15,7 +15,7 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import { strictContentSchema } from '../content/schemas.ts';
 import { recentSearchDestination } from './recent-search-destination.ts';
-import { CoverSummarySchema } from '../semantic/http/summaries.ts';
+import { CoverSummarySchema } from '../semantic/contract/summaries.ts';
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });

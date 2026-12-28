@@ -7,18 +7,21 @@ import type {
   PublicFilterQueriedObservation,
 } from './public-filter-consumer-contract.ts';
 import type {
+  BookPitAdoptionBinding,
+  NativeSourceRepairLocator,
   PrivacyReductionStart,
   PublicFilterConsumer,
   PublicFilterCost,
   PublicFilterDependencyKey,
   PublicFilterProjectionMeaning,
+  PublicFilterSourceBinding,
+  PublicSourceRepair,
   SourceBindingBookRegistrationReplay,
 } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
-import type { BookPitAdoptionBinding, RankedBookPitOwner } from '../semantic/source-binding-port.ts';
+import type { RankedBookPitOwner } from '../semantic/contract/book-rank.ts';
 import type { StockBookRankRetention } from './stock-book-rank-window.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
-import type { PublicFilterSourceBinding, NativeSourceRepairLocator, PublicSourceRepair } from '../semantic/index.ts';
 import type {
   PublicFilterPreparationSegmentEntry,
   PublicFilterPreparationSegmentFrontier,

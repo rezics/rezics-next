@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { FilterRelease } from '@rezics/filter';
-import { chooseLabel } from '../semantic/language.ts';
+import { chooseLabel } from '@rezics/definitions';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import type { Facet } from './facets.ts';

@@ -3,17 +3,17 @@ import type { Access } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 import type { Pool } from 'pg';
 import type {
+  PrivacyReductionStart,
   PublicFilterCost,
   PublicFilterProjectionMeaning,
   PublicFilterSource,
-} from '../semantic/public-filter-source-contract.ts';
+} from '../semantic/index.ts';
 import { createFacetPopulationSource } from '../semantic/copy-work-application.ts';
 import type {
   PublicFilterSourceBinding,
   PublicFilterSourceDefinition,
   PublicSourceBootstrapRecovery,
 } from '../semantic/public-filter-source-binding.ts';
-import type { PrivacyReductionStart } from '../semantic/public-filter-source-contract.ts';
 import { subjectPartition, type SubjectSource } from './source.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
 import { compileFilter } from './filter.ts';
