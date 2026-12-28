@@ -49,10 +49,18 @@ the private result. Only the discussion itself offers marker changes.
 
 Open Saved discussions and choose Unread markers to find marked conversations, including ones without a
 saved place. A page examines four markers. Discussions with a confirmed next post come first on this
-page, and the filter affects only these four candidates. A hidden opening drops the entry. A lost
+page. A hidden opening drops the entry. A lost
 marker offers a restart. A sparse window with more replies offers a continuation without claiming
 the reader is caught up. Opening another page, switching tabs and refreshing each make a new private
-read. The dialog retains at most eight prior cursors per tab and clears them on close or session loss.
+read.
+
+Each tab keeps its own title phrase and position filter during this visit. Typing filters
+the visible page. **Next** and **Previous** keep the filters. To skip pages with no matching
+rows, choose [**Find next match**](../../../../docs/research/product-visits/threadfind.md).
+It checks up to three more pages in order. **Stop** interrupts the search. **Retry** reads
+the interrupted or failed page before you continue. Switching tabs keeps the page address
+but reads its contents again. Closing the dialog or losing access clears both searches
+and their histories of up to eight prior cursors each. Search terms never enter a link or request.
 
 The [account marker](../../../../services/kernel/src/content/watches-contract.md#private-unread-markers) has a
 version. A different browser can replace it. The post control sends the version it observed and offers
