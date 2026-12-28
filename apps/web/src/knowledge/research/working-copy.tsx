@@ -3,14 +3,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FileClock, FolderOpen } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { CopyDelivery } from '../memo-visitor-delivery';
-import { KnowledgeDetails, knowledgeControl } from '../workspace';
-import { checkSource, sourceHref } from './evidence';
-import { findingLabels } from './source';
+import { knowledgeControl } from '../workspace';
+import { additionLabels } from './addition-labels';
+import { checkWorkingSource, confirmAddition, type Addition } from './working-addition';
+import { WorkingChoices } from './working-choices';
 import { readWorkingFile, workingFile, type WorkingComparison } from './working-file';
 import { replacementLabels } from './replacement-labels';
 import { workingLabels } from './working-labels';
@@ -18,6 +19,7 @@ import { workingLabels } from './working-labels';
 type Props = WorkingComparison & {
   undoable: boolean;
   replace: (comparison: WorkingComparison) => void;
+  add: (result: Addition) => void;
 };
 
 export function WorkingCopy(props: Props) {
@@ -53,6 +55,11 @@ export function WorkingCopy(props: Props) {
         {open && (
           <FileReview
             {...props}
+            add={(result) => {
+              applied.current = true;
+              setOpen(false);
+              props.add(result);
+            }}
             replace={(comparison) => {
               applied.current = true;
               setOpen(false);
@@ -68,7 +75,7 @@ export function WorkingCopy(props: Props) {
 
 type Preview = { name: string; comparison: WorkingComparison; checked: boolean };
 
-function FileReview({ claim, conclusion, sources, undoable, replace, close }: Props & { close: () => void }) {
+function FileReview({ claim, conclusion, sources, undoable, replace, add, close }: Props & { close: () => void }) {
   const locale = getLocale();
   const copy = workingLabels[locale];
   const populated = !!(claim || conclusion || sources.length);
@@ -78,6 +85,9 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
     [populated, claim, conclusion, sources, locale],
   );
   const [preview, setPreview] = useState<Preview>();
+  const addition = additionLabels[locale];
+  const [selected, setSelected] = useState<number[]>([]);
+  const [keepWriting, setKeepWriting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -103,6 +113,8 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
     setBusy(true);
     setFailed(false);
     setPreview(undefined);
+    setSelected([]);
+    setKeepWriting(false);
     try {
       const comparison = await readWorkingFile(input, locale);
       if (current()) setPreview({ name: input.name, comparison, checked: false });
@@ -116,7 +128,7 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
   async function check() {
     if (!preview || !current() || busy) return;
     setBusy(true);
-    const rows = await Promise.all(preview.comparison.sources.map(checkSource));
+    const rows = await Promise.all(preview.comparison.sources.map(checkWorkingSource));
     if (!current()) return;
     setPreview({ ...preview, checked: true, comparison: { ...preview.comparison, sources: rows } });
     setBusy(false);
@@ -124,9 +136,18 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
 
   const ready = preview && (preview.checked || !preview.comparison.sources.length);
   const rows = preview?.comparison.sources ?? [];
-  const peers = rows.map(({ request }) => request.revisionId!);
-  const labels = findingLabels();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const choices = rows.filter((_, i) => selected.includes(i));
+  async function append() {
+    if (!current() || busy || !ready || !choices.length) return;
+    setBusy(true);
+    const result = await confirmAddition(sources, choices, keepWriting);
+    if (current()) add(result);
+  }
+  function toggle(index: number, checked: boolean) {
+    const next = checked ? [...selected, index] : selected.filter((i) => i !== index);
+    setSelected(next);
+    if (!next.length) setKeepWriting(false);
+  }
   return (
     <div className="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]">
       {!preview && populated && (
@@ -167,47 +188,13 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
               {preview.comparison.claim}
             </p>
           )}
-          <ol className="divide-y divide-border">
-            {rows.map(({ request, comment, previousFinding, document, failure }, i) => (
-              <li className="space-y-1 py-2" key={sourceHref(request)}>
-                <p className="font-medium">
-                  [{i + 1}]{' '}
-                  {document && (
-                    <>
-                      <bdi>{document.title}</bdi>
-                      <br />
-                      <time dateTime={document.publishedAt}>{date.format(new Date(document.publishedAt))}</time> ·{' '}
-                    </>
-                  )}
-                  <bdi className="font-mono" dir="ltr">
-                    {shortenIdentifier(request.revisionId!, peers)}
-                  </bdi>
-                  {' · '}
-                  <bdi>{request.citation?.blockId ?? m.knowledge_reference_whole()}</bdi>
-                </p>
-                {failure && (
-                  <p className="font-medium">
-                    {failure === 'missing' ? m.research_missing() : m.research_report_unchecked()}
-                  </p>
-                )}
-                {previousFinding && (
-                  <p>
-                    {copy.previous} · {labels[previousFinding]}
-                  </p>
-                )}
-                {comment && (
-                  <p className="whitespace-pre-wrap" dir="auto">
-                    {comment}
-                  </p>
-                )}
-                <KnowledgeDetails label={m.knowledge_reference_exact()}>
-                  <p className="select-all font-mono text-xs" dir="ltr">
-                    {sourceHref(request)}
-                  </p>
-                </KnowledgeDetails>
-              </li>
-            ))}
-          </ol>
+          <WorkingChoices
+            rows={rows}
+            local={ready && conflict && rows.length ? sources : undefined}
+            selected={selected}
+            toggle={toggle}
+            busy={busy}
+          />
           {preview.comparison.conclusion && (
             <div>
               <p className="font-medium">{m.research_conclusion()}</p>
@@ -217,7 +204,20 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
             </div>
           )}
           {ready && rows.some((row) => row.failure) && <p role="alert">{m.research_incomplete()}</p>}
-          {ready && conflict && (
+          {choices.length > 0 && (
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="font-medium">{addition.confirm}</p>
+              {claim && <p dir="auto">{claim}</p>}
+              {choices.some((row) => row.previousFinding || row.comment) && (
+                <label className="ui-control flex cursor-pointer items-start gap-3 py-1">
+                  <Checkbox className="mt-0.5" checked={keepWriting} disabled={busy} onCheckedChange={setKeepWriting} />
+                  <span>{addition.notes}</span>
+                </label>
+              )}
+              <p>{addition.assess}</p>
+            </div>
+          )}
+          {ready && conflict && !choices.length && (
             <div className="space-y-1 border-t border-border pt-3">
               <p className="font-medium">{copy.warning}</p>
               {claim && (
@@ -231,9 +231,14 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
             <Button variant="outline" className={knowledgeControl} onClick={close}>
               {m.editor_cancel()}
             </Button>
-            {ready ? (
+            {choices.length ? (
+              <Button key="add" className={knowledgeControl} disabled={busy} onClick={() => void append()}>
+                {addition.add} ({choices.length})
+              </Button>
+            ) : ready ? (
               <Button
                 key="apply"
+                disabled={busy}
                 className={knowledgeControl}
                 variant={conflict ? 'destructive' : 'default'}
                 onClick={() => current() && replace(preview.comparison)}
