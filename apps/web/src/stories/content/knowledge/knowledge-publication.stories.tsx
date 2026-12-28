@@ -1,3 +1,6 @@
+import { KnowledgeDocumentPage } from '../../../knowledge/page';
+import { conflictingSourcesFixture } from '../../../kernel/fake/knowledge-public-document';
+import { floodNote } from './publication-references';
 import { normalizeDocument, type DocumentNode } from '@rezics/document';
 import { editionAnalysis } from './edition-analysis';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -51,6 +54,8 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   publication: 'available',
 };
 type Scenario =
+  | 'CompareReferences'
+  | 'CompareReferencesLost'
   | 'CompareCorrection'
   | 'CompareMetadata'
   | 'CompareDenied'
@@ -134,12 +139,15 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       subjectIds: [prince.subject.id, knowledgeSubjectId],
       body: survey(scenario !== 'CompareMetadata'),
     };
+  const references = scenario === 'CompareReferences' || scenario === 'CompareReferencesLost';
+  if (references) head = { ...head, ...floodNote(true) };
   let reads = 0;
   return {
     ...(comparing ? { readPublishedRevision: async () => knowledgeRevisionId } : {}),
     readPublic: async () => {
       reads++;
       if ((scenario === 'CompareDenied' && reads === 1) || !comparing) return { state: 'denied', status: 403 };
+      if (references) return { state: 'ready', document: knowledgeAdmitted(floodNote(false)) };
       return {
         state: 'ready',
         document: knowledgeAdmitted({
@@ -156,7 +164,10 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     preview: async () => ({
       state: 'ready',
       preview: {
-        previewSha256: (reads && scenario === 'CompareStalePreview' ? 'c' : 'b').repeat(64),
+        previewSha256: (reads && (scenario === 'CompareStalePreview' || scenario === 'CompareReferencesLost')
+          ? 'c'
+          : 'b'
+        ).repeat(64),
         document: {
           documentId: head.documentId,
           revisionId: head.revisionId,
@@ -269,6 +280,32 @@ async function review(canvasElement: HTMLElement) {
   await expect(await canvas.findByText(m.knowledge_publication_private_review())).toBeVisible();
   return canvas;
 }
+
+export const CompareReferences: Story = { args: { scenario: 'CompareReferences' } };
+export const CompareReferencesLost: Story = { args: { scenario: 'CompareReferencesLost' } };
+
+function FloodReading({ corrected }: { corrected: boolean }) {
+  useEffect(() => conflictingSourcesFixture('paper').prepare(), []);
+  const [document] = useState(() =>
+    knowledgeAdmitted({
+      ...floodNote(corrected),
+      ...(corrected ? { revisionId: revisionB, publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000013' } : {}),
+    }),
+  );
+  return (
+    <KnowledgeDocumentPage
+      request={{ locale: getLocale(), documentId: document.documentId, revisionId: null }}
+      page={{ state: 'ready', document }}
+      clipboard={null}
+    />
+  );
+}
+
+export const GuestOriginal: Story = {
+  globals: { visitor: 'Signed Out' },
+  render: () => <FloodReading corrected={false} />,
+};
+export const GuestCorrection: Story = { globals: { visitor: 'Signed Out' }, render: () => <FloodReading corrected /> };
 
 export const CompareCorrection: Story = { args: { scenario: 'CompareCorrection' } };
 export const CompareMetadata: Story = { args: { scenario: 'CompareMetadata' } };
