@@ -142,17 +142,17 @@ export async function finishCollectionExport(
   format: CollectionExportFormat = 'item-list',
 ): Promise<CollectionExportResult> {
   const markdown = format === 'markdown';
-  if (markdown && (capture.provenance.mode !== 'anonymous' || capture.provenance.viewerId !== null))
-    return { state: 'unavailable' };
+  const anonymous = capture.provenance.mode === 'anonymous' && capture.provenance.viewerId === null;
+  if (markdown && !anonymous) return { state: 'unavailable' };
 
   try {
     const admitted = await read(capture);
-    if (markdown && !collectionRenderPolicy(admitted).completeItemList) return { state: 'unavailable' };
     if (!matches(capture, admitted)) return { state: 'changed' };
+    if (anonymous && !collectionRenderPolicy(admitted).completeItemList) return { state: 'unavailable' };
     const terminal = await read(capture);
-    const publicItemList = collectionRenderPolicy(terminal).completeItemList;
-    if (markdown && !publicItemList) return { state: 'unavailable' };
     if (!matches(capture, terminal)) return { state: 'changed' };
+    const publicItemList = collectionRenderPolicy(terminal).completeItemList;
+    if (anonymous && !publicItemList) return { state: 'unavailable' };
     const origin = validatePublicOrigin(context.origin);
     const filename = `collection-${capture.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)}`;
     const links = terminal.members.map((member) => {
@@ -182,6 +182,7 @@ export async function finishCollectionExport(
       ...(!capture.dynamic ? { identifier: capture.population[index]!.id } : {}),
       position: index + 1,
       ...(!capture.dynamic && 'note' in member && member.note !== null ? { description: member.note } : {}),
+      ...(anonymous ? { name: links[index]!.title } : {}),
       url: links[index]!.url,
     }));
     return {

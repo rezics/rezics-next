@@ -8962,7 +8962,7 @@
   "library_collection_export_markdown_copy": "Markdown-Checkliste kopieren",
   "library_collection_export_markdown_failed": "Die Markdown-Checkliste konnte nicht kopiert werden. Versuche es erneut.",
   "library_collection_export_markdown_note": "Markdown enthält Titel und Links in Listenreihenfolge.",
-  "library_collection_export_note": "ItemList enthält Links und vorhandene Kuratornotizen in der Reihenfolge der öffentlichen Liste.",
+  "library_collection_export_note": "ItemList enthält Titel, Links und vorhandene Kuratornotizen in der Reihenfolge der Liste.",
   "library_collection_export_unavailable": "Der Export ist nur auf der vollständigen, ungefilterten ersten Seite der öffentlichen Liste verfügbar.",
   "library_collection_find_subject": "Subjekt suchen",
   "library_collection_full": "Eine Sammlung enthält höchstens 5000 Einträge.",
