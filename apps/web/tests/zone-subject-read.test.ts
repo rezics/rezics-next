@@ -115,6 +115,7 @@ test('a stale continuation restarts under current authority without the expired 
       id: zoneId,
       revision: '1',
       labels: { en: 'Field Notes' },
+      primaryLanguage: 'en',
       visibility: 'public',
       appearance: {},
       navigation: [],

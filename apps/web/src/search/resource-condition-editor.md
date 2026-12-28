@@ -16,7 +16,10 @@ Viewer-self Library uses the ordinary `owner.presence` condition under the
 The Search editor admits only the closed leaves `{collection:{id:UUID}}` and `{realm:{id:UUID}}`. The ID must be a lowercase canonical UUID. Each operand has exactly one `id` field. The existing condition constructor still checks the full Boolean tree, released saved-filter expansion and structural limits. Resource leaves are represented by a private structural stand-in during that check. That stand-in is never emitted. Saved/public-filter consumers use default construction and continue to reject resource leaves, including resource syntax hidden in a saved definition.
 
 The non-embedded Search `ConditionEditor` uses the same named resource picker as publication. An explicit
-visit opens a public directory or the current reader’s page of Realms or Collections. A local link, Realm
+visit opens a public directory or the current reader’s page of Realms or Collections.
+The [picker](../resource-picker.tsx) replaces one page per action, including empty pages with a continuation.
+Previous rereads up to eight prior addresses. First page remains available after that history rolls over or
+a continuation fails or repeats. A local link, Realm
 address or complete reference can look up a different target. Only confirmation puts its canonical ID into
 the condition. Cancelling, editing a lookup or losing the reader discards unconfirmed results. Titles,
 addresses and comparisons remain presentation data. An existing condition without a disclosed title keeps

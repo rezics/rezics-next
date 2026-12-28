@@ -2,7 +2,7 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from '../../identifier';
 import { editionNames } from '../model/library-model';
 import { InstallationFilters, matchesInstallation, type InstallationFilter } from '../../installation-filter';
-import { PlatformPicker } from '../../platform-picker';
+import { CataloguePicker } from '../../platform-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -159,7 +159,6 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
   const { run, pending, error } = useAction();
   const [review, setReview] = useState<SourceReview>();
   const [original, setOriginal] = useState<SourceChoice[]>([]);
-  const [platforms, setPlatforms] = useState<PlatformChoice[]>();
   const [owned, setOwned] = useState<{ platform: PlatformChoice; result: OwnedPage }>();
   const [directory, setDirectory] = useState<SourceDirectory>();
   const [installed, setInstalled] = useState<InstallationFilter>('all');
@@ -178,7 +177,6 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
     const session = active.current;
     void run(async () => {
       setPage(undefined);
-      setPlatforms(undefined);
       setOwned(undefined);
       const value = await load();
       if (active.current === session) setReview(value);
@@ -224,16 +222,6 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
     const moved = order.splice(index, 1);
     order.splice(index + delta, 0, ...moved);
     select(order);
-  }
-
-  function searchPlatforms(term: string) {
-    if (!review) return;
-    void run(async () => {
-      setPage(undefined);
-      setOwned(undefined);
-      setPlatforms(undefined);
-      setPlatforms(await api.searchLibraryPlatforms(review.handle, term.trim()));
-    });
   }
 
   function readOwned(platform: PlatformChoice, next?: string) {
@@ -317,21 +305,25 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
               Search for a platform to see games marked Owned in your private Library, including games you haven’t
               installed.
             </p>
-            <PlatformPicker
+            <CataloguePicker
+              key={review.handle}
               disabled={pending}
-              results={platforms}
-              search={searchPlatforms}
-              clear={() => {
-                setPlatforms(undefined);
+              run={run}
+              search={async (term, cursor) => {
+                const page = await api.searchLibraryPlatforms(review.handle, term, cursor);
                 setOwned(undefined);
+                setPage(undefined);
+                return page;
               }}
-              choose={readOwned}
+              clear={() => setOwned(undefined)}
+              choose={(platform) => readOwned(platform)}
               action={(platform) => (owned?.platform.id === platform.id ? 'First page' : 'Owned on ' + platform.title)}
             />
             {owned && (
               <>
                 <h4>
-                  Owned on <bdi>{owned.platform.title}</bdi>
+                  Owned on <bdi>{owned.platform.title}</bdi>{' '}
+                  <Identifier value={owned.platform.id} label="Platform" full />
                 </h4>
                 {owned.result.status === 'ready' ? (
                   <Matches

@@ -13,10 +13,12 @@ you can inspect the list but cannot change mods.
 
 1. Choose **Find mods**. In offline mode, **Browse mods online** allows online lookups for this panel
    when a connection is available. Opening Mods alone does not request provider data.
-2. Search Modrinth by name or try one of the suggested searches. The host requests projects and releases
-   for the instance's exact Minecraft version and loader. It returns up to 25 projects and up to 25
-   compatible releases per project. The stable filter applies to those releases. Fabric also offers
-   the REZICS catalogue. Check each release's Minecraft version. Incompatible releases cannot be selected.
+2. Search Modrinth by name or try a suggested search. **Next projects** shows up to 25 more projects
+   for the instance's Minecraft version and loader. Check the project ID when titles repeat.
+   Open **Versions** to browse 12 builds at a time. On longer lists, type a version, title or release ID
+   to find an older build. **Stable releases only** filters every compatible release in the response,
+   even when the newest builds are all previews. Use Page Down and Page Up in the filter or page
+   controls. Fabric also offers the REZICS catalogue. Check each release's Minecraft version.
 3. Pick an exact release. Review the destination, provider, requested mod, required changes, release IDs
    and any re-enabled mods. Inspect sizes and digests where supplied. Mods run code when you play.
 4. Confirm the installation. **View installed mods** returns to the local list. **Versions** on an
@@ -36,8 +38,8 @@ and corresponding CLI operations.
 filters to narrow the selection. **Continue checking** advances to the next batch. **Stop checking**
 prevents further requests after the current one. The check downloads no JARs.
 
-Suggestions use only the first returned page of compatible versions. Modrinth suggestions require the
-release channel. REZICS suggestions require an exact Fabric game match. Launcher compares one to five
+Modrinth suggestions consider all stable releases in the compatible version response. REZICS suggestions
+use the first returned page and require an exact Fabric game match. Launcher compares one to five
 numeric components with up to nine digits each, treating missing trailing components as zeros. It suggests
 a different release only when its version compares higher than the installed version. For qualifiers,
 custom labels or other builds, inspect **Versions** directly. An empty suggestion list does not guarantee
@@ -78,7 +80,7 @@ and other warnings. Check permissions or file links first for an unavailable fil
 For a damaged or missing provider file with a recorded digest, choose **Repair from JAR** and select an
 exact copy of that release. The host checks the file locally and preserves the provider, dependencies and
 enabled state. A different build bearing the same name and version can fail this check. Cancel or choose
-another file without changing the installation. If the digest is missing, reconnect to the provider.
+another file without changing the installation. Missing package details require a fresh installation.
 For a local import, choose **Choose original JAR**.
 
 Use **View installed mods** to see the restored file in the full list. When the blockers are gone, retry

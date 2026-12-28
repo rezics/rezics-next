@@ -16,6 +16,7 @@ import { surfaceKey } from '../../renderer/surface-choice';
 import { libraryFor } from '../../renderer/stories/library';
 import { LauncherApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
+import { modBrowserFixture } from './mod-browser.fixture';
 
 const meta = {
   title: 'Minecraft Java/Instance',
@@ -242,6 +243,34 @@ function modLibrary(prepared: boolean) {
   return library;
 }
 
+export const OlderModVersions: Story = {
+  name: 'Find a stable release below 25 previews',
+  beforeEach: () => {
+    const close = withDesktop('returning', modBrowserFixture)();
+    window.localStorage.setItem('rezics.launcher.mode', 'web');
+    return close;
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Find mods' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Next projects' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Versions for Trail atlas atlas26' }));
+    const filter = await canvas.findByRole('searchbox', { name: 'Filter versions for Trail atlas' });
+    await expect(canvas.getAllByRole('button', { name: /^Review release / })).toHaveLength(12);
+    await userEvent.click(canvas.getByRole('button', { name: 'Next versions' }));
+    await userEvent.keyboard('{PageDown}');
+    await expect(canvas.getByText('Stone bridges')).toBeVisible();
+    await userEvent.keyboard('{PageUp}');
+    await userEvent.click(canvas.getByRole('button', { name: 'Stable releases only' }));
+    await expect(canvas.getByRole('button', { name: 'Review release 2.2' })).toBeEnabled();
+    await expect(canvas.queryByText('Beta')).toBeNull();
+    await userEvent.type(filter, 'stone11');
+    await expect(canvas.getByRole('button', { name: 'Review release 1.1' })).toBeEnabled();
+    await expect(canvas.queryByText('River crossings')).toBeNull();
+  },
+};
+
 export const LocalRequirements: Story = {
   beforeEach: withDesktop('returning', () => ({
     ...localFiles(),
@@ -334,6 +363,7 @@ function failureFixture(damaged = false): Partial<DesktopApi> {
                       conflicts: [],
                       jarIds: ['atlas'],
                       fileName: 'rezics-atlas.jar',
+                      integrity: { algorithm: 'sha512', digest: 'e1'.repeat(64), size: 9150 },
                     },
                   },
                   repaired ? bridge : { ...bridge, fileIssue: 'damaged' },
@@ -344,6 +374,13 @@ function failureFixture(damaged = false): Partial<DesktopApi> {
                     version: '1.7',
                     enabled: false,
                     fileIssue: 'missing',
+                    modDetails: {
+                      requires: [],
+                      conflicts: [],
+                      jarIds: ['legacy'],
+                      fileName: 'rezics-legacy.jar.disabled',
+                      integrity: { algorithm: 'sha256', digest: 'd3'.repeat(32), size: 6094 },
+                    },
                   },
                 ]
               : [],

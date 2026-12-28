@@ -48,7 +48,9 @@ mock.module('../src/features/catalogue/catalogue-file-create-actions', () => ({
       : result;
   },
 }));
-mock.module('../src/features/catalogue/relation-editor-search', () => ({ relationTargetSearch: async () => [] }));
+mock.module('../src/features/catalogue/relation-editor-search', () => ({
+  useCatalogueTargetSearch: () => async () => [],
+}));
 
 test('A contributor reviews a file grain, repairs a nested citation, copies evidence and returns to the file reader', async () => {
   const { Window } = await import('happy-dom');

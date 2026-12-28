@@ -1,7 +1,6 @@
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
-import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import { postAuthorName } from './post';
 import {
   useEffect,
@@ -50,6 +49,7 @@ export function FavoritesList({
   moves,
   initialFilters,
   returnEntry,
+  pageTurn,
   lastSavedId,
   onVisit,
   onEditing,
@@ -61,7 +61,8 @@ export function FavoritesList({
   failed,
   fromCursor = false,
   onFirst,
-  continuation,
+  onPrevious,
+  onNext,
   canUpdate,
   canRemove,
   onSort,
@@ -83,6 +84,7 @@ export function FavoritesList({
     | undefined;
   initialFilters?: FavoriteFilters | undefined;
   returnEntry?: string | undefined;
+  pageTurn?: string | undefined;
   lastSavedId?: string | undefined;
   onVisit?: (event: MouseEvent<HTMLAnchorElement>, id: string, filters: FavoriteFilters) => void;
   onEditing?: (editing: boolean) => void;
@@ -93,8 +95,9 @@ export function FavoritesList({
   updating: boolean;
   failed: boolean;
   fromCursor?: boolean;
-  onFirst?: () => void;
-  continuation?: { cursor: string; append: () => void; loading: boolean; failed: boolean } | undefined;
+  onFirst?: (() => void) | undefined;
+  onPrevious?: (() => void) | undefined;
+  onNext?: (() => void) | undefined;
   canUpdate: boolean;
   canRemove: boolean;
   onSort: (sort: FavoriteSort) => void;
@@ -117,7 +120,7 @@ export function FavoritesList({
   const fold = (value: string) => value.normalize().toLocaleLowerCase(getLocale());
   const needle = fold(filters.text.trim());
   const filtered = !!needle || filters.kind !== 'all';
-  const showControls = entries.length > 0 || fromCursor || !!continuation || filtered;
+  const showControls = entries.length > 0 || fromCursor || !!onNext || filtered;
   // Keep the scoped field mounted through edits and refreshes. A private query belongs only to this visit.
   const disabled = editing || updating || loading || !!recovery;
   const placeholder = m.favorites_filter_note();
@@ -182,41 +185,49 @@ export function FavoritesList({
     setSelecting(false);
     setSelected((previous) => (previous.length ? [] : previous));
   }, [linkVisit, moves?.visit, filters, sort, editing, updating, loading]);
-  const region = useRef<HTMLDivElement>(null);
-  const edge = useRef<HTMLDivElement>(null);
-  useContinuousList({
-    region,
-    edge,
-    automatic: true,
-    enabled: !disabled && !continuation?.loading && !continuation?.failed,
-    next: continuation?.cursor,
-    onNext: continuation?.append,
-    rowAttribute: 'data-favorite-id',
-  });
   useLayoutEffect(() => {
     setActions(undefined);
   }, [filters, sort, selecting]);
   const textId = useId();
   const kindId = useId();
   const returning = useRef(returnEntry);
-  useEffect(() => {
-    if (recovery || !loading || !returning.current) return;
+  const settledTurn = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (recovery || !loading || (!returning.current && !pageTurn)) return;
     const cancel = () => {
       returning.current = undefined;
+      settledTurn.current = pageTurn;
     };
+    const moved = (event: FocusEvent) => {
+      if (event.target !== document.body && event.target !== document.getElementById('main-content')) cancel();
+    };
+    document.addEventListener('focusin', moved, true);
     document.addEventListener('pointerdown', cancel, true);
     document.addEventListener('keydown', cancel, true);
     document.addEventListener('wheel', cancel, true);
     return () => {
+      document.removeEventListener('focusin', moved, true);
       document.removeEventListener('pointerdown', cancel, true);
       document.removeEventListener('keydown', cancel, true);
       document.removeEventListener('wheel', cancel, true);
     };
-  }, [loading, recovery]);
+  }, [loading, recovery, pageTurn]);
   const row = useRef<HTMLLIElement>(null);
+  const empty = useRef<HTMLParagraphElement>(null);
+  const pager = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef(false);
   const savedEntry = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!pageTurn || settledTurn.current === pageTurn || (loading && !recovery)) return;
+    settledTurn.current = pageTurn;
+    if (recovery || !linkVisit?.()) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !pager.current?.contains(active)) return;
+    const target = row.current ?? empty.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [pageTurn, loading, recovery, linkVisit]);
   useEffect(() => {
     if (loading || updating || recovery) return;
     if (returning.current) {
@@ -305,7 +316,6 @@ export function FavoritesList({
     ) : null;
   return (
     <div
-      ref={region}
       className={`mx-auto w-full min-w-0 max-w-3xl space-y-4 wrap-anywhere ${chosen.length ? 'pb-40 has-[textarea]:pb-80' : 'pb-8'}`}
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -464,7 +474,7 @@ export function FavoritesList({
                       }
                     : undefined
                 }
-                rowRef={returnEntry === entry.id ? row : undefined}
+                rowRef={(returnEntry ? returnEntry === entry.id : index === 0) ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
                 draft={editor === entry.id ? (draft?.text ?? entry.note ?? '') : null}
                 reloadRemoval={removalConflict === entry.id ? refresh : undefined}
@@ -515,12 +525,22 @@ export function FavoritesList({
             <Skeleton aria-hidden="true" className="h-5 w-3/4 motion-reduce:animate-none" />
             <Skeleton aria-hidden="true" className="h-4 w-2/5 motion-reduce:animate-none" />
           </div>
-        ) : (filtered || fromCursor) && (entries.length > 0 || !continuation) ? (
-          <p role="status" className="border-t py-8 text-sm text-muted-foreground">
-            {filtered ? m.favorites_filter_none({ total: entries.length }) : m.favorites_page_empty()}
+        ) : filtered || fromCursor || onNext ? (
+          <p
+            ref={empty}
+            tabIndex={-1}
+            role="status"
+            className="scroll-mt-20 border-t py-8 text-sm text-muted-foreground"
+          >
+            {filtered || onNext ? m.favorites_filter_none({ total: entries.length }) : m.favorites_page_empty()}
           </p>
-        ) : continuation ? null : (
-          <p role="status" className="flex flex-wrap items-center gap-2 border-t py-8 text-sm text-muted-foreground">
+        ) : (
+          <p
+            ref={empty}
+            tabIndex={-1}
+            role="status"
+            className="flex scroll-mt-20 flex-wrap items-center gap-2 border-t py-8 text-sm text-muted-foreground"
+          >
             <Bookmark className="size-4" aria-hidden="true" />
             {m.favorites_empty()}
             <a
@@ -562,32 +582,27 @@ export function FavoritesList({
           }}
         />
       ) : null}
-      <div ref={edge} className="min-h-px">
-        {continuation?.failed ? (
-          <p role="alert">
-            {m.favorites_state_failed()}{' '}
-            <Button variant="link" disabled={disabled} onClick={continuation.append}>
-              {m.status_retry()}
+      {(onPrevious || onNext || (fromCursor && onFirst)) && (
+        <div ref={pager} className="flex flex-wrap items-center justify-between gap-2">
+          {fromCursor && onFirst && (
+            <Button variant="link" disabled={disabled} onClick={onFirst}>
+              {m.footprint_first()}
             </Button>
-          </p>
-        ) : continuation?.loading ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.candidate_loading()}
-          </p>
-        ) : null}
-        {fromCursor && onFirst && (
-          <Button
-            variant="link"
-            disabled={disabled}
-            onClick={() => {
-              moving.current = true;
-              onFirst();
-            }}
-          >
-            {m.footprint_first()}
-          </Button>
-        )}
-      </div>
+          )}
+          <div className="ms-auto flex flex-wrap gap-2">
+            {onPrevious && (
+              <Button variant="outline" disabled={disabled} onClick={onPrevious}>
+                {m.favorites_previous()}
+              </Button>
+            )}
+            {onNext && (
+              <Button variant="outline" disabled={disabled} onClick={onNext}>
+                {m.favorites_next()}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -42,11 +42,7 @@ export function restoreAccountDeletionAttempt(
   continuation: PendingAccountOperationStepUp,
 ): AccountDeletionAttempt | null {
   if (continuation.kind !== 'delete' || continuation.operation.kind !== 'delete') return null;
-  return createAccountDeletionAttempt(
-    continuation.accountId,
-    continuation.operationKey,
-    continuation.submitted !== false,
-  );
+  return createAccountDeletionAttempt(continuation.accountId, continuation.operationKey, continuation.submitted);
 }
 
 export function beginAccountDeletionAttempt(

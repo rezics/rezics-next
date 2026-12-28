@@ -11,7 +11,6 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const dom = installPostReadingDom();
-const outlines = await import('../src/threads/post-reading-outline');
 const references = await import('../src/threads/post-reference-list');
 const { PostReadingBody } = await import('../src/threads/post-reading-body');
 afterAll(async () => {
@@ -33,7 +32,7 @@ const heading = (label: string, level = 2): DocumentNode => ({
 test('one bounded projection preserves visible hierarchy, duplicate positions, Unicode and truthful overflow', () => {
   for (const count of [1, 32, 100]) {
     const body = snapshot(Array.from({ length: count }, (_, index) => heading(`Section ${index}`, (index % 3) + 1)));
-    const outline = outlines.projectReadingOutline(body);
+    const outline = references.projectPostReading(body).outline;
     expect(outline.entries).toHaveLength(count);
     expect(outline.byPosition.size).toBe(count);
     expect(outline.eligible).toBe(count);
@@ -65,7 +64,7 @@ test('one bounded projection preserves visible hierarchy, duplicate positions, U
     { type: 'codeBlock', content: [{ type: 'text', text: '# Not a heading\n'.repeat(10000) }] },
     ...Array.from({ length: 100 }, (_, index) => heading(`More ${index}`)),
   ]);
-  const outline = outlines.projectReadingOutline(body);
+  const outline = references.projectPostReading(body).outline;
   expect(outline.entries).toHaveLength(100);
   expect(outline.eligible).toBe(105);
   expect(outline.overflow).toBe(5);
@@ -74,8 +73,8 @@ test('one bounded projection preserves visible hierarchy, duplicate positions, U
   expect(Array.from(outline.entries[3]!.label)).toHaveLength(120);
   expect(outline.entries[3]!.label.endsWith('…')).toBe(true);
   expect(JSON.stringify(outline)).not.toMatch(/Secret heading|Private alt|Private title|secret.test|private-image/);
-  expect(outlines.projectReadingOutline(body, new Set([0])).eligible).toBe(106);
-  expect(outlines.projectReadingOutline(fromPlainText('Ordinary reading')).entries).toEqual([]);
+  expect(references.projectPostReading(body, new Set([0])).outline.eligible).toBe(106);
+  expect(references.projectPostReading(fromPlainText('Ordinary reading')).outline.entries).toEqual([]);
   for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
     const html = renderToStaticMarkup(<PostReadingBody document={body} locale={locale} />);
     expect(html).toContain('<h1');

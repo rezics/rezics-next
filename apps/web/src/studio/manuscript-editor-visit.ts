@@ -4,7 +4,7 @@ import { chapterEdits, type Side } from './chapter-edits';
 import { fromPlainText, hasDocumentContent, serializeDocument, type DocumentNode } from '@rezics/document';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import { sameBookDocument, type BookStructure, type StudioFailure, type StudioResult } from './contract';
+import type { StudioFailure, StudioResult } from './contract';
 import {
   sameHostedTarget,
   sameHostedViewer,
@@ -15,7 +15,8 @@ import {
   type HostedOwnerViewer,
   type HostedRootAppendNative,
 } from './hosted-contract';
-import { hostedBookStructure, hostedOccurrenceId } from './hosted-structure';
+import { hostedOccurrenceId } from './hosted-structure';
+import type { EditableHostedChapter } from './hosted-draft-points';
 import type { ManuscriptInput, ManuscriptNative, ManuscriptReceipt, ManuscriptView } from './manuscript-contract';
 
 export type ManuscriptBinding = {
@@ -42,7 +43,6 @@ export type ManuscriptPlacement = {
   sourceJump?: import('./narrata-source-address').StoryJump | undefined;
   translation?: boolean;
   language?: string | null | undefined;
-  chapterNumber?: number | undefined;
   occurrenceId: string;
   title: string;
   target: HostedDocumentTarget;
@@ -57,8 +57,11 @@ type Ports = {
   native: ManuscriptNative;
   books: Pick<HostedBookNative, 'readOwn'> & HostedRootAppendNative & HostedDraftPointNative;
   navigation?: {
-    read: HostedBookNative['read'];
-    replace: (structure: BookStructure | null) => void;
+    read: (
+      data: { catalogueId: string; revisionId: string; occurrenceId: string; expectedViewer: HostedOwnerViewer },
+      signal: AbortSignal,
+    ) => Promise<EditableHostedChapter['item'] | null>;
+    replace: (revision: string | null) => void;
   };
 };
 type Intent =
@@ -244,14 +247,14 @@ export class ManuscriptEditorVisit {
     navigation.replace(null);
     const current = () => this.isCurrent() && (this.state.placed?.revisionId ?? this.appendedHead) === revisionId;
     try {
-      const read = await navigation.read({ kind: 'structure', catalogueId, revisionId }, this.signal);
-      if (!current() || !read.ok || read.value.revision.kind !== 'structure') return;
-      const structure = hostedBookStructure(read.value);
-      if (structure.catalogueId !== catalogueId || structure.revision !== revisionId) return;
-      const row = structure.placements.find((item) => item.occurrenceId === placement.occurrenceId);
-      if (row?.target.kind !== 'chapter' || (pin && !sameBookDocument(row.target.document, pin))) return;
+      const row = await navigation.read(
+        { catalogueId, revisionId, occurrenceId: placement.occurrenceId, expectedViewer: this.address.expectedViewer },
+        this.signal,
+      );
+      if (!current() || row?.occurrenceId !== placement.occurrenceId || (pin && !sameHostedTarget(row.target, pin)))
+        return;
       const owner = await this.owner(catalogueId);
-      if (current() && owner.ok && owner.value.item.headRevisionId === revisionId) navigation.replace(structure);
+      if (current() && owner.ok && owner.value.item.headRevisionId === revisionId) navigation.replace(revisionId);
     } catch {
       // The write succeeded. Keep the receipt and the link to reopen the book even if the outline is unavailable.
     }

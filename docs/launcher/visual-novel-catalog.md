@@ -13,7 +13,8 @@ separated by commas. Leave unknown values blank.
    to the public [VNDB Kana API](https://api.vndb.org/kana). No REZICS or VNDB account is needed.
    Search is optional. Starting the launcher, opening Catalog, installing a game, typing and reconnecting
    make no lookup requests.
-2. Compare titles by original script, developer and release date. A short code separates identical matches. **Review** shows each
+2. Compare titles by original script, developer, release date and VNDB ID. **Next page** and **Previous page**
+   request one page at a time. **Back to matches** keeps your page and draft. **Review** shows each
    proposed value beside any value it would replace. Only empty fields are preselected.
 3. Choose the fields to copy. Check related developer names and IDs together. **Copy selected fields**
    updates the editable draft. Correct any mismatches, then save or discard the draft.
@@ -28,10 +29,11 @@ leave the current artwork untouched.
 
 The [catalog contract](../../packages/launcher-contract/src/visual-novel-catalog.ts) carries only reviewed
 text and an instance-specific revision. The [provider](../../packages/launcher-core/src/plugins/visual-novel-catalog.ts)
-receives a query and cancellation signal. It has no access through that interface to installation paths,
+receives a query, page number and cancellation signal. It has no access through that interface to installation paths,
 accounts, game files or reading history. The bundled provider sends one HTTPS POST to
-`https://api.vndb.org/kana/vn` for up to eight matches. Title searches use search rank. An exact ID
-uses the ID filter. The original title comes from the main entry in the titles array.
+`https://api.vndb.org/kana/vn` per page of up to eight matches. Title searches use search rank and the
+provider's `more` flag. An exact ID uses the ID filter on the first page only. The original title
+comes from the main entry in the titles array.
 
 Main accepts no renderer-supplied URL, rejects path-like queries and restricts search text to 120 characters.
 The shared catalog transport rejects redirects, limits responses to 5 MiB and times out after 20 seconds.

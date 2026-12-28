@@ -25,7 +25,8 @@ import { writeConversation, type ConversationImport, type ConversationFormat } f
 import { Check, Pager, Warnings, toggle } from './controls';
 import { formats, safeName } from './bundle';
 import { useConversations } from './conversation-services';
-import { Compare, Context, KnowledgeCopy, speaker } from './research';
+import { Compare, Context, KnowledgeCopy } from './research';
+import { MessageChoice, speaker } from './message-choice';
 import { plan, project, selection, scopes, type Plan } from './projection';
 
 type Props = { initial: ConversationImport; back: () => void; save: (item: ConversationImport) => Promise<() => void> };
@@ -183,24 +184,15 @@ export function Review({
             }}
           />
           {!choosingCurrent && scope !== 'all' && scope !== 'chosen' && (
-            <ChoiceField
+            <MessageChoice
               label="Message"
+              record={c}
+              current={initial.currentId}
               value={focus}
               onValueChange={(id) => {
                 change({ focus: id });
                 locate(id, false);
               }}
-              items={messages.map(({ m, i, who, text }) => ({
-                value: m.id,
-                label:
-                  '#' +
-                  (i + 1) +
-                  ' ' +
-                  who +
-                  (m.id === initial.currentId ? ' (current)' : '') +
-                  ' · ' +
-                  text.slice(0, 45),
-              }))}
             />
           )}
           {hasBranches && (

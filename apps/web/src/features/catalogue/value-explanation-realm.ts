@@ -8,6 +8,7 @@ import { pageContext } from '../pages/page-model';
 import { isRecord, pageText, spoilerLevel } from '../pages/shared';
 import { loadSubjectPage, PageReadError } from '../pages/subject-page-load';
 import { subjectBody } from '../pages/subject-read';
+import { readClassificationSource } from '../pages/subject-classification-window';
 import {
   selectedStatement,
   valueFailure,
@@ -52,7 +53,7 @@ export async function readRealmValue(
       const slot = Object.entries(planned.reads).find(([, item]) => item.kind === 'subject' && item.id === id);
       return valueFailure(slot ? (source.reads[slot[0]]?.status ?? 503) : 503);
     }
-    const { subject, related, documents } = read;
+    const { subject, documents } = read;
     if (subject.id !== id || subject.context !== context) return { kind: 'unavailable' };
     const title = pageText(subject.labels, locale, originalLanguage(subject));
     const page: ValuePage = {
@@ -67,7 +68,12 @@ export async function readRealmValue(
       labels: {},
       related: {},
     };
-    const selected = selectedStatement(subject, input);
+    const later = input.relationCursor
+      ? await readClassificationSource(client, input, authorization ? { authorization } : {}, signal)
+      : undefined;
+    if (input.relationCursor && !later) return { kind: 'unavailable' };
+    const selected = later?.selected ?? selectedStatement(subject, input);
+    const related = later ? { ...read.related, ...later.related } : read.related;
     const reader = await preferences.catch(() => defaultReader);
     signal.throwIfAborted();
     if (!selected || spoilerLevel(selected) > reader.spoilerLevel) {

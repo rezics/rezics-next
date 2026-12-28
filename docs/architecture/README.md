@@ -29,6 +29,17 @@ to compare a new service boundary with the existing local operation.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
    owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
+After publication, [worktree closeout](../../CONTRIBUTING.md#worktree-lifecycle) compares added and
+edited production sources with the previous Origin tip. It reports newly written imports of private
+entries and forbidden dependencies, including type imports. Follow the source line with
+`bun run guide --path <target>` for the owning contract. Advice uses the published source paths,
+aliases and package exports, even when the primary checkout has local edits.
+
+Closeout inspects up to 1,024 changed JS/TS sources in batches of 128 with an 8 MiB limit per Git
+request. It prints the first eight issues and a command to inspect the full list. An unavailable
+lookup leaves publication intact. Use the comparison with a [captured base](#commands-and-exit-codes)
+to investigate wider changes such as cycles, changed package exports or rules affecting unchanged callers.
+
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the
 [three dependencies](bindings.md#benchmarks) for the concrete entries.
@@ -60,6 +71,7 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | --- | --- |
 | `bun scripts/architecture.ts --map services/kernel/src/benchmarks apps/web/src/benchmarks` | Show matching owners, public entries and dependencies for repository-relative paths. Include all owner rows and the neighboring modules if they fit |
 | `bun scripts/architecture.ts --map` | Compact module map, capped at 6,800 characters. Consult the manifest for omitted entries |
+| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Inspect all direct import additions between commits using the published entry points, without a graph scan |
 | `bun scripts/architecture.ts` | Check the manifest, production graph and baseline, then refresh the cache |
 | `bun scripts/architecture.ts --changed <files...>` | Recheck the listed edges against the cached graph |
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |

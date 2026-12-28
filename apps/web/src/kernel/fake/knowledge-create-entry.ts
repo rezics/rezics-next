@@ -1,4 +1,4 @@
-import { admitReferenceManifest, type KnowledgeReference, type ReferenceDraft } from '../../knowledge/reference-model';
+import { admitCommandReferences, type KnowledgeReference, type ReferenceDraft } from '../../knowledge/reference-model';
 import { fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
@@ -268,7 +268,7 @@ export const routes: FakeRoute[] = [
       let references: readonly KnowledgeReference[] | null;
       try {
         const snapshot = parseDocument(body.body);
-        references = admitReferenceManifest(snapshot, body.references);
+        references = admitCommandReferences(snapshot, body.references);
         if (!references) return invalid;
         canonical = serializeDocument(snapshot);
       } catch {
@@ -342,7 +342,7 @@ export const routes: FakeRoute[] = [
       if (body.expectedHeadRevisionId !== revision.head)
         return { status: 412, code: 'precondition_failed', effect_status: 'not_applied', headers: privateHeaders };
       const snapshot = parseDocument(body.body);
-      const references = admitReferenceManifest(snapshot, body.references);
+      const references = admitCommandReferences(snapshot, body.references);
       if (!references) return invalid;
       visit.document = { ...visit.document, title: body.title, canonical: serializeDocument(snapshot), references };
       revision.head = crypto.randomUUID();

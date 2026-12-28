@@ -4,7 +4,7 @@ import { facetProperties, relationFacetProperty } from '@rezics/filter';
 import type { Pool } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
-import type { IndexedStatement } from '../search/source.ts';
+import type { IndexedStatement } from '../search/index.ts';
 import { readRelease } from './definition-release-read.ts';
 import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import { withoutFencedEntries } from './fences.ts';
@@ -15,6 +15,7 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { projectSelectedCreditsInSnapshot } from './credit-search.ts';
 import { creditSearchProperties, type SelectedCredit } from './credit-search-selection.ts';
 
+import type { CanonicalStatementInput } from './contract/identity-epoch-ports.ts';
 import { canonicalStatementBodyBytes } from './contract/identity-search-statement-bounds.ts';
 import {
   SEARCH_INDEX_PROVENANCE_BYTES,
@@ -75,7 +76,6 @@ SELECT route,subject_id::text,slot_id::text,candidate_id::text,property,rank,ord
 FROM selected WHERE ordinal_in_window>$3
 ORDER BY ordinal_in_window`;
 
-export type CanonicalStatementInput = Readonly<{ keys: number; digest: string; release: string }>;
 type Selected = SelectedCredit & {
   concealed: boolean;
   oversized_source: boolean;

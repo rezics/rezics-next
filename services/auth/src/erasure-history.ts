@@ -2,7 +2,7 @@ import type { AuthErasureBarrier, AuthErasureSource, TrustedAccessPorts } from '
 import type { Pool } from 'pg';
 import { beginAuthReceivingClosure, recordAuthReceivingCopy } from './receiving-closure.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { NATIVE_PHASE_END, nativePhaseComplete } from './erasure-role-upgrade.ts';
+import { NATIVE_PHASE_END, nativePhaseComplete } from './erasure-phases.ts';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
 import { createAuthSdkRetirementInvocation } from './sdk-retirement-fence.ts';
 import { copyTransaction, completeCopy, eraseCopy } from './erasure-copy.ts';

@@ -1,3 +1,4 @@
+import type { SessionPresence } from './store.ts';
 import { websiteOriginFields } from '../../../../packages/auth-contract/src/website-origins.ts';
 import { cookie, SESSION_COOKIE } from './cookies.ts';
 
@@ -50,6 +51,17 @@ function isExactOrigin(value: string): boolean {
 
 export function newCsrfToken(): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(16)));
+}
+
+// A request cannot treat an incomplete identity as an authenticated session.
+export function isActiveSession(value: SessionPresence): value is Extract<SessionPresence, { signedIn: true }> {
+  return (
+    value.signedIn === true &&
+    typeof value.subject === 'string' &&
+    value.subject.length > 0 &&
+    typeof value.csrfToken === 'string' &&
+    value.csrfToken.length > 0
+  );
 }
 
 export function csrfTokenMatches(expected: string | undefined, supplied: string | null): boolean {

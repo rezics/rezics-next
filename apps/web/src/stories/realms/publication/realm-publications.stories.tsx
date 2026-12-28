@@ -12,6 +12,7 @@ import { storyPublicationReview, type StoryDecision } from '../../../kernel/fake
 import realmRecording from '../../../kernel/recorded/realm.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
+import { BookRealmPublication } from '../../../features/catalogue/book-realm-publication';
 import { communityPublicationVisitHref } from '../../../features/pages/subject-visit-navigation';
 import { realmShelfReturn } from '../../../community/realm-reading-return';
 import { communityCurrentClaim } from '../claims/community-current-claim';
@@ -95,6 +96,82 @@ function PublicationStory({ children, signedOut = false }: { children: ReactNode
 }
 
 const sendUnavailable = async () => ({ kind: 'unavailable' as const });
+
+function BookShelves() {
+  const book = subjects[0]!;
+  return (
+    <PublicationStory>
+      <div className="mx-auto max-w-3xl p-4 sm:p-8">
+        <BookRealmPublication
+          work={book.id}
+          title={selectedTitle()}
+          transport={{
+            inventory: async (work, _signal, cursor) => {
+              if (work !== book.id) return { kind: 'denied' };
+              if (cursor !== undefined && cursor !== 'later-shelves') return { kind: 'stale' };
+              return {
+                kind: 'read',
+                reader: 'story-viewer',
+                value: {
+                  scope: 'same-home',
+                  allRealms: 'preparing',
+                  state: 'ready',
+                  items: cursor ? [{ realmId: realm.realmId, title: realm.title }] : [],
+                  next: cursor ? null : 'later-shelves',
+                },
+              };
+            },
+            prepare: async ({ realmId, subjectId }) => {
+              if (realmId !== realm.realmId || subjectId !== book.id) return { kind: 'denied' };
+              return {
+                kind: 'ready',
+                preparation: review(book, {
+                  verdict: 'adopt',
+                  publicationId: book.publicationId,
+                  decidedAt: publicationsRecording.items[0]!.publishedAt,
+                }),
+              };
+            },
+            send: async () => ({ kind: 'denied' }),
+          }}
+        />
+      </div>
+    </PublicationStory>
+  );
+}
+
+async function findBookShelves(canvasElement: HTMLElement) {
+  const view = within(canvasElement);
+  const heading = m.realm_publication_same_home_heading();
+  const shelf = within(await view.findByRole('region', { name: heading }));
+  await userEvent.click(shelf.getByRole('button', { name: m.realm_publication_same_home_read() }));
+  await expect(await shelf.findByText(m.realm_shelf_sparse({ shelf: heading }))).toBeVisible();
+  await expect(shelf.queryByText(m.realm_publication_same_home_empty())).toBeNull();
+  await userEvent.tab();
+  await expect(shelf.getByRole('button', { name: m.realm_publication_same_home_next() })).toHaveFocus();
+  return { view, shelf };
+}
+
+export const BookSameHomeSparse: Story = {
+  render: () => <BookShelves />,
+  play: async ({ canvasElement }) => {
+    await findBookShelves(canvasElement);
+  },
+};
+
+export const BookSameHomeReview: Story = {
+  render: () => <BookShelves />,
+  play: async ({ canvasElement }) => {
+    const { view, shelf } = await findBookShelves(canvasElement);
+    await userEvent.keyboard('{Enter}');
+    await expect(await shelf.findByRole('button', { name: realm.title })).toHaveFocus();
+    await expect(shelf.queryByRole('button', { name: m.realm_publication_same_home_next() })).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('button', { name: m.realm_publication_withdraw() })).toBeEnabled();
+    await expect(view.getByRole('textbox', { name: m.realm_publication_destination() })).toHaveValue(realm.realmId);
+  },
+};
+
 function Example({
   mode = 'ready',
   signedOut = false,

@@ -194,10 +194,10 @@ Escape closes the current disclosure and restores focus to its control.
 A single paged list owns its heading and continuation. The frame adds a page heading only for documents with
 several groups or without a list heading. It never repeats a list's continuation.
 
-Relations retain one native page per stream: successful More replaces it, pending or transport failure
-preserves its exact retry, native refusal removes it, and repeated cursors or 64 successful requests
-(including the supplied page, excluding retries) require a native first-page restart; empty pages follow
-their actual continuation and announcements count only the accepted window.
+Each relation stream retains one native page. More replaces it on success. Pending or transport failure
+preserves its exact retry and native refusal removes it. Follow every continuation, including on empty
+pages. The [cursor history](../../apps/web/src/search/visited-pages.ts) keeps twelve recent tokens and
+one doubling checkpoint per stream. A cycle requires a first-page restart. Announce only the accepted window.
 
 An owned relation continuation passes its TanStack abort signal through the server Request to the native
 page fetch; retirement is best-effort, and current owner, representation and admission checks decide whether

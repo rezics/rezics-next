@@ -16,7 +16,8 @@ import { performanceAmbientTree } from './performance-ambient';
 // Controlled transport boundaries exercise the installed session query, without a native service or database.
 let requests = 0;
 let requestFails = false;
-let nativeRead: () => Promise<boolean | { signedIn: boolean; subject: string; csrfToken: string }> = async () => false;
+const signedOut = { signedIn: false, csrfToken: null } as const;
+let nativeRead: () => Promise<unknown> = async () => signedOut;
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => {
@@ -220,13 +221,13 @@ describe('Recover Settings after an initial session read failure without weakeni
       expect(requests - before).toBe(3);
       expect(invalidations).toBe(0);
       requestFails = false;
-      const read = deferred<boolean>();
+      const read = deferred<typeof signedOut>();
       nativeRead = () => read.promise;
       const retry = retrySettingsSession(client, invalidate);
       expect(retrySettingsSession(client, invalidate)).toBe(retry);
       expect(client.getQueryState(sessionQuery.queryKey)?.fetchStatus).toBe('fetching');
       expect(client.getQueryData(sessionQuery.queryKey)).toBeUndefined();
-      read.resolve(false);
+      read.resolve(signedOut);
       // Wait for the shared read to finish while the guarded route remains pending.
       await client.fetchQuery(sessionQuery);
       expect(retrySettingsSession(client, invalidate)).toBe(retry);
@@ -270,7 +271,7 @@ describe('Recover Settings after an initial session read failure without weakeni
       await retrySettingsSession(client, invalidate);
       expect(requests - before).toBe(2); // Infinity freshness does not turn Retry into a cache hit.
       expect(invalidations).toBe(0);
-      nativeRead = async () => true;
+      nativeRead = async () => ({ signedIn: true, csrfToken: 'missing-subject' });
       await retrySettingsSession(client, invalidate);
       expect(invalidations).toBe(0);
       nativeRead = async () => ({ signedIn: true, subject: 'other-viewer', csrfToken: 'other-token' });

@@ -46,10 +46,8 @@ async function authorized<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-export function passageNotebookRoutes(
-  app: ReturnType<typeof createApp>,
-  dependencies: Pick<HostedReadingRouteDependencies, 'pool' | 'access' | 'clock' | 'content'>,
-) {
+export function passageNotebookRoutes(app: ReturnType<typeof createApp>, dependencies: HostedReadingRouteDependencies) {
+  const cursor = t.String({ minLength: 1, maxLength: 4096 });
   const passageNotebookSchema = notebookSchema();
   const batchLimit = PASSAGE_NOTEBOOK_MAX_SELECTION;
   const ordinal = t.Integer({ minimum: 0, maximum: PASSAGE_NOTEBOOK_MAX_ROWS - 1 });
@@ -92,6 +90,7 @@ export function passageNotebookRoutes(
   const service = () =>
     createPassageNotebook({
       pool: dependencies.pool,
+      tokens: dependencies.tokens,
       access: dependencies.access(),
       ...(dependencies.clock === undefined ? {} : { clock: dependencies.clock }),
       content: dependencies.content ?? requireHostedReadingPort(),
@@ -100,14 +99,25 @@ export function passageNotebookRoutes(
     .get(
       '/v1/libraryPassageNotebook',
       {
-        response: { 200: strict(passageNotebookSchema), ...failures },
+        query: t.Object({ cursor: t.Optional(cursor) }, closed),
+        transform: ({ request, set }) => {
+          set.headers['cache-control'] = 'private, no-store';
+          const query = new URL(request.url).searchParams;
+          if ([...query.keys()].some((key) => key !== 'cursor') || query.getAll('cursor').length > 1)
+            throw new ProblemError('invalid_request');
+        },
+        response: {
+          ...failures,
+          200: strict(t.Object({ notebook: passageNotebookSchema, nextCursor: t.Union([cursor, t.Null()]) }, closed)),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          409: problemSchema('stale_cursor'),
+        },
         detail: detail('passage_notebook.export', 'progress_session:list'),
       },
-      ({ actor, admission, job, set }) => {
-        set.headers['cache-control'] = 'private, no-store';
+      ({ actor, admission, job, query }) => {
         const owner = requireAccount(actor);
         return admission.run('normal', job, () =>
-          authorized(() => service().exportNotebook(owner, job.deadline, job.signal)),
+          authorized(() => service().exportNotebook(owner, query.cursor, job.deadline, job.signal)),
         );
       },
     )

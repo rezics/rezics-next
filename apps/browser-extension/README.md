@@ -70,6 +70,28 @@ removals. **Compare** takes two. In the [device library](src/capture/list.tsx), 
 appends to an ordered set of up to 32 clips. **Review** opens it. Preserve selections through filters.
 Keep the selection bar above rows and sets accessible. **Clear** focuses the heading or clip search.
 
+## Finding saved work
+
+In **Web clipper → Subjects**, enter a term and choose **Search this device**. This action reads saved
+conversation titles and sources, clips and private notes on this device. Temporary imports stay in the
+view where you opened them. The separate **Look up** action sends the term to REZICS.
+
+When both lists have several matches, switch between **Conversations** and **Clips and notes**.
+Each list keeps its own page. Try [Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey)
+with “Coast survey”. Open the Old ferry steps conversation from page two after inspecting the June 1 clip.
+The saved link opens one record in a workspace. Returning to Conversations loads the selection inventory.
+
+[Related](src/capture/related.tsx) follows the clip library cursor. Its conversation search walks the
+[summary index](src/library-store.ts) by descending save time and ID. A search reads at most 64 summaries
+per transaction, yields between reads and stops after finding the next match beyond the 20 shown.
+Changing the term cancels the search. Run it again to include newly saved records.
+
+For a long conversation, use [message search](src/message-choice.tsx) when choosing a branch, comparing
+replies or preparing context. Browse eight at a time or enter a message number such as `#10`, a speaker
+or words from the full message. Search in a preview uses only the reviewed copy and its displayed numbers.
+[Late branch](http://127.0.0.1:6011/?path=/story/connect-conversations--late-branch) follows the last of nine alternative
+answers back to the original question.
+
 ## Ownership
 
 | Change | Entry |
@@ -112,14 +134,15 @@ background listener. Closing Connect leaves the file for manual removal.
 
 ## Local clip library
 
-The side panel and `index.html?clips` read the same IndexedDB stores. The tab opens
-only saved material. A new capture compares the exact source address, mode and saved
-Markdown through one index lookup inside the write transaction. Title edits preserve
-the captured title for search. No lookup fetches the source page.
+The side panel and `index.html?clips` use one [IndexedDB schema](src/capture/saved.ts).
+Create clips, sets, selections and the three clip indexes together. The tab opens only
+saved material. New captures compare the exact source address, mode and saved Markdown
+in one index lookup during the write. Keep the captured title for search even when the
+reader renames the copy. No lookup fetches the source page.
 
-A second page previously scanned the first 20 matches again. Walk the descending
-`[captured, id]` index from the last displayed key. Each cancellable read examines
-at most 64 clips, retaining 20 summaries and one lookahead per page. A sparse text
+Walk the descending `[captured, id]` index from the last displayed key. Each
+cancellable read examines at most 64 clips, retaining 20 summaries and one
+lookahead per page. A sparse text
 search can still read the library once. A set page reads ten names and one lookahead
 in normalized name order. Each set holds up to 32 distinct IDs and its own revision.
 Compare revisions on replacement or deletion. Removing a clip never scans sets.
@@ -431,7 +454,7 @@ its [separate matching rules](../../packages/web-clipper/README.md#capture-and-r
 Each clip holds at most 48 non-overlapping ranges, each within a single
 part, and 512 UTF-16 units per note. The clip stores no extra quotation
 text. A write checks the revision in the existing transaction and replaces
-one bounded record. Old clips without ranges need no conversion.
+one bounded record.
 
 A clip with 21 marks exposes a failure in paging by clip alone. Seeking
 past its ID after 20 matches would lose the last one. The
@@ -453,8 +476,9 @@ Inspect the occupied Harbor clocks name, restore, then find the evening
 recording under Highlights. The story uses a sample file and in-memory stores.
 
 The [private JSON format](src/capture/backup.ts) carries saved copies and
-ordered sets. Set members are zero-based positions in the file. They never
-address device records. Check source admission, rebuild passage Markdown,
+ordered sets. Each copy requires both its captured and displayed titles.
+Set members use zero-based file positions. They never address device records.
+Check source admission, rebuild passage Markdown,
 validate the part, exact place and marks against the saved string and reject
 incomplete sets. Article Markdown remains text. Nothing in the file
 requests a site visit, grants permission or changes a template.

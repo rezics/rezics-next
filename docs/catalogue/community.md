@@ -86,10 +86,16 @@ question filter and choosing a custom question clears the range. Keep the place,
 
 On any Subject with a Reviews section, show the leading [review themes](../../services/kernel/src/content/discussions-contract.md#review-themes)
 and their review counts on Overview and full Reviews when supplied. Keep these separate from the optional
-editorial Post and the distribution of ratings. A theme opens full Reviews for the same Subject and place,
-starting at the first window and retaining the review order, text, question and score range. Opening a review
-and going Back restores that filtered window. Clear the selected theme independently, even when its current
-name or the matching list is unavailable. On continuation retain the choice without repeating old counts.
+editorial Post and the distribution of ratings. The six leading themes are shortcuts. On full Reviews,
+offer **Find a theme** even when counts are unavailable. Search public Concepts by name, continue through
+all matching Concepts or paste a supported Concept link or ID. Distinguish namesakes. Closing the search
+retires its pending reads. A readable Concept can have no matching reviews.
+
+Selecting a theme starts the first window of full Reviews for the same Subject and place. Keep the order,
+text, question and score range when setting, replacing or clearing `reviewTagId`. Opening a review and going
+Back restores that filtered window. Confirm the selected name from the Reviews response. Allow clearing
+the theme independently even when the name or matching list is unavailable. On continuation retain the
+choice without repeating old counts.
 
 When writing or editing a review, the author can choose up to five Concepts or clear their selection.
 Show automatic themes from the saved opening separately. Removing an embedded public Concept preview

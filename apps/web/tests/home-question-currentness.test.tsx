@@ -4,6 +4,7 @@ import {
   createHomeQuestionChoices,
   readHomeQuestion,
   readHomeQuestionPage,
+  readQuestionDirectory,
   type HomeQuestion,
   type QuestionPageResult,
   type QuestionPointResult,
@@ -40,6 +41,45 @@ test('Global question directory accepts one generated bounded page with its real
   });
   expect(new URL(requests[0]!.url).searchParams.get('limit')).toBe('20');
   expect(new URL(requests[0]!.url).searchParams.has('realm')).toBe(false);
+  expect(new URL(requests[0]!.url).searchParams.has('grain')).toBe(false);
+  expect(new URL(requests[0]!.url).searchParams.has('prefix')).toBe(false);
+});
+
+test('a Release lookup carries the literal prefix and cursor and admits a 200-code-point caption', async () => {
+  const realmId = '00000000-0000-7000-8000-000000000002';
+  const prefix = ' %_+';
+  const label = prefix + '𠮷'.repeat(196);
+  const row = {
+    ...globalQuestion,
+    realmId,
+    label,
+    grain: 'release' as const,
+    meaning: 'Can I distinguish the voices in this recording?',
+    scale: { min: 0, max: 4, displayStep: 1 },
+    lifecycle: { state: 'active' as const, revision: 1 },
+  };
+  const page = { ratingQuestions: [row], next: null };
+  const scope = { grain: 'release' as const, prefix };
+  const read = (client: ReturnType<typeof clientFor>['client']) =>
+    readQuestionDirectory(client, 'page+/=', undefined, undefined, realmId, scope);
+  const { client, requests } = clientFor(page);
+  expect(await read(client)).toEqual({ status: 'ready', page });
+  expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toEqual({
+    realm: realmId,
+    grain: 'release',
+    prefix,
+    cursor: 'page+/=',
+    limit: '20',
+  });
+  for (const invalid of [
+    { ...row, grain: 'work' },
+    { ...row, label: label + 'x' },
+  ]) {
+    expect(await read(clientFor({ ...page, ratingQuestions: [invalid] }).client)).toEqual({
+      status: 'unavailable',
+      code: 'invalid_question_response',
+    });
+  }
 });
 
 test('generated Realm lifecycle fields remain validated and cannot become a Global selection', async () => {

@@ -1,6 +1,16 @@
-import { catalogueExamples } from './catalogue-showcase';
+import type { FakeRoute } from '../fake-modules';
+import { catalogueExamples, catalogueSummary } from './catalogue-showcase';
 
 let revised = false;
+let changeDuringRead = false;
+export function changeSupperDuringRead() {
+  changeDuringRead = true;
+  return () => {
+    revised = false;
+    changeDuringRead = false;
+  };
+}
+
 export function reviseSupper() {
   revised = true;
   return () => {
@@ -55,12 +65,68 @@ function supper(updated: boolean) {
       ['tray', 'filling', 'ribbons'],
     ),
   ]);
+  const market = [
+    'Potatoes',
+    'Peas',
+    'Leeks',
+    'Carrots',
+    'Celeriac',
+    'Celery',
+    'Turnip',
+    'Chard',
+    'Parsley',
+    'Lentils',
+    'Stock',
+    'Onions',
+    'Thyme',
+  ].map((label, i) => item(30 + i, 'wd:Q2095', label));
+  const vegetables = market.map((_, i) =>
+    portion(30 + i, i + 1, i === 12 ? '+2' : '+80', i === 12 ? 'To finish' : 'For the pot'),
+  );
+  const stew = item(7, 'schema:Recipe', 'Market stew', [
+    fact('schema:recipeYield', { amount: '+3', unit: '1' }),
+    ...vegetables.slice(0, 12),
+  ]);
+  stew.revision = updated ? 2 : 1;
+  delete stew.relationCounts['wdt:P186'];
+  const ingredientRoute: FakeRoute = {
+    method: 'GET',
+    path: '/v1/subjects/' + stew.id + '/relations',
+    story({ request }) {
+      if (revised !== updated) return;
+      const query = new URL(request.url).searchParams;
+      if (query.get('property') !== 'wdt:P186') return;
+      const cursor = query.get('cursor');
+      if (cursor && cursor !== 'between' && cursor !== 'last') return { status: 400 };
+      if (changeDuringRead && cursor) revised = true;
+      const relations = vegetables.map((statement, i) => ({
+        statement,
+        summary: catalogueSummary(market[i]!, null),
+        target: market[i]!.id,
+        external: null,
+      }));
+      return {
+        status: 200,
+        relations: updated ? relations : cursor === 'last' ? relations.slice(12) : cursor ? [] : relations.slice(0, 12),
+        next: updated || cursor === 'last' ? null : cursor ? 'last' : 'between',
+        ...(updated && { count: { value: relations.length, exact: true } }),
+        freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+      };
+    },
+  };
   const items = [
     soup,
     tart,
+    stew,
+    ...market,
     ...['Lentils', 'Carrots', 'Vegetable stock', 'Pastry'].map((label, i) => item(i + 3, 'wd:Q2095', label)),
   ];
-  return { soup, tart, routes: routes({ items, cover: () => null, active: () => revised === updated }) };
+  return {
+    soup,
+    tart,
+    stew,
+    routes: [ingredientRoute, ...routes({ items, cover: () => null, active: () => revised === updated })],
+  };
 }
 export const menu = supper(false);
 export const routes = [...menu.routes, ...supper(true).routes];

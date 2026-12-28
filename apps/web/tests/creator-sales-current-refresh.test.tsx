@@ -59,7 +59,8 @@ const {
   RouterProvider,
   useRouter,
 } = await import('@tanstack/react-router');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 
 const reads = await import('../src/checkout/creator-sales');
@@ -96,7 +97,7 @@ afterAll(async () => {
 
 test('a foreign refresh replaces a seeded sale with unavailable and healthy rotation cannot revive it', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keep = lifetime.subscribe(() => {});
   const session = (csrfToken: string) => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: A, csrfToken });
@@ -252,7 +253,7 @@ test('supported departure restores only the exact sale on the original admitted 
 
 test('three windows return through exact Previous and failed Restart retry without retaining inspection', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keep = lifetime.subscribe(() => {});
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: A, csrfToken: 'window-visit' });
   const snapshot = lifetime.getSnapshot();
@@ -461,7 +462,7 @@ test('three windows return through exact Previous and failed Restart retry witho
 
 test('a delayed move superseded at the same cursor retires its path before a fresh movement and exact retry', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keep = lifetime.subscribe(() => {});
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: A, csrfToken: 'route-visit' });
   const snapshot = lifetime.getSnapshot();

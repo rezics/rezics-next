@@ -177,14 +177,9 @@ export function OwnClassificationsWorkspace({
     const leave = decision ? await decision() : !protectedEditor();
     if (moving.current?.token === token) moving.current = null;
     if (!leave || !current()) return;
-    const target = {
-      cursor,
-      selected:
-        frontier.selected ??
-        (selected ? { subjectId: selected.subjectId, associationId: selected.associationId } : null),
-    };
+    // Each cursor is bound to the original promotion, including an unpinned visit.
     commands?.retire?.();
-    onNext(target, keyboard);
+    onNext({ cursor, selected: frontier.selected }, keyboard);
   }
   const path = `/${options.locale}/library/classification-assessments`;
   function visitHref(address: ClassificationFrontier) {

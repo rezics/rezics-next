@@ -2100,8 +2100,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     }
     const initial = await humanProof(headers);
     const sessionId = proofSources.get(initial)!.id;
-    if (initial.account_id !== text(body.account_id) || !isSignInAuthenticationMethods(initial.amr))
-      throw new Denied();
+    if (initial.account_id !== text(body.account_id) || !isSignInAuthenticationMethods(initial.amr)) throw new Denied();
     if (initial.amr[0] === 'federated' && op !== 'status') throw new StepUpRequired();
     return nativeAuthenticatorTransaction(initial.client_id, async (connection) => {
       const held = await lockEmailChangeOwner(connection, initial.account_id);
@@ -3654,7 +3653,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return await social.callback(request);
         }
         if (url.pathname.startsWith('/signin/social/')) {
-          if (url.origin !== options.issuer || url.search || request.headers.has('authorization')) throw new Denied(400);
+          if (url.origin !== options.issuer || url.search || request.headers.has('authorization'))
+            throw new Denied(400);
           if (request.method === 'GET' && url.pathname === '/signin/social/links')
             return await socialLinks(request.headers);
         }
@@ -4033,10 +4033,14 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (request.headers.get('origin') !== options.issuer) throw new Denied(403);
           const human = await humanProof(request.headers);
           const result = await database.query(
-            'SELECT id,name,"createdAt" AS created_at,last_used_at FROM passkey WHERE "userId"=$1 ORDER BY id LIMIT 32',
-            [human.account_id],
+            'SELECT id,name,"createdAt" AS created_at,last_used_at FROM passkey WHERE "userId"=$1 ORDER BY id LIMIT $2',
+            [human.account_id, securityResponseLimits.passkeys + 1],
           );
-          return json({ passkeys: result.rows.map(securityPasskey) });
+          const limit = securityResponseLimits.passkeys;
+          return json({
+            passkeys: result.rows.slice(0, limit).map(securityPasskey),
+            truncated: result.rows.length > limit,
+          });
         }
         if (consentRead) {
           const human = await humanProof(request.headers);

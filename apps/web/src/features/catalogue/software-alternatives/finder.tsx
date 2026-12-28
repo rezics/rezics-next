@@ -13,20 +13,23 @@ import { SearchRecovery } from '../../../search/search-recovery-view';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../../search/visited-pages';
 import { csrfHeaders } from '../../../session/browser-state';
-import type { SoftwareDestination } from '../software-releases/model';
+import type { ReleaseLinks, SoftwareDestination } from '../software-releases/model';
+import type { ReleaseBrowser } from '../software-releases/file-model';
+import { ReleaseDestinations } from '../software-releases/destinations';
 import { useReadingSuspension } from '../subject-comparison/picker';
 import { Decision } from './decision';
 import { capacity, type Shortlist } from './shortlist';
 import { Review } from './review';
 import { searchReleases } from '../../../search/software-releases';
 
-export type Needs = { text: string; store: string; system: string; license: string };
+export type Needs = { text: string; store: SoftwareDestination | undefined; system: string; license: string };
 type Props = {
   owner: string;
   id: string;
   locale: string;
   current: () => boolean;
-  stores: SoftwareDestination[];
+  stores: ReleaseLinks | undefined;
+  browser: ReleaseBrowser | undefined;
   licenseLabel: string;
   shortlist: Shortlist;
   review: boolean;
@@ -36,7 +39,7 @@ type Props = {
 };
 type Visit = { needs: Needs; cursor: string | undefined; trail: PageTrail };
 type Read = Awaited<ReturnType<typeof searchReleases>>;
-const initial = { text: '', store: '', system: '', license: '' };
+const initial = { text: '', store: undefined, system: '', license: '' };
 
 function options(stores: SoftwareDestination[]) {
   const items = [...new Map(stores.map((store) => [store.id, store])).values()];
@@ -54,6 +57,7 @@ function options(stores: SoftwareDestination[]) {
 function Criteria({
   locale,
   stores,
+  browser,
   licenseLabel,
   needs,
   apply,
@@ -92,17 +96,28 @@ function Criteria({
     >
       {field('text', m.software_alt_task({}, o), m.software_alt_example({}, o))}
       {!valid && <p role="alert">{m.search_query_limit_error({}, o)}</p>}
-      {stores.length > 0 && (
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor={name}>{m.software_alt_store({}, o)}</FieldLabel>
-          <ChoiceField
-            id={name}
-            wrap
-            items={[{ value: '', label: m.software_alt_any({}, o) }, ...options(stores)]}
-            value={draft.store}
-            onValueChange={(store) => edit({ ...draft, store })}
-          />
-        </Field>
+      {stores && (stores.targets.length > 0 || (browser && stores.browse)) && (
+        <ReleaseDestinations links={stores} browser={browser} locale={locale}>
+          {(targets) => {
+            const choices = draft.store ? [draft.store, ...targets] : targets;
+            if (!choices.length) return null;
+            return (
+              <Field className="gap-1.5">
+                <FieldLabel htmlFor={name}>{m.software_alt_store({}, o)}</FieldLabel>
+                <ChoiceField
+                  id={name}
+                  wrap
+                  items={[{ value: '', label: m.software_alt_any({}, o) }, ...options(choices)]}
+                  value={draft.store?.id ?? ''}
+                  onValueChange={(value) => {
+                    const item = choices.find(({ id }) => id === value);
+                    edit({ ...draft, store: item ? { id: item.id, label: item.label } : undefined });
+                  }}
+                />
+              </Field>
+            );
+          }}
+        </ReleaseDestinations>
       )}
       <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
         {field('system', m.software_alt_system({}, o), 'Linux')}
@@ -125,7 +140,7 @@ function Criteria({
 }
 
 export default function Finder(props: Props) {
-  const { id, locale, current, stores, owner, shortlist, review, show } = props;
+  const { id, locale, current, owner, shortlist, review, show } = props;
   const { list, temporary } = shortlist;
   const o = { locale: locale as never };
   const [visit, setVisit] = useState<Visit>();
@@ -153,7 +168,7 @@ export default function Finder(props: Props) {
     void readWithin(
       (signal) =>
         searchReleases({
-          data: { locale, owner, text, store, ...(cursor && { cursor }) },
+          data: { locale, owner, text, store: store?.id ?? '', ...(cursor && { cursor }) },
           headers: csrfHeaders(),
           signal,
         }),
@@ -233,14 +248,7 @@ export default function Finder(props: Props) {
           }}
         />
       );
-    const summary = [
-      needs.text,
-      options(stores).find((option) => option.value === needs.store)?.label,
-      needs.system,
-      needs.license,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const summary = [needs.text, needs.store?.label, needs.system, needs.license].filter(Boolean).join(' · ');
     function move(target: string | undefined, movement: PageMove) {
       request({ needs, cursor: target, trail: advanceTrail(trail, cursor, target, movement) });
     }

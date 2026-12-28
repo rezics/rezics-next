@@ -5,7 +5,7 @@ import * as start from '../.storybook/react-start';
 import type { CreatorSalesCurrentRead } from '../src/checkout/creator-sales';
 import { creatorSaleFixture } from '../src/kernel/fake/creator-sales';
 // creator sales cache/DOM regressions for integration. These use the actual session QueryClient,
-// viewerExposureLifetime and subject-scoped admission, without native or browser acceptance claims.
+// browserObservation and subject-scoped admission, without native or browser acceptance claims.
 mock.module('@tanstack/react-start', () => ({
   ...start,
   createIsomorphicFn() {
@@ -35,7 +35,8 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 
 const reads = await import('../src/checkout/creator-sales');
@@ -72,7 +73,7 @@ afterAll(async () => {
 
 test('sales retires late viewer, admission and address ABA results, retains accepted healthy rotation and never certifies a foreign empty page', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keep = lifetime.subscribe(() => {});
   const session = (subject = A, csrfToken = 'csrf-A') =>
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken });

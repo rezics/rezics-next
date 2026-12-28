@@ -1,3 +1,4 @@
+import { pinFixture } from '../../../../packages/launcher-core/test/fixtures/minecraft-installation';
 import { expect, spyOn, test } from 'bun:test';
 import { hostCli } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
@@ -96,8 +97,7 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
     const profiles = join(dataDir, 'minecraft-resources', 'versions', version);
     await mkdir(profiles, { recursive: true });
     await writeFile(join(profiles, `${version}.jar`), jar);
-    await writeFile(join(profiles, `${version}.json`), JSON.stringify(profile));
-    return { versionId: version, javaMajor: 21 };
+    return pinFixture(join(dataDir, 'minecraft-resources'), profile);
   });
 
   const { cli } = hostCli(dataDir, {

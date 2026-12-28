@@ -4,9 +4,8 @@
  * finalize/reopen operations. No in-memory plans, synthesized responses, parsing,
  * converter, transport, kernel writes or subject/native-id allocation here.
  * Existing RunStore contracts, leases, mass-disappearance and fence rules apply.
- * Existing classify, unscoped acknowledge and one-envelope caps remain unchanged;
- * scoped acknowledge forwards the actual record ownership guard. prepare is the
- * private bounded record-plan entry point, not a competing public bulk schema.
+ * Classify retains its one-envelope cap. Each acknowledgement names its record.
+ * Prepare validates a bounded private plan before dispatching its wire pages.
  *
  * prepare atomically validates <=1680 commands and <=2MiB JSON UTF-8 input bytes,
  * checks source/record/group ownership and duplicate keys over the ENTIRE plan,
@@ -24,8 +23,8 @@
  * Acknowledgements are actual public-shaped per-envelope results. Missing or
  * rejected commands remain pending; duplicate successful results are idempotent.
  * Unknown/cross-source/run/record result keys reject atomically against the
- * supplied record scope. Legacy unscoped acknowledgement keeps its contract. Record acknowledged metadata advances only after every expected
- * command/group resolves. Full baseline advances only after the entire run.
+ * supplied record scope. Record metadata advances only after every expected
+ * command and group resolves. The full baseline requires the entire run.
  * Zero-command plans require unchanged proof or explicit fenced-safe omissions;
  * an unfenced failure can never be discharged by another group's fence.
  *
@@ -43,7 +42,7 @@
  * substitute callbacks, static indexed flags, wall time or invented counters.
  * Summaries count SQLite statements and returned rows; buffer IO is not observed.
  */
-import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
+import type { BatchCommand } from '@rezics/definitions/bulk';
 import type { Evidence, Omission, Run, RunStoreDriver } from './imports-run-store-driver.ts';
 
 export const MISSING_RUN_PLANS_DRIVER =
@@ -60,7 +59,6 @@ export interface RunPlansDriver extends RunStoreDriver {
     recordKey: string,
     input: { commands: BatchCommand[]; omissions?: Omission[] },
   ): Promise<'new' | 'changed' | 'unchanged' | 'vanished'>;
-  acknowledge(run: Run, result: BatchWriteResult, scope?: { recordKey: string }): Promise<void>;
   measure<T>(operation: () => Promise<T>): Promise<{
     value: T;
     evidence: Evidence;

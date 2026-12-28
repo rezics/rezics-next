@@ -2,8 +2,8 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { AccessClient, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeAuthorItemKey, encodeAuthorItemKey } from './author-item-cursor.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,

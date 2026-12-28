@@ -19,7 +19,6 @@ async function films(text: string, signal: AbortSignal) {
   const choices = await searchSubjectChoices(text, signal, 'schema:Movie');
   return choices.filter((row) => row.type === 'schema:Movie');
 }
-const versions = (text: string, signal: AbortSignal) => searchSubjectChoices(text, signal);
 
 export function Reference({ item }: { item: EntityPickerSubject }) {
   return (
@@ -149,6 +148,8 @@ export function Match({
         placeholder={m.library_diary_transfer_movie()}
         src={coverSrc}
         search={films}
+        canSearchAll={searchSubjectChoices.canSearchAll}
+        searchPage={(text, signal, cursor) => searchSubjectChoices.page(text, signal, cursor, 'schema:Movie')}
         value={movie ? [movie] : []}
         suggestedSearch={{ query: row.name, label: m.library_diary_transfer_search() }}
         onValueChange={([next]) => {
@@ -210,7 +211,7 @@ export function Match({
                   placeholder={m.library_progress_version()}
                   label={m.library_progress_version()}
                   src={coverSrc}
-                  search={versions}
+                  search={searchSubjectChoices}
                   value={[]}
                   onValueChange={([next]) => setVersion(next)}
                 />

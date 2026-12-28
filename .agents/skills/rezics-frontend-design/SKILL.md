@@ -10,6 +10,9 @@ the surface owner's contract and the current product. Use the [review workspace]
 to keep the journey, evidence and next observation available to the next session.
 
 - Use the [product owner brief](../../../docs/development/interface-review.md#product-owner-brief) even when a ticket names one small defect.
+- Identify the [promise of each list or choice](../../../docs/development/feature-design.md#research-and-capacity).
+  Keep previews compact. Trace the first omitted candidate that would change the user's decision through
+  the full journey, including its return path. Find relevant examples with `bun run guide capacity`.
 - Enter through the user's starting point. Identify what they must recognize, the decision, its effect and
   where they return. Compare the destination and other instances of the same interaction. A list of API fields
   tells you what is available. Choose what belongs here and what needs to change upstream.

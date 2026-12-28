@@ -196,12 +196,12 @@ test('evicting a property frees its cache without dropping its selected predicat
   expect(host.querySelectorAll('input[type="hidden"][name="f.schema:p0"][value="retained"]')).toHaveLength(1);
 });
 
-test('the finite continuation allowance keeps the last window and offers an explicit restart', async () => {
+test('a long cursor cycle stops without replacing the last admitted facet window', async () => {
   const cursors: (string | undefined)[] = [];
   let page = 1;
   await replace(
     makeProps(
-      'finite',
+      'long-cycle',
       ready(
         Array.from({ length: 10 }, (_, index) => `window-0-${index}`),
         'cursor-0',
@@ -209,15 +209,16 @@ test('the finite continuation allowance keeps the last window and offers an expl
       async (facets) => {
         cursors.push(facets[0]?.cursor);
         const values = Array.from({ length: 10 }, (_, index) => `window-${page}-${index}`);
-        return ready(values, `cursor-${page++}`);
+        return ready(values, `cursor-${page++ % 19}`);
       },
     ),
   );
 
-  for (let index = 0; index < 64; index++) await act(async () => button(m.refinement_more_values()).click());
-  expect(cursors).toEqual(Array.from({ length: 64 }, (_, index) => `cursor-${index}`));
-  expect(host.textContent).toContain('window-64-0');
-  expect(host.textContent).not.toContain('window-63-0');
+  for (let index = 0; index < 64 && !host.textContent?.includes(m.refinement_restart()); index++)
+    await act(async () => button(m.refinement_more_values()).click());
+  expect(cursors.length).toBeGreaterThan(19);
+  expect(host.textContent).toContain(`window-${cursors.length - 1}-0`);
+  expect(host.textContent).not.toContain(`window-${cursors.length}-0`);
   expect(host.textContent).toContain(m.refinement_restart());
   expect(
     [...host.querySelectorAll('button')].some((node) => node.textContent?.trim() === m.refinement_more_values()),

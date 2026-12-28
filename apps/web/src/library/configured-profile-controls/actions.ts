@@ -23,6 +23,8 @@ function visitInput(input: unknown): ConfiguredVisitInput {
     locale,
     ...(copyCursor === undefined ? {} : { copyCursor }),
     ...(sessionCursor === undefined ? {} : { sessionCursor }),
+    ...(typeof record.sessionId === 'string' ? { sessionId: record.sessionId } : {}),
+    ...(typeof record.sessionUnit === 'string' ? { sessionUnit: record.sessionUnit } : {}),
     ...(scope === undefined ? {} : { scope }),
   };
 }
@@ -67,5 +69,7 @@ export function configuredVisitAddress(input: ConfiguredVisitInput) {
     locale: input.locale,
     copyCursor: input.copyCursor ?? null,
     sessionCursor: input.sessionCursor ?? null,
+    sessionId: input.sessionId ?? null,
+    sessionUnit: input.sessionUnit ?? null,
   };
 }

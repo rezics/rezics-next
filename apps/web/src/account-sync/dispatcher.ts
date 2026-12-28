@@ -1,36 +1,8 @@
-import { scope } from '@rezics/account-sync/core';
+import { deliveryHints, scope, syncAllowed } from '@rezics/account-sync/core';
 import { syncAreas, type SyncArea } from '@rezics/operations/account-sync';
-import { registerDispatcher, runSelection, signedIn, syncAllowed } from './controller';
+import { registerDispatcher, runSelection, signedIn } from './controller';
 import { loadSelection } from './registry';
 import { readHeads } from './remote';
-
-// On a device predating the journal, look for an existing account store once. Never open
-// every product's database on a new profile, or inspect guest records to discover data.
-// These are presence hints only. The product adapter verifies the owner and schema.
-async function existingStores(owner: string) {
-  const names = await indexedDB.databases?.().catch(() => undefined);
-  const db = names && new Set(names.map((entry) => entry.name));
-  const exists = (name: string) => !db || db.has(name);
-  const local = (prefix: string) => localStorage.getItem(prefix + owner) !== null;
-  return {
-    'reading-orders': exists('rezics-reading-orders'),
-    'chapter-marks': exists('rezics-chapter-marks'),
-    study: exists('rezics-reader-study'),
-    'passage-notes': exists('rezics-reader-comparisons'),
-    'comparison-notes': exists('rezics-reader-comparisons'),
-    'research-projects': exists('rezics-research-projects'),
-    'issue-marks': exists('rezics-author-updates'),
-    'issue-stars': exists('rezics-author-updates'),
-    'passage-bookmarks': exists('rezics-reader-device-passages'),
-    'reader-display': exists('rezics-reader-display'),
-    'rank-boards': exists('rezics-rank-account-' + owner),
-    shortcuts: local('rezics:product-shortcuts:1:member:'),
-    'reading-plans': local('rezics:club-readings:1:') || local('rezics:account-reading-plans:1:'),
-    benchmarks: local('rezics.benchmarks.sheet.v1:'),
-    'ending-guides': local('rezics.endings.v1:'),
-    'opening-scenarios': local('rezics.openings.scenario.'),
-  } satisfies Record<SyncArea, boolean>;
-}
 
 export function watchAccount(owner: string, signal: AbortSignal) {
   let timer: number | undefined;
@@ -44,36 +16,24 @@ export function watchAccount(owner: string, signal: AbortSignal) {
     if (!visible() || !syncAreas.some(enabled)) return;
     const heads = await readHeads(owner, signal);
     if (!heads || !visible()) return;
+    const hints = await deliveryHints(owner);
+    if (!visible()) return;
+    const seen = new Map<SyncArea, string>();
     const areas = syncAreas.filter(enabled);
-    const existing = areas.some((area) => !heads.has(area) && localStorage.getItem(key(area) + ':seen') === null)
-      ? await existingStores(owner)
-      : undefined;
     const run = async (area: SyncArea) => {
       if (!visible() || !enabled(area)) return;
       const name = key(area);
-      const dirty = localStorage.getItem(name + ':dirty');
-      const seen = localStorage.getItem(name + ':seen');
-      const head = heads.get(area) ?? 'empty';
-      if (!dirty && head === seen) return;
-      if (!dirty && seen === null && head === 'empty' && existing?.[area] === false) {
-        localStorage.setItem(name + ':seen', head);
-        return;
-      }
+      const edit = localStorage.getItem(name + ':edit');
+      const head = heads.get(area);
+      const hint = hints[area];
+      if (head === undefined && !edit && !hint?.pending) return;
+      const observed = JSON.stringify([head, edit, hint?.pending]);
+      if (observed === hint?.seen) return;
       const adapter = await loadSelection(owner, area);
       if (!visible() || !enabled(area) || adapter?.owner !== owner || adapter.area !== area) return;
       const complete = await runSelection(adapter);
-      // Hints only suppress idle work. Never advance on conflict, write, a racing
-      // edit or an incomplete read. Opening a product always consults its journal.
-      if (
-        complete &&
-        !signal.aborted &&
-        signedIn(owner) &&
-        enabled(area) &&
-        dirty === localStorage.getItem(name + ':dirty')
-      ) {
-        localStorage.setItem(name + ':seen', head);
-        if (dirty) localStorage.removeItem(name + ':dirty');
-      }
+      // A racing edit changes the next observation, even after this pass completed.
+      if (complete && !signal.aborted && signedIn(owner) && enabled(area)) seen.set(area, observed);
     };
     const worker = async () => {
       while (areas.length && visible()) {
@@ -85,6 +45,7 @@ export function watchAccount(owner: string, signal: AbortSignal) {
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    if (seen.size && !signal.aborted && signedIn(owner)) await deliveryHints(owner, { seen });
   };
   async function tick() {
     if (busy) {
@@ -115,7 +76,7 @@ export function watchAccount(owner: string, signal: AbortSignal) {
   }
   const wake = () => schedule(450);
   const changed = (event: StorageEvent) => {
-    if (!event.key || syncAreas.some((area) => event.key === key(area) || event.key === key(area) + ':dirty')) wake();
+    if (!event.key || syncAreas.some((area) => event.key === key(area) || event.key === key(area) + ':edit')) wake();
   };
   const stop = registerDispatcher(owner, wake);
   window.addEventListener('focus', wake, { signal });

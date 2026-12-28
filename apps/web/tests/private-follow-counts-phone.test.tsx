@@ -18,7 +18,8 @@ const { flushSync } = await import('react-dom');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { readFollowCounts } = await import('../src/library/private-follow-counts');
 const { PrivateFollowCountsPage } = await import('../src/library/private-follow-counts-page');
 const { m } = await import('../src/paraglide/messages.js');
@@ -62,7 +63,7 @@ let client: InstanceType<typeof QueryClient>;
 let releaseAdmission: () => void;
 let context: FollowCountsSearch;
 const setAdmission = (admitted: string[]) => {
-  const snapshot = viewerExposureLifetime(client).getSnapshot();
+  const snapshot = browserObservation(client).getSnapshot();
   if (snapshot.state !== 'signed-in') throw new Error('Expected current viewer observation');
   client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, { subject: viewer.subject, admitted });
 };
@@ -109,7 +110,7 @@ beforeEach(async () => {
   reply = (outgoing) => response(outgoing, 0);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', ...viewer });
-  releaseAdmission = viewerExposureLifetime(client).subscribe(() => {});
+  releaseAdmission = browserObservation(client).subscribe(() => {});
   setAdmission(['personal_library']);
   client.setQueryData(['exposure', 'anonymous'], []);
   router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: [contextHref] }) });

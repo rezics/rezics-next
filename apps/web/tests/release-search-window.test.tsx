@@ -263,16 +263,21 @@ test('direct opaque and preparing addresses stay unnumbered; progress, failure, 
   await finish(page('preparing-progress', 'preparing'));
   expect(host.textContent).not.toContain('Current edition');
   expect(link('previous')!.href).toContain('cursor=opaque');
+  for (let i = 1; i <= 13; i++) {
+    await click('retry');
+    await finish(page(`preparing-${i}`, 'preparing'));
+  }
   await click('retry');
+  expect(reads.at(-1)!.request.cursor).toBe('preparing-13');
   await finish(page('after-ready'));
   expect(host.textContent).toContain(m.release_search_window_address({}, { locale: 'en' }));
   expect(link('previous')!.href).toContain('cursor=opaque');
   await click('next');
   await finish(page(), 503);
   expect(host.textContent).not.toContain('Current edition');
-  expect(link('previous')!.href).toContain('cursor=preparing-progress');
+  expect(link('previous')!.href).toContain('cursor=preparing-13');
   await click('previous');
-  await finish(page('preparing-progress'));
+  await finish(page('preparing-13'));
   expect(link('next')).toBeNull();
   expect(host.textContent).toContain(m.release_search_window_repeated({}, { locale: 'en' }));
   await click('first');

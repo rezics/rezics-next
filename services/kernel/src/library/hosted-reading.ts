@@ -134,7 +134,11 @@ export function hostedReadingListBinding(
   owner: AccountActor,
   route: number,
   limit: number,
-  operation: 'library.hosted_reading.list' | 'library.passage_bookmarks.directory' | 'library.fic.list',
+  operation:
+    | 'library.hosted_reading.list'
+    | 'library.passage_bookmarks.directory'
+    | 'library.passage_notebook.export'
+    | 'library.fic.list',
 ): CursorBinding {
   return {
     operation,

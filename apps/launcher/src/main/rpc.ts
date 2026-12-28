@@ -65,10 +65,13 @@ function declaredHandlers(commands: readonly (keyof DesktopRpcHandlers)[], handl
 }
 
 export function createDesktopRpc(
-  { core, links, overlay, tasks, importVisualNovels }: Pick<
-    LauncherHost,
-    'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels'
-  >,
+  {
+    core,
+    links,
+    overlay,
+    tasks,
+    importVisualNovels,
+  }: Pick<LauncherHost, 'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels'>,
   getWindow: () => BrowserWindow | null,
   shelfOptions: DeviceOptions,
 ) {
@@ -197,15 +200,15 @@ export function createDesktopRpc(
   const host: HostRpcHandlers = {
     reviewLocalGameLocations: local.reviewLocalGameLocations,
     ...protectedGame.handlers,
-    searchInstallGames(text) {
+    searchInstallGames(text, cursor) {
       gameSearch?.abort();
       gameSearch = new AbortController();
-      return searchPublicGames(shelfOptions, text, gameSearch.signal);
+      return searchPublicGames(shelfOptions, text, gameSearch.signal, cursor);
     },
-    searchInstallPlatforms(text) {
+    searchInstallPlatforms(text, cursor) {
       platformSearch?.abort();
       platformSearch = new AbortController();
-      return searchPublicPlatforms(shelfOptions, text, platformSearch.signal);
+      return searchPublicPlatforms(shelfOptions, text, platformSearch.signal, cursor);
     },
     runCloudCommand: cloud.runCloudCommand,
     ...device.handlers,

@@ -92,7 +92,7 @@ export type OverlayInput = {
   session: (Omit<Session, 'lifetime' | 'protection'> & { gameJob?: true }) | null;
 };
 export type OverlayOutput =
-  | { v: 1; type: 'ready'; sessionFrameLimit?: typeof overlaySessionFrameLimit; shortcut?: OverlayShortcut }
+  | { v: 1; type: 'ready'; sessionFrameLimit: typeof overlaySessionFrameLimit; shortcut: OverlayShortcut }
   | { v: 1; type: 'hotkey-unavailable' }
   | { v: 1; type: 'webview2-unavailable'; runtimeDetected?: true }
   | { v: 1; type: 'session-status'; sessionId: string; attached: boolean }
@@ -151,7 +151,9 @@ export type VisualNovelDiscovery = {
 };
 export { rezicsSubjectIdPattern } from './subject-id.ts';
 export const maxVisualNovelSubjectQueryLength = 2048;
-export type VisualNovelSubjectMatch = { id: string; title: string; type: string };
+export const maxSubjectSearchCursorLength = 4864;
+export type VisualNovelSubjectMatch = { id: string; title: string; type: string; description?: string };
+export type VisualNovelSubjectPage = { matches: VisualNovelSubjectMatch[]; next: string | null };
 export type VisualNovelAssociationChange = {
   expectedSubjectId: string | null;
   subjectId: string | null;
@@ -247,7 +249,7 @@ export function sameMinecraftSelection(left: MinecraftSelection, right: Minecraf
 export type MinecraftCustomJava = { kind: 'custom'; executable: string };
 export type MinecraftJavaPolicy = { kind: 'managed' } | MinecraftCustomJava;
 export type MinecraftLaunchProfiles =
-  | { state: 'ready' | 'unverified' }
+  | { state: 'ready' }
   | { state: 'unavailable'; reason: 'storage' | 'source' }
   | { state: 'repairable'; selection: MinecraftSelection; revision: string; profiles: ('game' | 'loader')[] };
 
@@ -463,6 +465,7 @@ export type CatalogInstallPreview = ReleaseRef & {
 };
 
 export type ModrinthProject = { id: string; title: string; summary: string };
+export type ModrinthProjectPage = Page<ModrinthProject> & { truncated?: true };
 export type ModrinthVersion = {
   id: string;
   projectId: string;
@@ -498,7 +501,7 @@ export type InstalledPackage = {
     conflicts: { id: string; releaseId?: string }[];
     jarIds: string[];
     fileName: string;
-    integrity?: { size: number; algorithm: 'sha256' | 'sha512'; digest: string };
+    integrity: { size: number; algorithm: 'sha256' | 'sha512'; digest: string };
   };
   fileIssue?: 'missing' | 'damaged' | 'unavailable';
 };
@@ -621,7 +624,7 @@ export interface LauncherApi
   importInstance(input: LocalInstanceInput): Promise<Instance>;
   inspectVisualNovel(input: VisualNovelInspectionInput): Promise<VisualNovelInspection>;
   discoverVisualNovels(directory: string, signal?: AbortSignal): Promise<VisualNovelDiscovery>;
-  searchVisualNovelSubjects(query: string, signal?: AbortSignal): Promise<VisualNovelSubjectMatch[]>;
+  searchVisualNovelSubjects(query: string, signal?: AbortSignal, cursor?: string): Promise<VisualNovelSubjectPage>;
   readLinkedVisualNovelSubject(instanceId: string): Promise<VisualNovelSubjectMatch | null>;
   setVisualNovelAssociation(
     instanceId: string,
@@ -808,7 +811,7 @@ export interface LauncherApi
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;
   uninstallPackage(packageId: string, instanceId?: string): Promise<void>;
   setPackageEnabled(packageId: string, enabled: boolean, instanceId?: string): Promise<void>;
-  searchMods(instanceId: string, q: string): Promise<ModrinthProject[]>;
+  searchMods(instanceId: string, q: string, cursor?: string): Promise<ModrinthProjectPage>;
   modVersions(instanceId: string, projectId: string): Promise<ModrinthVersion[]>;
   previewModInstall(instanceId: string, versionId: string, signal?: AbortSignal): Promise<ModrinthInstallPreview>;
   installMod(instanceId: string, versionId: string, revision?: string, control?: PackageInstallControl): Promise<void>;
@@ -837,15 +840,14 @@ export function parseOverlayOutput(frame: string): OverlayOutput | undefined {
     const data: unknown = JSON.parse(frame);
     if (!data || typeof data !== 'object' || !('v' in data) || data.v !== 1 || !('type' in data)) return;
     if (data.type === 'ready') {
-      const shortcut = 'shortcut' in data ? data.shortcut : undefined;
-      if (shortcut !== undefined && !isOverlayShortcut(shortcut)) return;
-      return {
-        v: 1,
-        type: 'ready',
-        ...(shortcut && { shortcut }),
-        ...('sessionFrameLimit' in data &&
-          data.sessionFrameLimit === overlaySessionFrameLimit && { sessionFrameLimit: overlaySessionFrameLimit }),
-      };
+      if (
+        Object.keys(data).length !== 4 ||
+        !('shortcut' in data) ||
+        !isOverlayShortcut(data.shortcut) ||
+        !('sessionFrameLimit' in data) ||
+        data.sessionFrameLimit !== overlaySessionFrameLimit
+      ) return;
+      return { v: 1, type: 'ready', shortcut: data.shortcut, sessionFrameLimit: overlaySessionFrameLimit };
     }
     if (data.type === 'hotkey-unavailable') {
       return { v: 1, type: data.type };

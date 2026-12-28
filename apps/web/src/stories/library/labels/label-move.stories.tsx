@@ -3,7 +3,8 @@ import { within } from 'storybook/test';
 import { AuthoringDepartureBoundary } from '../../../threads/authoring-departure';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { sessionQuery } from '../../../session/query';
 import type {
   ConsolidationTransport,
@@ -256,7 +257,7 @@ function Move({
   const targets = fullShelf ? [target, summer] : [target];
   useEffect(() => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'story' });
-    const lifetime = viewerExposureLifetime(client);
+    const lifetime = browserObservation(client);
     const release = lifetime.subscribe(() => {});
     const snapshot = lifetime.getSnapshot();
     if (snapshot.state === 'signed-in') {

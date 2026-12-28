@@ -52,15 +52,7 @@ async function readOnce(id: string, locale: string): Promise<OfferPageData> {
     throw new Error('Kernel offer read failed');
   }
   const offer = result.data?.offer;
-  // Fail closed while the derived client/recordings await the wire-contract update.
-  if (
-    !offer ||
-    offer.id !== id ||
-    !('revision' in offer) ||
-    typeof offer.revision !== 'number' ||
-    !Number.isSafeInteger(offer.revision) ||
-    offer.revision < 1
-  )
+  if (!offer || offer.id !== id || !Number.isSafeInteger(offer.revision) || offer.revision < 1)
     throw dependencyUnavailable(503);
   if (!Number.isSafeInteger(offer.unitAmountMinor) || offer.unitAmountMinor <= 0) throw dependencyUnavailable(503);
   const moneyUnit = recordedMoneyUnit(offer);

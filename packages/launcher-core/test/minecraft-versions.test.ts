@@ -2,7 +2,7 @@ import { defaultFabricVersion, defaultMinecraftVersion } from '@rezics/launcher-
 import { MinecraftFolder } from '@xmcl/core';
 import { afterEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -188,8 +188,8 @@ test('rejects unknown versions and incompatible loaders before writing an instan
   expect(await launcher.listInstances()).toEqual([]);
 });
 
-test('creates the built-in pair offline and reads the exact legacy loader without altering the old record', async () => {
-  const { dataDir, launcher } = await fixture((async (_input: URL): Promise<Response> => {
+test('creates and reopens the exact built-in loader pair offline', async () => {
+  const { launcher, restart } = await fixture((async (_input: URL): Promise<Response> => {
     throw new Error('unexpected network call');
   }) as typeof fetch);
   const created = await launcher.createMinecraft({ name: 'Default', loader: 'fabric' });
@@ -199,26 +199,8 @@ test('creates the built-in pair offline and reads the exact legacy loader withou
     fabricVersion: defaultFabricVersion,
     prepared: false,
   });
-  const legacy = {
-    id: 'game-legacy',
-    kind: 'minecraft',
-    name: 'Legacy',
-    minecraft: { version: defaultMinecraftVersion, loader: 'fabric' as const, prepared: true },
-    installation: {
-      versionId: `fabric-loader-${defaultFabricVersion}-${defaultMinecraftVersion}`,
-      javaRuntime: 'java-runtime-delta',
-    },
-  };
-  const directory = join(dataDir, 'instances', legacy.id);
-  const file = join(directory, 'instance.json');
-  await mkdir(directory);
-  await writeFile(file, JSON.stringify(legacy));
-  const instances = await launcher.listInstances();
-  expect(instances.find(({ id }) => id === legacy.id)?.minecraft).toEqual({
-    ...legacy.minecraft,
-    fabricVersion: defaultFabricVersion,
-  });
-  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(legacy);
+  const instances = await restart().listInstances();
+  expect(instances.find(({ id }) => id === created.id)?.minecraft).toEqual(created.minecraft);
 });
 
 test('catalogue failures are retryable and oversized lists are refused', async () => {

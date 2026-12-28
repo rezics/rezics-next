@@ -26,7 +26,8 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    [local pre-push guard](scripts/check-local-dev-push.sh) in the Git hooks directory to reject other dev tips.
    If the repository already has a pre-push hook, have it run both checks on the same ref updates.
    After a push, the command reports [acceptance references](docs/development/delivery.md#reuse-a-decision)
-   and module registrations for removed files, plus new production files without a unique [owner](docs/architecture/README.md).
+   and module registrations for removed files, new production files without a unique owner and
+   [new imports across module boundaries](docs/architecture/README.md#changing-a-boundary) that need review.
    These lookups use the published revision outside both leases. Follow any hits with the owner.
 5. **Record completion.** Record the published commit, outcome and whether any checks ran. Retire task-owned stashes,
    tags, snapshots and recovery refs after verifying coverage and expected old values. Preserve unfinished work

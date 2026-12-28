@@ -105,6 +105,7 @@ import { atlasListHref } from '../../atlas/address';
 import { DefaultReaderProvider } from '../../shell/current-reading';
 import { quotationSource, typeExtends } from '@rezics/definitions/contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { RelationDiscovery } from './relation-discovery';
 import { WorkAudienceStatus } from './work-audience';
 import { libraryProfile } from '../../library/profiles';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
@@ -339,8 +340,8 @@ function splitHeaderDocument(document: PageDocument): { header?: PageDocument; r
   };
 }
 
-/** Invite first facts only when the admitted subject and its planned relation reads confirm emptiness. */
-function hasOnlyTitle(page: SubjectPageData): boolean {
+/** A title with an uncounted, unplanned relation needs discovery before it can be called empty. */
+function hasOnlyTitle(page: SubjectPageData): boolean | undefined {
   const read = subjectBody(page);
   if (
     !read ||
@@ -358,12 +359,24 @@ function hasOnlyTitle(page: SubjectPageData): boolean {
   )
     return false;
   const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
-  return Object.entries(plan.reads).every(([key, planned]) => {
+  const definitions = subjectCatalogueTagDefinitions(read.subject, page.catalogue);
+  // An unplanned outgoing relation can have a later page even when the Subject preview has no visible rows.
+  const unknown = new Set(
+    definitions?.types[read.subject.type]?.properties.filter((property) => {
+      const field = definitions.properties[property];
+      return (
+        field?.datatype === 'wikibase-item' && field.relation && read.subject.relationCounts[property] === undefined
+      );
+    }),
+  );
+  const empty = Object.entries(plan.reads).every(([key, planned]) => {
     if ((planned.kind !== 'links' && planned.kind !== 'relations') || planned.id !== page.subject) return true;
     const result = page.reads[key];
     if (result?.status !== 200 || !isRecord(result.body)) return false;
     const body = result.body;
     const rows = planned.kind === 'links' ? body.links : body.relations;
+    if (planned.kind === 'relations' && !planned.filter && !planned.type && !planned.cursor)
+      unknown.delete(planned.property);
     // Missing/withheld rows, unknown counts and an unfinished page cannot certify a title-only subject.
     return (
       Array.isArray(rows) &&
@@ -374,6 +387,7 @@ function hasOnlyTitle(page: SubjectPageData): boolean {
       body.count.exact === true
     );
   });
+  return empty && unknown.size ? undefined : empty;
 }
 
 /** The view's name and a way back to the subject, above the tabs of every view but the overview. */
@@ -1014,6 +1028,9 @@ export function SubjectPage({
           realm,
         )
       : undefined;
+  const releaseScope = softwareFacts?.kind === 'release' ? releaseFileScope(page, read, publicationReader) : undefined;
+  const releaseBrowser =
+    releaseScope && releasedDefinitions ? { scope: releaseScope, definitions: releasedDefinitions } : undefined;
   const softwareOverviewFacts =
     softwareFacts?.kind === 'application' ? (
       <SoftwareApplicationFacts
@@ -1028,7 +1045,7 @@ export function SubjectPage({
       <>
         <SoftwareReleaseFacts
           fields={softwareFacts}
-          fileScope={releaseFileScope(page, read, publicationReader)}
+          browser={releaseBrowser}
           locale={locale}
           realm={realm}
           returnTo={readingOrigin}
@@ -1044,6 +1061,7 @@ export function SubjectPage({
             page.context?.population.kind !== 'realm' &&
             read.subject.context === candidateContext && (
               <SoftwareAlternatives
+                browser={releaseBrowser}
                 source={page}
                 queryKey={communityQueryKey}
                 id={ratingTarget.id}
@@ -1488,6 +1506,7 @@ export function SubjectPage({
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
   const detailTop = readingLayout && !!composition.header && placesType(composition.header.content, 'SubjectHeader');
   const profileLead = detailTop && peopleFamily;
+  const ProfileConnections = profileLead === 'person' && titleOnly === undefined ? RelationDiscovery : NativeDisclosure;
   const profileCredit =
     profileLead === 'person' && read
       ? personCreditOrigin(currentHref, read.subject.id, locale, page.context?.id ?? read.subject.context, realm)
@@ -2828,16 +2847,11 @@ export function SubjectPage({
         {!overview && bar}
         {view === 'details' && softwareReading && overviewTags}
         {overview && !header && !gameOverview && afterHeader}
-        {overview &&
-        !readingOverview &&
-        read &&
-        !page.account &&
-        (read.subject.type === 'wd:Q2620972' ||
-          (read.subject.relationCounts?.['rezics:storyArc'] ?? 0) > 0 ||
-          (read.subject.statements['rezics:storyArc']?.length ?? 0) > 0) ? (
+        {overview && !readingOverview && read && !page.account ? (
           <StoryArcOverview
             address={currentAddress}
-            arcSubject={read.subject.type === 'wd:Q2620972'}
+            subject={read.subject}
+            definitions={vocabulary}
             source={page}
             reader={page.requestedReader ?? null}
             settings={reader}
@@ -3045,12 +3059,17 @@ export function SubjectPage({
                     />
                     {connections &&
                       (profileLead !== 'person' || !titleOnly || currentAddress.includes('#connections')) && (
-                        <NativeDisclosure
+                        <ProfileConnections
+                          key={
+                            titleOnly === undefined
+                              ? JSON.stringify([page.subject, currentAddress.includes('#connections')])
+                              : undefined
+                          }
                           label={m.subject_connections_title({}, { locale: locale as never })}
                           open={currentAddress.includes('#connections')}
                         >
                           {connections}
-                        </NativeDisclosure>
+                        </ProfileConnections>
                       )}
                   </CharacterAssociationBridge>
                   <CompositionRender
@@ -3194,6 +3213,7 @@ export function SubjectPage({
                     bookLead={bookLead}
                     locale={locale}
                     readingView={view}
+                    readerPreferencesPending={readerPreferencesPending}
                     reviewNode={page.continuation?.node ?? (typeof reviewNode === 'string' ? reviewNode : undefined)}
                     reviewsHref={viewHref('reviews')}
                     charactersHref={charactersHref}

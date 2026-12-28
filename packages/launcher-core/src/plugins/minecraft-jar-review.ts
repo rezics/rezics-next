@@ -223,7 +223,7 @@ export class MinecraftJarReviews {
             title: previous.title,
             version: previous.version,
             enabled: previous.enabled,
-            jarIds: previous.jarIds ?? (previous.jarId ? [previous.jarId] : []),
+            jarIds: previous.jarIds ?? [],
             file: await previousFile(folder, oldName, signal),
           },
         }),

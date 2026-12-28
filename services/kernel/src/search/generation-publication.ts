@@ -56,11 +56,8 @@ import type {
   PublicFilterConsumerContext,
   PublicFilterConsumerUnavailable,
 } from './public-filter-consumer-contract.ts';
-import {
-  SEARCH_IDENTITY_WRITER_CHUNK,
-  type SearchWriterPublicationFence,
-  type SearchWriterPublicationGuard,
-} from './writer-guard.ts';
+import { SEARCH_IDENTITY_WRITER_CHUNK } from './contract/indexing.ts';
+import type { SearchWriterPublicationFence, SearchWriterPublicationGuard } from './writer-guard.ts';
 import type { IndexAction, SubjectDocument } from './document.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryKey, DiscoveryRegistry, DiscoveryUnionKey } from './discovery.ts';
 import { createDiscoveryProjection, validateAccountPage } from './account-discovery.ts';

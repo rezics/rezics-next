@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
-  changeMembership,
+  requestRealmMembership,
   COVER_ROW_LIMIT,
   loadMyRealms,
   loadRealmPage,
@@ -199,7 +199,7 @@ test('my Realms is one page read, however many Realms the person has joined', as
 test('joining or leaving is one write', async () => {
   for (const action of ['join', 'leave'] as const) {
     const { client, env, request, counts, paths } = setup(10, true);
-    const outcome = await changeMembership(client, request('realms/by-address/atlas', 'POST'), env, {
+    const { outcome } = await requestRealmMembership(client, request('realms/by-address/atlas', 'POST'), env, {
       realmId: realm,
       action,
       idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',

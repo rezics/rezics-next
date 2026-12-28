@@ -87,7 +87,7 @@ async function fixture() {
     );
   }
   await act(async () => {
-    await controller.loadVersions();
+    await controller.navigateVersions('first');
     await controller.inspectVersion(older.exact);
     root.render(<View />);
   });
@@ -259,7 +259,7 @@ test('locale and admission replacement retire bodies, consent and coordinates an
     };
     let request!: Promise<boolean>;
     await act(async () => {
-      request = f.controller.loadVersions(true);
+      request = f.controller.navigateVersions('next');
     });
     await act(async () => {
       setAuthoringFixtureLocale('fr');
@@ -293,7 +293,7 @@ test('a version page resolved before the new locale renders cannot install its m
     f.port.versions = () => new Promise((resolve) => (finish = resolve));
     let request!: Promise<boolean>;
     await act(async () => {
-      request = f.controller.loadVersions(true);
+      request = f.controller.navigateVersions('next');
     });
     await act(async () => {
       setAuthoringFixtureLocale('fr');

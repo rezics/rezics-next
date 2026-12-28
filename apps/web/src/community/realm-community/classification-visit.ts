@@ -7,7 +7,8 @@ import {
   usePublicDiscussionAdmission,
   useOperationAdmission,
 } from '../../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { browserObservation } from '../../reader/lifetime/index';
 import { getLocale } from '../../paraglide/runtime.js';
 import { browserSessionOwner } from '../../session/browser-state';
 import { useSession } from '../../session/query';
@@ -29,10 +30,14 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     operation: Operation;
     publicRealm: boolean;
     target?: string;
+    position?: { owner: string; cursor: string } | undefined;
     isCurrent?(): boolean;
     expired?: boolean;
-    read(request: { subject: string; locale: string; signal: AbortSignal }): Promise<Private>;
-    readPublic(request: { subject: string | null; locale: string; signal: AbortSignal }): Promise<Public>;
+    read(request: { subject: string; locale: string; signal: AbortSignal }, cursor?: string): Promise<Private>;
+    readPublic(
+      request: { subject: string | null; locale: string; signal: AbortSignal },
+      cursor?: string,
+    ): Promise<Public>;
   },
 ) {
   const { publicHref: origin, state } = useLocation();
@@ -48,7 +53,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     lifetime?.current ?? standaloneCurrent,
     serverCurrent,
   );
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const reader = useSyncExternalStore(readers.subscribe, readers.getSnapshot, readers.getServerSnapshot);
   const viewer =
     reader.state === 'signed-in' && session.state === 'signed-in' && session.subject === reader.observation.subject
@@ -80,6 +85,10 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     publicRead,
     incarnation,
   ];
+  // A composer can advance privately within this visit, without borrowing a cursor from the return URL.
+  const positionOwner = JSON.stringify(queryKey);
+  const cursor = options.position?.owner === positionOwner ? options.position.cursor : undefined;
+  if (cursor) queryKey.push(cursor);
 
   function current() {
     const observed = readers.getSnapshot();
@@ -105,8 +114,8 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     queryFn: async ({ signal }) => {
       if (!current()) return { kind: 'denied' as const };
       const result = publicRead
-        ? await options.readPublic({ subject: viewer?.subject ?? null, locale, signal })
-        : await options.read({ subject: viewer!.subject, locale, signal });
+        ? await options.readPublic({ subject: viewer?.subject ?? null, locale, signal }, cursor)
+        : await options.read({ subject: viewer!.subject, locale, signal }, cursor);
       signal.throwIfAborted();
       return current() ? result : { kind: 'denied' as const };
     },
@@ -167,6 +176,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     locale,
     origin,
     owner,
+    positionOwner,
     publicRead,
     reader,
     path,

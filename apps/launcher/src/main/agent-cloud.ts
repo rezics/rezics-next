@@ -188,7 +188,7 @@ export function createCloud(ctx: Services) {
       }
       signal.throwIfAborted();
       const match = offer.public.matches.find(({ id }) => id === plan.subjectId);
-      const [live] = await core.searchVisualNovelSubjects(plan.subjectId, signal);
+      const [live] = (await core.searchVisualNovelSubjects(plan.subjectId, signal)).matches;
       if (!live || !match || live.id !== match.id || live.title !== match.title) throw stale;
       for (const action of plan.actions) {
         if (plan.completed.includes(action)) continue;
@@ -367,7 +367,7 @@ export function createCloud(ctx: Services) {
           available.push('library');
         }
         signal.throwIfAborted();
-        const matches = (await core.searchVisualNovelSubjects(title, signal))
+        const matches = (await core.searchVisualNovelSubjects(title, signal)).matches
           .filter(
             ({ id, title }) =>
               typeof id === 'string' &&

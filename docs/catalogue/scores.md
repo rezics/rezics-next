@@ -22,9 +22,9 @@ the whole work. Asking how much the reader likes one particular character would 
 
 The club named on a question tells the reader where it was defined. The group beside an average
 identifies whose answers it counts. To see [what changes with context](../relationships.md#what-changes-with-context),
-compare the **same** overall question for Global and club members. The
-[page configuration](../../apps/web/src/ratings/work-sources-config.ts) determines which additional
-question can appear. Creating one does not put it on every work.
+compare the **same** overall question for Global and club members. A community can define many questions.
+The [page configuration](../../apps/web/src/ratings/work-sources-config.ts) can nominate one for an invitation.
+Reviews lets you find active questions independently.
 
 ## Scores on pages
 
@@ -59,17 +59,21 @@ example, a merged book can still have your 0 while the destination has your 8. C
 score and original reference before you confirm **Clear answer**. The destination keeps its 8.
 You can see and clear only answers you still have permission to read.
 
-When a book shows community questions, choose **Community rating questions** by your cover rating
-to return to the first question in Overview. Check the wording and scale. **View or answer** reads
-your answer to that question on that work. Choose a point by touch or use Tab, Space and the arrow
-keys. Save the value and visibility together. The confirmed answer appears beside **Edit answer**.
-Return there to change it or confirm a clear. Once the page knows you have no answer, choose
-**Answer this question** to add one.
+Overview can offer one optional community question. Choose **Skip** to dismiss it for this visit.
+To explore other points of view, open **Reviews → Advanced ratings**. Pick a community that rated the
+work, look through your memberships or follows, or search public communities by name or address.
+Inspect its overall rating alongside Global, then search its questions by the start of the title.
+Check the meaning and scale when titles match. Go back to change the question or community.
+Each list keeps its own search and page.
+
+Open a question to read your answer for that exact work. Use the same star control as the
+overall rating on a scale it can represent. A zero on a scale that includes zero is a score.
+Save the score and audience together. The confirmed answer appears beside **Edit answer**.
+Return there to change it or confirm a clear. Private questions under **My questions** stay separate.
 
 For example, giving the two narrators **3/4** for distinct voices leaves your **8.50/10** overall
-rating intact. The **Member tally** below the question can still read **0 ratings**. Following a
-community or answering its question does not establish that your vote counts among its members.
-Check your saved answer and audience beside the edit action to confirm what you gave.
+rating intact. Your saved answer and audience confirm the change even when no community average
+is available yet. Following a community or answering its question does not establish membership.
 
 To rate a translation, open its edition and choose **Rate this edition**. Check the translator,
 ISBN or Subject identifier. For software, open the precise version and choose **Rate this release**.
@@ -108,8 +112,8 @@ counts and shares. Let readers expand the ranges to inspect the count at each ha
 that each eligible vote has equal weight in the average. On Reviews offer a jump from the score
 to the first matching review. Custom questions keep their original scale.
 
-Compare Global with named Realm members side by side for the standard Work question. Show each score,
-scale and vote count together. Keep other questions separate with their own wording and native scale.
+In Advanced ratings compare Global with one chosen community for the standard Work question.
+Show each score, scale and vote count together. Keep other questions on their own native scale.
 A Realm visit selects its own admitted standard result when present. Global stays labeled Global,
 including after fallback. Keep provenance and additional population choices in the expanded details.
 The rating covers eligible current members, wherever they post. Reviews in that Realm follow the
@@ -145,14 +149,15 @@ A healthy Global distribution can remain readable when that figure's request fai
 question scale, threshold, supplied mean/buckets and a non-updating aggregate. When a headline is supplied, its
 eligibility and matching count continue to constrain the distribution. No buckets are inferred from a mean.
 
-A reader opens the installed `GET /v1/subjects/:id/ratings/populations` directory for the exact Subject
+For a multi-community comparison in **Source details**, a reader opens the installed
+`GET /v1/subjects/:id/ratings/populations` directory for the exact Subject
 and question. One native page examines at most twenty candidates. It may be sparse or empty while carrying `next`;
 the consumer preserves that cursor opaquely and offers explicit Next, Start again and Retry, with no automatic
 refill, text search, membership enumeration or history accumulation. Global is explicit and read separately.
 A pending or failed transport read, including an explicit first-page restart, keeps the currently disclosed directory
-window; a current refusal removes it. Repeated/cyclic cursors or 64 successful reads (including the first, excluding
-failed retries) require an explicit fresh traversal. Directory moves and restarts preserve ordered comparisons and
-their independent disclosure and source-local retry.
+window. A current refusal removes it. Keep bounded evidence of recent cursors and cycles. A repeated
+cursor offers a fresh traversal. Successful forward progress has no page ceiling. Directory moves and
+restarts preserve ordered comparisons, their independent disclosure and source-local retry.
 The reader can select up to twenty Realm populations across pages. The selected aggregate request carries the exact
 complete selection in one call; it never silently truncates it or includes Global beyond the native twenty limit.
 Removing a selection retires its held response and callbacks. Page transitions and removal place keyboard focus at

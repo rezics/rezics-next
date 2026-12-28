@@ -8,7 +8,8 @@ import { geoSearchVisitFromAddress } from '../features/geography/search-handoff'
 import { createGeoReaderPort } from '../features/geography/transport';
 import { GeographyWorkspace } from '../features/geography/workspace';
 import { operationIsAdmitted } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerObservation } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation, type BrowserReader } from '../reader/lifetime/index';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { requireSignedIn } from '../session/guard';
@@ -44,12 +45,12 @@ function GeographyRoute() {
   const locale = getLocale();
   const client = useQueryClient();
   const admission = useGeoAdmission();
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const snapshot = lifetime.getSnapshot();
   const observation = snapshot.state === 'signed-in' ? snapshot.observation : undefined;
-  const blocked = useRef<ViewerObservation>(undefined);
-  const [denied, setDenied] = useState<ViewerObservation>();
-  const [checking, setChecking] = useState<ViewerObservation>();
+  const blocked = useRef<BrowserReader>(undefined);
+  const [denied, setDenied] = useState<BrowserReader>();
+  const [checking, setChecking] = useState<BrowserReader>();
   const locallyDenied = observation !== undefined && observation === denied;
   const isChecking = observation !== undefined && observation === checking;
   const subject = admission.state === 'ready' ? admission.subject : undefined;
@@ -124,7 +125,13 @@ function GeographyRoute() {
       <PageHeading id="geography-access-heading">{m.geography_title()}</PageHeading>
       <p role="status">{message}</p>
       {observation && (isChecking || admission.state !== 'unknown') && (
-        <Button className="ui-control" type="button" variant="outline" disabled={pending} onClick={() => void checkAccess()}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={() => void checkAccess()}
+        >
           {m.geography_check_access()}
         </Button>
       )}

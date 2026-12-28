@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT, pickText, type SelectedContext } from '@rezics/composition';
+import { typeExtends } from '@rezics/definitions/contract';
 import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
 import type { Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
@@ -12,11 +13,15 @@ import { releaseUuid } from '../release-fidelity/model';
 import { workOccurrences } from '../work-connection-model';
 import {
   projectSoftwareFacts,
+  listing,
+  releaseLinks,
   releaseOfSoftware,
   softwareReleaseDate,
   softwareVersion,
   softwareReadingKind,
   type ReleaseDestination,
+  type ReleaseLinks,
+  type Definitions,
 } from './model';
 
 export type FileScope = {
@@ -30,6 +35,8 @@ export type FileScope = {
 };
 const media = 'schema:MediaObject';
 export const fileStream = 'out:rezics:hasFile';
+export type ReleaseBrowser = { scope: FileScope; definitions: Definitions };
+export type ReleaseStream = { property: ReleaseLinks['property']; definitions: Definitions; locale: string };
 
 /** Plain Global pages omit the selection. The actual Subject or relation read must still name Global. */
 function fileContext(
@@ -131,44 +138,87 @@ export function pairedRelease(
   };
 }
 
-/** Keep the description and citations from the same authorized occurrence. Never join by filename. */
-export function fileWindow(scope: FileScope, visit: Extract<ConnectionVisit, { ok: true }>, realm?: string) {
+/** Keep listings, descriptions and citations on the authorized occurrence, including distinct market slots. */
+export function fileWindow(
+  scope: FileScope,
+  visit: Extract<ConnectionVisit, { ok: true }>,
+  realm?: string,
+  stream?: ReleaseStream,
+) {
+  const property = stream?.property ?? 'rezics:hasFile';
+  const field = stream?.definitions.properties[property];
+  const expected = releaseLinks.find(([id]) => id === property)?.[1];
+  if (
+    !expected ||
+    (stream &&
+      (!field?.relation ||
+        field.datatype !== 'wikibase-item' ||
+        !field.targets?.includes(expected) ||
+        !stream.definitions.types[expected]))
+  )
+    return;
   const current = visit.sections.relations;
   if (
     visit.id !== scope.id ||
     visit.release !== scope.release ||
-    current?.stream.key !== fileStream ||
-    current.stream.property !== 'rezics:hasFile' ||
+    current?.stream.key !== 'out:' + property ||
+    current.stream.property !== property ||
     current.stream.direction !== 'out' ||
     !current.section.ok ||
     current.section.read.kind !== 'relations' ||
     current.section.read.id !== scope.id ||
     !sameContext(scope.context, fileContext(visit.context, current.section.read.context, realm)) ||
-    current.section.read.property !== 'rezics:hasFile'
+    current.section.read.property !== property
   )
     return;
   const rows = workOccurrences(scope.id, current);
   const raw = current.section.body.relations;
   if (!rows || !Array.isArray(raw)) return;
   const targets: ReleaseDestination[] = [];
+  const summaries = new Map(raw.map((item) => [item.statement, item.summary]));
   let partial = rows.length !== raw.length;
-  for (const [id, group] of Map.groupBy(rows, (row) => row.id)) {
+  const slot = field?.relation?.slotKey;
+  const grouped = Map.groupBy(rows, ({ id, statement }) =>
+    slot ? JSON.stringify([id, statement.qualifiers.find((part) => part.property.id === slot)?.value]) : id,
+  );
+  for (const group of grouped.values()) {
     const preferred = group.some((row) => row.statement.rank === 'preferred');
-    const visible = group.filter(
-      ({ statement }) =>
-        (!preferred || statement.rank === 'preferred') &&
-        spoilerLevel(statement) <= scope.reader.spoilerLevel &&
-        'rezics' in statement &&
-        isRecord(statement.rezics) &&
-        statement.rezics.release === scope.release,
-    );
+    const visible = group.filter(({ statement, id, title }) => {
+      if (preferred && statement.rank !== 'preferred') return false;
+      const summary = summaries.get(statement);
+      if (
+        spoilerLevel(statement) > scope.reader.spoilerLevel ||
+        !('rezics' in statement) ||
+        !isRecord(statement.rezics) ||
+        statement.rezics.release !== scope.release ||
+        !releaseUuid.test(id) ||
+        !title.trim() ||
+        summary?.id !== id ||
+        summary.redirect ||
+        typeof summary.type !== 'string' ||
+        !(stream ? typeExtends(stream.definitions, summary.type, expected) : summary.type === media)
+      ) {
+        partial = true;
+        return false;
+      }
+      return true;
+    });
     const first = visible[0];
-    const summary = first && raw.find((item) => item.statement === first.statement)?.summary;
-    if (!releaseUuid.test(id) || !first?.title.trim() || summary?.id !== id || summary.type !== media) {
-      partial = true;
+    if (!first) continue;
+    const id = first.id;
+    if (stream && property === 'rezics:distributedOn') {
+      for (const row of visible) {
+        targets.push({
+          id,
+          label: row.title,
+          ...(row.language ? { lang: row.language } : {}),
+          evidence: [{ id: row.statement.id, references: row.statement.references }],
+          listing: listing(row.statement, stream.definitions, row.related, stream.locale),
+        });
+      }
       continue;
     }
-    const description = summary.description;
+    const description = summaries.get(first.statement)?.description;
     targets.push({
       id,
       label: first.title,

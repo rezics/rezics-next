@@ -73,7 +73,8 @@ bookmarks and native account bookmarks never enter this list. The [local store](
 keeps up to 32 copies per account and catalogue, including offline changes. While sync is enabled,
 the [shared control](../../account-sync/index.tsx) reconciles this account's copies across books
 and retries on reconnect. Check its status for delivery and review competing names for one
-occurrence there. A change of reader retires the request.
+occurrence there. A change of reader retires the request. Closing the panel leaves a committed
+copy or removal in the original account’s sync queue.
 
 The [W3C text position selector](https://www.w3.org/TR/annotation-model/#text-position-selector)
 describes how to avoid copying text and why a position needs a known resource state.

@@ -6,11 +6,16 @@ import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { act, StrictMode, type ComponentProps } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CollectionRuleEditor } from '../src/library/collections/editor/rules/collection-rule-editor';
-import { unavailableRuleChoices, type RuleChoicePage, type RulePage } from '../src/library/collections/editor/rules/collection-rule-read';
+import {
+  unavailableRuleChoices,
+  type RuleChoicePage,
+  type RulePage,
+} from '../src/library/collections/editor/rules/collection-rule-read';
 import type { CollectionWriteResult } from '../src/library/collections/collection-records';
 import type { RuleWrite } from '../src/library/collections/editor/rules/collection-rule-actions';
 import { m } from '../src/paraglide/messages.js';
-import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { browserObservation } from '../src/reader/lifetime/index';
 import { sessionQuery } from '../src/session/query';
 
 afterAll(() => mock.restore());
@@ -166,7 +171,7 @@ async function mountCurrent(page: RulePage) {
   const { CollectionRuleCurrent } = await import('../src/library/collections/editor/rules/collection-rule-current');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'csrf-alice' });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stopLifetime = lifetime.subscribe(() => {});
   const owner = lifetime.getSnapshot();
   expect(owner.state).toBe('signed-in');

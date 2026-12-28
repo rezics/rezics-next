@@ -8,7 +8,7 @@ import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-dis
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
 import { relatedWorkDirectory } from '@rezics/composition';
-import { SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
+import { CreditRoleDirectory, SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { GameProfileEntry } from '../catalogue/game-profile-entry';
@@ -505,7 +505,7 @@ export function SubjectViewPage({
           locale={page.locale}
           spoilerThreshold={(page.reader ?? defaultReader).spoilerLevel}
           realm={subjectPageRealm(page.page)}
-          currentHref={page.currentHref}
+          currentHref={page.readerPreferencesPending ? undefined : page.currentHref}
         />
       </div>
     );
@@ -665,7 +665,13 @@ export function SubjectViewPage({
               actions={actions}
               showOrder={showOrder}
             >
-              {directory?.selected && streamDirectory}
+              <CreditRoleDirectory
+                streams={directory}
+                document={page.page.document}
+                locale={page.locale}
+                relations={page.relations}
+                definitions={catalogue?.state === 'released' ? catalogue.definitions : undefined}
+              />
               {emptyCredits && (
                 <p role="status">{m.subject_relation_empty_page({}, { locale: page.locale as never })}</p>
               )}

@@ -154,6 +154,16 @@ test('a links preview without a count shows returned items and offers See all ex
   }
 });
 
+test('an empty credit preview cannot close the role directory without an admitted zero', () => {
+  const node = { type: 'Credits', props: { id: 'author', property: 'schema:author', direction: 'forward', limit: 3 } };
+  const data = page([node], {}, ['overview', 'credits']);
+  const work = { id: subject, type: 'schema:Book', statements: { 'schema:author': [] } };
+  data.reads.r0 = { status: 200, body: { subject: work } };
+  expect(subjectTabs(data).find(({ view }) => view === 'credits')).toEqual({ view: 'credits' });
+  data.reads.r0 = { status: 200, body: { subject: { ...work, relationCounts: { 'schema:author': 0 } } } };
+  expect(subjectTabs(data).some(({ view }) => view === 'credits')).toBe(false);
+});
+
 test('a view fed by a count-free links preview is offered without a count and is not folded into Overview', () => {
   const data = page([subjectList()], { 'schema:author': links(undefined, null, 1) });
   const tabs = subjectTabs(data);

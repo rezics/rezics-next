@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { FolderOpen, Star, Tags, Users } from 'lucide-react';
 import {
   categories,
@@ -18,6 +18,7 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import { CancelPrompt, Failure, Field, Prompt, useClient, useTask } from './ui';
 import { items, kinds, text } from './messages';
 import { websiteHost } from './item-list';
+import { LocalChoice } from './local-choice';
 import { writable } from './model';
 import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useProfileDestination } from './vault-profile';
@@ -173,7 +174,7 @@ function Location({
   parent?: boolean;
 }) {
   const conflict = org.places.get(item)?.conflict;
-  const folders = folderNames(org, item);
+  const folders = useMemo(() => folderNames(org, item), [org, item]);
   return (
     <div className="grid min-w-0 gap-2">
       {conflict && (
@@ -185,15 +186,13 @@ function Location({
           . Choose a location to repair it.
         </p>
       )}
-      <ChoiceField
+      <LocalChoice
         label={parent ? items.parent : items.folder}
+        search={items.searchFolders}
+        choices={folders}
         value={folder}
         onValueChange={setFolder}
-        items={[
-          { value: '', label: items.noFolder },
-          ...(parent ? [] : [{ value: 'new', label: 'New folder…' }]),
-          ...[...folders].map(([value, label]) => ({ value, label })),
-        ]}
+        fixed={[{ value: '', label: items.noFolder }, ...(parent ? [] : [{ value: 'new', label: 'New folder…' }])]}
       />
     </div>
   );
@@ -218,7 +217,8 @@ export function LabelEditor({
   close: () => void;
   done: (id?: string) => void;
 }) {
-  const org = organization(view, scope);
+  const org = useMemo(() => organization(view, scope), [view, scope]);
+  const tags = useMemo(() => (kind === 'filter' ? tagNames(org) : new Map<string, string>()), [org, kind]);
   const [item] = useState(() => label?.item ?? crypto.randomUUID());
   const place = org.places.get(item);
   const [folder, setFolder] = useState(place?.folder ?? parent ?? '');
@@ -233,7 +233,7 @@ export function LabelEditor({
     kind === 'folder' && [...org.places.values()].some((p) => p.folder === item || p.conflict?.includes(item));
   const name = kind === 'filter' ? 'saved filter' : kind;
   const invalid = !!filter.tag && org.labels.get(filter.tag)?.type !== 'tag';
-  const hint = label && labelHints(org).get(label.item);
+  const hint = useMemo(() => label && labelHints(org).get(label.item), [label, org]);
   return (
     <Prompt
       title={remove ? 'Delete ' + name + '?' : (label ? 'Edit ' : 'New ') + name}
@@ -317,14 +317,15 @@ export function LabelEditor({
                   value={filter.query ?? ''}
                   onChange={(e) => setFilter({ ...filter, query: e.target.value })}
                 />
-                <ChoiceField
+                <LocalChoice
                   label="Personal tag"
+                  choices={tags}
+                  search={items.searchTags}
                   value={filter.tag ?? ''}
                   onValueChange={(tag) => setFilter({ ...filter, tag: tag || undefined })}
-                  items={[
+                  fixed={[
                     { value: '', label: 'Any tag' },
                     ...(invalid ? [{ value: filter.tag!, label: 'Missing tag' }] : []),
-                    ...[...tagNames(org)].map(([value, label]) => ({ value, label })),
                   ]}
                 />
                 <Check checked={!!filter.favorite} change={(favorite) => setFilter({ ...filter, favorite })}>
@@ -447,7 +448,8 @@ export function Organize({
   trigger?: HTMLButtonElement;
   close: () => void;
 }) {
-  const org = organization(view, scope);
+  const org = useMemo(() => organization(view, scope), [view, scope]);
+  const names = useMemo(() => tagNames(org), [org]);
   const host = websiteHost(row.value);
   const target = row.item;
   const place = org.places.get(target);
@@ -521,22 +523,14 @@ export function Organize({
         )}
         <fieldset className="grid min-w-0 gap-2">
           <legend className="sr-only">{items.tags}</legend>
-          <div className="grid max-h-44 min-w-0 overflow-y-auto">
-            {[...tagNames(org)].map(([item, title]) => (
-              <Check
-                key={item}
-                checked={tags.has(item)}
-                change={(checked) => {
-                  const next = new Set(tags);
-                  if (checked) next.add(item);
-                  else next.delete(item);
-                  setTags(next);
-                }}
-              >
-                <bdi>{title}</bdi>
-              </Check>
-            ))}
-          </div>
+          <LocalChoice
+            label={items.tags}
+            search={items.searchTags}
+            choices={names}
+            multiple
+            value={tags}
+            onValueChange={setTags}
+          />
           <Field label="New tag" value={tag} onChange={(e) => setTag(e.target.value)} />
         </fieldset>
         {warning}

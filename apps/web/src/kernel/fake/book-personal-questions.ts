@@ -5,9 +5,9 @@ import { book, bookId, bookLong, bookSubjectMap, bookSummary } from '../fixtures
 import accounts from '../recorded/accounts.json';
 import { storyAccountId } from './identities';
 
-export function bookPersonalQuestions() {
+export function bookPersonalQuestions(many = false) {
   const id = bookId(9740);
-  return {
+  const visit = {
     merged: false,
     questions: [
       {
@@ -20,6 +20,27 @@ export function bookPersonalQuestions() {
     answers: new Map<string, { units: number | null; revision: number }>([[id + book.id, { units: 8, revision: 1 }]]),
     receipts: new Map<string, KernelRecording>(),
   };
+  if (many) {
+    for (let index = 1; index <= 21; index++) {
+      const scene = String(Math.min(index, 20)).padStart(2, '0');
+      const questionId = bookId(310_000 + index);
+      visit.questions.push({
+        id: questionId,
+        lifecycle: { state: 'active', revision: 1 },
+        label: 'Voice in scene ' + scene,
+        meaning: index === 21 ? 'Can I tell the two voices apart?' : 'Does the dialogue sound natural?',
+      });
+      if (index === 21) visit.answers.set(questionId + book.id, { units: 0, revision: 1 });
+    }
+  }
+  return visit;
+}
+
+function windowOf<T extends { id: string }>(rows: T[], cursor?: string | null) {
+  const start = cursor ? rows.findIndex((row) => row.id === cursor) + 1 : 0;
+  if (cursor && !start) return;
+  const questions = rows.slice(start, start + 20);
+  return { questions, next: rows.length > start + 20 ? questions.at(-1)!.id : null };
 }
 
 export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof bookPersonalQuestions>): FakeRoute[] {
@@ -33,18 +54,24 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
   });
   const viewer = { accountId: accounts.accounts[0]!.id };
   return [
-    // The merged-book visit continues in the owner's directory, independently of the old Book.
     {
       method: 'POST',
       path: path + ':directory',
       story: async ({ request }) => {
-        const { merged, questions } = current();
-        if (!merged) return;
+        const { questions } = current();
         if (!request.headers.has('authorization') || storyAccountId() !== viewer.accountId) return denied;
-        const { state, prefix = '' } = (await request.json()) as { state: string; prefix?: string };
+        const {
+          state,
+          prefix = '',
+          cursor,
+        } = (await request.json()) as { state: string; prefix?: string; cursor?: string };
         const start = prefix.normalize('NFKC').toLowerCase();
-        const page = questions.filter((q) => q.lifecycle.state === state && q.label.toLowerCase().startsWith(start));
-        return { status: 200, viewer, questions: page.map(definition), next: null };
+        const matches = questions.filter(
+          (q) => q.lifecycle.state === state && q.label.normalize('NFKC').toLowerCase().startsWith(start),
+        );
+        const page = windowOf(matches, cursor);
+        if (!page) return { status: 400, code: 'invalid_cursor' };
+        return { status: 200, viewer, questions: page.questions.map(definition), next: page.next };
       },
     },
     {
@@ -83,13 +110,15 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
           (merged && targetId === book.id) || ratingTargetGrain(bookSubjectMap.get(targetId)?.type) !== 'work';
         if (targetChanged && (!id || !answers.has(id + targetId))) return missing;
         const state = query.get('state') ?? 'active';
-        const page = questions.filter((q) => (id ? q.id === id : q.lifecycle.state === state));
-        if (id && !page.length) return missing;
+        const matches = questions.filter((q) => (id ? q.id === id : q.lifecycle.state === state));
+        if (id && !matches.length) return missing;
+        const page = windowOf(matches, query.get('cursor'));
+        if (!page) return { status: 400, code: 'invalid_cursor' };
         return {
           status: 200,
           targetId,
-          next: null,
-          questions: page.map((q) => ({
+          next: page.next,
+          questions: page.questions.map((q) => ({
             ...definition(q),
             targetChanged,
             answer: answers.get(q.id + targetId) ?? null,

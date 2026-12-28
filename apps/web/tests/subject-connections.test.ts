@@ -134,6 +134,14 @@ test('current release or representation replacement refuses the whole prior read
   expect(
     await readConnectionVisit(client, { ...address, release: 'b'.repeat(64) }, undefined, undefined, dependencies),
   ).toEqual({ ok: false, status: 409 });
+  const stored = structuredClone(page);
+  const subjectVersion = { release: 'sha256:' + 'b'.repeat(64), revision: 7 };
+  Object.assign(subjectBody(stored)!.subject, subjectVersion);
+  const source = { ...dependencies, page: async () => ({ kind: 'page' as const, page: stored }) };
+  const reading = { ...address, subjectVersion, only: 'relations' as const };
+  expect((await readConnectionVisit(client, reading, undefined, undefined, source)).ok).toBe(true);
+  subjectBody(stored)!.subject.revision++;
+  expect(await readConnectionVisit(client, reading, undefined, undefined, source)).toEqual({ ok: false, status: 409 });
   const changed = await readConnectionVisit(client, address, undefined, undefined, {
     ...dependencies,
     page: async () => ({ kind: 'page' as const, page: ++reads === 1 ? page : { ...page, profile: 'replacement' } }),

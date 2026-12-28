@@ -226,7 +226,9 @@ export type BangumiTagPageResult =
   | { kind: 'tags'; page: BangumiTagPage; custody?: BangumiCredentialCustody }
   | BangumiFailure
   | BangumiUnknown;
-export type BangumiLabelOptionsResult = { kind: 'label-options'; labels: BangumiLabelOption[] } | BangumiFailure;
+export type BangumiLabelOptionsResult =
+  | { kind: 'label-options'; labels: BangumiLabelOption[]; next: string | null }
+  | BangumiFailure;
 export type BangumiLabelReviewResult =
   | { kind: 'labels-reviewed'; ordinal: number; labels: BangumiLabelState }
   | BangumiFailure
@@ -249,7 +251,7 @@ export type BangumiImportPort = {
   cancel(command: Extract<BangumiCommand, { kind: 'cancel' }>): Promise<BangumiMutateResult>;
   delete(command: Extract<BangumiCommand, { kind: 'delete' }>): Promise<BangumiMutateResult>;
   tags(command: Extract<BangumiCommand, { kind: 'tags' }>): Promise<BangumiTagPageResult>;
-  searchLabels(query: string): Promise<BangumiLabelOptionsResult>;
+  searchLabels(query: string, cursor?: string): Promise<BangumiLabelOptionsResult>;
   reviewLabels(command: Extract<BangumiCommand, { kind: 'review-labels' }>): Promise<BangumiLabelReviewResult>;
   applyLabels(command: Extract<BangumiCommand, { kind: 'apply-labels' }>): Promise<BangumiLabelApplyResult>;
   readAssignments(subjectId: string): Promise<BangumiLabelAssignmentsResult>;
@@ -264,8 +266,9 @@ export type BangumiLabelPanelState = {
   reviewedMappings: BangumiLabelMapping[] | null;
   newNames: Record<number, string>;
   queries: Record<number, string>;
-  options: Record<number, BangumiLabelOption[]>;
-  searchState: Record<number, 'idle' | 'loaded' | 'unavailable'>;
+  options: Record<number, { labels: BangumiLabelOption[]; next: string | null }>;
+  selectedLabels: Record<number, BangumiLabelOption>;
+  searchState: Record<number, 'idle' | 'loaded' | 'unavailable' | 'next-unavailable'>;
   labels: BangumiLabelState | null;
   result: BangumiLabelApplyData | null;
   assignments: BangumiLabelAssignment[] | null;

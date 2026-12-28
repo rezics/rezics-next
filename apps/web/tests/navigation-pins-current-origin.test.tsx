@@ -159,7 +159,8 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
     await import('@tanstack/react-router');
   const { LibraryQueryProvider } = await import('./helpers/library-query');
   const { sessionQuery } = await import('../src/session/query');
-  const { viewerExposureQuery, viewerExposureLifetime } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { workspaceAdmission } = await import('../src/reader/workspace-admission');
   const { useCurrentLibraryNavigation } = await import('../src/library/workspace/pins-current');
   const { usePinControlActions: useActions, PinControlNotice } = await import('../src/library/workspace/pin-control');
@@ -189,7 +190,7 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const session = (subject: string, csrfToken = 'csrf') => ({ state: 'signed-in' as const, subject, csrfToken });
-  const viewer = viewerExposureLifetime(client);
+  const viewer = browserObservation(client);
   const stopViewer = viewer.subscribe(() => {});
   const admit = (admitted: string[]) => {
     const snapshot = viewer.getSnapshot();

@@ -23,6 +23,7 @@ export type KnowledgeOutlineBranch = Readonly<{
 }>;
 export type KnowledgeOutlineSnapshot = Readonly<{
   root: string | null;
+  activeParent: string | null;
   branches: ReadonlyMap<string | null, KnowledgeOutlineBranch>;
 }>;
 
@@ -44,6 +45,7 @@ export class KnowledgeOutlineReading {
     const root = request.parentPlacementId;
     this.snapshot = {
       root,
+      activeParent: root,
       branches: new Map([
         [
           root,
@@ -81,10 +83,11 @@ export class KnowledgeOutlineReading {
     this.pending.clear();
     const root = this.snapshot.branches.get(this.snapshot.root)!;
     if (state === 'changed') {
+      this.snapshot = { ...this.snapshot, activeParent: this.snapshot.root };
       this.publish(new Map([[this.snapshot.root, { ...root, state, rows: [], next: null }]]));
     } else {
       this.structureRevisionId = undefined;
-      this.snapshot = { root: null, branches: new Map() };
+      this.snapshot = { root: null, activeParent: null, branches: new Map() };
       this.publish(
         new Map([
           [
@@ -107,6 +110,8 @@ export class KnowledgeOutlineReading {
   async open(parent = this.snapshot.root) {
     const branch = this.snapshot.branches.get(parent)!;
     if (!this.active(parent, branch)) return;
+    // The writer chooses the branch. Out-of-order replies must never retarget a filter.
+    this.snapshot = { ...this.snapshot, activeParent: parent };
     const token = {};
     this.pending.set(parent, token);
     this.replace(parent, { ...branch, state: 'preparing' });
@@ -138,7 +143,12 @@ export class KnowledgeOutlineReading {
       return;
     }
     const page = result.page as Extract<KnowledgeNavigationPage, { kind: 'outline' }>;
-    if (this.structureRevisionId !== undefined && this.structureRevisionId !== page.structureRevisionId) {
+    if (
+      page.notebookId !== branch.frontier.request.notebookId ||
+      page.parentPlacementId !== parent ||
+      page.next === branch.frontier.request.cursor ||
+      (this.structureRevisionId !== undefined && this.structureRevisionId !== page.structureRevisionId)
+    ) {
       this.conceal('changed');
       return;
     }
@@ -151,6 +161,23 @@ export class KnowledgeOutlineReading {
       rows: [...latest.rows, ...page.placements.map((placement) => ({ placement, frontier }))],
       next: page.next,
     });
+  }
+  private start(frontier: KnowledgeOutlineBranch['frontier']) {
+    this.pending.clear();
+    const root = frontier.request.parentPlacementId;
+    this.structureRevisionId = frontier.structureRevisionId;
+    this.snapshot = { root, activeParent: root, branches: new Map() };
+    this.replace(root, { state: 'preparing', frontier, rows: [], next: null, expanded: true });
+    void this.open(root);
+  }
+  filter(snapshot: KnowledgeOutlineSnapshot, read: KnowledgeNavigationReader) {
+    if (snapshot !== this.snapshot) return;
+    const branch = snapshot.branches.get(snapshot.activeParent)!;
+    if (!this.active(snapshot.activeParent, branch) || ['denied', 'signed-out', 'retired'].includes(branch.state))
+      return;
+    const { cursor: _, ...request } = branch.frontier.request;
+    this.read = read;
+    this.start({ ...branch.frontier, request });
   }
   actions(parent: string | null, branch: KnowledgeOutlineBranch) {
     const active = () => this.active(parent, branch);
@@ -168,54 +195,21 @@ export class KnowledgeOutlineReading {
       },
       restart: () => {
         if (!active()) return;
-        this.pending.clear();
-        this.structureRevisionId = undefined;
         const { cursor: _, ...request } = branch.frontier.request;
-        const root = this.snapshot.root;
-        this.publish(
-          new Map([
-            [
-              root,
-              {
-                state: 'preparing',
-                frontier: { request, breadcrumbs: branch.frontier.breadcrumbs },
-                rows: [],
-                next: null,
-                expanded: true,
-              },
-            ],
-          ]),
-        );
-        void this.open(root);
+        this.start({ request, breadcrumbs: branch.frontier.breadcrumbs });
       },
       root: () => {
         if (!active()) return;
-        this.pending.clear();
-        this.structureRevisionId = undefined;
-        this.snapshot = { root: null, branches: new Map() };
-        this.publish(
-          new Map([
-            [
-              null,
-              {
-                state: 'preparing',
-                frontier: {
-                  request: { kind: 'outline', notebookId: branch.frontier.request.notebookId, parentPlacementId: null },
-                  breadcrumbs: [],
-                },
-                rows: [],
-                next: null,
-                expanded: true,
-              },
-            ],
-          ]),
-        );
-        void this.open(null);
+        this.start({
+          request: { kind: 'outline', notebookId: branch.frontier.request.notebookId, parentPlacementId: null },
+          breadcrumbs: [],
+        });
       },
       toggle: (row: KnowledgePlacementRow) => {
         if (!active()) return;
         const child = this.snapshot.branches.get(row.placementId);
         if (child) {
+          this.snapshot = { ...this.snapshot, activeParent: child.expanded ? parent : row.placementId };
           this.replace(row.placementId, { ...child, expanded: !child.expanded });
           return;
         }

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 
 export type GeoAdmission =
@@ -15,7 +16,7 @@ export function useGeoAdmission(
 ): GeoAdmission {
   useSession();
   const client = useContext(QueryClientContext) ?? disconnectedClient;
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const snapshot = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const observation = snapshot.state === 'signed-in' ? snapshot.observation : undefined;
   const options = useMemo(() => viewerExposureQuery(observation), [observation]);

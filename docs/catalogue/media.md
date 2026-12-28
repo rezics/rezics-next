@@ -126,8 +126,8 @@ The Overview links to the admitted community pages and shows current thread prev
 Questions for that exact Subject. Open a question to read the thread, reply or see the current accepted answer
 where the Board supports one. The selected Board governs authoring and moderation. A parent work's reviews
 and answers stay on its own page. The Ratings section uses the common work controls and disclosure thresholds.
-An operator may select a press Realm with `WORK_RATING_SOURCES.press.asset`. Followed Realm figures remain
-separate from the audience figure.
+An operator may select a press Realm with `WORK_RATING_SOURCES.press.asset`. Use
+[Advanced ratings](scores.md#scores-on-pages) in Reviews to compare communities and find questions.
 
 The signed-in Library controls can add or remove a [private wish](../library/labels.md#private-wish-list) and
 record a Copy independently. [Personal assets](../library/copies.md#personal-asset-library) brings

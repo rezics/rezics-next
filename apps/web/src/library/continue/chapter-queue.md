@@ -96,7 +96,8 @@ an order and changing a mark in Reader still require current access checks.
 the entire selected area from the account and stops sync. It leaves local
 copies in place.
 
-A stable ID follows each order through a rename. A short reference separates
+Saving a new order assigns its ID. Replacing or renaming the order keeps
+that ID. A short reference separates
 independently created orders with the same name. A rename can combine with
 a chapter change on another device. Two different sequences, conflicting
 names for one order, or a deletion against an edit require **Review changes**.

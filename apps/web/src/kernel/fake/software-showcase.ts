@@ -609,6 +609,13 @@ export function softwareShowcasePage(
   stream?: string,
 ): SubjectPageData {
   const data = subjectRead(target, locale);
+  if (uncountedDestinations && target === fieldnotesCurrent) {
+    for (const property of ['rezics:releaseNotes', 'rezics:distributedOn', 'rezics:hasFile']) {
+      delete data.subject.statements[property];
+      delete data.subject.relationCounts[property];
+    }
+    for (const destination of releaseTargets) delete data.related[destination.id];
+  }
   const { type } = data.subject;
   const { resolved, views } = resolveCatalogueSubjectView(profile, definitions, type, view)!;
   const pageContext = winterHistory ? {} : { context };
@@ -701,6 +708,7 @@ let fileChoices = false;
 let revisitBirch: 'digest' | 'withdrawn' | undefined;
 let birchReads = 0;
 let pagedFiles = false;
+let uncountedDestinations = false;
 let interruptStable = false;
 let paperClockTerms: 'allowed' | 'denied' | undefined;
 const savedTerms = new Map<string, Pick<Subject, 'revision' | 'labels' | 'aliases' | 'descriptions'>>();
@@ -724,6 +732,7 @@ export function prepareSoftwareShowcase(
     fileChoices?: boolean;
     revisitBirch?: typeof revisitBirch;
     pagedFiles?: boolean;
+    uncountedDestinations?: boolean;
     paperClockTerms?: 'allowed' | 'denied' | undefined;
     current?: typeof currentMode;
     revisit?: boolean;
@@ -737,6 +746,7 @@ export function prepareSoftwareShowcase(
   revisitBirch = settings.revisitBirch;
   birchReads = 0;
   pagedFiles = !!settings.pagedFiles;
+  uncountedDestinations = !!settings.uncountedDestinations;
   paperClockTerms = settings.paperClockTerms;
   savedTerms.clear();
   interruptStable = !!settings.revisit;
@@ -764,6 +774,7 @@ export function prepareSoftwareShowcase(
     fileChoices = false;
     revisitBirch = undefined;
     pagedFiles = false;
+    uncountedDestinations = false;
     paperClockTerms = undefined;
     savedTerms.clear();
     interruptStable = false;
@@ -819,6 +830,30 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/relations$/,
     story: ({ request, match }) => {
+      const query = new URL(request.url).searchParams;
+      const requested = query.get('property');
+      if (
+        uncountedDestinations &&
+        match?.[1] === fieldnotesCurrent.id &&
+        (requested === 'rezics:distributedOn' || requested === 'rezics:releaseNotes')
+      ) {
+        const later = 'winter+/' + requested + '=2';
+        if (!query.has('cursor')) return { status: 200, relations: [], next: later };
+        if (query.get('cursor') !== later) return { status: 409, code: 'conflict' };
+        const release = subjectRead(fieldnotesCurrent, 'en');
+        const target = requested === 'rezics:distributedOn' ? fieldnotesPlatform : fieldnotesNotes;
+        const summary = subjectRead(target, 'en').summary;
+        const relations = release.subject.statements[requested]!.map((statement) => ({
+          statement,
+          target: target.id,
+          external: null,
+          type: target.type,
+          label: target.label,
+          summary,
+          related: release.related,
+        }));
+        return { status: 200, relations, next: null };
+      }
       const property = 'rezics:hasFile';
       const notebook = notebooks.find((item) => item.id === match?.[1] && notebookBuilds.has(item.id));
       const release =
@@ -828,10 +863,10 @@ export const routes: FakeRoute[] = [
           : pairMode && match?.[1] === fieldnotesPreview.id
             ? fieldnotesPreview
             : fieldnotesCurrent);
-      if (match?.[1] !== release.id || new URL(request.url).searchParams.get('property') !== property) return;
+      if (match?.[1] !== release.id || requested !== property) return;
       const paging = notebook ? notebook === notebooks[8] : pagedFiles && (!pairMode || release === fieldnotesPreview);
       fileActivity.lists++;
-      const cursor = new URL(request.url).searchParams.get('cursor');
+      const cursor = query.get('cursor');
       if (cursor !== null && (!paging || cursor !== fileCursor)) return { status: 409, code: 'conflict' };
       const first = paging && !cursor;
       if (fileActivity.failNext) {

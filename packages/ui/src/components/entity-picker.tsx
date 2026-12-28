@@ -11,6 +11,7 @@ import { MetaLine } from './meta-line.tsx';
 import { uiCopyLocale } from '../i18n/copy.ts';
 import { cn } from '../utils.ts';
 import { entityPickerMessages } from './entity-picker-messages.ts';
+import { firstPickerPage as firstPage, pickerPages, type PickerPosition as Position } from './entity-picker-pages.tsx';
 import { useLocale } from './locale.tsx';
 import { Cover, sharedRatio, type CoverRatio, type CoverSummary } from './cover.tsx';
 
@@ -18,7 +19,7 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
 
 /** One search result: the subject's summary as the kernel returns it, with the site's own type label. */
 export interface EntityPickerSubject {
-  /** The original key of a disclosed subject. Only show a short reference for ambiguous results. */
+  /** The original key of a disclosed subject. Compare namesakes using disclosed references. */
   id: string;
   title: string;
   /** Optional disclosed context. Leave peer comparison and the value placed in the input unchanged. */
@@ -38,16 +39,30 @@ type EntityPickerDistinction = {
   preview: ReturnType<typeof identifierPreview> | undefined;
 };
 
-/** Searches subjects. The signal advises obsolete work to stop; the picker also ignores obsolete completions. */
-export type EntityPickerSearch = (text: string, signal: AbortSignal) => Promise<readonly EntityPickerSubject[]>;
+/** A page can contain no visible matches and still have a continuation. */
+export type EntityPickerPageSearch = (
+  text: string,
+  signal: AbortSignal,
+  cursor?: string,
+) => Promise<{ items: readonly EntityPickerSubject[]; next: string | null }>;
+
+/** Suggest as the person types. A scoped provider can also supply a complete search. */
+export type EntityPickerSearch = {
+  (text: string, signal: AbortSignal): Promise<readonly EntityPickerSubject[]>;
+  page?: EntityPickerPageSearch;
+  canSearchAll?: ((text: string) => boolean) | undefined;
+};
 
 /** Builds the address of one cover variant; the site owns the media route. */
 type CoverSrc = ComponentProps<typeof Cover>['src'];
 
 export interface EntityPickerProps {
-  search: EntityPickerSearch;
-  /** Builds cover variant URLs; the site owns the media route. */
-  src: CoverSrc;
+  search: EntityPickerSearch | { page: EntityPickerPageSearch };
+  /** Open a complete search on request while keeping the initial suggestions compact. */
+  searchPage?: EntityPickerPageSearch | undefined;
+  canSearchAll?: ((text: string) => boolean) | undefined;
+  /** Pass null for a text directory where a cover cannot distinguish choices. */
+  src: CoverSrc | null;
   /** The accessible name of the search box. */
   label: string;
   placeholder?: string;
@@ -76,11 +91,14 @@ export interface EntityPickerProps {
 }
 
 type Phase = 'idle' | 'searching' | 'done' | 'failed';
+
 interface Results {
   phase: Phase;
   /** The text the results answer, trimmed. */
   query: string;
   items: readonly EntityPickerSubject[];
+  page?: Position;
+  next?: string | null;
   multiple: boolean;
   /** Single-select results belong to the selected label as well as the query. */
   selectionKey: string;
@@ -150,10 +168,12 @@ function ResultText({
   subject,
   peers,
   selected = false,
+  exact = false,
 }: {
   subject: EntityPickerSubject;
   peers?: readonly string[] | undefined;
   selected?: boolean;
+  exact?: boolean;
 }) {
   const details = resultFacts(subject);
   const t = entityPickerMessages[uiCopyLocale(useLocale().locale)];
@@ -161,15 +181,15 @@ function ResultText({
     <span className="grid min-w-0 flex-1 gap-0.5 text-start">
       <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{subject.title}</span>
       {subject.detail && <bdi className="line-clamp-2 text-sm wrap-anywhere">{subject.detail}</bdi>}
-      {details.some(Boolean) || peers ? (
+      {details.some(Boolean) || peers || exact ? (
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
           {details.some(Boolean) && <MetaLine className="min-w-0 truncate" items={details} />}
-          {peers &&
+          {(peers || exact) &&
             (selected ? (
-              <ShortIdentifier value={subject.id} peers={peers} labels={t.reference} />
+              <ShortIdentifier value={subject.id} peers={peers} full={exact} labels={t.reference} />
             ) : (
               <code dir="ltr" className="min-w-0 text-foreground wrap-anywhere">
-                {shortenIdentifier(subject.id, peers)}
+                {exact ? subject.id : shortenIdentifier(subject.id, peers)}
               </code>
             ))}
         </span>
@@ -187,6 +207,8 @@ function ResultText({
  */
 export function EntityPicker({
   search,
+  searchPage,
+  canSearchAll,
   src,
   label,
   placeholder,
@@ -227,12 +249,14 @@ export function EntityPicker({
   });
   const pending = useRef<SearchInvocation | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const retryRef = useRef<HTMLButtonElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const preserveClosingDraft = useRef(false);
   const replacing = useRef<string | null>(null);
   const boundary = useRef({ multiple, disabled: isDisabled, selectionKey: selectedKey });
-  const searchRef = useRef(search);
-  searchRef.current = search;
+  const loadPage = searchPage ?? search.page;
+  const searchRef = useRef({ search, loadPage });
+  searchRef.current = { search, loadPage };
 
   const cancel = useCallback(() => {
     const invocation = pending.current;
@@ -290,7 +314,7 @@ export function EntityPicker({
     boundary.current = { multiple, disabled: isDisabled, selectionKey: selectedKey };
   }, [cancel, clearedByEdit, isDisabled, multiple, open, selectedKey, selectedTitle]);
 
-  const run = (typed: string, wait: number) => {
+  const run = (typed: string, wait: number, page = typeof search === 'function' ? undefined : firstPage) => {
     cancel();
     const query = typed.trim();
     if (!query || isDisabled) {
@@ -314,6 +338,7 @@ export function EntityPicker({
       phase: 'searching',
       query,
       items: current.items,
+      ...(page && { page }),
       multiple,
       selectionKey: multiple ? '' : selectedKey,
     }));
@@ -322,25 +347,28 @@ export function EntityPicker({
       if (pending.current !== invocation || isDisabled) return;
       const request = new AbortController();
       invocation.request = request;
-      const complete = (phase: 'done' | 'failed', items: readonly EntityPickerSubject[]) => {
+      const complete = (phase: 'done' | 'failed', items: readonly EntityPickerSubject[], next?: string | null) => {
         if (pending.current !== invocation || request.signal.aborted) return;
         pending.current = null;
+        if (listRef.current) listRef.current.scrollTop = 0;
         setResults({
           phase,
           query,
           items,
+          ...(page && { page, next: next ?? null }),
           multiple: invocation.multiple,
           selectionKey: invocation.selectionKey,
         });
       };
-      try {
-        Promise.resolve(searchRef.current(query, request.signal)).then(
-          (items) => complete('done', items),
-          () => complete('failed', []),
-        );
-      } catch {
-        complete('failed', []);
-      }
+      const read = async () => {
+        const { search, loadPage } = searchRef.current;
+        if (!page && typeof search === 'function') return complete('done', await search(query, request.signal));
+        if (!page || !loadPage) throw new Error('Missing search provider.');
+        const { items, next } = await loadPage(query, request.signal, page.cursors.at(-1));
+        if (next !== null && (!next || page.cursors.includes(next))) throw new Error('Invalid continuation.');
+        complete('done', items, next);
+      };
+      void read().catch(() => complete('failed', []));
     }, wait);
   };
 
@@ -351,7 +379,7 @@ export function EntityPicker({
     onValueChange?.(value);
   };
 
-  const currentResults =
+  const currentResults: Results =
     !isDisabled &&
     results.multiple === multiple &&
     results.query === inputText.trim() &&
@@ -367,9 +395,10 @@ export function EntityPicker({
   // Base UI restores a selected label when an empty input's item collection changes. Keep an active single-select
   // draft separate from that selected value so clearing or editing the query stays a real input state.
   const singleValue = inputText === selectedTitle ? (selected[0] ?? null) : null;
+  const displaySelection = preserveSelectionOnSearch ? selected[0] : singleValue;
   const selectedChoice =
-    !multiple && singleValue
-      ? (entityPickerDistinction(singleValue) ?? (choice?.key === selectedKey ? choice : null))
+    !multiple && displaySelection
+      ? (entityPickerDistinction(displaySelection) ?? (choice?.key === selectedKey ? choice : null))
       : null;
   const resultPeers = entityPickerPeers(currentResults.items);
   const selectedPeers = entityPickerPeers(selected);
@@ -378,7 +407,16 @@ export function EntityPicker({
   const resultRatio = sharedRatio(currentResults.items);
   const selectedRatio = sharedRatio(selected);
   const busy = currentResults.phase === 'searching';
-  const invalid = currentResults.phase === 'done' && !currentResults.items.length && !!validationMessage;
+  const { page, next } = currentResults;
+  const paged = !!page && (page.number > 1 || !!next);
+  const suggestions = typeof search === 'function';
+  const showAll =
+    suggestions &&
+    !page &&
+    !!loadPage &&
+    !!currentResults.query &&
+    ((canSearchAll ?? search.canSearchAll)?.(currentResults.query) ?? true);
+  const invalid = currentResults.phase === 'done' && !currentResults.items.length && !paged && !!validationMessage;
   const status =
     currentResults.phase === 'idle'
       ? t.hint
@@ -387,11 +425,32 @@ export function EntityPicker({
         : busy
           ? t.searching
           : currentResults.items.length === 0
-            ? validationMessage || t.empty.replace('{query}', currentResults.query)
+            ? paged
+              ? t.emptyPage
+              : validationMessage || (showAll ? t.noSuggestions : t.empty.replace('{query}', currentResults.query))
             : null;
   const suggestedQuery = suggestedSearch?.query?.trim();
   const Results = inlineResults ? 'div' : ComboboxContent;
   const expanded = currentResults.phase !== 'idle';
+  const { previous: previousPage, following: nextPage } = pickerPages(page, next);
+  useIsomorphicLayoutEffect(() => {
+    const input = inputRef.current;
+    if (
+      inlineResults &&
+      expanded &&
+      (page || showAll) &&
+      !busy &&
+      input &&
+      input === input.ownerDocument.activeElement
+    ) {
+      listRef.current?.parentElement?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [inlineResults, expanded, page, showAll, busy]);
+  function move(position?: Position) {
+    if (busy || isDisabled || !expanded) return;
+    inputRef.current?.focus();
+    run(currentResults.query, 0, position);
+  }
 
   return (
     <div
@@ -436,7 +495,7 @@ export function EntityPicker({
             details.cancel();
             return;
           }
-          const value = next === null ? [] : Array.isArray(next) ? next : [next];
+          const value = next === null ? [] : Array.isArray(next) ? [...next] : [next];
           const selectedIds = new Set(selected.map((subject) => subject.id));
           const additions = value.filter((subject) => !selectedIds.has(subject.id));
           const eligibleSubjects =
@@ -445,8 +504,20 @@ export function EntityPicker({
           // Only a current, completed result may add a selection; removals and an explicit clear remain available.
           if (additions.some((subject) => !eligibleSubjects.has(subject))) return;
           if (!multiple && value[0] && !selectedIds.has(value[0].id) && !eligibleSubjects.has(value[0])) return;
+          if (paged) {
+            for (const [index, item] of value.entries()) {
+              if (eligibleSubjects.has(item)) {
+                const distinction = { key: selectionKey([item]), preview: { value: item.id, text: item.id } };
+                value[index] = { ...item, distinction };
+              }
+            }
+          }
           if (!multiple && value[0]) {
-            setChoice(entityPickerDistinctions(currentResults.items, resultPeers).get(value[0].id) ?? null);
+            setChoice(
+              entityPickerDistinction(value[0]) ??
+                entityPickerDistinctions(currentResults.items, resultPeers).get(value[0].id) ??
+                null,
+            );
           }
           replacing.current = null;
           change(value);
@@ -522,23 +593,33 @@ export function EntityPicker({
           showTrigger={false}
           className="ui-touch-target w-full"
           onKeyDown={(event) => {
-            // The popup is portaled past the picker's other controls.
-            if (
-              event.key === 'Tab' &&
-              !event.shiftKey &&
-              event.currentTarget.getAttribute('aria-expanded') === 'true' &&
-              retryRef.current
-            ) {
+            if (event.nativeEvent.isComposing || event.currentTarget.getAttribute('aria-expanded') !== 'true') return;
+            const target = event.key === 'PageDown' ? nextPage : event.key === 'PageUp' ? previousPage : undefined;
+            if (target) {
               event.preventDefault();
-              retryRef.current.focus();
+              move(target);
+            }
+            // The popup is portaled past the picker's other controls.
+            const control = controlsRef.current?.querySelector<HTMLButtonElement>('button:enabled');
+            if (event.key === 'Tab' && !event.shiftKey && control) {
+              event.preventDefault();
+              control.focus();
             }
           }}
         />
-        <Results aria-busy={busy} className={cn('min-w-0', inlineResults && !expanded && 'hidden')}>
+        <Results
+          aria-busy={busy}
+          className={cn(
+            'flex min-w-0 flex-col',
+            inlineResults && 'scroll-mb-[calc(var(--bottom-nav-height,0px)+0.75rem)]',
+            inlineResults && !expanded && 'hidden',
+          )}
+        >
           {/* Results scroll, and a scrolling region needs a keyboard stop for assistive technology that does not follow the input. */}
           <ComboboxList
+            ref={listRef}
             aria-label={label}
-            className={inlineResults ? 'max-h-[min(13rem,30dvh)] rounded-xl border data-empty:border-0' : undefined}
+            className={cn('min-h-0', inlineResults && 'max-h-[min(13rem,30dvh)] rounded-xl border data-empty:border-0')}
             tabIndex={currentResults.items.length > 0 ? 0 : -1}
           >
             {(subject: EntityPickerSubject) => (
@@ -548,52 +629,99 @@ export function EntityPicker({
                 disabled={busy || isDisabled}
                 className="min-w-0 items-start gap-3 py-2"
               >
-                <ResultCover subject={subject} src={src} ratio={resultRatio} />
-                <ResultText subject={subject} peers={resultPeers.get(subject.id)} />
+                {src && <ResultCover subject={subject} src={src} ratio={resultRatio} />}
+                <ResultText subject={subject} peers={resultPeers.get(subject.id)} exact={paged} />
               </ComboboxItem>
             )}
           </ComboboxList>
           <div
+            ref={controlsRef}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Tab' &&
+                event.shiftKey &&
+                event.target === controlsRef.current?.querySelector('button:enabled')
+              ) {
+                event.preventDefault();
+                inputRef.current?.focus();
+              }
+            }}
             className={cn(
-              'flex flex-wrap items-center justify-center gap-2 px-3 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]',
-              (status || busy) && 'py-3',
+              'flex shrink-0 flex-wrap items-center justify-center gap-2 px-2 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]',
+              (status || busy || paged || showAll || (page && suggestions)) && 'py-2',
             )}
           >
             {busy ? <Spinner role="presentation" aria-hidden="true" aria-label={undefined} /> : null}
             <span id={statusId} role="status" className="min-w-0">
               {status}
+              {page && paged && !busy && <span className="block">{t.page.replace('{page}', String(page.number))}</span>}
             </span>
             {currentResults.phase === 'failed' && !isDisabled ? (
+              <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={() => move(page)}>
+                {t.retry}
+              </Button>
+            ) : null}
+            {showAll && !busy && (
               <Button
-                ref={retryRef}
                 type="button"
                 variant="outline"
                 size="sm"
                 className="ui-control-sm"
-                onKeyDown={(event) => {
-                  if (event.key === 'Tab' && event.shiftKey) {
-                    event.preventDefault();
-                    inputRef.current?.focus();
-                  }
-                }}
-                onClick={() => {
-                  if (isDisabled || currentResults.phase !== 'failed' || currentResults.query !== inputText.trim())
-                    return;
-                  inputRef.current?.focus();
-                  run(currentResults.query, 0);
-                }}
+                onClick={() => move(firstPage)}
               >
-                {t.retry}
+                {t.all}
               </Button>
-            ) : null}
+            )}
+            {page && !busy && (
+              <>
+                {suggestions && page.number === 1 && (
+                  <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => move()}>
+                    {t.suggestions}
+                  </Button>
+                )}
+                {previousPage && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="ui-control-sm"
+                    onClick={() => move(previousPage)}
+                  >
+                    {previousPage.number === 1 && page.number > 2 ? t.first : t.previous}
+                  </Button>
+                )}
+                {currentResults.phase === 'failed' && previousPage && previousPage.number > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="ui-control-sm"
+                    onClick={() => move(firstPage)}
+                  >
+                    {t.first}
+                  </Button>
+                )}
+                {nextPage && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="ui-control-sm"
+                    onClick={() => move(nextPage)}
+                  >
+                    {t.next}
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         </Results>
       </Combobox>
-      {selectedChoice && singleValue && (
+      {selectedChoice && displaySelection && (
         <div id={detailId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-          <MetaLine items={resultFacts(singleValue)} />
+          <MetaLine items={resultFacts(displaySelection)} />
           {selectedChoice.preview && (
-            <ShortIdentifier value={singleValue.id} preview={selectedChoice.preview} labels={t.reference} />
+            <ShortIdentifier value={displaySelection.id} preview={selectedChoice.preview} labels={t.reference} />
           )}
         </div>
       )}
@@ -623,8 +751,13 @@ export function EntityPicker({
             <ul aria-label={t.selected} className="min-w-0 divide-y divide-border">
               {selected.map((subject) => (
                 <li key={subject.id} className="flex min-w-0 items-start gap-3 py-2">
-                  <ResultCover subject={subject} src={src} ratio={selectedRatio} />
-                  <ResultText subject={subject} peers={selectedPeers.get(subject.id)} selected />
+                  {src && <ResultCover subject={subject} src={src} ratio={selectedRatio} />}
+                  <ResultText
+                    subject={subject}
+                    peers={selectedPeers.get(subject.id)}
+                    selected
+                    exact={entityPickerDistinction(subject)?.preview?.text === subject.id}
+                  />
                   <Button
                     type="button"
                     variant="ghost"

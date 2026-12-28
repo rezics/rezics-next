@@ -14,7 +14,7 @@ import {
 } from './hosted-publication-point-selection.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
 import { prepareHostedChapterLanguageRows, type HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
-import { HOSTED_PLACEMENT_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_PLACEMENT_LIMIT } from './contract/hosted-chapters-limits.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedDependencies } from './hosted-chapters-model.ts';
 import { validateHostedTarget } from './hosted-target.ts';

@@ -17,7 +17,7 @@ import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { admitWriting, portableWritingLimits } from '../threads/portable-writing';
-import { writingActionClass } from '../threads/portable-writing-preview';
+import { writingActionClass } from '../threads/portable-writing-feedback';
 import { hostedImportLimits } from './hosted-import-archive';
 import type { ManuscriptEditorVisit } from './manuscript-editor-visit';
 

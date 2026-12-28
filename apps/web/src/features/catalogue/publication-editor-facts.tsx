@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { firstStatementControl } from './statement-focus';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -81,7 +82,7 @@ function ItemValue({
               : []
         }
         src={coverSrc}
-        search={async (text, signal) => (await search(text, signal)).filter((item) => item.types.some(admit))}
+        search={mapPicker(search, (items) => items.filter((item) => item.types.some(admit)))}
         onValueChange={(items) => change({ type: 'value', content: items[0]?.id ?? '' }, items[0])}
       />
     </div>

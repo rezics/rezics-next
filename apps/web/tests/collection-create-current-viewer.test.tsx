@@ -67,7 +67,8 @@ async function mountForm(hydrate = false) {
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider, Outlet } =
     await import('@tanstack/react-router');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const edits = await import('../src/library/collections/editor/collection-edit');
   const { Route } = await import('../src/routes/collections/new');
   const { NewCollectionForm } = await import('../src/library/collections/editor/new-collection-form');
@@ -116,7 +117,7 @@ async function mountForm(hydrate = false) {
   const host = document.createElement('div');
   document.body.append(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   let root: ReturnType<typeof createRoot> | undefined;
   let content: ReactNode = null;

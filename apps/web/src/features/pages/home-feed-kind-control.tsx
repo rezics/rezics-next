@@ -1,5 +1,5 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useContext, useDeferredValue, useId } from 'react';
+import { useContext, useDeferredValue, useId, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { DefinitionMeaning } from '../catalogue/definition-meaning';
@@ -21,6 +21,7 @@ export function HomeFeedKindControl({
   onSelect: (choice: HomeKindChoice | undefined) => void;
 }) {
   const id = useId();
+  const field = useRef<HTMLButtonElement>(null);
   const dialog = useContext(HomeFilterDialogContext);
   const options = { locale: locale as Locale };
   const values = snapshot.kinds?.values.map((kind) => homeKindChoice(kind, locale)) ?? [];
@@ -43,6 +44,19 @@ export function HomeFeedKindControl({
     denied: m.discovery_denied,
   };
   const failure = snapshot.status !== 'idle' && snapshot.status !== 'ready' && snapshot.status !== 'loading';
+  async function load(button: HTMLButtonElement, cursor?: string) {
+    const focused = button.matches(':focus');
+    await choices.load(cursor);
+    const { status, kinds } = choices.snapshot();
+    const active = button.ownerDocument.activeElement;
+    if (
+      focused &&
+      status === 'ready' &&
+      (!cursor || !kinds?.next) &&
+      (active === button || active === button.ownerDocument.body)
+    )
+      field.current?.focus();
+  }
   return (
     <section
       className="space-y-3"
@@ -70,6 +84,7 @@ export function HomeFeedKindControl({
           }}
         >
           <SharedSelect.SelectTrigger
+            ref={field}
             id={id}
             aria-describedby={selected?.description ? `${id}-meaning` : undefined}
             className="min-w-0 max-w-full"
@@ -90,17 +105,33 @@ export function HomeFeedKindControl({
             </SharedSelect.SelectGroup>
           </SharedSelect.SelectContent>
         </SharedSelect.Select>
+        {snapshot.laterPage && snapshot.status !== 'restart' && (
+          <Button
+            className="ui-control"
+            variant="outline"
+            focusableWhenDisabled={snapshot.status === 'loading'}
+            disabled={snapshot.status === 'loading'}
+            onClick={(event) => void load(event.currentTarget)}
+          >
+            {m.library_collections_first_page({}, options)}
+          </Button>
+        )}
         <Button
           className="ui-control"
           variant="outline"
+          focusableWhenDisabled={snapshot.status === 'loading'}
           disabled={snapshot.status === 'loading' || (snapshot.status === 'ready' && !snapshot.kinds?.next)}
-          onClick={() => void choices.load(failure ? choices.retryCursor() : (snapshot.kinds?.next ?? undefined))}
+          onClick={(event) =>
+            void load(event.currentTarget, failure ? choices.retryCursor() : (snapshot.kinds?.next ?? undefined))
+          }
         >
-          {failure
-            ? m.home_kinds_retry({}, options)
-            : snapshot.kinds
-              ? m.home_kinds_next({}, options)
-              : m.home_kinds_load({}, options)}
+          {snapshot.status === 'restart'
+            ? m.library_collections_first_page({}, options)
+            : failure
+              ? m.home_kinds_retry({}, options)
+              : snapshot.kinds
+                ? m.home_kinds_next({}, options)
+                : m.home_kinds_load({}, options)}
         </Button>
       </div>
       {selected?.description && (

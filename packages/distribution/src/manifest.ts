@@ -44,7 +44,7 @@ export async function distributionManifest(source: CatalogueSource, plan: Catalo
   const omissions = new Set<string>();
   const links: { from: string; property: string; to: string }[] = [];
   for (const [id, types] of pending) {
-    const record = await source.get(id);
+    const record = await source.get(id, 'manifest');
     const previous = plan.entries.find((row) => row.id === id);
     if (
       !record ||

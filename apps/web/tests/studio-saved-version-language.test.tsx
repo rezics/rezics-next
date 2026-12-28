@@ -98,7 +98,7 @@ test.each(cases)(
     setAuthoringFixtureLocale(locale);
     const options = { locale };
     const f = await fixture(kind);
-    const loads = spyOn(f.controller, 'loadVersions');
+    const loads = spyOn(f.controller, 'navigateVersions');
     const inspect = spyOn(f.controller, 'inspectVersion');
     const restore = spyOn(f.controller, 'restoreVersion');
     const reader = mock((_exact: ExactDocument) => ({ locale }));
@@ -158,7 +158,9 @@ test.each(cases)(
           m.studio_revision_id({}, options),
           m.studio_revision_digest({}, options),
         ]);
-        expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual(Object.values(version.exact));
+        expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual(
+          Object.values(version.exact),
+        );
         await closeResourceDetails(details);
         expect(reader).toHaveBeenCalledWith(version.exact);
       }

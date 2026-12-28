@@ -2,6 +2,45 @@ export type PageMove = 'next' | 'previous' | 'first';
 type Cursor = string | undefined;
 export type PageTrail = { readonly page: number | null; readonly prior: readonly Cursor[] };
 
+/** Keep a Brent checkpoint for cycles longer than the retained page addresses. */
+export type CursorCheckpoint = Readonly<{ anchor: string; span: number; distance: number }>;
+
+export function advanceCheckpoint(previous: CursorCheckpoint | undefined, cursor: string): CursorCheckpoint {
+  if (!previous) return { anchor: cursor, span: 1, distance: 0 };
+  const distance = previous.distance + 1;
+  return distance === previous.span
+    ? { anchor: cursor, span: Math.min(previous.span * 2, Number.MAX_SAFE_INTEGER), distance: 0 }
+    : { ...previous, distance };
+}
+
+/** Forward-only readers need no page bodies or full traversal history to detect a broken continuation. */
+export const RECENT_CURSOR_LIMIT = 12;
+export type CursorHistory = CursorCheckpoint & { readonly recent: readonly string[] };
+
+export function seenCursor(history: CursorHistory | undefined, cursor: string): boolean {
+  return !!history && (history.anchor === cursor || history.recent.includes(cursor));
+}
+
+export function rememberCursor(history: CursorHistory | undefined, cursor: string): CursorHistory {
+  return {
+    ...advanceCheckpoint(history, cursor),
+    recent: [...(history?.recent ?? []).slice(1 - RECENT_CURSOR_LIMIT), cursor],
+  };
+}
+
+/** Replacing page readers can walk back, then use the same forward cursor again. */
+export type CursorPage = Readonly<{ cursor?: string; checkpoint?: CursorCheckpoint }>;
+
+export function firstCursorPage(cursor?: string): CursorPage[] {
+  return [cursor ? { cursor, checkpoint: advanceCheckpoint(undefined, cursor) } : {}];
+}
+
+export function nextCursorPage(pages: readonly CursorPage[], cursor: string): CursorPage[] | undefined {
+  const checkpoint = pages.at(-1)?.checkpoint;
+  if (checkpoint?.anchor === cursor || pages.some((page) => page.cursor === cursor)) return;
+  return [...pages.slice(-8), { cursor, checkpoint: advanceCheckpoint(checkpoint, cursor) }];
+}
+
 export function startTrail(cursor: Cursor, returning?: number | null): PageTrail {
   return { page: cursor ? (returning ?? null) : 1, prior: [] };
 }

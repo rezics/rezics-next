@@ -394,8 +394,8 @@ function previewCount(
 /**
  * The tabs a subject page offers in the documented order. Overview and Details are offered whenever a template
  * defines them. Reviews and Discussion require an open read, including when that read is empty. A list view is omitted
- * when every preview that feeds it was read and every item in those lists fits in the overview. Populated Credits
- * and a work's Characters stay reachable for role grouping and inspection.
+ * when every preview that feeds it was read and every item in those lists fits in the overview. Credits with an
+ * unknown total and a work's Characters stay reachable for role grouping and inspection.
  */
 export function subjectTabs(page: {
   subject: string | null;
@@ -478,6 +478,7 @@ export function subjectTabs(page: {
   >();
   const openReads = new Set<View>();
   let hasWorkCharacters = false;
+  let unresolvedCredits = false;
   for (const node of walk(document.content)) {
     // The rating headline can lead to Reviews but supplies no review rows.
     if (node.type === 'RatingSummary') continue;
@@ -508,6 +509,7 @@ export function subjectTabs(page: {
         : previewCount(node, planned, key === undefined ? undefined : page.reads[key], countReviews);
     const list =
       view === 'credits' && planned?.kind === 'subject' ? String(node.props.property) : previewListKey(planned);
+    if (view === 'credits' && planned?.kind === 'subject' && counted && !counted.count) unresolvedCredits = true;
     const counts = sum.lists.get(list) ?? [];
     counts.push(counted?.count);
     sum.lists.set(list, counts);
@@ -541,6 +543,8 @@ export function subjectTabs(page: {
     if (readingOverview && view === 'relations') return [{ view }];
     if (ALWAYS.has(view) && !driven.has(view)) return [{ view }];
     const sum = sums.get(view);
+    // A configured role can have twelve concealed candidates before the first readable credit.
+    if (view === 'credits' && !page.account && subjectType && (unresolvedCredits || !sum)) return [{ view }];
     // The acts stream cannot count content editions, add-ons or access channels.
     if (view === 'contents' && game) return [{ view }];
     // Hosted catalogues can exist independently of the Semantic membership preview.

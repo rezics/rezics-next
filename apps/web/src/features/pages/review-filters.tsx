@@ -1,5 +1,5 @@
 import { ListToolbar } from '@rezics/ui/toolbar';
-import { useContext, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useContext, useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -17,15 +17,18 @@ import {
 
 import { m } from '../../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
+import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { reviewFilterNavigation } from './followed-reviews';
 import { OverviewContext } from './overview-context';
 import { ReviewIntroduction, ReviewRatings, type ReviewRatingSource, type ReviewSources } from './review-ratings';
 import type { CommunityRegion } from './subject-community';
 import { actionClass } from './subject-community-feed';
 import { followReviewLink } from './subject-community-navigation';
+import { SubjectCommunityContext } from './subject-community-window';
 import { subjectRatingQuery } from './subject-queries';
 import { GLOBAL } from './subject-ratings';
 import { CriterionLabel, ReviewCriteria, useReviewCriteria, type Criterion } from './subject-review-criteria';
+import { reviewThemeChoices, ReviewThemeSearch } from './subject-review-themes';
 import { bookReviewBandLabel, workRatingBands, type BookReviewStarFilter } from './work-rating-distribution';
 
 /** The dedicated Reviews route shares the public rating cache with the Overview. */
@@ -61,6 +64,7 @@ function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
 
 type ReviewSearchProps = {
   href: string;
+  compact?: boolean;
   region: CommunityRegion;
   summary: ReactNode;
   themes: ReactNode;
@@ -98,6 +102,7 @@ function hasStarLinks(sources: ReviewSources) {
 
 function ReviewSearch({
   href,
+  compact,
   region,
   summary,
   themes,
@@ -135,6 +140,9 @@ function ReviewSearch({
   if (active?.q) firstPage.set('q', active.q);
   const unfiltered = new URLSearchParams(params);
   if (active?.q) unfiltered.set('q', active.q);
+  const community = useContext(SubjectCommunityContext);
+  const updatingReading = useContext(ReadingUpdateContext);
+  const filterGroup = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const questions = useReviewCriteria(filtersOpen, locale, question, active?.ratingQuestionId);
   const custom = !!active?.ratingQuestionId && active.ratingQuestionId !== BOOK_REVIEW_QUESTION_ID;
@@ -155,7 +163,9 @@ function ReviewSearch({
   const navigate = (destination: string) =>
     router?.navigate({ href: destination, resetScroll: false, ...reviewFilterNavigation(router) });
   const followFilter = (event: MouseEvent<HTMLAnchorElement>) => {
-    const details = event.currentTarget.closest('details');
+    const details = event.currentTarget.closest<HTMLDetailsElement>(
+      'details[data-review-filters], details[data-rating-chart]',
+    );
     followReviewLink(router, false, event, reviewFilterNavigation(router));
     if (details && event.defaultPrevented) {
       details.open = false;
@@ -167,11 +177,28 @@ function ReviewSearch({
     href: (stars) => (stars === active?.stars ? queryHref(clearStars) : starHref(stars)),
     onClick: followFilter,
   };
+  const ranges = (
+    <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
+      {BOOK_REVIEW_STAR_BANDS.map((stars) => (
+        <li key={stars}>
+          <a
+            className={actionClass}
+            href={starFilter.href(stars)}
+            onClick={followFilter}
+            aria-current={active?.stars === stars || undefined}
+          >
+            {bookReviewBandLabel(stars, locale)}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
   const chart = request?.place === PAGE_GLOBAL_CONTEXT && hasStarLinks(sources);
   const ratings = request?.place === PAGE_GLOBAL_CONTEXT && (
     <ReviewRatings
+      compact={compact}
       locale={locale}
       starFilter={starFilter}
       replacesQuestion={chart && custom}
@@ -217,7 +244,8 @@ function ReviewSearch({
     if (active?.reviewTagId && showThemes)
       conditions.push(condition('reviewTagId', selectedReviewTagName ?? m.review_themes({}, options)));
     else if (showThemes) {
-      for (const tag of reviewTags?.slice(0, 2) ?? []) conditions.push(condition('reviewTagId', tag.name, tag.id));
+      for (const tag of reviewThemeChoices(reviewTags).slice(0, 2))
+        conditions.push(condition('reviewTagId', tag.name, tag.id));
     }
     return {
       list: {
@@ -303,6 +331,8 @@ function ReviewSearch({
               )}
               {request && (
                 <details
+                  name={filterGroup}
+                  data-review-filters=""
                   className="group/criterion min-w-0 max-w-full scroll-mt-24 open:order-last open:basis-full"
                   onToggle={(event) => {
                     const details = event.currentTarget;
@@ -332,31 +362,34 @@ function ReviewSearch({
                     follow={followFilter}
                     actionClass={actionClass}
                   />
-                  {!chart && (
-                    <p className="mt-3 text-sm font-medium">
-                      {m.review_rating_overall({}, options)}
-                      {custom && (
-                        <span className="block font-normal">{m.review_rating_replace_question({}, options)}</span>
-                      )}
-                    </p>
-                  )}
-                  {!chart && (
-                    <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
-                      {BOOK_REVIEW_STAR_BANDS.map((stars) => (
-                        <li key={stars}>
-                          <a
-                            className={actionClass}
-                            href={starFilter.href(stars)}
-                            onClick={followFilter}
-                            aria-current={active?.stars === stars || undefined}
-                          >
-                            {bookReviewBandLabel(stars, locale)}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {!chart &&
+                    (custom ? (
+                      <details className="mt-2">
+                        <DisclosureSummary className="min-h-11 w-fit cursor-pointer py-2 text-sm font-medium">
+                          {m.review_rating_use_overall({}, options)}
+                        </DisclosureSummary>
+                        <p className="text-sm text-muted-foreground">{m.review_rating_replace_question({}, options)}</p>
+                        {ranges}
+                      </details>
+                    ) : (
+                      <>
+                        <p className="mt-3 text-sm font-medium">{m.review_rating_overall({}, options)}</p>
+                        {ranges}
+                      </>
+                    ))}
                 </details>
+              )}
+              {router && request && result && !updatingReading && (
+                <ReviewThemeSearch
+                  key={JSON.stringify([locale, community?.reader, community?.sourceKey, request])}
+                  group={filterGroup}
+                  locale={locale}
+                  apply={(id) => {
+                    const next = new URLSearchParams(firstPage);
+                    next.set('reviewTagId', id);
+                    void navigate(queryHref(next));
+                  }}
+                />
               )}
             </>
           }

@@ -2,12 +2,8 @@ import { QueryClient, QueryClientContext, useQuery, type QueryKey } from '@tanst
 import { useRouter } from '@tanstack/react-router';
 import { useContext, useMemo, useSyncExternalStore } from 'react';
 import { operationIsAdmitted, type GatedOperation } from '../../../kernel/exposure';
-import {
-  viewerExposureLifetime,
-  viewerExposureQuery,
-  type ViewerExposure,
-  type ViewerObservation,
-} from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../../../kernel/viewer-exposure';
+import { browserObservation, type BrowserReader } from '../../../reader/lifetime/index';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { sessionQuery, useSession } from '../../../session';
 
@@ -34,7 +30,7 @@ export function useCollectionCurrentAdmission(address: string, evidence = '', qu
     () => false,
   );
   const store = useMemo(() => {
-    const lifetime = client ? viewerExposureLifetime(client) : undefined;
+    const lifetime = client ? browserObservation(client) : undefined;
     let bound = address;
     let locale = getLocale();
     let nativeEvidence = evidence;
@@ -59,7 +55,7 @@ export function useCollectionCurrentAdmission(address: string, evidence = '', qu
       subject: subject as string | null,
       csrfToken: '',
       admitted: [] as readonly string[],
-      observation: undefined as ViewerObservation | undefined,
+      observation: undefined as BrowserReader | undefined,
     };
     const server = value;
     const read = () => {

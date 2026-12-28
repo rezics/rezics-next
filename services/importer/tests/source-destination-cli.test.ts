@@ -7,7 +7,7 @@ import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bu
 import { IMPORTER_SCOPES } from '../src/api/credentials.ts';
 import { runImportCli, type ImportCliObserver } from '../src/cli.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
-import { insertSourceDestination, readSourceDestination } from '../src/runtime/source-destination.ts';
+import { readSourceDestination } from '../src/runtime/source-destination.ts';
 import { staged } from './support/run-captures.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
@@ -96,33 +96,7 @@ function importFetch(requests: string[]) {
   };
 }
 
-function tableNames(state: string) {
-  const database = new Database(state, { readonly: true, create: false });
-  const names = database
-    .query("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-    .all()
-    .map((row) => (row as { name: string }).name);
-  database.close();
-  return names;
-}
-
-function generationColumns(state: string) {
-  const database = new Database(state, { readonly: true, create: false });
-  const names = database
-    .query('PRAGMA table_info(run_generations)')
-    .all()
-    .map((row) => (row as { name: string }).name);
-  database.close();
-  return names;
-}
-
-function dropDiagnosticRecords(state: string) {
-  const database = new Database(state);
-  database.exec('ALTER TABLE run_generations DROP COLUMN diagnostic_records');
-  database.close();
-}
-
-function seedLegacy(state: string, source = 'wikidata') {
+function seedUnbound(state: string, source = 'wikidata') {
   const session = new ImportSession(state);
   const run = session.store.begin(source);
   if (run === 'busy') throw new Error('busy');
@@ -134,9 +108,6 @@ function seedLegacy(state: string, source = 'wikidata') {
   const journal = session.store.database.query('SELECT source,record_key,bytes FROM run_envelopes').all();
   const acknowledged = session.store.database.query('SELECT record_key FROM run_acknowledged').all();
   session.close();
-  const database = new Database(state);
-  database.exec('DROP TABLE IF EXISTS source_destinations');
-  database.close();
   return { journal, acknowledged };
 }
 
@@ -151,7 +122,7 @@ async function importBangumi(dir: ReturnType<typeof directory>, api = origin, re
 test('destination help is local and does not require credentials', async () => {
   const help = await runImportCli(['destination', '--help']);
   expect(help.code).toBe(0);
-  expect(help.stdout).toContain('local configuration, not verified historical destination evidence');
+  expect(help.stdout).toContain('Read-only review');
   expect(help.stdout).toContain('Same-origin server replacement cannot be detected');
   expect(help.openHandles).toBe(0);
 });
@@ -267,10 +238,10 @@ test('same-origin credential rotation is allowed after first use', async () => {
   }
 });
 
-test('legacy unbound history stays inspectable, refuses silent publish, then declares without rewriting the journal', async () => {
+test('unbound history remains inspectable and refuses publication before credentials', async () => {
   const dir = directory();
   try {
-    const before = seedLegacy(dir.state, 'wikidata');
+    const before = seedUnbound(dir.state, 'wikidata');
     const inspect = await runImportCli(['inspect', '--state', dir.state, '--source', 'wikidata']);
     expect(inspect.code).toBe(0);
     expect(inspect.stdout).toContain('API destination: not recorded');
@@ -308,66 +279,7 @@ test('legacy unbound history stays inspectable, refuses silent publish, then dec
       '--json',
     ]);
     expect(review.code, review.stderr).toBe(0);
-    const document = JSON.parse(review.stdout) as { status: string; reviewRevision: string; recorded: null };
-    expect(document.status).toBe('unbound');
-    expect(document.recorded).toBeNull();
-
-    const tablesBefore = tableNames(dir.state);
-    const columnsBefore = generationColumns(dir.state);
-    expect(columnsBefore).toContain('diagnostic_records');
-
-    const declared = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.a.example',
-      '--review-revision',
-      document.reviewRevision,
-      '--declare',
-      '--acknowledge-unverified',
-      '--json',
-    ]);
-    expect(declared.code, declared.stderr).toBe(0);
-    const after = JSON.parse(declared.stdout) as { status: string; recorded: string; origin: string };
-    expect(after).toMatchObject({ status: 'bound', recorded: 'operator-declared', origin: 'https://api.a.example' });
-    expect(generationColumns(dir.state)).toEqual(columnsBefore);
-    expect(tableNames(dir.state).filter((name) => name !== 'source_destinations')).toEqual(tablesBefore);
-    expect(tableNames(dir.state)).toContain('source_destinations');
-
-    const boundReview = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.b.example',
-      '--json',
-    ]);
-    expect(boundReview.code, boundReview.stderr).toBe(0);
-    const boundDocument = JSON.parse(boundReview.stdout) as { status: string; reviewRevision: string; origin: string };
-    expect(boundDocument).toMatchObject({ status: 'bound', origin: 'https://api.a.example' });
-    const rebound = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.b.example',
-      '--review-revision',
-      boundDocument.reviewRevision,
-      '--declare',
-      '--acknowledge-unverified',
-    ]);
-    expect(rebound.code).toBe(2);
-    expect(rebound.stderr).toContain('already has recorded origin');
-    expect(generationColumns(dir.state)).toEqual(columnsBefore);
-    expect(tableNames(dir.state).filter((name) => name !== 'source_destinations')).toEqual(tablesBefore);
-
+    expect(JSON.parse(review.stdout)).toMatchObject({ status: 'unbound', recorded: null, origin: null });
     const database = new Database(dir.state, { readonly: true, create: false });
     expect(database.query('SELECT source,record_key,bytes FROM run_envelopes').all()).toEqual(before.journal);
     expect(database.query('SELECT record_key FROM run_acknowledged').all()).toEqual(before.acknowledged);
@@ -377,102 +289,9 @@ test('legacy unbound history stays inspectable, refuses silent publish, then dec
   }
 });
 
-test('destination declaration refuses an unsupported generation schema without changing it', async () => {
+test('missing destination state fails locally and offline preview needs no account', async () => {
   const dir = directory();
   try {
-    const session = new ImportSession(dir.state);
-    insertSourceDestination(session.store.database, 'wikidata', 'https://api.a.example', 'first-use');
-    session.close();
-    dropDiagnosticRecords(dir.state);
-    const tablesBefore = tableNames(dir.state);
-    const columnsBefore = generationColumns(dir.state);
-    expect(columnsBefore).not.toContain('diagnostic_records');
-    const refused = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.b.example',
-      '--review-revision',
-      'a'.repeat(64),
-      '--declare',
-      '--acknowledge-unverified',
-    ]);
-    expect(refused.code).toBe(2);
-    expect(refused.stderr).toContain('Importer state schema is missing column run_generations.diagnostic_records.');
-    expect(generationColumns(dir.state)).toEqual(columnsBefore);
-    expect(tableNames(dir.state)).toEqual(tablesBefore);
-  } finally {
-    dir.close();
-  }
-});
-
-test('stale review, live owner, missing database and offline preview keep destination honest', async () => {
-  const dir = directory();
-  try {
-    seedLegacy(dir.state, 'wikidata');
-    const review = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.a.example',
-      '--json',
-    ]);
-    const revision = JSON.parse(review.stdout).reviewRevision as string;
-    const holder = new ImportSession(dir.state);
-    const run = holder.store.begin('wikidata');
-    if (run === 'busy') throw new Error('busy');
-    const stale = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.a.example',
-      '--review-revision',
-      revision,
-      '--declare',
-      '--acknowledge-unverified',
-    ]);
-    expect(stale.code).toBe(2);
-    expect(stale.stderr).toContain('stale');
-    holder.store.abandon(run);
-    const live = holder.acquire('wikidata');
-    expect(live).not.toBe('busy');
-    const busy = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.a.example',
-      '--json',
-    ]);
-    const liveDeclare = await runImportCli([
-      'destination',
-      '--state',
-      dir.state,
-      '--source',
-      'wikidata',
-      '--api',
-      'https://api.a.example',
-      '--review-revision',
-      JSON.parse(busy.stdout).reviewRevision,
-      '--declare',
-      '--acknowledge-unverified',
-    ]);
-    expect(liveDeclare.code).toBe(5);
-    expect(liveDeclare.stderr).toContain('live or uninspectable owner');
-    holder.release(live as { source: string; capability: string });
-    holder.close();
-
     const missing = await runImportCli([
       'destination',
       '--state',

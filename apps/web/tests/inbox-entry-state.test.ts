@@ -21,7 +21,8 @@ const inboxAmbient = createBrowserInboxAmbient();
 // Exercise the shared server read with controlled request/native-session boundaries, without a server or database.
 let requests = 0;
 let requestFails = false;
-let nativeRead: () => Promise<boolean | { signedIn: boolean; subject: string; csrfToken: string }> = async () => false;
+const signedOut = { signedIn: false, csrfToken: null } as const;
+let nativeRead: () => Promise<unknown> = async () => signedOut;
 const headers: string[] = [];
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({
@@ -150,14 +151,14 @@ describe('Offer actionable sign-in and session recovery on Inbox preserving nati
       expect(sessionQuery.refetchOnReconnect).toBe(false);
 
       requestFails = false;
-      const pending = deferred<boolean>();
+      const pending = deferred<typeof signedOut>();
       nativeRead = () => pending.promise;
       const retry = retryInboxSession(client);
       const duplicate = retryInboxSession(client);
       expect(client.getQueryState(sessionQuery.queryKey)?.fetchStatus).toBe('fetching');
       expect(currentInboxViewer(client)).toBeNull();
       expect(unreadCountQueryFor(currentInboxViewer(client), inboxAmbient.now).enabled).toBe(false);
-      pending.resolve(false);
+      pending.resolve(signedOut);
       await Promise.all([retry, duplicate]);
       expect(requests - before).toBe(3);
       const session = client.getQueryData(sessionQuery.queryKey)!;

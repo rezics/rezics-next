@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   parsePassageNotebook,
+  parsePassageNotebookPage,
   parsePassageNotebookResults,
   passageNotebookBytes,
   passageNotebookText,
@@ -47,6 +48,18 @@ test('a local notebook preserves ordered exact passage identity and rejects malf
   expect(() => readPassageNotebook(new Uint8Array(passageNotebookBytes + 1))).toThrow();
 });
 
+test('a download must advance for the expected reader and leave its cursor out of the file', () => {
+  const page = { notebook, nextCursor: 'next' };
+  expect(() => parsePassageNotebookPage(page, id(2), null)).toThrow();
+  expect(() => parsePassageNotebookPage(page, id(1), 'next')).toThrow();
+  expect(() => parsePassageNotebookPage({ notebook }, id(1), null)).toThrow();
+  expect(() => parsePassageNotebookPage({ ...page, nextCursor: 'x'.repeat(4097) }, id(1), null)).toThrow();
+  const empty = { notebook: { ...notebook, rows: [] }, nextCursor: null };
+  expect(parsePassageNotebookPage(empty, id(1), null)).toEqual(empty);
+  expect(() => parsePassageNotebookPage(empty, id(1), 'next')).toThrow();
+  expect(() => parsePassageNotebook(page)).toThrow();
+});
+
 test('a manuscript passage keeps its exact source and still requires a block boundary', () => {
   const first = notebook.rows[0]!;
   if (!('targetPostId' in first.address)) throw new Error('Expected Post fixture');
@@ -68,6 +81,8 @@ test('preview and restore results must describe exactly the selected notebook or
   expect(validPassageNotebookOrdinals([2, 9], 10)).toBe(true);
   expect(validPassageNotebookOrdinals([2, 2], 10)).toBe(false);
   expect(validPassageNotebookOrdinals([10], 10)).toBe(false);
+  const lastBatch = Array.from({ length: 20 }, (_, index) => 108 + index);
+  expect(validPassageNotebookOrdinals(lastBatch, 128)).toBe(true);
   expect(
     validPassageNotebookOrdinals(
       Array.from({ length: 21 }, (_, index) => index),

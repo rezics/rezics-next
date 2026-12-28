@@ -9,7 +9,6 @@ import { ExternalLink, UsersRound } from 'lucide-react';
 import type { RealmLabelRead, RealmLabelWrite } from '../../../community/realm-book-label-actions';
 import { classificationHref } from '../../../community/realm-community/linked-subject-address';
 import { useOperationAdmission, usePublicDiscussionAdmission } from '../../../kernel/exposure';
-import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../../resource-identifier';
@@ -288,7 +287,9 @@ function LabelVisit({ book, title, transport }: Props) {
           {where && (
             <div className="flex flex-wrap gap-2">
               {failure !== 'denied' && (
-                <Button onClick={() => void visit(failure === 'restart' ? firstPage(where) : where, undefined, uncertain)}>
+                <Button
+                  onClick={() => void visit(failure === 'restart' ? firstPage(where) : where, undefined, uncertain)}
+                >
                   {m.exposure_reload()}
                 </Button>
               )}
@@ -313,7 +314,11 @@ function LabelVisit({ book, title, transport }: Props) {
                   <bdi>{page.realm.title}</bdi>
                 </strong>
                 {page.realm.address && <bdi dir="ltr">{realmReference(page.realm.id, page.realm.address)}</bdi>}
-                <ResourceIdentifier label={m.realm_resource_label()} value={page.realm.id} preview={where.realmPreview} />
+                <ResourceIdentifier
+                  label={m.realm_resource_label()}
+                  value={page.realm.id}
+                  preview={where.realmPreview}
+                />
                 <span className="text-muted-foreground">
                   {page.realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
                 </span>
@@ -477,7 +482,7 @@ function LabelList({
               <EntityPicker
                 label={m.realm_book_label_search()}
                 placeholder={m.classification_search()}
-                src={coverSrc}
+                src={null}
                 search={transport.search}
                 inlineResults
                 onValueChange={([selected]) => {

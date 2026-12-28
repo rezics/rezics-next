@@ -13,6 +13,7 @@ import {
 import { importConversation } from '@rezics/document/conversation-import';
 import { conversationContext } from '@rezics/document/conversation-context';
 import { documentText } from '@rezics/document';
+import { inspectSubject, inspectionFields } from './agent/subject-inspection.ts';
 import {
   tool,
   result,
@@ -29,6 +30,8 @@ export type ConversationAgentOptions = AgentOptions;
 
 const local = t.String({ pattern: '^[A-Za-z0-9_-]{1,80}$' });
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 32768 }));
+const attributionRelations = ['rezics:releaseOfAIModel', 'rezics:modelInFamily', 'wdt:P178'] as const;
+const attributionProperties = ['rezics:versionLabel', 'schema:datePublished', ...attributionRelations];
 const conversation = conversationSchema;
 const preview = { id, expectedRevisionId: id, selection: conversationSelectionSchema };
 const role = t.Union([
@@ -189,26 +192,23 @@ export function conversationTools({ kernel, account }: AgentContext) {
     ),
     tool(
       'conversation_inspect',
-      'Review one exact Catalogue Subject and its model, family, version and developer statements before attribution.',
-      t.Object({ subjectId: id }, closed),
-      async ({ subjectId }) => {
-        const response = await kernel()
-          .subjects({ id: subjectId })
-          .get({ query: { includeViewerActions: false } });
-        const data = result(response);
-        if (response.status !== 200 || data.subject?.id !== subjectId)
-          throw new ConversationAgentError('Exact Subject unavailable. Resolve the label again.');
-        const { id, type, labels, descriptions, revision, statements } = data.subject;
-        const evidence = [
-          'rezics:releaseOfAIModel',
-          'rezics:modelInFamily',
-          'rezics:versionLabel',
-          'wdt:P178',
-          'schema:datePublished',
-        ].flatMap((property) =>
-          (statements[property] ?? []).slice(0, 10).map(({ id, rank, value }) => ({ property, id, rank, value })),
-        );
-        return { id, type, labels, descriptions, revision, evidence };
+      'Preview the model, family, version and developers before attribution. Use nextOffset as offset for more preview rows. ' +
+        'Pass a relation such as wdt:P178 for all developer credits. Follow nextCursor as cursor even on empty pages. ' +
+        'Keep the revision and language when continuing either read.',
+      t.Object(
+        { ...inspectionFields, relation: t.Optional(t.Union(attributionRelations.map((key) => t.Literal(key)))) },
+        closed,
+      ),
+      async (input) => {
+        const { subject, statements, page } = await inspectSubject(kernel(), input, attributionProperties);
+        const { id, type, labels, descriptions, revision } = subject;
+        const evidence = statements.map(({ property, id, rank, value }) => ({
+          property: property.id,
+          id,
+          rank,
+          value,
+        }));
+        return { id, type, labels, descriptions, revision, evidence, ...page };
       },
     ),
     tool(

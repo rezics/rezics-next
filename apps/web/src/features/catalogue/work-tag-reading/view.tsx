@@ -155,6 +155,11 @@ function TagDetails({
 
 export function WorkTagReadingView({
   model,
+  chooser,
+  notice,
+  navigation,
+  cursor,
+  summary,
   assessment,
   realmLabels,
   previewHref,
@@ -168,6 +173,11 @@ export function WorkTagReadingView({
   returnIntent,
 }: {
   model: WorkTagProjection;
+  chooser?: ReactNode;
+  notice?: ReactNode;
+  navigation?: ReactNode;
+  cursor?: string | null | undefined;
+  summary?: { model: WorkTagProjection; related: Related } | undefined;
   assessment?: WorkTagAssessment | undefined;
   realmLabels?: ReactNode;
   previewHref?: string | undefined;
@@ -190,27 +200,40 @@ export function WorkTagReadingView({
     selection?.spoiler === spoilerThreshold
       ? model.rows.findIndex((row) => row.statement.id === selection.statement && row.property === selection.property)
       : -1;
-  const [page, setPage] = useState(() => (selectedIndex < 0 ? 0 : Math.floor(selectedIndex / WORK_TAG_PAGE_SIZE)));
+  const [overviewPage, setPage] = useState(() =>
+    selectedIndex < 0 ? 0 : Math.floor(selectedIndex / WORK_TAG_PAGE_SIZE),
+  );
+  const page = cursor === undefined ? overviewPage : 0;
+  const moving = useRef(false);
   useLayoutEffect(() => {
-    if (!returnIntent) return;
-    returnIntent.consume();
-    const target =
-      selectedIndex < 0
+    if (notice) {
+      moving.current = true;
+      return;
+    }
+    const arrived = moving.current && cursor !== undefined;
+    moving.current = false;
+    if (!returnIntent && !arrived) return;
+    returnIntent?.consume();
+    const target = !returnIntent
+      ? root.current?.querySelector<HTMLElement>('[data-tag-action="browse"]')
+      : selectedIndex < 0
         ? undefined
         : root.current?.querySelector<HTMLElement>(`[data-tag-index="${selectedIndex}"] [data-tag-action="browse"]`);
     if (document.activeElement === document.body || document.activeElement === root.current) {
       (target ?? root.current?.querySelector<HTMLElement>('h1,h2'))?.focus({ preventScroll: true });
       target?.scrollIntoView?.({ block: 'nearest' });
     }
-  }, [returnIntent]);
+  }, [returnIntent, notice, cursor]);
   const o = { locale: locale as never };
   // Compare only disclosed names. A repeated assertion and a distinct homonymous Concept are different choices.
   const { conceptPeers, statementPeers } = useMemo(() => {
     const labelled = definitions
-      ? model.rows.flatMap((row) => {
-          const label = conceptLabel(row.targetId, related, definitions, locale)?.text;
-          return label ? [{ row, label }] : [];
-        })
+      ? [{ model, related }, ...(summary ? [summary] : [])].flatMap((source) =>
+          source.model.rows.flatMap((row) => {
+            const label = conceptLabel(row.targetId, source.related, definitions, locale)?.text;
+            return label ? [{ row, label }] : [];
+          }),
+        )
       : [];
     const conceptPeers = identityPeers(
       labelled,
@@ -223,7 +246,7 @@ export function WorkTagReadingView({
       (item) => [item.row.property, item.row.targetId],
     );
     return { conceptPeers, statementPeers };
-  }, [model.rows, definitions, related, locale]);
+  }, [model, definitions, related, summary, locale]);
   function conceptHint(row: WorkTagAssertion) {
     const peers = conceptPeers.get(row.targetId);
     return peers && shortenIdentifier(row.targetId, peers);
@@ -300,8 +323,13 @@ export function WorkTagReadingView({
   if (model.state === 'unsupported' && !standalone && !classification) return null;
   const id = classification ? 'book-classification' : 'work-tags';
   const title = classification ? m.subject_classification({}, o) : m.subject_tags({}, o);
-  if (model.state !== 'available') {
-    const message = model.state === 'empty' ? m.subject_work_tags_empty({}, o) : m.subject_work_tags_unavailable({}, o);
+  if (notice || model.state !== 'available') {
+    const message =
+      model.state !== 'empty'
+        ? m.subject_work_tags_unavailable({}, o)
+        : cursor !== undefined
+          ? m.subject_work_tag_empty_page({}, o)
+          : m.subject_work_tags_empty({}, o);
     return (
       <section
         ref={root}
@@ -314,12 +342,16 @@ export function WorkTagReadingView({
           {title}
         </Heading>
         <div className="flex flex-wrap items-center gap-3">
+          {chooser}
           {realmLabels}
-          <p role="status" className="text-sm text-muted-foreground">
-            {realmLabels && <>{m.books_discovery_catalogue({}, o)} · </>}
-            {message}
-          </p>
+          {notice ?? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {realmLabels && cursor === undefined && <>{m.books_discovery_catalogue({}, o)} · </>}
+              {message}
+            </p>
+          )}
         </div>
+        {navigation}
       </section>
     );
   }
@@ -343,6 +375,7 @@ export function WorkTagReadingView({
           statement: row.statement.id,
           spoiler: spoilerThreshold === 1 || spoilerThreshold === 2 ? spoilerThreshold : 0,
         }),
+        cursor !== undefined ? { related, cursor } : undefined,
       );
       if (item) controls.set(row.key, item);
     }
@@ -368,11 +401,12 @@ export function WorkTagReadingView({
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <Heading id={heading} tabIndex={-1} className={classification ? 'sr-only' : headingStyle}>
-          {!classification && lastPage > 0 && model.disclosedCount > 1
+          {!classification && !chooser && lastPage > 0 && model.disclosedCount > 1
             ? m.subject_work_tags_available({ count: model.disclosedCount }, o)
             : title}
         </Heading>
         <div className="flex min-w-0 flex-wrap gap-2 empty:hidden">
+          {chooser}
           {controls.size > 0 && (
             <Button
               variant={editing ? 'secondary' : 'outline'}
@@ -455,6 +489,7 @@ export function WorkTagReadingView({
           </div>
         ))}
       </dl>
+      {navigation}
       {lastPage > 0 ? (
         <nav aria-label={m.subject_work_tag_navigation({}, o)} className="flex flex-wrap gap-2">
           <Button

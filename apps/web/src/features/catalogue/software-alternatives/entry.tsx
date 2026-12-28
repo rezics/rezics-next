@@ -7,11 +7,13 @@ import { searchSessionOwner } from '../../../search/search-session-owner';
 import { useSession } from '../../../session/query';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import type { SoftwareFacts } from '../software-releases/model';
+import type { ReleaseBrowser } from '../software-releases/file-model';
 import { capacity, useShortlist } from './shortlist';
 
 const Finder = lazy(() => import('./finder'));
 
 type Props = {
+  browser: ReleaseBrowser | undefined;
   source: object;
   queryKey?: readonly unknown[] | undefined;
   id: string;
@@ -34,6 +36,7 @@ function Entry({
   locale,
   fields,
   title,
+  browser,
   owner,
   reader,
 }: Props & { owner: string; reader: string | null }) {
@@ -44,11 +47,14 @@ function Entry({
     reader,
   });
   if (!reading.available) return null;
-  return <Visit key={reading.key} current={reading.isCurrent} {...{ owner, reader, fields, title, locale, id }} />;
+  return (
+    <Visit key={reading.key} current={reading.isCurrent} {...{ owner, reader, fields, title, locale, id, browser }} />
+  );
 }
 
 function Visit({
   current,
+  browser,
   owner,
   reader,
   fields,
@@ -74,7 +80,7 @@ function Visit({
   const requirements = shortlist.list && Object.values(shortlist.list.needs).filter(Boolean).join(' · ');
   const summary = requirements || (!shortlist.temporary && m.software_choice_scope({}, o));
   const version = fields.version?.value;
-  const stores = fields.links.find((row) => row.property === 'rezics:distributedOn')?.targets ?? [];
+  const stores = fields.links.find((row) => row.property === 'rezics:distributedOn');
   const action = 'ui-control h-auto max-w-full flex-wrap whitespace-normal';
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -160,6 +166,7 @@ function Visit({
             }}
             viewer={reader ?? undefined}
             stores={stores}
+            browser={browser}
             licenseLabel={fields.labels.license.text}
           />
         </Suspense>

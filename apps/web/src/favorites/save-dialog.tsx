@@ -1,5 +1,6 @@
-import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
-import { FolderPlus } from 'lucide-react';
+import { FolderPlus, Search, X } from 'lucide-react';
+import { Input } from '@rezics/ui/shadcn/input';
+import { mineCollectionsTitleLimit } from '../library/collections/directory/mine-collections-address';
 import { toast } from '@rezics/ui/toaster';
 import type { CollectionTarget } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -234,7 +235,7 @@ function Picker({
       }
       if (result === 'changed' || result === 'closed' || result === 'full') {
         retry.current = null;
-        page.restart();
+        page.retry();
         setError(result);
       } else setError('uncertain');
     } catch {
@@ -277,7 +278,7 @@ function Choices({
 }: {
   confirmed: Placements['confirmed'];
   create?: (() => void) | undefined;
-  page: Pick<Page, 'destinations' | 'loading' | 'failed' | 'retry' | 'next' | 'append'>;
+  page: Omit<Page, 'restart' | 'title' | 'search'> & Partial<Pick<Page, 'title' | 'search'>>;
   busy: boolean;
   error?: PlacementFailure | undefined;
   cancel: () => void;
@@ -287,22 +288,16 @@ function Choices({
   const reviewId = useId();
   const reviewedRadio = useRef<HTMLInputElement>(null);
   const region = useRef<HTMLDivElement>(null);
-  const edge = useRef<HTMLDivElement>(null);
-  const enabled = !busy && error !== 'uncertain' && !page.failed && !page.loading;
-  function append() {
-    const list = region.current;
-    // The picker scrolls inside the dialog. Its own edge can still be far below the visible rows.
-    if (enabled && list && list.scrollHeight - list.scrollTop - list.clientHeight <= 96) page.append?.();
+  const [draft, setDraft] = useState(page.title ?? '');
+  const locked = busy || error === 'uncertain' || page.loading;
+  const search = page.search;
+  const searchable = search && (page.title || page.first || page.next || page.destinations.length > 4 || draft);
+  function browse(load: () => void) {
+    if (locked) return;
+    select(undefined);
+    if (region.current) region.current.scrollTop = 0;
+    load();
   }
-  useContinuousList({
-    region,
-    edge,
-    enabled,
-    automatic: true,
-    next: page.next,
-    onNext: append,
-    rowAttribute: 'data-list-id',
-  });
   const peers = identityPeers(
     page.destinations,
     (row) => row.id,
@@ -310,7 +305,7 @@ function Choices({
   );
   function distinction(list: List) {
     const matches = peers.get(list.id);
-    return matches || list.title === m.library_archive_recovery_untitled()
+    return matches || page.next || page.first || list.title === m.library_archive_recovery_untitled()
       ? shortenIdentifier(list.id, matches)
       : undefined;
   }
@@ -330,11 +325,48 @@ function Choices({
   const destination = reviewed ?? (changed ? choice : undefined);
   return (
     <>
-      <div
-        ref={region}
-        onScroll={append}
-        className="max-h-[35dvh] min-w-0 overflow-y-auto overscroll-contain has-[input]:min-h-24"
-      >
+      {search && searchable ? (
+        <form
+          role="search"
+          aria-label={m.library_subject_chooser_heading()}
+          className="flex min-w-0 items-center gap-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            browse(() => search(draft.trim()));
+          }}
+        >
+          <Input
+            type="search"
+            autoComplete="off"
+            className="min-w-0"
+            maxLength={mineCollectionsTitleLimit}
+            placeholder={m.library_collections_prefix()}
+            aria-label={m.library_collections_search()}
+            value={draft}
+            disabled={locked}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          {page.title && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={m.header_search_clear()}
+              disabled={locked}
+              onClick={() => {
+                setDraft('');
+                browse(() => search(''));
+              }}
+            >
+              <X aria-hidden />
+            </Button>
+          )}
+          <Button type="submit" size="icon" variant="ghost" disabled={locked} aria-label={m.search_submit()}>
+            <Search aria-hidden />
+          </Button>
+        </form>
+      ) : null}
+      <div ref={region} className="max-h-[35dvh] min-w-0 overflow-y-auto overscroll-contain has-[input]:min-h-24">
         <fieldset disabled={busy || error === 'uncertain'} className="min-w-0">
           <legend className="sr-only">{m.library_subject_chooser_heading()}</legend>
           {page.destinations.map((list) => (
@@ -363,7 +395,6 @@ function Choices({
               <span className="text-muted-foreground">{visibilityLabel(list.visibility)}</span>
             </label>
           ))}
-          <div ref={edge} aria-hidden className="h-px" />
         </fieldset>
       </div>
       {page.loading ? (
@@ -375,9 +406,36 @@ function Choices({
             {m.status_retry()}
           </Button>
         </p>
-      ) : !page.next && !page.destinations.length ? (
-        <p>{m.favorites_destinations_empty()}</p>
+      ) : !page.destinations.length ? (
+        <p role="status">
+          {page.next
+            ? m.library_subject_chooser_empty_page()
+            : page.first
+              ? m.library_subject_continuation_exhausted()
+              : page.title
+                ? m.library_collections_no_prefix({ title: page.title })
+                : m.favorites_destinations_empty()}
+        </p>
       ) : null}
+      {(page.first || page.next) && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {page.first && (
+            <Button type="button" variant="link" disabled={locked} onClick={() => browse(page.first!)}>
+              {m.footprint_first()}
+            </Button>
+          )}
+          {page.previous && (
+            <Button type="button" variant="outline" disabled={locked} onClick={() => browse(page.previous!)}>
+              {m.library_subject_continuation_previous()}
+            </Button>
+          )}
+          {page.next && (
+            <Button type="button" variant="outline" disabled={locked} onClick={() => browse(page.next!)}>
+              {m.library_subject_continuation_next()}
+            </Button>
+          )}
+        </div>
+      )}
       {destination && (
         <p role="status" className="border-t pt-2">
           <CollectionAddReview

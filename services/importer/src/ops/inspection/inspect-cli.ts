@@ -18,7 +18,7 @@ const USAGE = [
   '       [--page pending|covers] [--limit 1..100] [--cursor <opaque-cursor>] [--json]',
   '       rezics-import inspect --help',
   'Pages default to 20 rows. Inspection is local and read-only; it never resumes a run.',
-  'The document includes the recorded API origin and whether it was recorded on first use or declared for legacy state.',
+  'The document includes the API origin recorded on first use and any missing binding.',
 ].join('\n');
 
 export type InspectCliResult = Readonly<{ code: number; stdout: string; stderr: string; openHandles: number }>;
@@ -266,14 +266,10 @@ function resumeInvocation(
 
 function renderDestination(document: InspectionDocument): string {
   if (document.destination.status === 'unavailable')
-    return 'API destination: unavailable or damaged. Use backup; do not invent an origin.';
+    return 'API destination: unavailable or damaged. Restore a verified backup before importing.';
   if (document.destination.status === 'unbound')
-    return 'API destination: not recorded. This source history is unbound. Review and declare the original origin with rezics-import destination before importing. Same-origin server replacement cannot be detected without a separately released deployment identity.';
-  const recorded =
-    document.destination.recorded === 'operator-declared'
-      ? 'operator-declared for legacy state; this is local configuration, not verified historical destination evidence'
-      : 'recorded on first use';
-  return `API destination: ${document.destination.origin} (${recorded}).`;
+    return 'API destination: not recorded. Import and replay require the original binding. Restore a verified backup or start separately with a new state file.';
+  return `API destination: ${document.destination.origin} (recorded on first use).`;
 }
 
 export function renderInspection(document: InspectionDocument): string {

@@ -46,8 +46,14 @@ function passkeyDate(value: unknown): value is string {
 }
 
 // Reject the whole native list: dropping malformed or duplicate rows could fabricate absence.
-export function parseSecurityPasskeys(body: unknown): PublicPasskey[] | null {
-  if (!record(body) || !Array.isArray(body.passkeys) || body.passkeys.length > securityResponseLimits.passkeys)
+export function parseSecurityPasskeys(body: unknown): { passkeys: PublicPasskey[]; truncated: boolean } | null {
+  if (
+    !record(body) ||
+    typeof body.truncated !== 'boolean' ||
+    !Array.isArray(body.passkeys) ||
+    body.passkeys.length > securityResponseLimits.passkeys ||
+    (body.truncated && body.passkeys.length !== securityResponseLimits.passkeys)
+  )
     return null;
   const rows: PublicPasskey[] = [];
   const seen = new Set<string>();
@@ -67,7 +73,7 @@ export function parseSecurityPasskeys(body: unknown): PublicPasskey[] | null {
     seen.add(row.id);
     rows.push({ id: row.id, name: row.name, created_at: row.created_at, last_used_at: row.last_used_at });
   }
-  return rows;
+  return { passkeys: rows, truncated: body.truncated };
 }
 
 function strings(value: unknown): value is string[] {
@@ -330,31 +336,6 @@ export async function loadSecurityPage(signal?: AbortSignal): Promise<NativeSecu
   }
 }
 
-// The existing passkey GET has the same exact-Origin guard as inventory.
-const readPasskeys = createServerFn({ method: 'POST' }).handler(
-  async (): Promise<{ ok: true; body: { passkeys: PublicPasskey[] } } | { ok: false }> => {
-    try {
-      const { response, body } = await issuerSecurityJsonRequest(
-        '/passkeys',
-        securityFixedResponseByteBudgets.passkeys,
-      );
-      if (response.status !== 200) return { ok: false };
-      const passkeys = parseSecurityPasskeys(body);
-      if (!passkeys) return { ok: false };
-      return { ok: true, body: { passkeys } };
-    } catch {
-      return { ok: false };
-    }
-  },
-);
-export async function loadPasskeyInventory(signal?: AbortSignal) {
-  try {
-    return await privateAuthRead((readSignal) => readPasskeys({ signal: readSignal }), signal);
-  } catch {
-    return { ok: false as const };
-  }
-}
-
 export type ConsentReductionResult = {
   kind: 'accepted' | 'pending' | 'signed-out' | 'denied' | 'stale-review' | 'unknown' | 'unavailable' | 'retired';
 };
@@ -522,9 +503,4 @@ export async function reduceConsent(
     signal?.removeEventListener('abort', retire);
     controller.signal.removeEventListener('abort', onAbort);
   }
-}
-
-// Backwards-compatible remove-all entry point, using the identical native barrier.
-export async function removeConsent(consent: GrantedConsent): Promise<ConsentReductionResult> {
-  return reduceConsent(consent, []);
 }

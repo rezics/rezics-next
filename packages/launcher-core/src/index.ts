@@ -221,6 +221,7 @@ export type Launcher = LauncherApi & {
 
 export { visualNovelInstallationKey } from './visual-novel-discovery.ts';
 export { createRezicsLibraryReader, type DeviceAccess } from './rezics-library.ts';
+export { searchCatalogueSubjects } from './catalogue-subjects.ts';
 export { parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';
 export { minecraftWorldImportName } from './world-transfer.ts';
 export { LocalSaveProblem, localSaveChanged } from './local-cloud-save.ts';
@@ -1022,8 +1023,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       const id = upgrade && status.upgradeMode === 'copy' ? `game-${status.id}` : status.instanceId;
       const record = await instances.find(id).catch(() => null);
       if (record?.kind !== 'minecraft' || !record.installation) return undefined;
-      const committedId = record.lastPreparationId ?? (upgrade ? record.lastUpgradeId : undefined);
-      if (committedId !== status.id) return undefined;
+      if (record.lastPreparationId !== status.id) return undefined;
       if (upgrade && selection && !sameMinecraftSelection(record.minecraft, selection)) return undefined;
       return id;
     },
@@ -2269,8 +2269,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
     installReviewedCatalogPackage: (ref, review, instanceId) => installCatalogPackage(ref, instanceId, review),
     uninstallPackage: (id, instanceId) => changeInstalledPackage(id, instanceId, null),
     setPackageEnabled: (id, enabled, instanceId) => changeInstalledPackage(id, instanceId, enabled),
-    async searchMods(id, q) {
-      return minecraftMods.search(q, await modTarget(id));
+    async searchMods(id, q, cursor) {
+      return minecraftMods.search(q, await modTarget(id), cursor);
     },
     async modVersions(id, project) {
       return minecraftMods.versions(project, await modTarget(id));

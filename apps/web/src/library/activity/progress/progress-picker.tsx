@@ -54,6 +54,8 @@ export function ProgressPicker({
       label={label}
       disabled={disabled}
       search={guardedSearch}
+      canSearchAll={searchSubjectChoices.canSearchAll}
+      searchPage={(text, signal, cursor) => searchSubjectChoices.page(text, signal, cursor, undefined, isCurrent)}
       src={coverSrc}
       value={value}
       onValueChange={(next) => {

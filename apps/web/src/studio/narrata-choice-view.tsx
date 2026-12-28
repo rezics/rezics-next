@@ -128,7 +128,7 @@ function ChoiceDialog({
   const branching = options.some((option) => option.outcome.kind !== 'continue');
   const destinations = useChoiceDestinations(
     source,
-    options.some(({ outcome }) => 'occurrenceId' in outcome),
+    options.flatMap(({ outcome }) => ('occurrenceId' in outcome ? [outcome.occurrenceId] : [])),
     current,
   );
   const message = useRef<HTMLParagraphElement>(null);
@@ -157,7 +157,7 @@ function ChoiceDialog({
     const next = choiceValue(choice);
     for (const option of next.options) {
       const { outcome } = option;
-      if (!('occurrenceId' in outcome) || destinations.chapters.some((c) => c.id === outcome.occurrenceId)) continue;
+      if (!('occurrenceId' in outcome) || destinations.lookup(outcome.occurrenceId)) continue;
       const original = target.kind === 'edit' && target.initial.options.find((item) => item.id === option.id)?.outcome;
       if (
         !original ||
@@ -252,9 +252,7 @@ function ChoiceDialog({
                 selectLabel(option.id);
               };
               const { outcome } = option;
-              const destination =
-                'occurrenceId' in outcome &&
-                destinations.chapters.find((chapter) => chapter.id === outcome.occurrenceId);
+              const destination = 'occurrenceId' in outcome && destinations.lookup(outcome.occurrenceId);
               return (
                 <fieldset data-option-row={option.id} key={option.id} className="grid min-w-0 border-b pb-1">
                   <legend className="sr-only">

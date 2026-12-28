@@ -1,3 +1,4 @@
+import { installedPanel } from './fixtures/installed-panel.ts';
 import { afterEach, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
@@ -165,7 +166,6 @@ test('finishes the package transaction if cancellation arrives at publication', 
   const controller = new AbortController();
   const next = [
     {
-      id: 'fixture.panel',
       title: 'Panel',
       version: '1.0.0',
       releaseId: 'installed',
@@ -173,7 +173,7 @@ test('finishes the package transaction if cancellation arrives at publication', 
       enabled: true,
       requires: [],
       conflicts: [],
-      panel: { id: 'fixture.panel', title: 'Panel', text: 'Panel contents' },
+      ...installedPanel({ id: 'fixture.panel', title: 'Panel', text: 'Panel contents' }),
     },
   ];
   await store.edit(async () => ({ next, artifacts: new Map() }), {

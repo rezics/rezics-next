@@ -197,6 +197,7 @@ for (const method of ['password', 'passkey'] as const)
                       : { kind: 'organization', handle: 'replacement' },
                   kind: 'organization',
                   returnTo: '/organizations/new',
+                  submitted: false,
                 },
           ),
         ]) {

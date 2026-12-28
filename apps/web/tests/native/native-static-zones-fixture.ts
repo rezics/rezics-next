@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { slug } from '@rezics/definitions/slug';
-import { UI_LOCALES, type CompositionDocument, type ZoneStarter } from '@rezics/composition';
+import { UI_LOCALES, type CompositionDocument, type ZoneConfiguration } from '@rezics/composition';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import bookStarter from '../../../../packages/definitions/presentation/book/zone.json';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
@@ -57,7 +57,7 @@ async function grant(stack: NativeWebStack, accountId: string, actions: string[]
 
 async function createZone(
   stack: NativeWebStack,
-  configuration: ZoneStarter,
+  configuration: ZoneConfiguration,
   visibility: 'private' | 'public',
   signal?: AbortSignal,
 ) {
@@ -76,7 +76,7 @@ async function createZone(
   );
 }
 
-async function configureZone(stack: NativeWebStack, id: string, revision: string, configuration: ZoneStarter) {
+async function configureZone(stack: NativeWebStack, id: string, revision: string, configuration: ZoneConfiguration) {
   return json<{ zone: { revision: string } }>(
     await stack.kernel(
       `/v1/zones/${id}/configuration`,
@@ -140,7 +140,7 @@ export async function createNativeStaticZonesFixture(stack: NativeWebStack): Pro
   const publicLabel = subjectLabels.en;
   const publicHref = `/subjects/${subjectId}/${slug(publicLabel)}`;
 
-  const publicConfiguration = structuredClone(bookStarter) as ZoneStarter;
+  const publicConfiguration: ZoneConfiguration = { ...structuredClone(bookStarter), primaryLanguage: 'en' };
   publicConfiguration.scope = [];
   publicConfiguration.labels = labels('Field Notes', [
     '田野筆記',
@@ -255,7 +255,7 @@ export async function createNativeStaticZonesFixture(stack: NativeWebStack): Pro
     'publish static Zone',
   );
 
-  const privateConfiguration = structuredClone(publicConfiguration) as ZoneStarter;
+  const privateConfiguration = structuredClone(publicConfiguration);
   privateConfiguration.labels = labels('Private Notes', [
     '私人筆記',
     '私人札记',
@@ -352,7 +352,7 @@ export async function createNativeStaticZoneGrowthResources(
   count: number,
   signal: AbortSignal,
 ): Promise<void> {
-  const configuration = structuredClone(bookStarter) as ZoneStarter;
+  const configuration: ZoneConfiguration = { ...structuredClone(bookStarter), primaryLanguage: 'en' };
   configuration.scope = [];
   for (let index = 0; index < count; index++) {
     signal.throwIfAborted();

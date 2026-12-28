@@ -1,5 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import type { CandidateTransport } from '../../subject/candidate-review';
+import type { ClassificationWindow } from '../pages/subject-classification-window';
 import { pageText } from '../pages/shared';
 import { previewReuse, type ReusePreview, type ReuseRefusal } from './reference-reuse';
 import type { StatementInput } from './statement-editor';
@@ -31,6 +32,23 @@ export type SelectedClassificationTarget = {
   state: 'available' | 'unlabelled' | 'hidden';
 };
 export type ClassificationBaselineKind = 'current' | 'absent' | 'withdrawn' | 'unread';
+
+/** A chosen source is reviewed with the selected window that supplied it. */
+export function withClassificationWindow(
+  read: FactsCurrent,
+  property: string,
+  page: ClassificationWindow,
+): FactsCurrent {
+  const { subject, related } = read.public;
+  return {
+    ...read,
+    public: {
+      ...read.public,
+      subject: { ...subject, statements: { ...subject.statements, [property]: page.statements } },
+      related: { ...related, ...page.related },
+    },
+  };
+}
 
 export function hasAuthoredClassificationContent(statement: StatementInput): boolean {
   const populated = (part: { value: { type: string; content?: unknown } }) =>
@@ -107,7 +125,10 @@ export function classificationBaselineKind(
   if (!('ok' in read) || !read.ok) return 'unread';
   if (!item.source || item.baseline === null) return 'absent';
   const selected = read.public.subject.statements[property] ?? [];
-  return selected.some((statement) => statement.id === item.source) ? 'current' : 'withdrawn';
+  if (selected.some((statement) => statement.id === item.source)) return 'current';
+  // A page replacement can move a still-selected source out of the supplied preview.
+  const field = read.release.properties[property];
+  return read.public.subject.relationCounts && field?.relation && field.multivalued ? 'unread' : 'withdrawn';
 }
 
 export function previewClassificationReuse(

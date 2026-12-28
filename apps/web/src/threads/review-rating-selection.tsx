@@ -1,36 +1,27 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
+import { RatingSourceField, useRatingSources } from '../features/pages/rating-source-field';
+import { WorkQuestionSearch } from '../features/pages/work-question-search';
+import type { RatingQuestion } from '../ratings/question-contract';
+import { meaningExcerpt } from '../ratings/question-presentation';
+import { reviewQuestionGrain, reviewQuestionLabels, useReviewQuestions } from './review-questions';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { citationScore, recordedUnits, type ReviewRatingQuestionChoice } from './review-rating-display';
-import { readCurrentReviewVote, readReviewRatingChoices, readReviewRatingQuestion } from './review-vote-read';
+import { readCurrentReviewVote, readReviewRatingQuestion } from './review-vote-read';
 import { STANDARD_QUESTION_ID, isCurrentReviewVoteUnavailable } from './review-vote';
 import type { VoteCitation } from './post-writes';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
-import { ReviewPageControls, useReviewPage } from './review-page';
-
-type Choice = { id: string; label: string; scale?: ReviewRatingQuestionChoice['scale']; realmId?: string };
-
-function useDirectory(source: 'realms' | 'questions', realmId: string, enabled: boolean) {
-  return useReviewPage(
-    enabled,
-    useCallback(
-      (cursor, signal) =>
-        readReviewRatingChoices({
-          data: { source, ...(realmId ? { realmId } : {}), ...(cursor ? { cursor } : {}) },
-          signal,
-        }),
-      [source, realmId],
-    ),
-  );
-}
+import { ReviewPageControls } from './review-page';
 
 type Props = {
   expectedReader: string;
+  credential: string;
   subjectId: string;
+  subjectType: string | undefined;
   realmId?: string;
   value: readonly VoteCitation[];
   onChange: (value: VoteCitation[]) => void;
@@ -57,8 +48,9 @@ export function ReviewRatingSelection(props: Props) {
       (row ?? button).focus();
     });
   }
-  const [realm, setRealm] = useState(props.realmId ?? '');
-  const [chosenRealm, setChosenRealm] = useState<Choice>();
+  const source = useRatingSources(props.expectedReader, open && !props.disabled, props.realmId);
+  const { realm, realmLabel } = source;
+  const grain = reviewQuestionGrain(props.subjectType);
   const [labels, setLabels] = useState<Record<string, ReviewRatingQuestionChoice>>(() =>
     Object.fromEntries(props.initialQuestions?.map((q) => [q.id, q]) ?? []),
   );
@@ -72,7 +64,10 @@ export function ReviewRatingSelection(props: Props) {
         .filter((id) => !labels[id] || (labels[id].realmId && !labels[id].realmLabel))
         .map(async (questionId) => {
           try {
-            const question = await readReviewRatingQuestion({ data: { questionId }, signal: abort.signal });
+            const question = await readReviewRatingQuestion({
+              data: { expectedReader: props.expectedReader, questionId },
+              signal: abort.signal,
+            });
             if (question && !abort.signal.aborted) setLabels((previous) => ({ ...previous, [question.id]: question }));
           } catch {
             /* Keep the selected snapshot when current metadata is unavailable. */
@@ -80,11 +75,8 @@ export function ReviewRatingSelection(props: Props) {
         }),
     );
     return () => abort.abort();
-  }, [selectedIds, props.disabled]);
+  }, [selectedIds, props.disabled, props.expectedReader]);
 
-  const scopes = useDirectory('realms', '', open && !props.disabled);
-  const realmOnPage = scopes.page?.rows.find((row) => row.id === realm);
-  const currentRealm = realmOnPage ?? chosenRealm;
   const visit = useThreadCreationVisit();
   const current = () => !props.disabled && visit.isEditable();
   function select(vote: VoteCitation, question: ReviewRatingQuestionChoice) {
@@ -115,23 +107,25 @@ export function ReviewRatingSelection(props: Props) {
       <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
         {props.standard}
         {props.themes}
-        <Button
-          ref={opener}
-          className="ui-control h-auto min-h-11 max-w-full scroll-my-28 gap-1 px-1 whitespace-normal"
-          variant="ghost"
-          type="button"
-          disabled={props.disabled}
-          aria-expanded={open}
-          aria-controls={open ? id : undefined}
-          onClick={() => {
-            if (current()) setOpen(!open);
-          }}
-        >
-          {props.standard ? m.review_rating_cite_others() : m.review_rating_choose()}
-          <ChevronDown aria-hidden="true" className={open ? 'size-4 rotate-180' : 'size-4'} />
-        </Button>
+        {grain && (
+          <Button
+            ref={opener}
+            className="ui-control h-auto min-h-11 max-w-full scroll-my-28 gap-1 px-1 whitespace-normal"
+            variant="ghost"
+            type="button"
+            disabled={props.disabled}
+            aria-expanded={open}
+            aria-controls={open ? id : undefined}
+            onClick={() => {
+              if (current()) setOpen(!open);
+            }}
+          >
+            {props.standard ? m.review_rating_cite_others() : m.review_rating_choose()}
+            <ChevronDown aria-hidden="true" className={open ? 'size-4 rotate-180' : 'size-4'} />
+          </Button>
+        )}
       </div>
-      {open ? (
+      {open && grain ? (
         <div
           id={id}
           className="min-w-0 space-y-3 border-s-2 ps-3"
@@ -144,24 +138,22 @@ export function ReviewRatingSelection(props: Props) {
           }}
         >
           <p className="text-sm text-muted-foreground">{m.review_rating_readers()}</p>
-          <ChoiceField
-            label={m.review_rating_source()}
-            value={realm}
+          <RatingSourceField
+            source={source}
+            global
+            credential={props.credential}
+            locale={getLocale()}
             disabled={props.disabled}
-            onValueChange={(id) => {
-              setRealm(id);
-              setChosenRealm(scopes.page?.rows.find((row) => row.id === id));
-            }}
-            items={[
-              { value: '', label: m.review_rating_global() },
-              ...(realm && !realmOnPage
-                ? [{ value: realm, label: currentRealm?.label ?? m.review_rating_board_realm() }]
-                : []),
-              ...(scopes.page?.rows ?? []).map(({ id, label }) => ({ value: id, label })),
-            ]}
+            current={current}
           />
-          {props.disabled ? null : <ReviewPageControls {...scopes} label={m.review_rating_source()} />}
-          <QuestionSelection key={realm} {...props} realm={realm} realmLabel={currentRealm?.label} onSelect={select} />
+          <SourceQuestions
+            key={JSON.stringify([props.expectedReader, props.subjectId, realm, grain])}
+            {...props}
+            grain={grain}
+            realm={realm}
+            realmLabel={realmLabel}
+            onSelect={select}
+          />
           <a
             className="text-sm underline underline-offset-4"
             href={`/${getLocale()}/library/ratings`}
@@ -201,6 +193,9 @@ export function ReviewRatingSelection(props: Props) {
                             ? m.review_rating_overall()
                             : m.thread_provenance_rating())}
                       </bdi>
+                      {!recorded && question?.meaning && question.meaning !== question.label && (
+                        <bdi className="block text-muted-foreground">{meaningExcerpt(question.meaning)}</bdi>
+                      )}
                       {question?.realmLabel ? (
                         <bdi className="block text-muted-foreground">{question.realmLabel}</bdi>
                       ) : null}
@@ -269,7 +264,7 @@ function CitationCheck({
     const abort = new AbortController();
     const signal = abort.signal;
     void Promise.all([
-      readReviewRatingQuestion({ data: { questionId }, signal }),
+      readReviewRatingQuestion({ data: { expectedReader, questionId }, signal }),
       readCurrentReviewVote({ data: { expectedReader, subjectId, questionId }, signal }),
     ]).then(
       ([question, vote]) => {
@@ -344,29 +339,58 @@ function CitationCheck({
   );
 }
 
+type SourceProps = Props & {
+  realm: string;
+  grain: 'work' | 'release';
+  realmLabel: string | undefined;
+  onSelect: (vote: VoteCitation, question: ReviewRatingQuestionChoice) => void;
+};
+
+function SourceQuestions(props: SourceProps) {
+  const [prefix, submit] = useState('');
+  return (
+    <div className="min-w-0 space-y-2" inert={props.disabled}>
+      {props.realm && <WorkQuestionSearch value={prefix} submit={submit} />}
+      <QuestionSelection key={prefix} {...props} prefix={prefix} />
+    </div>
+  );
+}
+
 function QuestionSelection({
   expectedReader,
   subjectId,
   realm,
+  grain,
+  prefix,
   value,
   limit = 5,
   disabled,
   standard,
   realmLabel,
   onSelect,
-}: Props & {
-  realm: string;
-  realmLabel?: string | undefined;
-  onSelect: (vote: VoteCitation, question: ReviewRatingQuestionChoice) => void;
-}) {
-  const options = useDirectory('questions', realm, !disabled);
-  const [chosen, setChosen] = useState<Choice>();
+}: SourceProps & { prefix: string }) {
+  const options = useReviewQuestions({
+    enabled: !disabled,
+    locale: getLocale(),
+    expectedReader,
+    realmId: realm,
+    grain,
+    prefix,
+  });
+  const [chosen, setChosen] = useState<RatingQuestion>();
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ id: string; vote: VoteCitation | null; failed: boolean }>();
   const choices = options.page?.rows.filter((row) => !standard || row.id !== STANDARD_QUESTION_ID) ?? [];
   const fixed = realm && !options.first && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
   const choiceOnPage = choices.find((row) => row.id === chosen?.id);
-  const choice = fixed ?? choiceOnPage ?? chosen;
+  const choice = choiceOnPage ?? chosen ?? fixed;
+  if (chosen && !choiceOnPage) choices.unshift(chosen);
+  const items = reviewQuestionLabels(choices, getLocale()).map((item) => ({
+    value: item.id,
+    label: item.details
+      ? [item.label, item.meaning, item.scale, item.identifier].filter(Boolean).join(' · ')
+      : item.label,
+  }));
   const selected = value.find((row) => row.questionId === choice?.id);
   useEffect(() => {
     if (!choice || disabled || selected) return;
@@ -391,6 +415,7 @@ function QuestionSelection({
         id: choice.id,
         label: choice.label,
         scale: choice.scale,
+        ...(choice.meaning ? { meaning: choice.meaning } : {}),
         ...(choice.realmId ? { realmId: choice.realmId } : {}),
         ...(choice.realmId && realmLabel ? { realmLabel } : {}),
       }
@@ -402,19 +427,19 @@ function QuestionSelection({
         <p role="status" className="text-sm text-muted-foreground">
           {m.review_rating_page_empty()}
         </p>
-      ) : fixed ? (
-        <p className="text-sm font-medium">{fixed.label}</p>
+      ) : fixed && choices.length === 1 ? (
+        <div className="text-sm wrap-anywhere">
+          <p className="font-medium">{fixed.label}</p>
+          {fixed.meaning && fixed.meaning !== fixed.label && <p>{meaningExcerpt(fixed.meaning)}</p>}
+        </div>
       ) : (
         <ChoiceField
+          wrap
           label={m.home_question_label()}
           value={chosen?.id ?? ''}
           disabled={disabled}
           onValueChange={(value) => setChosen(choices.find((row) => row.id === value))}
-          items={[
-            { value: '', label: m.review_rating_choose() },
-            ...(chosen && !choiceOnPage ? [{ value: chosen.id, label: chosen.label }] : []),
-            ...choices.map(({ id, label }) => ({ value: id, label })),
-          ]}
+          items={[{ value: '', label: m.review_rating_choose() }, ...items]}
         />
       )}
       {disabled ? null : <ReviewPageControls {...options} label={m.home_question_label()} />}

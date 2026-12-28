@@ -1,5 +1,5 @@
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 import type { ReadingDomain } from './reading-overview';
@@ -13,13 +13,14 @@ export type WorkRatingSource = {
   figure: Figure;
   /** A disclosed question can target the exact Work or the release selected on its own page. */
   answerTarget?: string;
+  /** Only an invitation bound to a configured question must recheck that assignment. */
+  assigned?: true;
 };
 export type WorkRatingSources = {
   subjectId: string;
-  press: WorkRatingSource | null;
-  realms: readonly WorkRatingSource[];
-  questions?: readonly WorkRatingSource[];
-  places?: readonly Pick<WorkRatingSource, 'id' | 'name'>[];
+  contextual?: WorkRatingSource;
+  place?: Pick<WorkRatingSource, 'id' | 'name'>;
+  prompt?: WorkRatingSource;
 };
 export type WorkRatingVisit = {
   subjectId: string;
@@ -27,14 +28,6 @@ export type WorkRatingVisit = {
   locale: string;
   realm?: string | undefined;
 };
-
-export function hasRatingComparison(data: WorkRatingSources | undefined) {
-  return !!(data?.press || data?.realms.length || data?.questions?.length);
-}
-
-export function hasWorkComparison(data: WorkRatingSources | undefined) {
-  return hasRatingComparison(data) || !!data?.places?.length;
-}
 
 export const WorkRatingSourcesContext = createContext<WorkRatingSources | undefined>(undefined);
 
@@ -60,11 +53,23 @@ function LiveSources({ children, ...visit }: WorkRatingVisit & { children: React
     : session.state === 'signed-out' && current.state === 'signed-out';
   const expectedReader = identity?.subject ?? null;
   const { subjectId, locale, domain, realm } = visit;
+  // One draw per visit. Re-rendering, opening a dialog or refreshing a vote must not roll a new prompt.
+  const [draw] = useState(() => Math.random());
   const query = useQuery({
-    queryKey: ['work-rating-sources', expectedReader, subjectId, identity?.id ?? null, locale, domain, realm ?? null],
+    queryKey: [
+      'work-rating-sources',
+      expectedReader,
+      subjectId,
+      identity?.id ?? null,
+      locale,
+      domain,
+      realm ?? null,
+      draw,
+    ],
     enabled: ready && typeof window !== 'undefined',
-    queryFn: ({ signal }) => readWorkRatingSources({ data: { ...visit, expectedReader }, signal }),
+    queryFn: ({ signal }) => readWorkRatingSources({ data: { ...visit, expectedReader, draw }, signal }),
     gcTime: 0,
+    staleTime: Infinity,
     retry: false,
     refetchOnWindowFocus: false,
   });

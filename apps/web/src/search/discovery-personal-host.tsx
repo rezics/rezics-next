@@ -17,7 +17,8 @@ import { useQuery, QueryClient, QueryClientContext } from '@tanstack/react-query
 import { AnonymousSessionContext, sessionQuery } from '../session/query';
 import { personalRead } from '../kernel/query';
 import { normalizeSessionObservation, subscribeBrowserSession, sessionStateSnapshot } from '../session/browser-state';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { CollectionFollowControl } from './collection-context/follow';
 import { AccountFollowControl } from './account-context/follow';
@@ -124,7 +125,7 @@ export function useDiscoveryPersonalResults(input: {
     : sessionState?.status === 'success'
       ? normalizeSessionObservation(sessionState.data)
       : { state: 'unknown' as const, csrfToken: null, subject: null };
-  const exposureLifetime = viewerExposureLifetime(client);
+  const exposureLifetime = browserObservation(client);
   const exposure = useSyncExternalStore(
     exposureLifetime.subscribe,
     exposureLifetime.getSnapshot,

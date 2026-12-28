@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
+import { advanceCheckpoint, type CursorCheckpoint } from '../../../../search/visited-pages';
 import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../../../../shell/history-return-focus';
 import { addressLease, type AddressLease } from '../../../../session';
 import { useScreenReadingApplication } from '../../screen-reading-application';
@@ -23,6 +24,7 @@ type Address = {
   reading: string;
   href: string;
   cursor?: string;
+  checkpoint?: CursorCheckpoint;
   previous?: string;
 };
 type NavigationState = { source: string; addresses: Address[] };
@@ -56,7 +58,7 @@ export type ScreenEpisodeVisit = {
   restoredMembership?: string;
   startHref?: string;
   canContinue: boolean;
-  stopped?: 'limit' | 'cycle';
+  stopped?: 'cycle';
   visitKey: string;
   returnHref?: string;
   returnMembershipId?: string;
@@ -343,12 +345,13 @@ export function useScreenEpisodeVisit({
           ? previous
           : { source: sourceKey, addresses: addressesForReading };
       const previousKey = matches && intent.kind === 'continue' ? intent.from : undefined;
+      const parent = addressesForReading.find((address) => address.key === previousKey && address.reading === reading);
       const cursor = currentCursor.kind === 'cursor' ? currentCursor.cursor : undefined;
       const next: Address = {
         key: currentAddress,
         reading,
         href: currentAddress,
-        ...(cursor ? { cursor } : {}),
+        ...(cursor ? { cursor, checkpoint: advanceCheckpoint(parent?.checkpoint, cursor) } : {}),
         ...(previousKey ? { previous: previousKey } : {}),
       };
       return { source: sourceKey, addresses: [...addressesForReading, next].slice(-SCREEN_EPISODE_VISIT_LIMIT) };
@@ -443,9 +446,9 @@ export function useScreenEpisodeVisit({
     read?.ok &&
     read.next !== null &&
     (read.next === (currentCursor.kind === 'cursor' ? currentCursor.cursor : undefined) ||
+      read.next === currentDescriptor?.checkpoint?.anchor ||
       (!!next && next.previous !== currentAddress));
-  const atLimit = read?.ok && read.next !== null && !next && sameReading.length >= SCREEN_EPISODE_VISIT_LIMIT;
-  const canContinue = read?.ok && read.next !== null && !repeatedCursor && !atLimit;
+  const canContinue = read?.ok && read.next !== null && !repeatedCursor;
 
   function onNavigate(kind: NavigationKind, href: string, event: MouseEvent<HTMLAnchorElement>) {
     if (!localActivation(event) || !owner.lease.current()) return;
@@ -506,7 +509,7 @@ export function useScreenEpisodeVisit({
     ...(historyReturn?.page === pageKey ? { restoredMembership: historyReturn.membership } : {}),
     ...(previous?.href ? { previousHref: previous.href } : {}),
     ...(startHref ? { startHref } : {}),
-    ...(atLimit ? { stopped: 'limit' as const } : repeatedCursor ? { stopped: 'cycle' as const } : {}),
+    ...(repeatedCursor ? { stopped: 'cycle' as const } : {}),
     ...(chosenReturn?.href ? { returnHref: chosenReturn.href } : {}),
     ...(chosenReturn?.membershipId ? { returnMembershipId: chosenReturn.membershipId } : {}),
   };

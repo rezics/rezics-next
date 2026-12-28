@@ -41,7 +41,7 @@ const descendant = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 12000)']
 descendant.unref();
 appendFileSync(log, descendant.pid + '\\n');
 const send = (frame) => console.log(JSON.stringify({v:1, ...frame}));
-send({type:'ready'});
+send({ type: 'ready', sessionFrameLimit: ${overlaySessionFrameLimit}, shortcut: '${defaultOverlayShortcut}' });
 createInterface({input:process.stdin}).once('line', async (line) => {
   const {sessionId} = JSON.parse(line).session;
   send({type:'session-status', sessionId, attached:true});
@@ -125,7 +125,7 @@ import { setTimeout } from 'node:timers/promises';
 const send = (message) => console.log(JSON.stringify({v: 1, ...message}));
 const input = createInterface({input: process.stdin});
 const attached = once(input, 'line');
-send({type: 'ready', sessionFrameLimit: ${overlaySessionFrameLimit}});
+send({ type: 'ready', sessionFrameLimit: ${overlaySessionFrameLimit}, shortcut: '${defaultOverlayShortcut}' });
 const [initial] = await attached;
 input.pause();
 const {sessionId} = JSON.parse(initial).session;
@@ -202,7 +202,7 @@ import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const log = (message) => appendFileSync(${JSON.stringify(log)}, message + '\\n');
 log('start');
-console.log('{"v":1,"type":"ready"}');
+console.log(JSON.stringify({ v: 1, type: 'ready', sessionFrameLimit: ${overlaySessionFrameLimit}, shortcut: '${defaultOverlayShortcut}' }));
 createInterface({ input: process.stdin }).on('line', (line) => {
   const {sessionId} = JSON.parse(line).session;
   log(sessionId);
@@ -286,8 +286,9 @@ const startupFailures = {
   webview2: 'webview2-unavailable',
   'webview2-startup': 'webview2-unavailable',
 };
-const shortcut = mode === 'healthy' && process.argv[2] === '--shortcut' ? process.argv[3] : undefined;
-send({type: startupFailures[mode] ?? 'ready', shortcut, ...(mode === 'webview2-startup' && {runtimeDetected: true})});
+const shortcut = mode !== 'wrong-shortcut' && process.argv[2] === '--shortcut' ? process.argv[3] : '${defaultOverlayShortcut}';
+if (startupFailures[mode]) send({type: startupFailures[mode], ...(mode === 'webview2-startup' && {runtimeDetected: true})});
+else send({type: 'ready', sessionFrameLimit: ${overlaySessionFrameLimit}, shortcut});
 createInterface({ input: process.stdin }).on('line', (line) => {
   const {sessionId} = JSON.parse(line).session;
   if (mode === 'session') {
@@ -344,7 +345,7 @@ process.stdin.on('end', () => {
         'hotkey\nwebview2\nwebview2-startup\nsession\ncrash\ncrash\nhealthy\nretired\nhealthy\n',
       );
       await expect(bridge.setShortcut('stale', 'ctrl-shift-f9')).rejects.toThrow('session has ended');
-      await writeFile(mode, 'legacy');
+      await writeFile(mode, 'wrong-shortcut');
       await bridge.setShortcut(session.sessionId, 'ctrl-shift-f9');
       await waitFor({ state: 'failed', sessionId: 'current', reason: 'shortcut-mismatch' });
       expect(bridge.status()).toMatchObject({ shortcut: 'ctrl-shift-f9' });

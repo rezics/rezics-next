@@ -169,9 +169,8 @@ links. `/creator/offers` and `/creator/statements` retain their separate managem
 The mounted catalogue and existing website registration/request helpers supply exact `commerce_sale:list`;
 old consent and refresh tokens never widen themselves. Kernel exposure uses `gate:selling`; website navigation requires the advertised `commerce_sale.list` operation.
 
-[Web sales](../../../../../apps/web/src/checkout/creator-sales.ts) calls `commerceSales.get` through
-a consumer-local `CreatorSalesKernelClient` type assertion. Verify that boundary against the
-mounted native response. The assertion cannot establish wire compatibility.
+[Web sales](../../../../../apps/web/src/checkout/creator-sales.ts) reads the generated `commerceSales.get`
+response. Both complete and preparing projections use HTTP 200 with an explicit `projectionState`.
 
 A current refresh that returns a different viewer or address is unavailable. It replaces the accepted page and
 continuation, including the retained same-viewer workspace, so a later healthy credential renewal cannot revive

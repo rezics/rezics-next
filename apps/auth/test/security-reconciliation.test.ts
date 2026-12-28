@@ -44,7 +44,7 @@ const native = Bun.serve({
       if (unavailable) return json({ error: 'unavailable' }, 503);
       if (path === '/security-page') return json(securityEnvelope(actor, sessions, passkeys));
       if (path === '/sessions') return json({ sessions });
-      if (path === '/passkeys') return json({ passkeys });
+      if (path === '/passkeys') return json({ passkeys, truncated: false });
     }
     if (request.method === 'POST' && ['/sessions/revoke', '/passkeys/remove'].includes(path)) {
       const body = (await request.json()) as { id?: string; session_id?: string };

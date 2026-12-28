@@ -8,12 +8,13 @@ import { prepareSession } from './session/request.ts';
 import { cookie, clearCookie, SESSION_COOKIE, sessionStoreName, validId } from './session/cookies.ts';
 import type { SessionEnv } from './session/client.ts';
 import { sessionSubject } from './session/request.ts';
-import { readSessionState } from './session/state.ts';
+import { readSessionIdentity } from './session/state.ts';
 import { desktopBookDownloadViewer, desktopBookDownloadViewerPath } from './session/desktop-book-download-viewer';
 import {
   carriesSession,
   csrfTokenFromRequest,
   csrfTokenMatches,
+  isActiveSession,
   isAllowedSiteOrigin,
   isUnsafeRequest,
 } from './session/csrf.ts';
@@ -655,7 +656,7 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean): Promis
       }
       subject = sessionSubject(request);
     } else if (isServerFn || sessionApi) {
-      const identity = await readSessionState(request, sessionEnv);
+      const identity = await readSessionIdentity(request, sessionEnv);
       if (identity.state === 'signed-in') subject = identity.subject;
     }
 
@@ -693,9 +694,7 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean): Promis
         const result = await sessionEnv.SESSIONS.get(
           sessionEnv.SESSIONS.idFromName(sessionStoreName(request, id, sessionEnv)),
         ).signedIn();
-        const signedIn = typeof result === 'object' ? result.signedIn : Boolean(result);
-        const csrfToken = typeof result === 'object' ? (result.csrfToken ?? undefined) : undefined;
-        if (!signedIn || !csrfTokenMatches(csrfToken, token))
+        if (!isActiveSession(result) || !csrfTokenMatches(result.csrfToken, token))
           return problemResponse(problem(403, 'forbidden', 'Forbidden'));
       } catch {
         return problemResponse(problem(403, 'forbidden', 'Forbidden'));

@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { locales } from '../paraglide/runtime.js';
 import type { ConditionConceptChoice } from './condition-concept-model';
@@ -7,16 +7,23 @@ import type { ConditionConceptChoice } from './condition-concept-model';
 type PendingTag = {
   choice: ConditionConceptChoice;
   name: string;
+  hint?: string;
   scheme: string;
   includeChildren: boolean;
 };
 
-/** Only a picked Concept needs a decision. Text and lookup responses stay with the picker. */
+/** The host can give the open picker the whole panel. Only a picked Concept survives dismissal. */
 export function useBookTagDraft(owner: string) {
-  const [selection, setSelection] = useState<{ owner: string; tag: PendingTag }>();
+  const [selection, setSelection] = useState<{ owner: string; tag?: PendingTag }>();
   if (selection && selection.owner !== owner) setSelection(undefined);
   const group = useRef<HTMLFieldSetElement>(null);
+  const dismissSearch = useCallback(() => setSelection((current) => (current?.tag ? current : undefined)), []);
   return {
+    active: selection?.owner === owner,
+    begin() {
+      setSelection({ owner });
+    },
+    dismissSearch,
     pending: selection?.owner === owner ? selection.tag : undefined,
     setPending(tag: PendingTag | undefined) {
       setSelection(tag ? { owner, tag } : undefined);

@@ -437,8 +437,7 @@ export function DeleteAccountContent({
       return;
     }
     let continuation = JSON.stringify(pendingState);
-    const submittedHint =
-      retainedAttempt?.submitted ?? Boolean(pendingOperation && pendingOperation.submitted !== false);
+    const submittedHint = retainedAttempt?.submitted ?? pendingOperation?.submitted ?? false;
     const baseAttempt = retainedAttempt ?? createAccountDeletionAttempt(accountId, operationKey, submittedHint);
     const started = beginAccountDeletionAttempt(baseAttempt, generation);
     const runId = started.runId;
@@ -591,7 +590,7 @@ export function DeleteAccountContent({
     const submitted = retainedAttempt
       ? retainedAttempt.submitted
       : state.kind === 'pending'
-        ? state.value.submitted !== false
+        ? state.value.submitted
         : false;
     if (
       !storePendingAccountOperationStepUp({

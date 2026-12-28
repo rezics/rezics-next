@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { NATIVE_CREATION_PARTY_PRODUCERS } from './creation-party-context.ts';
-import { requireNativePhaseVersion } from './erasure-role-upgrade.ts';
+import { requireNativePhaseVersion } from './erasure-phases.ts';
 import { copyTransaction } from './erasure-copy.ts';
 
 export const NATIVE_ROLE_VERSION = 1;
@@ -145,7 +145,7 @@ export function installNativeRoleProducer(pool: Pool): void {
 
 /** Locks drain old in-flight writes. The durable armed bit plus BEFORE triggers
  * fence old transactions that were queued behind the deployment lock. Coverage
- * never follows from a momentary empty-table probe or an ordinal cutover. */
+ * never follows from a momentary empty-table probe or an ordinal boundary. */
 export async function installNativeRoleCoverage(pool: Pool): Promise<void> {
   await copyTransaction(pool, async (client) => {
     await requireNativePhaseVersion(client);
@@ -262,8 +262,8 @@ export async function nativeCreationCoverageComplete(client: Pick<PoolClient, 'q
   );
 }
 
-/** At most twelve leading-role seeks, under the account fence. Used only on
- * an otherwise empty boundary/upgrade page; never a population or payload scan. */
+/** At most twelve leading-role seeks under the account fence on an empty
+ * first creation page with incomplete source coverage. */
 export async function nativeCreationRolesAbsent(
   client: Pick<PoolClient, 'query'>,
   accountId: string,

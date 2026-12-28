@@ -54,7 +54,10 @@ export function SubjectField({
         multiple={false}
         value={value}
         src={coverSrc}
+        key={type}
         search={(text, signal) => searchSubjectChoices(text, signal, type)}
+        searchPage={(text, signal, cursor) => searchSubjectChoices.page(text, signal, cursor, type)}
+        canSearchAll={searchSubjectChoices.canSearchAll}
         onValueChange={(next) => {
           setSelection(next);
           if (next[0]) onSelect?.(next[0].id);

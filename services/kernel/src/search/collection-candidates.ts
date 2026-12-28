@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { CurrentRelationRelease, FactClause } from './disclosure/check.ts';
+import type { CurrentRelationRelease, FactClause } from './current-filter-plan.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { COLLECTION_CANDIDATE_BATCH, type CollectionCandidateProjection, type SubjectSource } from './source.ts';
 

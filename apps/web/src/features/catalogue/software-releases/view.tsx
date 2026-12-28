@@ -12,7 +12,9 @@ import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { workReadingSectionClass } from '../work-reading-port';
 import { destinationHref, SubjectLink, type Reading } from './links';
 import { ReleasePair } from './release-pair';
-import { ReleaseFiles, type FileScope } from './files';
+import { ReleaseFiles } from './files';
+import { ReleaseDestinations } from './destinations';
+import type { FileScope, ReleaseBrowser } from './file-model';
 import { useReleaseHeadingFocus, useReleaseHistoryFocus } from './navigation';
 import type { SoftwareCurrent, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
 
@@ -159,7 +161,7 @@ export function SoftwareApplicationFacts({
 export function SoftwareReleaseFacts({
   children,
   fields,
-  fileScope,
+  browser,
   locale,
   realm,
   returnTo,
@@ -168,14 +170,14 @@ export function SoftwareReleaseFacts({
   children?: ReactNode;
   fields: SoftwareFacts;
   sourcesInFooter?: boolean;
-  fileScope?: FileScope | undefined;
+  browser?: ReleaseBrowser | undefined;
 }) {
   const facts = useReleaseHeadingFocus(returnTo);
   if (fields.kind !== 'release') return null;
-  const files = fields.links.find(({ property }) => property === 'rezics:hasFile');
+  const links = fields.links.filter((group) => group.targets.length || group.partial || (browser && group.browse));
+  const files = links.find(({ property }) => property === 'rezics:hasFile');
   const o = { locale: locale as never };
-  const sparse =
-    !fields.application && !fields.version && !fields.date && !fields.licenses.length && !fields.links.length;
+  const sparse = !fields.application && !fields.version && !fields.date && !fields.licenses.length && !links.length;
   return (
     <div ref={facts} data-slot="software-release-facts" className="min-w-0 max-w-3xl space-y-2 text-sm">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-muted-foreground wrap-anywhere">
@@ -210,48 +212,56 @@ export function SoftwareReleaseFacts({
               <SubjectLink destination={fields.application} returnTo={returnTo} locale={locale} realm={realm} />
             </SoftwareFactRow>
           )}
-          {fields.links.map(({ property, label, targets, partial }) => {
+          {links.map((group) => {
+            const { property, label } = group;
             if (property === 'rezics:hasFile') return null;
-            const peers = identityPeers(
-              targets,
-              (target) => target.id,
-              (target) => [target.label],
-            );
             return (
               <SoftwareFactRow key={property} label={label}>
-                {targets.length > 0 && (
-                  <ul className="min-w-0">
-                    {targets.map((target) => (
-                      <li key={target.evidence[0]!.id}>
-                        <SubjectLink
-                          destination={target}
-                          peers={peers.get(target.id)}
-                          returnTo={returnTo}
-                          locale={locale}
-                          realm={realm}
-                        />
-                        {!!target.listing?.length && (
-                          <dl className="flex flex-wrap gap-x-3 gap-y-1 pb-2 text-xs">
-                            {target.listing.map(({ label, value }) => (
-                              <div key={label.text} className="flex flex-wrap gap-x-1">
-                                <dt className="text-muted-foreground" lang={label.lang ?? undefined}>
-                                  {label.text}
-                                </dt>
-                                <dd>
-                                  <bdi lang={value.lang ?? undefined}>{value.text}</bdi>
-                                </dd>
-                              </div>
+                <ReleaseDestinations browser={browser} links={group} locale={locale} realm={realm}>
+                  {(targets) => {
+                    const peers = identityPeers(
+                      targets,
+                      (target) => target.id,
+                      (target) => [target.label],
+                    );
+                    return (
+                      <>
+                        {targets.length > 0 && (
+                          <ul className="min-w-0">
+                            {targets.map((target) => (
+                              <li key={target.evidence[0]!.id}>
+                                <SubjectLink
+                                  destination={target}
+                                  peers={peers.get(target.id)}
+                                  returnTo={returnTo}
+                                  locale={locale}
+                                  realm={realm}
+                                />
+                                {!!target.listing?.length && (
+                                  <dl className="flex flex-wrap gap-x-3 gap-y-1 pb-2 text-xs">
+                                    {target.listing.map(({ label, value }) => (
+                                      <div key={label.text} className="flex flex-wrap gap-x-1">
+                                        <dt className="text-muted-foreground" lang={label.lang ?? undefined}>
+                                          {label.text}
+                                        </dt>
+                                        <dd>
+                                          <bdi lang={value.lang ?? undefined}>{value.text}</bdi>
+                                        </dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                )}
+                              </li>
                             ))}
-                          </dl>
+                          </ul>
                         )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {partial && <p className="text-muted-foreground">{m.release_fidelity_related_unreadable({}, o)}</p>}
-                {property === 'rezics:distributedOn' && targets.length > 0 && (
-                  <p className="text-muted-foreground">{m.software_compatibility_unknown({}, o)}</p>
-                )}
+                        {property === 'rezics:distributedOn' && targets.length > 0 && (
+                          <p className="text-muted-foreground">{m.software_compatibility_unknown({}, o)}</p>
+                        )}
+                      </>
+                    );
+                  }}
+                </ReleaseDestinations>
               </SoftwareFactRow>
             );
           })}
@@ -259,7 +269,7 @@ export function SoftwareReleaseFacts({
         </FactRows>
       )}
       {children}
-      {files && <ReleaseFiles files={files} scope={fileScope} locale={locale} realm={realm} returnTo={returnTo} />}
+      {files && <ReleaseFiles files={files} scope={browser?.scope} locale={locale} realm={realm} returnTo={returnTo} />}
     </div>
   );
 }

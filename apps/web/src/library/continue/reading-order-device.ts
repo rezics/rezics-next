@@ -40,7 +40,7 @@ const uuid = v.pipe(v.string(), v.uuid());
 const orders = v.strictObject({
   version: v.nullable(uuid),
   rows: v.pipe(
-    v.array(v.strictObject({ ...namedOrder.entries, id: v.optional(uuid, () => crypto.randomUUID()) })),
+    v.array(v.strictObject({ ...namedOrder.entries, id: uuid })),
     v.maxLength(savedOrderLimit),
     v.check((rows) => new Set(rows.map((row) => row.id)).size === rows.length),
   ),
@@ -119,7 +119,7 @@ async function accessOrders(
     try {
       if (!active()) return unavailable;
       return await new Promise<Result>((resolve) => {
-        const tx = db.transaction('readers', 'readwrite');
+        const tx = db.transaction('readers', edit ? 'readwrite' : 'readonly');
         const store = tx.objectStore('readers');
         const read = store.get(viewer);
         let result: Result = unavailable;
@@ -145,9 +145,6 @@ async function accessOrders(
           const parsed = v.safeParse(orders, read.result === undefined ? { version: null, rows: [] } : read.result);
           if (!parsed.success) return;
           if (!edit) {
-            // Bind a device-only row to a stable identity on first access. Its name can change.
-            if (read.result?.rows.some((row: { id?: string }) => row.id === undefined))
-              store.put(parsed.output, viewer);
             result = { state: 'ready', saved: parsed.output };
             return;
           }

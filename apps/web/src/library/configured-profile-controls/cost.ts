@@ -98,7 +98,12 @@ export function observeLibraryWork(client: KernelClient, onCall: (name: string) 
   return new Proxy(client, {
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
-      if (key === 'copies' || key === 'libraryEntries' || key === 'progressSessions') {
+      if (
+        key === 'copies' ||
+        key === 'libraryEntries' ||
+        key === 'progressSessionDiscovery' ||
+        key === 'progressSessions'
+      ) {
         return countPoint(value as object, onCall, String(key));
       }
       return value;

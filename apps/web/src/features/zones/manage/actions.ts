@@ -60,7 +60,7 @@ export const createMyZone = createServerFn({ method: 'POST', strict: false })
     starter: input?.starter,
     key: input?.key,
     labels: input?.labels,
-    ...(input?.primaryLanguage === undefined ? {} : { primaryLanguage: input.primaryLanguage }),
+    primaryLanguage: input?.primaryLanguage,
     ...ownerFields(input),
   }))
   .handler(async ({ data }) => {

@@ -1,4 +1,4 @@
-import { RemoteError, type RemoteHost } from '../host';
+import { RemoteError } from '../host';
 
 export interface Entry {
   name: string;
@@ -11,7 +11,9 @@ export interface Directory {
   type: 'entries';
   path: string;
   items: Entry[];
-  incomplete: boolean;
+  page: number;
+  next: string | null;
+  skipped: boolean;
 }
 
 export type FolderChange =
@@ -24,6 +26,7 @@ export class ConnectionEnded extends RemoteError {}
 type Request =
   | FolderChange
   | { type: 'list'; path: string }
+  | { type: 'listMore'; cursor: string }
   | { type: 'upload' | 'download'; name: string; size: number }
   | { type: 'chunk'; data: string }
   | { type: 'next' | 'cancel' };
@@ -36,12 +39,18 @@ type Message =
   | { type: 'staged'; path: string }
   | { type: 'cleaned' };
 
+export interface FilePort {
+  start(receive: (message: Message) => void, closed: () => void): void;
+  send(request: Request): boolean;
+  disconnectWarning?: () => string | undefined;
+}
+
 // SFTP has one outstanding request. A chunk needs a reply before the next one.
 export class FileSession {
   private pending?: { uploadName?: string; resolve: (value: Response) => void; reject: (error: Error) => void };
   private staging?: { staged: string; name: string };
 
-  constructor(private readonly host: RemoteHost) {}
+  constructor(private readonly host: FilePort) {}
 
   start(ready: () => void, interrupted: (upload: { staged: string; name: string }) => void) {
     const uncertain = () => {
@@ -52,7 +61,7 @@ export class FileSession {
       this.staging
         ? 'Disconnecting can leave a temporary upload on the server. Use Cancel first to request cleanup. Disconnect now?'
         : undefined;
-    this.host.start<Message>(
+    this.host.start(
       (message) => {
         if (message.type === 'ready') return ready();
         // Progress notices never consume the pending chunk's reply.

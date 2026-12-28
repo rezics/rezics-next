@@ -40,10 +40,27 @@ manual phone/desktop and theme changes.
 
 ## Agent access
 
-For a complete reader task, start in [Journeys](https://storybook.rezics.com/?path=/docs/journeys--docs).
-Run `bun run guide journeys` to get the same tasks, steps, story IDs and links.
-For one decision, try `bun run guide journeys time loop` or pass a story ID after `journeys`.
-Each story starts with its own data. Stay in one preview to follow a write through to its result.
+For a complete reader task, expand **Journeys** in Web or search
+[All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs) from Overview.
+Run `bun run guide journeys` for the same topics, tasks, ordered steps and links. Use a topic ID to
+open its guide, or search by task, Chinese terms, story ID or a pasted link. Each story starts with its own sample
+data. Stay in one preview to follow a write through to its result. Back returns to the filtered task.
+
+[Large collections](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs) collects the
+tasks with an explicit [capacity boundary](../feature-design.md#research-and-capacity). Use
+`bun run guide capacity` to find the same examples, the first omitted item and the expected outcome.
+
+```sh
+bun run guide journeys library
+bun run guide journeys time loop
+bun run guide journeys 复杂评分
+bun run guide journeys review 表单
+bun run guide journeys 標籤投票
+bun run guide journeys pages-work-tag-reading--time-loop-vote
+bun run guide journeys 'https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--answer-narration&globals=locale:zh-Hans'
+bun run guide capacity
+bun run guide capacity ratings --path apps/web/src/features/pages/review-section.tsx
+```
 
 Describe the intended effect in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
 or search the same choices from the repository root. Start with the task before browsing package exports.

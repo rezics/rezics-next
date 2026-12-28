@@ -46,6 +46,7 @@ const page = {
     id: zoneId,
     revision: '4',
     labels: { en: 'Books' },
+    primaryLanguage: 'en',
     visibility: 'public',
     appearance: {},
     navigation: [{ route: '' }],

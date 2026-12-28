@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState } from 'react';
@@ -245,11 +246,9 @@ export function AddonBaseWorkspace({
           value={pickerValue}
           src={coverSrc}
           disabled={!canChoose}
-          search={async (text, signal) =>
-            (await search(text, signal)).filter((item) =>
-              item.types.some((type) => addonTarget(read.release, addonBase, type)),
-            )
-          }
+          search={mapPicker(search, (items) =>
+            items.filter((item) => item.types.some((type) => addonTarget(read.release, addonBase, type))),
+          )}
           onValueChange={(items) => void choose(items)}
         />
         {checking && <p role="status">{m.candidate_loading({}, options)}</p>}

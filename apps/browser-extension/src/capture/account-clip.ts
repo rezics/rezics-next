@@ -185,6 +185,7 @@ export function readingCopy({ clip, id }: AccountCopy): SavedClip {
     id,
     mode: clip.mode,
     title: clip.title,
+    originalTitle: clip.title,
     captured: clip.captured,
     markdown: clip.text,
     quote: null,

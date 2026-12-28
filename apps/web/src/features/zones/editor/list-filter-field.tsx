@@ -9,7 +9,8 @@ import { createContext, useContext, useEffect, useId, useState } from 'react';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
-import { resolveConditionEntityLabels, searchConditionEntities } from '../../../search/condition-entity';
+import { mapPicker } from '../../../search/picker-suggestions';
+import { resolveConditionEntityLabels, conditionEntityPicker } from '../../../search/condition-entity';
 import { presentationMessageOptions } from '../../pages/curate-view-editor-messages';
 import { editListConditions, exactItem, listConditions, listProperties, matchesListProperty } from './list-filter';
 
@@ -169,15 +170,9 @@ function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
           src={coverSrc}
           disabled={!!readOnly}
           value={[]}
-          search={async (text, signal) => {
-            const results = await searchConditionEntities(
-              text,
-              selected.targets,
-              { locale, release, available: true },
-              signal,
-            );
-            return results.filter((item) => matchesListProperty(metadata, selected, item));
-          }}
+          search={mapPicker(conditionEntityPicker(selected.targets, { locale, release, available: true }), (items) =>
+            items.filter((item) => matchesListProperty(metadata, selected, item)),
+          )}
           onValueChange={([item]) => {
             if (item) change(replace ?? conditions.length, item);
           }}

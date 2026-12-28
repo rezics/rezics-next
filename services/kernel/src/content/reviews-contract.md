@@ -142,31 +142,46 @@ Witness inputs are positional exact primary/review pairs; deduplicated native re
 duplicate positions. Only an exact readable stable mismatch is absent; a refused pair establishes no
 existential negative or population coverage.
 
-The qualifier uses only full-key native reads and never walks history. For already-selected Home Subject
-candidates, [`feed-question.ts`](feed-question.ts) uses the existing `(gate_kind,gate_key,route,thread_id)` dependency index to
-read a bounded per-Subject prefix of review identities, then supplies only those exact IDs to the qualifier.
-The shared 160-witness budget leaves one candidate for each unique Subject after direct Review/Post anchors;
-each Subject gets an evenly divided prefix and one overflow key. A current match is sufficient for positive
-membership. An exhausted prefix without a match is absent; an unreadable pair or overflow is refused. The
-locator reads no citations, votes or aggregates and is not Source coverage. The static
-`REVIEW_CONTEXT_BOUNDS` composes two question reads, at most 320 thread disclosure candidates, 320 Subject
-checks and 320 post reads: at most 962 native read invocations per witness batch. Each post read retains
+For Subjects already selected by Home, [the locator](feed-question-candidates.sql) seeks live opening
+revisions by exact Subject and question in `(route, thread_id)` order. The author's Content home
+maintains one key per distinct question in the current opening, including secondary citations.
+Creation observes the opening at commit. Moving the head, releasing the live review slot or reclaiming
+it replaces that thread's keys in the same transaction. Old revisions and private votes have no keys.
+
+[`feed-question.ts`](feed-question.ts) checks complete native partition placement and the same
+indexed range on both sides of ordinary disclosure. A positive needs a readable witness whose thread
+and opening revision still occur together. Only a stable empty range from the start proves absence.
+When every candidate is withheld and more keys remain, the encrypted Feed cursor retains the last
+examined review per Subject. Reopen the affected source window and seek strictly after those keys.
+Recheck every admission, including earlier matches in that window. A changed locator without a
+surviving match, missing placement or an exhausted withheld range leaves the lane unavailable.
+Skipped keys never authorize a result or establish a negative.
+
+The static `REVIEW_CONTEXT_BOUNDS` composes two question reads, at most 320 thread disclosure candidates,
+320 Subject checks and 320 post reads for at most 962 native read invocations per witness batch. Each post read retains
 the existing selected-post plus 32-parent bound, hence at most 10,560 chain rows across both observations,
 in addition to its native board/Realm/Access closure. These are additive producer bounds, not a runtime
 quote protocol or a claim that the feed's 160 raw candidate slots pay for disclosure.
 
 ### Cost selected-question Home admission
 
-- Touches: resolve one current question before source reads; for each existing mixed lane window, make one
-  indexed Subject-review prefix query before and after native qualification, then qualify at most 160 exact
-  direct or located witnesses. Recovery reopens and requalifies only the selected source window.
-- Bound: the original 160 mixed source-candidate ceiling is unchanged. With D direct Review/Post witnesses
-  and S distinct Subject candidates, each Subject prefix is at most `floor((160-D)/S)` identities plus one
-  overflow key; each of the two locator queries returns at most 320 rows. No citation, vote, aggregate,
-  population count or extra source/frontier page is read. Question metadata and disclosure reads retain the
-  limits above; unreadable anchors and changing prefixes keep their lane retryable.
-- Growth check: focused application and native witness journeys pin positive, absent, refused, historical
-  review, reply and sparse three-lane selection. Measure native database work independently.
+- With 20 Subjects and no direct reviews, eight unrelated openings once hid the ninth on every retry.
+  An exact seek skips all unrelated questions. For D direct witnesses and S distinct Subjects, each
+  Subject gets `K = floor((160-D)/S)` keys plus one lookahead. With fixed inputs a first readable
+  citation at matching position M takes `ceil(M/K)` requests, including any withheld prefixes.
+  Each request reopens its source under current authority. Other ready lanes can advance independently.
+- Each qualification with Subjects takes two released read-only snapshots under the request deadline.
+  Each pays transaction and timeout controls, one placement point, S indexed seeks and a sort of at most
+  `S × (K + 1) <= 320` keys. Direct and located disclosure together keep the 160-pair limit above.
+  Selected-card reopening can repeat this work once. Keep the [source budgets](feed-delivery.md#page-positions-and-cost)
+  and 32 KiB cursor limit. At most 44 Subject and review UUID pairs fit the two Explore windows and inbox.
+- A locator refresh probes one local thread and deletes at most five old keys by its routed primary
+  prefix. A live opening adds one Post and one revision point and writes at most five keys and their
+  index entries. No history lookup, reader-specific copy or background refresh is required.
+- [Native admissions](../../test/content/feed-question.test.ts) cover the ninth review, hidden
+  prefixes, deletion, restoration and citation removal. [Home assembly](../../test/content/feed-application.test.ts)
+  covers independent review positions on a terminal Discovery window. Measure plans and disclosure at fixed
+  page size while growing unrelated reviews, retained revisions and withheld matching prefixes independently.
 
 The Search request bridge retains the complete frozen Boolean tree and canonical question/revision keys.
 These native point witnesses do not supply a baseline, retained Source population or privacy-reduction

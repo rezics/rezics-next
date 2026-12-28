@@ -284,10 +284,13 @@ export const readBangumiTags = createServerFn({ method: 'GET' })
   });
 
 export const searchBangumiLabels = createServerFn({ method: 'GET' })
-  .validator((input: unknown): { query: string } => {
-    if (!input || typeof input !== 'object' || !('query' in input)) throw new Error('Invalid label search');
-    if (typeof input.query !== 'string' || input.query.length > 1000) throw new Error('Invalid label search');
-    return { query: input.query };
+  .validator((input: unknown): { query: string; cursor?: string } => {
+    if (!isRecord(input) || typeof input.query !== 'string' || input.query.length > 1000)
+      throw new Error('Invalid label search');
+    const { cursor } = input;
+    if (cursor !== undefined && (typeof cursor !== 'string' || !cursor || cursor.length > 4096))
+      throw new Error('Invalid label cursor');
+    return { query: input.query, ...(cursor ? { cursor } : {}) };
   })
   .handler(async ({ data }): Promise<BangumiLabelOptionsResult> => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -296,10 +299,12 @@ export const searchBangumiLabels = createServerFn({ method: 'GET' })
       request: getRequest(),
       sessionEnv: env as Partial<SessionEnv>,
       query: data.query,
+      ...(data.cursor ? { cursor: data.cursor } : {}),
     });
     if (result.state === 'loaded')
       return {
         kind: 'label-options',
+        next: result.next ?? null,
         labels: result.labels.map(({ id, name, revision }) => ({ id, name, revision })),
       };
     return { kind: result.state === 'signed-out' ? 'denied' : 'unavailable' };

@@ -11,6 +11,8 @@ import {
   previewLinux,
   fieldnotesCursor,
   fieldnotesFile,
+  fieldnotesPlatform,
+  fieldnotesNotes,
   fileActivity,
   fieldnotesExternalLinks,
   fieldnotesWebsite,
@@ -41,6 +43,7 @@ function SoftwareShowcase({
   fileChoices = false,
   revisitBirch,
   pagedFiles = false,
+  uncountedDestinations = false,
   paperClockTerms,
   onReady,
   pagedHistory = false,
@@ -58,6 +61,7 @@ function SoftwareShowcase({
   fileChoices?: boolean;
   revisitBirch?: 'digest' | 'withdrawn';
   pagedFiles?: boolean;
+  uncountedDestinations?: boolean;
   paperClockTerms?: 'allowed' | 'denied';
   onReady?: (visit: PageStoryContext) => void;
   pagedHistory?: boolean;
@@ -76,6 +80,7 @@ function SoftwareShowcase({
         fileChoices,
         revisitBirch,
         pagedFiles,
+        uncountedDestinations,
         paperClockTerms,
         longAbout,
         pagedHistory,
@@ -90,6 +95,7 @@ function SoftwareShowcase({
       fileChoices,
       revisitBirch,
       pagedFiles,
+      uncountedDestinations,
       paperClockTerms,
       longAbout,
       pagedHistory,
@@ -469,6 +475,30 @@ export const CurrentRelease: Story = {
       subjectHref(fieldnotesCurrent, getLocale()).href + '#subject-heading',
     );
     await expect(facts.getByText(fieldnotesCurrent.version)).toBeVisible();
+  },
+};
+
+export const UncountedDestinations: Story = {
+  args: { release: true, member: false, fileChoices: true, uncountedDestinations: true },
+  play: async (context) => {
+    await pageReady(context);
+    await scope(context).findByRole('heading', { level: 1, name: fieldnotesCurrent.label });
+    const facts = within(slot(context, 'software-release-facts'));
+    for (const [property, target] of [
+      ['rezics:releaseNotes', fieldnotesNotes],
+      ['rezics:distributedOn', fieldnotesPlatform],
+    ] as const) {
+      await expect(facts.queryByText(target.label)).toBeNull();
+      const label = pickText(bundledRelease.properties[property]!.labels, getLocale()).text;
+      const expand = await facts.findByRole('button', { name: m.subject_relation_see_all({ label }) });
+      await userEvent.click(expand);
+      const list = within(context.canvasElement.ownerDocument.getElementById(expand.getAttribute('aria-controls')!)!);
+      await expect(await list.findByText(m.subject_relation_empty_page())).toBeVisible();
+      await userEvent.click(list.getByRole('button', { name: m.subject_connections_next() }));
+      await expect((await list.findAllByRole('link', { name: target.label }))[0]).toBeVisible();
+    }
+    await expect(facts.getByText('FN-240-preview')).toBeVisible();
+    await expect(facts.getByRole('button', { name: m.software_files_compare() })).toBeVisible();
   },
 };
 

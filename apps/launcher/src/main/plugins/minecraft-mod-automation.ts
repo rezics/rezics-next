@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import { managedModEnabled, manualModChange, modReviewRevision, record, text } from '../rpc-values';
+import { managedModEnabled, manualModChange, modReviewRevision, optionalText, record, text } from '../rpc-values';
 import type { AutomationHandler } from '../automation-types';
 
 function jarPath(value: unknown) {
@@ -26,8 +26,8 @@ export const minecraftModCommands = {
   },
   'search-minecraft-mods': {
     async run(core, argument) {
-      const { instanceId, query } = record(argument);
-      return { value: await core.searchMods(text(instanceId), text(query, 120, true)) };
+      const { instanceId, query, cursor } = record(argument);
+      return { value: await core.searchMods(text(instanceId), text(query, 120, true), optionalText(cursor, 4)) };
     },
   },
   'minecraft-mod-versions': {

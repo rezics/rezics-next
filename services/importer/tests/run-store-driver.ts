@@ -137,8 +137,8 @@ export const createImportRunStoreDriver: CreateImportRunStoreDriver = async ({ d
     async pageVanished(run, page) {
       return forward(() => store.pageVanished(run, page));
     },
-    async acknowledge(run, result) {
-      forward(() => store.acknowledge(run, result));
+    async acknowledge(run, result, scope) {
+      forward(() => store.acknowledge(run, result, scope));
     },
     async finalize(run, cap) {
       return forward(() => store.finalize(run, cap));

@@ -17,7 +17,7 @@ import { readEntry } from '../lookup';
 import type { ComparisonRecord } from '../model';
 import type { Labels } from './copy';
 import { importEdition } from './editor';
-import { limits, readGuide, type Candidate, type Portable } from './model';
+import { limits, newCandidate, readGuide, type Candidate, type Portable } from './model';
 
 type Props = { t: Labels; titles: Candidate[]; put: (next: Candidate) => void; locale: Locale; current: () => boolean };
 
@@ -59,8 +59,7 @@ export function ImportGuide({ t, titles, put, locale, current }: Props) {
     }
   }
   const present = titles.find((item) => item.id === preview?.value.id);
-  const proposed =
-    preview && importEdition(present ?? { id: preview.value.id, editions: [], active: 0 }, preview.value.guide);
+  const proposed = preview && importEdition(present ?? newCandidate(preview.value.id, titles), preview.value.guide);
   const full =
     (!present && titles.length >= limits.titles) || (proposed && proposed.candidate.editions.length > limits.editions);
   return (

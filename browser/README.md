@@ -97,8 +97,8 @@ on the host. No release signing, notarization, installer registration or upload 
 distribution also needs a review of dependency notices, including the additional REZICS
 components, corresponding source and release qualification.
 
-Before reusing a development profile, run the [offline profile upgrade](docs/updates.md#desktop-profile-upgrades)
-against the previous and current desktop archives. Keep a backup of any data you need.
+Use a disposable profile for development. The [offline desktop rehearsal](docs/updates.md#desktop-profile-upgrades)
+compares two trusted archives using synthetic data.
 
 ### Install a Fedora preview
 
@@ -164,18 +164,15 @@ The [product](patches/001-product.patch) and [platform](patches/007-platform-ide
 patches separate browser paths and launch identifiers from Chromium. Linux uses the
 `org.rezics.browser` desktop ID. The Linux Secret Service, KWallet and macOS Keychain
 use product-specific names for browser data. These names are independent of Vault unlock.
-Use a fresh disposable profile for builds predating this change. Older development profiles
-can lose access to existing site data if the operating system storage name changes.
 
-The macOS app and alert helper load the packaged ICNS directly. Clean a stale stock
-`Assets.car` from the build by rebuilding the app bundle. The outer app reports the
+The macOS app and alert helper load the packaged ICNS directly. If the archiver finds
+Chromium's stock `Assets.car`, rebuild from a clean app bundle. The outer app reports the
 Browser release in `CFBundleShortVersionString`. `ChromiumVersion` records the engine
 for app lookup. The numeric build and framework version retain their upstream values.
 
 The macOS bundle places native host executables in `Contents/MacOS` and both JSON
 registrations in `Contents/Resources/NativeMessagingHosts`. The archiver checks the
-application ID, executable and allowed workspace origin. Start with a clean app
-bundle if a previous build put metadata in the executable directory. For public
+application ID, executable and allowed workspace origin. For public
 distribution, [sign nested code before the enclosing application](https://developer.apple.com/library/archive/technotes/tn2206/_index.html)
 after packaging the helpers and finalizing the resource files.
 

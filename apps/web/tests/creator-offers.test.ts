@@ -9,14 +9,14 @@ mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => new Request('https://site.test'),
   setResponseHeader: () => {},
 }));
-const { loadCreatorOffers, creatorOffersSearch, unavailableCreatorOffersCaller } =
-  await import('../src/checkout/creator-offers');
+const { loadPreparedCreatorOffers } = await import('../src/checkout/creator-offers');
+const { creatorOffersSearch } = await import('../src/checkout/creator-offer-address');
 const { CreatorOffersPage, creatorOffersHref } = await import('../src/checkout/creator-offers-page');
 const { isSignedInPath } = await import('../src/session/guard');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, locales, setLocale } = await import('../src/paraglide/runtime.js');
-const request = () =>
-  new Request('https://site.test/en/creator/offers', { headers: { authorization: 'Bearer current-creator' } });
+const authorization = 'Bearer current-creator';
+const subject = creatorOfferFixture.contentEdition!.creatorAccountId;
 
 test('private bounded caller forwards only current credential and signed cursor without owner selection or fanout', async () => {
   const calls: Parameters<CreatorOffersCaller['get']>[0][] = [];
@@ -26,7 +26,7 @@ test('private bounded caller forwards only current credential and signed cursor 
       return { status: 200, data: { offers: [creatorOfferFixture, delistedCreatorOfferFixture], next: 'signed-next' } };
     },
   };
-  expect(await loadCreatorOffers(caller, request(), {}, { cursor: 'signed-current' })).toEqual({
+  expect(await loadPreparedCreatorOffers(caller, authorization, { cursor: 'signed-current' }, subject)).toEqual({
     kind: 'ready',
     offers: [creatorOfferFixture, delistedCreatorOfferFixture],
     next: 'signed-next',
@@ -34,15 +34,10 @@ test('private bounded caller forwards only current credential and signed cursor 
   expect(calls).toEqual([
     { query: { limit: 20, cursor: 'signed-current' }, headers: { authorization: 'Bearer current-creator' } },
   ]);
-  expect(await loadCreatorOffers(caller, new Request('https://site.test/en/creator/offers'), {}, {})).toEqual({
-    kind: 'denied',
-  });
-  expect(calls).toHaveLength(1);
   expect(creatorOffersSearch({ cursor: 'signed', creatorAccountId: 'foreign' })).toEqual({ cursor: 'signed' });
 });
 
-test('unavailable binding, failed authority, stale cursor and source errors remain distinct from authorized empty', async () => {
-  expect(await loadCreatorOffers(unavailableCreatorOffersCaller, request(), {}, {})).toEqual({ kind: 'unavailable' });
+test('failed authority, stale cursor and source errors remain distinct from authorized empty', async () => {
   for (const [status, kind] of [
     [401, 'denied'],
     [403, 'denied'],
@@ -52,52 +47,52 @@ test('unavailable binding, failed authority, stale cursor and source errors rema
     [503, 'unavailable'],
   ] as const) {
     expect(
-      await loadCreatorOffers(
+      await loadPreparedCreatorOffers(
         {
           async get() {
             return { status, data: null };
           },
         },
-        request(),
+        authorization,
         {},
-        {},
+        subject,
       ),
     ).toEqual({ kind });
   }
   expect(
-    await loadCreatorOffers(
+    await loadPreparedCreatorOffers(
       {
         async get() {
           return { status: 200, data: { offers: [], next: null } };
         },
       },
-      request(),
+      authorization,
       {},
-      {},
+      subject,
     ),
   ).toEqual({ kind: 'ready', offers: [], next: null });
   expect(
-    await loadCreatorOffers(
+    await loadPreparedCreatorOffers(
       {
         async get() {
           throw new Error('source offline');
         },
       },
-      request(),
+      authorization,
       {},
-      {},
+      subject,
     ),
   ).toEqual({ kind: 'unavailable' });
   expect(
-    await loadCreatorOffers(
+    await loadPreparedCreatorOffers(
       {
         async get() {
           return { status: 200, data: { offers: [{ ...creatorOfferFixture, revision: 0 }], next: null } };
         },
       },
-      request(),
+      authorization,
       {},
-      {},
+      subject,
     ),
   ).toEqual({ kind: 'unavailable' });
   expect(creatorOffersSearch({ cursor: 123 }).addressIssue).toBeDefined();
@@ -115,15 +110,15 @@ test('only sanitized seller fields cross the BFF and unknown historic mapping st
       revisionBody: 'private-content',
     },
   };
-  const page = await loadCreatorOffers(
+  const page = await loadPreparedCreatorOffers(
     {
       async get() {
         return { status: 200, data: { offers: [extra, delistedCreatorOfferFixture], next: null } };
       },
     },
-    request(),
+    authorization,
     {},
-    {},
+    subject,
   );
   expect(page.kind).toBe('ready');
   for (const secret of ['internal-account', 'internal-transaction', 'native-thread', 'native-post', 'private-content'])
@@ -147,7 +142,7 @@ test('seller rows localize separate currencies and retain unknown delisted histo
             id: 'unknown-unit',
             currency: 'usd',
             unitAmountMinor: 35,
-            moneyUnit: undefined,
+            moneyUnit: null,
           },
         ],
         next: 'signed+next/=',

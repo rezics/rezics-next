@@ -4,7 +4,6 @@ import { useWorkspaceAdmission, useReaderAddress } from '../../session/reader';
 import {
   SEARCH_WINDOW_STATE,
   SEARCH_ADDRESS_LIMIT,
-  SEARCH_WINDOW_LIMIT,
   emptySearchWindows,
   restoreSearchWindows,
   admitSearchWindow,
@@ -12,6 +11,7 @@ import {
   searchWindowNextAllowed,
   type SearchWindowHistory,
 } from './history';
+import { rememberCursor, seenCursor, type CursorHistory } from '../visited-pages';
 import { searchWindowFocus } from './focus';
 import { captureSearchResultReturn, settleSearchResultReturn } from './result-return';
 import {
@@ -26,7 +26,7 @@ type Visit = {
   request: string;
   history: SearchWindowHistory;
   cursor: string | null;
-  preparing: string[];
+  preparing?: CursorHistory | undefined;
   checkpoint?: string | undefined;
   attemptedFrom?: string | null | undefined;
 };
@@ -102,7 +102,6 @@ export function useSearchWindow({
     visit.current = {
       request,
       cursor,
-      preparing: [],
       history: visit.current ? emptySearchWindows(firstHref) : persisted(),
       checkpoint:
         stored()?.request === request && typeof stored()?.checkpoint === 'string' ? stored().checkpoint : undefined,
@@ -130,14 +129,14 @@ export function useSearchWindow({
   const authoritative = address.isCurrent() && readerCurrent() && isCurrent();
   if (checkpoint && current.checkpoint && checkpoint !== current.checkpoint) {
     current.history = emptySearchWindows(firstHref);
-    current.preparing = [];
+    current.preparing = undefined;
     current.attemptedFrom = undefined;
     pending.current = undefined;
     focus.current.retire();
   }
   if (checkpoint) current.checkpoint = checkpoint;
-  if (preparing && cursor && !current.preparing.includes(cursor)) {
-    current.preparing = [...current.preparing, cursor].slice(-SEARCH_WINDOW_LIMIT);
+  if (preparing && cursor && !seenCursor(current.preparing, cursor)) {
+    current.preparing = rememberCursor(current.preparing, cursor);
   }
   if (ready && authoritative && enabled && historyEnabled) {
     current.history = admitSearchWindow(
@@ -146,7 +145,7 @@ export function useSearchWindow({
       pending.current?.from ?? current.attemptedFrom,
     );
     current.attemptedFrom = undefined;
-    current.preparing = [];
+    current.preparing = undefined;
   }
   const admittedPosition = searchWindowPosition(current.history, requestedCursor);
   const position = {
@@ -273,9 +272,7 @@ export function useSearchWindow({
       !!next &&
       href(next).length <= SEARCH_ADDRESS_LIMIT &&
       ((preparing && next === cursor) ||
-        (searchWindowNextAllowed(current.history, requestedCursor, next) &&
-          !current.preparing.includes(next) &&
-          current.preparing.length < SEARCH_WINDOW_LIMIT)),
+        (searchWindowNextAllowed(current.history, requestedCursor, next) && !seenCursor(current.preparing, next))),
   };
 }
 export type SearchWindowNavigation = ReturnType<typeof useSearchWindow>;

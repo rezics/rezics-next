@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted, useOperation } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { readerSessionSource } from '../reader/lifetime';
 import { getLocale } from '../paraglide/runtime.js';
 import type { KnowledgePrivateOperations } from './private-page';
@@ -53,7 +54,7 @@ export function useManualOperations(
   const client = useQueryClient();
   const session = readerSessionSource(client);
   const sessionRevision = session.snapshot();
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const exposure = lifetime.getSnapshot();
   const locale = getLocale();
   // Subscribe to admission updates. Each callback also checks every required operation.

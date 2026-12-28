@@ -1,7 +1,15 @@
 import { candidateContext } from './candidate-context';
 import { referenceId as uuid } from '../../subject/pasted-reference';
 
-export type ValueAddress = { id: string; property: string; statement: string; context?: string; realm?: string };
+export type ValueAddress = {
+  id: string;
+  property: string;
+  statement: string;
+  context?: string;
+  realm?: string;
+  /** Original relation window. Candidate pagination uses a separate cursor. */
+  relationCursor?: string;
+};
 export type ValueRequest = ValueAddress & {
   locale: string;
   cursor?: string;
@@ -18,6 +26,12 @@ export function valueRequest(value: unknown): ValueRequest {
     typeof input.statement !== 'string' ||
     !uuid.test(input.statement) ||
     (input.context !== undefined && (typeof input.context !== 'string' || !uuid.test(input.context))) ||
+    (input.relationCursor !== undefined &&
+      (typeof input.relationCursor !== 'string' ||
+        !input.relationCursor ||
+        input.relationCursor.length > 4096 ||
+        /[\u0000-\u001f\u007f]/u.test(input.relationCursor) ||
+        !input.context)) ||
     (input.realm !== undefined &&
       (typeof input.realm !== 'string' ||
         !uuid.test(input.realm) ||
@@ -44,6 +58,7 @@ export function valueRequest(value: unknown): ValueRequest {
     property: input.property,
     locale: input.locale,
     ...(typeof input.context === 'string' ? { context: input.context } : {}),
+    ...(typeof input.relationCursor === 'string' ? { relationCursor: input.relationCursor } : {}),
     ...(typeof input.realm === 'string' ? { realm: input.realm } : {}),
     ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...(typeof input.session === 'string' ? { session: input.session } : {}),

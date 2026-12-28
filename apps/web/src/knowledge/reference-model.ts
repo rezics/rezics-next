@@ -106,8 +106,6 @@ function parseReference(value: unknown) {
 }
 
 export function parseReferenceManifest(value: unknown): readonly KnowledgeReference[] | null {
-  // Older reference-free projections are compatible; a body component still requires its manifest below.
-  if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > referenceLimit) return null;
   const seen = new Set<string>();
   const references: KnowledgeReference[] = [];
@@ -182,6 +180,11 @@ export function referenceIssues({ body, references }: ReferenceDraft): readonly 
 export function admitReferenceManifest(body: DocumentSnapshot, value: unknown): readonly KnowledgeReference[] | null {
   const references = parseReferenceManifest(value);
   return references && referenceIssues({ body, references }).length === 0 ? references : null;
+}
+
+// Only create and revise inputs may omit the manifest. Components still require matching entries.
+export function admitCommandReferences(body: DocumentSnapshot, value: unknown = []) {
+  return admitReferenceManifest(body, value);
 }
 
 function mapBody(body: DocumentSnapshot, change: (node: DocumentNode) => DocumentNode | null): DocumentSnapshot {

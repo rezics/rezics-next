@@ -1,12 +1,24 @@
 import type { Meta } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
-import { access } from '../messages';
+import { expect, waitFor, within } from 'storybook/test';
+import { access, items } from '../messages';
 import { sampleRecipient } from './fixture';
 import { VaultPreview, openItem, type Story } from './preview';
 
 export default { title: 'Access/Sharing', id: 'sharing', component: VaultPreview } satisfies Meta<typeof VaultPreview>;
 
 export const ManageItemAccess: Story = { name: 'Manage item access', args: { page: 'access' } };
+export const ManyItems: Story = {
+  name: 'Same item name on two pages',
+  args: { page: 'access', scenario: 'manyLabels' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Share and compare Brief 08 on the first two pages. Choose the second one, reopen Share and search for the other reference. Close without changing the selection.',
+      },
+    },
+  },
+};
 export const ExistingRecipient: Story = {
   name: 'Share again with an existing recipient',
   args: { page: 'access' },
@@ -40,15 +52,18 @@ export const SameNameLogins: Story = {
   args: { page: 'access', scenario: 'similar' },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await canvas.findByRole('combobox', { name: access.scope });
+    const scope = await canvas.findByRole('button', { name: access.scope + ' ' + access.select });
     const known = canvas.queryByRole('combobox', { name: access.choose });
     if (known) {
       await userEvent.click(known);
       await userEvent.click(await body.findByRole('option', { name: access.another }));
     }
     await userEvent.type(await canvas.findByLabelText(access.recipient), sampleRecipient);
-    await userEvent.click(canvas.getByRole('combobox', { name: access.scope }));
-    await userEvent.click(await body.findByRole('option', { name: /Studio mail.*archive.example.invalid/ }));
+    await userEvent.click(scope);
+    const picker = within(await body.findByRole('dialog', { name: access.scope }));
+    await userEvent.type(await picker.findByRole('searchbox', { name: items.search }), 'archive.example.invalid');
+    await userEvent.click(await picker.findByRole('button', { name: /Studio mail.*archive.example.invalid/ }));
+    await waitFor(() => expect(body.queryByRole('dialog', { name: access.scope })).toBeNull());
   },
 };
 

@@ -526,25 +526,18 @@ export function createSessionCommands(config: Dependencies) {
         } else if (action === 'record') {
           const mode = measureId === undefined ? current.mode : 'scalar_amount';
           const unit = measureId ?? current.unit;
-          const parsed = valid(
-            parseRecord(
-              mode,
-              recordValue,
-              { unit, state: current.state },
-              prepared.original ? descriptor(prepared.original, { mode, unit }) : undefined,
-            ),
-          );
-          if (prepared.original) {
-            const source = prepared.source;
-            if (!source) throw new LibraryNotFoundError();
-            if (source.kind !== 'supported') throw new ProblemError('unsupported_library_profile');
-            const originalUnit = descriptor(prepared.original, { mode, unit });
-            const currentUnit = descriptor(source.profile, { mode, unit });
-            if (!compatibleProgressUnits(originalUnit, currentUnit))
-              throw new ProblemError('unsupported_library_profile');
-            const admitted = parseRecord(mode, recordValue, { unit, state: current.state }, currentUnit);
-            if (!admitted.ok) throw new ProblemError('unsupported_library_profile');
-          }
+          if (!prepared.original) throw new ProblemError('unsupported_library_profile');
+          const originalUnit = descriptor(prepared.original, { mode, unit });
+          const recordContext = { unit, state: current.state };
+          const parsed = valid(parseRecord(mode, recordValue, recordContext, originalUnit));
+          const source = prepared.source;
+          if (!source) throw new LibraryNotFoundError();
+          if (source.kind !== 'supported') throw new ProblemError('unsupported_library_profile');
+          const currentUnit = descriptor(source.profile, { mode, unit });
+          if (!compatibleProgressUnits(originalUnit, currentUnit))
+            throw new ProblemError('unsupported_library_profile');
+          const admitted = parseRecord(mode, recordValue, recordContext, currentUnit);
+          if (!admitted.ok) throw new ProblemError('unsupported_library_profile');
           intent = changeIntent(parsed, measureId);
           if ('amount' in parsed || 'locator' in parsed) {
             Object.assign(changes, valid(recordedProgressValues(current, parsed, measureId)));

@@ -48,6 +48,12 @@ native 4096-character bound; Semantic routes retain their native cursor admissio
 share the existing 16-read/128-slot budget and four dispatch workers. Authority controls are
 fixed anchored native reads under the original admission and deadline, with no new retry.
 
+For [Credits](../../../../../docs/catalogue/credits.md#credits-directory), `streams.entries`
+includes configured role addresses supported by the current Type even if the preview and
+aggregate say nothing about a role. Plan against the returned `document` and selected node.
+Reading a different role requires a new guarded request with its exact `stream`. Follow its
+continuation even when disclosure leaves a page empty.
+
 A subject page continuation resolves its current template and Context before planning. It dispatches the selected
 node's native links/relations/subject-threads read and retains ordinary subject/control reads. Other links, relations,
 Search and subject-thread descriptors return 204 with an empty body; they are unrequested, not empty lists. Clients retain independent group state or

@@ -202,14 +202,14 @@ test('empty pages require explicit Next; self and longer cycles stop visibly and
   }
 });
 
-test('64 successful reads include the first, exclude failures, and keep directory queries and rows bounded across restart', async () => {
+test('a long directory stays reachable after 64 pages, a failure and restart with bounded queries and rows', async () => {
   let success = 0;
   directory = () => ready(success++ === 0 ? Array.from({ length: 20 }, (_, i) => String(i)) : [], `cursor-${success}`);
   await paint();
   await settle(() => boxes().length === 20);
   await click(boxes()[0]!);
   const selectedCalls = calls.filter((input) => input.selected).length;
-  for (let page = 1; page < 64; page++) {
+  for (let page = 1; page < 68; page++) {
     if (page === 10) {
       const produce = directory;
       directory = () => ({ kind: 'failed' });
@@ -218,7 +218,7 @@ test('64 successful reads include the first, exclude failures, and keep director
       directory = produce;
       await click(retryDirectory());
     } else await click(next());
-    await settle(() => (page === 63 ? host.textContent!.includes(m.relation_window_limit()) : !next().disabled));
+    await settle(() => !next().disabled);
     expect(boxes()).toHaveLength(0);
     expect(
       cache
@@ -227,12 +227,9 @@ test('64 successful reads include the first, exclude failures, and keep director
         .filter((query) => query.queryKey[6] === 'directory').length,
     ).toBeLessThanOrEqual(2);
   }
-  expect(success).toBe(64);
-  expect(directories()).toHaveLength(65);
-  expect(host.textContent).toContain(m.relation_window_limit());
-  expect(next().disabled).toBe(true);
-  await click(next());
-  expect(success).toBe(64);
+  expect(success).toBe(68);
+  expect(directories()).toHaveLength(69);
+  expect(next().disabled).toBe(false);
   await click(restart());
   await settle(() => !next().disabled);
   expect(directories().at(-1)?.cursor).toBeUndefined();

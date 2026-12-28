@@ -1,7 +1,8 @@
+import { preparedFixture } from './fixtures/minecraft-installation.ts';
 import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { link, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -67,7 +68,7 @@ test('preserves an instance destination created while a version copy was staging
     kind: 'minecraft',
     name: 'Upgraded copy',
     minecraft: { loader: 'vanilla', version: '26.3', prepared: true },
-    installation: { versionId: '26.3', javaMajor: 25 },
+    installation: preparedFixture('26.3', 25),
   };
   const signal = new AbortController().signal;
   let occupied: number | undefined;
@@ -123,7 +124,7 @@ test('duplicates independent Minecraft settings, modpack and mods, and selected 
   const home = instances.directory(original.id);
   const game = instances.gamePath(original.id);
   const settings = { java: { kind: 'custom', executable: join(directory, 'java.exe') }, maxMemoryMiB: 4096 } as const;
-  const installation = { versionId: '1.21.1-fabric-0.16.14', javaRuntime: 'java-runtime-delta', javaMajor: 21 };
+  const installation = preparedFixture('1.21.1-fabric-0.16.14', 21, 'java-runtime-delta');
   await instances.write({
     id: original.id,
     name: original.name,
@@ -138,12 +139,19 @@ test('duplicates independent Minecraft settings, modpack and mods, and selected 
   await packs.apply(home, game, source, preview.digest);
   const mods = new InstalledStore(join(home, 'installed-mods'), join(game, 'mods'));
   await mods.edit(async (_, staging) => {
-    const artifact = await put(staging, 'fixture.jar', 'installed mod data');
+    const content = 'installed mod data';
+    const artifact = await put(staging, 'fixture.jar', content);
     return {
       next: [
         {
           id: 'example',
           releaseId: 'one',
+          jarIds: ['example'],
+          integrity: {
+            algorithm: 'sha256',
+            size: content.length,
+            digest: createHash('sha256').update(content).digest('hex'),
+          },
           title: 'Example',
           version: '1',
           source: 'local',

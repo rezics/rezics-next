@@ -21,7 +21,7 @@ import { prepareRealmParticipationResult, type RealmParticipationCheck } from '.
 import { partitionOf, routeOf } from '../route/route.ts';
 import { REACTION_KINDS } from './events.ts';
 import { reactionResource, type ReactionTarget } from './reaction-resource.ts';
-import { isEnabledContentVote } from './contract/bounds.ts';
+import { isEnabledContentVote } from './contract/index.ts';
 import { ContentNotFoundError } from './commands.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';

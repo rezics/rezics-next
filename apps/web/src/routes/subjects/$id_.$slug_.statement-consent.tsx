@@ -10,7 +10,7 @@ import { StatementConsentPage } from '../../features/catalogue/statement-consent
 import { consentSelection } from '../../features/catalogue/statement-consent';
 import { readConsent, changeConsent, refreshConsentPublic } from '../../features/catalogue/statement-consent-actions';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { canonicalRedirect, keepSearch, subjectHref } from '../../subject/subject-href';

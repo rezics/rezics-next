@@ -27,6 +27,7 @@ import { chooseSelectOptionByName } from './select-option';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
+import { prepareBookRatingDirectory } from './book-rating-directory';
 import { PageStory, pageReady } from '../page';
 import { atlasShowcaseReviewer } from '../../kernel/fake/book-review-fixtures';
 import { SubjectReviewProfileStory } from './subject-review-profile-story';
@@ -83,7 +84,13 @@ export function BookStory({
   fragment?: string;
 }) {
   const locale = getLocale();
-  const prepareFixture = useCallback(() => prepareBookVisit(state, member && !realm), [state, member, realm]);
+  const prepareFixture = useCallback(() => {
+    const release = prepareBookVisit(state, member && !realm);
+    if (subject !== 'book' || !['rich', 'rating-directory', 'narration', 'narration-uncertain'].includes(state))
+      return release;
+    const directory = prepareBookRatingDirectory(state);
+    return () => { directory(); release(); };
+  }, [state, member, realm, subject]);
   const id =
     subject === 'serial'
       ? atlasEditions[0].id

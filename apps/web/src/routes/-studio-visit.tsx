@@ -625,10 +625,10 @@ function BookStudioVisit({
   locale: Locale;
 }) {
   const chapterTask = chapter === 'new' || chapter === 'drafts' ? chapter : undefined;
-  const writingTask = Boolean(chapterTask || (documentId && !chapter));
+  const writingTask = Boolean(chapter || documentId);
   const [origin] = useState(() => source?.read());
   const [attempt, setAttempt] = useState(0);
-  const [opened, setOpened] = useState<HostedOwnedBook | null>(null);
+  const [visit, setVisit] = useState<{ owner: HostedOwnedBook; current: () => boolean }>();
   const [observation, setObservation] = useState<OpeningObservation>();
   const [outdatedOutline, setOutdatedOutline] = useState<HostedOwnedBook>();
   const [result, setResult] = useState<StudioResult<Parameters<typeof StudioWorkspace>[0]> | null>(null);
@@ -689,7 +689,7 @@ function BookStudioVisit({
       }
       // Direct writing also works when the full outline is too large to load.
       if (writingTask) {
-        setOpened(owner);
+        setVisit({ owner, current: isCurrent });
         return;
       }
       const book = owner.item;
@@ -738,7 +738,7 @@ function BookStudioVisit({
         controller.signal,
       );
       if (!isCurrent()) return;
-      setOpened(owner);
+      setVisit({ owner, current: isCurrent });
       if (!bound.ok) {
         setResult(bound);
         return;
@@ -759,7 +759,7 @@ function BookStudioVisit({
     };
     void run().catch(() => {
       if (!isCurrent()) return;
-      setOpened(owner);
+      setVisit({ owner, current: isCurrent });
       setResult(hostedFailure('unavailable', m.studio_workspace_open_failed({}, { locale })));
     });
     return () => {
@@ -780,7 +780,8 @@ function BookStudioVisit({
       </StudioMessage>
     );
   }
-  if (!opened) return <StudioPreparing />;
+  if (!visit) return <StudioPreparing />;
+  const { owner: opened } = visit;
   const refreshPublication =
     opened.item.threadId === null &&
     observation?.owner === opened &&
@@ -813,43 +814,18 @@ function BookStudioVisit({
   if (manuscript && writingTask) {
     return (
       <StudioCanvas manuscript="chapter">
-        <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} documentId={documentId} />
-      </StudioCanvas>
-    );
-  }
-  if (manuscript && documentId && chapter && error) {
-    return (
-      <StudioMessage message={error.message}>
-        <Link
-          className="studio-skip min-h-11"
-          to="/studio"
-          search={{
-            catalogueId: opened.item.catalogueId,
-            ownerAccount: opened.viewer.accountId,
-            ownerEpoch: String(opened.viewer.authnEpoch),
-            manuscript: documentId,
-            ...(booksCursor ? { cursor: booksCursor } : {}),
-          }}
-        >
-          {m.studio_release_edit_draft({}, { locale })}
-        </Link>
-        {recovery}
-      </StudioMessage>
-    );
-  }
-  if (manuscript && chapter && outlineRevision && result?.ok) {
-    const { input, port } = result.value;
-    return (
-      <StudioCanvas manuscript="chapter">
-        <ManuscriptOutlineEditor
-          {...manuscript}
-          bookHref={bookHref}
-          structure={input.profile.kind === 'book' ? input.profile.structure : null}
-          occurrenceId={chapter}
-          expectedDocument={documentId}
-          revision={outlineRevision}
-          current={port.isCurrent}
-        />
+        {chapter && outlineRevision ? (
+          <ManuscriptOutlineEditor
+            {...manuscript}
+            bookHref={bookHref}
+            occurrenceId={chapter}
+            expectedDocument={documentId}
+            revision={outlineRevision}
+            current={visit.current}
+          />
+        ) : (
+          <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} documentId={documentId} />
+        )}
       </StudioCanvas>
     );
   }

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { loadFollowState, writeFollowRecord } from '../src/library/follow-records';
+import { loadCurrentFollowState, readFollowRecord, writeFollowRecord } from '../src/library/follow-records';
 import { loadMineFollowingPage, unfollowFollow } from '../src/library/mine-following';
 import type { SessionEnv } from '../src/session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../src/session/request';
@@ -68,7 +68,7 @@ test('Following refuses an actually stale prepared session before any child read
     next: null,
   });
   expect(await unfollowFollow(client, cached, env, input)).toBe(false);
-  expect(await loadFollowState(client, cached, env, targetId)).toEqual({ state: 'signed-out' });
+  expect((await loadCurrentFollowState(client, cached, env, targetId)).edge).toEqual({ state: 'signed-out' });
   expect(await writeFollowRecord(client, cached, env, input)).toEqual({ ok: false, reason: 'unauthorized' });
   expect(current.calls).toBe(5);
   expect(viewerCredential(cached)).toBe('Bearer cached-viewer');
@@ -79,7 +79,7 @@ test('Following refuses an actually stale prepared session before any child read
   const unavailable = { problem: { status: 502, code: 'session_unavailable' } };
   await expect(loadMineFollowingPage(client, cached, env, {})).rejects.toMatchObject(unavailable);
   await expect(unfollowFollow(client, cached, env, input)).rejects.toMatchObject(unavailable);
-  expect(await loadFollowState(client, cached, env, targetId)).toEqual({ state: 'unavailable' });
+  expect((await loadCurrentFollowState(client, cached, env, targetId)).edge).toEqual({ state: 'unavailable' });
   expect(await writeFollowRecord(client, cached, env, input)).toEqual({ ok: false, reason: 'unavailable' });
 
   // Unsafe cookie requests retain the actual session CSRF/origin refusal rather than becoming signed out.
@@ -159,7 +159,11 @@ test('healthy Following preserves current authorization, restrictive bounded rea
   // No cookie is a valid explicit-Authorization path, not a refused preparation.
   const explicit = new Request(`${origin}/action`, { headers: { authorization: 'Bearer explicit-viewer' } });
   const preparations = current.calls;
-  expect(await loadFollowState(client, explicit, env, targetId)).toEqual({ state: 'ready', following: true });
+  expect(await prepareSession(explicit, env)).toBe(false);
+  expect(await readFollowRecord(client, targetId, viewerCredential(explicit)!)).toEqual({
+    state: 'ready',
+    following: true,
+  });
   expect(Object.fromEntries(new URL(calls[2]!.url).searchParams)).toEqual({ view: 'BASIC' });
   expect(calls[2]!.headers.get('authorization')).toBe('Bearer explicit-viewer');
   const selected = page.follows[0]!;

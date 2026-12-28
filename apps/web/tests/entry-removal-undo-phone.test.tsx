@@ -48,7 +48,8 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     await import('@tanstack/react-router');
   const { EntryRemoveForm, EntryUndoForm, EntryRestoreFeedback, EntryFormPage } =
     await import('../src/library/shelf/entry-undo');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const locale = getLocale();
@@ -256,7 +257,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
       </>,
     );
     expect(host.querySelector('form')).toBeNull();
-    const lifetime = viewerExposureLifetime(client);
+    const lifetime = browserObservation(client);
     const admitCurrent = (groups: string[]) => {
       const snapshot = lifetime.getSnapshot();
       if (snapshot.state !== 'signed-in') throw new Error('Missing viewer observation');

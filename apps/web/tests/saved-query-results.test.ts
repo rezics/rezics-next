@@ -31,7 +31,8 @@ const { DynamicCollectionPage } = await import('../src/library/collections/reade
 const { loadEditableCollectionPage } = await import('../src/library/collections/reader/collection-load.ts');
 const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { getLocale } = await import('../src/paraglide/runtime.js');
 
 const savedPage = {
@@ -69,9 +70,9 @@ function renderPage(page: typeof savedPage & Record<string, unknown>, viewerId?:
   queries.setQueryData(libraryNavigationQuery(locale, 100).queryKey, { pins: { state: 'closed' }, collections: [] });
   // The signed-in viewer's admitted groups are read under the session observation, as the browser does.
   // The observation exists only while the lifetime is connected, so connect it for this synchronous render.
-  const stop = viewerExposureLifetime(queries).subscribe(() => {});
+  const stop = browserObservation(queries).subscribe(() => {});
   try {
-    const exposure = viewerExposureLifetime(queries).getSnapshot();
+    const exposure = browserObservation(queries).getSnapshot();
     if (viewerId && exposure.state === 'signed-in')
       queries.setQueryData(viewerExposureQuery(exposure.observation).queryKey, {
         subject: viewerId,

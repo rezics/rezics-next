@@ -1,8 +1,9 @@
 import {
+  maxSubjectSearchCursorLength,
   maxVisualNovelSubjectQueryLength,
   parseInstallSource,
   type Instance,
-  type VisualNovelSubjectMatch,
+  type VisualNovelSubjectPage,
 } from '@rezics/launcher-contract';
 import { visualNovelInstallationKey, type Launcher } from '@rezics/launcher-core';
 import { realpath } from 'node:fs/promises';
@@ -98,12 +99,12 @@ export const visualNovelCommands = {
 } satisfies PluginAutomationHandlers<'visual-novel'>;
 
 type SearchResult =
-  | { status: 'ready'; query: string; matches: VisualNovelSubjectMatch[] }
+  | ({ status: 'ready'; query: string } & VisualNovelSubjectPage)
   | { status: 'error'; query?: string; message: string };
 
 async function searchVisualNovelBatch(core: Launcher, rows: unknown[], signal?: AbortSignal) {
   const pending = rows.entries();
-  const lookups = new Map<string, Promise<VisualNovelSubjectMatch[]>>();
+  const lookups = new Map<string, Promise<VisualNovelSubjectPage>>();
   const results: (SearchResult & { index: number })[] = [];
 
   async function worker() {
@@ -111,13 +112,16 @@ async function searchVisualNovelBatch(core: Launcher, rows: unknown[], signal?: 
       signal?.throwIfAborted();
       let query: string | undefined;
       try {
-        query = text(row, maxVisualNovelSubjectQueryLength).trim();
-        let lookup = lookups.get(query);
+        const request: Record<string, unknown> = typeof row === 'string' ? { query: row } : record(row);
+        query = text(request.query, maxVisualNovelSubjectQueryLength).trim();
+        const cursor = request.cursor === undefined ? undefined : text(request.cursor, maxSubjectSearchCursorLength);
+        const key = JSON.stringify([query, cursor]);
+        let lookup = lookups.get(key);
         if (!lookup) {
-          lookup = core.searchVisualNovelSubjects(query, signal);
-          lookups.set(query, lookup);
+          lookup = core.searchVisualNovelSubjects(query, signal, cursor);
+          lookups.set(key, lookup);
         }
-        results[index] = { index, status: 'ready', query, matches: await lookup };
+        results[index] = { index, status: 'ready', query, ...(await lookup) };
       } catch (error) {
         signal?.throwIfAborted();
         results[index] = { index, status: 'error', ...(query && { query }), message: automationError(error) };

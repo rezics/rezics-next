@@ -753,7 +753,7 @@ function PublicationControlsVisit({
               <div className="min-w-0 max-w-xl space-y-1" ref={picker}>
                 <p className="text-sm font-medium">{m.realm_publication_choose()}</p>
                 <EntityPicker
-                  key={control.scope}
+                  key={JSON.stringify([control.scope, locale])}
                   disabled={control.locked}
                   label={m.realm_publication_choose()}
                   placeholder={m.realm_publication_search()}

@@ -42,7 +42,8 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 const offers = await import('../src/checkout/creator-offers');
 const readBindings = await import('../src/routes/-creator-offer-read');
@@ -120,7 +121,7 @@ async function mount() {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken });
   };
   session();
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keep = lifetime.subscribe(() => {});
   const admit = (admitted: string[] = ['selling', 'purchases']) => {
     const snapshot = lifetime.getSnapshot();

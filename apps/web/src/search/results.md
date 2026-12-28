@@ -182,11 +182,13 @@ destination with a numbered unavailable label and its exact ID in details.
 
 A link changes only `kinds` and clears the hit cursor. Preserve other submitted fields, history,
 focus and modified clicks. Use Filters to combine kinds or request more metadata.
-[Kind continuation](kind-continuation.ts) permits eight entries per page and 32 successful
-continuations per mounted query, including local restarts. Reject duplicates, repeated tokens
-and nonterminal empty pages. Bind the traversal to query, locale and initial `as_of`.
-Offer a return to the start after traversal or a limit, without renewing that budget.
-A complete initial directory needs no restart.
+[Kind continuation](kind-continuation.ts) keeps eight initial options with their counts and
+replaces the next eight on each explicit read. Keep selections and their names when a page
+leaves. Reject duplicates, repeated tokens and nonterminal empty pages. Bind the traversal to
+query, locale and initial `as_of`. Each new page must contribute an ID from the
+[configured directory](../../../../services/kernel/src/search/discovery-registry.ts) or end the list.
+Keep only the distinct registry IDs, twelve recent tokens and one cycle checkpoint.
+Offer a local return to the start. A complete initial directory needs no restart.
 
 In [Filters](criteria.md#filters-and-condition-authoring), count all selected result types in the
 draft and identify the subset outside the loaded choices. Keep those names for the same directory
@@ -217,7 +219,9 @@ rating basis and native checkpoint. Routes provide localized actions and positio
   **Previous** walks the retained suffix. **First** uses the original cursor-free address
   even after clipping. On General Search page two omit First when Previous already goes there.
 - Browser traversal and return read one native address with no-store. An unfinished preparation
-  gains no position. Keep [recovery](README.md#distinguish-failures) explicit. Avoid chain replay.
+  gains no position. Each explicit Retry can follow another preparation token or retry the same one.
+  The [cursor history](visited-pages.ts) keeps twelve recent tokens and a doubling checkpoint
+  that detects longer cycles. Keep [recovery](README.md#distinguish-failures) explicit. Avoid chain replay.
   Escape closes the active composer or sheet without adding history. Back returns to the prior
   visit. A direct arrival has no synthetic Home entry.
 - For an empty or sparse window, put the explanation in the live region and keep retry, restart
@@ -284,10 +288,9 @@ works can proceed independently. Never persist child data or cursors in browser 
 | Unavailable | Keep the last accepted rows and requested token |
 | Restart, denied, invalid or unsupported | Withhold the old window |
 
-Each work keeps up to 12 distinct requested tokens from ready or preparing responses. A cycle
-or a further continuation at the ceiling offers **First window**. Use the exact release form
-without the group-page cursor. This bound belongs to this visit and says nothing about native
-expiry. Never treat a preview size as a total.
+Each work uses the same bounded cursor history for its own ready and preparing responses.
+Continue through sparse pages until native exhaustion. A cycle offers **First window** using
+the exact release form without the group-page cursor. Never treat a preview size as a total.
 
 For W works and S standalone releases with W + S ≤ 20, retain at most
 `W × (1 + 3 + 20) + S ≤ 480` rows. Display at most `W × (1 + max(3, 20)) + S ≤ 420`.

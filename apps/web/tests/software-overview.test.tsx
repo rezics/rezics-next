@@ -129,6 +129,28 @@ test('release destinations require the admitted field, type and disclosed identi
   ]);
 });
 
+test('an omitted total keeps empty software streams discoverable without inventing a file or a read error', () => {
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  const read = subjectBody(page)!;
+  const definitions = page.catalogue!.definitions!;
+  delete read.subject.statements['rezics:hasFile'];
+  delete read.subject.statements['rezics:releaseNotes'];
+  read.subject.relationCounts = { 'rezics:releaseNotes': 0 };
+  const projection = projectSoftwareFacts(read, definitions, 'en')!;
+  expect(
+    projection.links.map(({ property, targets, partial, browse }) => [property, targets.length, partial, browse]),
+  ).toEqual([
+    ['rezics:distributedOn', 1, false, true],
+    ['rezics:hasFile', 0, false, true],
+  ]);
+  const app = softwareShowcasePage(fieldnotes);
+  const application = releaseFileScope(app, subjectBody(app), defaultReader, 'application')!;
+  const choice = { id: fieldnotesCurrent.id, membership: read.subject.statements[releaseOfSoftware]![0]!.id };
+  expect(pairedRelease(page, { application, choice, locale: 'en' })?.files).toBe(true);
+  read.subject.relationCounts['rezics:hasFile'] = 0;
+  expect(pairedRelease(page, { application, choice, locale: 'en' })?.files).toBe(false);
+});
+
 test('a store keeps its market slots and each release association keeps its own references', () => {
   const restore = prepareSoftwareShowcase({ fileChoices: true });
   try {
@@ -140,6 +162,50 @@ test('a store keeps its market slots and each release association keeps its own 
       ['Canada', 'English', 'FN-240'],
       ['France', 'French', 'FN-240-preview'],
     ]);
+    const property = 'rezics:distributedOn';
+    const scope = releaseFileScope(page, read, defaultReader)!;
+    const stream = {
+      key: 'out:' + property,
+      property,
+      direction: 'out',
+      group: 'relations',
+      label: 'Platforms',
+      forwardLabel: 'Platforms',
+      language: 'en',
+    } as const;
+    const relations = read.subject.statements[property]!.map((statement) => ({
+      statement,
+      target: fieldnotesPlatform.id,
+      summary: {
+        id: fieldnotesPlatform.id,
+        type: fieldnotesPlatform.type,
+        label: { language: 'en', value: fieldnotesPlatform.label },
+      },
+      related: read.related,
+    }));
+    const visit: Parameters<typeof fileWindow>[1] = {
+      ok: true,
+      id: scope.id,
+      release: scope.release,
+      streams: [stream],
+      sections: {
+        relations: {
+          stream,
+          section: {
+            ok: true,
+            read: { kind: 'relations', property, id: scope.id, context: scope.context.id, limit: 12 },
+            body: { relations, next: 'later' },
+          },
+        },
+      },
+    };
+    const result = fileWindow(scope, visit, undefined, {
+      property,
+      definitions: page.catalogue!.definitions!,
+      locale: 'en',
+    });
+    expect(result?.targets.map((row) => row.listing)).toEqual(stores().map((row) => row.listing));
+    expect(result?.next).toBe(true);
     const files = project().find((group) => group.property === 'rezics:hasFile')!.targets;
     expect(files.filter((row) => row.label === fieldnotesFile.label).map((row) => row.evidence[0]?.id)).toEqual(
       read.subject.statements['rezics:hasFile']!.slice(0, 2).map((row) => row.id),

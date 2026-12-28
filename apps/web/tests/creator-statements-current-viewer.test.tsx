@@ -55,7 +55,8 @@ mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => currentRequest,
   setResponseHeader: (name: string, value: string) => headers.set(name, value),
 }));
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const reads = await import('../src/checkout/creator-statements');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -349,7 +350,7 @@ test('mounted actual routes keep only current viewer/address data across hydrati
         ) {
           client.setQueryData(['session'], session);
         }
-        const observation = viewerExposureLifetime(client).getSnapshot();
+        const observation = browserObservation(client).getSnapshot();
         if (observation.state === 'signed-in') {
           const options = viewerExposureQuery(observation.observation);
           const value = {

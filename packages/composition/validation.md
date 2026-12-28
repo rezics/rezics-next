@@ -157,15 +157,14 @@ The scope contains at most 16 distinct saved-filter IDs defined by the same
 definition release. `validateZoneStarter` checks this envelope and validates each page with
 `validateComposition`.
 
-Saved Zones use [`ZoneConfiguration`](src/zone.ts). When `primaryLanguage` is set, the name
-for that supported language must be nonblank. Other names are optional. Without this metadata,
-all eight names are required. Saved Zones can also include introductions, a header mode and
-media IDs for the avatar and header artwork. Use `validateZoneConfiguration` for these settings.
-The starter and composition-label rules remain independent.
+Saved Zones use [`ZoneConfiguration`](src/zone.ts). Each save requires `primaryLanguage` and a
+nonblank name in that supported language. Other names are optional. Saved Zones can also include
+introductions, a header mode and media IDs for the avatar and header artwork.
+Use `validateZoneConfiguration` for these settings. Starter and composition-label rules remain independent.
 
-[`pickZoneName`](src/zone-language.ts) selects the requested readable name, the stored primary
-name, then the first readable name in `UI_LOCALES` order. It never reads private configuration
-or synthesizes translations.
+[`pickZoneName`](src/zone-language.ts) selects the requested readable name, then the disclosed
+primary name. If neither is readable it returns an empty name. Withholding the primary language
+leaves requested translations available without revealing which name was primary.
 
 Check [document violations](test/validate.test.ts), [localized text](test/localized.test.ts),
 [Zone starters](test/zone.test.ts) and [saved names](test/zone-names.test.ts).

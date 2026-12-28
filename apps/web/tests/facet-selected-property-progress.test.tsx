@@ -2,7 +2,7 @@ import { chooseSelect } from './support/select';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mountDiscovery } from './support/discovery-dom';
 import { act, useState, type ComponentProps } from 'react';
-import { MAX_CACHED_FACET_PROPERTIES, MAX_FACET_CONTINUATIONS } from '../src/search/refinement/facet-continuation';
+import { MAX_CACHED_FACET_PROPERTIES } from '../src/search/refinement/facet-continuation';
 
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Refinement } = await import('../src/search/refinement/refinement');
@@ -103,7 +103,7 @@ afterEach(async () => {
   await close();
 });
 
-test('A newly selected retained facet property keeps cursor-cycle history and its finite continuation allowance across rerenders', async () => {
+test('a retained facet reaches the 65th continuation after rerendering and restarts on a different query', async () => {
   const cursors: (string | undefined)[] = [];
   let page = 1;
   let finishBusy!: (value: ReturnType<typeof ready>) => void;
@@ -128,11 +128,11 @@ test('A newly selected retained facet property keeps cursor-cycle history and it
   expect(host.textContent).toContain('window-1');
   await selectProperty(0);
 
-  for (let index = 1; index < MAX_FACET_CONTINUATIONS; index++) await act(async () => moreFor('Property 8').click());
-  expect(cursors).toEqual(Array.from({ length: MAX_FACET_CONTINUATIONS }, (_, index) => `cursor-${index}`));
-  expect(host.textContent).toContain(`window-${MAX_FACET_CONTINUATIONS}`);
-  expect(host.textContent).toContain(m.refinement_restart());
-  expect(hasMore('Property 8')).toBe(false);
+  for (let index = 1; index < 65; index++) await act(async () => moreFor('Property 8').click());
+  expect(cursors).toEqual(Array.from({ length: 65 }, (_, index) => `cursor-${index}`));
+  expect(host.textContent).toContain('window-65');
+  expect(host.textContent).not.toContain('window-64');
+  expect(hasMore('Property 8')).toBe(true);
 
   const fresh: (string | undefined)[] = [];
   await replace(

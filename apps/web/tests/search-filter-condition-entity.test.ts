@@ -5,7 +5,7 @@ import {
   conditionEntityRequestIdentity,
   ConditionEntityLookupError,
   resolveConditionEntityLabels,
-  searchConditionEntities,
+  conditionEntityPicker,
   type ConditionEntityContext,
 } from '../src/search/condition-entity';
 import { suggestionResponse, type SuggestionResult } from '../src/search/suggestions';
@@ -44,13 +44,24 @@ test('a pasted operand keeps the released filters and only sends its exact ident
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://rezics.test');
     calls.push(url);
     const id = url.searchParams.get('id');
+    const match = url.searchParams.get('match');
+    if (match)
+      return Response.json({ subjects: match === first ? [page.subjects[0]] : [], types: page.types, next: null });
+    if (url.searchParams.has('page')) {
+      const later = url.searchParams.get('cursor') === 'later';
+      return Response.json({
+        subjects: [page.subjects[later ? 0 : 1]],
+        types: page.types,
+        next: later ? null : 'later',
+      });
+    }
     if (!id) return Response.json(page);
     if (id !== first) return Response.json({ state: 'withheld', id });
     return Response.json({ state: 'ready', id, labels: { ja: '同名' }, type: target, typeLabels: { ja: '作品' } });
   }) as typeof fetch;
   const signal = new AbortController().signal;
   const unscoped = { locale: context.locale, release: context.release!, available: true, languages: ['ja'] };
-  const search = (text: string) => searchConditionEntities(text, [target], unscoped, signal);
+  const search = (text: string) => conditionEntityPicker([target], unscoped)(text, signal);
   for (const rejected of [
     'https://elsewhere.test/work?draft=1',
     'elsewhere.test/private?token=1',
@@ -63,18 +74,26 @@ test('a pasted operand keeps the released filters and only sends its exact ident
   expect(accepted).toMatchObject({ id: first, title: '同名', typeLabel: '作品', types: [target] });
   const exact = calls[0]!.searchParams;
   expect(exact.get('q')).toBeNull();
-  expect(exact.get('id')).toBe(first);
+  expect(exact.get('match')).toBe(first);
   expect(exact.get('release')).toBe(context.release!);
   expect(exact.get('filter')).toBe(conditionEntityFilter([target]));
   expect(exact.get('language')).toBe('ja');
   expect(await search(second)).toEqual([]);
-  const scoped = await searchConditionEntities('/en/subjects/' + first + '?private=1', [target], context, signal);
-  expect(scoped.map(({ id }) => id)).toEqual([first]);
-  const request = calls[2]!.searchParams;
-  expect(request.get('q')).toBe(first);
-  expect(request.get('id')).toBeNull();
+  const scoped = conditionEntityPicker([target], context);
+  const address = '/en/subjects/' + first + '?private=1';
+  expect(await scoped(address, signal)).toEqual([]);
+  expect(calls[2]!.searchParams.get('id')).toBe(first);
+  const request = calls[3]!.searchParams;
+  expect(request.get('q')).toBe('同名');
+  expect(request.get('page')).toBe('1');
   expect(request.get('filter')).toBe(conditionEntityFilter([target], scope));
-  expect(await searchConditionEntities(third, [target], context, signal)).toEqual([]);
+  expect(scoped.canSearchAll(address)).toBe(true);
+  const firstPage = await scoped.page(address, signal);
+  expect(firstPage).toEqual({ items: [], next: 'later' });
+  const later = await scoped.page(address, signal, firstPage.next!);
+  expect(later.items.map(({ id }) => id)).toEqual([first]);
+  expect(calls.at(-1)!.searchParams.get('filter')).toBe(conditionEntityFilter([target], scope));
+  expect(await scoped(third, signal)).toEqual([]);
   for (const title of ['J. R. R. Tolkien: A life', 'Fate/stay night', 'Web 2.0', 'S.A.O. / A memoir']) {
     await search(title);
     expect(calls.at(-1)!.searchParams.get('q')).toBe(title);
@@ -90,7 +109,7 @@ test('native candidates retain localized labels and distinct identities; only se
   }) as typeof fetch;
   const signal = new AbortController().signal;
 
-  const candidates = await searchConditionEntities('同', [target], context, signal);
+  const candidates = await conditionEntityPicker([target], context)('同', signal);
   expect(candidates.map(({ id }) => id)).toEqual([first, second]);
   expect(candidates.map(({ title }) => title[0])).toEqual(['同', '同']);
   expect(candidates[0]!.title).not.toContain(first);
@@ -107,7 +126,7 @@ test('native candidates retain localized labels and distinct identities; only se
     refusedReads++;
     return Response.json(page);
   }) as typeof fetch;
-  await expect(searchConditionEntities('同', [target], { ...context, available: false }, signal)).rejects.toThrow(
+  await expect(conditionEntityPicker([target], { ...context, available: false })('同', signal)).rejects.toThrow(
     ConditionEntityLookupError,
   );
   expect(refusedReads).toBe(0);

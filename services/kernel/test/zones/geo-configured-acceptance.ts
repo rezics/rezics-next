@@ -40,7 +40,8 @@ export async function acceptGeoConfiguredZones(f: {
   await fixtures.grantAccount(creator, ['zone:create']);
   await fixtures.grantAccount(viewer, ['gate:zone_sources']);
 
-  const create = async (configuration: typeof city | typeof venues) => {
+  const create = async (starter: typeof city | typeof venues) => {
+    const configuration = { ...starter, primaryLanguage: 'en' };
     const created = status(
       await fixtures.send(creator, 'POST', '/v1/zones', { configuration, mounts: [], visibility: 'private' }, key()),
       201,

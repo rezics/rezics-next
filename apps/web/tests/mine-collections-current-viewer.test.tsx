@@ -181,7 +181,8 @@ test('The default My Collections route immediately retires private collections a
   const actions = await import('../src/library/workspace/pins-actions');
   const { m } = await import('../src/paraglide/messages.js');
   const { sessionQuery } = await import('../src/session/query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const menus: MenuProps[] = [];
   const OriginalMenu = menu.Menu;
   const menuRead = spyOn(menu, 'Menu').mockImplementation((props) => {
@@ -208,7 +209,7 @@ test('The default My Collections route immediately retires private collections a
   const loader = spyOn(Route, 'useLoaderData').mockImplementation(() => initial);
   const Page = Route.options.component!;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const stopObservation = viewerExposureLifetime(client).subscribe(() => {});
+  const stopObservation = browserObservation(client).subscribe(() => {});
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/library/collections?layout=previews'] }),
@@ -237,7 +238,7 @@ test('The default My Collections route immediately retires private collections a
       const href = `/library/collections?${query}`;
       if (router.state.location.href !== href) await router.navigate({ href });
       client.setQueryData(sessionQuery.queryKey, viewer);
-      const observation = viewerExposureLifetime(client).getSnapshot();
+      const observation = browserObservation(client).getSnapshot();
       if (observation.state === 'signed-in')
         client.setQueryData(viewerExposureQuery(observation.observation).queryKey, {
           subject: observation.observation.subject,

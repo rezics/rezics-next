@@ -39,13 +39,11 @@ export function ConsentRecoveryView({
       <p role="status" className="leading-relaxed">
         {outcome === 'unknown'
           ? m.auth_consent_history_unknown()
-          : outcome === 'unattributed'
-            ? m.auth_consent_history_unattributed()
-            : outcome === 'acknowledged'
-              ? m.auth_consent_history_acknowledged()
-              : outcome === 'refused'
-                ? m.auth_consent_history_refused()
-                : m.auth_consent_declined()}
+          : outcome === 'acknowledged'
+            ? m.auth_consent_history_acknowledged()
+            : outcome === 'refused'
+              ? m.auth_consent_history_refused()
+              : m.auth_consent_declined()}
       </p>
     </section>
   );

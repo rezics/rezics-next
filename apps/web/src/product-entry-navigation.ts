@@ -112,7 +112,7 @@ function subjectResult(
     return target;
   }
   if (view === 'value') {
-    const fields = select(url, 'property', 'statement', 'context', 'realm');
+    const fields = select(url, 'property', 'statement', 'context', 'realm', 'relationCursor');
     const value = valueRequest({ ...fields, id, locale });
     if (!valueField.test(value.property)) return;
     if (url.hash === valueCitations) target.hash = valueCitations;

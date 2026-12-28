@@ -1250,12 +1250,15 @@ test('current release visits retire pending windows and bound cursor progress wi
     });
     expect(button()).not.toBeNull(); // Native preparing can retry its own token deliberately.
     expect(group().textContent).toContain('Preview edition');
-    for (let i = 1; i <= 12; i++) {
+    for (let i = 1; i <= 13; i++) {
       await click();
-      await complete(ready(`progress-${i}`));
+      await complete(ready(`progress-${i}`, 0));
     }
+    await click();
+    expect(calls.at(-1)!.data.cursor).toBe('progress-13');
+    await complete(ready(null));
     expect(button()).toBeNull();
-    expect(group().textContent).toContain(m.release_search_child_restart_needed({}, { locale: 'ja' }));
+    expect(group().textContent).toContain(m.release_search_child_terminal({}, { locale: 'ja' }));
     expect(group().querySelectorAll('ul > li')).toHaveLength(1);
 
     for (const status of ['restart', 'denied', 'invalid', 'unavailable'] as const) {

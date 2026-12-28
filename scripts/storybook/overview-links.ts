@@ -47,7 +47,7 @@ function keepToolbar(event: MouseEvent) {
 function returnKey(manager: Window) {
   const navigation = (manager as Window & { navigation?: { currentEntry?: { key: string } } }).navigation;
   const key = navigation?.currentEntry?.key;
-  return key && 'rezics:catalogue:' + key;
+  return key && 'rezics:catalogue:' + key + ':' + new URLSearchParams(manager.location.search).get('path');
 }
 
 function linksTo(path: string) {
@@ -56,8 +56,8 @@ function linksTo(path: string) {
   );
 }
 
-export function restoreCatalogueLink(guide: HTMLElement | null, filter?: (query: string) => void) {
-  if (!guide || !window.frameElement) return;
+function catalogueReturn() {
+  if (typeof window === 'undefined' || !window.frameElement) return;
   const key = returnKey(window.parent);
   if (!key) return;
   let saved;
@@ -67,10 +67,24 @@ export function restoreCatalogueLink(guide: HTMLElement | null, filter?: (query:
     return;
   }
   if (typeof saved?.path !== 'string' || !Number.isInteger(saved.occurrence)) return;
+  return { path: saved.path, occurrence: saved.occurrence, query: typeof saved.query === 'string' ? saved.query : '' };
+}
+
+// A filtered directory needs its query before React can mount the link we are returning to.
+export function catalogueQuery(): string {
+  return catalogueReturn()?.query ?? '';
+}
+
+export function restoreCatalogueLink(guide: HTMLElement | null, filter?: (query: string) => void) {
+  if (!guide) return;
+  const saved = catalogueReturn();
+  if (!saved) return;
   const link = linksTo(saved.path)[saved.occurrence];
   if (!link || !guide.contains(link)) return;
-  if (typeof saved.query === 'string' && saved.query) filter?.(saved.query);
+  if (saved.query) filter?.(saved.query);
   if (link.closest('[hidden]')) return;
+  const task = link.closest<HTMLDetailsElement>('details[data-journey]');
+  if (task) task.open = true;
   link.focus({ preventScroll: true });
   link.scrollIntoView({ block: 'center' });
 }

@@ -91,7 +91,7 @@ export const saved: SavedClip[] = [
   {
     ...annotated,
     id: 'ferry-times',
-    originalTitle: undefined,
+    originalTitle: wiki.title,
     url: 'https://survey.example/tides?reader=harbor-club#/field-trip',
     site: 'Coast survey',
     author: 'Mina Park',
@@ -105,6 +105,7 @@ export const saved: SavedClip[] = [
     ...clip(reading(steam), steam.url, '2026-05-10T11:00:00Z'),
     id: 'tides-pc',
     title: 'Tides on Steam',
+    originalTitle: 'Tides on Steam',
     revision: 1,
     note: 'Revisit the November edition. The soundtrack is sold separately.',
     tags: 'Games, wish list',
@@ -128,6 +129,7 @@ export const saved: SavedClip[] = [
       '2026-04-27T10:30:00Z',
     ),
     id: 'hydrophones',
+    originalTitle: 'Listening to the breakwater',
     revision: 1,
     note: 'Ask Nora about the microphones for the Tides sound walk.',
     tags: 'Audio, interviews',
@@ -172,6 +174,7 @@ export const fieldJournal: SavedClip[] = [
       new Date(Date.UTC(2026, 5, day + 1, 8)).toISOString(),
     ),
     id: 'north-pier-' + day,
+    originalTitle: 'North pier tide log',
     revision: 1,
     tags: 'Field notes',
     note: '',
@@ -260,6 +263,7 @@ const finalSignal = journalText.lastIndexOf(observation);
 const log: SavedClip = {
   ...readLater[0]!,
   title: 'Channel log',
+  originalTitle: 'Channel log',
   url: 'https://survey.example/estuary',
   markdown: journalText,
   reading: { added: '2026-07-02T10:00:00Z', part: 0, start: 3 },
@@ -282,7 +286,7 @@ export const searchCopies: SavedClip[] = [
     note: 'Another route.',
     captured: '2026-04-28T10:30:00Z',
   },
-  { ...saved[2]!, title: 'Ship register', note: 'Keeper signed twice.' },
+  { ...saved[2]!, title: 'Ship register', originalTitle: 'Ship register', note: 'Keeper signed twice.' },
 ];
 export const searchSets = [
   { name: 'Jetty survey', key: 'jetty survey', revision: '4', ids: [log.id, saved[2]!.id] },

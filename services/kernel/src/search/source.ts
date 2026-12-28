@@ -227,7 +227,6 @@ export function titleCardFields(release: FilterRelease, properties: readonly str
   if (items.size) return { items, dates };
 }
 
-export const BOOK_INDEX_COHORT_WIDTH = 4;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
 export type BookSourcePosition = Readonly<{ epoch: number; position: bigint }>;
 export type BookSourcePositions = ReadonlyMap<number, BookSourcePosition>;

@@ -1268,18 +1268,19 @@ test('only an explicit original Subject on a matching Realm return supplies a cu
     expect(filter(href)).toBeUndefined();
 });
 
-async function mountModelFilter() {
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+async function mountModelFilter(linked = false) {
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const transport = await import('../src/community/realm-community/managed-transport');
   const { m } = await import('../src/paraglide/messages.js');
   const client = await queryClientWith(ownerA);
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const stop = readers.subscribe(() => {});
   const viewer = readers.getSnapshot();
   if (viewer.state !== 'signed-in') throw new Error('Missing writer');
   client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
     subject: ownerA.subject,
-    admitted: ['realm.discussion_classifications', 'realm.discussion_search'],
+    admitted: ['realm.discussion_classifications', 'realm.discussion_search', 'realm.discussion_subjects'],
   });
   const model = { id: id(115), type: 'rezics:AIModel', name: 'Translation model' };
   const ready = {
@@ -1290,7 +1291,9 @@ async function mountModelFilter() {
   };
   const directory = spyOn(transport, 'readManagedClassifications').mockResolvedValue(ready);
   const { page } = await preparePage(client, { placeId: realmWithForm, preparedSubject: ownerA.subject });
-  const returnTo = `/en/realms/${realmWithForm}?view=classification&source=managed&filters=${optionId}&subject=${model.id}&questionsOnly=yes&cursor=private`;
+  const returnTo = linked
+    ? `/en/realms/${realmWithForm}?view=classification&type=rezics%3AAIModel&subject=${model.id}&threadCursor=return-only`
+    : `/en/realms/${realmWithForm}?view=classification&source=managed&filters=${optionId}&subject=${model.id}&questionsOnly=yes&cursor=private`;
   const browser = await mountCompositions(client, [{ key: 'model', page, returnTo }]);
   const label = (text: string) =>
     Array.from(browser.host.querySelectorAll<HTMLElement>('label[for]')).find((item) =>
@@ -1308,11 +1311,12 @@ async function mountModelFilter() {
 }
 
 test('a public Realm question keeps the selection for a writer with only public directory access', async () => {
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { publicDiscussionExposureKey } = await import('../src/kernel/exposure');
   const { m } = await import('../src/paraglide/messages.js');
   const client = await queryClientWith(ownerA);
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const stop = readers.subscribe(() => {});
   const viewer = readers.getSnapshot();
   if (viewer.state !== 'signed-in') throw new Error('Missing writer');
@@ -1420,6 +1424,60 @@ test('a writer can inspect a current title or an exact reply without changing th
     expect(browser.writes[0]!.data).toMatchObject({ title, subjectIds: [], classification: { choices: [optionId] } });
   } finally {
     search.mockRestore();
+    await dispose();
+  }
+}, 15_000);
+
+test('a linked subject beyond an empty opening window is rechecked at the fresh position on opt-in', async () => {
+  const transport = await import('../src/community/realm-community/linked-subject-transport');
+  const { browser, link, model, dispose, m } = await mountModelFilter(true);
+  const directory = spyOn(transport, 'readDiscussionSubjects').mockImplementation(async ({ data }) => {
+    const found = data.threadCursor === 'fresh-position';
+    return {
+      kind: 'ready' as const,
+      page: {
+        realmId: realmWithForm,
+        coverage: 'current' as const,
+        types: [],
+        subjects: [],
+        nextDirectoryCursor: null,
+        selection: found ? model : null,
+        discussions: found ? [{ id: id(120), boardId: realmWithForm, title: 'Visible opening' }] : [],
+        nextThreadCursor: found ? null : 'fresh-position',
+      },
+      typeLabels: { [model.type]: 'AI model' },
+    };
+  });
+  try {
+    await browser.render();
+    const more = () =>
+      [...browser.host.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === m.rfc_link_continue(),
+      );
+    await browser.settle(() => !!more());
+    expect(link()).toBeUndefined();
+    expect(browser.host.textContent).not.toContain(model.name);
+    expect(directory.mock.calls[0]![0].data.threadCursor).toBeUndefined();
+    await act(async () => browser.user.click(more()!));
+    await browser.settle(() => !!link());
+    await browser.fill('Model question', 'The thirteenth opening is readable.');
+    const before = directory.mock.calls.length;
+    await act(async () => browser.user.click(link()!));
+    await browser.settle(
+      () =>
+        directory.mock.calls.length > before &&
+        !!browser.host.querySelector(`section[aria-label="${m.thread_discussion_subjects()}"] [role="status"]`)
+          ?.textContent,
+    );
+    expect(directory.mock.calls.slice(-2).map(([{ data }]) => data.threadCursor)).toEqual([
+      'fresh-position',
+      'fresh-position',
+    ]);
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    expect(browser.writes[0]!.data).toMatchObject({ subjectIds: [model.id] });
+  } finally {
+    directory.mockRestore();
     await dispose();
   }
 }, 15_000);

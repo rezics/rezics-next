@@ -1,5 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { importOwnerIsBusy } from '../../runtime/import-session.ts';
+import { REQUIRED_RUN_COLUMNS, REQUIRED_RUN_INDEXES } from '../../runtime/run-store.ts';
 import { StateBackupFailure } from './state-backup-errors.ts';
 
 export const SNAPSHOT_FORMAT = 'rezics-importer-stopped-state';
@@ -13,56 +14,7 @@ const OWNER_PAGE = 32;
 
 export const REQUIRED_TABLES: Record<string, readonly string[]> = {
   import_owners: ['source', 'pid', 'birth', 'capability'],
-  run_sources: ['source', 'sequence', 'lease_run', 'generation', 'present_count'],
-  run_generations: [
-    'source',
-    'id',
-    'seq',
-    'lease',
-    'status',
-    'threshold',
-    'prior',
-    'supplied',
-    'survivors',
-    'invalid',
-    'classified',
-    'resolved',
-    'expected',
-    'changed',
-    'prepared',
-    'cursor',
-    'skipped',
-  ],
-  run_entries: [
-    'source',
-    'run_id',
-    'record_key',
-    'row_json',
-    'projection_json',
-    'kind',
-    'resolved',
-    'bytes',
-    'keys_json',
-    'omissions_json',
-    'pending',
-    'remaining',
-    'cover_pending',
-  ],
-  run_members: ['source', 'record_key', 'active', 'seen', 'row_json'],
-  run_acknowledged: ['source', 'record_key', 'row_json', 'projection_json'],
-  run_commands: ['source', 'run_id', 'command_key', 'record_key', 'field_group', 'op', 'envelope_index', 'done'],
-  run_payloads: ['source', 'command_key', 'body'],
-  run_envelopes: [
-    'source',
-    'run_id',
-    'record_key',
-    'envelope_index',
-    'multi',
-    'bytes',
-    'keys_json',
-    'remaining',
-    'pending',
-  ],
+  ...REQUIRED_RUN_COLUMNS,
   binding_records: ['source', 'external_id', 'state', 'subject', 'bootstrap_key', 'candidate_count', 'cover_key'],
   binding_groups: ['source', 'external_id', 'field_group', 'candidate_count'],
   binding_journal: ['source', 'external_id', 'key', 'bytes', 'signature', 'acknowledgement'],
@@ -72,15 +24,17 @@ export const REQUIRED_TABLES: Record<string, readonly string[]> = {
   binding_metadata_current: ['source', 'external_id', 'key'],
 };
 
-const REQUIRED_INDEXES = [
-  ['run_envelope_pending', 'run_envelopes'],
-  ['run_cover_pending', 'run_entries'],
-] as const;
-
-/** Additive destination binding. Missing on legacy snapshots; present rows are preserved byte-for-byte. */
 const OPTIONAL_TABLES: Record<string, readonly string[]> = {
-  source_destinations: ['source', 'origin', 'provenance', 'schema_version'],
-  wikidata_word_refresh: ['source', 'record_key', 'subject', 'revision', 'digest', 'converter', 'amount', 'pending_key'],
+  wikidata_word_refresh: [
+    'source',
+    'record_key',
+    'subject',
+    'revision',
+    'digest',
+    'converter',
+    'amount',
+    'pending_key',
+  ],
   wikidata_word_maintenance: [
     'source',
     'record_key',
@@ -93,23 +47,6 @@ const OPTIONAL_TABLES: Record<string, readonly string[]> = {
     'pending_bytes',
     'pending_key',
   ],
-  run_aggregate_operations: [
-    'source',
-    'run_id',
-    'operation_id',
-    'record_key',
-    'subject_id',
-    'provider',
-    'source_alias',
-    'source_record_id',
-    'kind',
-    'command_key',
-    'request_bytes',
-    'intended_json',
-    'status',
-  ],
-  run_aggregate_heads: ['source', 'subject_id', 'provider', 'digest', 'head_json'],
-  run_classification_heads: ['source', 'subject_id', 'association_key', 'digest', 'head_json'],
 };
 
 export type RunBaseline = Readonly<{
@@ -164,7 +101,7 @@ export function validateImporterSchema(database: Database, observer?: SchemaObse
     const missing = columns.find((column) => !actual.has(column));
     if (missing)
       throw new StateBackupFailure(
-        `Older unsupported importer schema: column ${table}.${missing} is missing.`,
+        `Unsupported importer state schema: column ${table}.${missing} is missing.`,
         'incompatible',
       );
   }
@@ -182,11 +119,11 @@ export function validateImporterSchema(database: Database, observer?: SchemaObse
     const missing = columns.find((column) => !actual.has(column));
     if (missing)
       throw new StateBackupFailure(
-        `Older unsupported importer schema: column ${table}.${missing} is missing.`,
+        `Unsupported importer state schema: column ${table}.${missing} is missing.`,
         'incompatible',
       );
   }
-  for (const [index, table] of REQUIRED_INDEXES) {
+  for (const [index, table] of REQUIRED_RUN_INDEXES) {
     const found = sql(
       database,
       'SELECT 1 AS found FROM sqlite_schema WHERE type=? AND name=? AND tbl_name=?',

@@ -34,7 +34,7 @@ import { ReportMarker, reportTargetKind, submittedReason } from './submission';
 import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
-import type { OperationLease } from '../reader/lease';
+import type { OperationLease } from '../reader/lifetime/index';
 
 type SessionRecord = {
   state?: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable' | string;

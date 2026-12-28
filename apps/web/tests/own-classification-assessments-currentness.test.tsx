@@ -40,8 +40,12 @@ test('locale and exact selected frontier replacement retire inspection, continua
   const host = window.document.createElement('div') as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
-  const page = classificationsPage(undefined, ' raw +/=%opaque ');
+  const page = classificationsPage(
+    Array.from({ length: 20 }, (_, i) => classificationRow(i)),
+    ' raw +/=%opaque ',
+  );
   const next: ClassificationFrontier[] = [];
+  const inspect = (index: number) => host.querySelectorAll<HTMLButtonElement>('li > button[aria-expanded]')[index]!;
   const render = (locale = 'en', address: ClassificationFrontier = frontier) =>
     root.render(
       <OwnClassificationsWorkspace
@@ -57,15 +61,16 @@ test('locale and exact selected frontier replacement retire inspection, continua
   try {
     await act(async () => render());
     const oldNext = [...host.querySelectorAll('button')].at(-1)!;
-    await act(async () => host.querySelector('button')!.click());
+    await act(async () => inspect(19).click());
+    expect(inspect(19).getAttribute('aria-expanded')).toBe('true');
     await act(async () => oldNext.click());
-    expect(next).toEqual([{ cursor: page.next, selected: { subjectId, associationId } }]);
+    expect(next).toEqual([{ cursor: page.next, selected: null }]);
     const retiredFocus = frames.splice(0);
     await act(async () => render('ja'));
     expect(host.querySelector('section')).toBeNull();
     await act(async () => oldNext.click());
     expect(next).toHaveLength(1);
-    await act(async () => host.querySelector('button')!.click());
+    await act(async () => inspect(0).click());
     let focused = 0;
     host.querySelector('section')!.focus = () => {
       focused++;
@@ -74,7 +79,11 @@ test('locale and exact selected frontier replacement retire inspection, continua
     expect(focused).toBe(0);
     await act(async () => render('ja', { cursor: 'other raw', selected: { subjectId, associationId } }));
     expect(host.querySelector('section')).toBeNull();
-    expect(host.querySelector('a')).toBeNull();
+    expect(host.querySelector('a[href*="/concepts"]')).toBeNull();
+    await act(async () => inspect(1).click());
+    expect(inspect(1).getAttribute('aria-expanded')).toBe('true');
+    await act(async () => [...host.querySelectorAll('button')].at(-1)!.click());
+    expect(next.at(-1)).toEqual({ cursor: page.next, selected: { subjectId, associationId } });
   } finally {
     await act(async () => root.unmount());
     host.remove();

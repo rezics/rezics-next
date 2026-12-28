@@ -1,6 +1,7 @@
 import { prepareHostedChapterLanguageRows } from './hosted-chapter-languages.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
-import { HOSTED_PLACEMENT_LIMIT, type HostedDependencies, type HostedPublishInput } from './hosted-chapters-model.ts';
+import { HOSTED_PLACEMENT_LIMIT } from './contract/hosted-chapters-limits.ts';
+import { type HostedDependencies, type HostedPublishInput } from './hosted-chapters-model.ts';
 import { selectHostedRelease } from './hosted-chapters-tree.ts';
 import { requireGamebookEntry, validateGamebookChapters } from './hosted-gamebook.ts';
 import { hostedOrderedReleasePlacements } from './hosted-ordered-chapters.ts';

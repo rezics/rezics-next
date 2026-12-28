@@ -223,20 +223,18 @@ test.skipIf(process.platform === 'win32')(
 
       const ledgerPath = join(dataDir, 'extensions', 'installed.json');
       const ledger = JSON.parse(await readFile(ledgerPath, 'utf8')) as {
-        packages: { id: string; panel: OverlayPanel; panelDigest?: string; integrity?: unknown }[];
+        packages: { id: string; panel: OverlayPanel; panelDigest?: string }[];
       };
       const firstRecord = ledger.packages[0]!;
-      const legacy = ledger.packages[1]!;
-      delete legacy.panelDigest;
-      delete legacy.integrity;
+      const incomplete = ledger.packages[1]!;
+      delete incomplete.panelDigest;
       const intactPanel = { ...firstRecord.panel };
       firstRecord.panel.text = 'X' + intactPanel.text.slice(1);
       const damagedLedger = JSON.stringify(ledger);
       await writeFile(ledgerPath, damagedLedger);
-      const [damaged, legacyView] = (await cli('list-overlay-extensions')) as InstalledOverlayExtension[];
+      const [damaged, incompleteView] = (await cli('list-overlay-extensions')) as InstalledOverlayExtension[];
       expect(damaged).toMatchObject({ fileIssue: 'damaged', enabled: false, visible: false });
-      expect(legacyView).toMatchObject({ id: legacy.id, visible: true });
-      expect(legacyView?.fileIssue).toBeUndefined();
+      expect(incompleteView).toMatchObject({ id: incomplete.id, visible: false, fileIssue: 'damaged' });
       await cli(
         'set-overlay-extension-enabled',
         { packageId: damaged!.id, enabled: true, revision: damaged!.revision },

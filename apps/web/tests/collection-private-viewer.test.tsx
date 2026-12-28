@@ -4,7 +4,11 @@ import { act, StrictMode, useLayoutEffect, type ComponentProps, type ComponentTy
 import * as start from '../.storybook/react-start';
 import collectionRecording from '../src/kernel/recorded/library-collection.json';
 import membersRecording from '../src/kernel/recorded/library-collection-members.json';
-import type { CollectionPageResult, CollectionReadAddress, DynamicMembersResult } from '../src/library/collections/reader/collection-load';
+import type {
+  CollectionPageResult,
+  CollectionReadAddress,
+  DynamicMembersResult,
+} from '../src/library/collections/reader/collection-load';
 import type { SessionEnv } from '../src/session/client';
 
 // Mounted browser reads with deferred responses and recorded native subjects.
@@ -93,7 +97,8 @@ spyOn(dynamicModule, 'DynamicCollectionPage').mockImplementation((props) => {
 });
 const { Route } = await import('../src/routes/collections/$id');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
 const moveReads = await import('../src/library/collections/editor/collection-move-read');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -203,7 +208,7 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnMount: false, gcTime: Infinity } },
   });
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const stopExposure = exposure.subscribe(() => {});
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const invalidations = spyOn(router, 'invalidate').mockResolvedValue(undefined);

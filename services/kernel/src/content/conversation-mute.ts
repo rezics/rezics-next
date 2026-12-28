@@ -10,7 +10,7 @@ import {
   pageActiveConversationMutes,
   writeConversationMute,
 } from './conversation-mute-store.ts';
-import { isContentUuid } from './contract/vocabulary.ts';
+import { isContentUuid } from './contract/index.ts';
 import { withWritableNoticeRoute } from './notices.ts';
 import { withNoticeInboxReadConnection } from './notice-inbox-read-connection.ts';
 import { ContentNotFoundError, readThread, readThreadOpeningMetadata, type ContentReadDependencies } from './reads.ts';

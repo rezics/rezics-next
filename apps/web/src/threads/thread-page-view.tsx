@@ -1939,8 +1939,15 @@ export function ThreadReadingPost({
             <ReviewRatingSelection
               key={editKey}
               expectedReader={viewerId}
+              credential={lifetime.csrfToken}
               disabled={editSelectionLocked}
               subjectId={post.subjectIds[0]!}
+              subjectType={
+                composed.reviewContext.target.state === 'available' &&
+                composed.reviewContext.target.subject.id === post.subjectIds[0]
+                  ? composed.reviewContext.target.subject.kind
+                  : undefined
+              }
               initialQuestions={
                 publishedCitationsForPost(composed?.reviewContext, post)?.flatMap((citation) =>
                   citation.state === 'available' && citation.currentQuestion?.id === citation.questionId

@@ -1,12 +1,14 @@
 //! One SFTP v3 subsystem per tab. All paths here are remote POSIX paths.
+mod listing;
 mod transfer;
 
 use crate::{Result, openssh, wire};
+use listing::Listing;
 use russh_sftp::{
     client::{Config, RawSftpSession, error::Error},
-    protocol::{FileAttributes, FileType, SftpHandle, StatusCode},
+    protocol::{FileAttributes, StatusCode},
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::json;
 use std::process::Stdio;
 use tokio::{process::Command, sync::mpsc};
@@ -17,12 +19,12 @@ const FAILED: &str = "The server refused the operation. Check permissions and na
 const LOST: &str = "The SFTP connection ended. Reconnect to continue.";
 const UNSAFE_SIZE: &str = "The file is too large or its size changed. Refresh and try again.";
 const MAX_SIZE: u64 = (1 << 53) - 1;
-const MAX_ENTRIES: usize = 1000;
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
     List { path: String },
+    ListMore { cursor: String },
     Mkdir { name: String },
     Rename { name: String, to: String },
     Delete { name: String, directory: bool },
@@ -33,18 +35,12 @@ enum Request {
     Cancel,
 }
 
-#[derive(Serialize)]
-struct Entry {
-    name: String,
-    kind: &'static str,
-    size: Option<u64>,
-    modified: Option<u32>,
-}
-
 struct Files {
     session: RawSftpSession,
     requests: mpsc::Receiver<Request>,
     directory: Option<String>,
+    listing: Option<Listing>,
+    sequence: u64,
 }
 
 fn is_visible(value: &str) -> bool {
@@ -99,6 +95,8 @@ pub async fn run(target: openssh::Target) -> Result<()> {
         ),
         requests: wire::messages(),
         directory: None,
+        listing: None,
+        sequence: 0,
     };
     let result = tokio::select! {
         status = child.wait() => match status {
@@ -158,6 +156,14 @@ impl Files {
     async fn apply(&mut self, request: Request) -> Result<()> {
         match request {
             Request::List { path } => return self.list(path).await,
+            Request::ListMore { cursor } => {
+                if cursor != self.sequence.to_string() {
+                    return Err(INVALID);
+                }
+                let path = self.directory.clone().ok_or(INVALID)?;
+                let listing = self.listing.take().ok_or(INVALID)?;
+                return self.read_page(path, listing).await;
+            }
             Request::Mkdir { name } => {
                 self.session
                     .mkdir(self.child(&name)?, FileAttributes::empty())
@@ -189,6 +195,9 @@ impl Files {
     }
 
     async fn list(&mut self, path: String) -> Result<()> {
+        if let Some(listing) = self.listing.take() {
+            self.session.close(listing.handle).await.map_err(failure)?;
+        }
         if path.len() > 4096 || (path != "." && !path.starts_with('/')) || !is_visible(&path) {
             return Err(PATH_ERROR);
         }
@@ -206,57 +215,31 @@ impl Files {
         }
 
         let handle = self.session.opendir(&path).await.map_err(failure)?.handle;
-        let result = self.entries(&handle).await;
-        let closed = self.session.close(handle).await;
-        let (entries, incomplete) = result?;
-        closed.map_err(failure)?;
-        wire::send(
-            json!({"type": "entries", "path": path, "items": entries, "incomplete": incomplete}),
-        )?;
-        self.directory = Some(path);
-        Ok(())
+        self.read_page(path, Listing::new(handle)).await
     }
 
-    async fn entries(&self, handle: &SftpHandle) -> Result<(Vec<Entry>, bool)> {
-        let mut items = vec![];
-        let mut incomplete = false;
-        let mut seen = 0;
-        loop {
-            let batch = match self.session.readdir(handle).await {
-                Ok(batch) if batch.files.is_empty() => break,
-                Ok(batch) => batch,
-                Err(Error::Status(status)) if status.status_code == StatusCode::Eof => break,
-                Err(error) => return Err(failure(error)),
-            };
-            for file in batch.files {
-                seen += 1;
-                if seen > MAX_ENTRIES * 2 || items.len() >= MAX_ENTRIES {
-                    return Ok((items, true));
-                }
-                if file.filename == "." || file.filename == ".." {
-                    continue;
-                }
-                let name = match file.filename.into_string() {
-                    Ok(name) if valid_name(&name) => name,
-                    _ => {
-                        incomplete = true;
-                        continue;
-                    }
-                };
-                let kind = match file.attrs.file_type() {
-                    FileType::Dir => "folder",
-                    FileType::File => "file",
-                    FileType::Symlink => "link",
-                    FileType::Other => "other",
-                };
-                items.push(Entry {
-                    name,
-                    kind,
-                    size: file.attrs.size.filter(|&size| size <= MAX_SIZE),
-                    modified: file.attrs.mtime,
-                });
+    async fn read_page(&mut self, path: String, mut listing: Listing) -> Result<()> {
+        let page = match listing.read(&self.session).await {
+            Ok(page) => page,
+            Err(error) => {
+                let _ = self.session.close(listing.handle).await;
+                return Err(error);
             }
-        }
-        Ok((items, incomplete))
+        };
+        let number = listing.page;
+        let next = if listing.has_more() {
+            self.sequence += 1;
+            self.listing = Some(listing);
+            Some(self.sequence.to_string())
+        } else {
+            self.session.close(listing.handle).await.map_err(failure)?;
+            None
+        };
+        wire::send(json!({
+            "type": "entries", "path": path, "items": page.items,
+            "page": number, "next": next, "skipped": page.skipped
+        }))?;
+        self.directory = Some(path);
+        Ok(())
     }
 }

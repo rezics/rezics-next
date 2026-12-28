@@ -61,7 +61,9 @@ mock.module('../src/features/catalogue/concept-create-actions', () => ({
       : result;
   },
 }));
-mock.module('../src/features/catalogue/relation-editor-search', () => ({ relationTargetSearch: async () => [] }));
+mock.module('../src/features/catalogue/relation-editor-search', () => ({
+  useCatalogueTargetSearch: () => async () => [],
+}));
 
 const { conceptAdmitCreatedReader } = await import('../src/features/catalogue/concept-create');
 admitCreated = conceptAdmitCreatedReader;

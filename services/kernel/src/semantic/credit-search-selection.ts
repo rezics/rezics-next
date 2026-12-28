@@ -5,7 +5,7 @@ import { jsonParameter } from '../database/json.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CreditSearchQualifier } from '../search/credit-search.ts';
-import { BOOK_INDEX_COHORT_WIDTH } from '../search/source.ts';
+import { BOOK_INDEX_COHORT_WIDTH } from '../search/contract/indexing.ts';
 import { hasVerifiedReleaseDigest, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { workCreditProperties, workDirections } from './list-presentation-work-context.ts';

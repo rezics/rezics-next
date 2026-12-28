@@ -6,6 +6,7 @@ import { createKernelClient } from '@rezics/client';
 import { subjectOfferFixture, subjectOffersStoryPage } from '../src/kernel/fake/subject-offers';
 import { mappedEntitlement } from '../src/kernel/fake/entitlements';
 import paid from '../src/kernel/recorded/order-paid.json';
+import { receiptUnknownTotals } from '../src/kernel/fake/checkout';
 import { renderedDocument } from './support/rendered-document';
 import { locales, setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
@@ -31,7 +32,7 @@ const { OfferPage } = await import('../src/checkout/offer-page');
 const { startCheckout } = await import('../src/checkout/start');
 const { loadOrderPage } = await import('../src/checkout/order.server');
 const { OrderPage } = await import('../src/checkout/order-page');
-const { loadBuyerEntitlements, loadBuyerEntitlement } = await import('../src/checkout/entitlements');
+const { loadBuyerEntitlementsCurrent, loadBuyerEntitlementCurrent } = await import('../src/checkout/entitlements');
 const { EntitlementsPage } = await import('../src/checkout/entitlements-page');
 const { EntitlementPage } = await import('../src/checkout/entitlement-page');
 const { createNativeEditionApi } = await import('../src/content-editions/edition-api');
@@ -82,7 +83,14 @@ test('Subject benefit entry into the actual offer/checkout/owned benefit journey
     if (path === '/v1/orders' && call.method === 'POST')
       return Response.json({ order: { ...paid.order, checkoutUrl: 'https://checkout.stripe.com/c/pay/example' } });
     if (path === `/v1/orders/${paid.order.id}`)
-      return Response.json({ order: { ...paid.order, contentEdition: subjectOfferFixture.contentEdition } });
+      return Response.json({
+        order: {
+          ...paid.order,
+          ...receiptUnknownTotals,
+          contentPost: null,
+          contentEdition: subjectOfferFixture.contentEdition,
+        },
+      });
     if (path === '/v1/entitlements') return Response.json({ entitlements: [mappedEntitlement], next: null });
     if (path === `/v1/entitlements/${mappedEntitlement.id}`) return Response.json({ entitlement: mappedEntitlement });
     if (path.startsWith('/v1/contentEditions/')) return Response.json({ code: 'forbidden' }, { status: 403 });
@@ -119,12 +127,17 @@ test('Subject benefit entry into the actual offer/checkout/owned benefit journey
     expect(renderToString(createElement(OrderPage, { order }))).toContain(`/en/entitlements/${mappedEntitlement.id}`);
     const client = createKernelClient('https://kernel.test');
     calls.length = 0;
-    const owned = await loadBuyerEntitlements(client, currentRequest(), {}, {});
+    const { page: owned } = await loadBuyerEntitlementsCurrent(client, currentRequest(), {}, { locale: 'en' });
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/v1/entitlements']);
     expect(renderToString(createElement(EntitlementsPage, { page: owned, locale: 'en' }))).toContain(
       `/en/entitlements/${mappedEntitlement.id}`,
     );
-    const detail = await loadBuyerEntitlement(client, currentRequest(), {}, mappedEntitlement.id);
+    const { page: detail } = await loadBuyerEntitlementCurrent(
+      client,
+      currentRequest(),
+      {},
+      { locale: 'en', id: mappedEntitlement.id },
+    );
     const editionId = subjectOfferFixture.contentEdition!.benefit.resource.id;
     expect(renderToString(createElement(EntitlementPage, { page: detail, locale: 'en' }))).toContain(
       `/en/editions/${editionId}`,

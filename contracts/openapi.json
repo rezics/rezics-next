@@ -88789,6 +88789,7 @@
     },
     "/v1/books/{subjectId}/realmPlacements/sameHome": {
       "get": {
+        "description": "List manageable shelves in the Book’s partition. Follow next even after an empty page.",
         "operationId": "publication.book_same_home",
         "parameters": [
           {
@@ -88796,6 +88797,16 @@
             "name": "subjectId",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -88859,6 +88870,13 @@
                           "maxItems": 20,
                           "type": "array"
                         },
+                        "next": {
+                          "maxLength": 4096,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "scope": {
                           "const": "same-home",
                           "type": "string"
@@ -88872,6 +88890,7 @@
                         "scope",
                         "allRealms",
                         "state",
+                        "next",
                         "items"
                       ],
                       "type": "object"
@@ -88883,13 +88902,16 @@
             "description": "Response for status 200"
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
           },
           "404": {
             "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_4a732541d9827e6d"
           },
           "500": {
             "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
@@ -243449,6 +243471,18 @@
     "/v1/libraryPassageNotebook": {
       "get": {
         "operationId": "passage_notebook.export",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -243456,206 +243490,224 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "format": {
-                      "const": "https://rezics.com/formats/passage-notebook",
-                      "type": "string"
+                    "nextCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
-                    "rows": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "address": {
-                            "anyOf": [
-                              {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "bodyLanguage": {
-                                    "maxLength": 63,
-                                    "minLength": 1,
-                                    "type": "string"
-                                  },
-                                  "catalogueId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "documentPosition": {
-                                    "additionalProperties": false,
-                                    "properties": {
-                                      "blockId": {
-                                        "maxLength": 128,
-                                        "minLength": 1,
-                                        "type": "string"
-                                      },
-                                      "offset": {
-                                        "const": 0,
-                                        "type": "number"
-                                      }
-                                    },
-                                    "required": [
-                                      "blockId",
-                                      "offset"
-                                    ],
-                                    "type": "object"
-                                  },
-                                  "occurrenceId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "publicationRevisionId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "targetPostId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "targetRevisionId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "targetSha256": {
-                                    "maxLength": 64,
-                                    "minLength": 64,
-                                    "pattern": "^[0-9a-f]{64}$",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "catalogueId",
-                                  "publicationRevisionId",
-                                  "occurrenceId",
-                                  "targetRevisionId",
-                                  "targetSha256",
-                                  "documentPosition",
-                                  "targetPostId"
-                                ],
-                                "type": "object"
-                              },
-                              {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "bodyLanguage": {
-                                    "maxLength": 63,
-                                    "minLength": 1,
-                                    "type": "string"
-                                  },
-                                  "catalogueId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "documentPosition": {
-                                    "additionalProperties": false,
-                                    "properties": {
-                                      "blockId": {
-                                        "maxLength": 128,
-                                        "minLength": 1,
-                                        "type": "string"
-                                      },
-                                      "offset": {
-                                        "const": 0,
-                                        "type": "number"
-                                      }
-                                    },
-                                    "required": [
-                                      "blockId",
-                                      "offset"
-                                    ],
-                                    "type": "object"
-                                  },
-                                  "occurrenceId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "publicationRevisionId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "targetDocumentId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "targetRevisionId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "targetSha256": {
-                                    "maxLength": 64,
-                                    "minLength": 64,
-                                    "pattern": "^[0-9a-f]{64}$",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "catalogueId",
-                                  "publicationRevisionId",
-                                  "occurrenceId",
-                                  "targetRevisionId",
-                                  "targetSha256",
-                                  "documentPosition",
-                                  "targetDocumentId"
-                                ],
-                                "type": "object"
-                              }
-                            ]
-                          },
-                          "name": {
-                            "maxLength": 96,
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "sourceBookmarkId": {
-                            "maxLength": 36,
-                            "minLength": 36,
-                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                            "type": "string"
-                          }
+                    "notebook": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "format": {
+                          "const": "https://rezics.com/formats/passage-notebook",
+                          "type": "string"
                         },
-                        "required": [
-                          "sourceBookmarkId",
-                          "name",
-                          "address"
-                        ],
-                        "type": "object"
+                        "rows": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "address": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "bodyLanguage": {
+                                        "maxLength": 63,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "catalogueId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "documentPosition": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "blockId": {
+                                            "maxLength": 128,
+                                            "minLength": 1,
+                                            "type": "string"
+                                          },
+                                          "offset": {
+                                            "const": 0,
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "blockId",
+                                          "offset"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "occurrenceId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "publicationRevisionId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "targetPostId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "targetRevisionId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "targetSha256": {
+                                        "maxLength": 64,
+                                        "minLength": 64,
+                                        "pattern": "^[0-9a-f]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "catalogueId",
+                                      "publicationRevisionId",
+                                      "occurrenceId",
+                                      "targetRevisionId",
+                                      "targetSha256",
+                                      "documentPosition",
+                                      "targetPostId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "bodyLanguage": {
+                                        "maxLength": 63,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "catalogueId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "documentPosition": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "blockId": {
+                                            "maxLength": 128,
+                                            "minLength": 1,
+                                            "type": "string"
+                                          },
+                                          "offset": {
+                                            "const": 0,
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "blockId",
+                                          "offset"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "occurrenceId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "publicationRevisionId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "targetDocumentId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "targetRevisionId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "targetSha256": {
+                                        "maxLength": 64,
+                                        "minLength": 64,
+                                        "pattern": "^[0-9a-f]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "catalogueId",
+                                      "publicationRevisionId",
+                                      "occurrenceId",
+                                      "targetRevisionId",
+                                      "targetSha256",
+                                      "documentPosition",
+                                      "targetDocumentId"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "name": {
+                                "maxLength": 96,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "sourceBookmarkId": {
+                                "maxLength": 36,
+                                "minLength": 36,
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "sourceBookmarkId",
+                              "name",
+                              "address"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 128,
+                          "type": "array"
+                        },
+                        "sourceAccountId": {
+                          "maxLength": 36,
+                          "minLength": 36,
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "version": {
+                          "const": 1,
+                          "type": "number"
+                        }
                       },
-                      "maxItems": 128,
-                      "type": "array"
-                    },
-                    "sourceAccountId": {
-                      "maxLength": 36,
-                      "minLength": 36,
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "version": {
-                      "const": 1,
-                      "type": "number"
+                      "required": [
+                        "format",
+                        "version",
+                        "sourceAccountId",
+                        "rows"
+                      ],
+                      "type": "object"
                     }
                   },
                   "required": [
-                    "format",
-                    "version",
-                    "sourceAccountId",
-                    "rows"
+                    "notebook",
+                    "nextCursor"
                   ],
                   "type": "object"
                 }
@@ -243664,7 +243716,7 @@
             "description": "Response for status 200"
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
@@ -243673,7 +243725,7 @@
             "$ref": "#/components/responses/Problem403_80bb5a493957618c"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+            "$ref": "#/components/responses/Problem409_4a732541d9827e6d"
           },
           "413": {
             "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
@@ -313027,6 +313079,29 @@
             "required": false,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "grain",
+            "required": false,
+            "schema": {
+              "enum": [
+                "work",
+                "release",
+                "episode",
+                "character"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "prefix",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           },
@@ -417590,6 +417665,7 @@
                           "id",
                           "revision",
                           "labels",
+                          "primaryLanguage",
                           "visibility",
                           "appearance",
                           "navigation",
@@ -418039,6 +418115,7 @@
                     },
                     "required": [
                       "labels",
+                      "primaryLanguage",
                       "pages",
                       "scope"
                     ],
@@ -418403,6 +418480,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -418842,6 +418920,7 @@
                         "required": [
                           "id",
                           "labels",
+                          "primaryLanguage",
                           "sections"
                         ],
                         "type": "object"
@@ -419254,6 +419333,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -419642,6 +419722,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation"
@@ -420985,6 +421066,7 @@
                       },
                       "required": [
                         "labels",
+                        "primaryLanguage",
                         "pages",
                         "scope"
                       ],
@@ -421322,6 +421404,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -421787,6 +421870,7 @@
                     },
                     "required": [
                       "labels",
+                      "primaryLanguage",
                       "pages",
                       "scope"
                     ],
@@ -422142,6 +422226,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -423359,6 +423444,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -423811,6 +423897,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -425050,6 +425137,7 @@
                             "id",
                             "revision",
                             "labels",
+                            "primaryLanguage",
                             "visibility",
                             "appearance",
                             "navigation"
@@ -426588,6 +426676,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -427029,6 +427118,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -427484,6 +427574,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",

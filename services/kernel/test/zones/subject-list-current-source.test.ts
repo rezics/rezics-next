@@ -90,7 +90,15 @@ test('Zone subject list rechecks source membership after the subject summary is 
   }
   const pool = { query, connect: async () => ({ query, release() {} }) } as unknown as Pool;
   const page: ZoneResourceRuntime['reads']['page'] = async () => ({
-    zone: { id: zoneId, visibility: 'public', revision: '1', labels: { en: 'Books' }, navigation: [], appearance: {} },
+    zone: {
+      id: zoneId,
+      visibility: 'public',
+      revision: '1',
+      labels: { en: 'Books' },
+      primaryLanguage: 'en',
+      navigation: [],
+      appearance: {},
+    },
     route: null,
     document: null,
     bookContinuation: undefined,

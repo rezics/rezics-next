@@ -503,7 +503,7 @@ export function minecraftDesktop(
         return destination === null ? null : core.exportMinecraftWorldArchive(instance, worldId, destination, signal);
       });
     },
-    searchMods: (id, query) => core.searchMods(text(id), text(query, 120, true)),
+    searchMods: (id, query, cursor) => core.searchMods(text(id), text(query, 120, true), optionalText(cursor, 4)),
     modVersions: (id, project) => core.modVersions(text(id), text(project)),
     previewModInstall: (id, version) => core.previewModInstall(text(id), text(version)),
     installMod(id, version, revision, attempt) {
