@@ -1,3 +1,4 @@
+import { isBookCount } from '../../subject/book-count-properties';
 import { ClientOnly } from '@tanstack/react-router';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronDown } from 'lucide-react';
@@ -6,7 +7,7 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails, ResourceDetailsDialog } from '../../resource-details';
 import { useMemo, useRef, useState } from 'react';
 import type { Labels } from '../../subject/public-labels';
-import { bookConditions, bookCriteriaType, isBookCount, isBookCountRange } from '../book-criteria-model';
+import { bookConditions, bookCriteriaType, isBookCountRange } from '../book-criteria-model';
 import { countRangeLabel, tagLabels, useBookTagLabels } from '../book-criteria';
 import { conditionConceptSuggestionFilter } from '../condition-targets';
 import { searchRequiresCurrentReader } from '../scoped-search-lifetime';

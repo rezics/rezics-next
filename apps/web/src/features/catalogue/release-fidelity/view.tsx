@@ -33,7 +33,7 @@ import {
 } from '../../../subject/relation-candidates';
 import { m } from '../../../paraglide/messages.js';
 import { canSaveCounts } from '../book-counts';
-import { bookCountProperty } from '../statement-edit-application';
+import { isBookCount } from '../../../subject/book-count-properties';
 import type { EditorRead } from '../statement-editor';
 import { EditorFailure } from '../statement-editor-view';
 import { RelationEditor } from '../relation-editor';
@@ -638,12 +638,12 @@ function ReleaseFidelityLive({
       ? {
           ...read.facts,
           facts: [
-            ...(read.facts.facts ?? []).filter((fact) => !bookCountProperty(fact.property)),
+            ...(read.facts.facts ?? []).filter((fact) => !isBookCount(fact.property)),
             ...(latest.ok
               ? factRows(
                   latest.public,
                   latest.release,
-                  latest.release.types[latest.public.subject.type]?.properties.filter(bookCountProperty) ?? [],
+                  latest.release.types[latest.public.subject.type]?.properties.filter(isBookCount) ?? [],
                   locale,
                 )
               : []),
@@ -1028,21 +1028,21 @@ function ReleaseFidelityLive({
                           <div key={statement.id} className="min-w-0 space-y-2 sm:col-start-2">
                             <PartValue
                               part={statement}
-                              read={bookCountProperty(fact.property) && latest?.ok ? latest : read}
+                              read={isBookCount(fact.property) && latest?.ok ? latest : read}
                               locale={locale}
                             />
                             {statement.qualifiers.map((part, index) => (
                               <div key={index} className="text-sm">
                                 <PartValue
                                   part={part}
-                                  read={bookCountProperty(fact.property) && latest?.ok ? latest : read}
+                                  read={isBookCount(fact.property) && latest?.ok ? latest : read}
                                   locale={locale}
                                 />
                               </div>
                             ))}
                             {historicalNote(
                               statement.rezics.release !==
-                                (bookCountProperty(fact.property) && latest?.ok
+                                (isBookCount(fact.property) && latest?.ok
                                   ? latest.public.subject.release
                                   : read.digest),
                               o,

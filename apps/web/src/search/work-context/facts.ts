@@ -1,9 +1,10 @@
+import { isBookCount } from '../../subject/book-count-properties';
 import { pickText } from '@rezics/composition';
 import { fallbackListFactProperties, fallbackListPresentation, parseListPresentation } from '@rezics/ui/cover';
 import { m } from '../../paraglide/messages.js';
 import { coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
-import { bookLengthLabels, bookLengths } from '../../subject/book-length';
+import { bookLengthLabels } from '../book-length';
 import type { Fact, ResultHit, ResultPresentation } from '../results';
 import { hitCalendarDate } from '../release-search-date';
 
@@ -59,7 +60,7 @@ export function resultPreview(
   // Keep each native item target attached while reusing the shared formatter and its four-value cap.
   const facts = (factProperties ?? Object.keys(hit.facts ?? {}))
     .slice(0, 4)
-    .filter((property) => !literary || !bookLengths.some((count) => count === property))
+    .filter((property) => !literary || !isBookCount(property))
     .flatMap((property) =>
       (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
         listKeyFacts({ [property]: [value] }, [property], yearProperties, locale).map((formatted) => ({

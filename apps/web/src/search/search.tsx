@@ -1,3 +1,4 @@
+import { isBookCount } from '../subject/book-count-properties';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Menu } from '@rezics/ui/menu';
 import { useSearchLibraryActionHost } from './library-action-port';
@@ -177,7 +178,6 @@ import {
   bookKeywords,
   collectionResultTags,
   excludedCollectionTag,
-  isBookCount,
   isBookCountRange,
   plainBookSearch,
 } from './book-criteria-model';

@@ -4466,7 +4466,9 @@
         "apps/web/src/shell/feature-slots.tsx",
         "apps/web/src/shell/locale-navigation/context.ts",
         "apps/web/src/shell/reading-tools.tsx",
-        "apps/web/src/shell/secondary-navigation.tsx"
+        "apps/web/src/shell/secondary-navigation.tsx",
+        "apps/web/src/subject/book-count-properties.ts",
+        "apps/web/src/subject/relation-summary.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

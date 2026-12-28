@@ -1,3 +1,4 @@
+import { isBookCount } from '../../subject/book-count-properties';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import { checkStatementInput, type Violation } from '@rezics/definitions/validate';
@@ -124,15 +125,9 @@ export function editableScalar(definition: PropertyDefinition | undefined): defi
   return !!definition && !definition.relation && scalarTypes.has(definition.datatype);
 }
 
-export const bookCountProperties = ['rezics:characterCount', 'schema:wordCount', 'rezics:chapterCount'] as const;
-
-export function bookCountProperty(property: string): property is (typeof bookCountProperties)[number] {
-  return bookCountProperties.some((id) => id === property);
-}
-
 export function bookCountDefinition(property: string, definition: PropertyDefinition | undefined) {
   return (
-    bookCountProperty(property) &&
+    isBookCount(property) &&
     definition?.datatype === 'quantity' &&
     definition.minimum === 0 &&
     !definition.multivalued &&

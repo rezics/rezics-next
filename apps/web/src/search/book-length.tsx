@@ -1,13 +1,17 @@
+import {
+  bookCharacters,
+  bookChapters,
+  bookWords,
+  bookCountProperties,
+  type BookCount,
+} from '../subject/book-count-properties';
 import { canonicalQuantityDecimal } from '@rezics/filter';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 
-export const bookLengths = ['rezics:characterCount', 'schema:wordCount', 'rezics:chapterCount'] as const;
-type Length = (typeof bookLengths)[number];
-
 export function bookCountNumber(property: string, digits: string, locale: string) {
   if (
-    property === 'rezics:characterCount' &&
+    property === bookCharacters &&
     digits.length > 4 &&
     digits.endsWith('0000') &&
     (locale === 'zh-Hans' || locale === 'zh-Hant')
@@ -18,15 +22,15 @@ export function bookCountNumber(property: string, digits: string, locale: string
 }
 
 /** A catalogue total belongs to one holder. A range, an unknown or an unavailable statement has no point value. */
-export function bookLengthLabels(type: string, locale: string, read: (property: Length) => unknown): string[] {
+export function bookLengthLabels(type: string, locale: string, read: (property: BookCount) => unknown): string[] {
   if (type !== 'schema:Book' && type !== 'bf:Instance') return [];
   const options = { locale: locale as Locale };
   const messages = {
-    'rezics:characterCount': [m.book_overview_character, m.book_overview_characters],
-    'schema:wordCount': [m.book_overview_word, m.book_overview_words],
-    'rezics:chapterCount': [m.studio_release_chapters_one, m.studio_release_chapters_other],
+    [bookCharacters]: [m.book_overview_character, m.book_overview_characters],
+    [bookWords]: [m.book_overview_word, m.book_overview_words],
+    [bookChapters]: [m.studio_release_chapters_one, m.studio_release_chapters_other],
   } as const;
-  return bookLengths.flatMap((property) => {
+  return bookCountProperties.flatMap((property) => {
     const raw = read(property);
     if (!raw || typeof raw !== 'object' || !('unit' in raw) || raw.unit !== '1' || !('amount' in raw)) return [];
     const digits = canonicalQuantityDecimal(raw.amount);
