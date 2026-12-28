@@ -12,6 +12,7 @@
     "./automation": "./src/automation.ts",
     "./reading-shelf": "./src/reading-shelf.ts",
     "./read-next": "./src/read-next.ts",
+    "./book-transfer": "./src/book-transfer/index.ts",
     "./agent": "./src/agent/index.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",

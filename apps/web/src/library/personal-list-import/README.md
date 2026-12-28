@@ -9,7 +9,7 @@ source mapping and exact retry.
 
 | Entry point                    | Mounted composition and Storybook                                                                                                            | Priority and contract                                                                                                                                                                                                                |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/library/import-goodreads`    | `GoodreadsImportPage`, Library / Imports / Goodreads Import                                                                                  | First. CSV-only bounded preview, exact Edition and explicit state. Unmatched and retained rows never become writes. The source stays in the visit, with exact in-visit retry and fresh review after conflict.                        |
+| `/library/import-goodreads`    | `GoodreadsImportPage`, Library / Imports / Book Transfer and Goodreads Import | First. [StoryGraph and Goodreads](../../../../../docs/library/import-goodreads.md) match ISBN candidates across pages and require independent private detail consent. The page-by-page option accepts saved choices. |
 | `/library/import-anilist`      | `PersonalAniListImportPage`, Library / Imports / AniList Import and label adoption                                                           | First. Mature paging and per-page review. Keep source scale, labels and vote consents independent. Keep retained JSON replacement and cleanup.                                                                                       |
 | `/library/import-bangumi`      | `PersonalBangumiImportPage`, Library / Imports / Personal Bangumi Import and label adoption                                                  | First. JSON validation, retained page navigation and provider-specific score and label evidence.                                                                                                                                     |
 | `/library/import-mal`          | `PersonalMalImportPage`, Library / Imports / Personal MAL Import and label adoption                                                          | First. XML browser read, two media kinds, separate consent and independent write/readback. Keep acknowledged and unattempted effects distinguishable.                                                                                |
@@ -36,12 +36,12 @@ At file selection, offer other admitted destinations with their formats in one d
 provider and hide the disclosure when no alternatives remain. Opening it loads no provider data. Keep it outside
 review, confirmation and results. The step indicator shows position, with only the current label visible at phone
 width. Review shows the number of choices eligible for confirmation. AniList, Bangumi and Goodreads retain choices across
-pages. Goodreads confirms up to eight at once. MyAnimeList confirms the displayed page. Return goes to Library except for VNDB's existing
+pages. Whole-file book transfers split one confirmed selection into bounded groups. Page-by-page Goodreads confirms up to eight at once. MyAnimeList confirms the displayed page. Return goes to Library except for VNDB's existing
 current Library landmark. Retained addresses and independent score, note and label consent stay with
 each provider.
 
 Check the original file size before reading bytes. Missing, oversized or unreadable files stay at intake with an
-error on the field. Goodreads sends the UTF-8 CSV to native preview. A sealed confirmation settles only when
+error on the field. Whole-file matching projects five catalogue cells per row. Page-by-page Goodreads sends the UTF-8 CSV to native preview. A sealed confirmation settles only when
 every reviewed ordinal has one outcome for its exact Edition and state. An incomplete or unrelated reply leaves
 the same confirmation available for retry. An expired confirmation requires fresh review. A failed return to
 review keeps the previous results and retries the same coordinate. A denied visit clears private evidence.

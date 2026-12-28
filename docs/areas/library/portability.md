@@ -126,11 +126,13 @@ or create catalogue identities, assets or holdings from a mapping alone.
   A lost acknowledgement may reconcile a previously admitted receipt. Expired evidence cannot
   supply a new command.
 
-### Goodreads CSV
+### StoryGraph and Goodreads CSV
 
-Use [the supported CSV](../../library/import-goodreads.md). Check read-only paged preview, missing
-or duplicate matches and explicit selection of an existing Edition and released private state.
-Confirm absent Entries with exact retry. For an existing Entry present retain and skip separately.
+Use [the 1,000-book transfer](../../library/import-goodreads.md#whole-file-cost-and-acceptance).
+Inspect unresolved editions and a duplicate crossing page boundaries. Confirm the reliable matches,
+opt into each private detail independently, interrupt and resume. Import the same file again and
+check its dated year, Entry count and unchanged public facts. Page-by-page Goodreads review also
+covers saved choices, exact retry and deliberate retention of existing statuses.
 
 ### Personal Bangumi upload
 

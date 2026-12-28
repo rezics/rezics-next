@@ -281,7 +281,9 @@ example covers only the first change of authority.
   `#BookReview` `#ReviewedSetNeedsConsent` `#JumpToEditedTarget` `#ObservedPreviousAndFirst`
   `#FailedPreviousExactRetry` `#RetainedEdgeFirst` `#ReplacementCleanupUnknown`
   `#ReplacementCleanupUnavailable` `#ExpiredPage`
-- [Personal goodreads import](../../apps/web/src/stories/library/imports/personal-goodreads-import.stories.tsx)
+- [StoryGraph and Goodreads book transfer](../../apps/web/src/stories/library/imports/book-transfer.stories.tsx)
+  `#StoryGraph` `#Interrupted`
+- [Page-by-page Goodreads import](../../apps/web/src/stories/library/imports/personal-goodreads-import.stories.tsx)
   `#ChooseSource` `#CatalogueEditions` `#MatchingEditions` `#PreviewAndConfirm` `#RetryOriginal`
 - [Personal mal import](../../apps/web/src/stories/library/imports/personal-mal-import.stories.tsx)
   `#ScoreConsent` `#ObservedPreviousAndFirst` `#FailedPreviousExactRetry` `#RetainedEdgeFirst`

@@ -632,6 +632,12 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
               mode,
               unit: unitInput(),
               total: t.Optional(nullableString),
+              onlyIfNoHistory: t.Optional(
+                t.Literal(true, {
+                  description:
+                    'Require progress_session:list and the exact canonical subject. Conflict if the owner has any non-retired session on it.',
+                }),
+              ),
               hostedSource: t.Optional(hostedProgressSource),
               additionalMeasures: t.Optional(
                 t.Array(t.Object({ unit: unitInput(), total: t.Optional(nullableString) }, closed), {
@@ -649,6 +655,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
           401: unauthorized(),
           403: forbidden(),
           404: notFound(),
+          409: problemSchema('conflict'),
           422: profileConflict(),
           503: unavailable(),
         },

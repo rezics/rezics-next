@@ -260,11 +260,53 @@ test(title, async () => {
   independentFacts(before, await native.inspect(owner.actor.accountId));
 });
 
-test('native creation stores the accepting primary type and exact private profile pin', async () => {
+test('guarded session starts serialize the first occurrence and replay only with current history access', async () => {
   const subject = await native.createSubject('game');
-  const s = await start(subject);
-  expect((await fact(s.id)).library_profile_pin).toEqual(pin());
+  const endpoint = '/v1/progressSessions';
+  const guarded = { ...create(subject), onlyIfNoHistory: true };
+  const withoutList = await accountToken({
+    ...owner.actor,
+    scopes: scopes.filter((scope) => scope !== 'progress_session:list'),
+  });
+  await problem(await send('POST', endpoint, guarded, entryKey(), withoutList), 403, 'forbidden');
+  const attempts = await Promise.all(
+    [entryKey(), entryKey()].map(async (key) => ({ key, response: await send('POST', endpoint, guarded, key) })),
+  );
+  attempts.sort((a, b) => a.response.status - b.response.status);
+  const accepted = attempts[0]!;
+  const receipt = await json(accepted.response, 201);
+  await problem(attempts[1]!.response, 409, 'conflict');
+  const { id, revision } = receipt.progressSession;
+  expect((await fact(id)).library_profile_pin).toEqual(pin());
+  await json(await send('POST', `${path(id)}:complete`, { revision }), 200);
+  await noEffects(async () => {
+    await problem(await send('POST', endpoint, guarded), 409, 'conflict');
+    await problem(await send('POST', endpoint, guarded, accepted.key, withoutList), 403, 'forbidden');
+    await problem(await send('POST', endpoint, create(subject), accepted.key), 422, 'idempotency_conflict');
+    expect(await json(await send('POST', endpoint, guarded, accepted.key), 201)).toEqual(receipt);
+  });
+  expect((await commands.listSessions(owner.actor, subject)).sessions).toMatchObject([{ id, state: 'completed' }]);
+
+  const second = await json(await send('POST', endpoint, guarded, entryKey(), other.bearer), 201);
+  const abandoned = await commands.abandonSession(other.actor, second.progressSession.id, { revision: 1 }, entryKey());
+  await problem(await send('POST', endpoint, guarded, entryKey(), other.bearer), 409, 'conflict');
+  await commands.retireSession(other.actor, abandoned.value.id, { revision: abandoned.value.revision }, entryKey());
+  const retry = await json(await send('POST', endpoint, guarded, entryKey(), other.bearer), 201);
+  expect(retry.progressSession.id).not.toBe(abandoned.value.id);
 });
+
+test('a redirected subject needs a new canonical choice for a guarded start', async () => {
+  const targets = [
+    await native.createHomeSubject('game', native.owner),
+    await native.createHomeSubject('game', native.owner),
+  ].sort();
+  const canonical = targets[0]!;
+  const selected = targets[1]!;
+  await native.admitSubjectMerge(canonical, selected);
+  await rejectCreate({ ...create(selected), onlyIfNoHistory: true }, 409, 'conflict');
+  const session = await start(canonical, 'scalar_amount', 'page', { onlyIfNoHistory: true });
+  expect(session.subjectId).toBe(canonical);
+}, 120_000);
 
 test('fresh active profile admission rejects missing capabilities and pairs without legacy fallback', async () => {
   const game = await native.createSubject('game');
@@ -290,6 +332,7 @@ test('malformed shapes caller pins and totals on other modes are invalid request
     null,
     [],
     { ...create(subject), unit: 7 },
+    { ...create(subject), onlyIfNoHistory: false },
     { ...create(subject), pin: pin() },
     { ...create(subject), library_profile_pin: pin() },
     { ...create(subject), libraryProfilePin: pin() },
