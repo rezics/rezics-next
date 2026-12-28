@@ -34,12 +34,59 @@ function connect(): Promise<IDBDatabase> {
   });
 }
 
+export async function markStore<T>(
+  signal: AbortSignal,
+  mode: IDBTransactionMode,
+  start: (store: IDBObjectStore) => () => T,
+): Promise<T> {
+  signal.throwIfAborted();
+  const db = await connect();
+  try {
+    signal.throwIfAborted();
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('marks', mode);
+      const abort = () => {
+        try {
+          tx.abort();
+        } catch {
+          /* Already committed. */
+        }
+      };
+      signal.addEventListener('abort', abort, { once: true });
+      tx.onabort = () => {
+        signal.removeEventListener('abort', abort);
+        reject(tx.error ?? new Error('Chapter mark transaction aborted'));
+      };
+      let finish: () => T;
+      try {
+        finish = start(tx.objectStore('marks'));
+      } catch (error) {
+        abort();
+        reject(error);
+        return;
+      }
+      tx.oncomplete = () => {
+        signal.removeEventListener('abort', abort);
+        try {
+          resolve(finish());
+        } catch (error) {
+          reject(error);
+        }
+      };
+    });
+  } finally {
+    db.close();
+  }
+}
+
+type Change = { chapter: MarkTarget; read: boolean; current: () => boolean; committed: () => void };
+
 /** A mark follows unchanged text through republication. A changed body retains its own independent history. */
 export async function chapterMarks(
   scope: string[],
   chapters: MarkTarget[],
   signal: AbortSignal,
-  change?: { chapter: MarkTarget; read: boolean; current?: () => boolean },
+  change?: Change,
 ): Promise<ChapterMarks | null> {
   return readWindow(
     chapters.map((chapter) => ({ scope, chapter, key: chapter.occurrence })),
@@ -68,49 +115,32 @@ export function chapterWindowMarks(
 async function readWindow(
   entries: { scope: string[]; chapter: MarkTarget; key: string }[],
   signal: AbortSignal,
-  change?: { scope: string[]; chapter: MarkTarget; read: boolean; current?: () => boolean },
+  change?: Change & { scope: string[] },
 ): Promise<ChapterMarks | null> {
   try {
-    const db = await connect();
-    try {
-      if (signal.aborted || (change?.current && !change.current())) return null;
-      return await new Promise<ChapterMarks | null>((resolve) => {
-        const tx = db.transaction('marks', change ? 'readwrite' : 'readonly');
-        const store = tx.objectStore('marks');
-        const marks: ChapterMarks = new Map();
-        const abort = () => {
-          try {
-            tx.abort();
-          } catch {
-            /* Already committed. */
-          }
-        };
-        signal.addEventListener('abort', abort, { once: true });
-        const finish = (value: ChapterMarks | null) => {
-          signal.removeEventListener('abort', abort);
-          resolve(value);
-        };
-        tx.onabort = () => finish(null);
-        tx.oncomplete = () => finish(signal.aborted ? null : marks);
-        if (change) {
-          const key = [...change.scope, change.chapter.occurrence, change.chapter.body];
-          if (change.read) store.put(true, key);
-          else store.delete(key);
-        }
-        for (const {
-          scope,
-          key,
-          chapter: { occurrence, body },
-        } of entries) {
-          const prefix = [...scope, occurrence];
-          const exact = store.getKey([...prefix, body]);
-          const any = store.getKey(IDBKeyRange.bound(prefix, [...prefix, []], false, true));
-          any.onsuccess = () => marks.set(key, exact.result ? 'read' : any.result ? 'changed' : 'unmarked');
-        }
-      });
-    } finally {
-      db.close();
-    }
+    return await markStore<ChapterMarks | null>(signal, change ? 'readwrite' : 'readonly', (store) => {
+      if (change && !change.current()) return () => null;
+      const marks: ChapterMarks = new Map();
+      if (change) {
+        const key = [...change.scope, change.chapter.occurrence, change.chapter.body];
+        if (change.read) store.put(true, key);
+        else store.delete(key);
+      }
+      for (const {
+        scope,
+        key,
+        chapter: { occurrence, body },
+      } of entries) {
+        const prefix = [...scope, occurrence];
+        const exact = store.getKey([...prefix, body]);
+        const any = store.getKey(IDBKeyRange.bound(prefix, [...prefix, []], false, true));
+        any.onsuccess = () => marks.set(key, exact.result ? 'read' : any.result ? 'changed' : 'unmarked');
+      }
+      return () => {
+        change?.committed();
+        return signal.aborted ? null : marks;
+      };
+    });
   } catch {
     return null;
   }

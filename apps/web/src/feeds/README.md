@@ -51,9 +51,11 @@ With progress access, the [status row](chapter-status.tsx) checks only currently
 visible chapter links. Each carries the exact Subject, language and text identity
 needed by the [reader's mark store](../library/continue/chapter-queue.md#which-history-survives).
 The displayed window uses one read-only transaction with two key lookups per
-chapter. The reader still verifies a save before changing a mark. No additional
-network requests run for marks. Returning to the tab rechecks them. A failed
-lookup leaves the links usable without a count.
+chapter. The reader still verifies a save before changing a mark. A reader who
+enabled [chapter mark sync](../library/continue/chapter-queue.md#use-another-device)
+can receive changes from another device. Recheck the visible links after a sync
+change or on returning to the tab. The feed never uploads the links or marks
+an item by opening it. A failed lookup leaves the links usable without a count.
 
 With Updates selected, each activity read takes one page of up to two current direct relationships
 per book. Check the source itself once and each child on its own page. For each target, ask for up to

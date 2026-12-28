@@ -11,8 +11,9 @@ a list of two recent books cannot say where the French chapter belongs.
 
 [Apple Books collections](https://support.apple.com/en-euro/guide/iphone/iphab219b91/ios)
 let a reader name a collection and delete it while retaining the books in
-the library. Keep that separation. Removing **Last train** deletes the
-device copy. The open chapters, read marks and passage in four stay put.
+the library. Keep that separation. Removing **Last train** deletes the saved
+order across devices where sync is enabled. The open chapters, read marks
+and passage in four stay put.
 
 In [KOReader v2025.10](https://github.com/koreader/koreader/blob/v2025.10/frontend/readcollection.lua#L48-L86)
 ([AGPL v3](https://github.com/koreader/koreader/blob/v2025.10/COPYING)),
@@ -23,16 +24,19 @@ Keep the order and exact references. Resolve names and access afresh.
 
 ## What happens after a new release?
 
-On the same browser and account, **Catch up → Saved orders** reopens a named
-copy. If the first book has gained a prequel, its earlier release no longer
+**Catch up → Saved orders** reopens a named copy. To carry it to a second
+browser, enable [Reading orders](../../../apps/web/src/library/continue/chapter-queue.md#use-another-device)
+in both. If the first book has gained a prequel, its earlier release no longer
 matches. Both of its slots remain visible without the old titles or links.
 The French chapter still opens. Nothing advances to the nearest chapter.
 Select the new text or remove the gaps, then confirm **Replace** to change
-the device copy.
+the saved copy.
 
 For a private cross-device plan of catalogue entries, use
 [Lists](../../../apps/web/src/library/collections/README.md#chapter-plans).
 A placement there needs an edition, a chapter record and a statement in
-Context. The hosted text alone supplies no such statement. This device
-order needs a trusted browser and fresh access to each work. Clearing site
-data also removes the orders.
+Context. The hosted text alone supplies no such statement. A synced reading
+order still needs fresh access to each work. A rename can travel alongside
+an edit to the sequence. If two people rearrange the same three chapters on
+different devices in one account, combining both moves can produce an order
+neither chose. Keep one sequence after review.

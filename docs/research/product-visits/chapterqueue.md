@@ -2,10 +2,9 @@
 
 [Current contract](../../../apps/web/src/library/continue/chapter-queue.md)
 
-**For a few serials on one phone, use Catch up in Saved chapters.** You can keep
+**For a few serials, use Catch up in Saved chapters.** You can keep
 a passage in four, read seven tonight and find five tomorrow. Keep a dedicated
-service if the decision depends on updates to every followed work, purchases,
-or knowing what you read on a different device.
+service if the decision depends on updates to every followed work or purchases.
 
 ## Three ways to find seven
 
@@ -74,8 +73,7 @@ admission and publication fixtures, separate from the guest visits above.
 
 **What reverses the recommendation?** A reader finishes six on a tablet,
 deletes the saved position and returns to the phone after the translator
-withdraws that edition. The phone has neither a current save to anchor the
-check nor evidence of the tablet read. An English edition or a different
-placement of the same text cannot stand in. A synchronized queue covering
-that case needs durable account decisions and a way to enumerate authorized
-releases independently of saved places.
+withdraws that edition. The [mark can sync](readmark.md) but the phone
+has no current save to anchor the check. An English edition or a different
+placement of the same text cannot stand in. Finding that gap would require a
+way to enumerate authorized releases independently of saved places.
