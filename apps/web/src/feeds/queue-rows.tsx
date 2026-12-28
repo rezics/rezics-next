@@ -1,6 +1,4 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { IssueContext, usePassageStep } from './issue-context';
-import type { IssueQuery } from './issue-find';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Check, ListChecks, Star, Undo2 } from 'lucide-react';
@@ -8,6 +6,8 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useReaderCurrentOrigin } from '../session/reader';
+import { IssueContext, usePassageStep } from './issue-context';
+import type { IssueQuery } from './issue-find';
 import { setIssuesRead } from './issue-marks';
 import type { PassagePlace } from './issue-passage';
 import type { QueueRow } from './issue-queue';
@@ -30,12 +30,16 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
   const [items, setItems] = useState(rows);
   const [selected, select] = useState<string[]>();
-  const [saving, setPending] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string>();
   const list = useRef<HTMLOListElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const focus = useRef<'start' | 'cancel' | 'done'>(null);
   const step = usePassageStep(search, rememberPlace, setItems);
+  const retry = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (step.failed && document.activeElement === document.body) retry.current?.querySelector('button')?.focus();
+  }, [step.failed]);
   const pending = saving || !!step.active;
   const peers = identityPeers(
     items,
@@ -56,13 +60,13 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
   const current = () => origin.current(0);
   async function apply(keys: string[], change: { read: boolean } | { starred: boolean; item: QueueRow }) {
     if (!keys.length || pending || !current() || !origin.subject) return;
-    setPending(true);
+    setSaving(true);
     const ok =
       'read' in change
         ? await setIssuesRead(keys, change.read, current)
         : await setIssueStar(origin.subject, change.item.accountId, change.item.threadId, change.starred, current);
     if (!current()) return;
-    setPending(false);
+    setSaving(false);
     setFailed(ok ? undefined : keys[0]);
     if (!ok) return;
     setItems(
@@ -82,7 +86,11 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
 
   return (
     <>
-      {step.failed && <Retry retry={retryPage} message={m.feeds_issues_unavailable()} />}
+      {step.failed && (
+        <div ref={retry}>
+          <Retry retry={retryPage} message={m.feeds_passage_unavailable()} />
+        </div>
+      )}
       {review && unread.length > 1 && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Button
@@ -183,6 +191,7 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
                   item={item}
                   label={label}
                   active={step.active === item.key}
+                  paused={step.paused}
                   disabled={pending || !!selected}
                   move={(position) => step.move(item, position)}
                 />

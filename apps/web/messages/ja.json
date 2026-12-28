@@ -5884,6 +5884,7 @@
   "feeds_issuefind_offline": "再接続すると投稿を確認できます。",
   "feeds_queue_find": "タイトルまたは投稿本文",
   "feeds_passage_changed": "投稿が変更されたため、最初の一致箇所を表示しています。",
+  "feeds_passage_unavailable": "一致した箇所を表示できません。ページを再度確認してください。",
   "feeds_queue_context": "前後の文章を読む",
   "feeds_queue_return": "キューに戻る",
   "feeds_queue_scope": "購読中の投稿から「{phrase}」を検索",

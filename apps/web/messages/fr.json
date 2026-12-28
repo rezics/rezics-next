@@ -5884,6 +5884,7 @@
   "feeds_issuefind_offline": "Reconnectez-vous pour consulter ces publications.",
   "feeds_queue_find": "Titre ou texte du billet",
   "feeds_passage_changed": "Cette publication a changé. La première occurrence est de nouveau affichée.",
+  "feeds_passage_unavailable": "Un passage correspondant est indisponible. Vérifiez à nouveau la page.",
   "feeds_queue_context": "Lire le passage en contexte",
   "feeds_queue_return": "Retour à la file",
   "feeds_queue_scope": "« {phrase} » dans vos abonnements",

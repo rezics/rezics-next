@@ -16,33 +16,36 @@ export function usePassageStep(
   setItems: Dispatch<SetStateAction<QueueRow[]>>,
 ) {
   const [request, send] = useState<Request>();
-  const [failed, fail] = useState(false);
+  const [failed, fail] = useState<string>();
   const query = useUpdateRead(['passage', search, request], !!request, async (options) => {
     if (!request || !search || search.titleWords) return null;
     const { accountId, place } = request;
     const { loadAuthorUpdates, updateAuthors } = await import('./actions');
     const writers = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids: [accountId] } } });
     if (!writers.some((writer) => writer.id === accountId)) return null;
-    const data = { ...options.data, accountId, search: { phrase: search.phrase, places: [place] } };
+    const data = { ...options.data, accountId };
     // As for Starred, an exact discussion alone cannot establish current author-list access.
     const latest = await loadAuthorUpdates({
       ...options,
       data: { ...data, selection: { order: 'newest', cursor: null } },
     });
     if (!latest || latest === 'expired') return null;
-    const recent = latest.items.find((item) => item.threadId === place.threadId);
-    if (recent) return recent;
-    const exact = await loadAuthorUpdates({ ...options, data: { ...data, selection: { threadId: place.threadId } } });
-    return exact && exact !== 'expired' ? (exact.items[0] ?? null) : null;
+    const exact = await loadAuthorUpdates({
+      ...options,
+      data: { ...data, selection: { threadId: place.threadId }, search: { phrase: search.phrase, places: [place] } },
+    });
+    return { issue: exact && exact !== 'expired' ? exact.items[0] : undefined };
   });
 
   useLayoutEffect(() => {
     if (!request || query.isFetching || query.isPaused || query.isPending) return;
-    const row = query.data;
+    const row = query.data?.issue;
     if (!row?.matches || row.threadId !== request.place.threadId) {
       // An inaccessible row must also leave the bulk mark selection.
-      setItems((items) => items.filter((item) => item.key !== request.key));
-      fail(true);
+      setItems((items) =>
+        items.filter((item) => (query.data ? item.key !== request.key : item.accountId !== request.accountId)),
+      );
+      fail(request.key);
     } else {
       setItems((items) => items.map((item) => (item.key === request.key ? { ...item, ...row } : item)));
       remember({ threadId: row.threadId, revisionId: row.revisionId, position: row.excerpt?.position ?? 1 });
@@ -53,6 +56,7 @@ export function usePassageStep(
   return {
     failed,
     active: request?.key,
+    paused: query.isPaused,
     move: ({ accountId, key, threadId, revisionId }: QueueRow, position: number) =>
       send({ accountId, key, place: { threadId, revisionId, position } }),
   };
@@ -62,12 +66,14 @@ export function IssueContext({
   item,
   label,
   active,
+  paused,
   disabled,
   move,
 }: {
   item: QueueRow;
   label: string;
   active: boolean;
+  paused: boolean;
   disabled: boolean;
   move: (position: number) => void;
 }) {
@@ -98,7 +104,7 @@ export function IssueContext({
         </p>
       )}
       {count > 1 && (
-        <div role="group" aria-label={label} className="flex w-fit items-center gap-1 text-sm">
+        <div role="group" aria-label={label} className="flex w-fit max-w-full items-center gap-1 text-sm">
           <Button
             type="button"
             size="icon"
@@ -114,7 +120,9 @@ export function IssueContext({
           </Button>
           <span aria-live="polite" aria-atomic="true" className="tabular-nums">
             {active
-              ? m.candidate_loading()
+              ? paused
+                ? m.feeds_issuefind_offline()
+                : m.candidate_loading()
               : m.editor_workbench_match_count({ current: String(position), total: String(count) })}
           </span>
           <Button
