@@ -1,8 +1,6 @@
 import { useSetToastBottomInset } from '@rezics/ui/toaster';
-import { createContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-
-// A page with its own phone bar can occupy the navigation slot without moving its controls out of their owner.
-export const PhoneBarRef = createContext<((bar: HTMLElement | null) => void) | null>(null);
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { PhoneBarRef } from './page-content';
 
 /** Keeps phone content and keyboard focus clear of the shell's measured chrome. */
 export function PhoneNavigationClearance({ children, tabs = true }: { children: ReactNode; tabs?: boolean }) {
