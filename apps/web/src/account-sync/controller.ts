@@ -163,7 +163,11 @@ class Controller {
       return;
     }
     this.publish(value ? { enabled: true, status: 'working', conflicts: [] } : off);
-    if (value) this.wake();
+    if (value) {
+      this.wake();
+      // Pausing every category stops periodic checks. This tab gets no storage event for its own resume.
+      dispatchers.get(this.owner)?.();
+    }
   }
   check = () => {
     if (!dispatchers.has(this.owner)) this.wake();
@@ -328,7 +332,7 @@ export function syncChanged(owner: string, area: SyncArea) {
   const key = scope({ owner, area });
   // The transaction can commit after sign-out. Keep the hint with its original owner.
   try {
-    localStorage.setItem(key + ':dirty', crypto.randomUUID());
+    localStorage.setItem(key + ':edit', crypto.randomUUID());
   } catch {
     // An open product can still reconcile without a persisted hint.
   }

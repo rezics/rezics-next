@@ -45,8 +45,9 @@ Only a current session for that account may send it. Sign-in never enumerates
 product databases. Resuming removes the saved pause.
 
 The summary owns no user data. Never use a missing head to delete local rows.
-A clean, complete reconciliation can advance the local hint. An area with a
-new server write, racing edit or conflict is checked again. Opening a feature
+Only a complete reconciliation acknowledges the observed pair of remote version
+and local edit marker. An acknowledgement never clears the writer's marker.
+A racing edit, new server write or conflict still needs another pass. Opening a feature
 and **Sync now** both use the journal regardless of hints. A stable conflict
 still needs a user choice in that product or in Settings.
 

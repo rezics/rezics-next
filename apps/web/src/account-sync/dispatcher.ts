@@ -20,23 +20,18 @@ export function watchAccount(owner: string, signal: AbortSignal) {
     const run = async (area: SyncArea) => {
       if (!visible() || !enabled(area)) return;
       const name = key(area);
-      const dirty = localStorage.getItem(name + ':dirty');
+      const edit = localStorage.getItem(name + ':edit');
       const head = heads.get(area);
-      if (!dirty && (head === undefined || head === localStorage.getItem(name + ':seen'))) return;
+      if (head === undefined && !edit) return;
+      const observed = JSON.stringify([head, edit]);
+      if (observed === localStorage.getItem(name + ':seen')) return;
       const adapter = await loadSelection(owner, area);
       if (!visible() || !enabled(area) || adapter?.owner !== owner || adapter.area !== area) return;
       const complete = await runSelection(adapter);
-      // Hints only suppress idle work. Never advance on conflict, write, a racing
-      // edit or an incomplete read. Opening a product always consults its journal.
-      if (
-        complete &&
-        !signal.aborted &&
-        signedIn(owner) &&
-        enabled(area) &&
-        dirty === localStorage.getItem(name + ':dirty')
-      ) {
-        if (head !== undefined) localStorage.setItem(name + ':seen', head);
-        if (dirty) localStorage.removeItem(name + ':dirty');
+      // Only writers change :edit. A save in another tab can race this acknowledgment.
+      // Remembering the observed pair leaves a later edit visible on the next pass.
+      if (complete && !signal.aborted && signedIn(owner) && enabled(area)) {
+        localStorage.setItem(name + ':seen', observed);
       }
     };
     const worker = async () => {
@@ -79,7 +74,7 @@ export function watchAccount(owner: string, signal: AbortSignal) {
   }
   const wake = () => schedule(450);
   const changed = (event: StorageEvent) => {
-    if (!event.key || syncAreas.some((area) => event.key === key(area) || event.key === key(area) + ':dirty')) wake();
+    if (!event.key || syncAreas.some((area) => event.key === key(area) || event.key === key(area) + ':edit')) wake();
   };
   const stop = registerDispatcher(owner, wake);
   window.addEventListener('focus', wake, { signal });
