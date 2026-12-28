@@ -10,6 +10,8 @@ import type { ClipCursor, ClipFilters, Entry, SavedClip } from './saved';
 import { setLimit } from './selection';
 import { SetList, SetReview, unchanged, type Selection } from './sets';
 import { FindCopies } from './find-copies';
+import { HighlightReview } from './highlight-review';
+import { pickedHighlight, type PickedHighlight } from './reading-note';
 import { Backups } from './backups';
 import { progress } from './position';
 import { PassageInput } from './reader';
@@ -86,6 +88,8 @@ type Props = {
 
 export function Saved({ open, active, editing, openReviewClip, returnId, webOrigin, libraryOnly }: Props) {
   const { listClips, getClip } = useCapture();
+  const [picks, pick] = useState<PickedHighlight[]>([]);
+  const [note, compose] = useState(false);
   const [selection, change] = useState<Selection>({ ids: [] });
   const [resume, resumeAt] = useState<string>();
   const [finding, find] = useState(false);
@@ -116,15 +120,18 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const later = !!filters.later;
   const filtered = !!(filters.progress || filters.mode || filters.annotated || filters.tag?.trim());
   const entries = result?.entries ?? [];
+  const picked = new Set(picks.map((mark) => mark.key));
+  const otherPages =
+    picks.length - entries.filter((item) => item.highlight && picked.has(pickedHighlight(item).key)).length;
   const visible = highlights ? 0 : entries.filter(({ id }) => selected.has(id)).length;
   const hidden = ids.length - visible;
   const combined = ids.length + entries.length - visible;
 
   useEffect(() => {
-    if (!active || review || backup || editing) {
+    if (!active || review || backup || editing || note) {
       if (!active) reviewing(false);
       select(undefined);
-      if (!review && !backup) focus.current = 'return';
+      if (!review && !backup && !note) focus.current = 'return';
       setResult(undefined);
       wait(true);
       return;
@@ -152,7 +159,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       controller.abort();
       clearTimeout(timer);
     };
-  }, [active, editing, listClips, query, filters, history, version, returnId, review, backup]);
+  }, [active, editing, listClips, query, filters, history, version, returnId, review, backup, note]);
 
   useLayoutEffect(() => {
     if (!focus.current || loading || !active || editing || !result) return;
@@ -245,6 +252,18 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   }
 
   if (!active || editing) return null;
+  if (note)
+    return (
+      <HighlightReview
+        picks={picks}
+        change={pick}
+        webOrigin={webOrigin}
+        back={() => {
+          focus.current = 'review';
+          compose(false);
+        }}
+      />
+    );
   if (backup)
     return (
       <Backups
@@ -486,7 +505,44 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           />
         </div>
         <div className="stack clip-results">
-          {!!ids.length && (
+          {highlights && !!picks.length && (
+            <SelectionBar
+              ariaLabel="Selected highlights"
+              count={picks.length}
+              label={(count) => (
+                <>
+                  <strong>{count} selected</strong>
+                  {!!otherPages && !loading && <small>{otherPages} elsewhere</small>}
+                </>
+              )}
+              statusMessage={
+                picks.length === setLimit && <small>Limit reached. Remove a highlight to choose another.</small>
+              }
+              bottomOffset="auto"
+              actions={null}
+              moreLabel="More actions"
+              primaryAction={
+                <Button
+                  size="sm"
+                  className="ui-control-sm"
+                  ref={reviewButton}
+                  onClick={() => {
+                    select(undefined);
+                    compose(true);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  Reading note <ArrowRight aria-hidden />
+                </Button>
+              }
+              cancelLabel="Clear"
+              onCancel={() => {
+                pick([]);
+                search.current?.focus();
+              }}
+            />
+          )}
+          {!highlights && !!ids.length && (
             <SelectionBar
               ariaLabel="Selected clips"
               count={ids.length}
@@ -577,7 +633,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           {result && !!entries.length && (
             <div>
               {highlights ? (
-                <small>On this device · Newest clips first</small>
+                <small>Check up to {setLimit} highlights for a reading note.</small>
               ) : (
                 <div className="row justify-between clip-page">
                   <Check
@@ -597,40 +653,55 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                 </div>
               )}
               <div ref={results} aria-busy={loading}>
-                {entries.map((item) => (
-                  <div
-                    key={item.id + '/' + item.highlight?.start}
-                    className="listing clip-row"
-                    data-selected={!highlights && selected.has(item.id)}
-                  >
-                    {!highlights && (
-                      <Check
-                        checked={selected.has(item.id)}
-                        disabled={loading || !!error || (!selected.has(item.id) && ids.length >= setLimit)}
-                        set={(add) => choose(add ? [...ids, item.id] : ids.filter((id) => id !== item.id))}
-                      >
-                        <span className="sr-only">
-                          Select {item.title} · {item.host} · {labels[item.mode]} ·{' '}
-                          {new Date(item.captured).toLocaleString()} · {item.passage}
-                        </span>
-                      </Check>
-                    )}
-                    <Button
-                      variant="ghost"
-                      className="entry"
-                      ref={
-                        returnId === item.id && (!highlights || returnStart === item.highlight?.start)
-                          ? target
-                          : undefined
-                      }
-                      disabled={!!opening || loading}
-                      onClick={() => select(item)}
+                {entries.map((item) => {
+                  const mark = item.highlight && pickedHighlight(item);
+                  const checked = mark ? picked.has(mark.key) : selected.has(item.id);
+                  return (
+                    <div
+                      key={item.id + '/' + item.highlight?.start}
+                      className="listing clip-row"
+                      data-selected={checked}
                     >
-                      <ClipSummary item={item} />
-                      <ArrowRight aria-hidden />
-                    </Button>
-                  </div>
-                ))}
+                      {mark ? (
+                        <Check
+                          checked={checked}
+                          disabled={loading || !!error || (!checked && picks.length >= setLimit)}
+                          set={(on) => pick(on ? [...picks, mark] : picks.filter((p) => p.key !== mark.key))}
+                        >
+                          <span className="sr-only">
+                            Select highlight · {item.title} · {item.host} · {new Date(item.captured).toLocaleString()} ·{' '}
+                            {mark.label} · {mark.exact}
+                          </span>
+                        </Check>
+                      ) : (
+                        <Check
+                          checked={selected.has(item.id)}
+                          disabled={loading || !!error || (!selected.has(item.id) && ids.length >= setLimit)}
+                          set={(add) => choose(add ? [...ids, item.id] : ids.filter((id) => id !== item.id))}
+                        >
+                          <span className="sr-only">
+                            Select {item.title} · {item.host} · {labels[item.mode]} ·{' '}
+                            {new Date(item.captured).toLocaleString()} · {item.passage}
+                          </span>
+                        </Check>
+                      )}
+                      <Button
+                        variant="ghost"
+                        className="entry"
+                        ref={
+                          returnId === item.id && (!highlights || returnStart === item.highlight?.start)
+                            ? target
+                            : undefined
+                        }
+                        disabled={!!opening || loading}
+                        onClick={() => select(item)}
+                      >
+                        <ClipSummary item={item} />
+                        <ArrowRight aria-hidden />
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
