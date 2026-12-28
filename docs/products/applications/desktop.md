@@ -85,8 +85,10 @@ opens Home and leaves the chapter for a later attempt.
 
 1. Choose **File → Open REZICS Link** or press Ctrl+L or Command+L. Paste a Subject
    address or a complete chapter link copied from [Reader](reader.md).
-2. Check whether Desktop offers **Open Subject** or **Open chapter**. Open to visit the
-   page, or press Escape to return. Desktop checks the text locally before you open it.
+2. Desktop checks the text locally. Choose **Open Subject** or **Open chapter** to visit the
+   page in the main window. If you started in a separate Compare window, press Escape or
+   choose **Cancel** to keep typing there. Switching away from the form or changing the
+   original page or account ends that return.
 3. On a public Subject overview, choose **File → Pin Current Subject**. Open or remove
    pins through **File → Pinned Subjects**. You can keep five on this device. A pin
    remembers the entry and language. Saving to [Library](../personal/library.md) is separate.
