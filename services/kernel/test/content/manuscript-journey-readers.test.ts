@@ -13,7 +13,7 @@ import { BATCH_ENVELOPES, readCommittedProjectionEnvelope } from '../../src/even
 import { anchorRoute, partitionOf, routeOf } from '../../src/route/route.ts';
 import { documentEvidence, guest, manuscript, withManuscriptJourney } from './support/manuscript-journey.ts';
 import { grantAccountActions } from './support/native-board-host.ts';
-import { nativeGrantor, nativeOperator } from './support/native-system.ts';
+import { nativeOperator } from './support/native-system.ts';
 
 // The native fixture has no continuous worker. Deliver only the opening's committed event through the real effect.
 async function projectOpening(pool: Pool, opening: HostedDocumentTarget) {
@@ -139,10 +139,10 @@ test('Book readers resume the selected manuscript translation after a new releas
       document: { ...document, subjectIds: french.subjectIds },
     });
 
-    // Grant only the reader access to progress. Save the second paragraph of the actual response.
+    // The operator delegates the reading gate to this reader. The setup client lacks gate scope.
     const reader = { as: f.system.actors.other };
     const accountId = reader.as.actor.accountId;
-    await grantAccountActions(f.system.kernel, nativeGrantor(f.system), PLATFORM_RESOURCE, accountId, [
+    await grantAccountActions(f.system.kernel, nativeOperator(f.system), PLATFORM_RESOURCE, accountId, [
       'gate:reading_progress',
     ]);
     const library = '/v1/libraryHostedReading';
