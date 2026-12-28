@@ -452,6 +452,8 @@
   "asset_media_green": "초록",
   "asset_media_grid_changed": "격자가 등록 정보와 다릅니다.",
   "asset_media_image": "단일 이미지",
+  "asset_media_index": "인덱스(0~{last})",
+  "asset_media_index_find": "인덱스로 찾기",
   "asset_media_inspect": "픽셀 검사기",
   "asset_media_joins": "경계 보기",
   "asset_media_length": "반복할 칸 수",

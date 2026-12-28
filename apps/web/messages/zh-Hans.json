@@ -452,6 +452,8 @@
   "asset_media_green": "绿色",
   "asset_media_grid_changed": "当前网格与记录不同。",
   "asset_media_image": "单张图片",
+  "asset_media_index": "索引（0–{last}）",
+  "asset_media_index_find": "按索引查找",
   "asset_media_inspect": "像素查看器",
   "asset_media_joins": "查看接缝",
   "asset_media_length": "循环格数",

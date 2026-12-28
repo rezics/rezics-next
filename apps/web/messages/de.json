@@ -452,6 +452,8 @@
   "asset_media_green": "Grün",
   "asset_media_grid_changed": "Das Raster weicht vom Eintrag ab.",
   "asset_media_image": "Einzelbild",
+  "asset_media_index": "Index (0–{last})",
+  "asset_media_index_find": "Nach Index suchen",
   "asset_media_inspect": "Pixelprüfer",
   "asset_media_joins": "Übergänge prüfen",
   "asset_media_length": "Zellen in Schleife",

@@ -452,6 +452,8 @@
   "asset_media_green": "Vert",
   "asset_media_grid_changed": "La grille diffère de la fiche.",
   "asset_media_image": "Image seule",
+  "asset_media_index": "Indice (0–{last})",
+  "asset_media_index_find": "Chercher par indice",
   "asset_media_inspect": "Inspecteur de pixels",
   "asset_media_joins": "Voir les raccords",
   "asset_media_length": "Cases en boucle",

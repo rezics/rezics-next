@@ -1,4 +1,7 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Input } from '@rezics/ui/shadcn/input';
 import { TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { tightCellSize } from '../../catalogue/asset-grid';
 import type { Grid, Size, SpriteReference, sheetComparison } from './sheet';
@@ -78,5 +81,90 @@ export function SheetDetails({ locale, source, grid, record, comparison }: Props
       )}
       <p className="text-xs text-muted-foreground">{m.asset_media_padding({}, o)}</p>
     </div>
+  );
+}
+
+export function CellPosition({
+  locale,
+  frame,
+  cells,
+  cell,
+  outside,
+  frameLabel,
+  pause,
+  select,
+}: {
+  locale: string;
+  frame: number;
+  cells: number;
+  cell: Size;
+  outside: boolean;
+  frameLabel: string;
+  pause: () => void;
+  select: (frame: number) => void;
+}) {
+  const o = { locale: locale as never };
+  // Committing a prefix while typing a longer index can silently select an unrelated image.
+  const [draft, setDraft] = useState<string>();
+  const cleaned = draft && draft.length > 32 ? '' : draft?.normalize('NFKC').trim();
+  const invalid = cleaned !== undefined && (!/^\d+$/.test(cleaned) || Number(cleaned) >= cells);
+  const position = (
+    <span className="flex flex-wrap gap-x-3 text-sm font-normal tabular-nums">
+      <span id={frameLabel}>
+        {m.asset_media_cell({}, o)} {frame + 1}/{cells}
+      </span>
+      <span dir="ltr">
+        {cell.width} × {cell.height} px
+      </span>
+      {outside && <span>{m.asset_media_outside({}, o)}</span>}
+    </span>
+  );
+  if (cells === 1) return position;
+  return (
+    <NativeDisclosure
+      label={
+        <span className="flex flex-1 flex-wrap justify-between gap-2">
+          {position}
+          <span>{m.asset_media_index_find({}, o)}</span>
+        </span>
+      }
+    >
+      <label className="flex flex-wrap items-center gap-2">
+        {m.asset_media_index({ last: cells - 1 }, o)}
+        <Input
+          className="w-24 tabular-nums"
+          autoComplete="off"
+          inputMode="numeric"
+          value={draft ?? String(frame)}
+          aria-invalid={invalid}
+          onFocus={(event) => {
+            pause();
+            event.currentTarget.select();
+          }}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === 'Escape' && draft !== undefined) {
+              event.preventDefault();
+              event.stopPropagation();
+              setDraft(undefined);
+            } else if (event.key === 'Enter') {
+              event.preventDefault();
+              if (invalid) event.currentTarget.select();
+              else event.currentTarget.blur();
+            }
+          }}
+          onBlur={() => {
+            if (cleaned !== undefined && !invalid) select(Number(cleaned));
+            setDraft(undefined);
+          }}
+        />
+      </label>
+      {invalid && (
+        <p role="status" className="text-destructive">
+          {m.editor_preferences_invalid_integer({ min: 0, max: cells - 1 }, o)}
+        </p>
+      )}
+    </NativeDisclosure>
   );
 }

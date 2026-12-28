@@ -102,6 +102,12 @@ after you set the length and moves right across each row.
 You can enter any length from one to the number of cells. Changing the grid resets the
 loop to all cells. Select cell 7 or 8 with the slider to inspect it or **Save RGBA cell**.
 
+For a grid numbered from zero, open **Find by index** beside the cell count.
+Enter 6 and press Enter to check cell 7. [The index](../../../apps/web/src/features/asset-tools/image/README.md#find-a-cell-by-index)
+counts empty cells and continues beyond the loop. Select a cell to see its index.
+When comparing two sheets, check the same number on both sides. Saved PNG names
+include the pane letter and the cell number starting at 1.
+
 For a walk with three poses in each of four directions, choose **Sprite sheet** and set
 3 columns and 4 rows. Select cell 10, check **Loop this row back and forth** and choose
 **Play 10 ↔ 12**. The preview repeats 10, 11, 12, 11. A blank pose stays blank.
