@@ -247,7 +247,7 @@ export function sameMinecraftSelection(left: MinecraftSelection, right: Minecraf
 export type MinecraftCustomJava = { kind: 'custom'; executable: string };
 export type MinecraftJavaPolicy = { kind: 'managed' } | MinecraftCustomJava;
 export type MinecraftLaunchProfiles =
-  | { state: 'ready' | 'unverified' }
+  | { state: 'ready' }
   | { state: 'unavailable'; reason: 'storage' | 'source' }
   | { state: 'repairable'; selection: MinecraftSelection; revision: string; profiles: ('game' | 'loader')[] };
 

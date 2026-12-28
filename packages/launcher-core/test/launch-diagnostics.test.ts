@@ -1,3 +1,4 @@
+import { pinFixture, preparedFixture } from './fixtures/minecraft-installation.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -356,7 +357,7 @@ test('diagnoses a new Minecraft crash report even with exit code zero and clears
     launcherVersion: '0.1.0',
     openExternal: async () => {},
   });
-  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue({ versionId: 'fixture', javaMajor: 21 });
+  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue(preparedFixture('fixture'));
   const secret = 'unlabelled-private-launch-token';
   const header = '---- Minecraft Crash Report ----\n';
   const folderPath = ['crash-reports', 'crash-2026-11-22_03.44.01-client.txt'].join('/');
@@ -507,7 +508,7 @@ test('normalizes private Java exceptions and authorization failures at the Minec
     const indexDirectory = join(resources, 'assets', 'indexes');
     await mkdir(indexDirectory, { recursive: true });
     await writeFile(join(indexDirectory, `${sha1}.json`), index);
-    await writeJson(join(resources, 'versions', id, `${id}.json`), {
+    const profile = {
       id,
       type: 'release',
       time,
@@ -520,7 +521,8 @@ test('normalizes private Java exceptions and authorization failures at the Minec
       libraries: [],
       downloads: {},
       javaVersion: { component: 'fixture-java', majorVersion: 21 },
-    });
+    };
+    const installation = await pinFixture(resources, profile);
     await writeFile(join(resources, 'versions', id, `${id}.jar`), 'local client fixture');
     const auth = new MinecraftAuth(undefined, join(root, 'account.json'));
     const versions = new MinecraftVersions(fetch);
@@ -530,13 +532,13 @@ test('normalizes private Java exceptions and authorization failures at the Minec
     const brokenJava = new Minecraft(root, auth, versions, async () => {
       throw new Error(`Raw permission failure ${executable}`);
     });
-    const javaError = await brokenJava.start(game, { versionId: id }, customJava).catch((error: unknown) => error);
+    const javaError = await brokenJava.start(game, installation, customJava).catch((error: unknown) => error);
     expect(javaError).toMatchObject({
       issue: { kind: 'java', action: 'settings', summary: expect.stringContaining('Java 21') },
     });
     expect(JSON.stringify(javaError)).not.toContain(executable);
     const managedError = await brokenJava
-      .start(game, { versionId: id, javaRuntime: 'fixture-java' }, { loader: 'vanilla' })
+      .start(game, { ...installation, javaRuntime: 'fixture-java' }, { loader: 'vanilla' })
       .catch((error: unknown) => error);
     expect(managedError).toMatchObject({ issue: { kind: 'installation', action: 'repair' } });
 
@@ -550,12 +552,12 @@ test('normalizes private Java exceptions and authorization failures at the Minec
       action: 'repair',
       summary: 'One or more Minecraft assets are missing or damaged. Verify and repair the instance.',
     };
-    await expect(availableJava.start(game, { versionId: id }, customJava)).rejects.toMatchObject({ issue: assetIssue });
+    await expect(availableJava.start(game, installation, customJava)).rejects.toMatchObject({ issue: assetIssue });
     await mkdir(assetsDirectory, { recursive: true });
     await writeFile(assetPath, asset.slice(1));
-    await expect(availableJava.start(game, { versionId: id }, customJava)).rejects.toMatchObject({ issue: assetIssue });
+    await expect(availableJava.start(game, installation, customJava)).rejects.toMatchObject({ issue: assetIssue });
     await writeFile(assetPath, asset);
-    const authError = await availableJava.start(game, { versionId: id }, customJava).catch((error: unknown) => error);
+    const authError = await availableJava.start(game, installation, customJava).catch((error: unknown) => error);
     expect(authError).toMatchObject({ issue: { kind: 'account', action: 'account' } });
     expect(JSON.stringify(authError)).not.toContain(executable);
   } finally {

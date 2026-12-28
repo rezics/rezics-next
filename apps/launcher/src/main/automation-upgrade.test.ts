@@ -1,3 +1,4 @@
+import { preparedFixture } from '../../../../packages/launcher-core/test/fixtures/minecraft-installation';
 import { expect, spyOn, test } from 'bun:test';
 import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -16,11 +17,9 @@ test('starts only a reviewed version change through the host CLI and preserves t
   const selection = { loader: 'vanilla', version: '1.20.1' };
   const java = { kind: 'custom', executable: join(root, 'java') } as const;
   const storedWorld = levelSavedIn(from.version);
-  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue({
-    versionId: 'verified-fixture',
-    javaRuntime: 'test-java',
-    javaMajor: 17,
-  });
+  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue(
+    preparedFixture('verified-fixture', 17, 'test-java'),
+  );
   let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
   const { cli } = hostCli(dataDir, { request });

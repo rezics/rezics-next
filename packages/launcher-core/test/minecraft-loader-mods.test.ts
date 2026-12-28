@@ -1,3 +1,4 @@
+import { preparedFixture } from './fixtures/minecraft-installation.ts';
 import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
@@ -230,7 +231,10 @@ test('filters exact mod and dependency releases and checks downloaded JARs befor
   const instance = join(dirname(dirname(modFolder(forgeId))), 'instance.json');
   await writeFile(
     instance,
-    JSON.stringify({ ...JSON.parse(await readFile(instance, 'utf8')), installation: { versionId: 'fixture-forge' } }),
+    JSON.stringify({
+      ...JSON.parse(await readFile(instance, 'utf8')),
+      installation: { ...preparedFixture('fixture-forge'), loaderOutputsSha256: 'd'.repeat(64) },
+    }),
   );
   await expect(launcher.launch(forgeId)).rejects.toThrow('feature: its installed file is damaged');
   expect(await launcher.readLaunchReport(forgeId)).toMatchObject({ issue: { kind: 'mods', action: 'mods' } });

@@ -38,7 +38,7 @@ async function materializeAsset(source: string, destination: string, hash: strin
   if (file?.isFile() && file.nlink === 1 && file.size === size && (await checksum(destination, 'sha1')) === hash) {
     return;
   }
-  // Older builds hard-linked these files to the download cache. A separate file keeps the cache independent.
+  // Keep edits to named assets independent of the verified download cache.
   const staged = join(dirname(destination), `.rezics-${randomUUID()}.tmp`);
   try {
     await copyFile(source, staged, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
