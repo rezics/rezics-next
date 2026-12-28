@@ -19,18 +19,31 @@ function sameMeasure(a: ShoppingLine['measure'], b: ShoppingLine['measure']) {
   );
 }
 
+export function sameDishSource(current: Dish, saved: Dish) {
+  return (
+    dishKey(current) === dishKey(saved) &&
+    current.version === saved.version &&
+    current.revision === saved.revision &&
+    current.title === saved.title &&
+    current.partial === saved.partial &&
+    current.base === saved.base
+  );
+}
+
+export function sameUse(source: ShoppingLine, row: ShoppingLine) {
+  return (
+    source.statement === row.statement &&
+    source.position === row.position &&
+    source.name === row.name &&
+    source.details === row.details &&
+    sameMeasure(source.measure, row.measure)
+  );
+}
+
 // The v2 file only describes retained uses. A matching slot alone does not establish
 // that those uses still describe the same recipe, quantities or family choices.
 export function omittedIngredients(current: Dish, saved: Dish): ShoppingLine[] | Mismatch {
-  if (
-    dishKey(current) !== dishKey(saved) ||
-    current.version !== saved.version ||
-    current.revision !== saved.revision ||
-    current.title !== saved.title ||
-    current.partial !== saved.partial ||
-    current.base !== saved.base
-  )
-    return 'changed';
+  if (!sameDishSource(current, saved)) return 'changed';
 
   const seen = new Set<string>();
   for (const row of current.lines) {
@@ -39,14 +52,7 @@ export function omittedIngredients(current: Dish, saved: Dish): ShoppingLine[] |
   }
   for (const row of saved.lines) {
     const source = current.lines[row.position - 1];
-    if (
-      !source ||
-      source.statement !== row.statement ||
-      source.name !== row.name ||
-      source.details !== row.details ||
-      !sameMeasure(source.measure, row.measure)
-    )
-      return 'changed';
+    if (!source || !sameUse(source, row)) return 'changed';
     seen.delete(row.statement);
   }
   if (current.servings !== saved.servings) return 'servings';
