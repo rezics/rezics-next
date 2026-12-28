@@ -13,6 +13,7 @@ import {
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import { comparisonLabels, ComparisonReference } from './comparison-reference';
+import { PassageNoteTransfer } from './passage-note-transfer';
 import { passageId } from './study-deck';
 import type { PassageKey } from './passage-directory-read';
 import { noteLimit } from './stored-notes';
@@ -214,55 +215,71 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   const find = m.library_passage_note_find();
   const title = m.library_passage_note_title();
   const storage = m.library_passage_note_storage();
-  const lookup =
-    enabled &&
-    (rows.length ? (
-      <div className="flex max-w-3xl flex-wrap items-center gap-2 text-sm">
-        <span className="flex items-center gap-2 font-medium">
-          <NotebookPenIcon className="size-4" aria-hidden />
-          {title} · {rows.length}
-        </span>
-        <Combobox
-          items={rows}
-          value={null}
-          disabled={disabled}
-          itemToStringLabel={(item: PassageNote) => [item.text, ...comparisonLabels(noteTarget(item), peers)].join(' ')}
-          onValueChange={(item: PassageNote | null) => {
-            if (item) void show(item, finder.current);
-          }}
-        >
-          <ComboboxInput
-            ref={finder}
-            aria-label={find}
-            placeholder={find}
-            className="min-w-0 flex-[1_1_14rem] bg-background max-sm:basis-full"
-          />
-          <ComboboxContent>
-            <ComboboxEmpty>{m.search_no_results()}</ComboboxEmpty>
-            <ComboboxList aria-label={find}>
-              {(item: PassageNote) => (
-                <ComboboxItem key={item.version} value={item}>
-                  <span className="grid min-w-0 gap-1 wrap-anywhere">
-                    <bdi className="line-clamp-2">{item.text}</bdi>
-                    <ComparisonReference target={noteTarget(item)} peers={peers} />
-                  </span>
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
-      </div>
-    ) : (
-      !place &&
-      failure && (
-        <div role="status" className="text-sm">
-          {storage}{' '}
-          <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setRevision((x) => x + 1)}>
-            {m.library_progress_retry()}
-          </Button>
-        </div>
-      )
-    ));
+  const lookup = enabled && reader && (
+    <div className="flex max-w-3xl flex-wrap items-center gap-2 text-sm">
+      {rows.length ? (
+        <>
+          <span className="flex items-center gap-2 font-medium">
+            <NotebookPenIcon className="size-4" aria-hidden />
+            {title} · {rows.length}
+          </span>
+          <Combobox
+            items={rows}
+            value={null}
+            disabled={disabled}
+            itemToStringLabel={(item: PassageNote) =>
+              [item.text, ...comparisonLabels(noteTarget(item), peers)].join(' ')
+            }
+            onValueChange={(item: PassageNote | null) => {
+              if (item) void show(item, finder.current);
+            }}
+          >
+            <ComboboxInput
+              ref={finder}
+              aria-label={find}
+              placeholder={find}
+              className="min-w-0 flex-[1_1_14rem] bg-background max-sm:basis-full"
+            />
+            <ComboboxContent>
+              <ComboboxEmpty>{m.search_no_results()}</ComboboxEmpty>
+              <ComboboxList aria-label={find}>
+                {(item: PassageNote) => (
+                  <ComboboxItem key={item.version} value={item}>
+                    <span className="grid min-w-0 gap-1 wrap-anywhere">
+                      <bdi className="line-clamp-2">{item.text}</bdi>
+                      <ComparisonReference target={noteTarget(item)} peers={peers} />
+                    </span>
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+        </>
+      ) : (
+        !place &&
+        failure && (
+          <div role="status" className="text-sm">
+            {storage}{' '}
+            <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setRevision((x) => x + 1)}>
+              {m.library_progress_retry()}
+            </Button>
+          </div>
+        )
+      )}
+      <PassageNoteTransfer
+        reader={reader}
+        rows={rows}
+        disabled={disabled}
+        request={request}
+        denied={denied}
+        refresh={(current) => {
+          setRows(current);
+          setFailure(undefined);
+        }}
+        show={show}
+      />
+    </div>
+  );
   const has = (target: PassageKey) => rows.some((row) => noteKey(row) === passageId(target));
   const action = (pin: NotePlace) =>
     enabled && (
