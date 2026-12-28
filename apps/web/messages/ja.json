@@ -1269,7 +1269,7 @@
   "benchmark_file_omit": "確認できない要件を除く",
   "benchmark_file_note": "このファイルのメモを保存",
   "benchmark_file_invalid": "16 KiB 以下の REZICS 判断シート（.json）を選んでください。",
-  "benchmark_file_duplicate": "このバージョンの組み合わせは保存済みです。保存済みシートから開いてください。上書きしていません。",
+  "benchmark_file_duplicate": "このバージョンの組み合わせは保存済みです。上書きしていません。",
   "benchmark_file_missing": "利用可能な公開レポートでは両方のバージョンを確認できませんでした。後でもう一度お試しください。",
   "benchmark_record_review": "判断をエクスポート",
   "benchmark_record_title": "判断の記録",

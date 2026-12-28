@@ -1269,7 +1269,7 @@
   "benchmark_file_omit": "排除无法核对的要求",
   "benchmark_file_note": "保存此文件中的备注",
   "benchmark_file_invalid": "请选择不超过 16 KiB 的 REZICS 决策表文件（.json）。",
-  "benchmark_file_duplicate": "已保存这对版本。请在已保存的决策表中打开。没有覆盖任何内容。",
+  "benchmark_file_duplicate": "已保存这对版本。没有覆盖任何内容。",
   "benchmark_file_missing": "无法通过现有的公开报告核对两个版本。请稍后重试。",
   "benchmark_record_review": "导出决策",
   "benchmark_record_title": "决策记录",

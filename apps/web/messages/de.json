@@ -1269,7 +1269,7 @@
   "benchmark_file_omit": "Nicht verfügbare Anforderungen auslassen",
   "benchmark_file_note": "Notiz aus dieser Datei speichern",
   "benchmark_file_invalid": "Wähle ein REZICS-Entscheidungsblatt (.json) bis 16 KiB.",
-  "benchmark_file_duplicate": "Dieses Versionspaar ist bereits gespeichert. Öffne es unter den gespeicherten Blättern. Nichts wurde ersetzt.",
+  "benchmark_file_duplicate": "Dieses Versionspaar ist bereits gespeichert. Nichts wurde ersetzt.",
   "benchmark_file_missing": "Die verfügbaren öffentlichen Berichte bestätigen nicht beide Versionen. Versuche es später erneut.",
   "benchmark_record_review": "Entscheidung exportieren",
   "benchmark_record_title": "Entscheidungsprotokoll",
