@@ -925,6 +925,19 @@ function Editor({
                 <div className="studio-manuscript-state studio-help">
                   {placementContext}
                   {!saved && !previewing && <ManuscriptIntake state={state} visit={visit} locale={locale} />}
+                  {startNext && !previewing && !placementDirty && visit.canStartNextChapter(state) && (
+                    <Button
+                      className="ui-control text-foreground"
+                      variant="outline"
+                      type="button"
+                      onClick={() => {
+                        if (visit.canStartNextChapter(state)) startNext();
+                      }}
+                    >
+                      <Plus aria-hidden />
+                      {copy.newChapter}
+                    </Button>
+                  )}
                   {alreadyPinned && !previewing && !dirty && (
                     <span className="studio-manuscript-pin">{copy.pinned}</span>
                   )}
