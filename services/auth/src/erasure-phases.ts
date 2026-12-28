@@ -2,13 +2,16 @@ import type { PoolClient } from 'pg';
 import { NATIVE_CREATION_PARTY_PRODUCERS } from './creation-party-context.ts';
 import { NATIVE_REQUEST_PARTY_PRODUCER } from './workflow-request-parties.ts';
 
-// Saved numeric identities. Never derive this inventory from a producer's mutable roles.
+// Positions are persisted on the original obligation and its independent restore checkpoint.
 export const NATIVE_PHASE_VERSION = 3;
-export type NativePhase =
+export const NATIVE_CREATION_PHASE = 88;
+export const NATIVE_CLIENT_CONSENT_PHASE = 22;
+
+type NativePhase =
   | { kind: 'clients' | 'assertion' | 'public-key' | 'counter' | 'done' }
-  | { kind: 'subject' | 'request'; table: string; role: string }
-  | { kind: 'unavailable'; source: 'creation' | 'request'; code: string };
-export const nativeV1Phases: readonly NativePhase[] = [
+  | { kind: 'subject' | 'request'; table: string; role: string };
+
+export const nativePhases: readonly NativePhase[] = [
   { kind: 'clients' }, // 0
   { kind: 'subject', table: 'oauthAccessToken', role: 'userId' }, // 1
   { kind: 'subject', table: 'oauthAccessToken', role: 'erasure_human_id' }, // 2
@@ -97,10 +100,14 @@ export const nativeV1Phases: readonly NativePhase[] = [
   { kind: 'request', table: 'auth_workflow_request', role: 'erasure_source_client_owner_id' }, // 85
   { kind: 'request', table: 'auth_workflow_request', role: 'erasure_delegate_id' }, // 86
   { kind: 'request', table: 'auth_workflow_request', role: 'erasure_initiator_id' }, // 87
-  { kind: 'done' }, // 88
+  ...NATIVE_CREATION_PARTY_PRODUCERS[0].accountPhases, // 88–93
+  ...NATIVE_CREATION_PARTY_PRODUCERS[1].accountPhases, // 94–99
+  ...NATIVE_REQUEST_PARTY_PRODUCER.accountPhases, // 100–101
+  { kind: 'done' }, // 102
 ];
-export const NATIVE_V1_END = 88;
-export const nativeV1ClientPhases = [
+export const NATIVE_PHASE_END = nativePhases.length - 1;
+
+export const nativeClientPhases = [
   { table: 'oauthAccessToken', role: 'clientId' }, // 0
   { table: 'oauthAccessToken', role: 'erasure_source_client_id' }, // 1
   { table: 'verification', role: 'erasure_client_id' }, // 2
@@ -123,96 +130,38 @@ export const nativeV1ClientPhases = [
   { table: 'auth_client_coverage', role: 'client_id' }, // 19
   { table: 'oauthClientResource', role: 'clientId' }, // 20
   { table: 'auth_workflow_request', role: 'erasure_client_id' }, // 21
+  null, // 22, consent uses its own traversal ordinal.
+  NATIVE_REQUEST_PARTY_PRODUCER.clientPhase, // 23
+  ...NATIVE_CREATION_PARTY_PRODUCERS[0].clientPhases, // 24–25
+  ...NATIVE_CREATION_PARTY_PRODUCERS[1].clientPhases, // 26–27
 ] as const;
-export const nativeV1RequestRoles = [
-  'erasure_subject_id',
-  'erasure_human_id',
-  'erasure_operator_id',
-  'erasure_member_id',
-  'erasure_previous_operator_id',
-  'erasure_client_owner_id',
-  'erasure_source_client_owner_id',
-  'erasure_delegate_id',
-  'erasure_initiator_id',
-] as const;
-// V2 is a saved inventory in its own right. Its unavailable slots are not
-// raw-key seeks and cannot be reused as the boundaries of a delivered role.
-export const nativeV2Phases: readonly NativePhase[] = [
-  ...nativeV1Phases.slice(0, NATIVE_V1_END),
-  { kind: 'unavailable', source: 'creation', code: 'native-creation-roles-unavailable' },
-  { kind: 'unavailable', source: 'request', code: 'native-request-roles-unavailable' },
-  { kind: 'done' },
-];
-export const NATIVE_V2_END = 90;
-// Bound to the original native producers, not a descriptor or guessed schema.
-export const nativePhaseExtensions: readonly NativePhase[] = [
-  ...NATIVE_CREATION_PARTY_PRODUCERS[0].accountPhases,
-  ...NATIVE_CREATION_PARTY_PRODUCERS[1].accountPhases,
-  ...NATIVE_REQUEST_PARTY_PRODUCER.accountPhases,
-];
-export const nativePhases: readonly NativePhase[] = [
-  ...nativeV1Phases.slice(0, NATIVE_V1_END),
-  ...nativePhaseExtensions,
-  { kind: 'done' },
-];
-export const NATIVE_PHASE_END = NATIVE_V1_END + nativePhaseExtensions.length;
-// Preserve the old consent position (22), including its pending deadline.
-// Newly delivered client roles start after it, never reinterpret that boundary.
-export const NATIVE_CLIENT_CONSENT_PHASE = 22;
-export const NATIVE_REQUEST_SOURCE_CLIENT_PHASE = 23;
-export const NATIVE_CLIENT_PHASE_END = 28;
-export const nativeClientPhases = [
-  ...nativeV1ClientPhases,
-  null, // Original consent page.
-  NATIVE_REQUEST_PARTY_PRODUCER.clientPhase,
-  ...NATIVE_CREATION_PARTY_PRODUCERS[0].clientPhases,
-  ...NATIVE_CREATION_PARTY_PRODUCERS[1].clientPhases,
-] as const;
+export const NATIVE_CLIENT_PHASE_END = nativeClientPhases.length;
 
-export type NativeCursor = {
+type NativeCursor = {
   native_phase_version: number;
   phase: number;
   client_phase: number;
   after_key: string;
   client_id: string | null;
 };
-/** Closed identity adapter: completed old phases stay completed, and old EOF
- * becomes the first appended phase. Raw keys and the in-flight client subphase
- * are preserved exactly; all other versions and out-of-inventory numbers fail. */
-export function upgradeNativeCursor<T extends NativeCursor>(
-  cursor: T,
-): Omit<T, 'native_phase_version'> & { native_phase_version: typeof NATIVE_PHASE_VERSION } {
-  const end =
-    cursor.native_phase_version === 1
-      ? NATIVE_V1_END
-      : cursor.native_phase_version === 2
-        ? NATIVE_V2_END
-        : NATIVE_PHASE_END;
-  const clientEnd =
-    cursor.native_phase_version === NATIVE_PHASE_VERSION ? NATIVE_CLIENT_PHASE_END : nativeV1ClientPhases.length;
+
+export function requireNativeCursor(cursor: NativeCursor): void {
   if (
-    ![1, 2, NATIVE_PHASE_VERSION].includes(cursor.native_phase_version) ||
+    cursor.native_phase_version !== NATIVE_PHASE_VERSION ||
     !Number.isInteger(cursor.phase) ||
     cursor.phase < 0 ||
-    cursor.phase > end ||
+    cursor.phase > NATIVE_PHASE_END ||
     !Number.isInteger(cursor.client_phase) ||
     cursor.client_phase < 0 ||
-    cursor.client_phase > clientEnd ||
+    cursor.client_phase > NATIVE_CLIENT_PHASE_END ||
+    typeof cursor.after_key !== 'string' ||
     Buffer.byteLength(cursor.after_key) > 1024 ||
-    (cursor.client_id !== null && Buffer.byteLength(cursor.client_id) > 1024)
+    (cursor.client_id !== null && (typeof cursor.client_id !== 'string' || Buffer.byteLength(cursor.client_id) > 1024))
   )
     throw new Error('Auth native phase cursor unavailable');
-  // No v2 cursor contains independent completion evidence for the delivered
-  // creation roles. Both placeholders and done revisit the first required role. No old done marker
-  // can certify a newly delivered role. Save the immutable old cursor separately
-  // in the transaction that persists this translation.
-  if (cursor.native_phase_version === 2 && cursor.phase >= NATIVE_V1_END)
-    return { ...cursor, phase: NATIVE_V1_END, after_key: '', native_phase_version: NATIVE_PHASE_VERSION };
-  return { ...cursor, native_phase_version: NATIVE_PHASE_VERSION };
 }
 
-/** Acquire before touching stores. The durable marker and database triggers
- * refuse old leases/pages even in other processes after activation commits. */
+// Lock the deployed inventory for this transaction before touching native stores.
 export async function requireNativePhaseVersion(client: PoolClient): Promise<void> {
   const marker = await client.query(
     'SELECT 1 FROM auth_native_phase_deployment WHERE singleton AND version=$1 FOR SHARE',

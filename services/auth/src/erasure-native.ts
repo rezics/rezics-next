@@ -4,15 +4,14 @@ import type { AuthErasureBarrier, AuthErasureSource } from '@rezics/auth-contrac
 import {
   NATIVE_PHASE_VERSION,
   nativePhases,
-  NATIVE_V1_END,
+  NATIVE_CREATION_PHASE,
   nativeClientPhases,
   NATIVE_CLIENT_CONSENT_PHASE,
   NATIVE_CLIENT_PHASE_END,
   NATIVE_PHASE_END,
-  nativeV1RequestRoles,
   requireNativePhaseVersion,
-  upgradeNativeCursor,
-} from './erasure-role-upgrade.ts';
+  requireNativeCursor,
+} from './erasure-phases.ts';
 import { NATIVE_CREATION_PARTY_PRODUCERS } from './creation-party-context.ts';
 import { nativeCreationCoverageComplete, nativeCreationRolesAbsent } from './erasure-coverage.ts';
 import { recoveryCopyRoles, recoveryCopyPendingCode, type RecoveryCopyPending } from './recovery-copy-source.ts';
@@ -261,7 +260,7 @@ export const nativeErasureStores: readonly Store[] = [
   {
     table: 'auth_workflow_request',
     key: 'workflow_id',
-    roles: ['erasure_actor_id', 'erasure_principal_id'],
+    roles: nativePhases.flatMap((phase) => (phase.kind === 'request' ? [phase.role] : [])),
     client: 'erasure_client_id',
   },
   { table: 'auth_consent', key: 'id', roles: ['erasure_client_owner_id', 'erasure_source_client_owner_id'] },
@@ -281,7 +280,6 @@ const initialRoles = [
   { table: 'auth_consent', role: 'account_id' },
   { table: 'auth_copy_role', role: 'account_id' },
   ...recoveryCopyRoles.map((role) => ({ table: 'auth_recovery_copy_source', role })),
-  ...nativeV1RequestRoles.map((role) => ({ table: 'auth_workflow_request', role })),
 ];
 const initialApplicability = initialRoles
   .map(({ table, role }) => `EXISTS (SELECT 1 FROM ${quote(table)} WHERE ${quote(role)}=$1 LIMIT 1)`)
@@ -629,37 +627,7 @@ export async function nativeErasurePage(
     ]);
     const row = (await connection.query<Obligation>('SELECT * FROM auth_erasure WHERE id=$1 FOR UPDATE', [id])).rows[0];
     if (!row) throw new Error('Auth erasure obligation missing');
-    const upgraded = upgradeNativeCursor(row);
-    const oldPlaceholder = row.native_phase_version === 2 && row.phase >= 88;
-    const oldEnd = row.native_phase_version === 1 && row.phase === NATIVE_V1_END;
-    // The identity adapter retains saved v1 evidence. An old EOF boundary is
-    // not a seek into the first new role; preserve it in the immutable snapshot.
-    if (oldEnd) upgraded.after_key = '';
-    if (
-      oldPlaceholder &&
-      row.phase >= 89 &&
-      (await nativeCreationCoverageComplete(connection)) &&
-      (await nativeCreationRolesAbsent(connection, row.account_id))
-    ) {
-      upgraded.phase =
-        NATIVE_V1_END +
-        NATIVE_CREATION_PARTY_PRODUCERS.reduce((count, producer) => count + producer.accountPhases.length, 0);
-    }
-    if (row.native_phase_version !== NATIVE_PHASE_VERSION) {
-      // Retain the original cursor once, before translating an unavailable v2
-      // slot. T, applicability and consent evidence are never part of this write.
-      await connection.query(
-        `UPDATE auth_erasure SET native_phase_upgrade=COALESCE(native_phase_upgrade,
-          jsonb_build_object('native_phase_version',native_phase_version,'phase',phase,
-            'client_phase',client_phase,'after_key',after_key,'client_id',client_id)),
-          native_phase_version=$2,phase=$3,after_key=$4,native_completed_at=NULL,revision=revision+1 WHERE id=$1`,
-        [id, upgraded.native_phase_version, upgraded.phase, upgraded.after_key],
-      );
-      Object.assign(row, upgraded);
-      // Reserve this page for the bounded independent native coverage probes.
-      // No consumer join or role drain shares their examined-key allowance.
-      if (oldPlaceholder || oldEnd) return { id, state: 'more' as const, code: 'native-phase-upgrade' };
-    }
+    requireNativeCursor(row);
     if (restoreGeneration) {
       const replay = (
         await connection.query<{
@@ -682,7 +650,7 @@ export async function nativeErasurePage(
       row.client_phase = replay.client_phase;
       row.user_replayed = replay.user_replayed;
       row.restore_generation = restoreGeneration;
-      upgradeNativeCursor(row);
+      requireNativeCursor(row);
     }
     // Consent is the caller's durable user-deletion checkpoint, not a one-time
     // edge. Maintenance may have committed it before this caller's next page.
@@ -816,7 +784,7 @@ export async function nativeErasurePage(
       held = page.held;
       if (page.keys) await connection.query('UPDATE auth_erasure SET applicable=true WHERE id=$1', [id]);
       if (
-        row.phase === NATIVE_V1_END &&
+        row.phase === NATIVE_CREATION_PHASE &&
         !page.keys &&
         !page.blocked &&
         !(await nativeCreationCoverageComplete(connection))
@@ -933,10 +901,6 @@ export async function nativeErasurePage(
       });
       return answer(page.blocked ? 'pending' : 'more', page.blocked ?? 'native-request');
     }
-    if (phase.kind === 'unavailable') {
-      await checkpoint(connection, row, { after: row.after_key, code: phase.code });
-      return answer('pending', phase.code);
-    }
     const covered = await nativeRoleCoverageComplete(connection);
     if (restoreGeneration) {
       // Same native consent store/client lock and original due evidence. This
@@ -1029,7 +993,7 @@ export async function redriveNativeErasure(
   if (coverage) return coverage;
   const next = (
     await pool.query<{ id: string }>(
-      `SELECT id FROM auth_erasure WHERE native_completed_at IS NULL OR native_role_version=0 OR native_phase_version<${NATIVE_PHASE_VERSION} OR phase<${NATIVE_PHASE_END}
+      `SELECT id FROM auth_erasure WHERE native_completed_at IS NULL OR native_role_version=0 OR phase<${NATIVE_PHASE_END}
      ORDER BY revision,id LIMIT 1`,
     )
   ).rows[0];
