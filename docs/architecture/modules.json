@@ -4136,6 +4136,11 @@
         "apps/web/src/shell/loading-feedback.tsx",
         "apps/web/src/shell/preferences-script.ts",
         "apps/web/src/sitemap/robots.ts",
+        "apps/web/src/studio/book-recovery.tsx",
+        "apps/web/src/studio/owner-read.ts",
+        "apps/web/src/studio/visit-search.ts",
+        "apps/web/src/studio/visit-state.tsx",
+        "apps/web/src/studio/visit.tsx",
         "apps/web/src/subject/view-error.tsx",
         "apps/web/src/templates/detail.tsx",
         "apps/web/src/templates/gallery.tsx"

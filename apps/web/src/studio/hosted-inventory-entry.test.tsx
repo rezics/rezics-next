@@ -77,7 +77,7 @@ test('My Books opens the empty original workspace and returns with no discussion
     ok: false,
     error: { kind: 'unavailable', message: 'Opening offline' },
   });
-  const { default: StudioVisit } = await import('../routes/-studio-visit');
+  const { default: StudioVisit } = await import('./visit');
   const rootRoute = createRootRoute({ component: Outlet });
   const studio = createRoute({
     getParentRoute: () => rootRoute,
