@@ -15,7 +15,7 @@ import { ManuscriptExportJob, type ManuscriptExportReaders } from './manuscript-
 import { ExportStopped, type ExportOptions } from './manuscript-export-text';
 
 export { ExportStopped };
-export type { ExportOptions, ExportIssue } from './manuscript-export-text';
+export type { ExportOptions, ExportIssue, ManuscriptTextKind } from './manuscript-export-text';
 export type { CopyProgress, ManuscriptReview, ManuscriptPreview } from './manuscript-export-job';
 
 const selectionSchema = v.strictObject({

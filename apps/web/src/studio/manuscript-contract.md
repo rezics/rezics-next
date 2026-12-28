@@ -277,7 +277,7 @@ Only placed chapters are included. The export never saves an editor buffer, chan
 3. **Choose chapters** reads that scope. Search by number or title. **Shortest first** brings possible
    fragments to the top. Expand a title to check the projected text, version, language and licence.
    A newer save leaves the outline’s selected version intact. To use that save, update the placement
-   and start again. Word estimates include the opening and selected text, including note and media
+   and start again. Manuscript estimates include the opening and selected text, including note and media
    markers. They exclude the file header, section titles and source notes.
 4. Uncheck individual occurrences or clear the chapters and select at least one. Search and sort do
    not affect inclusion. **Preview .txt** defaults to reading order with the opening, original
@@ -294,9 +294,22 @@ until explicitly excluded or corrected. An unavailable part, invalid range or un
 preparation. An interrupted read can resume in the open dialog. A changed outline or opening requires
 a fresh review. Closing discards the prepared copy and progress. It cannot remove downloaded files.
 
+### Preview a chapter sample
+
+After **Choose chapters**, select at least one readable chapter and choose **Chapter sample**.
+Check the first and last lines and the transitions. **Download sample .txt** requests a private
+`Studio-sample` file. It contains the checked chapter bodies in the chosen order, once per
+placement, with paragraph breaks intact and a blank line between chapters. It omits the Book
+opening, title, byline, automatic headings and source notes. The review still checks the opening.
+Titles, names, spoilers and notes typed into the prose remain visible.
+
+The sample estimate includes marker text. Check the final text and count against the destination’s
+rules yourself. Use **Change selection** to return to the same checks and order. The manuscript,
+paper and EPUB choices still include the opening.
+
 ### Reuse a selection
 
-In **Selection & order**, read the checked chapters in output order. The opening always comes first.
+In **Selection & order**, read the checked chapters in output order. The review shows the opening first.
 **Save selection** requests a private JSON file. Rename it locally to distinguish an editor’s copy
 from a publisher’s. It contains the Book and outline identifiers, opening version and digest, and
 only the selected placements in sequence, with their numbers, headings, languages, document and
@@ -317,7 +330,7 @@ words against your intentions even if nothing looks changed. Anyone can edit a f
 - **Move to…** takes an output position across all pages. Moving a chapter, or restoring a sequence
   that differs from the current outline order, drops part headings and keeps the chapter numbers.
   Additional checks append. **Use outline order** restores the current hierarchy. Selecting or clearing
-  all starts over. **Change selection** returns to the three previews. Check the final words and order.
+  all starts over. **Change selection** returns to the previews. Check the final words and order.
 
 The [file comparison](../../../../docs/research/product-visits/outlineproof.md) accepts a single UTF-8
 JSON file up to 4 MiB and 8,192 unique chapters. It rejects duplicate positions or occurrences.
