@@ -10,7 +10,8 @@ import { m } from '../paraglide/messages.js';
 import { downloadLocalBlob } from '../shell/local-download';
 import { browserPublicOrigin } from '../shell/origin';
 import type { Labels } from '../subject/public-labels';
-import type { Sheet } from './decision-store';
+import { type DecisionStore, useSheetReview } from './decision-store';
+import type { Sheet } from './decision-data';
 import { decisionText } from './decision-text';
 import type { Evidence } from './requirement';
 import { help, row } from './shared';
@@ -20,16 +21,18 @@ type Props = {
   dirty: boolean;
   checks: UseQueryResult<Evidence>[];
   labels: Labels;
-  current: () => boolean;
+  store: DecisionStore;
 };
 
 type Review = { text: string; stamps: (string | undefined)[] } | { error: string };
 
-export function DecisionRecord({ saved, dirty, checks, labels, current }: Props) {
+export function DecisionRecord({ saved, dirty, checks, labels, store }: Props) {
+  const { current } = store;
   const trigger = useRef<HTMLButtonElement>(null);
   const visit = useRef(0);
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<Review>();
+  useSheetReview(store, open);
   const busy = checks.some((check) => check.isFetching);
   function stale() {
     visit.current++;
@@ -115,7 +118,7 @@ function Preview({
 }: {
   record: string;
   note: string;
-  current: () => boolean;
+  store: DecisionStore;
   stale: () => void;
 }) {
   const id = useId();
