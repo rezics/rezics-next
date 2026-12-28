@@ -1,4 +1,4 @@
-import type { OpeningClassification } from '../opening-classification';
+import type { OpeningClassification } from '../publication-scope';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, ThreadCreated, WriteFailure } from '../actions';

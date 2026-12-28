@@ -1,5 +1,4 @@
 import { useDiscussionForm } from './discussion-form';
-import type { OpeningClassification } from './opening-classification';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { stepAt } from '../subject/step-locator';
 import { browserPublicOrigin } from '../shell/origin';
@@ -42,7 +41,7 @@ import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination, SubjectPublicationPageResult } from './new-thread-read';
 import { PublicRealmQuestions, RelatedDiscussions } from './new-thread-related';
-import type { PublicationScope } from './publication-scope';
+import type { OpeningClassification, PublicationScope } from './publication-scope';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { canSubmitThread } from './review-policy';

@@ -2,7 +2,6 @@ import { decodeKernelFailure } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { WriteFailure } from './actions';
 
-export type OpeningClassification = { policyRevision: number; choices: string[] };
 const key = /^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** Carry the reviewed command exactly. Only the native publication can authorize a policy or value. */
