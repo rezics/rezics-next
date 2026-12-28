@@ -21,7 +21,7 @@ import {
   type ViewerFactsPage,
   type PreparedViewerFacts,
 } from '../library/index.ts';
-import { observePublicFigureViews, readPublicFigureViews } from '../rating/public-figure-http.ts';
+import { observePublicFigureViews, readPublicFigureViews } from '../rating/public-figure-views.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { snapshotReadActor, type AccessClient, type AccountActor } from '../request/access.ts';
 import { SearchUnavailableError } from './opensearch.ts';

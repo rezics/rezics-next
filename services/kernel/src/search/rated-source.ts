@@ -10,7 +10,7 @@ import {
   createPublicRatingSource,
   readBookIndexCohortPublicRatings,
   readPublicRatingSnapshotInTransaction,
-} from '../rating/public-rating-source.ts';
+} from '../rating/search-rating-reads.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { searchNativePorts } from './native-bindings.ts';
 import type { SearchNativePorts } from './native-ports.ts';

@@ -63,7 +63,7 @@ import type { OpenAPIV3 } from 'openapi-types';
 import { searchRequest, type SearchRequestFields } from './search-request.ts';
 import type { FacetRequest } from '../facets.ts';
 import { systemClock, type KernelClock } from '../../clock.ts';
-import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
+import { PublicFigureSchema } from '../../rating/public-figure-schema.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
 import { EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
