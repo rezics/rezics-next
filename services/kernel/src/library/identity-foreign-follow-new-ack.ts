@@ -6,12 +6,12 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type {
-  IdentityChange,
-  IdentityJobRef,
-  IdentityNativeReceipt,
+import {
+  identityEpochWake,
+  type IdentityChange,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { lockCountOwner } from './adapters/follow-count-source.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
@@ -128,10 +128,6 @@ const accountApply: WorkDimensions = {
 };
 const accountRead: WorkDimensions = { ...accountApply, nativePoints: 12, statements: 14, emptySeeks: 9 };
 const sourceCopy: WorkDimensions = { ...accountRead, nativeRows: 22, nativePoints: 15, statements: 16 };
-const wake = (job: IdentityJobRef, partition: number) => ({
-  type: IDENTITY_EPOCH_ADMITTED,
-  data: { jobId: job.jobId, epoch: job.epoch.toString(), partition },
-});
 type NativeRow = { epoch: number | null; position: string | null; transaction_id: string | null };
 
 export async function acknowledgeForeignFollowNewTarget(
@@ -222,7 +218,7 @@ export async function acknowledgeForeignFollowNewTarget(
           ]);
           if (recorded.rowCount !== 1) return noEffect('waiting');
           recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-          return { value: 'applied', events: [wake(job, account.partition)] };
+          return { value: 'applied', events: [identityEpochWake(job, account.partition)] };
         },
       ),
     (result) => (result.value === 'applied' ? accountApply : accountRead),
@@ -253,7 +249,7 @@ export async function acknowledgeForeignFollowNewTarget(
             ]);
       if (written.rowCount !== 1) return noEffect(false);
       if (result !== 'refresh') recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-      return { value: true, events: [wake(job, source.partition)] };
+      return { value: true, events: [identityEpochWake(job, source.partition)] };
     }),
   );
   return saved?.value ?? false;

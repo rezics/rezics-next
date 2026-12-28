@@ -784,6 +784,13 @@ async function readReceivingRecord(tx: CommandTransaction, effect: IdentityRecei
       : { ...common, ...binding };
   return { row, record };
 }
+/** Both Library receiving paths reserve the same native record projection. */
+export function libraryReceivingLookupCost(
+  sql: string,
+): readonly [rows: number, points: number, resultBytes: number] | undefined {
+  return sql === receivingLookup.sql ? [8, 8, 16384] : undefined;
+}
+
 /** Exact transaction + component lookup. No global job lookup, caller JSON grant or source checkout. */
 async function lookupReceivingRecord(
   tx: CommandTransaction,

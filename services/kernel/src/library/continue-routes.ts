@@ -12,7 +12,7 @@ import type { createApp } from '../http/route-metadata.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { continuePageSchema, createContinuePageAdapter, type DisclosedContinuePage } from './adapters/continue-page.ts';
 import type { SearchService } from '../search/service-scope.ts';
-import { languageRanges } from '../semantic/language.ts';
+import { languageRanges } from '@rezics/definitions';
 import { continuePreparingClass } from './continue-position.ts';
 
 const closed = { additionalProperties: false } as const;

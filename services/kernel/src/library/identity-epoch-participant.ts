@@ -10,10 +10,11 @@ import {
 } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import type {
-  IdentityJobRef,
-  IdentityNativeReceipt,
-  IdentityStepProgress,
+import {
+  identityEpochWake,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
+  type IdentityStepProgress,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityParticipantStepPort } from '../semantic/contract/identity-epoch-ports.ts';
 import { LibraryIdentityWorkAdvanced, LibraryIdentityWorkPending } from '../semantic/contract/identity-errors.ts';
@@ -33,6 +34,7 @@ import {
 import type { IdentitySourceConsumerMaintenanceContext } from '../semantic/identity-source-consumer-maintenance.ts';
 import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import {
+  libraryReceivingLookupCost,
   lookupIdentityReceivingEffect,
   prepareIdentityReceivingEffect,
   prepareLogicalEverythingReceivingEffect,
@@ -41,10 +43,8 @@ import {
   type IdentityReceivingEffect,
   type IdentityReceivingSelection,
 } from '../semantic/identity-receiving-effects.ts';
-import receivingLookup from '../semantic/identity-epoch-store-receiving-lookup.sql';
 import { receivingStatements } from '../semantic/identity-search-receiving-statements.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { workStepDeadline } from './collection-command-work.ts';
 import {
@@ -140,12 +140,6 @@ function effectOf(job: IdentityJobRef, row: QueuedEffect): IdentityReceivingEffe
       position: BigInt(row.receiving_position),
       transactionId: row.receiving_transaction_id,
     },
-  };
-}
-function wake(job: IdentityJobRef) {
-  return {
-    type: IDENTITY_EPOCH_ADMITTED,
-    data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: identityJobPartition(job) },
   };
 }
 
@@ -258,7 +252,7 @@ export async function registerLibraryIdentitySourceInvalidation(
           effect.receipt.transactionId,
         ],
       );
-      return { value: null, events: [wake(effect.job)] };
+      return { value: null, events: [identityEpochWake(effect.job)] };
     });
   });
 }
@@ -490,7 +484,7 @@ export async function advanceLibraryIdentityNativeScope(
       savedCursor?.after_disposition ?? '',
     ]);
     if (updated.rowCount !== 1) throw stale('Library native scope cursor lost its retained plan');
-    return { value: null, events: [wake(key.job)] };
+    return { value: null, events: [identityEpochWake(key.job)] };
   });
   return { state: page.exhausted ? 'scope-complete' : 'more', after: afterPage, effect, work: work.receipt() };
 }
@@ -609,7 +603,7 @@ async function registerLibraryIdentityNativeEffect(
           locator.disposition,
         ],
       );
-      return { value: null, events: [wake(effect.job)] };
+      return { value: null, events: [identityEpochWake(effect.job)] };
     });
   });
 }
@@ -618,23 +612,22 @@ function foreignControlPrices() {
   return memoizedValue(
     foreignControlPrices,
     () =>
-      new Map<string, readonly [number, number]>([
-        [receivingLookup.sql, [8, 16_384]],
-        [receivingStatements.lookupGate, [1, 256]],
-        [registerForeign.sql, [12, 8192]],
-        [settleForeign.sql, [9, 1024]],
+      new Map<string, readonly [number, number, number]>([
+        [receivingStatements.lookupGate, [1, 1, 256]],
+        [registerForeign.sql, [12, 12, 8192]],
+        [settleForeign.sql, [9, 9, 1024]],
       ]),
   );
 }
 
 const foreignControlFootprint = (sql: string, values: readonly unknown[]): WorkDimensions | undefined => {
-  const price = foreignControlPrices().get(sql);
+  const price = foreignControlPrices().get(sql) ?? libraryReceivingLookupCost(sql);
   if (!price) return undefined;
-  const [points, resultBytes] = price;
+  const [rows, points, resultBytes] = price;
   return {
     candidateKeys: 0,
     identityMetadataRows: 0,
-    nativeRows: points,
+    nativeRows: rows,
     nativePoints: points,
     witnessKeys: 0,
     statements: 1,
@@ -714,7 +707,7 @@ async function retainForeignLibraryIdentityNativeEffect(
       ]);
       if (rows.length !== 1) throw stale('Foreign Library operation lost its exact job-home receiving plan');
       const saved = rows[0]!;
-      return saved.inserted ? { value: saved, events: [wake(effect.job)] } : noEffect(saved);
+      return saved.inserted ? { value: saved, events: [identityEpochWake(effect.job)] } : noEffect(saved);
     },
     foreignControlFootprint,
   );
@@ -752,7 +745,7 @@ async function settleForeignLibraryIdentityNativeEffect(
         applied.transactionId,
       ]);
       if (rows.length !== 1) throw stale('Foreign Library work has no committed exact receiving custody');
-      return rows[0]!.advanced ? { value: null, events: [wake(effect.job)] } : noEffect(null);
+      return rows[0]!.advanced ? { value: null, events: [identityEpochWake(effect.job)] } : noEffect(null);
     },
     foreignControlFootprint,
   );
@@ -854,7 +847,7 @@ async function applySourceInvalidation(
         segment: 0,
       },
     });
-    return { value: null, events: [wake(job)] };
+    return { value: null, events: [identityEpochWake(job)] };
   });
   // Release effect home BEFORE control custody, and Source ACK BEFORE dequeue.
   // Lost results reuse the exact committed receiving locator and frontier.
@@ -882,7 +875,7 @@ async function applySourceInvalidation(
         effect.receipt.transactionId,
       ],
     );
-    return updated.rowCount ? { value: null, events: [wake(job)] } : noEffect(null);
+    return updated.rowCount ? { value: null, events: [identityEpochWake(job)] } : noEffect(null);
   });
 }
 
@@ -1178,7 +1171,7 @@ async function applyLibraryPlanEffect(
         ],
       );
       if (handedOff.rowCount !== 1) throw stale('Library owner handoff lost its exact receiving work');
-      return { value: 'handoff' as const, events: [wake(job)] };
+      return { value: 'handoff' as const, events: [identityEpochWake(job)] };
     }
     await recordIdentityReceivingEffect(tx, effect, {
       frontier: {
@@ -1194,7 +1187,7 @@ async function applyLibraryPlanEffect(
         segment: 0,
       },
     });
-    return { value: 'custody' as const, events: [wake(job)] };
+    return { value: 'custody' as const, events: [identityEpochWake(job)] };
   });
   if (applied.value === 'handoff') return;
   await finishLibraryPlanEffect(pool, job, row, effect, deadline, run);
@@ -1237,7 +1230,7 @@ async function finishLibraryPlanEffect(
         effect.receipt.transactionId,
       ],
     );
-    return updated.rowCount ? { value: null, events: [wake(job)] } : noEffect(null);
+    return updated.rowCount ? { value: null, events: [identityEpochWake(job)] } : noEffect(null);
   });
 }
 
@@ -1789,7 +1782,7 @@ export const stepLibraryIdentityEpoch: IdentityParticipantStepPort<Pool> = (pool
             throw unavailable(`ALL-Library completion refused: ${completed?.blocker ?? 'unexpected-result'}`);
           frontier = completed.frontier;
         });
-        return { value: null, events: [wake(job)] };
+        return { value: null, events: [identityEpochWake(job)] };
       },
     );
     const receipt: IdentityStepProgress['receipt'] = {

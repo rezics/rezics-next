@@ -7,10 +7,11 @@ import {
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
-import type { IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { readIdentityMappingFollowPageAt } from '../semantic/identity-epoch-mapping-follow.ts';
-import { pendingLibraryMappingSQL } from '../semantic/identity-pending-library-mapping-statements.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import { identityEpochWake, type IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
+import {
+  lockIdentityMappingForFollow,
+  readIdentityMappingFollowPageAt,
+} from '../semantic/identity-epoch-mapping-follow.ts';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,
@@ -153,22 +154,14 @@ export async function advanceLibraryMappingFollows(
               cost = turn;
               const route = routeOf(change.original);
               if (route === null || partitionOf(route) !== home) throw stale();
-              const current = await tx.query<{
-                terminal: string;
-                ownerEpoch: number;
-                position: string;
-                transactionId: string;
-              }>(pendingLibraryMappingSQL.affected + '\nFOR SHARE OF m,f', [
+              const exact = await lockIdentityMappingForFollow(tx, job, {
                 route,
-                change.original,
-                job.jobId,
-                job.epoch.toString(),
-                saved.scope_digest,
-              ]);
-              const [exact] = current.rows;
+                original: change.original,
+                scopeDigest: saved.scope_digest,
+              });
               if (
-                current.rows.length !== 1 ||
-                exact?.terminal !== change.terminal ||
+                !exact ||
+                exact.terminal !== change.terminal ||
                 exact.ownerEpoch !== mapping.epoch ||
                 exact.position !== mapping.position.toString() ||
                 exact.transactionId !== mapping.transactionId
@@ -240,12 +233,7 @@ export async function advanceLibraryMappingFollows(
           recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
           return {
             value: 'progress',
-            events: [
-              {
-                type: IDENTITY_EPOCH_ADMITTED,
-                data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home },
-              },
-            ],
+            events: [identityEpochWake(job, home)],
           };
         },
       ),

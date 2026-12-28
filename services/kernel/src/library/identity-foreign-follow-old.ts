@@ -7,12 +7,12 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type {
-  IdentityChange,
-  IdentityJobRef,
-  IdentityNativeReceipt,
+import {
+  identityEpochWake,
+  type IdentityChange,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { lockFollowCountFollower } from './adapters/follow-count-target.ts';
 import { withdrawMappedFollowPair } from './follow-identity.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
@@ -92,10 +92,6 @@ const sourceCopy: WorkDimensions = {
   nativePoints: 17,
   statements: 16,
 };
-const wake = (job: IdentityJobRef, partition: number) => ({
-  type: IDENTITY_EPOCH_ADMITTED,
-  data: { jobId: job.jobId, epoch: job.epoch.toString(), partition },
-});
 
 /** The OLD target applies just its withdrawn pair under native pending predecessor admission. */
 export async function applyForeignFollowOldTarget(
@@ -180,7 +176,7 @@ export async function applyForeignFollowOldTarget(
           [...key, previousTerminal, transactionId],
         );
         recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-        return { value: 'applied', events: [wake(job, target)] };
+        return { value: 'applied', events: [identityEpochWake(job, target)] };
       }),
     (result) => (result.value === 'applied' || result.value === 'waiting' ? targetApply : targetObserve),
   );
@@ -206,7 +202,7 @@ export async function applyForeignFollowOldTarget(
       ]);
       if (result.rowCount !== 1) return noEffect(false);
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-      return { value: true, events: [wake(job, source.partition)] };
+      return { value: true, events: [identityEpochWake(job, source.partition)] };
     }),
   );
   return copied?.value ?? false;

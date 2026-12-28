@@ -7,9 +7,12 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { pendingLibraryMappingSQL } from '../semantic/identity-pending-library-mapping-statements.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import {
+  identityEpochWake,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
+import { lockIdentityMappingForFollow } from '../semantic/identity-epoch-mapping-follow.ts';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,
@@ -113,11 +116,6 @@ const eofWork: WorkDimensions = {
   statements: 14,
 };
 
-const effect = (job: IdentityJobRef, partition: number) => ({
-  type: IDENTITY_EPOCH_ADMITTED,
-  data: { jobId: job.jobId, epoch: job.epoch.toString(), partition },
-});
-
 /** Advance an original-home cursor after releasing the job-home selection.
  * Split recipients remain native obligations even after the original inventory reaches EOF.
  */
@@ -150,7 +148,7 @@ export async function advanceForeignLibraryMappingFollows(
       );
       if (rotated.rowCount !== 1) throw new Error('Foreign Library follow rotation lost its job home');
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-      return { value: next, events: [effect(job, home)] };
+      return { value: next, events: [identityEpochWake(job, home)] };
     }),
   );
   if (!dispatch) return false;
@@ -163,7 +161,7 @@ export async function advanceForeignLibraryMappingFollows(
         const updated = await tx.query(verifyPage.sql, [...key, transactionId]);
         if (updated.rowCount !== 1) return noEffect(false);
         recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-        return { value: true, events: [effect(job, home)] };
+        return { value: true, events: [identityEpochWake(job, home)] };
       }),
     );
     return proof?.value === true;
@@ -199,22 +197,12 @@ export async function advanceForeignLibraryMappingFollows(
     ownerWork,
     () =>
       run<OwnerTurn>(pool, { maintenance: true, partition: owner, deadline }, async (tx, { transactionId }) => {
-        const { rows } = await tx.query<{
-          terminal: string;
-          ownerEpoch: number;
-          position: string;
-          transactionId: string;
-          unit: number;
-        }>(pendingLibraryMappingSQL.affected + '\nFOR SHARE OF m,f', [
+        const mapping = await lockIdentityMappingForFollow(tx, job, {
           route,
-          change.original,
-          job.jobId,
-          job.epoch.toString(),
-          selected.scope_digest,
-        ]);
-        const [mapping] = rows;
+          original: change.original,
+          scopeDigest: selected.scope_digest,
+        });
         if (
-          rows.length !== 1 ||
           !mapping ||
           mapping.terminal !== change.terminal ||
           mapping.unit !== selected.unit ||
@@ -253,7 +241,7 @@ export async function advanceForeignLibraryMappingFollows(
             const recorded = await tx.query(createTerminal.sql, [...deliveryKey, transactionId]);
             if (recorded.rowCount !== 1) return noEffect('waiting');
             recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-            return { value: 'progress', events: [effect(job, owner)] };
+            return { value: 'progress', events: [identityEpochWake(job, owner)] };
           }
           if (
             terminal.delivery_transaction_id !== saved.transaction_id ||
@@ -325,7 +313,7 @@ export async function advanceForeignLibraryMappingFollows(
           );
         }
         recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-        return { value: 'progress', events: [effect(job, owner)] };
+        return { value: 'progress', events: [identityEpochWake(job, owner)] };
       }),
     (result) => (result.value === 'progress' ? ownerWork : observedOwnerWork),
   );
@@ -357,7 +345,7 @@ export async function advanceForeignLibraryMappingFollows(
       ]);
       if (saved.rowCount !== 1) return noEffect(false);
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-      return { value: true, events: [effect(job, home)] };
+      return { value: true, events: [identityEpochWake(job, home)] };
     }),
   );
   return observed?.value ?? false;

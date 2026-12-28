@@ -22,7 +22,7 @@ import {
 } from './members-preparation.ts';
 import type { CollectionSourceObservation } from './collection-source.ts';
 import type { WorkReceipt } from './contract/work-dimensions.ts';
-import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type { IdentityScopeObservation } from '../semantic/identity-scope-closure.ts';
 import type { MembersPreparationWorkContext, NativePreparationWork } from './adapters/preparation-work.ts';
 import { requireLibraryDomain, requireLibraryMembersPreparation } from './domain-binding.ts';
 import ownerLock from './members-preparation-owner-lock.sql';

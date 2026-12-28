@@ -8,7 +8,7 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import { identityEpochAdmitted } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import {
   identitySourceConsumerLibraryWork,
@@ -128,7 +128,7 @@ export async function releaseForeignLibrarySourceWriterGuard(
           recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
           return {
             value: 'released',
-            events: [{ type: IDENTITY_EPOCH_ADMITTED, data: { jobId, epoch, partition: jobHome } }],
+            events: [identityEpochAdmitted({ jobId, epoch, partition: jobHome })],
           };
         },
         footprint,

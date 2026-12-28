@@ -8,11 +8,11 @@ import {
   IdentityEpochStoreError,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
-import receivingLookup from '../semantic/identity-epoch-store-receiving-lookup.sql';
+import { identityEpochAdmitted } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { receivingStatements } from '../semantic/identity-search-receiving-statements.ts';
 import {
   foreignLibraryReceivingSealDigest,
+  libraryReceivingLookupCost,
   lookupIdentityReceivingEffect,
   recordIdentityReceivingEffect,
   type IdentityReceivingEffect,
@@ -71,20 +71,22 @@ JOIN semantic.identity_epoch_receiving_record r
 RETURNING transaction_id`;
 
 function ownerApplicationStatements() {
-  return memoizedValue(ownerApplicationStatements, () =>
-    new Map<string, readonly [number, number, number]>([
-      [receivingLookup.sql, [8, 8, 16384]],
-      [receivingStatements.lookupGate, [1, 1, 128]],
-      [receivingStatements.sameCommandApplied, [3, 3, 32]],
-      [receivingStatements.insertApplied, [8, 8, 32]],
-      [logicalBasis.sql, [12, 10, 256]],
-      [nativeStepSQL, [10, 8, 128]],
-    ]),
+  return memoizedValue(
+    ownerApplicationStatements,
+    () =>
+      new Map<string, readonly [number, number, number]>([
+        [receivingStatements.lookupGate, [1, 1, 128]],
+        [receivingStatements.sameCommandApplied, [3, 3, 32]],
+        [receivingStatements.insertApplied, [8, 8, 32]],
+        [logicalBasis.sql, [12, 10, 256]],
+        [nativeStepSQL, [10, 8, 128]],
+      ]),
   );
 }
 
 function ownerApplicationFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const statement = ownerApplicationStatements().get(sql) ?? accountPlacedIdentityCandidateWork(sql);
+  const statement =
+    ownerApplicationStatements().get(sql) ?? libraryReceivingLookupCost(sql) ?? accountPlacedIdentityCandidateWork(sql);
   if (!statement) return nativeSourceCustodyFootprint(sql, values);
   const [nativeRows, nativePoints, resultBytes] = statement;
   return {
@@ -320,14 +322,11 @@ export async function applyForeignLibraryIdentityNativeEffect(
       return {
         value: 'applied',
         events: [
-          {
-            type: IDENTITY_EPOCH_ADMITTED,
-            data: {
-              partition: identityJobPartition(key.job),
-              jobId: key.job.jobId,
-              epoch: key.job.epoch.toString(),
-            },
-          },
+          identityEpochAdmitted({
+            partition: identityJobPartition(key.job),
+            jobId: key.job.jobId,
+            epoch: key.job.epoch.toString(),
+          }),
         ],
       };
     });

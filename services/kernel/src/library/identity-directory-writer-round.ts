@@ -9,8 +9,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import {
+  identityEpochWake,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeCommittedEvidence } from '../semantic/identity-scope-committed-receipt.ts';
 import {
   identitySourceConsumerLibraryWork,
@@ -155,16 +158,7 @@ function progress(tx: CommandTransaction, ref: LibraryWriterRoundLocator, sql: s
   });
   return {
     value: 'progress' as const,
-    events: [
-      {
-        type: IDENTITY_EPOCH_ADMITTED,
-        data: {
-          jobId: ref.job.jobId,
-          epoch: ref.job.epoch.toString(),
-          partition: identityJobPartition(ref.job),
-        },
-      },
-    ],
+    events: [identityEpochWake(ref.job)],
   };
 }
 

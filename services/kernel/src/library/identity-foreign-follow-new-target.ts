@@ -7,12 +7,12 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type {
-  IdentityChange,
-  IdentityJobRef,
-  IdentityNativeReceipt,
+import {
+  identityEpochWake,
+  type IdentityChange,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { lockFollowCountFollower } from './adapters/follow-count-target.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
@@ -153,10 +153,6 @@ const sourceCopy: WorkDimensions = {
   nativePoints: 16,
   statements: 16,
 };
-const wake = (job: IdentityJobRef, partition: number) => ({
-  type: IDENTITY_EPOCH_ADMITTED,
-  data: { jobId: job.jobId, epoch: job.epoch.toString(), partition },
-});
 
 /** Apply only a currently evidenced account replacement. Outgoing acknowledgement belongs to its account owner. */
 export async function applyForeignFollowNewTarget(
@@ -202,7 +198,7 @@ export async function applyForeignFollowNewTarget(
           accountCopy.position.toString(),
         ]);
         if (result.rowCount !== 1) return noEffect(false);
-        return { value: true, events: [wake(job, source.partition)] };
+        return { value: true, events: [identityEpochWake(job, source.partition)] };
       }),
     );
     return reopened?.value ?? false;
@@ -276,7 +272,7 @@ export async function applyForeignFollowNewTarget(
             [...key, terminal, transactionId],
           );
           recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-          return { value: 'applied', events: [wake(job, target)] };
+          return { value: 'applied', events: [identityEpochWake(job, target)] };
         },
       ),
     (result) => (typeof result.value === 'object' ? targetObserve : targetApply),
@@ -304,7 +300,7 @@ export async function applyForeignFollowNewTarget(
       ]);
       if (result.rowCount !== 1) return noEffect(false);
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-      return { value: true, events: [wake(job, source.partition)] };
+      return { value: true, events: [identityEpochWake(job, source.partition)] };
     }),
   );
   return saved?.value ?? false;

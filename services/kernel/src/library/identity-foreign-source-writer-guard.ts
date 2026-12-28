@@ -8,8 +8,10 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import {
+  identityEpochWake,
+  type IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   holdCommittedIdentityScopeReceipt,
   type IdentityScopeCommittedEvidence,
@@ -160,12 +162,7 @@ export async function prepareForeignLibrarySourceWriterGuard(
         recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
         return {
           value: { state: 'retained' },
-          events: [
-            {
-              type: IDENTITY_EPOCH_ADMITTED,
-              data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: identityJobPartition(job) },
-            },
-          ],
+          events: [identityEpochWake(job)],
         };
       },
       guardFootprint,
