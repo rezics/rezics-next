@@ -828,7 +828,7 @@ export function MemoWorkspace({
               {listAvailable && (
                 <Button variant="ghost" className={knowledgeControl + ' lg:hidden'} onClick={showList}>
                   <List aria-hidden />
-                  {m.notes_workspace_list()}
+                  {topic ? m.notes_topic_title() : m.notes_workspace_list()}
                 </Button>
               )}
               {head && (
