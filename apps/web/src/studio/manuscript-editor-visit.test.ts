@@ -591,10 +591,10 @@ test('a stale save can only use a reviewed baseline, and the next edit can still
   const obsolete = await visit.compareLatest(visit.snapshot(), signal);
   expect(obsolete?.latest).toEqual(updated);
   visit.edit({ title: 'Second watch' });
-  obsolete?.keepWorking();
+  await obsolete?.keepWorking();
   expect(visit.canSave()).toBe(false);
   const comparison = await visit.compareLatest(visit.snapshot(), signal);
-  comparison?.keepWorking();
+  await comparison?.keepWorking();
   expect(edits).toHaveLength(1);
   expect(visit.snapshot()).toMatchObject({ working: { body, title: 'Second watch' }, dirty: true, saved: updated });
   await visit.save();

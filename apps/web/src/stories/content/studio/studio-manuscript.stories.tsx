@@ -283,6 +283,12 @@ export const ManyChapters: Story = {
   render: () => <ManuscriptPage scenario="many" />,
 };
 
+const parallelChapter = prepareManuscript('parallel');
+export const ParallelChapter: Story = {
+  name: 'Phone and laptop edits on two crossings',
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={parallelChapter} />,
+};
+
 export const ConflictingChapter: Story = {
   name: 'Same title, conflicting edits',
   render: () => <ManuscriptPage scenario="conflict" />,

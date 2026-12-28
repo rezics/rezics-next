@@ -1,3 +1,4 @@
+import { crossingDraft, phoneRevision } from './chapter-edits-fixture';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import { crossingScene } from './studio-scene-fixture';
@@ -79,6 +80,7 @@ type Scenario =
   | 'scene'
   | 'scene-change'
   | 'returning-author'
+  | 'parallel'
   | 'conflict'
   | 'first-save-changed'
   | 'interrupted'
@@ -147,6 +149,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72 + offset);
+  let phoneSaves = 0;
   let concurrentEdit = scenario === 'conflict';
   let advanceFirstSave = scenario === 'first-save-changed';
   let interruptedPreview = scenario === 'conflict';
@@ -232,6 +235,14 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
   }
 
+  if (scenario === 'parallel') {
+    await save(id(73), {
+      title: chapter.title,
+      body: crossingDraft(id),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
+  }
   if (manyPlaced) {
     // Reopening the same saved revision on another device must reproduce its canonical digest.
     let block = 3000;
@@ -253,7 +264,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       subjectIds: [],
     });
   }
-  if (manyPlaced || released || correction || scenario === 'endings') {
+  if (manyPlaced || scenario === 'parallel' || released || correction || scenario === 'endings') {
     items.push({
       kind: 'chapter',
       availability: 'available',
@@ -1325,6 +1336,10 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         );
       }
       if (method === 'PUT') {
+        if (scenario === 'parallel' && documentId === id(73) && phoneSaves < 2) {
+          await save(documentId, phoneRevision(head, ++phoneSaves));
+          return stale();
+        }
         if (concurrentEdit && documentId !== catalogueId && documentId !== id(76)) {
           concurrentEdit = false;
           await save(documentId, {
