@@ -1,11 +1,32 @@
-import { checkDocument, documentTextOutsideSpoilers } from '@rezics/document';
+import { checkDocument, documentTextOutsideSpoilers, type DocumentNode } from '@rezics/document';
 import { graphemePrefix, graphemes, readingBoundary } from '../threads/prose-prefix';
 
 export function searchable(text: string) {
   return text.normalize('NFC').replace(/\s+/gu, ' ');
 }
 
-function windowAround(text: string, start: number, end: number, before: number, after: number) {
+const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' });
+
+// The run helper omits empty runs. A spoiler at either edge still interrupts the quotation.
+function interrupted(node: DocumentNode | undefined, edge: 0 | -1): boolean {
+  while (node) {
+    if (node.type === 'footnoteDefinition' || node.attrs?.conceal || node.marks?.some((m) => m.type === 'spoiler'))
+      return true;
+    if (node.type === 'text') return false;
+    node = node.content?.at(edge);
+  }
+  return true;
+}
+
+function windowAround(
+  text: string,
+  start: number,
+  end: number,
+  before: number,
+  after: number,
+  prior = false,
+  later = false,
+) {
   let left = Math.max(0, start - before);
   if (left && text[left - 1] !== ' ') {
     const space = text.slice(left, left + 12).indexOf(' ');
@@ -15,10 +36,19 @@ function windowAround(text: string, start: number, end: number, before: number, 
   if (boundary && boundary.index < left) left = boundary.index + boundary.segment.length;
   const tail = text.slice(end);
   const right = graphemePrefix(tail, readingBoundary(tail, after));
+  const cutLeft = prior || left > 0;
+  const cutRight = later || right.length < tail.length;
+  const window = text.slice(left, end + right.length);
+  // Drop a detached sentence fragment beside an omission when the hit survives intact.
+  const parts = sentences.segment(window);
+  const first = cutLeft && parts.containing(0);
+  const last = cutRight && parts.containing(window.length - 1);
+  const from = first && first.segment.length <= start - left ? first.segment.length : 0;
+  const to = last && last.index >= end - left ? last.index : window.length;
   return {
-    before: (left ? '…' : '') + text.slice(left, start),
+    before: (cutLeft ? '…' : '') + window.slice(from, start - left),
     match: text.slice(start, end),
-    after: right + (right.length < tail.length ? '…' : ''),
+    after: window.slice(end - left, to).trimEnd() + (cutRight ? '…' : ''),
   };
 }
 
@@ -32,18 +62,18 @@ export function issuePassage(body: unknown, pattern: RegExp | null) {
   for (const [index, source] of runs.entries()) {
     const text = searchable(source).trim();
     if (!text) continue;
+    const prior = index > 0 || interrupted(body.doc, 0);
+    const later = index + 1 < runs.length || interrupted(body.doc, -1);
     if (!detail) {
       const preview = graphemePrefix(text, 160);
-      detail = preview + (preview.length < text.length || index + 1 < runs.length ? '…' : '');
+      detail = (prior ? '…' : '') + preview + (preview.length < text.length || later ? '…' : '');
     }
     if (!pattern) break;
     const hit = pattern.exec(text);
     if (!hit) continue;
     const start = hit.index;
     const end = start + hit[0].length;
-    const excerpt = windowAround(text, start, end, 240, 320);
-    if (index && !excerpt.before.startsWith('…')) excerpt.before = '…' + excerpt.before;
-    if (index + 1 < runs.length && !excerpt.after.endsWith('…')) excerpt.after += '…';
+    const excerpt = windowAround(text, start, end, 240, 320, prior, later);
     return { detail: '', excerpt };
   }
   return { detail, excerpt: null };
