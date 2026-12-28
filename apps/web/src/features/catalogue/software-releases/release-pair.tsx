@@ -10,7 +10,7 @@ import { ReadingDate } from '../../pages/reading-date';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { fileStream, pairedRelease, type FileScope } from './file-model';
 import { type FileDecision, FilePages, FileRow, useFileWindow, useFileViewer, Evidence } from './files';
-import type { SoftwareDestination } from './model';
+import type { ReleaseDestination, SoftwareDestination } from './model';
 import { usePairVisit, type PairVisit, type ReleaseChoice } from './navigation';
 
 type Row = { release: SoftwareDestination; statement: string; label: ReactNode; reference: string | undefined };
@@ -40,6 +40,7 @@ const target =
 
 export function FileChoice({
   decision,
+  review,
   scope,
   choice,
   locale,
@@ -54,6 +55,7 @@ export function FileChoice({
   scope: FileScope;
   open?: Side['open'];
   decision?: FileDecision;
+  review?: ((selected: ReleaseDestination, page: ReleaseDestination[]) => ReactNode) | undefined;
 }) {
   const o = { locale: locale as never };
   const { visit, initial, busy, loaded, page, failure } = useFileWindow(
@@ -79,7 +81,10 @@ export function FileChoice({
       doc.activeElement === doc.documentElement ||
       doc.activeElement?.id === 'main-content'
     ) {
-      (root.querySelector<HTMLElement>(selected ? 'a[href]' : file ? '[role=status]' : 'button') ?? root).focus();
+      (
+        root.querySelector<HTMLElement>(selected ? (review ? 'h4' : 'a[href]') : file ? '[role=status]' : 'button') ??
+        root
+      ).focus();
     }
   }, [busy, initial, selected]);
   const move = (direction: 'next' | 'previous') => {
@@ -122,21 +127,25 @@ export function FileChoice({
         </>
       ) : selected ? (
         <>
-          <FileRow
-            decision={decision}
-            key={selected.id}
-            scope={scope}
-            locale={locale}
-            realm={realm}
-            returnTo={returnTo}
-            target={selected}
-            peers={peers.get(selected.id)}
-            onVisit={open}
-            onWithdraw={(id) => {
-              focus.current = true;
-              setWithdrawn((previous) => new Set(previous).add(id));
-            }}
-          />
+          {review ? (
+            review(selected, loaded.targets)
+          ) : (
+            <FileRow
+              decision={decision}
+              key={selected.id}
+              scope={scope}
+              locale={locale}
+              realm={realm}
+              returnTo={returnTo}
+              target={selected}
+              peers={peers.get(selected.id)}
+              onVisit={open}
+              onWithdraw={(id) => {
+                focus.current = true;
+                setWithdrawn((previous) => new Set(previous).add(id));
+              }}
+            />
+          )}
           <Button
             className={decision ? 'ui-control-sm' : action}
             variant="outline"

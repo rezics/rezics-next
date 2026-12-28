@@ -98,7 +98,7 @@ export function Evidence({
   );
 }
 
-function FileIdentity({ target, peers, compared, ...reading }: Item & { compared?: boolean }) {
+export function FileIdentity({ target, peers, compared, ...reading }: Item & { compared?: boolean }) {
   const o = { locale: reading.locale as never };
   return (
     <div className="min-w-0">
@@ -118,7 +118,15 @@ function FileIdentity({ target, peers, compared, ...reading }: Item & { compared
   );
 }
 
-function Facts({ details, locale }: { details: NonNullable<ReturnType<typeof technicalFacts>>; locale: string }) {
+export function Facts({
+  details,
+  locale,
+  compact,
+}: {
+  details: NonNullable<ReturnType<typeof technicalFacts>>;
+  locale: string;
+  compact?: boolean;
+}) {
   const o = { locale: locale as never };
   return (
     <div className="mt-2 space-y-2 border-s-2 ps-3" data-slot="software-file-technical">
@@ -126,7 +134,10 @@ function Facts({ details, locale }: { details: NonNullable<ReturnType<typeof tec
       {!details.facts.length && <p className="text-muted-foreground">{m.software_file_no_facts({}, o)}</p>}
       <dl className="space-y-2">
         {details.facts.map((row) => (
-          <div key={row.id} className="grid gap-x-4 sm:grid-cols-[minmax(7rem,1fr)_minmax(0,3fr)]">
+          <div
+            key={row.id}
+            className={compact ? 'min-w-0' : 'grid gap-x-4 sm:grid-cols-[minmax(7rem,1fr)_minmax(0,3fr)]'}
+          >
             <dt className="text-muted-foreground first-letter:uppercase" lang={row.label.lang ?? undefined}>
               {row.label.text}
             </dt>
@@ -152,6 +163,34 @@ function Facts({ details, locale }: { details: NonNullable<ReturnType<typeof tec
   );
 }
 
+export function useFileFacts(
+  scope: FileScope,
+  target: ReleaseDestination,
+  { locale, realm }: Reading,
+  open = true,
+  enabled = true,
+) {
+  const panel = useId();
+  const options = subjectPageQuery(target.id, locale, 'overview', realm, scope.requestedReader, scope.board);
+  const query = useQuery({
+    ...options,
+    queryKey: ['software-file', panel, scope.id, String(scope.revision), target.evidence[0]!.id, ...options.queryKey],
+    enabled: enabled && open,
+    gcTime: 0,
+    networkMode: 'always',
+    throwOnError: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const busy = open && (query.isPending || query.fetchStatus !== 'idle');
+  const result = open && !busy && query.isSuccess ? query.data : undefined;
+  const details = result?.kind === 'page' ? technicalFacts(scope, target.id, result.page, locale, realm) : undefined;
+  const removed =
+    open && !busy && !details && (query.isSuccess || (query.error instanceof PageReadError && !query.error.retryable));
+  const retry = open && !busy && !removed && !details;
+  return { panel, query, busy, details, removed, retry };
+}
+
 /** Choosing a shortlist file opens its technical reading. Other callers expand facts on demand. */
 export function FileRow({
   scope,
@@ -168,27 +207,10 @@ export function FileRow({
     onWithdraw?: (id: string) => void;
     decision?: FileDecision | undefined;
   }) {
-  const { locale, realm } = reading;
+  const { locale } = reading;
   const o = { locale: locale as never };
-  const panel = useId();
   const [open, setOpen] = useState(!!decision);
-  const options = subjectPageQuery(target.id, locale, 'overview', realm, scope.requestedReader, scope.board);
-  const query = useQuery({
-    ...options,
-    queryKey: ['software-file', panel, scope.id, String(scope.revision), target.evidence[0]!.id, ...options.queryKey],
-    enabled: !!decision && open,
-    gcTime: 0,
-    networkMode: 'always',
-    throwOnError: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const busy = open && (query.isPending || query.fetchStatus !== 'idle');
-  const result = open && !busy && query.isSuccess ? query.data : undefined;
-  const details = result?.kind === 'page' ? technicalFacts(scope, target.id, result.page, locale, realm) : undefined;
-  const removed =
-    open && !busy && !details && (query.isSuccess || (query.error instanceof PageReadError && !query.error.retryable));
-  const retry = open && !busy && !removed && !details;
+  const { panel, query, busy, details, removed, retry } = useFileFacts(scope, target, reading, open, !!decision);
   const action = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const restore = useRef(false);
