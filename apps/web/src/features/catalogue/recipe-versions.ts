@@ -11,6 +11,7 @@ export type CookingList = NonNullable<ReturnType<typeof cookingList>>;
 export type Ingredient = CookingList['rows'][number];
 export const sides = ['A', 'B'] as const;
 export type Side = (typeof sides)[number];
+export const versionFileLimit = 128 * 1024;
 
 export const validServings = (count: string) => /^[1-9]\d{0,125}$/.test(count);
 export const validAmount = (amount: string) =>
@@ -86,7 +87,7 @@ export function saveVersions(input: VersionInput) {
 }
 
 export async function openVersions(file: File, input: VersionInput) {
-  if (file.size > 131072) throw new Error('Oversized recipe file');
+  if (file.size > versionFileLimit) throw new Error('Oversized recipe file');
   const parsed = v.parse(
     fileSchema,
     JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())),

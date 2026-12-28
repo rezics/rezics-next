@@ -1,10 +1,8 @@
-/** Includes the supplied native page; retries do not consume successful requests. */
-export const RELATION_TRAVERSAL_LIMIT = 64;
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
 
 export type RelationProgress = {
-  successfulRequests: number;
-  cursors: readonly string[];
-  stopped?: 'cycle' | 'limit' | undefined;
+  history: CursorHistory | undefined;
+  stopped?: 'cycle';
 };
 
 export function relationCursor(body: Record<string, unknown>): string | undefined {
@@ -12,23 +10,13 @@ export function relationCursor(body: Record<string, unknown>): string | undefine
 }
 
 export function startRelationProgress(cursor: string | undefined): RelationProgress {
-  return { successfulRequests: 1, cursors: cursor ? [cursor] : [] };
+  return { history: cursor ? rememberCursor(undefined, cursor) : undefined };
 }
 
-/** Remember only issued continuations, bounded by the fixed traversal ceiling. */
 export function advanceRelationProgress(progress: RelationProgress, cursor: string | undefined): RelationProgress {
-  const successfulRequests = progress.successfulRequests + 1;
-  if (!cursor) return { ...progress, successfulRequests };
-  const stopped = progress.cursors.includes(cursor)
-    ? 'cycle'
-    : successfulRequests >= RELATION_TRAVERSAL_LIMIT
-      ? 'limit'
-      : undefined;
-  return {
-    successfulRequests,
-    cursors: stopped ? progress.cursors : [...progress.cursors, cursor],
-    stopped,
-  };
+  if (!cursor) return progress;
+  if (seenCursor(progress.history, cursor)) return { ...progress, stopped: 'cycle' };
+  return { history: rememberCursor(progress.history, cursor) };
 }
 
 /** Native refusals and authority failures must not become transport retries. */

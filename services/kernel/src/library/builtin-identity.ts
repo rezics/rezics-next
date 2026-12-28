@@ -38,3 +38,26 @@ export function builtinCollectionId(ownerAccountId: string, key: BuiltinCollecti
       throw new RangeError('Invalid builtin collection kind');
   }
 }
+
+/** Everything and Liked are always addressable before the profile-dependent state ID range. */
+export async function discoverBuiltinKeys(
+  owner: string,
+  after: string | null,
+  limit: number,
+  states: (
+    after: string | null,
+    limit: number,
+  ) => Promise<readonly Extract<DynamicBuiltinCollectionKey, { kind: 'state' }>[]>,
+): Promise<DynamicBuiltinCollectionKey[]> {
+  const everything = builtinCollectionId(owner, { kind: 'everything' });
+  const liked = builtinCollectionId(owner, { kind: 'liked' });
+  const keys: DynamicBuiltinCollectionKey[] = [];
+  if (after === null) keys.push({ kind: 'everything' });
+  if (keys.length < limit && (after === null || after === everything)) keys.push({ kind: 'liked' });
+  if (keys.length < limit) {
+    // Neither fixed identity has consumed any of the range ordered by state Collection ID.
+    const stateAfter = after === everything || after === liked ? null : after;
+    keys.push(...(await states(stateAfter, limit - keys.length)));
+  }
+  return keys;
+}

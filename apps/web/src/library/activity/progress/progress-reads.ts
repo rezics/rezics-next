@@ -547,7 +547,7 @@ async function readList(
   return { sessions: page.progressSessions.map((session) => presentSession(session)), next: page.next };
 }
 
-async function readDiscovery(
+export async function readProgressDiscovery(
   client: KernelClient,
   filter: Omit<ProgressIndexAddress, 'cursor'>,
   authorization: string,
@@ -647,6 +647,13 @@ async function readOne(client: KernelClient, sessionId: string, authorization: s
   return readLibraryResult(result).progressSession;
 }
 
+// A write changes the discovery generation. Reopen the reviewed session by ID without paging its history.
+export async function readProgressSessionCore(client: KernelClient, sessionId: string, authorization: string) {
+  const session = await readOne(client, sessionId, authorization);
+  if (session.id !== sessionId || session.state !== 'active') throw new StaleCursorError();
+  return presentSession(session, nativeProgressPresentation(session) ?? unavailablePresentation);
+}
+
 async function readChanges(client: KernelClient, sessionId: string, authorization: string, cursor?: string) {
   const result = await client.progressSessions({ sessionId }).changes.get({
     query: libraryListQuery(cursor),
@@ -696,7 +703,7 @@ export async function loadProgressIndex(
   const typedFilter = filter.state !== undefined || filter.mode !== undefined || filter.profileId !== undefined;
   const discovery = !subjectId || typedFilter;
   const read = discovery
-    ? (position?: string) => readDiscovery(client, filter, authorization, position)
+    ? (position?: string) => readProgressDiscovery(client, filter, authorization, position)
     : (position?: string) => readList(client, subjectId, authorization, position);
   let index: Awaited<ReturnType<typeof readIndexList>>;
   try {

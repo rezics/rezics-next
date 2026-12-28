@@ -5,6 +5,7 @@ import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { createRecordedKernelFetch, createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { gameShowcasePage } from '../src/kernel/fake/game-showcase';
+import { quayPackRelease } from '../src/kernel/fixtures/game-showcase';
 import { withComposedCommunity } from '../src/features/pages/subject-community';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { PageReadError } from '../src/features/pages/page-read-failure';
@@ -205,6 +206,19 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(missing.querySelector('[data-slot="rating-control-reserved"], #work-ratings')).toBeNull();
   });
 }
+
+test('a package with an uncounted empty preview offers the Global graph before declaring any result', async () => {
+  const page = structuredClone(gameShowcasePage(quayPackRelease.id));
+  const subject = subjectBody(page)!.subject;
+  delete subject.statements['rezics:requires'];
+  delete subject.relationCounts['rezics:requires'];
+  const reading = await renderPage(page);
+  const section = reading.querySelector('section[aria-labelledby="package-dependencies"]');
+  expect(section?.textContent).toContain(m.subject_package_dependencies());
+  expect(section?.textContent).not.toContain(m.subject_relation_empty_page());
+  subject.relationCounts['rezics:requires'] = 0;
+  expect((await renderPage(page)).querySelector('#package-dependencies')).toBeNull();
+});
 
 function withoutOwnFacts() {
   const page = structuredClone(recordedPage) as unknown as SubjectPageData;

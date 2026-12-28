@@ -3,9 +3,9 @@ import { EntityPicker } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, X } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
-import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
-import { searchContentSubjects } from './content-subject-search';
+import { mapPicker } from '../search/picker-suggestions';
+import { contentSubjectSearch } from './content-subject-search';
 
 export type ThemeChoice = { id: string; name: string };
 
@@ -31,12 +31,8 @@ export function ReviewThemePicker({
     viewport?.addEventListener('resize', revealSearch);
     return () => viewport?.removeEventListener('resize', revealSearch);
   }, [revealSearch]);
-  const search = useCallback(
-    async (text: string, signal: AbortSignal) => {
-      const results = await searchContentSubjects(text, signal, 'skos:Concept');
-      return results.filter((hit) => !value.some((item) => item.id === hit.id));
-    },
-    [value],
+  const search = mapPicker(contentSubjectSearch('skos:Concept'), (items) =>
+    items.filter((hit) => !value.some((item) => item.id === hit.id)),
   );
   const update = (items: ThemeChoice[]) => {
     if (disabled) return;
@@ -85,7 +81,7 @@ export function ReviewThemePicker({
         value={[]}
         search={search}
         placeholder={m.review_themes()}
-        src={coverSrc}
+        src={null}
         disabled={disabled || value.length >= REVIEW_TAG_LIMIT}
         onValueChange={(items) => {
           const choice = items[0];

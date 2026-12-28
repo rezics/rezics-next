@@ -23,6 +23,7 @@ const { createRootRoute, createRoute, createRouter, createMemoryHistory, RouterP
   await import('@tanstack/react-router');
 const { KnowledgeNavigationEntry } = await import('../src/knowledge/navigation-page');
 const { KnowledgeOutlineReading } = await import('../src/knowledge/navigation-reading');
+const { ReferenceFinder, firstReferencePage } = await import('../src/knowledge/reference-finder');
 const { KnowledgeNavigationReturnLink, knowledgeNavigationReturn } =
   await import('../src/knowledge/navigation-return-link');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -630,6 +631,45 @@ for (const organization of [false, true]) {
   });
 }
 
+test('changing the applied Subject keeps the chosen parent and ignores its former continuation', async () => {
+  const late = Promise.withResolvers<KnowledgeNavigationResult>();
+  const unfiltered: KnowledgeNavigationOperations['read'] = async (request) => {
+    if (request.cursor) return late.promise;
+    return request.kind === 'outline' && request.parentPlacementId
+      ? outline(request, { placements: [], next: 'unfiltered' })
+      : outline(request);
+  };
+  const reading = new KnowledgeOutlineReading(unfiltered, { request: rootAddress, breadcrumbs: [] });
+  await reading.open();
+  const actions = (parent: string | null) => reading.actions(parent, reading.getSnapshot().branches.get(parent)!);
+  actions(null).toggle(placement);
+  await Promise.resolve();
+  actions(placementId).more();
+  const calls: KnowledgeNavigationRequest[] = [];
+  const child = { ...placement, placementId: id(129), parentPlacementId: placementId, title: 'Last ferry' };
+  reading.filter(reading.getSnapshot(), async (request) => {
+    calls.push(request);
+    return outline(request, request.cursor ? { placements: [child] } : { placements: [], next: 'filtered' });
+  });
+  await Promise.resolve();
+  late.resolve({ state: 'denied' });
+  await late.promise;
+  const branch = () => reading.getSnapshot().branches.get(placementId)!;
+  expect(reading.getSnapshot().root).toBe(placementId);
+  expect(branch().frontier.breadcrumbs).toEqual([{ placementId, title: placement.title }]);
+  expect(branch().rows).toHaveLength(0);
+  actions(placementId).more();
+  await Promise.resolve();
+  const request = { ...rootAddress, parentPlacementId: placementId };
+  expect(calls).toEqual([request, { ...request, cursor: 'filtered' }]);
+  expect(branch().rows.map((row) => row.placement)).toEqual([child]);
+  reading.filter(reading.getSnapshot(), unfiltered);
+  await Promise.resolve();
+  expect(branch().frontier.request).toEqual(request);
+  expect(branch().next).toBe('unfiltered');
+  reading.retire();
+});
+
 test('retiring a returned branch discards its private breadcrumb labels and cursor', async () => {
   const reading = new KnowledgeOutlineReading(async () => ({ state: 'denied' }), {
     request: { ...rootAddress, parentPlacementId: placementId, cursor: 'private-return-cursor' },
@@ -645,4 +685,46 @@ test('retiring a returned branch discards its private breadcrumb labels and curs
   expect([...closed.branches.values()].flatMap((branch) => branch.rows)).toEqual([]);
   reading.retire();
   expect(reading.getSnapshot().branches.get(null)?.state).toBe('retired');
+});
+
+test('empty title windows in the reference picker do not rule out a match on another page', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const view = createRoot(host);
+  try {
+    await act(async () => {
+      view.render(
+        <ReferenceFinder
+          source={{
+            notebookId,
+            documentId: null,
+            current: () => true,
+            retire: () => {},
+            read: async () => ({ state: 'unavailable' }),
+            findTitles: async ({ cursor }) => ({
+              state: 'ready',
+              revision: { structureRevisionId, titleRevisionId: id(35) },
+              rows: cursor === 'hit' ? [{ documentId, placementId, title: 'Ferry log', ancestors: [] }] : [],
+              next: cursor === null ? 'hit' : cursor === 'hit' ? 'last' : null,
+            }),
+          }}
+          locale="en"
+          initial={firstReferencePage('title', 'Ferry')}
+          remember={() => {}}
+          inspect={() => {}}
+          close={() => {}}
+        />,
+      );
+    });
+    const next = () => act(async () => host.querySelector<HTMLButtonElement>('nav li:last-child button')!.click());
+    expect(host.textContent).toContain('More titles to check on the next page.');
+    await next();
+    expect(host.textContent).toContain('Ferry log');
+    await next();
+    expect(host.textContent).toContain('End of results');
+    expect(host.textContent).not.toContain('No matching titles in this notebook.');
+  } finally {
+    await act(async () => view.unmount());
+    host.remove();
+  }
 });

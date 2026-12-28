@@ -6,7 +6,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { kernelClient } from '../kernel/client';
 import { useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureQuery } from '../kernel/viewer-exposure';
-import { collectionCursor } from '../library/subject-collection-journey';
+import {
+  firstCollectionVisit,
+  nextCollectionVisit,
+  previousCollectionVisit,
+  type SubjectCollectionVisit,
+} from '../library/subject-collection-journey';
+import { admitMineCollectionsAddress } from '../library/collections/directory/mine-collections-address';
 import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -15,13 +21,15 @@ import type { FavoritesReader } from './current';
 import { collectionTarget } from './contract';
 import { loadSaveDestinationPage } from './destination-page';
 
-const readSaveDestinations = createServerFn({ method: 'GET' })
-  .validator((input: { subject: string; cursor?: string; subjectId?: string }) => {
+const readSaveDestinations = createServerFn({ method: 'POST' })
+  .validator((input: { subject: string; cursor?: string; subjectId?: string; title?: string }) => {
     if (typeof input?.subject !== 'string' || !input.subject || input.subject.length > 256)
       throw new Error('Invalid save destination reader');
     const subjectId =
       input.subjectId === undefined ? undefined : collectionTarget({ family: 'subject', id: input.subjectId }).id;
-    return { subject: input.subject, cursor: collectionCursor(input.cursor), subjectId };
+    const address = admitMineCollectionsAddress(input);
+    if (address.addressError) throw new Error('Invalid destination address');
+    return { subject: input.subject, cursor: address.cursor, title: address.title, subjectId };
   })
   .handler(async ({ data }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
@@ -32,6 +40,7 @@ const readSaveDestinations = createServerFn({ method: 'GET' })
       data.subject,
       data.cursor,
       data.subjectId,
+      data.title,
     );
   });
 
@@ -41,14 +50,17 @@ type Destinations = {
   failed: boolean;
   retry: () => void;
   restart: () => void;
-  next?: string;
-  append?: () => void;
+  title: string;
+  search: (title: string) => void;
+  next?: () => void;
+  previous?: () => void;
+  first?: () => void;
 };
 type Visit = { reader: FavoritesReader; locale: string; subjectId: string | undefined };
-type Page = { visit: Visit; cursors: string[]; earlier: Destinations['destinations'] };
+type Page = { visit: Visit; position: SubjectCollectionVisit; title: string };
 type Result = { page: Page; response: Awaited<ReturnType<typeof loadSaveDestinationPage>> };
 
-/** Keep reviewed list objects stable across appends. Closing or restarting retires every choice. */
+/** One owner page. A different reader, search or position retires the reviewed choices. */
 export function useSaveDestinations(
   reader: FavoritesReader | null,
   enabled: boolean,
@@ -60,7 +72,8 @@ export function useSaveDestinations(
   const currentReader = enabled && reader?.csrfToken && reader.current() ? reader : null;
   const active = admission === 'available' ? currentReader : null;
   const first = useMemo<Page | null>(
-    () => (active ? { visit: { reader: active, locale, subjectId }, cursors: [], earlier: [] } : null),
+    () =>
+      active ? { visit: { reader: active, locale, subjectId }, position: firstCollectionVisit(), title: '' } : null,
     [active, locale, subjectId],
   );
   const [position, setPosition] = useState<Page | null>(null);
@@ -74,11 +87,16 @@ export function useSaveDestinations(
     const request = new AbortController();
     const { reader, subjectId } = page.visit;
     const current = () => !request.signal.aborted && reader.current();
-    const cursor = page.cursors.at(-1);
+    const { cursor } = page.position;
     async function load(page: Page) {
       if (!current()) return;
       const response = await readSaveDestinations({
-        data: { subject: reader.subject, ...(subjectId ? { subjectId } : {}), ...(cursor ? { cursor } : {}) },
+        data: {
+          subject: reader.subject,
+          ...(subjectId ? { subjectId } : {}),
+          ...(cursor ? { cursor } : {}),
+          ...(page.title ? { title: page.title } : {}),
+        },
         signal: request.signal,
       });
       if (!current()) return;
@@ -97,34 +115,35 @@ export function useSaveDestinations(
 
   const response = result && result.page === page ? result.response : undefined;
   const loaded = response?.state === 'loaded' ? response : null;
-  function go(cursors: string[], earlier: Destinations['destinations'] = []) {
-    if (page?.visit.reader.current()) setPosition({ visit: page.visit, cursors, earlier });
+  function go(position: SubjectCollectionVisit, title = page?.title ?? '') {
+    if (page?.visit.reader.current()) setPosition({ visit: page.visit, position, title });
   }
   const next = loaded?.next;
-  const repeated = !!next && !!page?.cursors.includes(next);
-  const destinations = useMemo(() => {
-    const earlier = page?.earlier ?? [];
-    if (!loaded) return earlier;
-    const seen = new Set(earlier.map((row) => row.id));
-    const rows = [...earlier];
-    for (const row of loaded.destinations) {
-      if (seen.has(row.id)) continue;
-      seen.add(row.id);
-      rows.push({ ...row, title: row.title || m.library_archive_recovery_untitled() });
-    }
-    return rows;
-  }, [page, loaded]);
+  const repeated = !!next && next === page?.position.previousCursor;
+  const previous = page && previousCollectionVisit(page.position);
+  const destinations = useMemo(
+    () =>
+      (loaded?.destinations ?? []).map((row) => ({
+        ...row,
+        title: row.title || m.library_archive_recovery_untitled(),
+      })),
+    [loaded],
+  );
   return {
     destinations,
     loading: page ? !response : !!currentReader && admission === 'unknown',
     failed: repeated || (!!currentReader && admission === 'unavailable') || (!!response && !loaded),
-    restart: () => go([]),
+    title: page?.title ?? '',
+    restart: () => go(firstCollectionVisit(), ''),
+    search: (title) => go(firstCollectionVisit(), title),
+    ...(page?.position.cursor ? { first: () => go(firstCollectionVisit()) } : {}),
+    ...(previous ? { previous: () => go(previous) } : {}),
     retry: () => {
       if (admission === 'unavailable' && currentReader?.current()) {
         void client.invalidateQueries({ queryKey: viewerExposureQuery(currentReader).queryKey });
-      } else if (response?.state === 'expired' || repeated) go([]);
-      else if (page) go(page.cursors, page.earlier);
+      } else if (response?.state === 'expired' || repeated) go(firstCollectionVisit());
+      else if (page) go(page.position);
     },
-    ...(page && next && !repeated ? { next, append: () => go([...page.cursors, next], destinations) } : {}),
+    ...(page && next && !repeated ? { next: () => go(nextCollectionVisit(page.position, next)) } : {}),
   };
 }

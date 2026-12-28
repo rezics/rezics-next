@@ -44,10 +44,11 @@ function desktop() {
       current = { ...settings, defaultSaveDirectory: false, saveDirectory: review.proposed, revision: 'd'.repeat(64) };
       return review;
     }),
-    searchInstallGames: mock(async (_text: string) => []),
-    searchInstallPlatforms: mock(async (_text: string) => [
-      { id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' },
-    ]),
+    searchInstallGames: mock(async (_text: string) => ({ matches: [], next: null })),
+    searchInstallPlatforms: mock(async (_text: string, _cursor?: string) => ({
+      matches: [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }],
+      next: null as string | null,
+    })),
     readLocalGameSettings: mock(async () => current),
     reviewLocalGameLocations: mock(async () => ({
       revision: 'reviewed-paths',
@@ -125,14 +126,34 @@ test('an optional public lookup sends just typed text and saves the selected pla
     const Panel = localGameFrontend.panels.settings.Component;
     const props = desktop();
     props.api.readLocalGameSettings.mockResolvedValueOnce({ ...settings, installSource: { platform: 'other' } });
+    props.api.searchInstallPlatforms.mockImplementation(async (_query, cursor) =>
+      cursor
+        ? { matches: [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }], next: null }
+        : {
+            matches: Array.from({ length: 8 }, (_, i) => ({
+              id: '018943aa-abc' + i + '-4abc-9abc-0123456789ad',
+              title: 'Harbour',
+            })),
+            next: 'later',
+          },
+    );
     await act(async () => root.render(<Panel {...props} />));
     await input('platform', '  Harbour  ');
     expect(props.api.searchInstallPlatforms).not.toHaveBeenCalled();
     await click('Find platform');
     expect(props.api.searchInstallPlatforms.mock.calls).toEqual([['Harbour']]);
+    await click('Next page');
+    await click('Previous page');
+    await click('Next page');
+    expect(props.api.searchInstallPlatforms.mock.calls).toEqual([
+      ['Harbour'],
+      ['Harbour', 'later'],
+      ['Harbour'],
+      ['Harbour', 'later'],
+    ]);
     await click('Use Harbour');
     expect(text()).toContain('Harbour');
-    expect(text()).not.toContain('018943aa-abcd-4abc-9abc-0123456789ad');
+    expect(text()).toContain('018943aa-abcd-4abc-9abc-0123456789ad');
     expect(props.api.updateLocalGameSettings).not.toHaveBeenCalled();
     await click('Save settings');
     expect(props.api.updateLocalGameSettings).toHaveBeenCalledWith(

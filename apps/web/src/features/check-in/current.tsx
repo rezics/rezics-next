@@ -290,6 +290,10 @@ function ScopePanel({
                       placeholder={m.checkin_subject()}
                       src={coverSrc}
                       search={searchContributions}
+                      canSearchAll={(text) =>
+                        text.length <= checkInSubjectInputLimit && searchSubjectChoices.canSearchAll(text)
+                      }
+                      searchPage={searchSubjectChoices.page}
                       value={selection}
                       onValueChange={(selected) => {
                         setResult(null);

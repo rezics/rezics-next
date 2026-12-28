@@ -1,4 +1,8 @@
-import { maxVisualNovelSubjectQueryLength, type LauncherApi } from '@rezics/launcher-contract';
+import {
+  maxSubjectSearchCursorLength,
+  maxVisualNovelSubjectQueryLength,
+  type LauncherApi,
+} from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
 import type { DesktopVisualNovelCandidate, DesktopVisualNovelScan, Picker } from '../../shared/desktop';
 import type { PluginDesktopCommand } from '../../shared/desktop-commands';
@@ -35,14 +39,18 @@ export function visualNovelDesktop(
       ...visualNovelJournalDesktop(core, pick, savePath),
       ...catalog.handlers,
       ...visualNovelPresetsDesktop(core, chosen, clearPaths),
-      async searchVisualNovelSubjects(query, request) {
+      async searchVisualNovelSubjects(query, request, cursor) {
         const input = text(query, maxVisualNovelSubjectQueryLength);
         const id = optionalText(request, 64) ?? randomUUID();
         if (subjectSearches.has(id)) throw new Error('This search is already in progress.');
         const controller = new AbortController();
         subjectSearches.set(id, controller);
         try {
-          return await core.searchVisualNovelSubjects(input, controller.signal);
+          return await core.searchVisualNovelSubjects(
+            input,
+            controller.signal,
+            cursor === undefined ? undefined : text(cursor, maxSubjectSearchCursorLength),
+          );
         } finally {
           subjectSearches.delete(id);
         }

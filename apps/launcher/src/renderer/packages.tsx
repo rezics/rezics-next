@@ -1,4 +1,5 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { firstPickerPage, pickerPages, type PickerPosition } from '@rezics/ui/entity-picker-pages';
 import { Identifier } from './identifier';
 import type {
   CatalogPackage,
@@ -21,7 +22,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { ArrowDown, ArrowUp, Download, Package, Search } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
@@ -995,6 +996,51 @@ function requirements(release: CatalogRelease): string {
     : `Minecraft ${target.gameVersion} · Fabric`;
 }
 
+function ModrinthPager({
+  kind,
+  status,
+  previous,
+  next,
+  first,
+  disabled,
+}: {
+  kind: 'projects' | 'versions';
+  status: string;
+  previous: (() => void) | undefined;
+  next: (() => void) | undefined;
+  first?: boolean;
+  disabled: boolean;
+}) {
+  const summary = useRef<HTMLSpanElement>(null);
+  function move(action?: () => void) {
+    if (!action || disabled) return;
+    summary.current?.focus();
+    action();
+  }
+  return (
+    <nav
+      className="actions"
+      aria-label={'Modrinth ' + kind}
+      onKeyDown={(event) => {
+        const action = event.key === 'PageDown' ? next : event.key === 'PageUp' ? previous : undefined;
+        if (disabled || !action) return;
+        event.preventDefault();
+        move(action);
+      }}
+    >
+      <span ref={summary} role="status" tabIndex={-1} className="muted">
+        {status}
+      </span>
+      <Button size="sm" variant="outline" disabled={disabled || !previous} onClick={() => move(previous)}>
+        {first ? 'First' : 'Previous'} {kind}
+      </Button>
+      <Button size="sm" variant="outline" disabled={disabled || !next} onClick={() => move(next)}>
+        Next {kind}
+      </Button>
+    </nav>
+  );
+}
+
 function ModrinthBrowser({
   target,
   api,
@@ -1012,32 +1058,66 @@ function ModrinthBrowser({
 }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ModrinthProject>();
-  const load = useCallback(() => api.searchMods(instanceId, query), [api, instanceId, query]);
-  const scope = useMemo(() => ({ api, instanceId }), [api, instanceId]);
+  const [position, setPosition] = useState(firstPickerPage);
+  const cursor = position.cursors.at(-1);
+  const load = useCallback(() => api.searchMods(instanceId, query, cursor), [api, instanceId, query, cursor]);
+  const scope = useMemo(() => ({ api, instanceId, query }), [api, instanceId, query]);
   const mods = useCatalogueRead(load, scope);
+  const page = mods.data;
+  const { previous, following } = pickerPages(position, page?.nextCursor);
+  const paged = !!(previous || following || (mods.pending && page));
+  const peers = identityPeers(
+    page?.items ?? [],
+    (mod) => mod.id,
+    (mod) => [mod.title],
+  );
+  function move(target: PickerPosition) {
+    setSelected(undefined);
+    setPosition(target);
+  }
   return (
     <>
       <SearchField
         placeholder="Search Modrinth"
         suggestions
         search={(next) => {
-          setSelected(undefined);
-          if (query === next) mods.reload();
-          else setQuery(next);
+          move(firstPickerPage);
+          if (next === query && !cursor) mods.reload();
+          setQuery(next);
         }}
       />
+      {paged && (
+        <ModrinthPager
+          kind="projects"
+          status={'Page ' + position.number}
+          previous={previous && (() => move(previous))}
+          next={following && (() => move(following))}
+          first={previous?.number === 1 && position.number > 2}
+          disabled={mods.pending}
+        />
+      )}
       {mods.pending && !mods.data && <Pending>Finding compatible Modrinth projects…</Pending>}
       <Failure error={mods.error} retry={mods.reload} />
-      {!mods.error && mods.data?.length === 0 && (
-        <EmptyState density="compact" headingLevel={3} title="No compatible mods found." />
+      {page?.truncated && !mods.pending && (
+        <p role="status" className="muted">
+          Modrinth has more projects than it can show here. Narrow your search.
+        </p>
       )}
-      {!mods.error && mods.data && (
+      {!mods.error && !page?.truncated && page?.items.length === 0 && (
+        <EmptyState
+          density="compact"
+          headingLevel={3}
+          title={cursor ? 'No projects on this page.' : 'No compatible mods found.'}
+        />
+      )}
+      {!mods.error && page && (
         <ul className="rows" aria-busy={mods.pending || undefined}>
-          {mods.data?.map((mod) => (
+          {page.items.map((mod) => (
             <li key={mod.id} className="row-item">
               <div className="row-content">
                 <div className="row-text">
                   <strong>{mod.title}</strong>
+                  {(paged || peers.has(mod.id)) && <Identifier label="Project" value={mod.id} full />}
                   <span className="muted">{mod.summary}</span>
                   {installed.some(({ id }) => id === 'modrinth:' + mod.id) && (
                     <Badge variant="secondary">Installed here</Badge>
@@ -1046,7 +1126,7 @@ function ModrinthBrowser({
                 <Button
                   variant="outline"
                   aria-expanded={selected?.id === mod.id}
-                  aria-label={'Versions for ' + mod.title}
+                  aria-label={'Versions for ' + mod.title + (paged || peers.has(mod.id) ? ' ' + mod.id : '')}
                   disabled={mods.pending}
                   onClick={() => setSelected((current) => (current?.id === mod.id ? undefined : mod))}
                 >
@@ -1072,6 +1152,8 @@ function ModrinthBrowser({
   );
 }
 
+const versionsPerPage = 12;
+
 function ModrinthVersions({
   api,
   target,
@@ -1092,14 +1174,50 @@ function ModrinthVersions({
   const load = useCallback(() => api.modVersions(instanceId, projectId), [api, instanceId, projectId]);
   const versions = useCatalogueRead(load);
   const [stableOnly, setStableOnly] = useState(false);
-  const matches = versions.data?.filter((release) => release.projectId === projectId);
-  const releases = matches?.filter((release) => !stableOnly || release.channel === 'release');
-  const peers = identityPeers(
-    releases ?? [],
-    (item) => item.id,
-    (item) => [item.title, item.version, item.channel, item.id === installedReleaseId],
+  const [filter, setFilter] = useState('');
+  const [start, setStart] = useState(0);
+  const matches = useMemo(
+    () => versions.data?.filter((release) => release.projectId === projectId),
+    [versions.data, projectId],
   );
+  const peers = useMemo(
+    () =>
+      identityPeers(
+        matches ?? [],
+        (item) => item.id,
+        (item) => [item.version],
+      ),
+    [matches],
+  );
+  const term = filter.trim().toLowerCase();
+  const hasPreviews = useMemo(
+    () => matches?.some((release) => release.channel && release.channel !== 'release'),
+    [matches],
+  );
+  const releases = useMemo(
+    () =>
+      !term && !stableOnly
+        ? matches
+        : matches?.filter(
+            (release) =>
+              (!stableOnly || release.channel === 'release') &&
+              (!term ||
+                [release.title, release.version, release.id].some((value) => value.toLowerCase().includes(term))),
+          ),
+    [matches, stableOnly, term],
+  );
+  const end = start + versionsPerPage;
+  const previous = start > 0 ? () => setStart(start - versionsPerPage) : undefined;
+  const next = releases && end < releases.length ? () => setStart(end) : undefined;
   const [selected, setSelected] = useState<string>();
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const rows = list.current;
+    // A project opened near the bottom of a narrow panel may otherwise show no choices.
+    if (rows?.closest('.row-item')?.contains(rows.ownerDocument.activeElement)) {
+      rows.firstElementChild?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [releases, start]);
   const returnFocus = useRef<HTMLButtonElement>(null);
   function closeReview() {
     setSelected(undefined);
@@ -1109,33 +1227,87 @@ function ModrinthVersions({
     <div className="version-list">
       <Failure error={versions.error} retry={versions.reload} />
       {versions.pending && <Pending>Checking compatible versions…</Pending>}
-      {matches?.some((release) => release.channel && release.channel !== 'release') && (
-        <Button
-          size="sm"
-          variant="outline"
+      {matches && (matches.length > versionsPerPage || hasPreviews) && (
+        <div className="actions">
+          {matches.length > versionsPerPage && (
+            <Input
+              type="search"
+              name="modVersion"
+              aria-label={'Filter versions for ' + projectTitle}
+              placeholder="Version, title or release ID"
+              className="min-w-0 flex-1 basis-48"
+              value={filter}
+              disabled={!!selected}
+              onChange={(event) => {
+                setFilter(event.target.value);
+                setStart(0);
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                const move = event.key === 'PageDown' ? next : event.key === 'PageUp' ? previous : undefined;
+                if (!move) return;
+                event.preventDefault();
+                move();
+              }}
+            />
+          )}
+          {hasPreviews && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!!selected}
+              aria-pressed={stableOnly}
+              onClick={() => {
+                setStableOnly(!stableOnly);
+                setStart(0);
+              }}
+            >
+              Stable releases only
+            </Button>
+          )}
+        </div>
+      )}
+      {releases && releases.length > versionsPerPage && (
+        <ModrinthPager
+          kind="versions"
+          status={`${start + 1}–${Math.min(end, releases.length)} of ${releases.length}`}
+          previous={previous}
+          next={next}
           disabled={!!selected}
-          aria-pressed={stableOnly}
-          onClick={() => setStableOnly(!stableOnly)}
-        >
-          Stable releases only
-        </Button>
+        />
       )}
       {releases?.length === 0 && (
         <EmptyState
           density="compact"
           headingLevel={4}
-          title={stableOnly ? 'No stable release in these results.' : 'No compatible releases.'}
+          title={
+            term
+              ? 'No matching versions.'
+              : stableOnly
+                ? 'No stable release in these results.'
+                : 'No compatible releases.'
+          }
         />
       )}
-      <ul className="rows" aria-busy={versions.pending || undefined}>
-        {releases?.map((release) => (
+      <ul
+        className="rows"
+        ref={list}
+        aria-label={'Versions for ' + projectTitle}
+        aria-busy={versions.pending || undefined}
+      >
+        {releases?.slice(start, end).map((release) => (
           <li key={release.id} className="row-item">
             <div className="row-content">
               <div className="row-text">
                 <strong>{release.title}</strong>
                 {release.title !== release.version && <span className="muted">{release.version}</span>}
-                {peers.has(release.id) && (
-                  <Identifier value={release.id} label="Release" peers={peers.get(release.id)} />
+                {(peers.has(release.id) || release.id.toLowerCase() === term) && (
+                  <Identifier
+                    value={release.id}
+                    label="Release"
+                    peers={peers.get(release.id)}
+                    full={release.id.toLowerCase() === term}
+                  />
                 )}
                 {release.channel && (
                   <Badge variant={release.channel === 'release' ? 'outline' : 'secondary'}>

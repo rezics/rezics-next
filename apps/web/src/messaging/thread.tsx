@@ -96,6 +96,7 @@ function ActiveConversation({
   const { run } = useMessagingCommands(port, closed);
   const historyDenied = history.first?.kind === 'denied';
   const historyClosed = history.first?.kind === 'closed';
+  const atLatest = !history.returns;
   const [readTarget, setReadTarget] = useState<string | null>(null);
   const [accessCheck, setAccessCheck] = useState<'pending' | 'unavailable' | null>(null);
   const accessPending = useRef(false);
@@ -110,6 +111,10 @@ function ActiveConversation({
   }, [closed, conversation.membershipId, historyClosed, historyDenied, outbox.retire, refresh, retireMembership]);
 
   useEffect(() => {
+    if (!atLatest) {
+      setReadTarget(null);
+      return;
+    }
     if (
       !readTarget ||
       accessCheck ||
@@ -143,6 +148,7 @@ function ActiveConversation({
     };
   }, [
     accessCheck,
+    atLatest,
     conversation.membershipId,
     conversation.readThroughMessageId,
     conversationId,
@@ -161,6 +167,7 @@ function ActiveConversation({
 
   async function refreshAfterSend(result: Awaited<ReturnType<typeof outbox.send>>) {
     if (result?.kind === 'ready' || result?.kind === 'invalid') {
+      if (result.kind === 'ready') history.returns?.latest();
       refresh();
       return;
     }
@@ -224,6 +231,7 @@ function ActiveConversation({
         {...(conversation.members ? { members: conversation.members } : {})}
         state={historyReady ? 'ready' : history.first ? 'error' : 'loading'}
         hasOlder={history.hasMore}
+        returns={history.returns}
         loadingOlder={history.loadingMore}
         olderError={history.olderError}
         onLoadOlder={() => void history.more()}
@@ -231,7 +239,7 @@ function ActiveConversation({
         onRetryMessage={(key) => {
           if (maySend) void outbox.retry(key).then(refreshAfterSend);
         }}
-        onReadThrough={setReadTarget}
+        onReadThrough={atLatest ? setReadTarget : undefined}
       />
       {conversation.canSend === false ? (
         <p role="status" className="border-t py-3 text-sm text-muted-foreground">

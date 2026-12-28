@@ -11,7 +11,8 @@ The consumer uses the normally generated directory and point routes without hand
 generator changes. Labels use native question text; grain, revision, scale and all control/error text have all eight
 launch-locale messages. The initial anonymous Home preload remains unselected.
 
-The receiver validates the installed `RatingQuestionView` shape, including its optional `realmId`, `meaning`,
+The receiver accepts labels of up to 200 Unicode code points. It validates the installed `RatingQuestionView` shape,
+including its optional `realmId`, `meaning`,
 `canonicalLabel`, `labelRevision` and `lifecycle` fields. Global Home omits Realm selection. A directory response
 containing any Realm-scoped or retired entry is unavailable; an active Realm-scoped point is denied, and an explicitly retired
 point is lost. Neither case clears the selected ID or chooses another question. Refresh retries that exact ID;
@@ -34,7 +35,9 @@ remount. Private feed and selected metadata stay outside the reusable Home query
 payload.
 The route's locale, subject and CSRF remount fences those abortable requests as well.
 
-An operational directory failure retains the exact attempted cursor for an explicit retry. A stale or invalid
+**First page** reloads the beginning from any later page, including the last one. The selection stays visible
+even when it belongs to another page. An operational failure on a later page also offers First page alongside
+an explicit retry at the exact attempted cursor. A stale or invalid
 frontier requires the explicit restart action, which removes that cursor while retaining the selection. A valid
 empty page with `next` remains page-local empty copy and offers deliberate continuation. No option hydration,
 directory refill, question vote read, total, Realm discovery or all-question accumulation is added.

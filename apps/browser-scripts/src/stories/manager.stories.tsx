@@ -132,6 +132,36 @@ export const Community: Story = {
   },
 };
 
+export const CommunityDirectory: Story = {
+  name: 'Beyond eight releases and twelve file locations',
+  args: { visit: 'communityDirectory' },
+  async play({ canvas, userEvent }) {
+    const search = await canvas.findByRole('textbox', { name: 'Package release name, link or ID' });
+    await waitFor(() => expect(search).toBeEnabled());
+    await userEvent.type(search, 'Tides{Enter}');
+    const review = await canvas.findAllByRole('button', { name: /^Review file evidence for / });
+    await expect(review).toHaveLength(8);
+    await userEvent.click(review[4]!);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to results' }));
+    await expect(canvas.getAllByRole('button', { name: /^Review file evidence for / })[4]).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: 'Next releases' }));
+    await expect(await canvas.findByText(/North Pier/)).toBeVisible();
+    await userEvent.keyboard('{PageUp}');
+    await canvas.findByRole('button', { name: 'Next releases' });
+    await userEvent.keyboard('{PageDown}');
+    await userEvent.click(await canvas.findByRole('button', { name: /^Review file evidence for .*97e7/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Next locations' }));
+    await expect(await canvas.findByText(/mirror-13/)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Next locations' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Previous locations' }));
+    await expect(await canvas.findByText(/mirror-12/)).toBeVisible();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'https://rezics.com/en/subjects/6c524b78-97e7-4000-830d-000000001200{Enter}');
+    await expect(await canvas.findByRole('button', { name: 'Next locations' })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: 'Back to results' })).toBeNull();
+  },
+};
+
 export const Editor: Story = { name: 'New script in the editor', args: { visit: 'editor' } };
 export const SaveConflict: Story = {
   name: 'Correct a version after a rejected save',

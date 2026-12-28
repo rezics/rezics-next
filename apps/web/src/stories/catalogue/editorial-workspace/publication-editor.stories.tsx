@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { defaultParseSearch } from '@tanstack/react-router';
 import { allowedCreateAuthority, type CreateAuthority } from '../../../features/catalogue/identity-intake';
-import { relationTargetSearch } from '../../../features/catalogue/relation-editor-search';
+import { relationPicker } from '../../../features/catalogue/relation-editor-search';
 import recorded from '../../../kernel/recorded/search.json';
 import { PublicationEditor } from '../../../features/catalogue/publication-editor-form';
 import { publicationEditorHref, publicationEditorSearch } from '../../../features/catalogue/publication-editor-address';
@@ -178,7 +178,7 @@ function IsbnHandoffStory() {
             isbn={handoffIsbn}
             locale={locale}
             guest={false}
-            search={(text, signal) => relationTargetSearch(text, signal, locale, 'publicationBook')}
+            search={relationPicker(locale, 'publicationBook')}
             onNavigate={(href) => {
               const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
               if (address.isbn === handoffIsbn) setWork(address.work);

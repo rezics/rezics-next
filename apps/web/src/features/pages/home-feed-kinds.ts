@@ -1,6 +1,7 @@
 import { parseDiscoveryFilter } from '@rezics/filter';
 import { pickText } from '@rezics/composition';
 import type { DiscoveryKinds, DiscoveryKindsState } from '../../search/discovery';
+import { KindContinuationLedger } from '../../search/kind-continuation';
 
 /** The same native literal admission used by Content; identity is never normalized. */
 export function homeFeedKind(value: unknown): string | undefined {
@@ -39,6 +40,7 @@ export type HomeKindsReader = (cursor: string | undefined, signal: AbortSignal) 
 type Snapshot = {
   status: DiscoveryKindsState['status'] | 'idle';
   kinds?: HomeKinds;
+  laterPage?: boolean;
   selected?: HomeKindChoice | undefined;
 };
 
@@ -48,6 +50,7 @@ export function createHomeKindChoices(read: HomeKindsReader) {
   let generation = 0;
   let pending: AbortController | undefined;
   let attempted: string | undefined;
+  let directory: KindContinuationLedger | undefined;
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of listeners) listener();
@@ -98,10 +101,18 @@ export function createHomeKindChoices(read: HomeKindsReader) {
       }
       if (current !== generation || controller.signal.aborted) return;
       pending = undefined;
-      snapshot =
-        result.status === 'ready'
-          ? { ...snapshot, status: 'ready', kinds: result.kinds }
-          : { ...snapshot, status: result.status };
+      if (result.status === 'ready') {
+        const ids = result.kinds.values.map(({ id }) => id);
+        if (cursor && !directory?.accept(cursor, ids, result.kinds.next)) {
+          snapshot = { ...snapshot, status: 'restart' };
+        } else {
+          if (!cursor) directory = new KindContinuationLedger(ids);
+          snapshot = { ...snapshot, status: 'ready', kinds: result.kinds, laterPage: !!cursor };
+        }
+      } else {
+        const restart = cursor && result.status === 'unavailable' && result.retryable === false;
+        snapshot = { ...snapshot, status: restart ? 'restart' : result.status };
+      }
       emit();
     },
     retryCursor: () => (snapshot.status === 'restart' ? undefined : attempted),

@@ -73,10 +73,12 @@ Agents can update the Subject associations of existing visual novels in a batch.
 expected Subject ID under the instance lock. A conflict returns the current instance and a retry with
 the desired association already in place succeeds without writing. The local change keeps save history.
 An agent can submit up to 100 ordered queries with `search-vn-batch`. Each query accepts the same title,
-Subject ID or canonical REZICS URL as `search-vn`. Results keep the input index and report matches, an
-empty match list or a row error. Equal trimmed queries share one lookup, up to four distinct lookups
+Subject ID or canonical REZICS URL as `search-vn`. Each successful row includes up to eight matches and
+the next cursor or `null`. [Send the original query with its cursor](../apps/launcher/games.md) to
+continue even after an empty page. Results keep the input index and report row errors separately.
+Equal trimmed queries with the same cursor share one lookup, up to four distinct lookups
 run concurrently per batch, and interruption cancels the in-flight lookups. The batch sends query
-text or a Subject ID through the shared public Subject client. The agent chooses which results to
+text or a Subject ID and any continuation through the shared public Subject client. The agent chooses which results to
 apply separately through `link-vn`.
 For cross-device profiles, saves and reviewed transfers, see [Data and sync](launcher/cloud-sync.md).
 On first use, choose **Sign in to REZICS** or **Offline mode**. Both open the local Library.
@@ -222,6 +224,8 @@ choice of a public visual novel Subject. When local inspection finds a title, th
 that title with one action. Inspecting the installation does not start a search. Typing or clearing another
 search keeps the existing association. Selecting a result or explicitly removing the link edits it. The picker
 uses the shared EntityPicker and public Subject APIs through [`@rezics/client`](../packages/client).
+Use **Next page** and **Previous page**, or Page Down and Page Up in the search field, to compare
+matches by their descriptions and exact references. Arrow keys move between matches and Enter chooses one.
 Pasting a Subject ID or a canonical Subject page link from the configured REZICS website reads that exact public
 entry and shows its title for selection, even when the title index is unavailable. The client extracts the
 ID from the link before making the request. Settings reads the public title for the exact ID stored on the

@@ -27,6 +27,7 @@ import {
   animePageSubjectRead,
   animeProfiles,
   animeRealm,
+  screenQuestion,
   animeRelated,
   animeRelease,
   animeSeasons,
@@ -60,6 +61,7 @@ import {
   workThreadReadingPage,
   openingPostLocation,
 } from './book-review-fixtures';
+import { votePairKey } from '../../ratings/own-votes/inventory';
 import { GLOBAL, QUESTION, ratingsFixtures, ratingPopulationRealms } from './ratings';
 import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
@@ -173,7 +175,7 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   if (!scenario) return;
   for (const id of [anime.id, animeSeasons[0]!.id, animeSpecial.id]) {
     entries.set(id, { state: activeState(id)!, audience: 'private', revision: 1 });
-    votes.set(id, { units: 17, audience: 'private', revision: 1 });
+    votes.set(votePairKey({ targetId: id, questionId: QUESTION }), { units: 17, audience: 'private', revision: 1 });
     if (id !== animeSpecial.id) progress.set(id, { amount: '3', revision: 1, state: 'active', completedAt: null });
   }
 }
@@ -438,6 +440,20 @@ export function animeShowcasePage(
       if (summary) reads[key] = { status: 200, body: summary };
     } else if (read.kind === 'subjectThreads') {
       const member = options.member ?? false;
+      if (id === anime.id && read.place === animeRealm && read.threadKind === 'review') {
+        const rows = matchingBookReviews([visitorReview(member)], read.reviewQuery, read.sort);
+        reads[key] = {
+          status: 200, body: {
+            ...communityThreadPage('review', anime, rows, null, animeRealm,
+              communityCurrentEntry('review', anime, animeRealm, member ? 'allowed' : 'sign-in'),
+              'Observatory night visitors'),
+            reviewTotal: { state: 'exact', value: rows.length },
+            ...(read.sort ? { sort: read.sort } : {}),
+            ...(read.reviewQuery ? { reviewQuery: read.reviewQuery } : {}),
+          },
+        };
+        continue;
+      }
       reads[key] = {
         status: 200,
         body: showcaseThreadPage({
@@ -532,20 +548,23 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
 const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   const id = match?.[1];
   if (!isAnimeShowcase(id)) return;
+  const questionId = match?.[2];
+  if (!questionId || (questionId !== QUESTION && (id !== anime.id || questionId !== screenQuestion.id))) return;
+  const pair = votePairKey({ targetId: id, questionId });
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (request.method === 'PUT') {
     const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
-    votes.set(id, {
+    votes.set(pair, {
       units,
-      audience: audience ?? votes.get(id)?.audience ?? 'private',
-      revision: (votes.get(id)?.revision ?? 0) + 1,
+      audience: audience ?? votes.get(pair)?.audience ?? 'private',
+      revision: (votes.get(pair)?.revision ?? 0) + 1,
     });
   }
   if (request.method === 'DELETE') {
-    votes.delete(id);
+    votes.delete(pair);
     return { status: 204 };
   }
-  const vote = votes.get(id);
+  const vote = votes.get(pair);
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
 
@@ -612,6 +631,11 @@ const progressAnswer: NonNullable<FakeRoute['story']> = async ({ request, match 
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/rating-questions/' + screenQuestion.id,
+    story: () => ({ status: 200, ...screenQuestion }),
+  },
   { method: 'POST', path: '/v1/pages:read', story: pageAnswer },
   {
     method: 'GET',

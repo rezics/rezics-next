@@ -7,7 +7,7 @@ import { ArrowUpRight, Plus } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { entryFeedback, type EntryChoice, type EntryFeedback } from '../entry-lookup';
+import { entryFeedback, entryInput, type EntryChoice, type EntryFeedback } from '../entry-lookup';
 import { AuthorFields } from './author-fields';
 import { prepareAuthors, type Author } from './authors';
 import type { Filter, Finder } from './find';
@@ -73,6 +73,8 @@ export function FinderField({
           value={[]}
           src={coverSrc}
           className="[&_[role=option]_.line-clamp-2]:line-clamp-none"
+          canSearchAll={(text) => entryInput(text).kind === 'name'}
+          searchPage={find.page && ((text, signal, cursor) => find.page!(text, signal, cursor, filter))}
           search={async (text, signal) => {
             const result = await find(text, filter, signal);
             signal.throwIfAborted();

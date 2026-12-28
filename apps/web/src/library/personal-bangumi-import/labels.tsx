@@ -1,7 +1,8 @@
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ImportLabelReferences, ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { usePageResultFocus } from '../use-page-result-focus';
 import { m } from '../../paraglide/messages.js';
 import type {
   BangumiCommand,
@@ -10,7 +11,6 @@ import type {
   BangumiLabelApplyData,
   BangumiLabelPanelState,
   BangumiLabelState,
-  BangumiTag,
 } from './contract';
 import { newCommandKey } from './contract';
 import { ImportAction } from '../../features/import-review/controls';
@@ -29,6 +29,7 @@ export function emptyBangumiLabelPanel(rowRevision: string | null): BangumiLabel
     newNames: {},
     queries: {},
     options: {},
+    selectedLabels: {},
     searchState: {},
     labels: null,
     result: null,
@@ -42,6 +43,10 @@ export function emptyBangumiLabelPanel(rowRevision: string | null): BangumiLabel
 
 function textValue(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value)!;
+}
+
+function tagNumber(sourceIndex: number) {
+  return sourceIndex + 1;
 }
 
 function evidenceLabel(evidence: string): string {
@@ -105,6 +110,12 @@ export function BangumiLabelAdoption({
   const mounted = useRef(true);
   const tagReadEpoch = useRef(0);
   const searchEpoch = useRef(0);
+  const searchFocus = usePageResultFocus(visit);
+  const [searchIndex, setSearchIndex] = useState<number>();
+  const searchResult = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!current?.busy) searchFocus.settle(visit.current() && !disabled ? searchResult.current : null);
+  }, [current, disabled, visit]);
   const assignmentEpoch = useRef(0);
   const [tagReadRetry, setTagReadRetry] = useState<{
     rowRevision: string;
@@ -223,8 +234,10 @@ export function BangumiLabelAdoption({
     }
   }
 
-  async function search(index: number, fallback: string) {
+  async function search(index: number, fallback: string, source: HTMLElement, cursor?: string) {
     if (!current || disabled || current.busy || current.command || !visit.current()) return;
+    searchFocus.capture(source);
+    setSearchIndex(index);
     const expectedVisit = latest.current.visit;
     const expectedSubjectId = latest.current.subjectId;
     const request = ++searchEpoch.current;
@@ -242,21 +255,14 @@ export function BangumiLabelAdoption({
       notice: null,
     }));
     try {
-      const response = await port.searchLabels(query);
+      const response = await port.searchLabels(query, cursor);
       if (!isCurrentSearch()) return;
-      if (response.kind !== 'label-options') {
-        update((state) => ({
-          ...state,
-          busy: false,
-          searchState: { ...state.searchState, [index]: 'unavailable' },
-          notice: null,
-        }));
-        return;
-      }
+      if (response.kind !== 'label-options' || (cursor && response.next === cursor))
+        throw new Error('Unavailable label page');
       update((state) => ({
         ...state,
         busy: false,
-        options: { ...state.options, [index]: response.labels },
+        options: { ...state.options, [index]: { labels: response.labels, next: response.next } },
         searchState: { ...state.searchState, [index]: 'loaded' },
         notice: null,
       }));
@@ -265,7 +271,7 @@ export function BangumiLabelAdoption({
       update((state) => ({
         ...state,
         busy: false,
-        searchState: { ...state.searchState, [index]: 'unavailable' },
+        searchState: { ...state.searchState, [index]: cursor ? 'next-unavailable' : 'unavailable' },
         notice: null,
       }));
     }
@@ -482,7 +488,6 @@ export function BangumiLabelAdoption({
 
   const page = current.pages[current.pageIndex];
   const failedTagRead = tagReadRetry?.rowRevision === rowRevision ? tagReadRetry : null;
-  const allTags: BangumiTag[] = current.pages.flatMap((item) => item.tags);
   const selectedCount = Object.keys(current.mappings).length;
   const selectedMappings = Object.entries(current.mappings)
     .map(([index, target]) => ({ index: Number(index), target }))
@@ -585,10 +590,20 @@ export function BangumiLabelAdoption({
                 {page.tags.map((tag) => {
                   const target = current.mappings[tag.index];
                   const chosen = target && ('labelId' in target ? labelName(current, target.labelId) : target.name);
+                  const options = current.options[tag.index];
+                  const status = current.searchState[tag.index];
+                  const resultRef =
+                    tag.index === searchIndex
+                      ? (element: HTMLElement | null) => {
+                          searchResult.current = element;
+                        }
+                      : undefined;
                   const query = current.queries[tag.index] ?? tag.proposedName ?? textValue(tag.value);
                   return (
                     <li key={tag.index} className="min-w-0 space-y-3 py-3" data-bangumi-tag-index={tag.index}>
-                      <p className="text-sm font-medium">{m.library_bangumi_label_tag_index({ index: tag.index })}</p>
+                      <p className="text-sm font-medium">
+                        {m.library_bangumi_label_tag_index({ index: tagNumber(tag.index) })}
+                      </p>
                       <p className="h-auto break-words">
                         <span className="font-medium">{m.library_bangumi_label_source_text()}</span>{' '}
                         {textValue(tag.value)}
@@ -600,7 +615,7 @@ export function BangumiLabelAdoption({
                         </p>
                       ) : null}
                       {target ? (
-                        <p className="h-auto break-words" data-bangumi-label-target={tag.index}>
+                        <p role="status" className="h-auto break-words" data-bangumi-label-target={tag.index}>
                           {'labelId' in target && !chosen ? (
                             <>
                               {m.library_anilist_labels_native_label()}{' '}
@@ -675,7 +690,7 @@ export function BangumiLabelAdoption({
                               update((state) => ({
                                 ...state,
                                 queries: { ...state.queries, [tag.index]: event.target.value },
-                                options: { ...state.options, [tag.index]: [] },
+                                options: { ...state.options, [tag.index]: { labels: [], next: null } },
                                 searchState: { ...state.searchState, [tag.index]: 'idle' },
                                 notice: null,
                               }));
@@ -685,27 +700,32 @@ export function BangumiLabelAdoption({
                             type="button"
                             variant="outline"
                             disabled={disabled || current.busy || held || (selectedCount >= 16 && !target)}
-                            onClick={() => void search(tag.index, query)}
+                            ref={status === 'unavailable' ? resultRef : undefined}
+                            onClick={(event) => void search(tag.index, query, event.currentTarget)}
                           >
                             {current.searchState[tag.index] === 'unavailable'
                               ? m.library_import_page_retry()
                               : m.library_bangumi_label_search_owned()}
                           </ImportAction>
-                          {current.searchState[tag.index] === 'loaded' && current.options[tag.index]?.length === 0 ? (
-                            <p>{m.library_bangumi_label_no_owned_labels()}</p>
+                          {status === 'loaded' && options?.labels.length === 0 && !options.next ? (
+                            <p ref={resultRef} tabIndex={-1}>
+                              {m.library_bangumi_label_no_owned_labels()}
+                            </p>
                           ) : null}
-                          {current.options[tag.index]?.length ? (
+                          {options?.labels.length ? (
                             <ul className="space-y-2">
-                              {current.options[tag.index]!.map((label) => (
+                              {options.labels.map((label, index) => (
                                 <li key={label.id}>
                                   <ImportAction
                                     type="button"
                                     variant="outline"
+                                    ref={status === 'loaded' && index === 0 ? resultRef : undefined}
                                     disabled={disabled || current.busy || held || (selectedCount >= 16 && !target)}
                                     onClick={() =>
                                       update((state) => ({
                                         ...state,
                                         mappings: { ...state.mappings, [tag.index]: { labelId: label.id } },
+                                        selectedLabels: { ...state.selectedLabels, [tag.index]: label },
                                       }))
                                     }
                                   >
@@ -717,7 +737,22 @@ export function BangumiLabelAdoption({
                               ))}
                             </ul>
                           ) : null}
-                          {current.searchState[tag.index] === 'unavailable' ? (
+                          {options?.next && (
+                            <ImportAction
+                              type="button"
+                              variant="outline"
+                              disabled={disabled || current.busy || held || (selectedCount >= 16 && !target)}
+                              ref={
+                                status === 'next-unavailable' || (status === 'loaded' && !options.labels.length)
+                                  ? resultRef
+                                  : undefined
+                              }
+                              onClick={(event) => void search(tag.index, query, event.currentTarget, options.next!)}
+                            >
+                              {status === 'next-unavailable' ? m.library_import_page_retry() : m.library_label_more()}
+                            </ImportAction>
+                          )}
+                          {status === 'unavailable' || status === 'next-unavailable' ? (
                             <p role="status">{m.library_bangumi_label_search_unavailable()}</p>
                           ) : null}
                         </div>
@@ -792,7 +827,7 @@ export function BangumiLabelAdoption({
               {current.labels.review.items.map((item) => (
                 <li key={item.index} className="min-w-0 py-2" data-bangumi-label-review-index={item.index}>
                   <p>
-                    {m.library_bangumi_label_tag_index({ index: item.index })}: {textValue(item.source)}
+                    {m.library_bangumi_label_tag_index({ index: tagNumber(item.index) })}: {textValue(item.source)}
                   </p>
                   <p className="h-auto break-words">
                     {'labelId' in item.target
@@ -879,8 +914,9 @@ export function BangumiLabelAdoption({
 function labelName(panel: BangumiLabelPanelState, id: string) {
   return (
     panel.assignments?.find((row) => row.labelId === id)?.name ??
+    Object.values(panel.selectedLabels).find((option) => option.id === id)?.name ??
     Object.values(panel.options)
-      .flat()
+      .flatMap((page) => page.labels)
       .find((option) => option?.id === id)?.name
   );
 }
@@ -898,7 +934,7 @@ export function BangumiLabelOutcomes({ panel }: { panel: BangumiLabelPanelState 
           return (
             <li key={outcome.index} className="min-w-0 space-y-1 py-3" data-bangumi-label-outcome={outcome.status}>
               <p>
-                {m.library_bangumi_label_tag_index({ index: outcome.index })}: {outcomeLabel(outcome.status)}
+                {m.library_bangumi_label_tag_index({ index: tagNumber(outcome.index) })}: {outcomeLabel(outcome.status)}
               </p>
               <p>
                 {m.library_bangumi_label_created({
@@ -921,7 +957,7 @@ export function BangumiLabelOutcomes({ panel }: { panel: BangumiLabelPanelState 
         })}
       </ul>
       {panel.result?.remaining.length ? (
-        <p>{m.library_bangumi_label_remaining({ indices: panel.result.remaining.join(', ') })}</p>
+        <p>{m.library_bangumi_label_remaining({ indices: panel.result.remaining.map(tagNumber).join(', ') })}</p>
       ) : null}
     </section>
   ) : null;

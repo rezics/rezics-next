@@ -1,10 +1,12 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezics/composition';
+import { relationHasTargetSlot } from '@rezics/definitions/contract';
 import { checkSubjectStructure } from '@rezics/definitions/validate';
 import { parseFilter } from '@rezics/filter';
 import type { KernelClient, SubjectRead } from '../index.ts';
 import { readSubjectProposalStatus } from '../proposal-status.ts';
+import { inspectSubject, inspectionFields } from './subject-inspection.ts';
 import { AgentError, closed, command, id, language, result, tool, type AgentContext } from './runtime.ts';
 
 const offset = t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }));
@@ -73,24 +75,6 @@ async function descriptor(client: KernelClient, typeId: string) {
   if (data.typeId !== typeId || !Array.isArray(data.definition.properties))
     throw new AgentError('Current Type unavailable. Repeat subject_types.');
   return data;
-}
-
-// Only retain one page and a lookahead. A relation-heavy Subject can expose many statement rows.
-function statementPage(groups: SubjectRead['subject']['statements'], propertyId: string | undefined, offset: number) {
-  let skip = offset;
-  const page: SubjectRead['subject']['statements'][string] = [];
-  for (const id of propertyId ? [propertyId] : Object.keys(groups).sort()) {
-    const group = groups[id];
-    if (!group) continue;
-    if (skip >= group.length) {
-      skip -= group.length;
-      continue;
-    }
-    page.push(...group.slice(skip, skip + 11 - page.length));
-    if (page.length === 11) break;
-    skip = 0;
-  }
-  return page;
 }
 
 type Statement = SubjectRead['subject']['statements'][string][number];
@@ -218,6 +202,7 @@ export function subjectTools(context: AgentContext) {
             label: pickText(labels, 'en').text,
             datatype,
             multivalued,
+            relation: relationHasTargetSlot(id, field.relation),
             ...(propertyId ? { targets, qualifiers, disclosure, value } : {}),
           };
         });
@@ -241,29 +226,13 @@ export function subjectTools(context: AgentContext) {
     ),
     tool(
       'subject_inspect',
-      'Read one exact Subject with current statements and citations. Filter by propertyId. Continue using nextOffset with the same revision.',
-      t.Object(
-        {
-          subjectId: id,
-          propertyId: t.Optional(curie),
-          language: t.Optional(language),
-          offset,
-          revision: t.Optional(t.Integer({ minimum: 1 })),
-        },
-        closed,
-      ),
-      async ({ subjectId, propertyId, language = 'en', offset = 0, revision }) => {
-        const response = await context
-          .kernel()
-          .subjects({ id: subjectId })
-          .get({ query: { language, includeViewerActions: false, includeDocuments: false } });
-        const { subject } = result(response);
-        if (response.status !== 200 || subject?.id !== subjectId)
-          throw new AgentError('Exact Subject unavailable. Search again.');
-        if ((offset && !revision) || (revision !== undefined && subject.revision !== revision))
-          throw new AgentError('Repeat subject_inspect from the first page of the current revision.');
-        const statements = statementPage(subject.statements, propertyId, offset);
-        const selected = statements.slice(0, 10).map(statementPreview);
+      'Inspect a Subject preview, optionally filtered by propertyId. Use nextOffset as offset for more preview rows. ' +
+        'For all current relations pass the property ID as relation. Follow nextCursor as cursor even on empty pages. ' +
+        'Keep the revision and language when continuing either read.',
+      t.Object({ ...inspectionFields, propertyId: t.Optional(curie), relation: t.Optional(curie) }, closed),
+      async (input) => {
+        const { subject, statements, page } = await inspectSubject(context.kernel(), input);
+        const language = input.language ?? 'en';
         return {
           id: subject.id,
           type: subject.type,
@@ -271,8 +240,8 @@ export function subjectTools(context: AgentContext) {
           description: pickText(subject.descriptions, language),
           revision: subject.revision,
           release: subject.release,
-          statements: selected,
-          nextOffset: statements.length > 10 ? offset + 10 : null,
+          statements: statements.map(statementPreview),
+          ...page,
         };
       },
       'read',

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { firstCursorPage, nextCursorPage, type CursorPage } from '../search/visited-pages';
 
 type Cursor = string | null;
-type Address = { cursor: Cursor; predecessors: Cursor[] };
-type Page<Row> = { rows: Row[]; next: Cursor };
+type Address = readonly CursorPage[];
+type Page<Row> = { rows: Row[]; next: Cursor; incomplete?: boolean };
 type Read<Row> = (cursor: Cursor, signal: AbortSignal) => Promise<Page<Row>>;
 
-const first: Address = { cursor: null, predecessors: [] };
-const maxPredecessors = 8;
+const first = firstCursorPage();
 
 /** Retain a single admitted page while a replacement is pending or has failed. */
 export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
@@ -21,10 +21,10 @@ export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
   useEffect(() => {
     if (!pending) return;
     const abort = new AbortController();
-    void read(request.cursor, abort.signal).then(
+    void read(request.at(-1)?.cursor ?? null, abort.signal).then(
       (page) => {
         if (abort.signal.aborted) return;
-        if (page.next !== null && (page.next === request.cursor || request.predecessors.includes(page.next))) {
+        if (page.next !== null && (!page.next || !nextCursorPage(request, page.next))) {
           setSettled(request);
           return;
         }
@@ -40,25 +40,18 @@ export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
 
   const address = accepted?.address ?? first;
   const next = accepted?.page.next ?? null;
-  const previous = address.predecessors.at(-1);
+  const forward = next ? nextCursorPage(address, next) : undefined;
   return {
     page: accepted?.page,
     pending,
     failed,
-    previous:
-      previous === undefined
-        ? undefined
-        : () => setRequest({ cursor: previous, predecessors: address.predecessors.slice(0, -1) }),
-    first: address.cursor === null ? undefined : () => setRequest({ ...first }),
-    next:
-      next === null
-        ? undefined
-        : () =>
-            setRequest({
-              cursor: next,
-              predecessors: [...address.predecessors, address.cursor].slice(-maxPredecessors),
-            }),
-    retry: () => setRequest({ ...request }),
+    previous: address.length > 1 ? () => setRequest(address.slice(0, -1)) : undefined,
+    previousIsFirst: address.length > 1 && !address.at(-2)?.cursor,
+    // An expired continuation on the first Next still needs a route back to a fresh first page.
+    first:
+      address.at(-1)?.cursor || (failed && request.at(-1)?.cursor) ? () => setRequest(firstCursorPage()) : undefined,
+    next: forward ? () => setRequest(forward) : undefined,
+    retry: () => setRequest([...request]),
   };
 }
 
@@ -67,6 +60,7 @@ export function ReviewPageControls({
   pending,
   failed,
   previous,
+  previousIsFirst,
   first,
   next,
   retry,
@@ -76,12 +70,7 @@ export function ReviewPageControls({
     if (!pending) action?.();
   };
   return (
-    <div
-      role="group"
-      aria-label={label}
-      aria-busy={pending}
-      className="flex min-w-0 flex-wrap gap-2"
-    >
+    <div role="group" aria-label={label} aria-busy={pending} className="flex min-w-0 flex-wrap gap-2">
       {pending ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.candidate_loading()}
@@ -92,23 +81,51 @@ export function ReviewPageControls({
           <p role="alert" className="w-full text-sm">
             {m.subject_section_failed()}
           </p>
-          <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(retry)}>
+          <Button
+            className="ui-control-sm"
+            variant="outline"
+            size="sm"
+            type="button"
+            aria-disabled={pending}
+            onClick={() => move(retry)}
+          >
             {m.library_my_ratings_retry_page()}
           </Button>
         </>
       ) : null}
-      {first ? (
-        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(first)}>
+      {first && !previousIsFirst ? (
+        <Button
+          className="ui-control-sm"
+          variant="outline"
+          size="sm"
+          type="button"
+          aria-disabled={pending}
+          onClick={() => move(first)}
+        >
           {m.library_collections_first_page()}
         </Button>
       ) : null}
       {previous ? (
-        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(previous)}>
+        <Button
+          className="ui-control-sm"
+          variant="outline"
+          size="sm"
+          type="button"
+          aria-disabled={pending}
+          onClick={() => move(previous)}
+        >
           {m.public_account_previous_page()}
         </Button>
       ) : null}
       {next ? (
-        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(next)}>
+        <Button
+          className="ui-control-sm"
+          variant="outline"
+          size="sm"
+          type="button"
+          aria-disabled={pending}
+          onClick={() => move(next)}
+        >
           {m.threads_next_page()}
         </Button>
       ) : null}

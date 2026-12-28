@@ -124,7 +124,7 @@ test('a manuscript checkpoint, Progress source and passage stay bound to the sel
     expect((await get(detail)).value.progressSession.hostedSource).toStrictEqual(source);
     expect((await native.call('POST', bookmarks, { name: 'Ferry', address: passage }, reader)).status).toBe(200);
     expect((await get(`${bookmarks}?${new URLSearchParams(edition)}`)).value.rows[0].address).toStrictEqual(passage);
-    expect((await get('/v1/libraryPassageNotebook')).value.rows[0].address).toStrictEqual(passage);
+    expect((await get('/v1/libraryPassageNotebook')).value.notebook.rows[0].address).toStrictEqual(passage);
 
     const actor = native.system.actors.other.actor;
     const route = routeOf(actor.accountId)!;

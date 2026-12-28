@@ -129,7 +129,7 @@ test('Previous revisits accepted native addresses, Retry keeps the failed addres
   }
 });
 
-test('eight previous addresses evict oldest first and explicit revisits still consume the 64-window fence', async () => {
+test('Previous evicts old addresses without blocking the next release or its deliberate revisit', async () => {
   const mounted = await ui();
   try {
     const fixture = gameExample();
@@ -148,13 +148,12 @@ test('eight previous addresses evict oldest first and explicit revisits still co
     await mounted.click(m.game_reader_previous());
     expect(calls.length).toBe(before);
     await mounted.click(m.game_reader_start());
-    for (let n = 0; n < 62; n++) await mounted.click(m.work_parts_more());
+    for (let n = 0; n < 64; n++) await mounted.click(m.work_parts_more());
     await mounted.click(m.game_reader_previous());
-    const fence = calls.length;
-    await mounted.click(m.game_reader_previous());
-    expect(calls.length).toBe(fence);
-    expect(mounted.host.textContent).toContain(m.game_reader_window_restart());
-    await mounted.click(m.game_reader_refresh());
+    await mounted.click(m.work_parts_more());
+    await mounted.click(m.work_parts_more());
+    expect(calls.slice(-4).map(({ cursor }) => cursor)).toEqual(['page:64', 'page:63', 'page:64', 'page:65']);
+    await mounted.click(m.game_reader_start());
     expect(calls.at(-1)).toEqual(fixture.address);
   } finally {
     await mounted.close();

@@ -137,6 +137,21 @@ function present(collection: RawCollection): MineCollection {
   };
 }
 
+// Owner discovery guarantees Everything before Liked and all profile state descriptors.
+export async function loadOwnerEverything(client: KernelClient, accountId: string, authorization: string) {
+  const page = await readPage(client, accountId, authorization, undefined, false, undefined, 1);
+  const row = page.collections[0];
+  if (
+    !row ||
+    row.membershipKind !== 'dynamic' ||
+    !('builtinKind' in row) ||
+    row.builtinKind !== 'everything' ||
+    row.curatorAccountId !== accountId
+  )
+    throw new MineCollectionsReadError('unavailable');
+  return row.id;
+}
+
 /** Reads the first page for an already authenticated owner without resolving the session a second time. */
 export async function loadMineCollectionsForOwner(
   client: KernelClient,

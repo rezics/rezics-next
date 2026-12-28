@@ -8,6 +8,7 @@ export type HomeQuestion = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['rating-questions']>['get']>>['data']
 >;
 export const HOME_QUESTION_LIMIT = 20;
+export const QUESTION_CURSOR_LIMIT = 4096;
 const integer = v.pipe(v.number(), v.integer());
 const revision = v.pipe(integer, v.minValue(1), v.maxValue(2_147_483_647));
 const lifecycleSchema = v.strictObject({
@@ -17,7 +18,7 @@ const lifecycleSchema = v.strictObject({
 const questionSchema = v.strictObject({
   id: v.pipe(v.string(), v.uuid()),
   revision,
-  label: v.pipe(v.string(), v.minLength(1), v.maxLength(200)),
+  label: v.pipe(v.string(), v.minLength(1), v.maxCodePoints(200)),
   grain: v.picklist(['work', 'release', 'episode', 'character']),
   scale: v.strictObject({ min: integer, max: integer, displayStep: v.pipe(integer, v.minValue(1)) }),
   realmId: v.optional(v.string()),
@@ -44,7 +45,7 @@ function projectQuestion(question: ParsedQuestion): HomeQuestion {
 export type HomeQuestionPage = NonNullable<Awaited<ReturnType<KernelClient['rating-questions']['get']>>['data']>;
 const directorySchema = v.strictObject({
   ratingQuestions: v.pipe(v.array(questionSchema), v.maxLength(HOME_QUESTION_LIMIT)),
-  next: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
+  next: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(QUESTION_CURSOR_LIMIT))),
 });
 export type QuestionFailure = {
   status: 'auth' | 'denied' | 'closed' | 'restart' | 'invalid' | 'lost' | 'unavailable';
@@ -118,13 +119,17 @@ export async function readQuestionDirectory(
   authorization: string | undefined,
   signal: AbortSignal | undefined,
   realm?: string,
+  filter?: { grain: 'work' | 'release'; prefix?: string },
 ): Promise<QuestionPageResult> {
+  if (cursor !== undefined && (!cursor || cursor.length > QUESTION_CURSOR_LIMIT))
+    return { status: 'invalid', code: 'invalid_cursor' };
   try {
     const result = await client['rating-questions'].get({
       query: {
         limit: HOME_QUESTION_LIMIT,
         ...(cursor === undefined ? {} : { cursor }),
         ...(realm === undefined ? {} : { realm }),
+        ...filter,
       },
       ...(authorization ? { headers: { authorization } } : {}),
       fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
@@ -140,7 +145,8 @@ export async function readQuestionDirectory(
       new Set(parsed.output.ratingQuestions.map((question) => question.id)).size !==
         parsed.output.ratingQuestions.length ||
       parsed.output.ratingQuestions.some(
-        (question) => question.realmId !== realm || (realm === undefined && question.lifecycle?.state === 'retired'),
+        (question) => question.realmId !== realm || (filter && question.grain !== filter.grain) ||
+          (realm === undefined && question.lifecycle?.state === 'retired'),
       )
     )
       return { status: 'unavailable', code: 'invalid_question_response' };
@@ -197,6 +203,7 @@ export async function readQuestionPoint(
 type Snapshot = {
   status: 'idle' | 'loading' | QuestionPageResult['status'];
   page?: HomeQuestionPage;
+  laterPage?: boolean;
   selected?: HomeQuestion | undefined;
   selection: 'none' | 'loading' | QuestionPointResult['status'];
   failure?: QuestionFailure | undefined;
@@ -325,6 +332,7 @@ export function createHomeQuestionChoices(
         failure: snapshot.failure,
         status: result.status,
         ...(result.status === 'ready' ? { page: result.page } : {}),
+        laterPage: !!cursor && result.status !== 'restart' && result.status !== 'invalid',
       };
       const selected = snapshot.selection === 'ready' ? snapshot.selected : undefined;
       if (result.status === 'ready' && selected) {

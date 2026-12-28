@@ -40,7 +40,17 @@ export const ValueExplanationSession = candidateSession(function ValueExplanatio
       received.current?.(result);
       return result;
     };
-  }, [id, address.property, address.statement, address.context, address.realm, locale, work, observed.csrfToken]);
+  }, [
+    id,
+    address.property,
+    address.statement,
+    address.context,
+    address.realm,
+    address.relationCursor,
+    locale,
+    work,
+    observed.csrfToken,
+  ]);
   if (observed.state === 'unknown') return <ValueExplanationPage locale={locale} embedded={embedded} link={link} />;
   if (observed.state === 'unavailable')
     return (

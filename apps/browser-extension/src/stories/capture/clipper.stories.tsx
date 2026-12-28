@@ -30,6 +30,7 @@ const views = [
   'article',
   'empty',
   'subjects',
+  'survey',
   'journal',
   'later',
   'resume',
@@ -45,6 +46,7 @@ const sampleClips = new Map<string, typeof readLater>([
   ['corrected', correctedCopies],
   ['empty', []],
   ['journal', fieldJournal],
+  ['survey', fieldJournal.filter((clip) => clip.id.startsWith('north-pier-'))],
   ['later', readLater],
   ['resume', interruptedReading],
   ['highlights', highlighted],
@@ -73,14 +75,14 @@ function Clipper({ view }: { view: (typeof views)[number] }) {
     }),
   );
   const [conversations] = useState(() => {
-    const device = createConversations(record);
+    const device = createConversations(record, { device: view === 'survey' ? 'survey' : undefined });
     if (view === 'interrupted')
       device.copy = async () => {
         throw Error('Clipboard unavailable.');
       };
     return device;
   });
-  const initialAction = view === 'article' || view === 'subjects' ? view : 'saved';
+  const initialAction = view === 'survey' ? 'subjects' : view === 'article' || view === 'subjects' ? view : 'saved';
   return (
     <ConnectStory
       section="clip"
@@ -247,6 +249,28 @@ export const RelatedOnThisDevice: Story = {
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Subject search' }), 'Tides');
     await userEvent.click(canvas.getByRole('button', { name: 'Search this device' }));
     await canvas.findByRole('button', { name: /^Listening to the breakwater/ });
+  },
+};
+/** Chats and clips use separate continuations. Changing lists must preserve the other page. */
+export const RelatedSurvey: Story = {
+  args: { view: 'survey' },
+  play: async ({ canvas, userEvent }) => {
+    const title = /Old ferry steps · horn at 10:12/;
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Subject search' }), 'Coast survey');
+    await userEvent.click(canvas.getByRole('button', { name: 'Search this device' }));
+    const clips = await canvas.findByRole('button', { name: 'Saved clips and notes' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Next conversations' }));
+    await canvas.findByRole('link', { name: title });
+    await userEvent.click(clips);
+    await userEvent.click(canvas.getByRole('button', { name: 'Next clips and notes' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^North pier tide log/ }));
+    await expect(await canvas.findByRole('link', { name: /Coast survey ↗/ })).toHaveAttribute(
+      'href',
+      'https://survey.example/north-pier/1',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Saved conversations' }));
+    await userEvent.click(canvas.getByRole('link', { name: title }));
+    await canvas.findByRole('heading', { name: title });
   },
 };
 export const FirstVisit: Story = { args: { view: 'empty' } };

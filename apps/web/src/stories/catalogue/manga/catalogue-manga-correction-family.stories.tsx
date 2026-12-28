@@ -186,7 +186,9 @@ async function inspectGroups(canvasElement: HTMLElement) {
   await expect(within(membership).getByText(m.subject_value_none({}, options()))).toBeVisible();
   const genre = canvas.getByRole('heading', { level: 3, name: name('schema:genre') }).closest('section')!;
   await expect(genre).toHaveAttribute('data-classification-property', 'schema:genre');
-  await expect(within(genre).getByText(m.classification_absence({}, options()))).toBeVisible();
+  await expect(
+    within(genre).getByRole('button', { name: m.classification_browse_selected({}, options()) }),
+  ).toBeEnabled();
   await expect(within(genre).getByRole('button', { name: m.facts_edit_field({}, options()) })).toBeEnabled();
   const language = canvas.getByRole('region', { name: name('schema:inLanguage') });
   await expect(within(language).getByRole('button', { name: m.facts_edit_field({}, options()) })).toBeEnabled();

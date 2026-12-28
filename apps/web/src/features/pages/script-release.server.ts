@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { factValues, readCatalogueFiles } from '@rezics/distribution/catalogue';
+import { maxCatalogueLocations } from '@rezics/distribution/catalogue-files';
 import { kernelCatalogue, subjectIdPattern } from '@rezics/distribution/kernel';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 
@@ -11,7 +12,21 @@ export async function scriptRelease(request: Request, anonymous: () => KernelCli
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...headers, allow: 'GET' } });
   const params = new URL(request.url).searchParams;
   const id = params.get('id');
-  if (!id || !subjectIdPattern.test(id) || params.size !== 1) return new Response(null, { status: 400, headers });
+  const raw = params.get('offset');
+  const offset = Number(raw);
+  const pageSize = 12;
+  if (
+    !id ||
+    !subjectIdPattern.test(id) ||
+    params.size !== (raw === null ? 1 : 2) ||
+    (raw !== null && raw !== String(offset)) ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    offset >= maxCatalogueLocations ||
+    offset % pageSize !== 0
+  ) {
+    return new Response(null, { status: 400, headers });
+  }
   const absent = () => new Response(null, { status: 404, headers });
   try {
     const reader = kernelCatalogue(anonymous(), {
@@ -31,7 +46,7 @@ export async function scriptRelease(request: Request, anonymous: () => KernelCli
       factValues(release, 'rezics:requires').length
     )
       return absent();
-    const parent = await reader.get(parents[0]!);
+    const parent = await reader.get(parents[0]!, 'solve');
     if (parent?.type !== 'rezics:Package' || parent.release !== release.release) return absent();
     const { files, partial } = await readCatalogueFiles(reader, release);
     if (partial) return absent();
@@ -43,7 +58,13 @@ export async function scriptRelease(request: Request, anonymous: () => KernelCli
       }),
     );
     const after = await reader.get(id);
-    if (after?.revision !== release.revision || after.release !== release.release || !sources.length) return absent();
+    if (
+      after?.revision !== release.revision ||
+      after.release !== release.release ||
+      after.incomplete?.length ||
+      offset >= sources.length
+    )
+      return absent();
     return Response.json(
       {
         id,
@@ -51,7 +72,9 @@ export async function scriptRelease(request: Request, anonymous: () => KernelCli
         name: parent.label,
         packageId: parent.id,
         version: versions[0],
-        sources: sources.slice(0, 12),
+        offset,
+        sources: sources.slice(offset, offset + pageSize),
+        next: offset + pageSize < sources.length ? offset + pageSize : null,
       },
       { headers },
     );

@@ -1,11 +1,11 @@
 import { createKernelClient } from '@rezics/client';
 import { localeChain, pickText } from '@rezics/composition';
 import { rezicsSubjectIdPattern, validPlatformTitle } from '@rezics/launcher-contract';
-import { createRezicsLibraryReader } from '@rezics/launcher-core';
+import { createRezicsLibraryReader, searchCatalogueSubjects } from '@rezics/launcher-core';
 import type {
   LibrarySource,
   OwnedPage,
-  PlatformChoice,
+  CataloguePage,
   SourceChoice,
   SourceDirectory,
   SourcePage,
@@ -111,18 +111,20 @@ export function searchPublicPlatforms(
   ctx: Pick<CloudContext, 'catalogUrl' | 'locale'>,
   text: unknown,
   lifetime: AbortSignal,
+  cursor?: unknown,
   fetcher: typeof fetch = globalThis.fetch,
 ) {
-  return publicChoices('platform', ctx, text, lifetime, fetcher);
+  return publicChoices('platform', ctx, text, lifetime, fetcher, cursor);
 }
 
 export function searchPublicGames(
   ctx: Pick<CloudContext, 'catalogUrl' | 'locale'>,
   text: unknown,
   lifetime: AbortSignal,
+  cursor?: unknown,
   fetcher: typeof fetch = globalThis.fetch,
 ) {
-  return publicChoices('game', ctx, text, lifetime, fetcher);
+  return publicChoices('game', ctx, text, lifetime, fetcher, cursor);
 }
 
 async function publicChoices(
@@ -131,7 +133,10 @@ async function publicChoices(
   text: unknown,
   lifetime: AbortSignal,
   fetcher: typeof fetch = globalThis.fetch,
-): Promise<PlatformChoice[]> {
+  cursor?: unknown,
+): Promise<CataloguePage> {
+  const empty: CataloguePage = { matches: [], next: null };
+  if (cursor !== undefined && typeof cursor !== 'string') throw new Error('Restart the catalogue search.');
   if (typeof text !== 'string' || text.length > 2048 || !text.trim() || /[\u0000-\u001f\u007f]/u.test(text))
     throw new Error('Enter a catalogue name or REZICS link.');
   const value = text.trim();
@@ -148,7 +153,7 @@ async function publicChoices(
       !id ||
       !rezicsSubjectIdPattern.test(id)
     )
-      return [];
+      return empty;
     exact = id.toLowerCase();
   } else if (value.length > 120) throw new Error('Enter a catalogue name of up to 120 characters.');
   const types = scope === 'platform' ? ['rezics:Platform'] : [...gameTypes];
@@ -164,32 +169,30 @@ async function publicChoices(
       fetch: { signal, cache: 'no-store' as const, redirect: 'error' as const, credentials: 'omit' as const },
     };
     if (exact) {
+      if (cursor !== undefined) throw new Error();
       const response = await client.subjects({ id: exact }).get(options);
       signal.throwIfAborted();
-      if (response.status === 404) return [];
+      if (response.status === 404) return empty;
       const subject = response.data?.subject;
       if (!subject || subject.id !== exact) throw new Error();
-      if (!types.includes(subject.type)) return [];
+      if (!types.includes(subject.type)) return empty;
       const title = pickText(subject.labels, ctx.locale).text?.trim().slice(0, 160);
-      return validPlatformTitle(title) ? [{ id: exact, title }] : [];
+      return validPlatformTitle(title) ? { matches: [{ id: exact, title }], next: null } : empty;
     }
-    const result = await client.subjects.$search.post(
-      {
-        text: text.trim(),
-        filter: { type: { in: types } },
-        languages: localeChain(ctx.locale),
-        limit: 8,
-      },
-      options,
+    const page = await searchCatalogueSubjects(
+      client,
+      value,
+      types,
+      ctx.locale,
+      localeChain(ctx.locale),
+      signal,
+      cursor,
     );
-    signal.throwIfAborted();
-    const data = result.data;
-    if (!data || !('subjects' in data) || !Array.isArray(data.subjects) || data.subjects.length > 8) throw new Error();
-    return data.subjects.flatMap(({ type, id, labels }) => {
-      if (!types.includes(type) || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
-      const title = pickText(labels, ctx.locale).text?.trim().slice(0, 160);
-      return validPlatformTitle(title) ? [{ id: id.toLowerCase(), title }] : [];
+    const matches = page.matches.flatMap(({ title: name, id, description }) => {
+      const title = name.slice(0, 160);
+      return validPlatformTitle(title) ? [{ id, title, ...(description && { description }) }] : [];
     });
+    return { matches, next: page.next };
   } catch {
     throw new Error(
       scope === 'platform'
@@ -374,7 +377,7 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
     directory,
     describe,
     page,
-    platforms: (text: string) => searchPublicPlatforms(ctx, text, session.signal, fetcher),
+    platforms: (text: string, cursor?: string) => searchPublicPlatforms(ctx, text, session.signal, cursor, fetcher),
     owned,
   };
 }

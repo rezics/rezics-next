@@ -24,6 +24,7 @@ export type WorkTagProjection = {
   disclosedCount: number;
   workHref: string;
   sourceKey: string;
+  categories?: { property: string; label: string }[];
 };
 
 const identities = new WeakMap<object, number>();
@@ -93,6 +94,7 @@ export function projectWorkTags(input: {
     return { state: 'unsupported', rows: [], disclosedCount: 0, workHref, sourceKey };
 
   const propertyIds = facetProperties(definitions, [subject.type]);
+  const categories: { property: string; label: string }[] = [];
   const rows: WorkTagAssertion[] = [];
   let itemFacets = 0;
   let missingFacetLabel = false;
@@ -111,6 +113,8 @@ export function projectWorkTags(input: {
       continue;
     }
     itemFacets += 1;
+    if (definition.relation?.group === 'classification' && definition.multivalued !== false)
+      categories.push({ property, label: facetLabel.text });
     const supplied = Object.hasOwn(subject.statements, property)
       ? ((subject.statements[property] ?? []) as unknown as Stmt[])
       : [];
@@ -166,5 +170,5 @@ export function projectWorkTags(input: {
           : 'empty'
         : 'available';
 
-  return { state, rows, disclosedCount, workHref, sourceKey };
+  return { state, rows, disclosedCount, workHref, sourceKey, categories };
 }

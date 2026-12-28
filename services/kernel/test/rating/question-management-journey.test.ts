@@ -386,10 +386,6 @@ test('Realm management keeps raw, selected, byte and cursor bounds under indepen
               ($4, $2, $3, 1, 'Unrelated definition', 'Unrelated question', 'release', 0, 20, 2)`,
         [targetId, ownerId, realmId, unrelatedId],
       );
-      await setupClient.query(
-        `INSERT INTO rating.question_label_head (question_id, revision, label) VALUES ($1, 1, 'Unrelated question')`,
-        [unrelatedId],
-      );
       await setupClient.query('COMMIT');
     } catch (error) {
       await setupClient.query('ROLLBACK');

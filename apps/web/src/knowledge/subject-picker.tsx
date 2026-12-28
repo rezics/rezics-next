@@ -3,6 +3,7 @@ import { useSubjectLabels } from '../subject/public-labels';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useState } from 'react';
 import { coverSrc } from '../media/cover-src';
+import { mapPicker } from '../search/picker-suggestions';
 import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
 
 export function KnowledgeSubjectPicker({
@@ -35,11 +36,11 @@ export function KnowledgeSubjectPicker({
       multiple
       value={value}
       disabled={disabled}
-      search={async (text, signal) => {
-        if (value.length >= capacity) return [];
-        const results = await searchContentSubjects(text, signal);
-        return results.filter((subject) => subject.id !== anchorId);
-      }}
+      search={
+        value.length >= capacity
+          ? async () => []
+          : mapPicker(searchContentSubjects, (items) => items.filter((subject) => subject.id !== anchorId))
+      }
       onValueChange={(subjects) => {
         if (subjects.length > capacity) return;
         setSelected(subjects.filter((subject) => !saved.includes(subject.id)));

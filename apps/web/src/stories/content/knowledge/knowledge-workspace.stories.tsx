@@ -29,6 +29,7 @@ import { titleExample, type TitleScenario } from './title-example';
 import { notebookAccessExample } from './notebook-access-example';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
+import { knowledgeCreateSubject } from '../../../kernel/fake/knowledge-create-entry';
 import { KnowledgeDocumentCaller, type KnowledgeDocumentVisit } from '../../../knowledge/route';
 import { referenceBlock, writeReference } from '../../../knowledge/reference-model';
 import { quotationSha256 } from '../../../knowledge/quotation-location';
@@ -104,6 +105,7 @@ type Scenario =
   | 'backlinks'
   | 'linked'
   | 'branches'
+  | 'filterBranch'
   | 'publication';
 
 /** Contract-shaped examples for interface review; these callbacks are not a native publisher or proof. */
@@ -171,6 +173,20 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     ],
     [longDocumentId, { ...base, documentId: longDocumentId, title: longTitle, body: knowledgeLongStudyBody }],
   ]);
+  const children = scenario === 'filterBranch' ? Array.from({ length: 129 }, (_, index) => {
+    const id = (offset: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(offset + index).padStart(12, '0')}`;
+    const title = index === 128 ? 'The last ferry home' : 'Lantern signal ' + (index + 1);
+    const documentId = id(1000);
+    heads.set(documentId, {
+      ...base,
+      title,
+      documentId,
+      revisionId: id(2000),
+      subjectIds: index === 128 ? [knowledgeCreateSubject.id] : [],
+      body: knowledgeBody(title + ' · Field observations from the lighthouse.'),
+    });
+    return { title, documentId, placementId: id(3000), parentPlacementId: currentPlacementId, position: String(index + 1) };
+  }) : undefined;
   if (scenario === 'choosePassage' || scenario === 'quickLink') {
     for (const [index, documentId] of [secondDocumentId, longDocumentId].entries()) {
       const pier = index === 0 ? 'South' : 'North';
@@ -416,6 +432,24 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
       if (request.notebookId !== sourceId) return { state: 'not-found', status: 404 };
       if (bodies) return bodies.outline(request.parentPlacementId, request.cursor);
       if (titles) return titles.outline(request.parentPlacementId);
+      if (children && (request.parentPlacementId || request.appliedSubjectId)) {
+        const { parentPlacementId, appliedSubjectId, cursor } = request;
+        const branch = parentPlacementId === currentPlacementId ? children : [];
+        const scope = appliedSubjectId ?? 'all';
+        if (cursor && !cursor.startsWith(scope + '/')) return { state: 'stale', status: 409 };
+        const start = cursor ? Number(cursor.split('/')[1]) : 0;
+        const end = start + (appliedSubjectId ? 128 : 20);
+        const placements = branch.slice(start, end).filter(({ documentId }) =>
+          !appliedSubjectId || heads.get(documentId)!.subjectIds.includes(appliedSubjectId),
+        );
+        return admitKnowledgeOutline(200, {
+          notebookId: sourceId,
+          parentPlacementId,
+          structureRevisionId,
+          placements,
+          next: end < branch.length ? scope + '/' + end : null,
+        }, request);
+      }
       const currentBranch = (scenario === 'branches' || linked) && request.parentPlacementId === currentPlacementId;
       const siblingBranch = scenario === 'branches' && request.parentPlacementId === siblingPlacementId;
       const continued = currentBranch && request.cursor === childCursor;
@@ -891,6 +925,17 @@ async function openWorkspaceOutline(canvasElement: HTMLElement, locale: Locale) 
 }
 
 export const NestedOutline: Story = { args: { scenario: 'branches' } };
+
+export const FilterBranch: Story = {
+  args: { scenario: 'filterBranch' },
+  parameters: {
+    docs: {
+      description: {
+        story: 'Browse documents and expand The promise and its cost. Filter by the first sample book, The Little Prince. Choose More on the empty page to find The last ferry home, child 129. Clear the subject to see the first lantern signal in the same branch.',
+      },
+    },
+  },
+};
 
 export const NestedOutlineDraftAndBranchRecovery: Story = {
   tags: ['interaction'],

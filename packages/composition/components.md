@@ -166,12 +166,16 @@ continuation link.
 The platform declares credit roles in reading order, with principal jobs ahead of general
 contributors. The full forward contributor stream requests twelve rows to keep its multiple
 detailed jobs together within the existing native limit. A forward preview reuses the Subject read. For a full directory consisting only of
-paged Credits, `projectCreditDirectory` selects roles witnessed by the current disclosed preview
-or a positive relation count. A requested node or cursor preserves that role even when the
-preview is empty. An unavailable preview leaves the directory intact. Inverse Works directories
-use their own native reads. Never infer inverse membership from a forward count.
+paged Credits, [projectSubjectStreams](src/subject-streams.ts) keeps the role directory separate
+from the reads. The executable document contains roles witnessed by the disclosed preview or
+a positive relation count. A requested node or cursor preserves that role even when the
+preview is empty. An unavailable preview leaves the directory intact.
 
-`subjectStreams` enumerates the remaining destinations. A directory that needs more than twelve
+`streams.entries` also offers configured roles supported by the current Type. A destination
+describes a possible read. It supplies no evidence that someone holds that role. Inverse Works
+directories use their own native reads. Never infer inverse membership from a forward count.
+
+A directory that needs more than twelve
 reads or 124 requested slots executes one stream. Publication accounts for the most expensive
 alternative and the page planner binds the selected node before scheduling reads. The client
 uses the same projected document and selected node. Selection leaves the stored profile intact.

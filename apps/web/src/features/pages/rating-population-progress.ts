@@ -1,5 +1,5 @@
-/** The first page counts; failed attempts keep their exact request and consume no reads. */
-export const POPULATION_TRAVERSAL_LIMIT = 64;
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
+
 /** Matches the native ratings population request cursor bound. */
 export const NATIVE_POPULATION_CURSOR_MAX_LENGTH = 4096;
 
@@ -8,9 +8,9 @@ export type PopulationProgress = {
   request: PopulationPageRequest;
   accepted?: PopulationPageRequest | undefined;
   successfulReads: number;
-  cursors: readonly string[];
+  cursors?: CursorHistory | undefined;
   unusableContinuation: boolean;
-  stopped?: 'cycle' | 'limit' | undefined;
+  stopped?: 'cycle' | undefined;
 };
 
 export function startPopulationProgress(revision = 0, accepted?: PopulationPageRequest): PopulationProgress {
@@ -18,7 +18,6 @@ export function startPopulationProgress(revision = 0, accepted?: PopulationPageR
     request: { cursor: undefined, revision },
     accepted,
     successfulReads: 0,
-    cursors: [],
     unusableContinuation: false,
   };
 }
@@ -38,16 +37,10 @@ export function acceptPopulationPage(
   // A retained page may be revalidated, but a page from an old traversal cannot advance this one.
   if (!active && (request.revision !== progress.accepted?.revision || progress.successfulReads === 0)) return progress;
   const successfulReads = progress.successfulReads + 1;
-  const cursors =
-    request.cursor !== undefined && !progress.cursors.includes(request.cursor)
-      ? [...progress.cursors, request.cursor]
-      : progress.cursors;
-  const stopped =
-    next !== null && cursors.includes(next)
-      ? 'cycle'
-      : successfulReads >= POPULATION_TRAVERSAL_LIMIT
-        ? 'limit'
-        : undefined;
+  const cursors = request.cursor !== undefined && !seenCursor(progress.cursors, request.cursor)
+    ? rememberCursor(progress.cursors, request.cursor)
+    : progress.cursors;
+  const stopped = next !== null && seenCursor(cursors, next) ? 'cycle' : undefined;
   return {
     ...progress,
     accepted: active ? request : progress.accepted,
@@ -66,7 +59,7 @@ export function nextPopulationPage(progress: PopulationProgress, next: string | 
     progress.unusableContinuation ||
     next === null ||
     progress.request.revision !== progress.accepted?.revision ||
-    progress.cursors.includes(next)
+    seenCursor(progress.cursors, next)
   )
     return progress;
   return { ...progress, request: { cursor: next, revision: progress.request.revision + 1 } };

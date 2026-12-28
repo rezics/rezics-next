@@ -25,6 +25,7 @@ import {
   gameSynopsisId,
 } from '../src/kernel/fixtures/game-showcase';
 import { readGameContent } from '../src/features/catalogue/game-reader/contents';
+import { readPackageChoice } from '../src/features/catalogue/game-reader/package-choice';
 import { gameEntryState, gameShowcasePage, selectGameShowcase } from '../src/kernel/fake/game-showcase';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { gameOverviewInitial } from '../src/features/pages/game-overview';
@@ -212,6 +213,31 @@ test('the mounted game embeds the original synopsis and a withheld comparison le
   expect(card.fields['schema:publisher']).toEqual({ state: 'withheld' });
   expect(card.fields['wdt:P178']).toEqual({ state: 'missing' });
   expect(card.fields['schema:datePublished'].state).toBe('available');
+});
+
+test('a dependency outside an uncounted holder preview keeps its exact choice without citing the inverse copy', async () => {
+  const holder = gameId(546);
+  const read = structuredClone(gameSubjectRead(holder));
+  const property = 'rezics:requires';
+  const [fact, other] = read.subject.statements[property]!;
+  const id = String(fact!.value.content);
+  const address = { id, context: read.subject.context, holder, statement: fact!.id };
+  const native = createStoryRecordedKernelFetch();
+  const client = createKernelClient('https://kernel.invalid', {
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      return url.pathname === '/v1/subjects/' + holder ? Response.json(read) : native(input, init);
+    }) as typeof fetch,
+  });
+  expect((await readPackageChoice(client, address, 'en'))?.requirement.fact?.statement).toBe(fact!.id);
+  read.subject.statements[property] = [other!];
+  delete read.subject.relationCounts[property];
+  expect((await readPackageChoice(client, address, 'en'))?.requirement).toMatchObject({
+    versions: ['>=1.1'],
+    fact: null,
+  });
+  read.subject.relationCounts[property] = 1;
+  expect(await readPackageChoice(client, address, 'en')).toBeNull();
 });
 
 test('a kit constraint belongs to its direct assertion, never a replacement edge or a nested prerequisite', async () => {

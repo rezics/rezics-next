@@ -25,6 +25,7 @@ A billion small lists and one huge list stress different parts of a plan.
 ### From a step to a complete result
 
 Take the promise from the [scope owner](scope.md#what-a-release-promises).
+Separate a [preview, choice or operation on the complete set](development/feature-design.md#research-and-capacity).
 In the operation’s existing Cost entry, follow the first input beyond the fast path.
 
 | Derive from the caller | Failure to rule out |

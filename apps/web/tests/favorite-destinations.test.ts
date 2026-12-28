@@ -119,3 +119,32 @@ test('filtered pages keep their continuation, expired cursors restart and a chan
   const stale = native(() => Response.json({ code: 'stale_cursor' }, { status: 409 }));
   expect(await loadSaveDestinationPage(stale.client, request, session(), 'owner', 'old')).toEqual({ state: 'expired' });
 });
+
+test('title search steps past an ineligible window and keeps the later owned identity', async () => {
+  let first = true;
+  const { client, reads } = native(() => {
+    if (first) {
+      first = false;
+      return Response.json({ collections: [{ ...owned, membershipKind: 'dynamic', id: 'rule' }], next: 'after-rule' });
+    }
+    return Response.json({ collections: [{ ...owned, id: 'last', visibility: 'private' }], next: null });
+  });
+  const load = (cursor?: string) =>
+    loadSaveDestinationPage(client, request, session(), 'owner', cursor, undefined, 'Reading');
+  expect(await load()).toMatchObject({ state: 'loaded', destinations: [], next: 'after-rule' });
+  expect(reads).toHaveLength(1);
+  expect(await load('after-rule')).toMatchObject({
+    state: 'loaded',
+    destinations: [{ id: 'last', visibility: 'private' }],
+    next: null,
+  });
+  expect(reads).toHaveLength(2);
+  expect(Object.fromEntries(new URL(reads[1]!.url).searchParams)).toEqual({
+    title: 'Reading',
+    ownerManagement: 'true',
+    curatorAccountId: 'owner',
+    view: 'FULL',
+    cursor: 'after-rule',
+    limit: '20',
+  });
+});

@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import type { Release } from '../../subject/definitions';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../ports/vocabulary';
 import { m } from '../../paraglide/messages.js';
 import { createServerSettingsAmbient, serverSettingsTimer } from './ambient';
@@ -6,15 +7,17 @@ import { createVerificationApplication, withVerificationDeadline } from '../appl
 import type { VerificationAmbient } from '../contract/verification';
 import {
   VERIFICATION_SUGGESTION_LIMIT,
+  VERIFICATION_PERSON_TYPE,
+  VERIFICATION_ORGANIZATION_TYPE,
   type VerificationCommandResult,
   type VerificationEligibleSearchCopy,
   type VerificationFailure,
   type VerificationInput,
   type VerificationOperations,
-  type VerificationRelease,
   type VerificationSearchFailure,
   type VerificationSuggestionHit,
 } from '../contract/verification';
+import { eligibleVerificationSubjects } from '../core/verification';
 import {
   nativeFailure,
   readVerification as readVerificationStatus,
@@ -159,7 +162,7 @@ export async function readVerificationEligibility(
   client: KernelClient,
   authorization: string,
   caller?: AbortSignal,
-): Promise<VerificationRelease> {
+): Promise<Release> {
   return withVerificationDeadline(
     async (signal) => {
       const options = { headers: { authorization }, fetch: { signal } };
@@ -171,7 +174,7 @@ export async function readVerificationEligibility(
       const release = released.data?.release;
       if (released.error || released.data?.digest !== digest || !record(release) || !record(release.types))
         throw new Error('Eligibility unavailable');
-      return { types: release.types as VerificationRelease['types'] };
+      return { ...release, digest } as Release;
     },
     caller,
     serverSettingsTimer(),
@@ -212,6 +215,27 @@ function admittedSuggestionHits(value: unknown): VerificationSuggestionHit[] {
   });
 }
 
+const verificationFilter = JSON.stringify({ type: { in: [VERIFICATION_PERSON_TYPE, VERIFICATION_ORGANIZATION_TYPE] } });
+
+/** The caller supplies its authenticated client for both Search admission and the exact Subject read. */
+export async function readVerificationMatch(
+  client: KernelClient,
+  subjectId: string,
+  languages: string[],
+  authorization: string,
+  signal: AbortSignal,
+) {
+  const { readPickerMatches } = await import('../../search/picker-reads');
+  const release = await readVerificationEligibility(client, authorization, signal);
+  const page = await readPickerMatches(
+    client,
+    { q: subjectId, languages, limit: 1, filter: verificationFilter },
+    { locale: languages[0] ?? 'en', id: subjectId, cursor: undefined, signal },
+    async () => release,
+  );
+  return eligibleVerificationSubjects(admittedSuggestionHits(page), release, nativeVerificationCopy());
+}
+
 export async function suggestVerificationSubjects(
   client: KernelClient,
   query: string,
@@ -220,7 +244,12 @@ export async function suggestVerificationSubjects(
   caller?: AbortSignal,
 ): Promise<VerificationSuggestionHit[]> {
   const result = await client.subjects.$suggest.get({
-    query: { q: query, limit: VERIFICATION_SUGGESTION_LIMIT, languages },
+    query: {
+      q: [...query].slice(0, 64).join(''),
+      limit: VERIFICATION_SUGGESTION_LIMIT,
+      languages,
+      filter: verificationFilter,
+    },
     headers: { authorization },
     ...(caller ? { fetch: { signal: caller } } : {}),
   });

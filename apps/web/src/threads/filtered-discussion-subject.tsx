@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useClassificationVisit } from '../community/realm-community/classification-visit';
 import { isSubjectType, linkedSubjectAddress } from '../community/realm-community/linked-subject-address';
 import { readDiscussionSubjects } from '../community/realm-community/linked-subject-transport';
@@ -47,8 +47,9 @@ type Reader = { subject: string | null; locale: string; signal: AbortSignal };
 type Original = { id: string; name: string; type: string };
 type Result =
   | { kind: 'ready'; original: Original; typeLabel: string }
+  | { kind: 'continue'; cursor: string }
   | { kind: 'denied'; refreshExposure?: true }
-  | { kind: 'stale' | 'unavailable' };
+  | { kind: 'stale' | 'unavailable' | 'absent' };
 
 type Props = {
   realmId: string;
@@ -70,6 +71,7 @@ async function readOriginal(
   { realmId, accountId, filter, typeLabels }: Props,
   { subject, locale, signal }: Reader,
   publicly: boolean,
+  threadCursor?: string,
 ): Promise<Result> {
   if (!subject || subject !== accountId) return { kind: 'denied' };
   const { subjectId } = filter.query;
@@ -84,17 +86,20 @@ async function readOriginal(
     if (result.page.realmId === realmId) original = result.page.subjects.find((row) => row.id === subjectId);
     labels = { ...typeLabels, ...result.page.typeLabels };
   } else {
-    const data = { realmId, subject, locale, ...filter.query };
+    const data = { realmId, subject, locale, ...filter.query, ...(threadCursor && { threadCursor }) };
     const result = publicly
       ? await readPublicDiscussionSubjects({ data, signal })
       : await readDiscussionSubjects({ data, signal });
     if (result.kind !== 'ready') return result;
     const { page } = result;
+    if (page.realmId === realmId && !page.discussions.length && page.nextThreadCursor)
+      return { kind: 'continue', cursor: page.nextThreadCursor };
     if (page.realmId === realmId && page.selection?.type === filter.query.subjectType && page.discussions.length)
       original = page.selection;
     labels = result.typeLabels;
   }
-  if (!original || original.id !== subjectId || !original.name.trim() || !isSubjectType(original.type))
+  if (!original) return { kind: 'absent' };
+  if (original.id !== subjectId || !original.name.trim() || !isSubjectType(original.type))
     return { kind: 'unavailable' };
   return { kind: 'ready', original, typeLabel: labels[original.type] ?? original.type };
 }
@@ -103,16 +108,19 @@ export function FilteredDiscussionSubject(props: Props) {
   const { realmId, filter, inputId, choices, value, onChange, checking, onChecking } = props;
   const id = useId();
   const editor = useThreadCreationVisit();
+  const [position, setPosition] = useState<{ owner: string; cursor: string }>();
   const visit = useClassificationVisit(realmId, {
     publicRealm: props.publicRealm,
     operation: filter.source === 'managed' ? 'realm.discussion_classifications' : 'realm.discussion_subjects',
     target: JSON.stringify(['opening', filter]),
+    position,
     isCurrent: editor.isEditable,
-    read: (reader) => readOriginal(props, reader, false),
-    readPublic: (reader) => readOriginal(props, reader, true),
+    read: (reader, cursor) => readOriginal(props, reader, false, cursor),
+    readPublic: (reader, cursor) => readOriginal(props, reader, true, cursor),
   });
   const { loaded, result, publicRead, reader } = visit;
   const pending = useRef<symbol | null>(null);
+  const advancing = useRef<HTMLButtonElement | null>(null);
   // A new selection, draft, author or editor must never accept a previous click's late response.
   useLayoutEffect(
     () => () => {
@@ -124,12 +132,64 @@ export function FilteredDiscussionSubject(props: Props) {
 
   const current =
     loaded.isSuccess && visit.enabled && visit.resultCurrent() && result?.kind === 'ready' ? result : null;
+  const canContinue = visit.enabled && loaded.isSuccess && result?.kind === 'continue' && visit.resultCurrent();
+  const loadingNext = visit.enabled && position?.owner === visit.positionOwner && loaded.isPending;
+  useLayoutEffect(() => {
+    const source = advancing.current;
+    if (!source || !visit.settled) return;
+    advancing.current = null;
+    if (!visit.enabled || source.isConnected || source.ownerDocument.activeElement !== source.ownerDocument.body)
+      return;
+    source.ownerDocument.getElementById(current ? id : inputId)?.focus({ preventScroll: true });
+  }, [visit.enabled, visit.settled, current, id, inputId]);
+  if (!checking && (canContinue || loadingNext))
+    return (
+      <Button
+        type="button"
+        variant="link"
+        className="ui-control mb-3 h-auto max-w-full px-0 text-start whitespace-normal"
+        disabled={loadingNext}
+        focusableWhenDisabled
+        onClick={(event) => {
+          if (result?.kind !== 'continue' || !visit.resultCurrent()) return;
+          const target = event.currentTarget;
+          advancing.current = target.ownerDocument.activeElement === target ? target : null;
+          setPosition({ owner: visit.positionOwner, cursor: result.cursor });
+        }}
+      >
+        {loadingNext ? m.access_loading() : m.rfc_link_continue()}
+      </Button>
+    );
   if (!current && !checking)
     return visit.settled ? (
       <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
         <span role="status" className="text-muted-foreground">
           {m.rfc_link_unavailable()}
         </span>
+        {visit.enabled && result?.kind === 'stale' && position?.owner === visit.positionOwner && (
+          <Button
+            type="button"
+            variant="link"
+            className="ui-control px-0"
+            onClick={() => {
+              if (visit.current()) setPosition(undefined);
+            }}
+          >
+            {m.realm_shelf_restart()}
+          </Button>
+        )}
+        {visit.enabled && (loaded.isError || result?.kind === 'unavailable') && (
+          <Button
+            type="button"
+            variant="link"
+            className="ui-control px-0"
+            onClick={() => {
+              if (visit.current()) void loaded.refetch();
+            }}
+          >
+            {m.thread_write_retry()}
+          </Button>
+        )}
         <Button
           variant="link"
           type="button"

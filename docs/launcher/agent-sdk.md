@@ -284,7 +284,9 @@ be open. The extension authoring server above stays separate.
    visual novel, then type a public title or Subject ID. The search goes to the public REZICS catalogue.
    To allow a Library proposal, select the checkbox. It requires both `library_entry:read` and
    `library_entry:update` on this device and access to the personal Library service.
-2. Choose **Search and share match IDs**. For ten minutes, local clients attached to that profile
+2. Choose **Search and share match IDs** for the first page. To share just one result, use
+   **Choose one match**, browse the pages and select **Share selected ID**. Browsing alone shares
+   nothing with the agent. For ten minutes, local clients attached to that profile
    can see up to eight public Subject IDs in search order and the available actions. The desktop
    shows the titles. Tell the agent which ID to propose, or have it match against a public ID
    obtained independently. Keep the game closed for a backup.

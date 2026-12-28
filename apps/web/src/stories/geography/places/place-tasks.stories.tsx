@@ -16,7 +16,16 @@ import { PageHeading } from '../../../shell/page-heading';
 import { PatternStory } from '../../page';
 import { GeographyWorkspace } from '../../../features/geography/workspace';
 import { geoSearch } from '../../../features/geography/model';
-import { cityLabel, citySubject as area, id, mapFixture, subscriptionFixture, viewer } from './place-fixtures';
+import {
+  cityLabel,
+  citySubject as area,
+  id,
+  mapFixture,
+  lateArea,
+  subscriptionChoices,
+  subscriptionFixture,
+  viewer,
+} from './place-fixtures';
 
 const candidate = id(3);
 const post = id(4);
@@ -122,18 +131,31 @@ function ReviewVisit({ denied = false }: { denied?: boolean }) {
 
 function SubscriptionVisit({
   populated = false,
+  manyChoices = false,
   changed = false,
   uncertainPause = false,
   failDetail = false,
   retryList = false,
 }: {
   populated?: boolean;
+  manyChoices?: boolean;
   changed?: boolean;
   uncertainPause?: boolean;
   failDetail?: boolean;
   retryList?: boolean;
 }) {
-  const [fixture] = useState(() => subscriptionFixture({ populated, uncertainPause, failDetail }));
+  const [fixture] = useState(() => {
+    const visit = subscriptionFixture({ populated, uncertainPause, failDetail });
+    if (manyChoices) {
+      const lookup = visit.port.areas;
+      visit.port.areas = async (viewer, locale, ids, signal) => {
+        const matches = await lookup(viewer, locale, ids, signal);
+        if (ids.includes(lateArea.id)) matches.set(lateArea.id, lateArea);
+        return matches;
+      };
+    }
+    return visit;
+  });
   const router = useRouter();
   const location = useLocation();
   const search = parseSearch(location.searchStr);
@@ -153,7 +175,7 @@ function SubscriptionVisit({
     <SubscriptionInventory
       initial={retryList ? { kind: 'unavailable' } : fixture.initial}
       port={fixture.port}
-      areaQuery={mapFixture.query}
+      areaQuery={manyChoices ? subscriptionChoices : mapFixture.query}
       viewer={changed ? id(40) : viewer}
       credential={fixture.initial.csrfToken}
       area={parseGeoSubscriptionId(search.area)}
@@ -206,6 +228,24 @@ export const SavedAreas: Story = {
     <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
       <AppShell>
         <SubscriptionVisit populated />
+      </AppShell>
+    </PatternStory>
+  ),
+};
+
+export const MorePlaceChoices: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Start a subscription and search for Park. The second page includes Park District for an area and Park Willow Garden for a fixed radius.',
+      },
+    },
+  },
+  render: () => (
+    <PatternStory path="/geography/subscriptions" visitor="Signed In">
+      <AppShell>
+        <SubscriptionVisit manyChoices />
       </AppShell>
     </PatternStory>
   ),

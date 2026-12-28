@@ -331,8 +331,10 @@ test('changed selections, failed reads, stale copy review and removed holders st
     for (const property of [keywords, gender]) {
       const item = row(property);
       expect(item.querySelector('h3')!.textContent).toContain(`Classification · ${property}`);
-      expect(item.textContent).toContain(m.rwclassfocus_changed());
-      expect(item.textContent!.includes(m.classification_baseline_withdrawn())).toBe(property === keywords);
+      expect(item.textContent).toContain(
+        property === keywords ? m.changes_current_missing() : m.rwclassfocus_changed(),
+      );
+      expect(item.textContent).not.toContain(m.classification_baseline_withdrawn());
       expect(item.querySelector('details')!.textContent).toContain(concept);
       const current = item.querySelector(`section[aria-label="${m.facts_review_current()}"]`)!;
       expect(current.textContent).toContain(replacement);

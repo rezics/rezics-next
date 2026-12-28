@@ -331,6 +331,12 @@ test('work-tag visits keep the supported original window and focus while the des
   expect(returned.split('#')[0]).toBe(source.split('#')[0]);
   expect(workTagReturn(new URL(returned, 'https://site.test').hash)).toEqual(selection);
   expect(originatingConceptReturn(returned, 'en')).toBe(returned);
+  const later = { ...selection, window: 'sealed.' + 'a'.repeat(4089) };
+  const resumed = workTagReturnHref(source, `/en/subjects/${workId}/novel`, 'en', later);
+  expect(originatingConceptReturn(resumed, 'en')).toBe(resumed);
+  expect(workTagReturn(new URL(resumed, 'https://site.test').hash)).toEqual(later);
+  expect(originatingConceptReturn(resumed + 'a', 'en')).toBeUndefined();
+  expect(originatingConceptReturn(resumed + '&window=duplicate', 'en')).toBeUndefined();
   expect(subjectVisitReturn(returned, 'en')).toBe(returned);
   expect(originatingReturn(returned)).toBeUndefined();
   expect(workTagOriginatingReturn(returned, 'ja')).toBeUndefined();

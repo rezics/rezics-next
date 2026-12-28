@@ -46,6 +46,7 @@ function Passage({ value, body, locale }: { value: ChapterChange['base']; body: 
 export function ChapterChanges({
   changes,
   placement,
+  chapterNumber,
   base,
   latest,
   locale,
@@ -55,6 +56,7 @@ export function ChapterChanges({
 }: {
   changes: ChapterChange[];
   placement: ManuscriptPlacement | undefined;
+  chapterNumber?: number | undefined;
   base: ManuscriptView;
   latest: ManuscriptView;
   locale: Locale;
@@ -75,8 +77,8 @@ export function ChapterChanges({
           {copy.heading}
         </h3>
         <p className="text-sm">
-          {placement?.chapterNumber
-            ? m.atlas_reader_chapter({ chapter: placement.chapterNumber.toLocaleString(locale) }, options) + ' · '
+          {chapterNumber
+            ? m.atlas_reader_chapter({ chapter: chapterNumber.toLocaleString(locale) }, options) + ' · '
             : null}
           <bdi>{latest.title}</bdi>
           {placement?.language && (

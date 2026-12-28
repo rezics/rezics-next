@@ -59,7 +59,7 @@ export function admitKnowledgeNavigationPage(
   if (status === 401 || status === 403) return { state: 'denied' };
   if (
     status === 409 ||
-    (status === 400 && request.kind === 'owned' && request.subjectId !== undefined && request.cursor !== undefined) ||
+    (status === 400 && request.cursor !== undefined && (request.kind === 'outline' || request.subjectId !== undefined)) ||
     (status === 404 && request.kind === 'outline')
   )
     return { state: 'changed' };

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/shared';
-import { relationTargetSearch } from './relation-editor-search';
+import { mapPicker } from '../../search/picker-suggestions';
+import { relationPicker } from './relation-editor-search';
 import type { SnakInput, StatementFieldsRead } from './statement-editor-contract';
 
 export const citedWorkProperty = 'schema:citation';
@@ -59,7 +60,7 @@ export function CitedWorkPicker({
         label={m.sources_cited_work({}, o)}
         value={current ? [current] : []}
         src={coverSrc}
-        search={async (text, signal) => (await relationTargetSearch(text, signal, locale)).filter(admitted)}
+        search={mapPicker(relationPicker(locale), (items) => items.filter(admitted))}
         onValueChange={([item]) => {
           if (item && !admitted(item)) return;
           setPicked(item);

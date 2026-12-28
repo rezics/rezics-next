@@ -73,6 +73,15 @@ The [Library guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md)
 
 `@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
 
+The [Subject](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#check-all-credits-or-another-relationship)
+and [Conversation](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md#attribute-a-reply)
+inspectors share [statement paging](src/agent/subject-inspection.ts). One Subject read supplies the
+preview. Its offset cannot reach a thirteenth developer credit. Selecting `relation` reads one
+[native page](../../services/kernel/src/semantic/docs/relation-visits.md#forward-relation-page) of
+up to ten rows between two exact Subject reads. The inspectors reject a changed identity, revision
+or release and preserve the native cursor and freshness even when the page is empty. Neither host
+retains earlier pages or walks the prefix again.
+
 Openings is [outside the first public release](../../docs/scope.md#what-a-release-promises) and closed by default.
 For [private requests and proposals](../../examples/agents/README.md#review-an-opening)
 explicitly select `topics: ['openings']`, an origin and one account with its own token. Kernel requires

@@ -5,15 +5,25 @@ import { editionChoices, entryInput, type EntryMatches } from '../entry-lookup';
 import type { ReadSource } from './project';
 
 export type Filter = 'all' | 'bf:Instance' | 'schema:MusicRecording';
-export type Finder = (text: string, filter: Filter, signal: AbortSignal) => Promise<EntryMatches>;
+export type Finder = {
+  (text: string, filter: Filter, signal: AbortSignal): Promise<EntryMatches>;
+  page?: (
+    text: string,
+    signal: AbortSignal,
+    cursor: string | undefined,
+    filter: Filter,
+  ) => ReturnType<typeof searchSubjectChoices.page>;
+};
 
 export function citationFinder(
   locale: Locale,
   read: ReadSource,
-  byName: typeof searchSubjectChoices,
+  byName: ((...args: Parameters<typeof searchSubjectChoices>) => ReturnType<typeof searchSubjectChoices>) & {
+    page?: typeof searchSubjectChoices.page;
+  },
   byIsbn: ReadBookIsbn,
 ): Finder {
-  return async (text, filter, signal) => {
+  const find: Finder = async (text, filter, signal) => {
     signal.throwIfAborted();
     const input = entryInput(text);
     switch (input.kind) {
@@ -49,4 +59,13 @@ export function citationFinder(
         return input;
     }
   };
+  const page = byName.page;
+  if (page)
+    find.page = (text, signal, cursor, filter) => {
+      const input = entryInput(text);
+      return input.kind === 'name'
+        ? page(input.text, signal, cursor, filter === 'all' ? undefined : filter)
+        : Promise.resolve({ items: [], next: null });
+    };
+  return find;
 }

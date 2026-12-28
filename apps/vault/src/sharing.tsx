@@ -8,7 +8,7 @@ import { RecipientPicker } from './recipient-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { ChoiceField } from '@rezics/ui/choice-field';
+import { LocalChoice } from './local-choice';
 import { CancelPrompt, Failure, Prompt, useClient, useFieldError, useTask, Value } from './ui';
 import { access, emergency, items, kinds, security, text } from './messages';
 import { folderPath, organization, type OrganizationView } from '@rezics/vault/view';
@@ -295,8 +295,10 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
               problem={recipientField.problem('id')}
               clear={recipientField.clear}
             />
-            <ChoiceField
+            <LocalChoice
               label={access.scope}
+              search={items.search}
+              choices={options}
               ref={scope}
               required
               value={selection}
@@ -305,11 +307,10 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
                 clearFeedback();
                 setSelection(value);
               }}
-              items={[
+              fixed={[
                 { value: '', label: access.select, disabled: true },
                 { value: 'vault', label: access.whole },
                 ...(missing ? [{ value: selection, label: items.missing, disabled: true }] : []),
-                ...[...options].map(([value, label]) => ({ value, label })),
               ]}
             />
             {selection && (

@@ -1,97 +1,81 @@
 import { BOOK_REVIEW_QUESTION_ID } from '@rezics/composition';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Check, ChevronRight } from 'lucide-react';
-import { createContext, type MouseEventHandler, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, type MouseEventHandler, useContext, useEffect, useState } from 'react';
+import { RealmPicker, type RealmChoice } from '../../community/realm-picker';
 import { m } from '../../paraglide/messages.js';
-import { voteDisplayNumber, type RatingQuestion } from '../../ratings/question-contract';
-import { meaningExcerpt } from '../../ratings/question-presentation';
-import { ReviewPageControls, useReviewPage } from '../../threads/review-page';
-import { readHomeQuestions } from './home-queries';
+import type { Locale } from '../../paraglide/runtime.js';
+import { ReviewPageControls } from '../../threads/review-page';
+import {
+  reviewQuestionGrain,
+  reviewQuestionLabels,
+  useReviewQuestions,
+  type ReviewCriterion as Criterion,
+} from '../../threads/review-questions';
+import { readSelectedReviewCriterion } from '../../threads/review-vote-read';
+import { OverviewContext } from './overview-context';
+import { SubjectCommunityContext } from './subject-community-window';
+import { WorkQuestionSearch } from './work-question-search';
 
-export type Criterion = Pick<RatingQuestion, 'id' | 'label' | 'meaning' | 'scale'> &
-  Partial<Pick<RatingQuestion, 'grain'>>;
+export type { Criterion };
 export const SelectedReviewQuestion = createContext<Criterion | undefined>(undefined);
 
-/** One current label for the whole window. It cannot supply a citation's historical scale. */
+/** One current label for the whole admitted window. It cannot supply a citation's historical scale. */
 export function useSelectedReviewQuestion(id: string | undefined, locale: string) {
-  const [selected, setSelected] = useState<{ question: Criterion; locale: string }>();
+  const community = useContext(SubjectCommunityContext);
+  const expectedReader = community?.reader ?? null;
+  const source = community?.sourceKey;
+  const [selected, setSelected] = useState<{
+    question: Criterion;
+    locale: string;
+    reader: string | null;
+    source: string | undefined;
+  }>();
   useEffect(() => {
     setSelected(undefined);
     if (!id || id === BOOK_REVIEW_QUESTION_ID) return;
     const abort = new AbortController();
-    void readHomeQuestions({ data: { locale, questionId: id }, signal: abort.signal })
-      .then((result) => {
-        if (
-          !abort.signal.aborted &&
-          result.status === 'ready' &&
-          'question' in result &&
-          result.question.id === id &&
-          result.question.grain === 'work'
-        )
-          setSelected({ question: result.question, locale });
+    void readSelectedReviewCriterion({
+      data: { locale: locale as Locale, questionId: id, expectedReader },
+      signal: abort.signal,
+    })
+      .then((question) => {
+        if (!abort.signal.aborted && question?.id === id && (question.grain === 'work' || question.grain === 'release'))
+          setSelected({ question, locale, reader: expectedReader, source });
       })
       .catch(() => {
         /* The filter remains removable without its current label. */
       });
     return () => abort.abort();
-  }, [id, locale]);
-  return selected?.locale === locale && selected.question.id === id ? selected.question : undefined;
+  }, [id, locale, expectedReader, source]);
+  return selected?.locale === locale &&
+    selected.reader === expectedReader &&
+    selected.source === source &&
+    selected.question.id === id
+    ? selected.question
+    : undefined;
 }
 
 export function useReviewCriteria(open: boolean, locale: string, question: Criterion | undefined, active?: string) {
   const selected = useContext(SelectedReviewQuestion);
-  const directory = useReviewPage(
-    open,
-    useCallback(
-      async (cursor, signal) => {
-        const result = await readHomeQuestions({ data: { locale, ...(cursor ? { cursor } : {}) }, signal });
-        if (result.status !== 'ready' || !('page' in result)) throw new Error('Rating questions unavailable');
-        return { rows: result.page.ratingQuestions.filter((q) => q.grain === 'work'), next: result.page.next };
-      },
-      [locale],
-    ),
-  );
-  const choices: Criterion[] = [...(directory.page?.rows ?? [])];
-  for (const candidate of [selected, question]) {
-    if (candidate && !choices.some((q) => q.id === candidate.id)) choices.unshift(candidate);
-  }
-  const options = { locale: locale as never };
-  const names = identityPeers(
-    choices,
-    (q) => q.id,
-    (q) => [q.label],
-  );
-  const rows = choices.map((q) => {
-    const scale = voteDisplayNumber(locale, q);
-    const meaning = q.meaning && q.meaning !== q.label ? meaningExcerpt(q.meaning) : undefined;
-    return {
-      id: q.id,
-      label: q.label,
-      meaning: q.id === BOOK_REVIEW_QUESTION_ID ? m.review_rating_overall({}, options) : meaning,
-      scale: m.rating_native_scale({ min: scale.min, max: scale.max, step: scale.step }, options),
-      current: q.grain === 'release' && q.id === active ? m.thread_review_current_question({}, options) : undefined,
-    };
-  });
-  const peers = identityPeers(
-    rows,
-    (q) => q.id,
-    (q) => [q.label, q.meaning, q.scale],
-  );
-  const criteria = rows.map((q) => ({
-    ...q,
-    details: names.has(q.id) || active === q.id,
-    identifier: peers.has(q.id) ? shortenIdentifier(q.id, peers.get(q.id)) : undefined,
-  }));
-  return { directory, criteria, current: criteria.find((q) => q.id === active) };
+  const expectedReader = useContext(SubjectCommunityContext)?.reader ?? null;
+  const page = useContext(OverviewContext);
+  const grain: 'work' | 'release' =
+    reviewQuestionGrain(page?.subjectType) ?? (selected?.grain === 'release' ? 'release' : 'work');
+  // The first review card cannot tell us which source owns a custom question.
+  const standard = question?.id === BOOK_REVIEW_QUESTION_ID ? question : undefined;
+  const pinned = selected ?? (standard?.id === active ? standard : undefined);
+  const current = pinned && reviewQuestionLabels([pinned], locale as Locale, active)[0];
+  return { open, expectedReader, grain, standard, pinned, current };
 }
 
-export function CriterionLabel({ item }: { item: ReturnType<typeof useReviewCriteria>['criteria'][number] }) {
+export function CriterionLabel({ item }: { item: ReturnType<typeof reviewQuestionLabels>[number] }) {
   return (
     <span className="min-w-0 text-start wrap-anywhere">
       {item.current && <span className="font-normal">{item.current} · </span>}
       <bdi>{item.label}</bdi>
       {item.details && (
         <span className="flex flex-wrap gap-x-2 text-sm font-normal text-muted-foreground">
+          {item.realmLabel && <bdi>{item.realmLabel}</bdi>}
           {item.meaning && <bdi>{item.meaning}</bdi>}
           <bdi>{item.scale}</bdi>
           {item.identifier && <bdi>{item.identifier}</bdi>}
@@ -101,22 +85,90 @@ export function CriterionLabel({ item }: { item: ReturnType<typeof useReviewCrit
   );
 }
 
-export function ReviewCriteria({
-  directory,
-  criteria,
-  locale,
-  active,
-  href,
-  follow,
-  actionClass,
-}: ReturnType<typeof useReviewCriteria> & {
+type CriteriaProps = ReturnType<typeof useReviewCriteria> & {
   locale: string;
   active: string | undefined;
   href: (id: string) => string;
   follow: MouseEventHandler<HTMLAnchorElement>;
   actionClass: string;
-}) {
-  const label = m.subject_book_review_criteria({}, { locale: locale as never });
+};
+
+export function ReviewCriteria(props: CriteriaProps) {
+  const subject = useContext(OverviewContext)?.subject;
+  return <SourceCriteria key={JSON.stringify([subject, props.locale, props.expectedReader, props.grain])} {...props} />;
+}
+
+function SourceCriteria(props: CriteriaProps) {
+  const { expectedReader, locale } = props;
+  const [choice, choose] = useState<RealmChoice | null>();
+  const [prefix, submit] = useState('');
+  const source = props.pinned;
+  const realm =
+    choice === undefined && source?.realmId
+      ? { viewer: expectedReader, realmId: source.realmId, title: source.realmLabel ?? '', address: null }
+      : (choice ?? null);
+  const realmId = realm?.viewer === expectedReader ? realm.realmId : '';
+  const options = { locale: locale as Locale };
+  return (
+    <div className="mt-3 min-w-0 space-y-3">
+      <RealmPicker
+        viewer={expectedReader}
+        label={m.review_rating_source({}, options)}
+        emptyLabel={m.review_rating_global({}, options)}
+        value={realm}
+        onValueChange={(choice) => {
+          choose(choice);
+          submit('');
+        }}
+      />
+      {realmId && <WorkQuestionSearch key={realmId} value={prefix} submit={submit} />}
+      <QuestionLinks
+        key={JSON.stringify([locale, expectedReader, props.grain, realmId, prefix])}
+        {...props}
+        realmId={realmId}
+        prefix={realmId ? prefix : ''}
+      />
+    </div>
+  );
+}
+
+function QuestionLinks({
+  open,
+  expectedReader,
+  locale,
+  realmId,
+  grain,
+  prefix,
+  standard,
+  pinned,
+  active,
+  href,
+  follow,
+  actionClass,
+}: CriteriaProps & { realmId: string; prefix: string }) {
+  const directory = useReviewQuestions({
+    enabled: open,
+    locale: locale as Locale,
+    expectedReader,
+    realmId,
+    grain,
+    prefix,
+  });
+  const choices: Criterion[] = [...(directory.page?.rows ?? [])];
+  // Opening a different source or searching a prefix must never seed unrelated hits.
+  if (!prefix) {
+    for (const item of [pinned, standard]) {
+      if (
+        item &&
+        (item.realmId ?? '') === realmId &&
+        (!item.grain || item.grain === grain) &&
+        !choices.some((q) => q.id === item.id)
+      )
+        choices.unshift(item);
+    }
+  }
+  const criteria = reviewQuestionLabels(choices, locale as Locale, active);
+  const label = m.subject_book_review_criteria({}, { locale: locale as Locale });
   return (
     <>
       {criteria.length > 0 && (
@@ -139,6 +191,11 @@ export function ReviewCriteria({
             </a>
           ))}
         </div>
+      )}
+      {!criteria.length && directory.page && !directory.failed && !directory.pending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {prefix && !directory.page.next ? m.work_rating_no_match() : m.home_questions_empty()}
+        </p>
       )}
       <ReviewPageControls {...directory} label={label} />
     </>

@@ -1,4 +1,5 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { RecipeMaterialReader } from './recipe-material-reader';
 import { pickText } from '@rezics/composition';
 import { useShoppingList } from './recipe-shopping-departure';
 import { useSavedDishes } from './recipe-guide';
@@ -27,7 +28,7 @@ import { RecipeVersionAmounts, RecipeVersionNames, RecipeVersionNotes } from './
 import { RecipeShopping } from './recipe-shopping-view';
 import { RecipeVersionFiles } from './recipe-version-files';
 
-function IngredientName({ children, lang }: LinkProps) {
+export function IngredientName({ children, lang }: LinkProps) {
   return <span lang={lang}>{children}</span>;
 }
 
@@ -36,6 +37,7 @@ type CookingProps = {
   locale: string;
   showOriginal: (id: string) => void;
   readMethod?: ReadMethod | undefined;
+  materials?: Omit<ComponentProps<typeof RecipeMaterialReader>, 'children' | 'shopping'> | undefined;
 };
 
 export function RecipeCookingList(props: CookingProps) {
@@ -43,11 +45,25 @@ export function RecipeCookingList(props: CookingProps) {
   return <CookingVisit key={owner ?? 'unknown'} {...props} owner={owner} />;
 }
 
-function CookingVisit({ read, locale, showOriginal, readMethod, owner }: CookingProps & { owner: string | null }) {
+function CookingVisit({
+  read,
+  locale,
+  showOriginal,
+  readMethod,
+  materials,
+  owner,
+}: CookingProps & { owner: string | null }) {
   const saved = useSavedDishes(owner);
   const o = { locale: locale as never };
   const help = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!read.materialSelection);
+  const checklist = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    if (!read.materialSelection) return;
+    const summary = checklist.current?.querySelector('summary');
+    summary?.focus({ preventScroll: true });
+    summary?.scrollIntoView({ block: 'start' });
+  }, [read.materialSelection]);
   const [position, move] = useState<string | null>();
   const [target, setTarget] = useState<string>();
   const [checked, setChecked] = useState(() => new Set<string>());
@@ -66,7 +82,7 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
     [recipe, read.fields, locale],
   );
   const list = recipe && cookingList(read, recipe, locale);
-  if (!recipe || !list) return null;
+  if (!recipe || !list) return materials ? <RecipeMaterialReader {...materials} /> : null;
   const title = pickText(recipe.subject.labels, locale).text;
   const { rows, partial, base } = list;
   const servings = target ?? base;
@@ -178,9 +194,11 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
     switcher.current?.focus({ preventScroll: true });
     switcher.current?.scrollIntoView({ block: 'center' });
   }
-  return (
+  const cooking = (
     <NativeDisclosure
-      className="text-base"
+      ref={checklist}
+      open={open}
+      className="scroll-mt-24 text-base [&>summary]:scroll-mt-24"
       label={m.recipe_cook_title({}, o)}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
@@ -385,5 +403,12 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
         </div>
       )}
     </NativeDisclosure>
+  );
+  return materials ? (
+    <RecipeMaterialReader {...materials} shopping={shopping}>
+      {cooking}
+    </RecipeMaterialReader>
+  ) : (
+    cooking
   );
 }

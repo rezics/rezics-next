@@ -101,8 +101,12 @@ foreign, malformed and scoped links locally. A rejected reference never becomes 
 Explain the correction through the [picker](../../../../../packages/ui/docs/identity.md#entity-picker).
 A failed request keeps its retry action.
 
-A name uses up to 64 code points and returns up to eight suggestions. Cite keeps the
-[Subject picker](../../subject/choice-search.ts) and its Edition or Recording filter. Compare keeps
+A name uses one to 64 code points and returns up to eight suggestions. Cite keeps the
+[Subject picker](../../subject/choice-search.ts) and its Edition or Recording filter on every
+[requested page](../../search/header.md#choosing-a-subject). Relation editors also retain
+the released field targets and local eligibility checks when advancing past namesakes.
+A short or empty page can continue. A missing suggestion is insufficient evidence for creating
+a new Subject. Compare keeps
 [Header Search](../../search/header-search/subject-lookup.ts) and its public summaries. Each choice
 still needs a current anonymous reading of the selected ID.
 

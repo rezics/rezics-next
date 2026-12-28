@@ -193,6 +193,69 @@ function current(rows: unknown[], overrides = {}) {
 const selected = { decision, selected: true, rank: 'normal' };
 const unselected = { decision, selected: false, rank: null };
 
+test('Subject inspection reaches the thirteenth credit through a sparse native continuation', async () => {
+  const credits = Array.from({ length: 13 }, () => ({
+    ...credit,
+    id: crypto.randomUUID(),
+    value: { type: 'value', content: crypto.randomUUID() },
+  }));
+  const holder = () => Response.json(current(credits.slice(0, 12)));
+  const page = (rows: typeof credits, next: string | null, caught_up = true) =>
+    Response.json({
+      relations: rows.map((statement) => ({ statement })),
+      next,
+      freshness: { consistency: 'eventual', target_seconds: 10, caught_up },
+    });
+  const { agent, sent } = tools('read', [
+    holder(),
+    holder(),
+    page(credits.slice(0, 10), 'more'),
+    holder(),
+    holder(),
+    page([], 'remaining', false),
+    holder(),
+    holder(),
+    page(credits.slice(10), null),
+    holder(),
+    holder(),
+    page(credits.slice(10), null),
+    Response.json(current([], { revision: 13 })),
+  ]);
+  const target = { subjectId: edition, language: 'ja' };
+  expect(
+    await agent.call('subject_inspect', { ...target, propertyId: property, offset: 10, revision: 12 }),
+  ).toMatchObject({
+    scope: 'preview',
+    nextOffset: null,
+    statements: [{ id: credits[10]!.id }, { id: credits[11]!.id }],
+  });
+  const input = { ...target, relation: property };
+  const read = (args: object) => agent.call('subject_inspect', { ...input, ...args });
+  await expect(read({ cursor: 'more' })).rejects.toThrow('revision');
+  await expect(read({ offset: 0 })).rejects.toThrow('separately');
+  expect(await read({})).toMatchObject({ scope: 'relations', revision: 12, nextCursor: 'more' });
+  expect(await read({ revision: 12, cursor: 'more' })).toMatchObject({
+    statements: [],
+    nextCursor: 'remaining',
+    freshness: { caught_up: false },
+  });
+  const last = { revision: 12, cursor: 'remaining' };
+  expect(await read(last)).toMatchObject({
+    nextCursor: null,
+    statements: credits.slice(10).map(({ id, value }) => ({ id, value, references: credit.references })),
+  });
+  const native = sent.map((request) => new URL(request.url)).filter((url) => url.pathname.endsWith('/relations'));
+  expect(native.map((url) => url.searchParams.get('cursor'))).toEqual([null, 'more', 'remaining']);
+  expect(native.at(-1)!.pathname).toBe('/v1/subjects/' + edition + '/relations');
+  expect(Object.fromEntries(native.at(-1)!.searchParams)).toMatchObject({
+    property,
+    language: 'ja',
+    limit: '10',
+    cursor: 'remaining',
+  });
+  await expect(read(last)).rejects.toThrow('revision');
+});
+
 test('a saved receipt follows the same edition across acceptance, selection and a later loss of selection', async () => {
   const replies = [
     Response.json({ candidate, revision: receipt.revision }, { status: 201 }),

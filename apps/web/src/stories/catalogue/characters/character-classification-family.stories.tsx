@@ -10,6 +10,7 @@ import {
 } from '../../../features/catalogue/character-profile-classification';
 import { CharacterProfile } from '../../../features/catalogue/character-profile-view';
 import type { FactsCurrent } from '../../../features/catalogue/subject-facts';
+import type { ClassificationWindowReader } from '../../../features/pages/subject-classification-window';
 import {
   characterProfileFixture,
   characterProfileId,
@@ -38,6 +39,7 @@ function Example({
   independent = false,
   parent = false,
   compare = false,
+  later = false,
 }: {
   count?: number;
   property?: string;
@@ -47,6 +49,7 @@ function Example({
   independent?: boolean;
   parent?: boolean;
   compare?: boolean;
+  later?: boolean;
 }) {
   const locale = getLocale();
   const { fixture, read, search, review, transport } = useMemo(() => {
@@ -133,6 +136,26 @@ function Example({
       review: (field: string, session?: string) => fixture.props.review(characterProfileId, field, session),
     };
   }, [scenario, locale, property, count, long, compare]);
+  const readWindow = useMemo<ClassificationWindowReader>(
+    () =>
+      async ({ property, cursor }) => {
+        const statements = read.public.subject.statements[property] ?? [];
+        const related = read.public.related;
+        if (!cursor || !statements[0]) return { statements, related, next: later ? 'next' : null };
+        return {
+          statements: [
+            {
+              ...statements[0],
+              id: '00000000-0000-4000-8000-000000000932',
+              value: { type: 'value', content: otherConcept },
+            },
+          ],
+          related,
+          next: null,
+        };
+      },
+    [read, later],
+  );
   return (
     <PatternStory
       path={`/subjects/${characterProfileId}/the-traveler/character`}
@@ -156,6 +179,7 @@ function Example({
               changedSetReview
               requireProfileAdvice
               properties={[property, 'schema:gender']}
+              readWindow={readWindow}
               read={read}
               locale={locale}
               search={search}
@@ -178,6 +202,7 @@ function Example({
               <CharacterClassification
                 key={index}
                 property={property}
+                readWindow={readWindow}
                 read={read}
                 locale={locale}
                 search={search}
@@ -344,7 +369,7 @@ export const ChangedSelection: Story = {
       await userEvent.type(input, `https://archive.example/${id}`);
     }
     await userEvent.click(canvas.getByRole('button', { name: m.classification_read_current() }));
-    await expect(await canvas.findByText(m.classification_baseline_withdrawn())).toBeVisible();
+    await expect(await canvas.findByText(m.changes_current_missing())).toBeVisible();
     await activate(canvas.getByRole('button', { name: m.facts_review() }));
     await expect(canvasElement.querySelector('[data-classification-review]')).toHaveFocus();
     const keywords = changeRow('schema:keywords');
@@ -383,6 +408,29 @@ export const OneSelectedValue: Story = {
 };
 export const MultipleSelectedValues: Story = {
   args: { count: 2 },
+};
+export const LaterSource: Story = {
+  args: { later: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.classification_browse_selected() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_connections_next() }));
+    await expect(await canvas.findByText('Wind magic')).toBeVisible();
+    await expect(canvas.queryByText('Navigator')).toBeNull();
+  },
+};
+export const EditLaterSource: Story = {
+  ...LaterSource,
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await LaterSource.play!(context);
+    const canvas = within(context.canvasElement);
+    const select = canvas.getByRole('combobox', { name: m.facts_choose_value() });
+    await chooseSelectValue(select, '00000000-0000-4000-8000-000000000932');
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_edit_field() }));
+    await expect(picker(context.canvasElement)).toHaveValue('Wind magic');
+    await expect(await canvas.findByDisplayValue(guide)).toBeVisible();
+  },
 };
 export const ChooseCorrection: Story = {
   ...MultipleSelectedValues,

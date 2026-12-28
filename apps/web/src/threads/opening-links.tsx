@@ -7,7 +7,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { readOriginalSubjectWindow, type SubjectPreviewRecord } from '../subject/preview-lookup';
-import { searchContentSubjects } from './content-subject-search';
+import { mapPicker } from '../search/picker-suggestions';
+import { contentSubjectSearch } from './content-subject-search';
 import { changeOpeningLinks, type OpeningReferences } from './opening-references';
 import { discussionSubjectLimit, isPublicationScopeId } from './publication-scope';
 
@@ -106,11 +107,8 @@ function LinksWindow({
         label={m.thread_opening_links_add()}
         src={coverSrc}
         disabled={disabled || full}
-        search={async (text, signal) => {
-          if (!current()) return [];
-          const suggestions = (await searchContentSubjects(text, signal)).filter((item) =>
-            isPublicationScopeId(item.id),
-          );
+        search={mapPicker(contentSubjectSearch(undefined, current), async (items, signal) => {
+          const suggestions = items.filter((item) => isPublicationScopeId(item.id));
           if (!current() || !suggestions.length) return [];
           const disclosed = await readOriginalSubjectWindow(
             suggestions.map((item) => item.id),
@@ -129,7 +127,7 @@ function LinksWindow({
             const distinction = namesakes.get(choice.id);
             return distinction ? { ...choice, distinction } : choice;
           });
-        }}
+        })}
         onValueChange={([item]) => {
           if (!item || disabled || !current()) return;
           const preview = entityPickerDistinction(item)?.preview;

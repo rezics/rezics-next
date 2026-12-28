@@ -1,8 +1,8 @@
 # Work tag reading
 
-Decision: apply the current spoiler preference before projecting tag rows, empty
-state and pagination. Hidden associations contribute no placeholders or pages;
-changing the existing reader preference restores the exact source assertions.
+Apply the current spoiler preference before projecting tag rows, counts and local
+pagination. Hidden associations contribute no placeholders or counts. A native
+window may be empty and still offer a continuation.
 Repeated labels retain their original Concept identities. Disclosed associations retain their
 statement, source weight, citation and qualification when navigating to Concepts.
 The [assessment](../../../../../../docs/catalogue/scores.md#classification-assessment-on-pages)
@@ -18,19 +18,31 @@ its reference or compare namesakes with **Show meaning**. Keep both definitions 
 between reading and voting. The [Concept reader](../source-concept-explorer/index.ts) supplies each
 definition and its disclosed schemes on request. The overview stays compact.
 
-- Touches: released work facet statements and their supplied related Concepts;
-  reading the list requires no extra requests. Assessment reads start on explicit selection.
-- Bound: one pass over supplied facet statements, with pages of 12 disclosed
+The overview shows six basic links. Categories initially uses the supplied
+Subject summary. **Browse tags by category** offers the released multi-value
+classification fields even when the summary contains no visible tags. It uses
+one [outbound Connections read](../../pages/subject-connections.ts) per explicit
+move. The reader can retry a failed page, continue past an empty one, revisit
+eight previous coordinates or restart. Changing category or page goes through
+the same draft guard as closing the ballot. A Concept link carries the current
+property, statement and opaque relation window. Returning rechecks that one
+window before focusing the disclosed statement. A later inspection rechecks
+the association independently of pagination through its candidate history.
+
+- Reading the supplied list requires no extra requests. Assessment reads start on explicit selection.
+- The supplied summary uses one pass over facet statements, with pages of 12 disclosed
   associations. Only labelled rows contribute to the visible count. The page uses the
   supplied order for a native relation window and selects the best rank on a full read.
   Source weights stay with the original statement. No metric means no badge.
   Unknown, malformed or unsupported evidence cannot produce a score.
   A [released VNDB aggregate](../../../../../../services/kernel/src/semantic/docs/import-values.md#released-source-weighted-classification-tags)
   retains its exact decimal, unit and citations. A weight never becomes a spoiler filter.
-- Growth check: `apps/web/tests/work-tag-reading.test.tsx` compares one visible
+- `apps/web/tests/work-tag-reading.test.tsx` compares one visible
   association with the same association preceded by 24 hidden associations;
   `apps/web/tests/subject-concept-tags.test.tsx` exercises mounted navigation and
-  preference replacement.
+  preference replacement. In `pages-work-tag-reading--browse-by-category`, the
+  first window has twelve spoiler-qualified assertions. The next contains two
+  different Concepts called Time loop and one saved assessment.
 
 The Ever17 Storybook example uses the public VNDB v17 tag hierarchy captured at
 each of the three spoiler levels. Its source-specific view preserves each

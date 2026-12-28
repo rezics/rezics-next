@@ -41,6 +41,18 @@ test('required tags and excluded branches stay independent beside a named altern
   });
 });
 
+test('changing a repeated direct tag preserves independent occurrences and removes contradictory copies', () => {
+  const a = keyword(tag.id, tag.scheme);
+  const nested = { or: [a, keyword(sibling.id, tag.scheme)] };
+  const branch = keyword(tag.id, tag.scheme, true);
+  const imported = bookConditions({ and: [a, nested, branch, a] });
+  expect(imported.without(3)).toEqual({ and: [a, nested, branch] });
+  expect(imported.add({ ...tag, excluded: true })).toEqual({ and: [{ not: a }, nested, branch] });
+  const mixed = bookConditions({ and: [{ not: a }, a] });
+  expect(mixed.matching(tag)).toBeUndefined();
+  expect(mixed.add(tag)).toEqual(a);
+});
+
 test('only the selected record’s own released unit-1 counts appear in the length controls', () => {
   const metadata = conditionMetadata(recording.release);
   const fields = ['rezics:characterCount', 'schema:wordCount', 'rezics:chapterCount'];

@@ -1,22 +1,30 @@
+import type { PersonalDefinition, PersonalDirectoryPage } from '@rezics/client';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronRight, LockKeyhole, Plus } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useOperation, useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
+import { readPersonalInventory } from '../../ratings/personal-questions/inventory';
 import { DefinitionTextField } from '../../ratings/question-management/definition';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useSession } from '../../session/query';
 import { RatingControlView } from './rating-control-view';
 import type { SubjectPersonalLease } from './subject-personal-reader';
+import { WorkQuestionSearch } from './work-question-search';
 import {
   personalQuestionAction,
   type PersonalQuestion,
-  type PersonalQuestionPage,
   type PersonalState,
   type QuestionAction,
   type QuestionResult,
 } from '../../ratings/personal-questions/actions';
+
+type QuestionRead =
+  | Extract<QuestionAction, { kind: 'read' }>
+  | { kind: 'read'; prefix: string; state: PersonalState; cursor?: string; questionId?: never };
+type ReadResult = QuestionResult | { kind: 'directory'; page: PersonalDirectoryPage };
+type ListPage = { questions: (PersonalDefinition | PersonalQuestion)[]; next: string | null };
 
 export type PersonalRetry = {
   credential: string;
@@ -63,6 +71,7 @@ function MyQuestionsLink() {
 }
 
 function Visit({ binding, returnTo, retry, disabled, children, credential }: Props & { credential: string }) {
+  const directory = useOperation('rating.personal_directory');
   const create = useOperationAdmission('rating.personal_question_create');
   const manage = useOperationAdmission('rating.personal_question_lifecycle');
   const edit = useOperationAdmission('rating.personal_answer_set');
@@ -75,7 +84,8 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   );
   const [section, setSection] = useState<PersonalState>('active');
   const [undo, setUndo] = useState(false);
-  const [page, setPage] = useState<PersonalQuestionPage>();
+  const [page, setPage] = useState<ListPage>();
+  const [prefix, setPrefix] = useState('');
   const [cursor, setCursor] = useState<string>();
   const [question, setQuestion] = useState<PersonalQuestion | null>(original?.question ?? null);
   const [label, setLabel] = useState(original?.action.kind === 'create' ? original.action.label : '');
@@ -85,7 +95,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const previousFocus = useRef<HTMLElement | null>(null);
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState<{
-    read: Extract<QuestionAction, { kind: 'read' }>;
+    read: QuestionRead;
     acknowledged: boolean;
   }>();
   const [denied, setDenied] = useState<'denied' | 'saved-denied' | null>(null);
@@ -95,6 +105,19 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const cancel = useRef<HTMLButtonElement>(null);
   const initial = useRef(true);
   useLayoutEffect(() => () => active.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (directory || !prefix) return;
+    // Directory access can end while book answers remain available. Discard only the directory visit.
+    setPage(undefined);
+    setCursor(undefined);
+    setPrefix('');
+    if (step === 'list') {
+      active.current?.abort();
+      active.current = null;
+      setPending(false);
+      setReload({ read: { kind: 'read', state: section }, acknowledged: false });
+    }
+  }, [directory, prefix, section, step]);
   useLayoutEffect(() => {
     if (initial.current) {
       initial.current = false;
@@ -111,7 +134,33 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     }
   }, [confirm]);
 
-  async function send(action: QuestionAction, acknowledged = false) {
+  async function request(action: QuestionRead | PersonalRetry['action'], signal: AbortSignal): Promise<ReadResult> {
+    const expected = { expectedReader: binding.reader, expectedCredential: credential };
+    const headers = { 'X-CSRF-Token': credential };
+    if (action.kind === 'read' && 'prefix' in action) {
+      if (!directory) return { kind: 'unavailable' };
+      // The private directory returns definitions only. Read one book answer after an explicit choice.
+      const input = { state: action.state, prefix: action.prefix, ...(action.cursor && { cursor: action.cursor }) };
+      const result = await readPersonalInventory({
+        data: { ...expected, selection: { kind: 'directory', input } },
+        headers,
+        signal,
+      });
+      if (result.kind === 'denied') return { kind: 'denied' };
+      if (result.kind !== 'directory' || result.page.next === action.cursor) return { kind: 'unavailable' };
+      return result;
+    }
+    const result = await personalQuestionAction({
+      data: { ...expected, targetId: subjectId, action },
+      signal,
+      headers,
+    });
+    if (action.kind === 'read' && result.kind === 'page' && result.page.next === action.cursor)
+      return { kind: 'unavailable' };
+    return result;
+  }
+
+  async function send(action: QuestionRead | PersonalRetry['action'], acknowledged = false) {
     if (!binding.isCurrent() || active.current || disabled) return;
     const controller = new AbortController();
     active.current = controller;
@@ -122,13 +171,9 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     setUndo(false);
     setReload(undefined);
     if (action.kind !== 'read') retry.current = { credential, bindingKey: binding.key, action, question };
-    let result: QuestionResult;
+    let result: ReadResult;
     try {
-      result = await personalQuestionAction({
-        data: { expectedReader: binding.reader, expectedCredential: credential, targetId: subjectId, action },
-        signal: controller.signal,
-        headers: { 'X-CSRF-Token': credential },
-      });
+      result = await request(action, controller.signal);
     } catch {
       result = { kind: action.kind === 'read' ? 'unavailable' : 'uncertain' };
     }
@@ -142,6 +187,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       setQuestion(null);
       setPage(undefined);
       setCursor(undefined);
+      setPrefix('');
       setSection('active');
       setStep('list');
       setLabel('');
@@ -175,8 +221,8 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       }
       return;
     }
-    if (result.kind === 'page' && action.kind === 'read') {
-      if (action.questionId) {
+    if ((result.kind === 'page' || result.kind === 'directory') && action.kind === 'read') {
+      if (result.kind === 'page' && action.questionId) {
         setQuestion(result.page.questions[0]!);
         setStep('answer');
       } else {
@@ -188,7 +234,9 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       return;
     }
     if (action.kind === 'read') {
-      setNotice(acknowledged ? m.rating_personal_saved({}, options) : m.subject_rating_control_unavailable({}, options));
+      setNotice(
+        acknowledged ? m.rating_personal_saved({}, options) : m.subject_rating_control_unavailable({}, options),
+      );
       setReload({ read: action, acknowledged });
     } else if ((action.kind === 'answer' || action.kind === 'lifecycle') && result.kind === 'conflict') {
       setNotice(m.rating_conflict_notice({}, options));
@@ -196,12 +244,19 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     } else setNotice(m.rating_personal_failed({}, options));
   }
 
-  function list(next?: string, state: PersonalState = section) {
+  function list(next?: string, state: PersonalState = section, search = directory ? prefix : '') {
+    if (!binding.isCurrent() || disabled) return;
+    // Replacing the query can supersede only a list read. An editor keeps its own pending write.
+    if (step === 'list' && active.current) {
+      active.current.abort();
+      active.current = null;
+    }
     setSection(state);
+    setPrefix(search);
     setStep('list');
     setQuestion(null);
     setPage(undefined);
-    void send({ kind: 'read', state, ...(next && { cursor: next }) });
+    void send({ kind: 'read', state, ...(search && { prefix: search }), ...(next && { cursor: next }) });
   }
   function save(units: number | null) {
     if (!question || (question.targetChanged && units !== null)) return;
@@ -236,6 +291,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const retired = question?.lifecycle.state === 'retired';
   const retiredList = section === 'retired';
   const backToOverall = denied || question?.targetChanged || (step === 'list' && !retiredList);
+  const paged = !!cursor || !!page?.next;
   const sameName = page?.questions.filter((item) => item.label === question?.label).map((item) => item.id) ?? [];
   return (
     <>
@@ -269,6 +325,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                 setReload(undefined);
                 setPage(undefined);
                 setCursor(undefined);
+                setPrefix('');
               } else if (step === 'list') list(undefined, 'active');
               else list(cursor);
             }}
@@ -300,7 +357,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                   <p className="whitespace-pre-wrap text-sm" dir="auto">
                     {question.meaning}
                   </p>
-                  {sameName.length > 1 && (
+                  {(paged || sameName.length > 1) && (
                     <ResourceIdentifier
                       label={m.rating_population_source_question({}, options)}
                       value={question.id}
@@ -320,6 +377,15 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                     ? m.subject_rating_control_saving({}, options)
                     : m.subject_rating_control_reading({}, options)}
                 </p>
+              )}
+              {step === 'list' && directory && (
+                <fieldset disabled={disabled} className="min-w-0">
+                  <WorkQuestionSearch
+                    key={section}
+                    value={prefix}
+                    submit={(value) => list(undefined, section, value)}
+                  />
+                </fieldset>
               )}
               {original && !pending ? (
                 <div className="space-y-2">
@@ -381,8 +447,12 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                       {m.rating_personal_add({}, options)}
                     </Button>
                   )}
-                  {retiredList && page.questions.length === 0 && !cursor && (
-                    <p>{m.rating_personal_retired_empty({}, options)}</p>
+                  {page.questions.length === 0 && (prefix || paged || retiredList) && (
+                    <p role="status">
+                      {prefix || paged
+                        ? m.rating_personal_no_match({}, options)
+                        : m.rating_personal_retired_empty({}, options)}
+                    </p>
                   )}
                   <ul className="divide-y">
                     {page.questions.map((item) => {
@@ -395,6 +465,10 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                             disabled={pending}
                             className="h-auto min-h-11 w-full justify-between rounded-md px-1 py-2 text-start whitespace-normal"
                             onClick={() => {
+                              if (!('answer' in item)) {
+                                void send({ kind: 'read', questionId: item.id });
+                                return;
+                              }
                               setQuestion(item);
                               setStep('answer');
                             }}
@@ -405,12 +479,14 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                                 {item.meaning}
                               </span>
                             </span>
-                            <span className="shrink-0 tabular-nums">
-                              {item.answer?.units == null ? '—' : item.answer.units + ' / 10'}
-                            </span>
+                            {'answer' in item && (
+                              <span className="shrink-0 tabular-nums">
+                                {item.answer?.units == null ? '—' : item.answer.units + ' / 10'}
+                              </span>
+                            )}
                             <ChevronRight aria-hidden />
                           </Button>
-                          {peers.length > 1 && (
+                          {(paged || peers.length > 1) && (
                             <ResourceIdentifier
                               label={m.rating_population_source_question({}, options)}
                               value={item.id}

@@ -132,6 +132,35 @@ test('Previous refetches under the retained reading, retries the failed address,
   window.retire();
 });
 
+test('a forward cycle longer than Previous history offers restart without blocking a legitimate revisit', async () => {
+  const stream = streams[0]!;
+  const size = CONNECTION_HISTORY_LIMIT + 3;
+  let reads = 0;
+  const window = createConnectionWindow(address, async (request) => {
+    const cursor = request.selection?.relations?.cursor;
+    const page = Number(cursor?.split('-').at(-1) ?? 1);
+    const next = stream.key + '-page-' + (page === size + 1 ? 2 : page + 1);
+    return {
+      ok: true,
+      id,
+      release: 'release',
+      streams,
+      sections: { relations: makeSection(stream, page, ++reads, next) },
+    };
+  });
+  await window.load();
+  await window.next('relations');
+  await window.previous('relations');
+  await window.next('relations');
+  expect(window.snapshot().pages?.relations?.page).toBe(2);
+  for (let i = 0; i < 4 * size && window.snapshot().visit?.sections.relations?.section.ok; i++)
+    await window.next('relations');
+  expect(window.snapshot().visit?.sections.relations?.section).toEqual({ ok: false, status: 409 });
+  await window.restartGroup('relations');
+  expect(window.snapshot().pages?.relations?.page).toBe(1);
+  window.retire();
+});
+
 test('history is capped, stream selection restarts at its first page, and boundary restart is explicit', async () => {
   const calls: ConnectionAddress[] = [];
   const read: ConnectionRead = async (request) => {

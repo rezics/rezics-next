@@ -22,12 +22,18 @@ type Props = {
   source: WorkRatingSource;
   title: string;
   population: string;
+  selection?: {
+    onLock: (locked: boolean) => void;
+    refresh?: () => void;
+    changed?: () => void;
+    openIfCurrent?: () => boolean;
+  };
   release?: { type: ReleaseRatingType; onLock: (locked: boolean) => void; refresh: () => void };
 };
 type Answer = { units: number; revision: number; audience: 'public' | 'private' } | { units: null };
 const triggerStyle = 'ui-control h-auto min-h-11 max-w-full whitespace-normal text-start wrap-anywhere';
 
-/** Only the source row opens this question. The cover and the comparison tabs keep their standard vote. */
+/** An invitation or a directory selection opens one exact question, independently of the overall vote. */
 export function WorkQuestionAnswer({
   control,
   ...props
@@ -83,6 +89,7 @@ export function WorkQuestionAnswer({
 
 function AnswerDialog({
   release,
+  selection,
   source,
   title,
   population,
@@ -104,6 +111,7 @@ function AnswerDialog({
   const cancelClear = useRef<HTMLButtonElement>(null);
   const active = useRef<AbortController | null>(null);
   const [open, setOpen] = useState(false);
+  const initialEntry = useRef(selection?.openIfCurrent);
   const [answer, setAnswer] = useState<Answer>();
   const [operation, setOperation] = useState<'read' | 'write' | null>(null);
   const pending = operation !== null;
@@ -113,7 +121,7 @@ function AnswerDialog({
   const [conflict, setConflict] = useState<RatingConflict>();
   const [reading, setReading] = useState<RatingAnswerRecovery>({ kind: 'idle' });
   useLayoutEffect(() => () => active.current?.abort(), []);
-  const lock = release?.onLock;
+  const lock = release?.onLock ?? selection?.onLock;
   useLayoutEffect(() => {
     lock?.(pending || !!original);
     return () => lock?.(false);
@@ -123,6 +131,7 @@ function AnswerDialog({
   }, [confirm]);
   const address: WorkQuestionRequest = {
     ...(release ? { releaseType: release.type } : {}),
+    ...(source.assigned ? { assigned: true } : {}),
     subjectId,
     questionId: question.id,
     meaning: question.meaning ?? question.canonicalLabel ?? question.label,
@@ -134,8 +143,25 @@ function AnswerDialog({
     expectedCredential: credential,
   };
 
+  function openEditor() {
+    setOpen(true);
+    if (!original && !pending && !conflict) void send(address);
+  }
+
+  // Choosing an explicit question opens the editor once its population has been admitted.
+  // A slow response must never interrupt a reader who has moved on.
+  useLayoutEffect(() => {
+    if (!initialEntry.current) return;
+    const frame = requestAnimationFrame(() => {
+      if (initialEntry.current?.() && binding.isCurrent()) openEditor();
+      initialEntry.current = undefined;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   function refreshSource() {
     if (release) release.refresh();
+    else if (selection?.refresh) selection.refresh();
     else void client.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
   }
 
@@ -198,7 +224,7 @@ function AnswerDialog({
     setOriginal(undefined);
     setAnswer(current);
     if (!change && conflict) {
-      // The read revalidates the exact configured question, scale, Realm and target before reading the vote.
+      // The read revalidates the exact question, scale, Realm and target before reading the vote.
       setConflict({ ...conflict, reading: current ? 'ready' : result.kind === 'stale' ? 'changed' : 'failed' });
       return;
     }
@@ -259,7 +285,7 @@ function AnswerDialog({
     return saved ?? m.work_rating_answer({}, options);
   }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pt-2" data-slot="work-question-answer">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-slot="work-question-answer">
       {showSaved && (
         <p id={savedId} className="text-sm font-medium tabular-nums" role="status">
           {saved}
@@ -273,10 +299,7 @@ function AnswerDialog({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-describedby={showSaved ? savedId : undefined}
-        onClick={() => {
-          setOpen(true);
-          if (!original && !pending && !conflict) void send(address);
-        }}
+        onClick={openEditor}
       >
         {actionLabel()}
         <span className="sr-only">
@@ -334,7 +357,7 @@ function AnswerDialog({
                 onKeep={() => {
                   setOpen(false);
                   setConflict(undefined);
-                  if (conflict.reading === 'changed') refreshSource();
+                  if (conflict.reading === 'changed') (selection?.changed ?? refreshSource)();
                 }}
                 onSave={() => {
                   if (conflict.draft.units === null) {

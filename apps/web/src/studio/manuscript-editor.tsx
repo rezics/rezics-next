@@ -25,7 +25,8 @@ import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { atlasEditor } from './atlas-editor';
 import { chapterEditor } from './chapter-editor';
-import type { BookStructure } from './contract';
+import type { chapterDestinations } from './narrata-choice';
+import { readDraftPointLocation } from './hosted-draft-point-location';
 import { translationAttachmentHelp } from './gamebook-release-copy';
 import { focusStoryBlock, sourceMarker } from './narrata-source-address';
 import { TrialActions, TrialHost } from './narrata-trial-entry';
@@ -93,8 +94,9 @@ type Props = {
   binding: ManuscriptBinding;
   bookHref?: string | undefined;
   owner: HostedOwnedBook | undefined;
-  structure?: BookStructure | null | undefined;
-  onNavigationChange?: ((structure: BookStructure | null) => void) | undefined;
+  chapterNumber?: number | undefined;
+  destinations?: ReturnType<typeof chapterDestinations> | undefined;
+  onNavigationChange?: ((revision: string | null) => void) | undefined;
   selection: ManuscriptSelection;
   hit?: DraftHit | undefined;
   citation?: DraftReturn['citation'];
@@ -123,7 +125,14 @@ export function ManuscriptEditor(props: Props) {
       {
         native: manuscriptNative,
         books,
-        ...(onNavigationChange ? { navigation: { read: hostedBookNative.read, replace: onNavigationChange } } : {}),
+        ...(onNavigationChange
+          ? {
+              navigation: {
+                read: (data, signal) => readDraftPointLocation({ data, signal }),
+                replace: onNavigationChange,
+              },
+            }
+          : {}),
       },
       current,
     );
@@ -207,7 +216,8 @@ function Editor({
   citation,
   revisionPass,
   selection,
-  structure,
+  chapterNumber,
+  destinations,
   owner,
   bookHref,
   directCreation,
@@ -323,8 +333,8 @@ function Editor({
   const extensions = useMemo(() => {
     if (selection.kind !== 'chapter' || !outlineRevision) return atlasEditor;
     return chapterEditor({
+      destinations,
       outline: { catalogueId: selection.catalogueId, revision: outlineRevision, native: hostedOutlineWindowNative },
-      structure,
       locale,
       language,
       current: visit.isCurrent,
@@ -343,7 +353,7 @@ function Editor({
           : null;
       },
     });
-  }, [binding.csrfToken, binding.viewer, language, locale, selection, outlineRevision, structure, visit]);
+  }, [binding.csrfToken, binding.viewer, language, locale, selection, outlineRevision, destinations, visit]);
   const jumped = useRef(false);
   useEffect(() => {
     const address = placement?.sourceJump;
@@ -730,8 +740,8 @@ function Editor({
     ) : null;
   const placementContext = placement && !done && (
     <span>
-      {placement.chapterNumber
-        ? m.atlas_reader_chapter({ chapter: placement.chapterNumber.toLocaleString(locale) }, options)
+      {chapterNumber
+        ? m.atlas_reader_chapter({ chapter: chapterNumber.toLocaleString(locale) }, options)
         : m.studio_book_outline_heading({}, options)}
       {placement.translation && placement.language ? ' · ' + placement.language : null}
       {placement.title !== working.title || review || history ? (
@@ -869,6 +879,7 @@ function Editor({
         >
           <ManuscriptRecovery
             visit={visit}
+            chapterNumber={chapterNumber}
             state={state}
             binding={binding}
             onKeep={(result) => {
@@ -1060,6 +1071,7 @@ function Editor({
                     (saved || !selection.documentId) && (
                       <ChapterCheckpoint
                         visit={visit}
+                        chapterNumber={chapterNumber}
                         state={state}
                         locale={locale}
                         author={binding.viewer.accountId}

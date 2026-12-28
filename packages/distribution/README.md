@@ -52,8 +52,12 @@ No Website or Launcher request is needed in that case.
    evidence can still leave a readable location. No availability, ownership or permission is inferred.
 
 The [Catalogue reader](src/catalogue.ts) bounds discovery to 64 records, 32 incoming windows of up to
-24 candidates and 100 outgoing rows per constraint property. The Kernel adapter budgets 160 calls
-across one visit. Context and definition digest must agree. A truncated, unavailable or unresolved
+24 candidates and 100 outgoing rows per property. The Kernel adapter budgets 160 calls
+across one visit. A short Subject preview can hide later relations. The solver reads constraints
+and marks previewed contents with `contentsPartial`. Manifest review reopens the chosen records
+and follows the applicable contents and listing cursors, including after empty pages. A stalled
+cursor or an exhausted budget leaves the affected record incomplete.
+Context and definition digest must agree. A truncated, unavailable or unresolved
 required property cannot certify a release. Pins on reached packages can name releases outside the
 first incoming window. Use the normal paged reads to investigate an incomplete pool. The manifest
 visits at most 64 records. Direct file inspection reads up to 12 linked files and 32 locations per

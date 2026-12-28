@@ -9,7 +9,7 @@ import {
   type Figure,
   type RatingOutcome,
 } from './subject-ratings';
-import { admitRatingAggregate, admitRatingPopulationPage } from './rating-population-value';
+import { admitRatingAggregate, admitRatingPopulationPage, isPopulationAddress } from './rating-population-value';
 
 export const POPULATION_LIMIT = 20;
 const REALM_TITLE_LIMIT = 1024;
@@ -21,7 +21,8 @@ export type PopulationInput = {
   cursor?: string | undefined;
   selected?: string[] | undefined;
 };
-export type PopulationItem = { id: string; name: string; figure: RatingOutcome<Figure> };
+type RealmLabel = { id: string; name: string; address?: string };
+export type PopulationItem = RealmLabel & { figure: RatingOutcome<Figure> };
 export type PopulationResult = {
   items: PopulationItem[];
   next: string | null;
@@ -37,12 +38,40 @@ export type PopulationEnvelope = {
   result: RatingOutcome<PopulationResult>;
 };
 
-function realmLabel(id: string, value: unknown): { id: string; name: string } | null {
+function realmLabel(id: string, value: unknown): RealmLabel | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const realm = value as Record<string, unknown>;
   if (realm.realmId !== id || typeof realm.title !== 'string') return null;
   const titleLength = [...realm.title].length;
-  return titleLength >= 1 && titleLength <= REALM_TITLE_LIMIT ? { id, name: realm.title } : null;
+  if (titleLength < 1 || titleLength > REALM_TITLE_LIMIT) return null;
+  const label = { id, name: realm.title };
+  return isPopulationAddress(realm.address) ? { ...label, address: realm.address } : label;
+}
+
+/** Resolve only the current directory window. A population by itself confers no permission to see a name. */
+export async function readRatingRealmLabels(
+  client: KernelClient,
+  ids: readonly string[],
+  authorization: string | null,
+  signal: AbortSignal,
+) {
+  if (ids.length > POPULATION_LIMIT) throw new Error('Too many rating sources');
+  const headers: Record<string, string> = authorization ? { authorization } : {};
+  const fetch = { signal };
+  signal.throwIfAborted();
+  return Promise.all(
+    ids.map(async (id) => {
+      try {
+        // Use the installed generated Realm route; a population's presence/count grants no Realm read.
+        const result = await client.realms({ realmId: id }).get({ headers, fetch });
+        signal.throwIfAborted();
+        return result.status === 200 ? realmLabel(id, result.data?.realm) : null;
+      } catch {
+        signal.throwIfAborted();
+        return null;
+      }
+    }),
+  );
 }
 
 /** Expected reader is a comparison operand, never an authentication or freshness assertion. */
@@ -95,28 +124,11 @@ export async function readPreparedRatingPopulations(
     )
       return envelope({ kind: 'failed' });
 
-    async function labels(ids: string[]) {
-      signal.throwIfAborted();
-      return Promise.all(
-        ids.map(async (id) => {
-          try {
-            // Use the installed generated Realm route; a population's presence/count grants no Realm read.
-            const result = await client.realms({ realmId: id }).get({ headers, fetch });
-            signal.throwIfAborted();
-            return result.status === 200 ? realmLabel(id, result.data?.realm) : null;
-          } catch {
-            signal.throwIfAborted();
-            return null;
-          }
-        }),
-      );
-    }
-
     if (selected !== undefined) {
       if (selected.length === 0)
         return envelope({ kind: 'ready', value: { items: [], next: null, incomplete: false } });
       const [currentLabels, aggregate] = await Promise.all([
-        labels(selected),
+        readRatingRealmLabels(client, selected, authorization, signal),
         subject.ratings
           .get({ query: { question: input.question, population: selected }, headers, fetch })
           .then((response) => ({ response }))
@@ -174,7 +186,7 @@ export async function readPreparedRatingPopulations(
     const page = admitRatingPopulationPage(result.data);
     if (!page) return envelope({ kind: 'failed' });
     const ids = page.populations.map((item) => item.population).filter((id) => id !== GLOBAL);
-    const currentLabels = await labels(ids);
+    const currentLabels = await readRatingRealmLabels(client, ids, authorization, signal);
     signal.throwIfAborted();
     return envelope({
       kind: 'ready',

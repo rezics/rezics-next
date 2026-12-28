@@ -13,6 +13,7 @@ import { ItemDetails } from './item-details';
 import { folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { hasCode, inFolder } from './folders';
 import { LabelEditor } from './organization';
+import { LocalChoice } from './local-choice';
 import { searchIndex, useItemList, useItemOrder } from './item-list';
 import { codes, items, kinds, text } from './messages';
 import { group, writable, type Groups } from './model';
@@ -363,14 +364,16 @@ export function AuthenticatorPage({
                   />
                 )}
                 {(folders.size > 0 || activeFolder || destination) && (
-                  <ChoiceField
-                    aria-label={codes.folder}
+                  <LocalChoice
+                    compact
+                    label={codes.folder}
+                    search={items.searchFolders}
+                    choices={folders}
                     className="flex-1 md:w-48 md:flex-initial"
                     value={activeFolder}
-                    items={[
+                    fixed={[
                       { value: '', label: codes.folders },
                       { value: 'none', label: items.noFolder },
-                      ...[...folders].map(([value, folder]) => ({ value, label: folder.label })),
                     ]}
                     onValueChange={(id) => {
                       const folder = folders.get(id);

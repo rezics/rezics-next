@@ -4,6 +4,9 @@ import type { BodyRequest, BodyRead } from './body-read';
 import { NotebookTitleSearch } from './title-search';
 import type { TitleRequest, TitleRead } from './title-read';
 import { Input } from '@rezics/ui/shadcn/input';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { coverSrc } from '../media/cover-src';
+import { searchContentSubjects } from '../threads/content-subject-search';
 import { outlineFilter } from './outline-filter';
 import { placementLabels } from './placement-labels';
 import { KnowledgeNavigationRows, NavigationFailure } from './navigation-directory';
@@ -41,6 +44,7 @@ import { knowledgeNavigationControl, knowledgeNavigationLink } from './navigatio
 export type KnowledgeNavigationAccess = 'available' | 'preparing' | 'denied' | 'unavailable' | 'signed-out';
 export type KnowledgeNavigationOperations = Readonly<{
   read: KnowledgeNavigationReader;
+  bySubject?: (appliedSubjectId?: string) => KnowledgeNavigationReader;
   findBodies?: (request: BodyRequest, signal: AbortSignal) => Promise<BodyRead>;
   findAcross?: DirectoryBodyReader;
   findTitles?: (request: TitleRequest) => Promise<TitleRead>;
@@ -399,6 +403,7 @@ function KnowledgeOutlineOwner({
     <div className="min-w-0 space-y-6">
       {reading ? (
         <KnowledgeOutlineRows
+          bySubject={operations.bySubject}
           find={find}
           findBody={findBody}
           focusFind={focusFind}
@@ -449,9 +454,11 @@ type InspectNote = (event: React.MouseEvent<HTMLButtonElement>, documentId: stri
 
 export function KnowledgeOutlineRows({
   reading,
+  bySubject,
   ...props
 }: {
   reading: KnowledgeOutlineReading;
+  bySubject?: KnowledgeNavigationOperations['bySubject'];
   find?: ((query: string) => void) | undefined;
   findBody?: ((query: string) => void) | undefined;
   focusFind?: 'title' | 'body' | undefined;
@@ -468,14 +475,38 @@ export function KnowledgeOutlineRows({
   const snapshot = useSyncExternalStore(reading.subscribe, reading.getSnapshot, reading.getSnapshot);
   const regionPrefix = useId();
   const [query, setQuery] = useState('');
+  const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
   const field = useRef<HTMLInputElement>(null);
   const root = snapshot.branches.get(snapshot.root)!;
+  const active = snapshot.branches.get(snapshot.activeParent)!;
   const options = { locale: props.locale as never };
   const filter = useMemo(() => outlineFilter(snapshot, query, props.locale), [snapshot, query, props.locale]);
   const available = root.rows.length > 0 || root.next !== null;
   if (!available && query) setQuery('');
   return (
     <div className="min-w-0 space-y-2">
+      {bySubject && !['denied', 'signed-out', 'retired'].includes(root.state) && (
+        <>
+          {active !== root && (
+            <p className="line-clamp-2 text-sm text-muted-foreground">
+              <bdi>{active.frontier.breadcrumbs.at(-1)?.title}</bdi>
+            </p>
+          )}
+          <EntityPicker
+            label={m.collection_application_filter({}, options)}
+            placeholder={m.collection_application_filter({}, options)}
+            search={searchContentSubjects}
+            value={subjects}
+            onValueChange={(next) => {
+              if (reading.getSnapshot() !== snapshot || next[0]?.id === subjects[0]?.id) return;
+              setSubjects(next);
+              setQuery('');
+              reading.filter(snapshot, bySubject(next[0]?.id));
+            }}
+            src={coverSrc}
+          />
+        </>
+      )}
       {available && (
         <>
           <div className="flex min-w-0 flex-wrap items-center gap-2">

@@ -136,7 +136,7 @@ function fixture(overrides: Partial<PackagesApi> = {}) {
     readMinecraftModFolder: mock(async (_id: string) => ({ exists: false, files: [], duplicates: [] })),
     onModFolderChanged: () => () => {},
     onPackageInstallProgress: () => () => {},
-    searchMods: mock(async (_id: string, _query: string) => [project]),
+    searchMods: mock(async (_id: string, _query: string, _cursor?: string) => ({ items: [project], nextCursor: null })),
     modVersions: mock(async (_id: string, _project: string) => [
       release,
       { ...release, id: 'beta', version: '3.0', channel: 'beta' },
@@ -205,10 +205,10 @@ test('find a compatible release for this instance and confirm its exact dependen
     expect(text()).toContain('Fabric 0.16.14');
     expect(props.calls.searchMods).not.toHaveBeenCalled();
     await click('Find mods');
-    expect(props.calls.searchMods).toHaveBeenCalledWith('island', '');
+    expect(props.calls.searchMods).toHaveBeenCalledWith('island', '', undefined);
     expect(props.calls.listPackages).not.toHaveBeenCalled();
     await click('Building');
-    expect(props.calls.searchMods).toHaveBeenLastCalledWith('island', 'Building');
+    expect(props.calls.searchMods).toHaveBeenLastCalledWith('island', 'Building', undefined);
     await click('Versions for Oak tools');
     expect(props.calls.modVersions).toHaveBeenCalledWith('island', 'oak');
     expect(button('Review release 3.0')).toBeDefined();
@@ -259,7 +259,7 @@ test('switching targets drops an unfinished review, late results and old provide
     expect(button('Confirm install')).toBeUndefined();
     expect(props.calls.installMod).not.toHaveBeenCalled();
     await click('Find mods');
-    expect(props.calls.searchMods).toHaveBeenLastCalledWith('ridge', '');
+    expect(props.calls.searchMods).toHaveBeenLastCalledWith('ridge', '', undefined);
     expect(button('REZICS')).toBeUndefined();
     await renderMods(root, props, vanilla);
     expect(text()).toContain('Vanilla has no mod loader');
@@ -424,7 +424,7 @@ test('offline mode waits for a player request even when the machine has a connec
     expect(props.calls.searchMods).not.toHaveBeenCalled();
     expect(props.calls.modVersions).not.toHaveBeenCalled();
     await click('Browse mods online');
-    expect(props.calls.searchMods).toHaveBeenCalledWith('island', '');
+    expect(props.calls.searchMods).toHaveBeenCalledWith('island', '', undefined);
     expect(props.calls.listPackages).not.toHaveBeenCalled();
   }));
 

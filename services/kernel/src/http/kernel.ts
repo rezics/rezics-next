@@ -853,6 +853,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   passageNotebookRoutes(app, {
     pool: dependencies.pool,
+    tokens,
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });

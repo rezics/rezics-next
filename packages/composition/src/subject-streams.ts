@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { MAX_PAGE_READS, walkNodes } from './reads.ts';
+import { MAX_PAGE_READS, projectCreditDirectory, singleCreditStream, walkNodes } from './reads.ts';
+import { relatedWorkDirectory } from './related-works.ts';
 import { platformRegistry, type CompositionDocument, type PageContext } from './registry.ts';
 
 export type SubjectStream = {
@@ -8,6 +9,35 @@ export type SubjectStream = {
   direction: 'forward' | 'inverse';
 };
 export type SubjectStreams = { entries: SubjectStream[]; selected?: string };
+
+/** A configured role can be selected even when its first disclosed credit falls outside the preview. */
+export function projectSubjectStreams(
+  template: CompositionDocument,
+  context: PageContext,
+  subject: { statements?: unknown; relationCounts?: unknown } | undefined,
+  properties: readonly string[] | undefined,
+) {
+  const continued = context.continuation?.node;
+  const document = projectCreditDirectory(template, subject, context.stream ?? continued);
+  const active = subjectStreams(document, context);
+  const streams = selectSubjectStream(
+    active,
+    context.stream,
+    continued,
+    subject?.relationCounts as Record<string, number> | undefined,
+    singleCreditStream(document),
+    relatedWorkDirectory(document),
+  );
+  if (document === template || !properties?.length) return { document, streams };
+
+  // These addresses describe the template and Type only. No extra role is read or counted.
+  const configured = new Set(properties);
+  const displayed = new Set(active.map(({ node }) => node));
+  const entries = subjectStreams(template, context).filter(
+    ({ node, property }) => displayed.has(node) || configured.has(property),
+  );
+  return { document, streams: entries.length ? { ...streams, entries } : undefined };
+}
 
 /** The immutable composition declares destinations; no discovery or per-row hydration is needed. */
 export function subjectStreams(document: CompositionDocument, context: PageContext): SubjectStream[] {

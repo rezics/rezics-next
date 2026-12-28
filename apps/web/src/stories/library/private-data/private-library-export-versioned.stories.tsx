@@ -24,7 +24,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The first example opens the Library export route with recorded producer pages and simulated file delivery. The other examples illustrate individual states and log actions without executing them.',
+          'The first example opens the Library export route with recorded archive pages and simulated file delivery. Open Passage Notebook for 129 fictional bookmarks across two files. The other examples illustrate individual states and log actions without executing them.',
       },
     },
   },

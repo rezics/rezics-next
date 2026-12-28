@@ -55,7 +55,11 @@ async function fixture() {
       return item ? new Response(new Uint8Array(item.data)) : new Response(null, { status: 404 });
     }
     if (url.pathname === '/v2/search') {
-      return Response.json({ hits: [{ project_id: 'feature', title: 'Feature', description: '' }] });
+      return Response.json({
+        offset: 0,
+        total_hits: 1,
+        hits: [{ project_id: 'feature', title: 'Feature', description: '' }],
+      });
     }
     if (url.pathname.startsWith('/v2/project/')) {
       return Response.json([...mods.values()].map(({ release }) => release));
@@ -140,7 +144,7 @@ test('filters exact mod and dependency releases and checks downloaded JARs befor
     [forgeId, forge, 'forge-feature'],
     [neoId, neoforge, 'neo-feature'],
   ] as const) {
-    expect((await launcher.searchMods(id, ' Feature '))[0]?.id).toBe('feature');
+    expect((await launcher.searchMods(id, ' Feature ')).items[0]?.id).toBe('feature');
     const search = requests.at(-1)!;
     expect(search.searchParams.get('query')).toBe('Feature');
     expect(JSON.parse(search.searchParams.get('facets')!)).toContainEqual([`categories:${target.loader}`]);

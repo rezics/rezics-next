@@ -5,7 +5,7 @@ import type { SessionEnv } from '../../session/client';
 import type { WorkRatingVisit } from './work-rating-sources';
 import { GLOBAL } from '../../ratings/question-ids';
 
-export type WorkRatingInput = WorkRatingVisit & { expectedReader: string | null };
+export type WorkRatingInput = WorkRatingVisit & { expectedReader: string | null; draw: number };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const readWorkRatingSources = createServerFn({ method: 'GET', strict: false })
@@ -13,6 +13,9 @@ export const readWorkRatingSources = createServerFn({ method: 'GET', strict: fal
     if (
       !input ||
       !uuid.test(input.subjectId) ||
+      !Number.isFinite(input.draw) ||
+      input.draw < 0 ||
+      input.draw >= 1 ||
       !['book', 'screen', 'game', 'asset'].includes(input.domain) ||
       typeof input.locale !== 'string' ||
       input.locale.length < 1 ||

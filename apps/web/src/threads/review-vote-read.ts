@@ -1,8 +1,12 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ownWorkReviews } from './own-work-reviews';
 import { readBoardRealm } from './board-context';
-import { primaryWorkQuestion, workRatingAssignments } from '../ratings/work-sources-config';
-import { QUESTION } from '../ratings/question-ids';
+import { activeRealmQuestion, workRealmId } from '../ratings/work-sources-config';
+import { QUESTION_CURSOR_LIMIT, readQuestionDirectory, readQuestionPoint } from '../features/pages/home-feed-questions';
+import { preparedRatingReader } from '../features/pages/subject-ratings';
+import { readRatingRealmLabels } from '../features/pages/subject-rating-populations';
+import { locales } from '../paraglide/runtime.js';
+import * as v from 'valibot';
 import type { ReviewRatingQuestionChoice } from './review-rating-display';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -48,88 +52,105 @@ export const readCurrentReviewVote = createServerFn({ method: 'GET' })
   });
 
 export const readReviewRatingChoices = createServerFn({ method: 'GET' })
-  .validator((value: { source: 'realms' | 'questions'; realmId?: string; cursor?: string }) => {
+  .validator((value: { source: 'realms'; expectedReader?: string; cursor?: string }) => {
     if (
       !value ||
-      !['realms', 'questions'].includes(value.source) ||
-      (value.realmId !== undefined && !uuid.test(value.realmId)) ||
+      value.source !== 'realms' ||
+      (value.expectedReader !== undefined && !uuid.test(value.expectedReader)) ||
       (value.cursor !== undefined &&
         (typeof value.cursor !== 'string' || !value.cursor.length || value.cursor.length > 8192))
     )
       throw new Error('Invalid review rating source');
     return value;
   })
-  .handler(
-    async ({
-      data,
-    }): Promise<{
-      rows: { id: string; label: string; scale?: ReviewRatingQuestionChoice['scale']; realmId?: string }[];
-      next: string | null;
-    }> => {
-      setResponseHeader('cache-control', 'private, no-store');
-      const request = getRequest();
-      await prepareSession(request, env as Partial<SessionEnv>);
-      const authorization = viewerCredential(request);
-      if (!authorization) throw new Error('A signed-in session is required');
-      const client = kernelClient();
-      const options = { headers: { authorization }, fetch: { signal: request.signal, cache: 'no-store' as const } };
-      const query = data.cursor ? { cursor: data.cursor } : {};
-      if (data.source === 'realms') {
-        const result = await client.me.realms.get({ query, ...options });
-        if (result.error || !result.data) throw new Error('Realm directory unavailable');
-        return { rows: result.data.items.map((row) => ({ id: row.realmId, label: row.name })), next: result.data.next };
-      }
-      if (data.realmId) {
-        const realmId = data.realmId;
-        const questionId = primaryWorkQuestion(
-          workRatingAssignments((env as { WORK_RATING_SOURCES?: string }).WORK_RATING_SOURCES),
-          realmId,
-        );
-        if (!questionId || data.cursor) return { rows: [], next: null };
-        const realm = await client.realms({ realmId }).get(options);
-        if (realm.error || realm.data?.realm.realmId !== realmId || realm.data.realm.state !== 'active')
-          return { rows: [], next: null };
-        const result = await client['rating-questions']({ questionId }).get(options);
-        const question = result.data;
-        if (
-          result.error ||
-          !question ||
-          question.id !== questionId ||
-          question.grain !== 'work' ||
-          (questionId !== QUESTION && (question.realmId !== realmId || question.lifecycle?.state !== 'active')) ||
-          (questionId === QUESTION && question.realmId !== undefined)
-        )
-          return { rows: [], next: null };
-        return {
-          rows: [
-            {
-              id: question.id,
-              label: question.label,
-              scale: question.scale,
-              ...(question.realmId ? { realmId: question.realmId } : {}),
-            },
-          ],
-          next: null,
-        };
-      }
-      const result = await client['rating-questions'].get({
-        query: { ...query, limit: 20 },
-        ...options,
-      });
-      if (result.error || !result.data) throw new Error('Rating question directory unavailable');
-      return {
-        rows: result.data.ratingQuestions
-          .filter((question) => question.grain === 'work' && question.lifecycle?.state !== 'retired')
-          .map((question) => ({
-            id: question.id,
-            label: question.label,
-            scale: question.scale,
-            ...(question.realmId ? { realmId: question.realmId } : {}),
-          })),
-        next: result.data.next,
-      };
-    },
-  );
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const authorization = viewerCredential(request);
+    if (!authorization || (data.expectedReader && sessionSubject(request) !== data.expectedReader))
+      throw new Error('Review reader changed');
+    const result = await kernelClient().me.realms.get({
+      query: data.cursor ? { cursor: data.cursor } : {},
+      headers: { authorization },
+      fetch: { signal: request.signal, cache: 'no-store' },
+    });
+    if (result.error || !result.data) throw new Error('Realm directory unavailable');
+    return { rows: result.data.items.map((row) => ({ id: row.realmId, label: row.name })), next: result.data.next };
+  });
+
+const audience = {
+  expectedReader: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(128))),
+  locale: v.picklist(locales),
+};
+const directory = v.strictObject({
+  ...audience,
+  grain: v.picklist(['work', 'release']),
+  realmId: v.optional(
+    v.pipe(
+      v.string(),
+      v.check((id) => !!workRealmId(id)),
+    ),
+  ),
+  prefix: v.pipe(
+    v.string(),
+    v.maxLength(128),
+    v.check((s) => !s.includes('\0') && [...s].length <= 64 && [...s.normalize('NFKC')].length <= 64),
+  ),
+  cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(QUESTION_CURSOR_LIMIT))),
+});
+const criterion = v.strictObject({ ...audience, questionId: v.pipe(v.string(), v.uuid()) });
+
+/** Anonymous windows stay anonymous even if the browser signs in while a request is pending. */
+async function reviewReader({ expectedReader, locale }: v.InferOutput<typeof criterion | typeof directory>) {
+  setResponseHeader('cache-control', 'private, no-store');
+  const request = getRequest();
+  let authorization: string | undefined;
+  if (expectedReader !== null) {
+    await prepareSession(request, env as Partial<SessionEnv>);
+    authorization = viewerCredential(request) ?? undefined;
+    if (!authorization || (await preparedRatingReader(request, authorization)) !== expectedReader)
+      throw new Error('Review reader changed');
+  }
+  return { client: kernelClient(locale), authorization, signal: request.signal };
+}
+
+/** A rating source and a publication place are independent. Only Realm directories accept native filters. */
+export const readReviewQuestions = createServerFn({ method: 'GET' })
+  .validator((input: v.InferOutput<typeof directory>) => v.parse(directory, input))
+  .handler(async ({ data }) => {
+    const { client, authorization, signal } = await reviewReader(data);
+    const { cursor, realmId, grain, prefix } = data;
+    const result = await readQuestionDirectory(
+      client,
+      cursor ?? undefined,
+      authorization,
+      signal,
+      realmId,
+      realmId ? { grain, ...(prefix ? { prefix } : {}) } : undefined,
+    );
+    signal.throwIfAborted();
+    if (result.status !== 'ready') throw new Error('Review questions unavailable');
+    return {
+      rows: result.page.ratingQuestions.filter((q) =>
+        realmId ? activeRealmQuestion(q, realmId, grain) : q.grain === grain,
+      ),
+      next: result.page.next,
+    };
+  });
+
+export const readSelectedReviewCriterion = createServerFn({ method: 'GET' })
+  .validator((input: v.InferOutput<typeof criterion>) => v.parse(criterion, input))
+  .handler(async ({ data }) => {
+    const { client, authorization, signal } = await reviewReader(data);
+    const result = await readQuestionPoint(client, data.questionId, authorization, signal);
+    signal.throwIfAborted();
+    if (result.status !== 'ready') return null;
+    const { question } = result;
+    if (!question.realmId) return question;
+    const [realm] = await readRatingRealmLabels(client, [question.realmId], authorization ?? null, signal);
+    return realm ? { ...question, realmLabel: realm.name } : question;
+  });
 
 export const readOwnRatingReviews = createServerFn({ method: 'GET' })
   .validator((value: { expectedReader: string; subjectId: string; questionId?: string; cursor?: string }) => {
@@ -171,8 +192,9 @@ export const readOwnRatingReviews = createServerFn({ method: 'GET' })
   });
 
 export const readReviewRatingQuestion = createServerFn({ method: 'GET' })
-  .validator((value: { questionId: string }) => {
-    if (!value || !uuid.test(value.questionId)) throw new Error('Invalid rating question');
+  .validator((value: { expectedReader: string; questionId: string }) => {
+    if (!value || !uuid.test(value.expectedReader) || !uuid.test(value.questionId))
+      throw new Error('Invalid rating question');
     return value;
   })
   .handler(async ({ data }): Promise<ReviewRatingQuestionChoice | null> => {
@@ -180,7 +202,7 @@ export const readReviewRatingQuestion = createServerFn({ method: 'GET' })
     const request = getRequest();
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
-    if (!authorization) return null;
+    if (!authorization || sessionSubject(request) !== data.expectedReader) return null;
     const client = kernelClient();
     const options = { headers: { authorization }, fetch: { signal: request.signal, cache: 'no-store' as const } };
     const result = await client['rating-questions']({ questionId: data.questionId }).get(options);
@@ -196,6 +218,7 @@ export const readReviewRatingQuestion = createServerFn({ method: 'GET' })
       id: question.id,
       label: question.label,
       scale: question.scale,
+      ...(question.meaning ? { meaning: question.meaning } : {}),
       ...(question.realmId ? { realmId: question.realmId } : {}),
       ...(realmLabel ? { realmLabel } : {}),
       ...(question.lifecycle?.state === 'retired' ? { retired: true } : {}),

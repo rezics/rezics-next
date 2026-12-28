@@ -17,6 +17,7 @@ import { ConversationPanel, findRecipient } from './thread';
 import { MessagingStatus } from './status';
 import { useMessagingCommands, useMessagingCreationKey } from './commands';
 import { distinctById, refreshMessagingQueries, useMessagingWindow } from './window';
+import { MessagingWindowReturn } from './window-return';
 import type { MessagingCommand, MessagingPort, MessagingSearch } from './model';
 import type { MessagingDeliveryUpdate } from './realtime';
 import type { browserMessagingDeliveryPort } from './realtime-port';
@@ -372,6 +373,7 @@ export function MessagingWorkspace({
     return (
       <div className="mx-auto w-full max-w-7xl space-y-3 px-4 py-6 sm:px-6">
         <h1 className="text-2xl font-semibold">{m.nav_messages()}</h1>
+        {list.returns && <MessagingWindowReturn actions={list.returns} disabled={list.loadingMore} />}
         <MessagingStatus
           state={!kind ? 'pending' : kind === 'closed' || kind === 'denied' ? 'denied' : 'unavailable'}
           {...(kind === 'unavailable' || kind === 'invalid' ? { retry: () => void list.refresh() } : {})}
@@ -459,6 +461,7 @@ export function MessagingWorkspace({
               </>
             }
             loadMore={list.hasMore ? () => void list.more() : undefined}
+            returns={list.returns}
             loadingMore={list.loadingMore}
             loadError={list.olderError}
           />
@@ -578,6 +581,7 @@ export function MessagingWorkspace({
                   }}
                   lookup={lookup}
                   loadMore={list.hasMore ? () => void list.more() : undefined}
+                  returns={list.returns}
                   loadingMore={list.loadingMore}
                   createDirect={(account, body) => startRequest(account.accountId, body)}
                   createGroup={(title, accounts) => {

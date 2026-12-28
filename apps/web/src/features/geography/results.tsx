@@ -1,4 +1,4 @@
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identifierPreview, identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ListRow } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -8,6 +8,8 @@ import { Link } from '@tanstack/react-router';
 import { Fragment, useEffect, useLayoutEffect, type RefObject, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { Nearby, NearbyAction } from './nearby';
 import { PointEvidence } from './point-evidence';
 import {
@@ -83,7 +85,7 @@ type ResultListProps = {
   onDenied: () => void;
   onDefault: () => void;
   onSelect: (placementId: string) => void;
-  onArea?: ((subjectId: string, peers?: readonly string[]) => void) | undefined;
+  onArea?: ((subjectId: string, preview?: ReturnType<typeof identifierPreview>) => void) | undefined;
   onPage: (cursors: readonly string[]) => void;
 };
 
@@ -292,7 +294,7 @@ export function GeoResultList({
                 </button>
                 {row.id === selected?.id && (
                   <GeographyDetails
-                    key={row.id}
+                    key={JSON.stringify([row.id, zone, locale])}
                     currentScope={unfiltered ? applied : undefined}
                     rowLabel={rowPrefix + row.id}
                     peers={namesakes.get(row.subjectId)}
@@ -381,23 +383,34 @@ function GeographyDetails({
 }) {
   const localized = { locale };
   const areaPrefix = useId();
+  const areaHeading = useRef<HTMLParagraphElement>(null);
+  const [position, setPosition] = useState<{ cursor: string | undefined; trail: PageTrail }>();
   const [retry, setRetry] = useState(0);
+  const [expired, setExpired] = useState(false);
   const [details, setDetails] = useState<GeoDetails | null>();
   useEffect(() => {
     const controller = new AbortController();
-    void port.details(row, controller.signal, zone).then(
+    void port.details(row, controller.signal, zone, position?.cursor).then(
       (reply) => {
         if (controller.signal.aborted) return;
         if (reply.state === 'denied') onDenied();
-        else setDetails(reply.state === 'ready' ? reply.data : null);
+        else {
+          setExpired(reply.state !== 'ready' && !!reply.restart);
+          setDetails(reply.state === 'ready' ? reply.data : null);
+        }
       },
       () => {
         if (!controller.signal.aborted) setDetails(null);
       },
     );
     return () => controller.abort();
-  }, [onDenied, port, row, zone, retry]);
+  }, [onDenied, port, row, zone, position, retry]);
+  useLayoutEffect(() => {
+    if (details && areaHeading.current === document.activeElement)
+      areaHeading.current?.scrollIntoView({ block: 'nearest' });
+  }, [details]);
 
+  const paged = !!(details?.nextAreaCursor || position?.cursor);
   const namesakes = identityPeers(
     details?.areas ?? [],
     (area) => area.subjectId,
@@ -452,7 +465,7 @@ function GeographyDetails({
             variant="link"
             size="sm"
             className="ui-control-sm px-0"
-            onClick={() => onArea(row.subjectId, rowPeers)}
+            onClick={() => onArea(row.subjectId, rowPeers && identifierPreview(row.subjectId, rowPeers))}
           >
             {m.geography_view_area({}, localized)}
           </Button>
@@ -478,11 +491,27 @@ function GeographyDetails({
             size="sm"
             onClick={() => {
               setDetails(undefined);
+              if (expired) setPosition(undefined);
+              setExpired(false);
               setRetry((n) => n + 1);
             }}
           >
-            {m.geography_retry({}, localized)}
+            {expired ? m.av_first_page({}, localized) : m.geography_retry({}, localized)}
           </Button>
+          {position?.cursor && !expired && (
+            <Button
+              className="ui-control-sm"
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDetails(undefined);
+                setPosition(undefined);
+              }}
+            >
+              {m.av_first_page({}, localized)}
+            </Button>
+          )}
         </div>
       )}
       {details && (
@@ -530,21 +559,31 @@ function GeographyDetails({
           {m.geography_open_map_link({}, localized)}
         </Link>
       )}
-      {details?.areas.length ? (
+      {details?.areas.length || (details && paged) || (position && details === undefined) ? (
         <div className="space-y-1">
-          <p className="font-medium">{m.geography_areas({}, localized)}</p>
+          <p ref={areaHeading} tabIndex={-1} className="scroll-my-24 font-medium">
+            {m.geography_areas({}, localized)}
+          </p>
+          {details && !details.areas.length && (
+            <p role="status" className="text-muted-foreground">
+              {m.geography_near_empty({}, localized)}
+            </p>
+          )}
           <ul className="space-y-1">
-            {details.areas.map((area) => {
+            {details?.areas.map((area) => {
               const peers = namesakes.get(area.subjectId);
+              const preview = paged
+                ? { value: area.subjectId, text: area.subjectId }
+                : peers && identifierPreview(area.subjectId, peers);
               const name = (
                 <>
                   <bdi>{area.label}</bdi>
-                  {peers && (
+                  {preview && (
                     <bdi dir="ltr" className="ms-1 font-mono text-xs font-normal text-muted-foreground">
-                      {shortenIdentifier(area.subjectId, peers)}
+                      {preview.text}
                     </bdi>
                   )}
-                  {peers && area.description && (
+                  {preview && area.description && (
                     <span className="line-clamp-2 font-normal text-muted-foreground">{area.description}</span>
                   )}
                 </>
@@ -558,7 +597,7 @@ function GeographyDetails({
                         type="button"
                         variant="outline"
                         className="ui-control-sm h-auto max-w-full rounded-xl py-1.5 text-start whitespace-normal wrap-anywhere scroll-my-24"
-                        onClick={() => onArea(area.subjectId, peers)}
+                        onClick={() => onArea(area.subjectId, preview)}
                       >
                         <span className="min-w-0">{name}</span>
                       </Button>
@@ -577,6 +616,23 @@ function GeographyDetails({
               );
             })}
           </ul>
+          {details && (
+            <VisitedPageNavigation
+              section={m.geography_areas({}, localized)}
+              locale={locale}
+              trail={position?.trail}
+              current={position?.cursor}
+              offered={details.nextAreaCursor}
+              onSelect={(cursor, move) => {
+                areaHeading.current?.focus();
+                setDetails(undefined);
+                setPosition({
+                  cursor,
+                  trail: advanceTrail(position?.trail ?? startTrail(undefined), position?.cursor, cursor, move),
+                });
+              }}
+            />
+          )}
         </div>
       ) : null}
     </div>

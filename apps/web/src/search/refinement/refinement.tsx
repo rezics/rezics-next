@@ -301,10 +301,10 @@ function RefinementInstance({
     else setState(next);
   }
 
-  function stopContinuation(property: string, code = 'repeated_facet_continuation') {
+  function stopContinuation(property: string) {
     setPages((current) => current.map((page) => (page.property === property ? { ...page, next: null } : page)));
     lastRead.current = undefined;
-    setFacetState(property, { status: 'restart', code });
+    setFacetState(property, { status: 'restart', code: 'repeated_facet_continuation' });
   }
 
   async function readRequested(facets: RequestedFacet[], more?: string, focusId?: number, recovery = false) {
@@ -321,14 +321,6 @@ function RefinementInstance({
     );
     if (repeatedRequest) {
       stopContinuation(repeatedRequest.property);
-      settleFocus(focusId);
-      return;
-    }
-    const exhaustedRequest = facets.find(
-      (facet) => facet.cursor !== undefined && continuations.current.exhausted(facet.property),
-    );
-    if (exhaustedRequest) {
-      stopContinuation(exhaustedRequest.property, 'facet_window_limit');
       settleFocus(focusId);
       return;
     }
@@ -372,16 +364,6 @@ function RefinementInstance({
         for (const facet of returned) {
           const request = facets.find((entry) => entry.property === facet.property);
           if (request?.cursor !== undefined) continuations.current.consume(facet.property, request.cursor);
-        }
-        const exhausted = returned.find(
-          (facet) => facet.next !== null && continuations.current.exhausted(facet.property),
-        );
-        if (exhausted) {
-          setPages(next.map((page) => (page.property === exhausted.property ? { ...page, next: null } : page)));
-          lastRead.current = undefined;
-          setFacetState(exhausted.property, { status: 'restart', code: 'facet_window_limit' });
-          settleFocus(focusId);
-          return;
         }
         setPages(next);
         lastRead.current = undefined;

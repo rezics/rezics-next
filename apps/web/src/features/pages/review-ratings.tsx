@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import { BOOK_REVIEW_QUESTION_ID } from '@rezics/composition';
 import { ArrowDown } from 'lucide-react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { PublicRatingFigure } from './public-rating-figure';
@@ -13,7 +14,6 @@ import {
   RatingSourceStatus,
 } from './subject-ratings-view';
 import { WorkRatingDistribution, type BookReviewStarFilter } from './work-rating-distribution';
-import { hasWorkComparison, WorkRatingSourcesContext } from './work-rating-sources';
 import { WorkRatingSummary } from './work-rating-summary';
 
 export function useReviewRatingSources() {
@@ -53,6 +53,7 @@ type ReviewRatingsProps = {
   sources: ReviewSources;
   retryPage?: (source: ReviewRatingSource) => void;
   onOverview?: boolean;
+  compact?: boolean | undefined;
   reviewCount?: string | undefined;
 };
 
@@ -65,17 +66,12 @@ export function ReviewRatings({
   sources,
   retryPage,
   onOverview,
+  compact,
   reviewCount,
 }: ReviewRatingsProps) {
   const domain = useContext(ReadingDomainContext);
   const retryOverview = useContext(RatingsRecoveryContext);
-  const comparison = useContext(WorkRatingSourcesContext);
-  if (
-    onOverview &&
-    domain &&
-    (domain !== 'book' || (comparison?.subjectId === subjectId && hasWorkComparison(comparison)))
-  )
-    return null;
+  if (onOverview && domain && domain !== 'book') return null;
   const retry = retryPage ?? retryOverview;
   if (!sources) return null;
 
@@ -121,14 +117,29 @@ export function ReviewRatings({
         starFilter={question.id === BOOK_REVIEW_QUESTION_ID ? starFilter : undefined}
       />
     ) : null;
+  const chart = (
+    <WorkRatingSummary mean={headline.mean} count={headline.count} reviewCount={reviewCount} locale={locale}>
+      {question && status('global', distribution)}
+      {!question && retryPage && status('question')}
+    </WorkRatingSummary>
+  );
   return status(
     'figure',
     <div id="work-ratings" data-slot="work-ratings" data-presentation="book-community" className="scroll-mt-24">
       {!onOverview && (
-        <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm font-medium">
-          <span>
-            {m.prq_global({}, options)} · {m.review_rating_overall({}, options)}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm font-medium">
+          {compact ? (
+            <details data-rating-chart="" className="min-w-0 open:basis-full">
+              <NativeDisclosureSummary className="min-h-11 w-fit cursor-pointer py-2">
+                {m.prq_global({}, options)} · {m.subject_ratings_distribution({}, options)}
+              </NativeDisclosureSummary>
+              {chart}
+            </details>
+          ) : (
+            <span>
+              {m.prq_global({}, options)} · {m.review_rating_overall({}, options)}
+            </span>
+          )}
           {readReviews && (
             <Button variant="link" className="ui-touch-target h-auto px-0 py-1" type="button" onClick={readReviews}>
               {m.work_read_reviews({}, options)}
@@ -140,10 +151,7 @@ export function ReviewRatings({
           )}
         </div>
       )}
-      <WorkRatingSummary mean={headline.mean} count={headline.count} reviewCount={reviewCount} locale={locale}>
-        {question && status('global', distribution)}
-        {!question && retryPage && status('question')}
-      </WorkRatingSummary>
+      {!compact && chart}
     </div>,
   );
 }

@@ -1,5 +1,7 @@
 import { pickText } from '@rezics/composition';
-import { parseSuggestionPage } from './header-search/suggestion-page';
+import { pickerInput, type PickerWindow } from './picker-suggestions';
+import { validSuggestionText } from './typeahead';
+import { parsePickerPage, parseSuggestionPage } from './header-search/suggestion-page';
 import {
   conditionConceptReferenceFor,
   conditionConceptRetryAdvice,
@@ -13,7 +15,7 @@ export { conditionConceptReferenceFor, parseConditionConceptReference };
 export type { ConditionConceptChoice, ConditionConceptLookup, ConditionConceptReference };
 
 export type ConditionConceptSuggestions = Readonly<
-  | { status: 'ready'; choices: readonly ConditionConceptChoice[] }
+  | { status: 'ready'; choices: readonly ConditionConceptChoice[]; next?: string | null }
   | {
       status: 'preparing' | 'restart' | 'unsupported' | 'unavailable' | 'refused';
       choices: readonly [];
@@ -43,7 +45,7 @@ async function suggestionFailure(response: Response): Promise<ConditionConceptSu
   if (status === 409) return { status: 'restart', choices: [] };
   if (status === 403 || status === 401) return { status: 'refused', choices: [] };
   if (status === 404 || status === 422) return { status: 'unsupported', choices: [] };
-  if (status === 503 && (await responseCode(response)) === 'index_not_ready')
+  if (status === 503 && ['index_not_ready', 'semantic_not_ready'].includes(String(await responseCode(response))))
     return retryableResult('preparing', response);
   return retryableResult('unavailable', response);
 }
@@ -53,10 +55,22 @@ export async function searchConditionConcepts(
   locale: string,
   signal: AbortSignal,
   lookup: ConditionConceptLookup,
+  page?: PickerWindow,
 ): Promise<ConditionConceptSuggestions> {
-  if (!lookup.enabled || !lookup.filter || !lookup.releaseDigest || query.trim().length < 2)
+  const text = query.trim();
+  const input = pickerInput(text);
+  if (!lookup.enabled || !lookup.filter || !lookup.releaseDigest || !text)
     return { status: 'unavailable', choices: [] };
-  const params = new URLSearchParams({ q: query, locale, filter: lookup.filter, digest: lookup.releaseDigest });
+  if (input.kind === 'invalid' || (input.kind === 'name' && !validSuggestionText(text)))
+    return { status: 'unsupported', choices: [] };
+  const id = input.kind === 'exact' ? input.subjectId : undefined;
+  const params = new URLSearchParams({ locale, filter: lookup.filter, digest: lookup.releaseDigest });
+  if (id) params.set('match', id);
+  else {
+    params.set('q', text);
+    if (page) params.set('page', '1');
+    if (page?.cursor) params.set('cursor', page.cursor);
+  }
   let response: Response;
   try {
     response = await fetch(`/api/search/suggestions?${params}`, {
@@ -73,10 +87,12 @@ export async function searchConditionConcepts(
   if (response.status === 202) return retryableResult('preparing', response);
   if (!response.ok) return suggestionFailure(response);
   try {
-    const result = parseSuggestionPage(await response.json());
+    const value = await response.json();
+    const result = id || page ? parsePickerPage(value, id, page?.cursor) : parseSuggestionPage(value);
     if (signal.aborted) return { status: 'unavailable', choices: [] };
     return {
       status: 'ready',
+      ...('next' in result ? { next: result.next } : {}),
       choices: result.subjects.map((subject) => ({
         id: subject.id,
         label: subject.summary?.label?.value || pickText(subject.labels, locale).text || subject.id,

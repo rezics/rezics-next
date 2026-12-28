@@ -102,7 +102,12 @@ export async function readPackageChoice(client: KernelClient, address: PackageAd
       JSON.stringify(versionRequirements(fact.qualifiers)) !== JSON.stringify(row.requirement.versions)
     )
       return null;
-  } else if ((subject.relationCounts?.[packageRequirement] ?? 0) <= preview.length) return null;
+  } else {
+    // The public Subject can omit its total even for an empty preview. The exact inverse occurrence
+    // can still identify this choice, but cannot supply the current citation or a version decision.
+    const count = subject.relationCounts?.[packageRequirement];
+    if (count !== undefined && (!Number.isSafeInteger(count) || count <= preview.length)) return null;
+  }
   const result = {
     label: row.summary.label,
     type: subject.type,

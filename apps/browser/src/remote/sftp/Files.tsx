@@ -3,6 +3,9 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
   Download,
   File as FileIcon,
   Folder,
@@ -15,7 +18,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { RemoteError, type PaneProps } from '../host';
-import { ConnectionEnded, type Directory, type Entry, FileSession, type FolderChange } from './session';
+import { ConnectionEnded, type Directory, type Entry, type FilePort, FileSession, type FolderChange } from './session';
 import { download, upload } from './transfers';
 import { FileReminders } from './reviews';
 import './files.css';
@@ -30,9 +33,22 @@ function bytes(value: number) {
 
 type Transfer = { name: string; total: number; value: number; controller: AbortController };
 
-export default function Files({ host: port, ended, reviews }: PaneProps) {
+type FilePane = Omit<PaneProps, 'host'> & { host: FilePort };
+// READDIR only moves forward. Keep the last pair for comparing adjacent pages.
+type Pages = {
+  latest: Directory;
+  previous?: Directory;
+  back?: boolean;
+  expired?: boolean;
+  scrollTop?: number;
+  adjacentTop?: number;
+};
+
+export default function Files({ host: port, ended, reviews }: FilePane) {
   const host = useMemo(() => new FileSession(port), [port]);
-  const [directory, setDirectory] = useState<Directory>();
+  const [pages, setPages] = useState<Pages>();
+  const directory = pages?.back ? pages.previous : pages?.latest;
+  const listRegion = useRef<HTMLDivElement>(null);
   const [address, setAddress] = useState('.');
   const [busy, setBusy] = useState('Connecting…');
   const [notice, setNotice] = useState('');
@@ -61,15 +77,39 @@ export default function Files({ host: port, ended, reviews }: PaneProps) {
     }
   }
 
-  async function list(location: string) {
-    const response = await host.file({ type: 'list', path: location });
-    if (response.type !== 'entries') throw new RemoteError('Could not read this folder.');
-    response.items.sort(
-      (a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || names.compare(a.name, b.name),
-    );
-    setStale(false);
-    setDirectory(response);
-    setAddress(response.path);
+  async function list(location: string, after?: Directory) {
+    try {
+      const response = await host.file(
+        after?.next ? { type: 'listMore', cursor: after.next } : { type: 'list', path: location },
+      );
+      if (
+        response.type !== 'entries' ||
+        response.page !== (after?.page ?? 0) + 1 ||
+        (after && (response.path !== location || response.next === after.next))
+      )
+        throw new RemoteError('Could not read this folder.');
+      response.items.sort(
+        (a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || names.compare(a.name, b.name),
+      );
+      setStale(false);
+      setPages({ latest: response, previous: after, adjacentTop: listRegion.current?.scrollTop });
+      setAddress(response.path);
+    } catch (error) {
+      // A failed read can have advanced or closed the handle. Never replay it.
+      setPages((current) => (current?.latest.next ? { ...current, expired: true } : current));
+      throw error;
+    }
+  }
+
+  useEffect(() => {
+    if (!directory || !listRegion.current) return;
+    listRegion.current.scrollTop = pages?.scrollTop ?? 0;
+    listRegion.current.focus({ preventScroll: true });
+  }, [directory, pages?.scrollTop]);
+
+  function comparePages() {
+    if (!pages?.previous) return;
+    setPages({ ...pages, back: !pages.back, scrollTop: pages.adjacentTop, adjacentTop: listRegion.current?.scrollTop });
   }
 
   function go(location: string) {
@@ -170,6 +210,8 @@ export default function Files({ host: port, ended, reviews }: PaneProps) {
 
   const visible = stale ? undefined : directory;
   const unavailable = !visible && !!error && !ended;
+  const paged = visible && (visible.page > 1 || !!visible.next);
+  const count = visible?.items.length === 1 ? '1 item' : (visible?.items.length ?? 0).toLocaleString() + ' items';
   return (
     <div className="remote-files">
       <FileReminders
@@ -279,7 +321,63 @@ export default function Files({ host: port, ended, reviews }: PaneProps) {
           </Button>
         </div>
 
-        <div className="remote-list">
+        {paged && visible && pages && (
+          <nav className="remote-pages" aria-label="Folder pages">
+            <span role="status">
+              Page {visible.page} · {count}
+            </span>
+            {!pages.expired && (visible.page > 2 || (pages.back && visible.page > 1)) && (
+              <Button
+                className="ui-touch-target"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="First files"
+                title="First files"
+                disabled={editingPath}
+                onClick={() => go(path)}
+              >
+                <ChevronsLeft />
+              </Button>
+            )}
+            {pages.previous && !pages.back && (
+              <Button
+                className="ui-touch-target"
+                variant="outline"
+                size="icon-sm"
+                aria-label="Previous files"
+                title="Previous files"
+                disabled={editingPath}
+                onClick={comparePages}
+              >
+                <ChevronLeft />
+              </Button>
+            )}
+            {pages.back || (visible.next && !pages.expired) ? (
+              <Button
+                className="ui-control-sm"
+                variant="outline"
+                size="sm"
+                disabled={editingPath}
+                onClick={() =>
+                  pages.back ? comparePages() : void run('Reading more files…', () => list(path, visible))
+                }
+              >
+                Next files <ChevronRight />
+              </Button>
+            ) : pages.expired ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="ui-control-sm"
+                disabled={editingPath}
+                onClick={() => go(path)}
+              >
+                Refresh to restart
+              </Button>
+            ) : null}
+          </nav>
+        )}
+        <div className="remote-list" ref={listRegion} role="region" aria-label="Folder entries" tabIndex={-1}>
           {unavailable && (
             <p role="alert">
               {error}{' '}
@@ -366,19 +464,19 @@ export default function Files({ host: port, ended, reviews }: PaneProps) {
               })}
             </tbody>
           </table>
-          {visible && !visible.items.length && !visible.incomplete && <p>This folder is empty.</p>}
-          {visible?.incomplete && <p>Showing up to 1,000 items. Unsupported names are hidden.</p>}
+          {visible && !visible.items.length && (
+            <p>{paged || visible.skipped ? 'No visible items on this page.' : 'This folder is empty.'}</p>
+          )}
+          {visible?.skipped && <p>Unsupported names are hidden.</p>}
         </div>
       </fieldset>
-      {!ready && !ended && !unavailable && (
+      {!ready && !ended && !unavailable && (!paged || error || busy || notice || editingPath) && (
         <div className="remote-status" role="status">
           {error ? (
             <span className="remote-error">{error}</span>
           ) : (
             busy ||
-            (editingPath
-              ? 'Select Go to open this path or Escape to restore the current folder.'
-              : notice || (visible?.items.length === 1 ? '1 item' : (visible?.items.length ?? 0) + ' items'))
+            (editingPath ? 'Select Go to open this path or Escape to restore the current folder.' : notice || count)
           )}
           {transfer && (
             <>

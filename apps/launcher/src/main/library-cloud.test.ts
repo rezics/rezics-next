@@ -1,6 +1,6 @@
 import { fixtureAccess } from '../../scripts/device-access-fixture';
 import { expect, mock, test } from 'bun:test';
-import { searchPublicPlatforms } from './library-source-reader';
+import { searchPublicGames, searchPublicPlatforms } from './library-source-reader';
 import { createCloud } from './library-cloud';
 import type { CloudContext } from './cloud-context';
 import type { LibrarySource } from '../shared/library-cloud';
@@ -238,12 +238,15 @@ test('public installation search needs no account and projects only a platform I
   const row = { id: manual, type: 'rezics:Platform', labels: { en: 'Harbour' }, secret: 'discard' };
   const { fetcher, requests, authorize } = fixture(
     [],
-    [response({ subjects: [row, { ...row, type: 'schema:VideoGame' }, { ...row, id: 'invalid' }] })],
+    [response({ next: null, subjects: [row, { ...row, type: 'schema:VideoGame' }, { ...row, id: 'invalid' }] })],
   );
   const ctx = { catalogUrl: 'https://catalog.example.invalid/v1', locale: 'en' };
   const signal = new AbortController().signal;
-  await expect(searchPublicPlatforms(ctx, 'a'.repeat(121), signal, fetcher)).rejects.toThrow();
-  expect(await searchPublicPlatforms(ctx, ' Harbour ', signal, fetcher)).toEqual([{ id: manual, title: 'Harbour' }]);
+  await expect(searchPublicPlatforms(ctx, 'a'.repeat(121), signal, undefined, fetcher)).rejects.toThrow();
+  expect(await searchPublicPlatforms(ctx, ' Harbour ', signal, undefined, fetcher)).toEqual({
+    matches: [{ id: manual, title: 'Harbour' }],
+    next: null,
+  });
   expect(authorize).not.toHaveBeenCalled();
   expect(requests).toHaveLength(1);
   const { init } = requests[0]!;
@@ -253,8 +256,69 @@ test('public installation search needs no account and projects only a platform I
     text: 'Harbour',
     filter: { type: { in: ['rezics:Platform'] } },
     languages: expect.any(Array),
+    descriptions: true,
     limit: 8,
   });
+});
+
+test('game pages keep the title and filters through sparse results and a pasted link still reads exactly one record', async () => {
+  const row = {
+    id: manual,
+    type: 'schema:VideoGame',
+    labels: { en: 'Night Train' },
+    descriptions: { en: 'North Pier' },
+  };
+  const { fetcher, requests, authorize } = fixture(
+    [],
+    [
+      response({
+        subjects: Array.from({ length: 8 }, (_, i) => ({ ...row, id: manual.replace('abcd', 'abc' + i) })),
+        next: 'later',
+      }),
+      response({ subjects: [], next: 'final' }),
+      response({ subjects: [row], next: null }),
+      response({ subject: row }),
+    ],
+  );
+  const ctx = { catalogUrl: 'https://catalog.example.invalid', locale: 'en' };
+  const signal = new AbortController().signal;
+  const load = (cursor?: string) => searchPublicGames(ctx, 'Night Train', signal, cursor, fetcher);
+  const first = await load();
+  expect(first.matches).toHaveLength(8);
+  const empty = await load(first.next!);
+  expect(empty.matches).toEqual([]);
+  const last = await load(empty.next!);
+  expect(last).toEqual({ matches: [{ id: manual, title: 'Night Train', description: 'North Pier' }], next: null });
+  expect(await searchPublicGames(ctx, 'https://rezics.com/en/subjects/' + manual, signal, undefined, fetcher)).toEqual({
+    matches: [{ id: manual, title: 'Night Train' }],
+    next: null,
+  });
+  const [start, after, end] = requests.slice(0, 3).map(({ init }) => JSON.parse(String(init.body)));
+  expect(after).toEqual({ ...start, cursor: 'later' });
+  expect(end).toEqual({ ...start, cursor: 'final' });
+  expect(requests[3]?.url.pathname).toBe('/v1/subjects/' + manual);
+  expect(authorize).not.toHaveBeenCalled();
+});
+
+test('only the public platform page currently under review can start a private Owned read', async () => {
+  const platform = { type: 'rezics:Platform', labels: { en: 'Steam' } };
+  const { api, requests, authorize } = fixture(
+    [],
+    [
+      response({ subjects: [{ ...platform, id: manual }], next: 'later' }),
+      response({ subjects: [{ ...platform, id: dynamic }], next: null }),
+      response({ copies: [], next: null }),
+    ],
+  );
+  const { handle } = await api.openLibrarySources(accountId, false, crypto.randomUUID());
+  const first = await api.searchLibraryPlatforms(handle, 'Steam');
+  const last = await api.searchLibraryPlatforms(handle, 'Steam', first.next!);
+  expect(last).toEqual({ matches: [{ id: dynamic, title: 'Steam' }], next: null });
+  expect(JSON.parse(String(requests[1]?.init.body))).toMatchObject({ cursor: 'later', text: 'Steam' });
+  await expect(api.readOwnedGames(handle, manual)).rejects.toThrow('Select a platform');
+  expect(authorize).not.toHaveBeenCalled();
+  expect((await api.readOwnedGames(handle, dynamic)).status).toBe('ready');
+  expect(requests[2]?.url.searchParams.get('platformId')).toBe(dynamic);
 });
 
 test('owned games use one private platform and status query, redact copy details and retain sparse cursors', async () => {
@@ -271,7 +335,7 @@ test('owned games use one private platform and status query, redact copy details
   const { api, sync, authorize, requests, boundary } = fixture(
     [],
     [
-      response({ subjects: [platform, { ...platform, type: 'schema:VideoGame', id: dynamic }] }),
+      response({ next: null, subjects: [platform, { ...platform, type: 'schema:VideoGame', id: dynamic }] }),
       response({ copies: [], next: 'private-window' }),
       response({
         copies: [
@@ -287,7 +351,10 @@ test('owned games use one private platform and status query, redact copy details
     ],
   );
   const { handle } = await api.openLibrarySources(accountId, false, crypto.randomUUID());
-  expect(await api.searchLibraryPlatforms(handle, 'Steam')).toEqual([{ id: manual, title: 'Steam' }]);
+  expect(await api.searchLibraryPlatforms(handle, 'Steam')).toEqual({
+    matches: [{ id: manual, title: 'Steam' }],
+    next: null,
+  });
   expect(authorize).not.toHaveBeenCalled();
   await expect(api.readOwnedGames(handle, dynamic)).rejects.toThrow('Select a platform');
   const first = await api.readOwnedGames(handle, manual);

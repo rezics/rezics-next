@@ -6,6 +6,8 @@ import { GLOBAL } from './subject-ratings';
 import { subjectCommunityVisitReturn, subjectVisitReturn } from './subject-visit-navigation';
 import { subjectDiscussionReturn } from './subject-visit-return';
 
+export const ADVANCED_RATINGS = 'advanced-ratings';
+
 const communityNode = /^[A-Za-z0-9_-]{1,64}$/u;
 
 /** A new place starts a fresh window for this same work. */

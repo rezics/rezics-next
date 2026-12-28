@@ -3,7 +3,7 @@ import { changeRealmLabel, readRealmLabels } from '../../../community/realm-book
 import { useOperationAdmission } from '../../../kernel/exposure';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { useSession } from '../../../session/query';
-import { searchContentSubjects } from '../../../threads/content-subject-search';
+import { contentSubjectSearch } from '../../../threads/content-subject-search';
 import { classifySubjectInput } from '../../../subject/pasted-reference';
 import { RealmBookLabelView, type RealmLabelTransport } from './view';
 
@@ -13,6 +13,7 @@ export function RealmBookLabels({ book, title }: { book: string; title: string }
   const { state, subject, csrfToken } = useSession();
   const transport = useMemo<RealmLabelTransport | null>(() => {
     if (!admitted || state !== 'signed-in' || !subject) return null;
+    const concepts = contentSubjectSearch('skos:Concept');
     return {
       canWrite: canWrite && !!csrfToken,
       viewer: subject,
@@ -24,15 +25,18 @@ export function RealmBookLabels({ book, title }: { book: string; title: string }
               headers: { 'X-CSRF-Token': csrfToken },
             })
           : Promise.resolve({ kind: 'denied' }),
-      search(text, signal) {
-        const input = classifySubjectInput(text, window.location.origin);
-        // A pasted identity can go straight to native review even when Search is closed.
-        if (input.kind === 'exact')
-          return Promise.resolve([
-            { id: input.subjectId, title: input.subjectId, types: [], typeLabel: '', cover: null },
-          ]);
-        return searchContentSubjects(text, signal, 'skos:Concept');
-      },
+      search: Object.assign(
+        (text: string, signal: AbortSignal) => {
+          const input = classifySubjectInput(text, window.location.origin);
+          // A pasted identity can go straight to native review even when Search is closed.
+          if (input.kind === 'exact')
+            return Promise.resolve([
+              { id: input.subjectId, title: input.subjectId, types: [], typeLabel: '', cover: null },
+            ]);
+          return concepts(text, signal);
+        },
+        { page: concepts.page, canSearchAll: concepts.canSearchAll },
+      ),
     };
   }, [admitted, canWrite, state, subject, csrfToken]);
   return (

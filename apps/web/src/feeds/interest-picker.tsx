@@ -11,8 +11,9 @@ import { conditionChoiceLabels } from '../search/condition-editor-model';
 import {
   ConditionEntityLookupError,
   isConditionEntityIdentifier,
-  searchConditionEntities,
+  searchConditionEntityWindow,
 } from '../search/condition-entity';
+import { pickerSearch, type PickerWindow } from '../search/picker-suggestions';
 import { searchReadTimeout } from '../search/search-read-timeout';
 import { interestLabel } from './interest-label';
 import { readInterestScope, type InterestProperty } from './interest-scope';
@@ -37,18 +38,19 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
     return current;
   }
 
-  function search(text: string, signal: AbortSignal) {
+  function search(text: string, signal: AbortSignal, page?: PickerWindow) {
     return readWithin(
       async (request) => {
         const { types, digest } = await definitions(request);
         try {
-          const hits = await searchConditionEntities(
+          const hits = await searchConditionEntityWindow(
             text,
             types,
             { available: true, locale, release: digest },
             request,
+            page,
           );
-          return hits.filter((hit) => types.includes(hit.types[0] ?? ''));
+          return { items: hits.items.filter((hit) => types.includes(hit.types[0] ?? '')), next: hits.next };
         } catch (error) {
           if (!request.aborted && error instanceof ConditionEntityLookupError && error.failure === 'restart')
             scope.current = null;
@@ -123,7 +125,7 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
           value={[]}
           disabled={disabled}
           src={coverSrc}
-          search={search}
+          search={pickerSearch(search)}
           onValueChange={([item]) => pick(item)}
         />
       ) : (

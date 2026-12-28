@@ -1,10 +1,17 @@
 import { createHash } from 'node:crypto';
 import type { FeedSelection } from './feed-contract.ts';
 import type { Actor } from '../request/access.ts';
+import { routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { FEED_CURSOR_BYTES, FEED_RECENT_PRIVATE_LIMIT, isContentUuid, type FeedPosition } from './contract/index.ts';
+import {
+  FEED_CURSOR_BYTES,
+  FEED_PAGE_LIMIT,
+  FEED_RECENT_PRIVATE_LIMIT,
+  isContentUuid,
+  type FeedPosition,
+} from './contract/index.ts';
 export { FEED_CURSOR_BYTES, type FeedPosition } from './contract/feed.ts';
 export const fingerprint = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -122,7 +129,18 @@ export async function decodeFeedCursor(
       (value.recentPrivate !== undefined &&
         (!Array.isArray(value.recentPrivate) || value.recentPrivate.length > FEED_RECENT_PRIVATE_LIMIT)) ||
       (value.ratingQuestionRevision !== undefined &&
-        (!Number.isSafeInteger(value.ratingQuestionRevision) || value.ratingQuestionRevision < 1))
+        (!Number.isSafeInteger(value.ratingQuestionRevision) || value.ratingQuestionRevision < 1)) ||
+      (value.ratingQuestionAfter !== undefined &&
+        (value.ratingQuestionRevision === undefined ||
+          !binding.query.ratingQuestionId ||
+          !value.ratingQuestionAfter ||
+          typeof value.ratingQuestionAfter !== 'object' ||
+          Array.isArray(value.ratingQuestionAfter) ||
+          // Explore can admit two Discovery windows and four Following items.
+          Object.keys(value.ratingQuestionAfter).length > FEED_PAGE_LIMIT * 2 + 4 ||
+          Object.entries(value.ratingQuestionAfter).some(
+            ([id, thread]) => routeOf(id) === null || routeOf(thread) === null,
+          )))
     )
       throw new Error();
     return value.recentPrivate ? { ...value, recentPrivate: value.recentPrivate.map(unpackObject) } : value;

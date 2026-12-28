@@ -322,7 +322,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
       expect(membership.textContent).toContain(m.subject_value_none());
       const genre = field(mount, pickText(read.release.properties['schema:genre']!.labels, 'en').text);
       expect(genre.getAttribute('data-classification-property')).toBe('schema:genre');
-      expect(genre.textContent).toContain(m.classification_absence());
+      expect(button(genre, m.classification_browse_selected()).disabled).toBe(false);
       expect(button(genre, m.facts_edit_field()).disabled).toBe(false);
       expect(mount.textContent).not.toContain(m.facts_submit());
       expect(button(mount, m.correction_reload()).disabled).toBe(false);

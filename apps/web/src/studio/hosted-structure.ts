@@ -4,6 +4,7 @@ import type { BookPlacement, BookStructure } from './contract';
 import {
   hostedBookDocument,
   hostedChapterFor,
+  hostedDepthLimit,
   hostedRoute,
   hostedPlacement,
   type HostedBook,
@@ -63,7 +64,7 @@ export function hostedBookStructure(book: HostedBook): BookStructure {
     catalogueId: book.revision.catalogueId,
     revision: book.revision.revisionId,
     placements,
-    limits: { maxDepth: 16, maxPlacements: 512 },
+    limits: { maxDepth: hostedDepthLimit, maxPlacements: 512 },
     canOrganize: book.revision.kind === 'structure',
   };
   return { ...structure, placements: bookTocRows(structure).map((row) => row.placement) };

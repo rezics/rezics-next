@@ -96,7 +96,7 @@ export function FileChoice({
       ).focus();
     }
   }, [busy, initial, selected]);
-  const move = (direction: 'next' | 'previous') => {
+  const move = (direction: 'next' | 'previous' | 'restartGroup') => {
     focus.current = true;
     select(undefined);
     void visit[direction]('relations');
