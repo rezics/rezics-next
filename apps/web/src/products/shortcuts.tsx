@@ -2,14 +2,17 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowDown, ArrowUp, Pin, Plus, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { AccountSync, syncChanged } from '../account-sync';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { directoryCopy } from './copy';
 import { directoryMatcher } from './find';
 import { shortcutCopy } from './shortcut-copy';
-import ShortcutLinks, { resolveShortcuts, shortcutTargets } from './shortcut-links';
-import { shortcutLimit, useProductShortcuts } from './shortcut-store';
+import ShortcutLinks from './shortcut-links';
+import { shortcutLimit, useProductShortcuts, writeShortcuts } from './shortcut-store';
+import { useShortcutAdapter } from './shortcut-sync';
+import { resolveShortcuts, shortcutTargets } from './shortcut-targets';
 
 type Store = ReturnType<typeof useProductShortcuts>;
 
@@ -17,7 +20,11 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
   const [original] = useState(store.raw);
   const [selected, setSelected] = useState(() => resolveShortcuts(locale, store.selection));
   const [query, setQuery] = useState('');
+  const [unavailable] = useState(store.invalid || selected.length !== store.selection.length);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
   const search = useRef<HTMLInputElement>(null);
   const copy = shortcutCopy[locale];
   const available = shortcutTargets(locale, directoryMatcher(query.trim())).filter(
@@ -33,13 +40,32 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
     setSelected(next);
   }
 
-  function save() {
-    const result = store.save(
-      selected.map(({ address }) => address),
-      original,
-    );
-    if (result === 'saved') close();
-    else setError(copy[result]);
+  const warning = store.raw === undefined ? copy.blocked : original !== store.raw ? copy.changed : error;
+
+  async function save() {
+    if (pending.current || original === undefined) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setSaving(true);
+    try {
+      const saved = await writeShortcuts(
+        store.member,
+        selected.map(({ address }) => address),
+        (raw) => raw === original,
+        controller.signal,
+      );
+      if (!saved) {
+        setError(copy.changed);
+        return;
+      }
+      if (store.owner) syncChanged(store.owner, 'shortcuts');
+      close();
+    } catch {
+      if (!controller.signal.aborted) setError(copy.blocked);
+    } finally {
+      pending.current = null;
+      setSaving(false);
+    }
   }
 
   return (
@@ -55,7 +81,7 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
               size="icon"
               className="ui-touch-target"
               aria-label={m.editor_preferences_move_up() + ' · ' + label}
-              disabled={index === 0}
+              disabled={saving || index === 0}
               onClick={() => move(index, -1)}
             >
               <ArrowUp aria-hidden />
@@ -66,7 +92,7 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
               size="icon"
               className="ui-touch-target"
               aria-label={m.editor_preferences_move_down() + ' · ' + label}
-              disabled={index === selected.length - 1}
+              disabled={saving || index === selected.length - 1}
               onClick={() => move(index, 1)}
             >
               <ArrowDown aria-hidden />
@@ -76,6 +102,7 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
               variant="ghost"
               size="icon"
               className="ui-touch-target"
+              disabled={saving}
               aria-label={m.library_remove() + ' · ' + label}
               onClick={() => setSelected(selected.filter((item) => item.address !== address))}
             >
@@ -104,6 +131,7 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
                 type="button"
                 key={item.address}
                 className="flex min-h-11 min-w-0 items-center gap-3 rounded-md px-2 py-1 text-start text-sm hover:bg-muted focus-visible:-outline-offset-2"
+                disabled={saving}
                 aria-label={m.correction_add() + ' · ' + item.label}
                 onClick={() => {
                   setSelected([...selected, item]);
@@ -119,9 +147,14 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
           </div>
         </>
       )}
-      {error && (
+      {unavailable && !warning && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {copy.repair}
+        </p>
+      )}
+      {warning && (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {warning}
         </p>
       )}
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t pt-3">
@@ -131,7 +164,12 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
         <Button type="button" variant="ghost" className="ui-control" onClick={close}>
           {m.editor_cancel()}
         </Button>
-        <Button type="button" className="ui-control" onClick={save}>
+        <Button
+          type="button"
+          className="ui-control"
+          disabled={saving || original === undefined || store.raw !== original}
+          onClick={save}
+        >
           {m.knowledge_memo_save()}
         </Button>
       </div>
@@ -141,6 +179,7 @@ function EditShortcuts({ locale, store, close }: { locale: Locale; store: Store;
 
 function Shortcuts({ locale, store }: { locale: Locale; store: Store }) {
   const [open, setOpen] = useState(false);
+  const adapter = useShortcutAdapter(store.owner, locale);
   const opener = useRef<HTMLButtonElement>(null);
   const copy = shortcutCopy[locale];
   return (
@@ -155,12 +194,13 @@ function Shortcuts({ locale, store }: { locale: Locale; store: Store }) {
         <Pin aria-hidden />
         {copy.title}
       </Button>
+      {adapter && <AccountSync adapter={adapter} />}
       <ShortcutLinks locale={locale} guest={store.guest} selection={store.selection} />
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
         title={copy.title}
-        description={copy.scope}
+        description={store.guest ? copy.guest : copy.scope}
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => opener.current ?? false}
       >
