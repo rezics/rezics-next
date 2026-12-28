@@ -331,18 +331,16 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 
 ## Find repeated text
 
-1. Choose **Totals**. Under **Summarize**, select **Title**, **Source or page** or
-   a text property such as Author code. The first row checks the entire filtered
-   result. Each group checks only its own records. Two matching codes in different
-   groups can appear in the overall count and neither group count.
-2. Open **Rows with repeats** to inspect every occurrence, including the first.
-   Two codes used twice each give four rows. Exact matches sit together in order
-   of first appearance. Continue to the next page for more records. Whitespace alone
-   counts as blank. Case, spacing and leading zeros matter in nonblank entries.
-3. Open a record and check its source. Changing one code can clear a pair.
-   **Undo** restores both to the comparison. A match can be intentional, as in
-   [two books by one author](../research/opportunities/reading.md#check-a-reading-bingo-card).
-   Nothing merges automatically.
+1. In **Totals → Summarize**, pick Title, Source or page, or a text property.
+   Optionally choose **Also match by** for a second field. Both values must match
+   exactly, including case, spaces and leading zeros. A missing or whitespace-only
+   value in either field counts as blank.
+2. Open **Rows with repeats**. The first row checks the full filtered result.
+   [Two copies](../../examples/opportunities/README.md#before-a-small-press-fair)
+   in different groups can match here and in neither group. All occurrences sit
+   together in order of first appearance. Two pairs give four rows.
+3. Check each source. A match can be intentional, as in [two books by one author](../research/opportunities/reading.md#check-a-reading-bingo-card).
+   Editing one code can clear a pair. **Undo** restores both. Nothing merges.
 
 ## Change several statuses
 
@@ -510,14 +508,12 @@ definitions and views. The export reopens the entire
 serialized copy through the same reader before delivery.
 A 201st record or exhausted ID sequence needs another file.
 
-[Totals](../../apps/web/src/knowledge/table/totals.ts) takes the ordered
-output of `matchingRows`. The overall line and at most seven groups each
-have at most eight figures. Each figure keeps at most 200 record references
-in result order. Only six contributors mount at once. The largest possible
-sum is 200 × 999,999,999 = 199,999,999,800, within exact integer range.
-Group keys use the stored status or option, with separate markers for the
-whole result and a missing choice. Calculation reads no notebook and adds
-nothing to the file.
+[Totals](../../apps/web/src/knowledge/table/totals.ts) uses `matchingRows`.
+The overall line and up to seven groups each have at most eight figures with
+200 records per figure. Only six contributors mount. Index each text pair
+once per scope. The largest sum is 200 × 999,999,999 = 199,999,999,800, an exact integer.
+Use stored status or option keys and distinct markers for the whole result and
+a missing choice. Totals reads no notebook and adds nothing to the file.
 
 A selection limited to mounted rows would miss the thirteenth match.
 [Selection review](../../apps/web/src/knowledge/table/batch.tsx) holds up to 200

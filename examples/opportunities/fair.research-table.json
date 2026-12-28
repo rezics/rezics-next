@@ -1,0 +1,133 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "type": "text",
+      "name": "Circle"
+    },
+    {
+      "key": "p2",
+      "type": "choice",
+      "name": "At the fair",
+      "options": [
+        "Own",
+        "Look for",
+        "Bought",
+        "Sold out",
+        "Skip"
+      ]
+    },
+    {
+      "key": "p3",
+      "type": "choice",
+      "name": "Priority",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "key": "p4",
+      "type": "count",
+      "name": "Price in yen"
+    }
+  ],
+  "views": [
+    {
+      "name": "Whole shelf",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Missing circle",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p1": "missing"
+        }
+      }
+    },
+    {
+      "name": "On the list",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p2": "Look for"
+        },
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p3"
+      }
+    },
+    {
+      "name": "Missing price",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p2": "Look for"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p4": "missing"
+        }
+      }
+    },
+    {
+      "name": "Spent today",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p2": "Bought"
+        },
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Try again later",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p2": "Sold out"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

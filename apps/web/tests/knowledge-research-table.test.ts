@@ -140,6 +140,22 @@ test('text repeats include the first record and are recomputed within each group
   expect(queued!.cells.find((cell) => cell.kind === 'repeated')?.value).toBe(0);
 });
 
+test('repeat totals preserve both key boundaries and count incomplete pairs separately', () => {
+  const rows: ResearchTable['rows'] = ['A|B', 'A', 'A|B', 'A', 'A|B', 'A'].map((title, i) => ({
+    ...pilot.rows[i]!,
+    title,
+    source: ['C', 'B|C', '', 'B|C', 'C', ' '][i]!,
+  }));
+  const [all] = summarizeResults(
+    rows,
+    { type: 'text', key: 'title', name: 'Station' },
+    undefined,
+    { type: 'text', key: 'source', name: 'Day' },
+  );
+  expect(all!.cells.find((c) => c.kind === 'repeated')?.rows).toEqual([rows[0], rows[4], rows[1], rows[3]]);
+  expect(all!.cells.find((c) => c.kind === 'missing')?.rows).toEqual([rows[2], rows[5]]);
+});
+
 test('a literal empty label, a missing choice and a known zero lead to different records', () => {
   const count: Measure = { key: 'p1', name: 'Passengers', type: 'count' };
   const route: Choice = { key: 'p2', name: 'Route', type: 'choice', options: ['East', 'No value'] };
