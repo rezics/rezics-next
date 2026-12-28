@@ -29,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function article() {
-  const body = fromPlainText('North pier\nWait for the green flag.', 'blocks');
+  const body = structuredClone(fromPlainText('North pier\nWait for the green flag.', 'blocks'));
   const heading = body.doc.content![0]!;
   heading.type = 'heading';
   heading.attrs = { ...heading.attrs, level: 2 };
