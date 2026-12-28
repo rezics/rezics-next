@@ -19,7 +19,7 @@ if both copies contained it. Creating a number only in Notes would leave the
 spreadsheet owner unable to identify the earlier readings.
 
 Open the register in **Notes → Research table** and choose **Import rows →
-Choose CSV file**. Assign the correct destinations before trusting a match.
+Choose CSV, TSV or TXT**. Assign the correct destinations before trusting a match.
 Set **Match by** to Station and **Also match by** to Survey day. Read each
 CSV position beside its destination. Keep both day codes and station names
 as text. Check the old and proposed values for the count and evidence, and

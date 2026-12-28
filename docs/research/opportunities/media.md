@@ -536,7 +536,7 @@ artist whether both lists already exist. Preparing them can take longer than che
 
 In the [twelve-file example](../../../examples/opportunities/README.md#check-an-illustration-delivery),
 [match Folder and Filename](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
-Check both repeated names and expand **Absent from CSV**. Five complete pairs
+Check both repeated names and expand **Absent from file**. Five complete pairs
 are missing. One requested name is blank. Record only the zero size and ask
 for a replacement. Check it again when the next list arrives.
 

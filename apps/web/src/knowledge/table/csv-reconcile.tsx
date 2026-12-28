@@ -69,7 +69,7 @@ export function CsvReconcile({
   const words = csvCopy[getLocale()];
   const memo = sources && memoSheetCopy[getLocale()];
   const position = (index: number) =>
-    sources && memo ? memo.memo + ' ' + sources[index]!.number : 'CSV ' + (index + 1);
+    sources && memo ? memo.memo + ' ' + sources[index]!.number : labels.row + ' ' + (index + 1);
   const [choices, setChoices] = useState<Decisions>(() => new Map());
   const [editing, setEditing] = useState<{ index: number; visible: number[] }>();
   const [show, setShow] = useState(false);
@@ -133,7 +133,7 @@ export function CsvReconcile({
       {({ index, id, blanks }) => (
         <li key={index} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-[9rem_1fr]">
           <strong>
-            CSV {index + 1} · #{id}
+            {position(index)} · #{id}
           </strong>
           <BlankColumns blanks={blanks} header={file.header} copy={copy} />
         </li>
@@ -158,7 +158,7 @@ export function CsvReconcile({
               </strong>
               <span className="text-muted-foreground">
                 {' '}
-                · CSV {field.index + 1}
+                · {labels.column} {field.index + 1}
                 {file.header[field.index] && (
                   <>
                     {' '}
@@ -389,7 +389,7 @@ function BlankColumns({ blanks, header, copy }: { blanks: Field[]; header: strin
       {blanks.map((field) => (
         <p key={field.index}>
           <span className="text-muted-foreground">
-            {labels.blankColumn} {field.index + 1}
+            {labels.column} {field.index + 1}
             {header[field.index] && (
               <>
                 {' '}

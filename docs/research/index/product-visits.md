@@ -45,7 +45,7 @@ In History, [resume a Letterboxd import](private-history.md#choose-a-screening-t
 after saving progress on Desktop. Two screenings of *Brazil* say *Director’s cut*.
 [Compare your reactions](private-history.md#tell-two-viewings-apart). Did your score change?
 
-For a [Notion spreadsheet](../product-visits/tablemove.md), use **Research table → Import rows → Choose CSV file**
+For a [Notion spreadsheet](../product-visits/tablemove.md), use **Research table → Import rows → Choose CSV, TSV or TXT**
 in Notes. Append or correct rows. **Open table file** replaces the table from JSON.
 
 ## Follow a field report through Notes

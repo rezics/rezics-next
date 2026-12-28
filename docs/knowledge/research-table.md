@@ -8,68 +8,56 @@ temporary copy. To keep the work, choose a destination and confirm the name.
 
 ## Keep a working table
 
-1. Choose **On this device** for a table in this browser profile. Check who can see it
-   before you choose **Keep on this device**. Anyone using this browser while signed
-   out can open guest tables. The app shows each signed-in account its own separate
-   list. Signing in does not claim a guest table. Use a trusted browser. Someone with
-   access to its stored data may be able to read the table. Clearing site data or
-   losing the profile removes this copy.
-2. With account access, **In my account** lists private tables for the current account.
-   **Save to account** sends the whole table, including private reference IDs, after
-   confirmation. Check the date and identifier when names repeat. Available actions
-   depend on permission. With **Read only**, edits stay on the page unless you keep
-   a separate copy. Reading a linked note always requires current permission.
-3. For [field observations](../research/product-visits/tablehome.md), create a table,
-   add a text property called Station and enter two observations. Choose **Board**,
-   use **Save view** and move one card to Reading. Applied changes, including imports
-   and undo, save automatically to the indicated location. Wait for **Saved**.
-   Drafts still need **Apply**. **My tables** returns to the list.
-4. Reopen the table. The device remembers the current filters, layout and page,
-   even without a named view. The account opens the most recently saved view on
-   page one, like a file. Use **Save view** to preserve a particular comparison.
-   Selection, review panels and undo history last only for this visit.
-5. Use the menu beside a name to **Rename**, **Duplicate** or **Delete table**.
-   Confirm the name and location before deleting. Deletion removes the whole
-   table and cannot be undone. Duplicating or saving to another location opens
-   an independent copy. The original stays where it was.
+1. **On this device** saves in the current browser profile. **Keep on this device**
+   shows the destination first. Anyone signed out here can open guest tables.
+   Signed-in accounts have separate lists. Signing in leaves guest tables in place.
+   Use a trusted profile. People with access to its stored data may read it.
+   Clearing site data or losing the profile removes this copy.
+2. **In my account** lists your private tables. **Save to account** sends the
+   whole table, including private reference IDs, on confirmation. Check dates
+   and IDs when names repeat. Actions require permission. With **Read only**,
+   keep a separate copy or lose edits on exit. Note access is checked separately.
+3. For [field observations](../research/product-visits/tablehome.md), add a text
+   property Station and two observations. Choose **Board → Save view** and move
+   one card to Reading. Applied edits, imports and undo save automatically.
+   Drafts need **Apply**. Wait for **Saved**, then choose **My tables**.
+4. Reopen the table. This device remembers filters, layout and page. Accounts
+   and files open the last saved view on page one. Use **Save view** to keep
+   a comparison. Selection, review panels and undo last only for this visit.
+5. Beside a name, choose **Rename**, **Duplicate** or **Delete table**. Copies
+   in any location are independent. Check the name and location before confirming
+   deletion. It removes the entire table permanently.
 
-This browser remembers the chosen list for your account when storage allows.
-On another device choose **In my account** and open the table by name and ID.
-Offline, applied changes to an open account table stay in this tab. Reconnect
-and wait for **Saved**. Before closing offline, choose **Keep on this device**
-or store a [JSON backup](#keep-the-whole-table) privately.
+This browser remembers the account list when storage allows. Elsewhere open
+**In my account** and check the ID. Offline edits to an open account table
+stay in this tab. Reconnect and wait for **Saved** or keep a device copy or
+a private [JSON backup](#keep-the-whole-table) before closing.
 
-If the account table changed, save a separate copy first or choose **Open
-latest version** and confirm to replace the work here. Cancel to keep editing.
-A deleted table can be saved as a new one. If a save is unconfirmed, check
-the account list before trying again. Temporary tables and files remain
-available without account access.
+If the account copy changed, save separately or confirm **Open latest version**
+to replace local work. Cancel to keep editing. Save a deleted table as new.
+Check the list before retrying an uncertain save. Files and temporary tables
+work without account access.
 
-When the same account renews its session, your open table and unfinished record
-stay in place while account actions wait for permission. Choose **Apply** to put
-the record in the table, then wait for **Saved**. Switching accounts or losing
-read access closes the private table. Refreshing the page discards unconfirmed edits.
+Session renewal keeps the table and draft while permissions refresh.
+Switching accounts or losing read access closes the private table.
+Refreshing discards unconfirmed edits.
 
 ## Ask a question about each source
 
-Choose **Board** even before the first record to see the empty To read,
-Reading and Cited groups. **Add record** starts in To read. Select a
-different status in the editor to place the first card elsewhere. Switch
-between **Table** and **Board** without losing checked records.
+Start with **Board** to see To read, Reading and Cited. **Add record** defaults
+to To read. Choose another status to move the first card. Checks survive
+switching between **Table** and **Board**.
 
-Give each source a title. Add a page or other locator, the year and what you found.
-Use separate records for two passages from the same edition. The number beside a
-title stays with the record across edits and JSON backups. Select the title to read
-or edit the whole record. **Apply** changes the table. **Discard edits** returns
-to the same view.
+Give each source a title. Record a page or locator, year and finding. Keep
+two passages from one edition separate. The number beside each title survives
+edits and JSON backups. Select a title, then **Apply** or **Discard edits** to
+return to the same view.
 
-For a study of eyewitness accounts, add **Witnesses** as a count and **Evidence**
-as a single choice with Direct and Indirect on separate lines. Add a short text
-property for the interviewer if useful. Under **Properties**, add another question or
-select an existing one. Renaming a question preserves answers. Changing the order of
-choices also changes their sort and board order. Keep choices that records or filters
-still use. Remove references from saved views before deleting a property. Review the
-number of affected records before removing its answers across the file.
+In **Properties**, add Witnesses as a count, Evidence as a single choice
+(Direct and Indirect on separate lines) and Interviewer as short text.
+Renaming keeps answers. Option order controls sorting and the board.
+Retain options in use by records or filters. Before deleting a property,
+remove saved view references and check how many answers will be lost.
 
 ## Build a board from saved notes
 
@@ -179,6 +167,8 @@ number of affected records before removing its answers across the file.
    issues fresh numbers, even for repeats. Undo retires those numbers and
    restores the previous data and view. Keep a JSON backup. See the
    [spreadsheet comparison](../research/product-visits/tablemove.md).
+   Try [a tab-separated stock report](../../examples/opportunities/README.md#check-two-used-book-listings)
+   where two wrong counts still add up to the right total.
 
 ## Compare a revised spreadsheet
 
@@ -191,7 +181,7 @@ number of affected records before removing its answers across the file.
    Station may be CSV column three and Survey day column one. Both must match
    one record exactly. Case, spaces and leading zeros count. Blank keys or
    repeats on either side block the row. Check the conflicting numbers.
-3. Expand **Absent from CSV** for complete table keys missing from the file.
+3. Expand **Absent from file** for complete table keys missing from the file.
    **Missing key in table** lists incomplete ones separately. Check the
    [delivery example](../research/product-visits/tablereconcile.md#what-never-came-back).
    A changed key can look like a new record. **Edit record** corrects incoming
@@ -199,7 +189,7 @@ number of affected records before removing its answers across the file.
    newly conflicting ones. Remapping keeps edits and clears picks.
 4. Expand **Rows with blank cells** when shown. It counts matched rows
    where a mapped blank or whitespace keeps a saved value, including zero.
-   Even an **Unchanged** row can appear. For example, **CSV 7 · #4** means
+   Even an **Unchanged** row can appear. For example, **Row 7 · #4** means
    the seventh data row matched record four. Check the column number, header
    and destination field. A blank tells you nothing about why the value is
    missing. Blocked rows, skipped columns and fields already empty stay out.
@@ -209,7 +199,7 @@ number of affected records before removing its answers across the file.
    work in a full table. For a new row, map Title and choose **Add record**
    for all mapped fields.
 6. **Review changes** shows your picks. Under each update, **Kept from table
-   (blank in CSV)** lists any mapped blanks that keep saved values. If the
+   (blank in file)** lists any mapped blanks that keep saved values. If the
    review spans pages, **Rows with blank cells** lists these fields across
    all selected updates. **Apply selected changes** returns to the
    unfiltered table. **Undo** restores rows, view, page and selection,
@@ -314,22 +304,21 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 
 ## Reconcile totals
 
-1. On either layout **Totals** compares matching records across all pages with
-   the whole file. Search and filters matter. Checked rows have no effect.
+1. **Totals** compares all matching pages with the whole file in either layout.
+   Search and filters count. Checked rows have no effect.
 2. **Summarize** counts, choices, [text](#find-repeated-text) or Records.
-   **Group by** Status or another choice. An option number distinguishes a
-   literal choice with the same label as an empty value.
-3. Compare groups with the overall result. **Blank** counts unanswered records.
-   Zero is **Known**. A dash means no recorded counts. For choices, compare
-   option frequencies. Tap an underlined number or press Enter for its records.
-   A sum opens all known counts. A maximum shows every tie in sort order.
-4. Open a title to check the source. **Discard edits** returns unchanged.
-   **Apply** recalculates and can move a record outside its group, maximum
-   or search. **Undo** restores it. Return through **Totals** to **Table**
-   or **Board** on the nearest remaining page.
+   **Group by** Status or another choice. Option numbers distinguish labels
+   that resemble missing values.
+3. Compare groups with the overall result. **Blank** counts missing answers.
+   Zero is **Known**. A dash means no counts. Choices show frequencies.
+   Open an underlined figure by tap or Enter. A sum shows all known counts.
+   A maximum shows every tie in sort order.
+4. Open a title. **Discard edits** leaves it unchanged. **Apply** recalculates
+   membership. **Undo** restores it. Return through **Totals** to the nearest
+   remaining page of **Table** or **Board**.
 5. For a [CSV comparison](../research/product-visits/tabletotals.md), export
-   **Current results** with the measured property. JSON keeps edits and saved
-   views. Reopen **Totals** to recalculate. Closing the panel resets its settings.
+   **Current results** with the measured property. JSON keeps edits and named
+   views. Reopening **Totals** resets settings and recalculates.
 
 ## Find repeated text
 
@@ -405,58 +394,47 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 
 ## Send selected columns
 
-1. Check records across pages or board groups and choose **Export selected**.
-   The header’s **Export CSV** also starts with **Checked records** when you
-   have a selection. Compare the checked count with the number of results.
-   Checked records follow file order, even after a sort or a search that
-   hides every check. To drop a check, close the export and uncheck the
-   record in the table or board.
-   - **Current results** takes every match in sort order across pages.
-     This is the starting choice with records and no checks.
-   - **All records** includes the whole table in file order.
-   - **Blank template** keeps only the selected headings. Add data before
-     importing a template.
-2. Start with Title and Year. Check the examples before adding other
-   columns. Move the selected columns up or down. Include a title to
-   [add records](#bring-in-a-spreadsheet). To
-   [compare corrections](#compare-a-revised-spreadsheet), include the
-   source or text property you match on, or both columns for a pair.
-   Check the header names if a property shares a name with a fixed field.
-3. Choose **Preview CSV**. Check the counts, skipped columns and every page
-   you need. For [checked records](../research/product-visits/checkedrows.md),
-   compare each CSV position with its local number, title, source and year.
-   Only the quoted fields below that list go into the file. Confirm inclusion
-   of any checked records outside the filters. **Back** lets you change
-   scope or columns and requires fresh confirmation. Record numbers,
-   notebook references, property definitions and views stay out. Property
-   names and anything typed into the selected fields still travel.
-4. **Download CSV** requests a new file. Import as UTF-8 text with comma
-   separators, double quotes and formula evaluation off. Opening a file
-   directly can evaluate formulas and discard leading zeros. A possible
-   formula requires confirmation to keep the literal text. If unsure,
-   remove the column or use a trusted text reader. See the
-   [handoff comparison](../research/product-visits/tableout.md).
-5. If the request fails, retry or select the complete text below the error
-   and save as UTF-8 CSV. **Close** returns to the original page with edits
-   and undo intact. Checks survive the export. Reopening the export uses
-   current values and excludes deleted records. Keep a JSON backup separately.
+1. Check records across pages or board groups. **Export selected** and
+   **Export CSV** start with **Checked records** in file order. Even hidden
+   checks count. Close the export to uncheck a record.
+   - **Current results** takes all matches in sort order. It is the default
+     with records and no checks.
+   - **All records** takes the entire table in file order.
+   - **Blank template** keeps only the chosen headings. Fill it before import.
+2. Start with Title and Year. Check examples, add columns and move them up or
+   down. Include Title to [add records](#bring-in-a-spreadsheet). To
+   [compare corrections](#compare-a-revised-spreadsheet), include both keys
+   for a pair or your single text or source key. Check for repeated headings.
+3. In **Preview CSV**, check counts, omitted columns and relevant pages.
+   For [checked records](../research/product-visits/checkedrows.md), match CSV
+   positions to local numbers, titles, sources and years. Only the quoted
+   fields below that list travel. Confirm out-of-filter checks again after
+   changing scope or columns via **Back**. Record numbers, references,
+   definitions and views stay out. Property names and field text travel.
+4. **Download CSV** requests a new file. Import as UTF-8 text with commas,
+   double quotes and formulas off. Opening directly can evaluate formulas
+   or strip leading zeros. Confirm any possible formula to keep it literally.
+   If unsure, remove the column or use a trusted text reader.
+   See the [handoff comparison](../research/product-visits/tableout.md).
+5. On failure retry or save the complete text below the error as UTF-8 CSV.
+   **Close** restores the original page, edits, checks and undo. Reopening
+   uses current values and skips deleted rows. Keep a JSON backup separately.
 
 ## Keep the whole table
 
-1. Finish editing. Choose **Keep a copy** and **Download JSON**. The file includes all
-   records, properties and saved views, even records outside the filter or page.
-   For linked records, choose **Include private IDs** for a complete backup.
-   Anyone with the file can read those identifiers. **Copy without references**
-   leaves the managed locators out and keeps the unsaved warning. Both copies
-   include everything you typed into ordinary fields.
-   If delivery fails, select all the JSON and save it as UTF-8 with a `.json` extension.
-2. Check that the file arrived before choosing **I have my copy**. Keep another copy
-   after changes. Leaving, reloading, changing language or switching sessions clears
-   temporary work. A browser may close without showing a warning.
-3. Under **Temporary table**, choose **Open table file**. Check the file name,
-   record count, first titles, properties and opening view. Replacing the table
-   discards its changes. Cancel or choose a different file if any detail looks wrong.
-   A rejected file leaves current work available to edit or download.
+1. Finish editing. **Keep a copy → Download JSON** includes every row,
+   property and saved view, even hidden records. Choose **Include private IDs**
+   for a complete backup. Anyone with the file can read them. **Copy without
+   references** omits managed locators and keeps the unsaved warning.
+   Both copies keep typed text. On failure save all the JSON as UTF-8 in a
+   `.json` file.
+2. Verify delivery before choosing **I have my copy**. Save again after changes.
+   Leaving, reloading or switching languages or sessions can clear temporary
+   work without warning.
+3. Under **Temporary table**, choose **Open table file**. Check the name, count,
+   first titles, properties and opening view. Replacement discards current edits.
+   Cancel or choose another file if unsure. A rejected file leaves the current
+   table available to edit or download.
 
 ## File and work limits
 

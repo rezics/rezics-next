@@ -546,7 +546,7 @@ pieces by the same artist. Pair it with the round as text. Map a short update
 from an authorised CSV with just those three columns. Leave contact details,
 drafts and private explanations in their original channels.
 
-Open **Absent from CSV**. Check the round before querying a missing piece.
+Open **Absent from file**. Check the round before querying a missing piece.
 With two pieces in each of two rounds, a return covering both pieces in round
 two still leaves two absences in round one. Confirm extensions and withdrawals
 with the moderators before any private follow-up. The next time, check a late

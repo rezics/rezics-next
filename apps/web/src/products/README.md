@@ -95,6 +95,10 @@ the receiving tool.
 
 - For `rezics-fic-link.json` from Connect, `rezics-fic.json` or a later part such as
   `rezics-fic-2.json`, go to **Fic → Import and export**. Check each part in Fic.
+- For a spreadsheet export, search for **TSV**, **semicolon** or its source.
+  Follow **Research table → Import rows**, set **Separator** before choosing the
+  file and [check the columns](../../../../docs/knowledge/research-table.md#bring-in-a-spreadsheet).
+  A `.tsv` name suggests this action. The reader still starts on **Comma**.
 - For `club.research-table.json` or another [starter](../../../../examples/opportunities/README.md),
   follow **Research table → Open table file**. The filename alone cannot validate a table.
 - For `rezics-unfinished-page.json`, open **New private note** in the same account.
