@@ -662,6 +662,7 @@
         "kernel-library-contract",
         "kernel-memoized",
         "kernel-platform",
+        "kernel-problem",
         "kernel-search",
         "kernel-semantic",
         "kernel-semantic-contract",
@@ -838,7 +839,8 @@
         "kernel-route-contract",
         "kernel-semantic",
         "money",
-        "kernel-commerce-contract"
+        "kernel-commerce-contract",
+        "kernel-problem"
       ],
       "capabilities": ["commerce"],
       "postgresPaths": ["services/kernel/src/commerce/**"],
@@ -964,7 +966,8 @@
         "operations-resource",
         "kernel-search-contract",
         "kernel-semantic-contract",
-        "search-text"
+        "search-text",
+        "kernel-problem"
       ],
       "capabilities": ["content"],
       "postgresPaths": ["services/kernel/src/content/**"],
@@ -1074,6 +1077,7 @@
         "kernel-library-contract",
         "kernel-memoized",
         "kernel-platform",
+        "kernel-problem",
         "kernel-rating",
         "kernel-semantic"
       ],
@@ -1148,7 +1152,8 @@
         "kernel-rating-application",
         "kernel-semantic-contract",
         "source-rating-contract",
-        "kernel-content-contract"
+        "kernel-content-contract",
+        "kernel-problem"
       ],
       "capabilities": ["rating"],
       "postgresPaths": ["services/kernel/src/rating/**"]
@@ -1279,7 +1284,8 @@
         "kernel-library-core",
         "kernel-search-contract",
         "kernel-access-contract",
-        "kernel-commerce-contract"
+        "kernel-commerce-contract",
+        "kernel-problem"
       ],
       "capabilities": ["library"],
       "postgresPaths": ["services/kernel/src/library/**"],
@@ -1388,7 +1394,6 @@
         "kernel-community",
         "kernel-content",
         "kernel-content-contract",
-        "kernel-geo",
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
@@ -1402,7 +1407,9 @@
         "search-text",
         "kernel-search-contract",
         "kernel-identity-core",
-        "kernel-semantic-contract"
+        "kernel-semantic-contract",
+        "kernel-problem",
+        "kernel-geo-http"
       ],
       "capabilities": ["search", "presentation"],
       "postgresPaths": ["services/kernel/src/search/**", "services/kernel/src/presentation/**"],
@@ -1538,6 +1545,7 @@
         "kernel-library-contract",
         "kernel-memoized",
         "kernel-platform",
+        "kernel-problem",
         "kernel-rating",
         "kernel-route-contract",
         "kernel-search",
@@ -1598,13 +1606,14 @@
         "geo-contract",
         "kernel-access",
         "kernel-content-contract",
-        "kernel-geo",
+        "kernel-geo-http",
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
         "kernel-library-contract",
         "kernel-memoized",
         "kernel-platform",
+        "kernel-problem",
         "kernel-search",
         "kernel-search-contract",
         "kernel-semantic",
@@ -1728,7 +1737,8 @@
         "kernel-access",
         "kernel-community",
         "kernel-content-contract",
-        "kernel-platform"
+        "kernel-platform",
+        "kernel-problem"
       ],
       "capabilities": ["creation-templates"],
       "postgresPaths": [
@@ -1739,20 +1749,21 @@
       "excludes": ["services/kernel/src/templates/events.ts"]
     },
     {
+      "id": "kernel-geo-http",
+      "kind": "adapter",
+      "owner": "geo",
+      "paths": ["services/kernel/src/geo/http-schema.ts"],
+      "publicEntries": ["services/kernel/src/geo/http-schema.ts"],
+      "allowedDependencies": ["geo-contract", "kernel-problem"],
+      "capabilities": []
+    },
+    {
       "id": "kernel-geo",
       "kind": "adapter",
       "owner": "geo",
-      "paths": [
-        "services/kernel/src/geo/http-schema.ts",
-        "services/kernel/src/geo/reader.ts",
-        "services/kernel/src/geo/routes.ts"
-      ],
-      "publicEntries": [
-        "services/kernel/src/geo/http-schema.ts",
-        "services/kernel/src/geo/reader.ts",
-        "services/kernel/src/geo/routes.ts"
-      ],
-      "allowedDependencies": ["geo-contract", "kernel-platform"],
+      "paths": ["services/kernel/src/geo/reader.ts", "services/kernel/src/geo/routes.ts"],
+      "publicEntries": ["services/kernel/src/geo/reader.ts", "services/kernel/src/geo/routes.ts"],
+      "allowedDependencies": ["geo-contract", "kernel-geo-http", "kernel-platform", "kernel-problem"],
       "capabilities": ["geo-query"]
     },
     {
@@ -1776,6 +1787,7 @@
         "kernel-geo-gazetteer-contract",
         "kernel-library-contract",
         "kernel-platform",
+        "kernel-problem",
         "kernel-route-contract",
         "kernel-semantic"
       ],
@@ -1804,7 +1816,8 @@
         "kernel-community",
         "kernel-content",
         "kernel-memoized",
-        "kernel-platform"
+        "kernel-platform",
+        "kernel-problem"
       ],
       "capabilities": ["spatial-annotations"],
       "postgresPaths": ["services/kernel/src/geo/spatial-store.ts"]
@@ -1824,7 +1837,7 @@
       "owner": "footprint",
       "paths": ["services/kernel/src/footprint/**", "services/kernel/db/footprint/**"],
       "publicEntries": ["services/kernel/src/footprint/routes.ts", "services/kernel/src/footprint/steam.ts"],
-      "allowedDependencies": ["kernel-footprint-contract", "kernel-platform"],
+      "allowedDependencies": ["kernel-footprint-contract", "kernel-platform", "kernel-problem"],
       "capabilities": ["personal-footprint"],
       "postgresPaths": ["services/kernel/src/footprint/**"],
       "excludes": ["services/kernel/src/footprint/events.ts"]
@@ -1835,7 +1848,7 @@
       "owner": "content",
       "paths": ["services/kernel/src/openings/**", "services/kernel/db/openings/**"],
       "publicEntries": ["services/kernel/src/openings/routes.ts", "services/kernel/src/openings/work.ts"],
-      "allowedDependencies": ["kernel-platform", "kernel-access", "openings", "openings-planner"],
+      "allowedDependencies": ["kernel-platform", "kernel-access", "openings", "openings-planner", "kernel-problem"],
       "capabilities": ["opening-requests", "opening-bookings"],
       "postgresPaths": ["services/kernel/src/openings/**"]
     },
@@ -1851,7 +1864,8 @@
         "kernel-community",
         "kernel-access",
         "document",
-        "kernel-content-contract"
+        "kernel-content-contract",
+        "kernel-problem"
       ],
       "capabilities": ["atlas-publication"],
       "postgresPaths": ["services/kernel/src/atlas/**"],
@@ -1873,6 +1887,15 @@
       "allowedDependencies": ["kernel-route-contract"],
       "capabilities": ["site-messaging"],
       "postgresPaths": ["services/kernel/src/messaging/**"]
+    },
+    {
+      "id": "kernel-problem",
+      "kind": "core",
+      "owner": "platform",
+      "paths": ["services/kernel/src/http/problem-error.ts"],
+      "publicEntries": ["services/kernel/src/http/problem-error.ts"],
+      "allowedDependencies": ["operations"],
+      "capabilities": []
     },
     {
       "id": "kernel-platform",
@@ -1921,7 +1944,8 @@
         "services/kernel/src/http/kernel-context.ts",
         "services/kernel/src/http/subject-kernel.ts",
         "services/kernel/src/http/listener-worker.ts",
-        "services/kernel/src/work/authorization.ts"
+        "services/kernel/src/work/authorization.ts",
+        "services/kernel/src/http/problem-error.ts"
       ],
       "publicEntries": [
         "services/kernel/src/economy/spot-routes.ts",
@@ -1962,7 +1986,6 @@
         "services/kernel/src/events/relays.ts",
         "services/kernel/src/request/deadline.ts",
         "services/kernel/src/history/command-evidence.ts",
-        "services/kernel/src/http/problem-error.ts",
         "services/kernel/src/http/problem-schema.ts",
         "services/kernel/src/http/route-metadata.ts",
         "services/kernel/src/http/idempotency-key.ts",
@@ -2015,7 +2038,6 @@
         "kernel-economy-core",
         "kernel-community",
         "kernel-content",
-        "kernel-geo",
         "kernel-geo-spatial",
         "kernel-history-application",
         "kernel-history-contract",
@@ -2039,7 +2061,8 @@
         "kernel-content-contract",
         "kernel-footprint-contract",
         "kernel-geo-gazetteer-contract",
-        "kernel-search-contract"
+        "kernel-search-contract",
+        "kernel-problem"
       ],
       "capabilities": ["kernel-runtime"],
       "postgresPaths": [
@@ -2153,7 +2176,8 @@
         "kernel-atlas",
         "kernel-geo-spatial",
         "operations",
-        "kernel-commerce-contract"
+        "kernel-commerce-contract",
+        "kernel-problem"
       ],
       "capabilities": []
     },
