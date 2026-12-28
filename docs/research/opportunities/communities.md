@@ -27,7 +27,9 @@ In **Differences only**, the [overview](../../../apps/web/src/threads/subject-bo
 puts choices with the most disputed pairs first. The
 [existing counts](../../../apps/web/src/threads/subject-boards/rank-circle-model.ts)
 include ties against a preference. Check how many files rank both talks. A skipped
-comparison supplies no vote. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
+comparison supplies no vote. [Replace one answer](../../products/community/boards.md#replace-one-answer)
+when a reviewer corrects a pass. Verify the sender independently and check
+any other changed choices before accepting. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
 
 The [same organizer](https://github.com/pretalx/pretalx/issues/2222#issuecomment-3631023836)
 says a median would have fixed the ranking. Two reviewers who score A and B as 3 and 2,

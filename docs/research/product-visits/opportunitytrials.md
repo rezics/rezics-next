@@ -221,6 +221,11 @@ three preferences for A, one tie and none for B. The new line in the sheet shoul
 give `check`. If the original system loses the distinction, report unscored
 pairs and leave the reason open.
 
+Then [correct just one answer](../../../examples/opportunities/README.md#correct-a-single-answer)
+in the five original returns. Reviewer 3 passes on C. Count how often a chair
+accepts a sixth ballot or changes a second decision in error. Include
+checking who sent the replacement and recording it outside Rank.
+
 Ask the chair to explain **which pair needs discussion and why** without
 naming it first. Count false alarms, including mistaking a pass for a vote.
 Include entering the decision back in the conference system.

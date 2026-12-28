@@ -415,6 +415,30 @@ the new file says **Not yet ranked**. Only B has a score in the new file.
 Neither unavailable pair contributes a preference. Keep the two reasons separate
 when asking whether the panel has finished.
 
+### Correct a single answer
+
+Load the original five again, in order, without your own answer.
+The committee confirms reviewer 3 will pass on C. Keep the other
+three scores on that return. The chair has a
+[replacement file](panel/control/third-correction.rezics-board.json).
+
+1. In **Sources**, deliberately use **More actions → Replace** on #4.
+   Open the replacement. A and C would change. Choose **Cancel**.
+2. On #3 [repeat the comparison](../../docs/products/community/boards.md#replace-one-answer).
+   Only C should change. Choose **Replace #3**. The number and
+   inclusion stay the same. Check that exactly five answers count.
+3. In **View comparison** check both pairs.
+
+| Pair | First higher | Second higher | Tie | Cannot compare |
+| --- | ---: | ---: | ---: | ---: |
+| C and D | 2 | 1 | 1 | 1 |
+| A and B | 3 | 0 | 1 | 1 |
+
+Adding a sixth file preserves the apparent split. Replacing #4 instead
+gives the expected C and D totals but silently changes A's pass.
+A filename alone cannot identify a reviewer. Verify who sent the correction
+and keep the decision in the committee's system.
+
 ## Try a repeated observation
 
 Use [a plot record](plot.txt) for two garden trials, [a tasting note](tasting.txt) for

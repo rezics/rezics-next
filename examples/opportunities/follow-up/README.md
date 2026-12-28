@@ -49,8 +49,10 @@ the changes before applying.
 Two rows changed. Three cards need printing. Check five sleeves before applying.
 Now compare [the next file](sleeves-return.csv). It suggests zero updates.
 **Rows with blank cells** points to Back on W-37. A blank keeps the old value.
-Hold the order until the designer confirms `Plain-0`. In **Show unchanged rows**
-edit W-37 and enter that code. Both Ice-3 copies need replacing. Check the
+Close the blank-cell dialog. Hold the order until the designer confirms
+`Plain-0`. In **Show unchanged rows** edit W-37 and enter that code.
+Check **Review changes** for current Ice-3 and proposed Plain-0.
+Both Ice-3 copies need replacing. Check the
 artwork separately.
 
 ## A listening queue without favourites

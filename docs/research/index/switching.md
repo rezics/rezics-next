@@ -80,7 +80,9 @@ Use Rank to [distinguish a genuine split from a tie and a pass](../opportunities
 producer repeat the meeting after counting every reviewer's time?
 Compare two panels with identical score distributions, one split and the other
 tied. Add an unfinished answer. Can the chair distinguish waiting from a deliberate
-pass? Include the chair's spreadsheet formula. Keep it if that is faster.
+pass? When one reviewer corrects a pass, [check both affected pairs](../../../examples/opportunities/README.md#correct-a-single-answer)
+against the committee's record. Include the chair's spreadsheet formula.
+Keep it if that is faster.
 
 ### A record of AI use in an assignment
 
