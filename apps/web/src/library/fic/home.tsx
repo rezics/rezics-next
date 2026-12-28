@@ -17,6 +17,7 @@ import { ficEntryCopy } from './entry-copy';
 import { currentFicReading, ficReadiness, ficStatus } from './model';
 import { FicChoice, formatFicPoint } from './point';
 import { readCopy } from './read-copy';
+import { SavedRecommendations } from './saved-recommendations';
 import { FicDestination } from './source-notice';
 import { QuickProgress } from './quick-progress';
 import { covered, emptyToday, nextToday, sections } from './today';
@@ -117,7 +118,7 @@ function Current({ item }: { item: FicItem }) {
 }
 
 export function TodayPage({ add, ask, all }: { all: () => void } & Start) {
-  const { shelf, refresh } = useFic();
+  const { shelf, refresh, active } = useFic();
   const locale = getLocale();
   const text = ficCopy[locale];
   const copy = readCopy[locale];
@@ -126,7 +127,7 @@ export function TodayPage({ add, ask, all }: { all: () => void } & Start) {
   if (pass?.status === 'done' && !pass.scanned) return <Empty add={add} ask={ask} />;
   const group = pass?.value;
   const cards = new Set(
-    group
+    active && group
       ? sections
           .flatMap((section) => group[section].filter((item) => item.postIds?.length).map((item) => item.id))
           .slice(0, 3)
@@ -244,13 +245,13 @@ function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Set<string>
 const filters = ['all', 'later', 'reading', 'paused', 'finished', 'dropped', 'groups', 'held'] as const;
 type Filter = (typeof filters)[number];
 
-export function ShelfPage({ add, transfer }: { add: () => void; transfer: () => void }) {
-  const { shelf } = useFic();
+export function ShelfPage({ add, transfer, saved }: { add: () => void; transfer: () => void; saved: boolean }) {
+  const { shelf, viewer, active } = useFic();
   const locale = getLocale();
   const menu = ficEntryCopy[locale];
   const text = ficCopy[locale];
   const copy = readCopy[locale];
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(saved && viewer ? 'groups' : 'all');
   const start = () => ({ cursor: undefined as string | undefined, trail: startTrail(undefined) });
   const [visit, move] = useState(start);
   const { cursor, trail } = visit;
@@ -260,20 +261,12 @@ export function ShelfPage({ add, transfer }: { add: () => void; transfer: () => 
       first: cursor,
       initial: [] as FicItem[],
       reduce: (_: FicItem[], rows: FicItem[]) =>
-        rows.filter(
-          (item) =>
-            filter === 'all' ||
-            (filter === 'groups'
-              ? item.postIds?.length
-              : filter === 'held'
-                ? covered(item)
-                : ficStatus(item) === filter),
-        ),
+        rows.filter((item) => filter === 'all' || (filter === 'held' ? covered(item) : ficStatus(item) === filter)),
       enough: (rows: FicItem[]) => rows.length > 0,
     }),
     [cursor, filter, visit],
   );
-  const scan = useScan(shelf, request);
+  const scan = useScan(shelf, filter === 'groups' ? undefined : request);
   const page = scan.pass;
   return (
     <>
@@ -285,10 +278,12 @@ export function ShelfPage({ add, transfer }: { add: () => void; transfer: () => 
             setFilter(value);
             move(start());
           }}
-          options={filters.map((value) => ({
-            value,
-            label: value === 'all' || value === 'groups' || value === 'held' ? copy[value] : text[value],
-          }))}
+          options={filters
+            .filter((value) => viewer || value !== 'groups')
+            .map((value) => ({
+              value,
+              label: value === 'all' || value === 'groups' || value === 'held' ? copy[value] : text[value],
+            }))}
         />
         <div className="flex flex-wrap gap-2">
           <Button type="button" className={control} onClick={add}>
@@ -300,7 +295,9 @@ export function ShelfPage({ add, transfer }: { add: () => void; transfer: () => 
           </Button>
         </div>
       </div>
-      {page?.status === 'done' ? (
+      {filter === 'groups' && viewer ? (
+        <SavedRecommendations viewer={viewer} active={active} />
+      ) : page?.status === 'done' ? (
         <>
           {page.value.length ? <Rows items={page.value} /> : <p>{text.noItems}</p>}
           <VisitedPageNavigation

@@ -81,13 +81,22 @@ function Visit({
     () => (start.subject ? { subject: start.subject } : start.character ? { character: start.character } : undefined),
     [start.subject, start.character],
   );
-  const { section, select, panel, present, base, panelTop, close } = useFicPanels(start);
+  const { section, select, panel, present, base, panelTop, close, savedShelf, saved } = useFicPanels(start);
   const open = (item: FicItem) => present({ kind: 'item', id: item.id });
   const add = (seed: Partial<FicDraft> = {}) => present({ kind: 'new', seed });
   const openPost = (id: string, version: string) => present({ kind: 'post', id, version });
   return (
     <FicVisit.Provider
-      value={{ shelf, viewer, open, openPost, refresh, version: panel?.kind === 'post' ? panel.version : undefined }}
+      value={{
+        shelf,
+        viewer,
+        open,
+        openPost,
+        refresh,
+        savedShelf,
+        active: !panel,
+        version: panel?.kind === 'post' ? panel.version : undefined,
+      }}
     >
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <PageHeading>REZICS Fic</PageHeading>
@@ -122,7 +131,14 @@ function Visit({
         {section === 'today' && (
           <TodayPage add={() => add()} ask={() => select('friends')} all={() => select('shelf')} />
         )}
-        {section === 'shelf' && <ShelfPage add={() => add()} transfer={() => present({ kind: 'transfer' })} />}
+        {section === 'shelf' && (
+          <ShelfPage
+            key={saved ? 'saved' : 'browse'}
+            saved={!!saved}
+            add={() => add()}
+            transfer={() => present({ kind: 'transfer' })}
+          />
+        )}
         {!viewer && section !== 'friends' && (
           <p className="max-w-prose leading-relaxed text-muted-foreground">{copy.guest}</p>
         )}

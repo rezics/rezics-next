@@ -14,6 +14,8 @@ export const FicVisit = createContext<{
   viewer: string | null;
   open: (item: FicItem) => void;
   openPost: (id: string, version: string) => void;
+  savedShelf: () => void;
+  active: boolean;
   version?: string | undefined;
   refresh: () => void;
 } | null>(null);

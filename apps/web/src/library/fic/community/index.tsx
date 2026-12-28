@@ -1,4 +1,6 @@
-import { control } from '../visit';
+import { control, useFic } from '../visit';
+import { readCopy } from '../read-copy';
+import type { Entry } from './actions';
 import type { FicPoint } from '@rezics/operations/fic';
 import { ficTitle } from '@rezics/operations/fic-post';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -61,6 +63,7 @@ function Sent({ postId, labels }: { postId: string; labels: Copy }) {
 }
 
 function StartPost({ realmId, ...visit }: Visit & { realmId?: string | undefined }) {
+  const { savedShelf } = useFic();
   const [kind, setKind] = useState<'request' | 'recommendation'>();
   const [published, publish] = useState<string>();
   const { labels } = visit;
@@ -88,6 +91,9 @@ function StartPost({ realmId, ...visit }: Visit & { realmId?: string | undefined
         </Button>
         <Button type="button" className={control} variant="ghost" onClick={() => setKind('recommendation')}>
           {labels.suggest}
+        </Button>
+        <Button type="button" className={control} variant="ghost" onClick={savedShelf}>
+          {readCopy[getLocale()].groups}
         </Button>
       </div>
     </div>
@@ -124,6 +130,12 @@ function CardStatus(props: CardProps) {
         {m.access_loading()}
       </span>
     );
+  return <CurrentCard {...props} entry={entry} />;
+}
+
+export function CurrentCard({ entry, ...props }: CardProps & { entry: Entry }) {
+  const locale = getLocale();
+  const labels = communityCopy(locale);
   const { post, author, group } = entry;
   const text = (
     <>
@@ -136,6 +148,10 @@ function CardStatus(props: CardProps) {
           · <bdi>{formatFicPoint(post.waiting, locale)}</bdi>
         </>
       )}
+      {' · '}
+      <time dateTime={post.createdAt}>
+        {new Date(post.createdAt).toLocaleDateString(locale, { dateStyle: 'medium' })}
+      </time>
     </>
   );
   const style = 'ui-control max-w-full text-start text-sm whitespace-normal underline underline-offset-4 wrap-anywhere';

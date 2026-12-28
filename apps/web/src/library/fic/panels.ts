@@ -9,7 +9,7 @@ type Panel =
   | { kind: 'post'; id: string; version?: string | undefined }
   | { kind: 'new'; seed: Partial<FicDraft> }
   | { kind: 'transfer' };
-type View = { section: Section; panel: Panel | undefined };
+type View = { section: Section; panel: Panel | undefined; saved?: boolean };
 type Step = {
   view: View;
   trigger: WeakRef<HTMLElement> | null;
@@ -89,6 +89,7 @@ export function useFicPanels(start: FicStart) {
     panelTop,
     close,
     select: (section: Section) => visit({ section, panel: undefined }),
-    present: (panel: Panel, replace = false) => visit({ section: current.section, panel }, replace),
+    savedShelf: () => visit({ section: 'shelf', saved: true, panel: undefined }),
+    present: (panel: Panel, replace = false) => visit({ ...current, panel }, replace),
   };
 }
