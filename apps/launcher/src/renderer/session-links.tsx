@@ -37,7 +37,7 @@ export function SessionLinks({
   const action = useAction();
   const links = useRef<HTMLDivElement>(null);
   const [atlasChanged, setAtlasChanged] = useState(false);
-  const hasAtlas = !offline && session.destinations.some(({ id }) => id === 'atlas');
+  if (atlasChanged && (offline || !session.destinations.some(({ id }) => id === 'atlas'))) setAtlasChanged(false);
   const preserveFocus = useCallback((button: HTMLElement | null) => {
     if (!button) return;
     return () => {
@@ -50,11 +50,10 @@ export function SessionLinks({
   }, []);
   const available = session.destinations.some(({ id }) => id === failed);
   useLayoutEffect(() => {
-    if (atlasChanged && !hasAtlas) setAtlasChanged(false);
     if (failed || atlasChanged) links.current?.scrollIntoView({ block: 'nearest' });
     else if (links.current?.contains(document.activeElement))
       document.activeElement?.scrollIntoView({ block: 'nearest' });
-  }, [failed, railOpen, offline, atlasChanged, hasAtlas]);
+  }, [failed, railOpen, offline, atlasChanged]);
 
   if (!failed && (offline || !session.destinations.length)) return null;
   return (
@@ -80,8 +79,8 @@ export function SessionLinks({
           </p>
         </div>
       )}
-      <p role="status" className={atlasChanged && hasAtlas ? 'session-link-update' : 'sr-only'}>
-        {atlasChanged && hasAtlas && 'Atlas revision changed. Press Tab to choose again.'}
+      <p role="status" className={atlasChanged ? 'session-link-update' : 'sr-only'}>
+        {atlasChanged && 'Atlas revision changed. Tab to choose again.'}
       </p>
       {!offline &&
         session.destinations.map((target) => (

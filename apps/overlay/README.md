@@ -23,9 +23,11 @@ On Windows, reverse tabbing from the title could otherwise leave WebView2 focuse
 selection. Leave modified shortcuts, composition and focus outside the panel alone.
 
 [Launcher](../../packages/launcher-core/src/index.ts) can remove an Atlas link or refresh extension panels
-within one opening. Keep a surviving selection. If the update removes the focused element, return to the title
-and explain how to choose again in the existing hint area. An extension button that switches destinations also
-loses its old identity. Moving straight to another button could make Enter open an unintended link.
+within one opening. Keep focus on an unchanged choice. A [different Atlas revision](../../docs/research/product-visits/changedatlas.md)
+replaces the focused choice even though the host still accepts the same destination ID. An extension button
+that switches destinations also loses its old identity. If the focused choice disappears or changes,
+return to the title and explain how to choose again in the existing hint area. Moving straight to another
+button could make Enter open an unintended link.
 Only recover a lost selection while the document still has focus. A click on empty space or a window switch
 isn't a request to focus a control. See [W3C guidance on persistent focus](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#discernibleandpredictablekeyboardfocus).
 
