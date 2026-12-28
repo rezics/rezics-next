@@ -36,6 +36,7 @@ type Props = {
   onChange: (value: VoteCitation[]) => void;
   disabled?: boolean;
   standard?: ReactElement;
+  themes?: ReactElement;
   limit?: number;
   published?: readonly VoteCitation[];
   initialQuestions?: readonly ReviewRatingQuestionChoice[];
@@ -103,7 +104,7 @@ export function ReviewRatingSelection(props: Props) {
   return (
     <fieldset
       data-slot={props.published ? 'review-citation-edit' : undefined}
-      className={props.standard ? 'min-w-0 space-y-2' : 'mb-4 min-w-0 space-y-2'}
+      className={props.standard ? 'min-w-0 space-y-1' : 'mb-4 min-w-0 space-y-2'}
     >
       <legend className="text-sm font-medium">
         {props.standard ? m.review_rating_optional() : m.review_rating_draft()}
@@ -113,6 +114,7 @@ export function ReviewRatingSelection(props: Props) {
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
         {props.standard}
+        {props.themes}
         <Button
           ref={opener}
           className="ui-control h-auto min-h-11 max-w-full scroll-my-28 gap-1 px-1 whitespace-normal"

@@ -1,6 +1,5 @@
 import type { ReadingPageResponse } from '@rezics/client';
 import { BOOK_REVIEW_QUESTION_ID, standardBookReviewRating } from '@rezics/composition';
-import { Star } from 'lucide-react';
 import { ReviewScore } from '../../features/pages/book-rating-stars';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
@@ -67,14 +66,13 @@ export function ThreadReviewContext({
       )}
       {scores?.length ? (
         <>
-          <span className="hidden basis-full font-medium group-has-[[data-slot=review-citation-edit]]/reading:block">
-            {m.review_rating_published({}, options)}
-          </span>
+          <span className="text-muted-foreground">{m.review_rating_published({}, options)}</span>
           <ul
+            role="list"
             aria-label={m.thread_provenance_rating({}, options)}
             data-review-citation-post={sourcePost.id}
             data-review-citation-revision={sourcePost.revisionId}
-            className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
+            className="contents"
           >
             {scores.map((citation) => {
               const question = citation.currentQuestion?.id === citation.questionId ? citation.currentQuestion : null;
@@ -83,22 +81,24 @@ export function ThreadReviewContext({
                 <li
                   key={citation.questionId}
                   data-cited-value={citation.units}
-                  className="inline-flex min-w-0 items-center gap-1.5 tabular-nums"
+                  className={stars === undefined ? 'min-w-0 basis-full tabular-nums' : undefined}
                 >
                   {stars !== undefined ? (
                     <ReviewScore value={stars} locale={locale} />
                   ) : (
                     <>
-                      <Star aria-hidden="true" className="size-3.5 shrink-0 fill-current text-brand" />
-                      <strong className="max-w-full">{recordedUnits(citation.units, locale)}</strong>
                       {question ? (
-                        <span className="min-w-0 text-muted-foreground">
-                          <span className="sr-only">{m.thread_review_current_question({}, options)} </span>
+                        <span className="block">
+                          <span className="text-muted-foreground">
+                            {m.thread_review_current_question({}, options)} ·{' '}
+                          </span>
                           <bdi>{question.label}</bdi>
                         </span>
                       ) : citation.questionId === BOOK_REVIEW_QUESTION_ID ? (
-                        <span className="text-muted-foreground">{m.review_rating_global({}, options)}</span>
+                        <span className="block">{m.review_rating_global({}, options)}</span>
                       ) : null}
+                      <strong>{recordedUnits(citation.units, locale)}</strong>
+                      <span className="text-muted-foreground"> · {m.review_rating_scale_unknown({}, options)}</span>
                     </>
                   )}
                 </li>

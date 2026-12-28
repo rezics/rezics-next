@@ -5,7 +5,8 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/shared';
+import { pageText, spoilerLevel } from '../pages/shared';
+import { SPOILER_PROPERTY } from '../pages/values';
 import { PartValue } from './statement-editor-view';
 import {
   completeReferenceGroup,
@@ -69,11 +70,13 @@ function ClassificationValue({
   read,
   locale,
   peers,
+  compact = false,
 }: {
   statement: Pick<FactDraft['statement'], 'value' | 'property'>;
   read: FactsCurrent;
   locale: string;
   peers: string[];
+  compact?: boolean;
 }) {
   const id = targetKey(statement);
   if (id && !Object.hasOwn(read.public.related, id)) {
@@ -87,7 +90,7 @@ function ClassificationValue({
   );
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-      <div className="text-xl font-semibold leading-snug tracking-tight">
+      <div className={compact ? 'font-semibold' : 'text-xl font-semibold leading-snug tracking-tight'}>
         <PartValue part={statement} read={read} locale={locale} />
       </div>
       {id && (!label || matches.length > 0) && <ResourceIdentifier value={id} peers={matches} locale={locale} />}
@@ -433,6 +436,39 @@ export function ClassificationReviewWorkspace({
   const admitted = new Set(
     [...new Set(drafts.map((draft) => draft.property))].filter((property) => classificationAdmitted(read, property)),
   );
+  function submittedDetail(draft: FactDraft) {
+    const proposed = draft.submission?.statement;
+    const definition = read.release.properties[draft.property];
+    if (readFailed || !proposed || !admitted.has(draft.property) || definition?.disclosure) return null;
+    const current = read.public.subject.statements[draft.property]?.find((row) => row.id === draft.source);
+    // A receipt is a compact list, without the editor's disclosure controls.
+    if (
+      (current && spoilerLevel(current) > 0) ||
+      proposed.qualifiers?.some((part) => part.property.id === SPOILER_PROPERTY)
+    )
+      return null;
+    const source = current && classificationStatementInput(current);
+    const peers = Object.keys(read.public.related);
+    return {
+      field: labels.get(draft.property) ?? (pageText(definition?.labels, locale).text || draft.property),
+      detail: (
+        <dl className="mt-2 grid grid-cols-[minmax(0,auto)_1fr] items-baseline gap-x-3 gap-y-1">
+          {source && targetKey(source) !== targetKey(proposed) && (
+            <>
+              <dt className="text-muted-foreground">{m.facts_review_current({}, o)}</dt>
+              <dd className="min-w-0">
+                <ClassificationValue compact statement={source} read={read} locale={locale} peers={peers} />
+              </dd>
+            </>
+          )}
+          <dt className="text-muted-foreground">{m.facts_review_proposed({}, o)}</dt>
+          <dd className="min-w-0">
+            <ClassificationValue compact statement={proposed} read={read} locale={locale} peers={peers} />
+          </dd>
+        </dl>
+      ),
+    };
+  }
   const confirmable = classificationConfirmable({
     drafts,
     reviewCurrent: changedReview.status === 'current',
@@ -486,6 +522,7 @@ export function ClassificationReviewWorkspace({
           read={read}
           locale={locale}
           busy={busy}
+          submittedDetail={submittedDetail}
           onJump={(draft) => onJump(factHolder(draft))}
         />
       </div>

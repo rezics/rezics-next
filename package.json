@@ -41,11 +41,9 @@
   "devDependencies": {
     "@go-task/cli": "3.55.0",
     "@rezics/auth": "workspace:*",
-    "@rezics/bounds": "workspace:*",
     "@rezics/client": "workspace:*",
     "@rezics/definitions": "workspace:*",
     "@rezics/document": "workspace:*",
-    "@rezics/operations": "workspace:*",
     "@types/bun": "1.5.0",
     "bun": "1.5.0",
     "cf": "1.4.0",

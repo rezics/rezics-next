@@ -381,7 +381,10 @@ that explicitly has no value.
 
 For character classifications, show the names beside numbered choices when available. A proposal for
 another target in a separately keyed relationship keeps the original selection. Compare with the
-chosen starting evidence before submission. The resulting proposal compares only its own target and role.
+chosen starting evidence before submission. Keep the current selection available inside the editor.
+An empty target needs a choice before submission. A changed field can open the shared review directly
+beside the discard action. In the result, show the submitted value beside the current source if
+their targets differ. The resulting proposal compares only its own target and role.
 
 Display supported dates at their recorded precision in the reading language. The editor keeps the signed
 year in the statement and accepts the ordinary unsigned form for positive years. Keep each source group

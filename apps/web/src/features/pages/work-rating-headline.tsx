@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import { ratingCounts } from './rating-counts';
 import { OverviewContext } from './overview-context';
 import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
-import { BookRatingAverage } from './book-rating-stars';
+import { BookRatingAverage, BookRatingQuestions } from './book-rating-stars';
 import { hasPublicMean, suppliedRatingSources } from './subject-ratings';
 import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
 
@@ -20,6 +20,7 @@ export function WorkRatingHeadline({
   const route = useContext(RatingsContext);
   const preview = useContext(RatingsPreviewContext);
   const page = useContext(OverviewContext);
+  const questions = useContext(BookRatingQuestions);
   const domain = useContext(SubjectDetailContext);
   const game = useContext(ReadingDomainContext) === 'game';
   const data = preview === undefined ? route : preview;
@@ -51,7 +52,9 @@ export function WorkRatingHeadline({
         game && 'flex-col items-start gap-y-1',
       )}
     >
-      {page?.realm && <span>{m.prq_global({}, options)}</span>}
+      {(page?.realm || (questions?.first && questions.subjectId === page?.subject)) && (
+        <span>{m.prq_global({}, options)}</span>
+      )}
       <BookRatingAverage single={!game} compact={!game} mean={figure.mean} locale={locale} />
       <span className="text-muted-foreground text-pretty">
         {ratingCounts(locale, number).total(figure.count)}

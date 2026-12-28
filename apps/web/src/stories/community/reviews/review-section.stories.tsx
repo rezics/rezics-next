@@ -8,7 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
-import { BookStory } from '../../support/book-showcase-story';
+import { atView, BookStory } from '../../support/book-showcase-story';
 import { GameOverviewStory } from '../../support/game-overview-story';
 
 const meta = {
@@ -58,6 +58,12 @@ export const Page: StoryObj<{ evidence: keyof typeof views }> = {
   argTypes: { evidence: { options: Object.keys(views), control: 'select' } },
   parameters: { controls: { include: ['evidence'] } },
   render: ({ evidence }) => <BookStory key={evidence} view="reviews" state={views[evidence]} />,
+  play: async (context) => {
+    await atView(context, 'reviews');
+    if (views[context.args.evidence] === 'rich') {
+      await context.canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
+    }
+  },
 };
 
 export const Reviewer: StoryObj = {
