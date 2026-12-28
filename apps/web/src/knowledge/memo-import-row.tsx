@@ -20,6 +20,8 @@ export function issueText(issue: ImportIssue) {
       return m.notes_import_flomo_limit();
     case 'withdrawn':
       return m.notes_import_flomo_withdrawn();
+    case 'browser':
+      return m.notes_import_browser_invalid();
     case 'invalid':
       return m.notes_import_invalid();
     case 'limit':

@@ -283,6 +283,9 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
             change={(value) => visit.option('links', value)}
           />
         ))}
+      {showOptions && review.browser && (
+        <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_browser_date()}</p>
+      )}
       {metadata && (
         <p className="text-xs leading-relaxed text-muted-foreground">
           {review.flomo ? m.notes_import_flomo_review() : m.notes_import_metadata()}
