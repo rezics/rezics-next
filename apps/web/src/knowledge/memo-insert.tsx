@@ -9,6 +9,7 @@ import type { KnowledgeAuthoringDestination } from './authoring';
 import { KnowledgeDestinationReview } from './authoring-controls';
 import type { MemoCapture, MemoReceipt } from './memo';
 import type { useMemoPassage } from './memo-passage';
+import type { MemoPosition } from './memo-return';
 import { MemoCaptureTimes, memoDate, MemoRows } from './memo-list';
 import { savedMemoText, selectedMemoBody } from './memo-selection';
 import type { NotebookMemoReader } from './memo-source';
@@ -21,14 +22,22 @@ type Props = {
   destination: KnowledgeAuthoringDestination;
   detail?: string | undefined;
   subjectIds: readonly string[];
-  insert: (body: DocumentSnapshot) => void;
+  lastMemoId?: string;
+  disabled?: boolean;
+  insert: (body: DocumentSnapshot, receipt: MemoReceipt) => void | 'draft' | 'large';
   retire: () => void;
 };
 
 export function InsertSavedMemo(props: Props) {
   const [open, setOpen] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [position, remember] = useState<MemoPosition>();
   const opener = useRef<HTMLButtonElement>(null);
-  const title = props.passage ? m.notes_workspace_develop_review() : m.knowledge_memo_insert_open();
+  const title = props.lastMemoId
+    ? m.knowledge_memo_append_open()
+    : props.passage
+      ? m.notes_workspace_develop_review()
+      : m.knowledge_memo_insert_open();
   return (
     <>
       <Button
@@ -37,36 +46,71 @@ export function InsertSavedMemo(props: Props) {
         variant={props.passage ? 'default' : 'outline'}
         className={knowledgeControl}
         aria-haspopup="dialog"
+        disabled={props.disabled}
         onClick={() => {
-          if (props.reader.current()) setOpen(true);
+          if (!props.reader.current()) return;
+          setAdded(false);
+          setOpen(true);
         }}
       >
         <NotebookPen aria-hidden />
         {title}
       </Button>
+      {added && (
+        <span role="status" className="text-sm text-muted-foreground">
+          {m.knowledge_memo_append_added()}
+        </span>
+      )}
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
         title={title}
-        description={m.knowledge_memo_insert_scope()}
+        description={props.lastMemoId ? m.knowledge_memo_append_scope() : m.knowledge_memo_insert_scope()}
         closeLabel={m.editor_workbench_close()}
         className="sm:max-w-xl"
         finalFocus={() => opener.current ?? false}
       >
-        {open && <SavedMemoReview {...props} />}
+        {open && (
+          <SavedMemoReview
+            {...props}
+            position={position}
+            remember={remember}
+            appended={() => {
+              setOpen(false);
+              setAdded(true);
+            }}
+          />
+        )}
       </ResponsiveDialog>
     </>
   );
 }
 
-function SavedMemoReview({ reader, passage, locale, destination, detail, subjectIds, insert, retire }: Props) {
+function SavedMemoReview({
+  reader,
+  passage,
+  locale,
+  destination,
+  detail,
+  subjectIds,
+  insert,
+  retire,
+  lastMemoId,
+  position,
+  remember,
+  appended,
+}: Props & {
+  position: MemoPosition | undefined;
+  remember: (position: MemoPosition) => void;
+  appended: () => void;
+}) {
   const [browse, setBrowse] = useState(!passage);
   const [row, setRow] = useState<MemoReceipt | undefined>(passage?.receipt);
   const [stamp, setStamp] = useState<MemoCapture & { savedAt: string }>();
   const [revision, setRevision] = useState(0);
   const [text, setText] = useState('');
   const [selection, setSelection] = useState('');
-  const [error, setError] = useState<'stale' | 'unsupported' | 'failed' | 'large'>();
+  const [error, setError] = useState<'stale' | 'unsupported' | 'failed' | 'large' | 'draft'>();
   const [busy, setBusy] = useState(false);
   const sequence = useRef(0);
   const source = useRef<HTMLTextAreaElement>(null);
@@ -144,7 +188,9 @@ function SavedMemoReview({ reader, passage, locale, destination, detail, subject
     }
     const body = selectedMemoBody(selection);
     if (!body) return setError('large');
-    insert(body);
+    const result = insert(body, selected);
+    if (result) return setError(result);
+    if (lastMemoId) appended();
   }
 
   return (
@@ -156,6 +202,8 @@ function SavedMemoReview({ reader, passage, locale, destination, detail, subject
             operations={reader}
             locale={locale}
             revision={revision}
+            {...(position && { initial: position })}
+            remember={remember}
             select={(item) => {
               if ('memoId' in item) void inspect(item);
             }}
@@ -171,13 +219,22 @@ function SavedMemoReview({ reader, passage, locale, destination, detail, subject
             </Button>
             {stamp && (
               <div className="text-sm text-muted-foreground">
-                {stamp.originalCapturedAt && <MemoCaptureTimes memo={stamp} locale={locale} />}
+                {stamp.originalCapturedAt ? (
+                  <MemoCaptureTimes memo={stamp} locale={locale} />
+                ) : stamp.createdAt !== stamp.savedAt ? (
+                  <time className="block" dateTime={stamp.createdAt}>
+                    {m.notes_export_created({ date: memoDate(stamp.createdAt, locale) })}
+                  </time>
+                ) : null}
                 <time dateTime={stamp.savedAt}>{m.notes_export_saved({ date: memoDate(stamp.savedAt, locale) })}</time>
               </div>
             )}
           </div>
           {text && (
             <>
+              {row.memoId === lastMemoId && (
+                <p className="text-sm text-muted-foreground">{m.knowledge_memo_append_same()}</p>
+              )}
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <span className="text-sm font-medium">{m.knowledge_memo_insert_select()}</span>
@@ -252,13 +309,15 @@ function SavedMemoReview({ reader, passage, locale, destination, detail, subject
           )}
           {error && (
             <p role="alert" className="text-sm font-medium">
-              {error === 'stale'
-                ? m.notes_workspace_develop_stale()
-                : error === 'unsupported'
-                  ? m.knowledge_memo_insert_unsupported()
-                  : error === 'large'
-                    ? m.knowledge_memo_insert_large()
-                    : m.knowledge_private_unavailable()}
+              {error === 'draft'
+                ? m.knowledge_memo_append_changed()
+                : error === 'stale'
+                  ? m.notes_workspace_develop_stale()
+                  : error === 'unsupported'
+                    ? m.knowledge_memo_insert_unsupported()
+                    : error === 'large'
+                      ? m.knowledge_memo_insert_large()
+                      : m.knowledge_private_unavailable()}
             </p>
           )}
           {busy && (
@@ -273,7 +332,7 @@ function SavedMemoReview({ reader, passage, locale, destination, detail, subject
               disabled={busy || !selection.trim() || error === 'large'}
               onClick={() => void inspect(row, true)}
             >
-              {m.knowledge_memo_insert_confirm()}
+              {lastMemoId ? m.knowledge_memo_append_confirm() : m.knowledge_memo_insert_confirm()}
             </Button>
           ) : (
             error === 'failed' && (
