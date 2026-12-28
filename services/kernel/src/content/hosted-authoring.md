@@ -36,6 +36,10 @@ A chapter pins `revisionId` and lowercase SHA-256 hex in `sha256`. Use either `c
 and `documentId` for a chapter document in this Book, or `threadId` and `postId` for an
 included Post. The opening manuscript and another Book’s documents cannot serve as chapters.
 Repeated uses need distinct occurrence IDs. The optional `chapterRole` is `main` or `bonus`.
+The authenticated author outline returns this field on available chapters that have a role.
+Carry it forward by occurrence on a full replacement, including when changing the version
+or moving the chapter. Two uses of one saved document can have different roles.
+Parts and unavailable slots never include it. The reader page wire is unchanged.
 Omission means unknown at creation or full replacement. An update retains an omitted role
 and clears it on null. This declaration affects [serial starts](hosted-reading.md#chapter-release-discovery).
 

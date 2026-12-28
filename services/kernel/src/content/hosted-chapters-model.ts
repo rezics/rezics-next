@@ -105,6 +105,8 @@ export type HostedOccurrenceView = Readonly<{
         title: string;
         target: HostedChapterTarget;
         selectedLanguage?: string | null;
+        /** Only the private author outline returns the occurrence's serial role. */
+        chapterRole?: HostedChapterRole;
       }>
   );
 export type HostedReadSelection = Readonly<{

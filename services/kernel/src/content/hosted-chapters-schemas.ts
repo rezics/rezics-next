@@ -163,19 +163,27 @@ export const HostedCatalogueDescriptionSchema = t.Object(
   },
   closed,
 );
-const occurrence = t.Union([
-  t.Object(
-    { ...address, kind: t.Union([t.Literal('part'), t.Literal('chapter')]), availability: t.Literal('unavailable') },
-    closed,
-  ),
-  t.Object(
-    { ...address, kind: t.Literal('part'), availability: t.Literal('available'), title, target: t.Null() },
-    closed,
-  ),
-  t.Object(
-    { ...address, kind: t.Literal('chapter'), availability: t.Literal('available'), title, target, selectedLanguage },
-    closed,
-  ),
+const withheld = t.Object(
+  { ...address, kind: t.Union([t.Literal('part'), t.Literal('chapter')]), availability: t.Literal('unavailable') },
+  closed,
+);
+const visiblePart = t.Object(
+  { ...address, kind: t.Literal('part'), availability: t.Literal('available'), title, target: t.Null() },
+  closed,
+);
+const visibleChapter = {
+  ...address,
+  kind: t.Literal('chapter'),
+  availability: t.Literal('available'),
+  title,
+  target,
+  selectedLanguage,
+};
+const occurrence = t.Union([withheld, visiblePart, t.Object(visibleChapter, closed)]);
+const outlineOccurrence = t.Union([
+  withheld,
+  visiblePart,
+  t.Object({ ...visibleChapter, chapterRole: t.Optional(chapterRole) }, closed),
 ]);
 export const HostedPageSchema = t.Object(
   {
@@ -184,6 +192,10 @@ export const HostedPageSchema = t.Object(
     items: t.Array(occurrence, { maxItems: HOSTED_PAGE_LIMIT }),
     nextCursor: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
   },
+  closed,
+);
+export const HostedOutlinePageSchema = t.Object(
+  { ...HostedPageSchema.properties, items: t.Array(outlineOccurrence, { maxItems: HOSTED_PAGE_LIMIT }) },
   closed,
 );
 export const HostedOccurrenceMetadataSchema = t.Object({ ...revision, occurrence, selectedLanguage }, closed);
