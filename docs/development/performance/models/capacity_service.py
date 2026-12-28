@@ -77,6 +77,14 @@ def pressure(rows, start, end):
             row[unit + '_' + kind + '_mib'] = round(max(values(unit, kind)) / 2**20, 2)
         for event in ('pgscan', 'pgmajfault', 'workingset_refault_file'):
             row[unit + '_' + event] = delta(unit, event)
+    # Optional block charges for a single accounting row. Keep the entire
+    # group unknown on old captures, ambiguity, missing samples or reset.
+    io = ('rbytes', 'wbytes', 'rios', 'wios')
+    try:
+        charges = {k: delta('postgresIo', k) for k in io}
+    except ValueError:
+        charges = {}
+    row.update({'postgres_io_' + k: charges.get(k, '') for k in io})
     for kind in ('cpu', 'memory', 'io'):
         for level in ('some', 'full'):
             row[kind + '_' + level + '_pct'] = round(100 * delta('stallUs', kind, level) / elapsed, 4)

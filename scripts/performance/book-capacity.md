@@ -148,6 +148,12 @@ and `drain_` for the tail. Keep the signed boundary offsets. A missing tail stay
 blank. Per-birth costs include probes and require a stable drain. Published WAL
 can lag insert position. Neither series proves throughput or recovery time.
 
+For a separate matched I/O comparison, set `REZICS_CAPACITY_PG_IO=1` on both
+deployments. The existing sampler reads only the database unit's `io.stat`.
+Use `--pressure` to compare charged read and write bytes and requests through
+the offer and drain. Ambiguous devices, missing samples or resets leave the
+four fields blank. A database buffer miss need not reach the block device.
+
 For a separate checkpoint comparison set `REZICS_CAPACITY_MAX_WAL_SIZE` to
 `256MB` or `1GB` and set the same explicit compression in both arms. This
 changes the disposable database's soft WAL target, not the shared buffer
