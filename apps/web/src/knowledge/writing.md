@@ -489,6 +489,26 @@ Preview centers the last uniquely identified edited paragraph. Back to editing r
 block and offset in the mounted draft when the editor is ready.
 Moving through headings alone does not change that location. A missing or ambiguous block leaves focus on the
 toggle. Remounting the draft clears the location.
+
+**Writing in an existing private note.** Autosave starts enabled when the owner can read and revise
+the page and its current notebook metadata confirms the same unshared destination. The writer can turn it off,
+choose Save now or use the editor save shortcut. Turning it off cancels scheduled work. A request already sent
+still resolves. The setting and unsaved work live in the current visit only.
+
+[Autosave](note-autosave.tsx) waits 1.5 seconds after a complete title or body edit. If edits keep arriving,
+it saves at the first eligible snapshot after 12 seconds. Composition, pending editor changes,
+invalid references, a blank title and open memo, Connect or recovery reviews hold the timer. Each save submits
+one immutable whole document with the expected revision, notebook, placement, structure and metadata versions.
+The revision command checks those conditions and sharing under lock. A new grant stops automatic saving.
+Creation, shared notebooks, collaborator edits, metadata and reference changes retain their manual workflow.
+Restores and reconciled drafts require deliberate saving. Protected insertions keep their destination review.
+Autosave never uploads a file, selects a publication or changes access.
+
+The title and body stay editable through an ordinary save. The status distinguishes later unsaved work from
+the snapshot in flight. Receipt and verification advance the saved version without replacing newer writing
+or resetting selection and undo. A later save waits for this read. Leaving the page asks for a decision while the draft
+has unsaved changes or a request is pending. A confirmed save releases the guard when no work remains.
+
 The saved history remains independently available. Document actions group saved-source publication, transfer and
 lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves pair one message
 with the corresponding recovery action. A keyboard reread after a conflict focuses the comparison heading if
@@ -502,7 +522,7 @@ available. The editor shortcuts lead to saved revisions and publication, with a 
 
 The editor admits a head only for the current viewer, notebook and document. A mismatched document during conflict
 review leaves the draft intact and allows another read. A matching read shows both versions’ metadata and bodies
-before the writer chooses a new base. An unresolved save locks new edits and new saves while exact retry reuses
+before the writer chooses a new base. An uncertain outcome locks further edits and saves while exact retry reuses
 the original payload and key. This includes an unavailable response while the save is unresolved. Tell the
 writer to keep the page open. Reloading can lose both the draft and the retry key. After creation, retrying
 a failed first read keeps the receipt and issues no new creation command.
