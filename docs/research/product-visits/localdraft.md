@@ -71,6 +71,10 @@ extension APIs. At desktop and narrow widths I interrupted creation,
 returned to independent drafts, rejected a write and retried. After an
 edit elsewhere, the saved original still linked to East while the new
 copy retained East and West in order. Both files were named Index.md.
-These visits cover the interface and its local write decisions. They
-cannot establish recovery from a crash or a browser's choice to show a
-warning on exit.
+When West disappeared before the copy, saving stopped. Detaching the
+missing reference let the surveyor save the draft with East alone.
+
+In Chromium a second page with the same library opened an empty form.
+Dismissing the reload warning preserved the first page's writing. Accepting
+it cleared the draft. Browsers can suppress that warning, and a crash can
+end the page without any opportunity to save.

@@ -40,7 +40,8 @@ function Overlay() {
   const { mode, session, interactionId, shortcut = defaultOverlayShortcut } = view;
   const heading = useRef<HTMLHeadingElement>(null);
   const focusBeforeUpdate = useRef<Element | null>(null);
-  const [selectionNotice, setSelectionNotice] = useState('');
+  const [selectionLost, setSelectionLost] = useState<'atlas' | 'panel'>();
+  if (selectionLost === 'atlas' && !session?.destinations.some(({ id }) => id === 'atlas')) setSelectionLost('panel');
   const interactive = mode === 'interactive';
   const sessionId = session?.sessionId;
 
@@ -55,7 +56,7 @@ function Overlay() {
   }, []);
 
   useLayoutEffect(() => {
-    setSelectionNotice('');
+    setSelectionLost(undefined);
     heading.current?.focus();
   }, [interactive, sessionId, interactionId]);
 
@@ -70,14 +71,10 @@ function Overlay() {
       document.hasFocus() &&
       document.activeElement === document.body
     ) {
-      const changedAtlas =
-        previous.getAttribute('data-destination') === 'atlas' && session?.destinations.some(({ id }) => id === 'atlas');
-      setSelectionNotice(
-        changedAtlas ? 'Atlas revision changed. Press Tab to choose again.' : 'Panel updated. Press Tab to choose again.',
-      );
+      setSelectionLost(previous.getAttribute('data-destination') === 'atlas' ? 'atlas' : 'panel');
       heading.current.focus();
     }
-  }, [view, session]);
+  }, [view]);
 
   useEffect(() => {
     if (!interactive || !sessionId || interactionId == null) return;
@@ -133,7 +130,7 @@ function Overlay() {
           title={session.title}
           ref={heading}
           tabIndex={-1}
-          onBlur={() => setSelectionNotice('')}
+          onBlur={() => setSelectionLost(undefined)}
         >
           {session.title}
         </h1>
@@ -153,10 +150,14 @@ function Overlay() {
         </div>
         <p id="pin-help">
           Clicks pass through the pinned view. <br />
-          <span hidden={!!selectionNotice}>
+          <span hidden={!!selectionLost}>
             Reopen with <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
           </span>
-          <span role="status">{selectionNotice}</span>
+          <span role="status">
+            {selectionLost === 'atlas'
+              ? 'Atlas revision changed. Tab to choose again.'
+              : selectionLost && 'Panel updated. Press Tab to choose again.'}
+          </span>
         </p>
       </header>
 

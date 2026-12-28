@@ -71,7 +71,13 @@ or starts a connection. Opening a reference still follows the usual file access 
 
 ## Recover an edit
 
-Changes in another tab appear automatically while you are reading. If another tab edits or deletes the note while you have unsaved changes, choose **Save a copy** to keep your draft under a new identifier. **Discard** drops just the unsaved changes after confirmation. If the workspace itself was removed, copy the draft out of the tab before closing it. A failed save leaves your draft open.
+Changes in another tab appear automatically while you are reading. If another tab edits or deletes
+the note while you have unsaved changes, **Ctrl+S** leaves both versions untouched. Choose **Save a copy** to keep your
+draft as a separate note in its original workspace. If a reference disappeared and blocks the copy,
+[detach the removed link](#collect-references) and try again.
+
+A failed save leaves your draft open. **Discard** drops just the unsaved changes after confirmation.
+If the workspace itself was removed, copy the draft out of the tab before closing it.
 
 ## Where your notes live
 

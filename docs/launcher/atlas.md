@@ -22,6 +22,14 @@ Opening the browser requires a connection and leaves Launcher mode unchanged. Ar
 shortcut with the installation. Restore the same installation to get it back. Changing its Subject
 changes the gallery search only.
 
+## When the selected revision changes
+
+If the revision changes while **Open Atlas** has keyboard focus in the active game,
+Launcher moves focus to **Game links**. In Overlay, focus returns to the game title.
+Both show a short notice. Press **Tab** to choose again, check the revision on the
+button and press **Enter** to open it. If the shortcut was removed, choose another
+link or save a new shortcut on the game's **Atlas** tab.
+
 ## What stays on this device
 
 The [host](../../packages/launcher-core/src/game-atlas.ts) keeps the local instance ID and a validated
