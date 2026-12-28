@@ -2,7 +2,7 @@ import { FIC_READING_LIMIT, isFicReading, type FicItem, type FicReading } from '
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useState } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ficCopy } from './copy';
 import { editCopy } from './edit-copy';
@@ -155,23 +155,50 @@ function EditReading({ item, index, close }: { item: FicItem; index: number; clo
   );
 }
 
-export function ReadingHistory({ item }: { item: FicItem }) {
+export function ReadingHistory({
+  item,
+  jumpToNotes,
+  matches,
+}: {
+  item: FicItem;
+  jumpToNotes: Ref<() => void>;
+  matches: number[] | undefined;
+}) {
   const locale = getLocale();
   const text = ficCopy[locale];
   const copy = readCopy[locale];
   const edit = editCopy[locale];
   const [editing, choose] = useState<number>();
+  const [all, showAll] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useImperativeHandle(jumpToNotes, () => () => {
+    // Switching the filter mid-correction could unmount the reader's draft.
+    if (editing === undefined) showAll(false);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'start' });
+  });
   const records = item.readings ?? [];
   const size = records.length;
+  const selected = !all && matches ? new Set(matches) : undefined;
   const close = () => choose(undefined);
   return (
     <section className="min-w-0 space-y-2 border-t pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">
-          {edit.history}
-          {size > 1 ? ' · ' + size : ''}
+        <h2 ref={heading} tabIndex={-1} className="scroll-mt-20 text-base font-semibold">
+          {selected ? text.readingNotes + ' · ' + selected.size : edit.history + (size > 1 ? ' · ' + size : '')}
         </h2>
-        {editing === undefined && size < FIC_READING_LIMIT && (
+        {matches && matches.length < size && (
+          <Button
+            className={control}
+            type="button"
+            variant="outline"
+            disabled={editing !== undefined}
+            onClick={() => showAll(!all)}
+          >
+            {all ? text.readingNotes + ' · ' + matches.length : text.allReadings + ' · ' + size}
+          </Button>
+        )}
+        {editing === undefined && size < FIC_READING_LIMIT && (!selected || selected.size === size) && (
           <Button className={control} type="button" variant="outline" onClick={() => choose(size)}>
             {size ? copy.reread : copy.startReading}
           </Button>
@@ -183,6 +210,7 @@ export function ReadingHistory({ item }: { item: FicItem }) {
         <ol className="divide-y" reversed>
           {records
             .map((reading, index) => {
+              if (selected && !selected.has(index)) return null;
               const until = reading.status === 'finished' ? (reading.finishedAt ?? edit.undated) : undefined;
               return (
                 <li key={index} className="min-w-0 py-2">
@@ -206,6 +234,7 @@ export function ReadingHistory({ item }: { item: FicItem }) {
                           type="button"
                           className={control}
                           variant="ghost"
+                          aria-label={size > 1 ? edit.correct + ' · #' + (index + 1) : undefined}
                           disabled={editing !== undefined}
                           onClick={() => choose(index)}
                         >

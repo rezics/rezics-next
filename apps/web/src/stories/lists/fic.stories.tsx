@@ -18,6 +18,7 @@ type Scenario =
   | 'conflict'
   | 'lost'
   | 'long'
+  | 'notes'
   | 'withdrawn'
   | 'transfer'
   | 'both'
@@ -121,7 +122,7 @@ function Screen({ scenario }: { scenario: Scenario }) {
           readings: [{ status: 'finished', chapter: 5, startedAt: day, finishedAt: day }],
         });
     }
-    if (scenario === 'long')
+    if (scenario === 'long' || scenario === 'notes')
       for (let i = 0; i < 21; i++) {
         items.push({
           ...items[0]!,
@@ -131,6 +132,26 @@ function Screen({ scenario }: { scenario: Scenario }) {
           readings: [],
         });
       }
+    if (scenario === 'notes') {
+      const note = 'Red scarf by the ticket booth.';
+      const first = { status: 'finished' as const, startedAt: '2025-08-08', finishedAt: '2025-08-09', note };
+      items[2]!.readings = [first];
+      items[3]!.readings = [first];
+      items[items.length - 1] = {
+        ...items[items.length - 1]!,
+        id: '0193f000-0000-7000-8000-000000000021',
+        label: 'A ticket for the night train',
+        version: 'Second translation',
+        source: 'https://stories.example/ticket-for-the-night-train',
+        note: 'The ticket booth changes between editions.',
+        readings: [
+          first,
+          { ...first, note: 'Read the last letter again.' },
+          { ...first, startedAt: '2026-01-03', finishedAt: '2026-01-04' },
+          { status: 'paused', startedAt: '2026-01-05', note: 'After the last ferry.' },
+        ],
+      };
+    }
     const done = prepareFicShelf(items, scenario === 'lost' || scenario === 'conflict' ? scenario : undefined);
     return () => {
       done();
@@ -177,6 +198,17 @@ export const Today: Story = { args: { scenario: 'reader' } };
 export const FirstVisit: Story = { args: { scenario: 'empty' } };
 export const InThisBrowser: Story = { args: { scenario: 'guest' } };
 export const ReadingAcrossPages: Story = { args: { scenario: 'long' } };
+export const RepeatedReadingNotes: Story = {
+  args: { scenario: 'notes' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'In Find fic, search for “red scarf”. Check readings #3 and #1 beyond the first page. Try “ticket booth” for a match in both the version and the readings.',
+      },
+    },
+  },
+};
 export const ChangedInAnotherTab: Story = { args: { scenario: 'conflict' } };
 export const SaveInterrupted: Story = { args: { scenario: 'lost' } };
 export const AfterLeaving: Story = { args: { scenario: 'withdrawn' } };

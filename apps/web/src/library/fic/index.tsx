@@ -13,7 +13,7 @@ import { ficAddress, type FicStart } from './address';
 import { FicCommunity, FicRequest } from './community';
 import { ficCopy } from './copy';
 import { deviceShelf } from './device';
-import { FicDiscovery, FicYear } from './discovery';
+import { FicDiscovery, FicYear, type ReadingMatches } from './discovery';
 import { FicEditor } from './editor';
 import { ficEntryCopy } from './entry-copy';
 import { ShelfPage, TodayPage } from './home';
@@ -104,7 +104,7 @@ function Visit({
     () => (entry.subject ? { subject: entry.subject } : entry.character ? { character: entry.character } : undefined),
     [entry.subject, entry.character],
   );
-  const open = (item: FicItem) => present({ kind: 'item', id: item.id });
+  const open = (item: FicItem, notes?: ReadingMatches) => present({ kind: 'item', id: item.id, notes });
   const add = (seed: Partial<FicDraft> = {}) => present({ kind: 'new', seed });
   const openPost = (id: string, version?: string) => present({ kind: 'post', id, version });
   return (
@@ -193,7 +193,7 @@ function Visit({
           {panel.kind === 'new' && (
             <FicEditor seed={panel.seed} close={close} saved={(id) => present({ kind: 'item', id }, true)} />
           )}
-          {panel.kind === 'item' && <FicRecord key={panel.id} id={panel.id} close={close} />}
+          {panel.kind === 'item' && <FicRecord key={panel.id} id={panel.id} notes={panel.notes} close={close} />}
           {panel.kind === 'transfer' && <FicTransfer saved={(id) => present({ kind: 'item', id })} />}
         </div>
       )}
