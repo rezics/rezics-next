@@ -83,8 +83,8 @@ Owner guides set availability. Examples cannot establish demand or readiness.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Topic notes](products/personal/knowledge.md#bring-a-markdown-folder-into-a-notebook) | Resume with the Markdown folder and private transfer record. [Compare changes](research/product-visits/folderchanges.md) and paste into the saved page to keep links | Same unshared notebook. Up to 32 pages per batch including folders and links. Ambiguous links stay text. Check history if both changed |
-| [Quick capture](products/personal/knowledge.md#try-notes-before-signing-in) | Keep visitor JSON before sign-in clears the draft. Import it or [flomo HTML](../apps/web/src/knowledge/memo-import.md#bring-flomo-entries-across). [Find tags by prefix](knowledge/objects.md#private-memos) and [retag up to 20 memos](products/personal/knowledge.md#tag-several-memos) | flomo omits media and uses the import date. Exact tag changes save separately |
+| [Topic notes](products/personal/knowledge.md#bring-a-markdown-folder-into-a-notebook) | [Find saved text](research/product-visits/allnotebooks.md) across notebooks. Resume a folder with its transfer record. [Compare changes](research/product-visits/folderchanges.md) and paste into the saved page to keep links | Import up to 32 pages per batch into the same unshared notebook, including folders and links. Ambiguous links stay text. Check competing changes in history |
+| [Quick capture](products/personal/knowledge.md#try-notes-before-signing-in) | Keep visitor JSON before sign-in clears the draft. Import it or [flomo HTML](../apps/web/src/knowledge/memo-import.md#bring-flomo-entries-across). [Find tags by prefix](knowledge/objects.md#private-memos) and [retag up to 20 memos](products/personal/knowledge.md#tag-several-memos) | flomo omits media. Dates default to import day. [Choose a known offset](research/product-visits/clockchoice.md). Retag separately |
 | [Journal](../apps/web/src/knowledge/writing.md#journal-in-notes) | Open `/knowledge?view=journal` for local days and [weekly review](products/personal/knowledge.md#write-a-weekly-note). At `/knowledge?view=templates`, [repeat a field report](products/personal/knowledge.md#repeat-a-field-report) with blank answers | Sign in with list and search access. Weekly notes need read and create. Templates need create |
 | [Web clipping](products/applications/connect.md#start-a-notebook-note) | In Connect, [find a phrase](../apps/browser-extension/README.md#find-text) and [compare saved copies](../apps/browser-extension/README.md#compare-saved-copies). Collect up to 32 highlights in **Reading note** | Choose URLs and notes separately. **New notebook note** sends no text. Check the Subject before pasting into an unshared notebook |
 | [Highlight review](../apps/web/src/library/continue/parallel-reading.md) | Choose **Write passage note** on one account bookmark or [save a pair](../apps/web/src/library/continue/parallel-reading.md#keep-an-observation) to compare translations. Build a [reading report](library/passage-notebook.md#reading-report) from up to ten singles or pairs | Passage notes and up to 128 pairs stay in this browser. Reports carry references and chosen comments. Prose stays in Reader |
@@ -147,9 +147,9 @@ In Cite, [reuse checked wording](research/product-visits/repeatcite.md) per edit
 Check full and short notes separately. Update pasted citations by hand.
 
 [Export up to 100 shelf entries](../apps/web/src/library/shelf/README.md#download-a-shelf-inventory) after checking IDs and private columns.
-CSV omits ratings and history. [Goodreads transfer](library/README.md#ownership-and-behavior-contracts) is planned.
+CSV omits ratings and history. [Goodreads transfer](library/README.md#ownership-and-behavior-contracts) belongs to the second release scope.
 Where enabled, [resume with current CSV and private JSON](library/import-goodreads.md#save-and-resume) on the same account.
-Reconfirm up to eight statuses per batch.
+Reconfirm up to eight statuses per batch. [Check a finish date](research/index/private-history.md#check-an-edition) separately for one completed reading.
 
 In Goals or Reading Insights, [review missing finish dates](research/product-visits/missingfinish.md) across years.
 A year alone is enough.

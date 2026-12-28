@@ -37,7 +37,7 @@ The following observations come from the Web Library with synthetic data.
 In Account bookmarks, a saved pair could already contribute an unchecked
 observation. **Add to report** at a single bookmark opened a blank comment.
 That is useful when the reader wants to write something new. A separate
-[excerpt action](../../apps/web/src/library/continue/passage-notes-view.tsx)
+[excerpt action](../../../apps/web/src/library/continue/passage-notes-view.tsx)
 belongs near the saved status. On a narrow phone, the end of a long note
 and its editing controls can be several screens away.
 
@@ -53,7 +53,7 @@ could keep a name and drop the conclusion.
 The other position is in the publication. Keep the bookmark, original
 edition, body and block together. Checking that paragraph three still opens
 would miss a bookmark moved to paragraph two. Adding the excerpt costs
-one fresh [position check](../../apps/web/src/library/continue/passage-notes.ts)
+one fresh [position check](../../../apps/web/src/library/continue/passage-notes.ts)
 and one local read after it. An edit in another tab can change the version
 even if the writer restores the same words. In that case retire the old
 selection and let the reader reopen the note.
