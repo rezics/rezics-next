@@ -1,6 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { AddQuote } from '../../features/catalogue/quotation/add-quote';
-import { blankQuote } from '../../features/catalogue/quotation/create';
 import { selectedQuotation } from '../../knowledge/quotation-location';
 import type { Locale } from '../../paraglide/runtime.js';
 import { exactChapter, hostedBookHref, hostedBookSearch } from './address';
@@ -53,7 +52,7 @@ export function ChapterQuote({
           if (!text || !owner) return null;
           // A reader URL supplies navigation hints. The contributor chooses the cited work explicitly.
           return {
-            ...blankQuote(page.language ?? locale),
+            language: page.language ?? locale,
             text,
             section: page.title,
             edition: page.publicationTitle,

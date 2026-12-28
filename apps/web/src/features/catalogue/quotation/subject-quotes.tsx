@@ -5,7 +5,8 @@ import { subjectHref } from '../../../subject/subject-href';
 import { candidateContext } from '../candidate-context';
 import { catalogueEntries } from '../catalogue-entry';
 import { readPublicQuoteTitles } from './actions';
-import { AddQuote, QuoteAction, type QuoteTransport } from './add-quote';
+import { AddQuote } from './add-quote';
+import { QuoteAction, type QuoteTransport } from './quote-action';
 import { quotationOrigin, quotationUnsupportedText } from './entry';
 
 type SubjectQuoteProps = {
