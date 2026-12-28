@@ -91,6 +91,12 @@ async function recordExport(): Promise<number> {
       acceptingType: 'schema:Book',
       profileId: 'book.reading',
     };
+    await sql(
+      `INSERT INTO library.copy(route,account_id,copy_id,subject_id,kind,status,purchase,
+      library_profile_pin,kind_profile_pin,status_profile_pin,revision,created_at,updated_at,transaction_id)
+      VALUES($1,$2,$3,$4,'physical','owned','purchased',$5,$5,$5,1,$6,$6,$2)`,
+      [route, owner, newId(route), subject, acceptedPin, clock.toISOString()],
+    );
     for (const units of [null, 0]) {
       await sql(
         `INSERT INTO library.progress_session(route,account_id,session_id,subject_id,mode,unit,

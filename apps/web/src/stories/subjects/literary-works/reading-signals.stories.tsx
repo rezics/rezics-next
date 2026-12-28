@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
+import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
 import { prepareReadingSignals } from '../../../kernel/fake/reading-signals';
 import { book, bookEditions, bookSummary, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -14,8 +15,11 @@ function Visit({ scenario }: { scenario: 'rich' | 'empty' | 'conflict' | 'author
   const prepareFixture = useCallback(() => {
     const end = prepareBookVisit('rich', true);
     const credit = scenario === 'author' ? bookSubjectMap.get(id)?.statements['schema:author']?.[0]?.id : undefined;
+    // The shelf status for this book has no corresponding session yet.
+    setLibraryProgressStoryMode('owner-empty');
     const release = prepareReadingSignals(id, scenario, credit);
     return () => {
+      setLibraryProgressStoryMode('recorded');
       release();
       end();
     };

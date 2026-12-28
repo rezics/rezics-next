@@ -7,9 +7,9 @@ save failures retry the exact completed bytes under the same capture. Installed 
 a supported Bangumi or MAL member, or a VNDB member, that expires after capture makes the original capture stale.
 Decision: a Bangumi upload expiring between its header and evidence sections invalidates the live capture even when the
 source generation is unchanged; the later evidence page is never delivered under that capture.
-The canonical v1 artifact contains all 24 owner-fact sections, including independent annotations, accepted
-source observations, occurrence journals with private assessment, VNDB/AniList upload evidence, private Fic
-records and reading feedback. Recovery owners select supported facts. Provider evidence stays retained and
+The [v1 archive](#canonical-inventory-and-omissions) includes annotations, accepted observations,
+occurrence journals with private assessments, private Fic records, feedback and reading check-ins.
+Recovery owners select supported facts. VNDB and AniList upload evidence stays retained and
 counted without execution authority.
 
 See the [Library agent guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md#inspect-one-export-page)
@@ -69,11 +69,13 @@ The export and recovery pages also host the independently versioned [private Pas
 ## Canonical inventory and omissions
 
 The format is `https://rezics.com/formats/library-export`, `version:1`, with coverage
-`private-library-owner-facts-v1`. Its fixed section order is `entries`, `labels`, `assignments`, `sessions`,
+`private-library-owner-facts-v1`. The [producer and decoder](../../services/kernel/src/library/library-export-format.ts)
+use the following fixed order, beginning with `entries`, `labels`, `assignments`, `sessions`,
 `holdings`, `collections`, `collectionPins`, `bangumiUploads`, `bangumiEvidence`, `malImports`, `units`, `history`,
 `occurrences`, `malEvidence`, `annotations`, `provenance`, `journals`, `vndbUploads`, `vndbEvidence`,
-`anilistUploads`, `anilistEvidence`, `hostedReading`, `fic`, `readingFeedback`. Final accounting requires `rows`, `recordBytes` and every section's
-`sectionTotals`, including empty sections. No generation selector, older parser or alternate writer is installed.
+`anilistUploads`, `anilistEvidence`, `hostedReading`, `fic`, `readingFeedback` and `readingDays`.
+Final accounting requires `rows`, `recordBytes` and every section's `sectionTotals`, including empty sections.
+No generation selector, older parser or alternate writer is installed.
 
 | Omission | Meaning |
 | --- | --- |
@@ -83,6 +85,9 @@ The format is `https://rezics.com/formats/library-export`, `version:1`, with cov
 | `commerce` | Orders and financial evidence use Commerce retention/export policy |
 | `publication` | Stored rules only; no dynamic evaluation or working publication output |
 | `reimport` | Reviewed recovery of supported native facts only; unsupported evidence never authorizes execution |
+
+[Reading partner requests](reading-matches.md) stay outside the archive. Use **My reading partner requests**
+to review or withdraw active requests. Recovery never opts a reader into matching.
 
 Annotation and journal operations are specified in
 [Personal archive annotation, journal and assessment recovery](archive-personal-fact-recovery.md).
@@ -134,6 +139,16 @@ Subject ID. The seventeenth record continues on the next page. Each feedback bod
 Edits and removals invalidate the open capture. The archive rejects duplicate Subjects, repeated warning
 categories and creator credits without shared warning answers. The records remain private evidence.
 Opening or merging the file never posts feedback or authorizes a declaration.
+
+## Reading days
+
+The final `readingDays` section contains one `day` in `YYYY-MM-DD` format and its `revision` per private
+[check-in](reading-days.md). The [owner query](../../services/kernel/src/library/reading-day-page.sql)
+returns them in ascending date order. Journal dates stay in `journals`. The calculated streak has no row.
+
+The decoder rejects invalid dates, duplicate days and reused revisions. Merge keeps these rows as private
+evidence. To restore a check-in, review the date and add it in Reading Insights. An archived revision
+cannot authorize a change.
 
 ## Exact hosted checkpoints
 

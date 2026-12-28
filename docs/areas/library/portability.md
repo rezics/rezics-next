@@ -19,9 +19,12 @@ original idempotency key, owner status, paged reads and DELETE cancellation. Use
    edit, cancellation, a terminal fence and source expiry between the header and evidence pages.
    Fail closed even if the source generation did not change. No private download token or
    retained server artifact is needed.
-2. Check the canonical `private-library-owner-facts-v1` manifest, the fixed order of all 22
-   sections, totals including empty sections, exact encoded bytes and `hostedReading`. Include
-   independent annotations, accepted provider observations, journals and private assessments.
+2. Check the canonical `private-library-owner-facts-v1` manifest against the
+   [ordered sections](../../library/export.md#canonical-inventory-and-omissions), including
+   empty sections, per-section totals and exact encoded bytes. Include independent annotations,
+   accepted provider observations, journals, private assessments, a purchased Copy, `hostedReading`,
+   `fic`, `readingFeedback` and `readingDays`. Confirm that merge leaves feedback and check-ins
+   as private evidence.
    Verify the [journal export](../../library/journal-export.md) separately from public ItemList.
 3. Preserve applicable source IDs, date precision, invalid or unknown vocabulary, provider score
    scale and unexpired evidence from Bangumi, MyAnimeList, VNDB and AniList. Redact capabilities

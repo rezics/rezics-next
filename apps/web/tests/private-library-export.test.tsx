@@ -786,6 +786,11 @@ test('canonical export includes private Fic sessions and reading feedback and re
   expect(EXPORT_SECTIONS.slice(17, 21).map((section) => final.sectionTotals[section].rows)).toEqual([1, 2, 1, 1]);
   expect(final.sectionTotals.hostedReading.rows).toBe(1);
   expect(final.sectionTotals.fic.rows).toBe(1);
+  expect(producer.pages.flatMap((page) => page.records).find((record) => record.section === 'holdings')).toMatchObject({
+    kind: 'physical',
+    status: 'owned',
+    purchase: 'purchased',
+  });
   expect(final.sectionTotals.readingFeedback.rows).toBe(1);
   expect(
     producer.pages.flatMap((page) => page.records).find((record) => record.section === 'readingFeedback'),

@@ -11,6 +11,10 @@ Open **Books** to find something to read. Open **My Library** to return to your 
 shelves or manage your follows. [Feeds](feeds.md) can put updates from those works and
 authors on Home.
 
+Bringing your shelf from [StoryGraph or Goodreads](../../library/import-goodreads.md)?
+In **Library → Import**, review edition matches and choose which private details to keep.
+Select **Record dated readings in History** to count past finishes in your reports.
+
 ## Keep the edition a friend sent you
 
 Check the language, format and translator on the edition page. A Web serial and a translated
@@ -33,7 +37,8 @@ Use [Continue](progress.md) to resume actual reading. Adding an edition creates 
 
 ## Compare editions and choose what to read next
 
-Open **My Library → Books by work** and choose **View all editions**. From a book, choose
+Open **My Library → Books by work**. Use [**Pick a book**](../../library/reading-choice.md)
+to compare suggestions or **View all editions** to compare versions. From a book, choose
 **My editions and reading history**. Check the language and format before changing a plan.
 Select **Progress** to find earlier readings or **Owned copies** to inspect your copies.
 
