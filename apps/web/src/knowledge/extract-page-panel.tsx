@@ -46,7 +46,9 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
   const [outline, setOutline] = useState<Outline>();
   const [discard, setDiscard] = useState(false);
   const [stale, setStale] = useState(false);
-  const [title, setTitle] = useState('');
+  const [copyTitle, setCopyTitle] = useState('');
+  const [draftTitle, setDraftTitle] = useState('');
+  const title = outline ? draftTitle : copyTitle;
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Command>();
@@ -67,9 +69,25 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
   const written = !!outline && !receipt && !retry && (!!title || outline.rows.some((row) => row.answer));
   useAuthoringDeparture(written, false, head.revisionId, close);
   const stepStart = useRef<HTMLDivElement>(null);
+  const outlineButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (outline || discard) stepStart.current?.focus();
+    if (!outline && !discard) return;
+    const start = stepStart.current;
+    start?.focus({ preventScroll: true });
+    const pane = start?.closest<HTMLElement>('[data-slot="bottom-sheet-body"],[role="dialog"]');
+    if (pane) pane.scrollTop = 0;
   }, [outline?.step, discard]);
+
+  function invalidateReview(message: string) {
+    if (written) {
+      setStale(true);
+      if (outline?.step === 'choose') setOutline({ ...outline, step: 'edit' });
+    } else if (!retry && !receipt) {
+      setReview(undefined);
+      setOutline(undefined);
+    }
+    setFailure(message);
+  }
 
   function reset() {
     setOutline(undefined);
@@ -78,7 +96,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
     setReview(undefined);
     setReceipt(undefined);
     setFailure('');
-    setTitle('');
+    setCopyTitle('');
+    setDraftTitle('');
   }
 
   function close() {
@@ -113,8 +132,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         source.head.sha256 !== head.sha256 ||
         placement.placementId !== head.placement?.placementId
       ) {
-        if (!retry && !receipt) setStale(true);
-        setFailure(copy.changed);
+        invalidateReview(copy.changed);
         return;
       }
       if (action === 'review') {
@@ -122,7 +140,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         if (typeof excerpt === 'string') setFailure(copy[excerpt]);
         else {
           setReview({ excerpt, placement });
-          setTitle(excerpt.title.length <= 256 ? excerpt.title : '');
+          setCopyTitle(excerpt.title.length <= 256 ? excerpt.title : '');
         }
         return;
       }
@@ -155,8 +173,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           review.placement.notebookTitle !== placement.notebookTitle ||
           review.placement.notebookSubjectId !== placement.notebookSubjectId)
       ) {
-        setFailure(m.knowledge_private_structure_changed({}, options));
-        setStale(true);
+        invalidateReview(m.knowledge_private_structure_changed({}, options));
         return;
       }
       if (action === 'draft') {
@@ -164,7 +181,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           setOutline({ ...outline, step: 'edit' });
         return;
       }
-      if (!title.trim() || (outline && !outline.preview)) return;
+      const body = outline ? outline.preview : review.excerpt.body;
+      if (!title.trim() || !body) return;
       const command: Command =
         retry ??
         Object.freeze({
@@ -177,7 +195,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           language: head.language,
           licence: head.licence,
           title: title.trim(),
-          body: outline?.preview ?? review.excerpt.body,
+          body,
           references: Object.freeze([]),
           idempotencyKey: crypto.randomUUID(),
           binding: source.binding,
@@ -207,7 +225,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         setRetry(command);
         return;
       } else {
-        if (result.state === 'conflict') setStale(true);
+        if (!outline) setReview(undefined);
+        else if (result.state === 'conflict') setStale(true);
         setFailure(
           result.state === 'conflict'
             ? result.reason === 'notebook_shared'
@@ -300,7 +319,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                 </Button>
               </div>
             )}
-            {outline && !discard && (
+            {outline && !receipt && !discard && (
               <p className="font-medium">
                 {choosing
                   ? copy.section
@@ -314,6 +333,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
             <>
               {!retry && !outline && !excerpt.selection && (
                 <Button
+                  ref={outlineButton}
                   type="button"
                   className={knowledgeControl}
                   variant="outline"
@@ -322,7 +342,6 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                     const rows = outlineRows(excerpt);
                     if (!rows) return setFailure(blank.unavailable);
                     setFailure('');
-                    setTitle('');
                     setOutline({ rows, step: 'choose' });
                   }}
                 >
@@ -338,7 +357,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                     value={title}
                     maxLength={256}
                     disabled={busy || !!retry || !!outline?.preview}
-                    onChange={(event) => setTitle(event.currentTarget.value)}
+                    onChange={(event) => (outline ? setDraftTitle : setCopyTitle)(event.currentTarget.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') e.preventDefault();
                     }}
@@ -355,42 +374,51 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                       {excerpt.last !== excerpt.first && '–' + (excerpt.last + 1)}
                     </h3>
                   )}
-                  <div className="max-h-[30dvh] overflow-auto border-s-2 border-border ps-4 text-base" tabIndex={0}>
+                  <div
+                    className={
+                      'border-s-2 border-border ps-4 text-base' + (outline ? '' : ' max-h-[30dvh] overflow-auto')
+                    }
+                    tabIndex={outline ? undefined : 0}
+                  >
                     <DocumentBody document={outline?.preview ?? excerpt.body} locale={locale} />
                   </div>
                 </section>
               )}
-              <KnowledgeDestinationReview
-                locale={locale}
-                destination={{
-                  notebookId: head.notebookId,
-                  notebookTitle: placement.notebookTitle,
-                  subjectId: placement.notebookSubjectId,
-                  structureRevisionId: placement.structureRevisionId,
-                  parentPlacementId: placement.placementId,
-                  parentTitle: head.title,
-                }}
-                sourceRevisionId={head.revisionId}
-                subjectIds={[placement.notebookSubjectId]}
-              />
-              <div className="space-y-1 text-muted-foreground">
-                <p>
-                  {m.knowledge_private_language({}, options)} · <bdi>{head.language || '—'}</bdi> ·{' '}
-                  {m.knowledge_private_licence({}, options)} · <bdi>{head.licence}</bdi>
-                </p>
-                <p>{m.knowledge_memo_insert_access({}, options)}</p>
-              </div>
+              {!choosing && (
+                <>
+                  <KnowledgeDestinationReview
+                    locale={locale}
+                    destination={{
+                      notebookId: head.notebookId,
+                      notebookTitle: placement.notebookTitle,
+                      subjectId: placement.notebookSubjectId,
+                      structureRevisionId: placement.structureRevisionId,
+                      parentPlacementId: placement.placementId,
+                      parentTitle: head.title,
+                    }}
+                    sourceRevisionId={head.revisionId}
+                    subjectIds={[placement.notebookSubjectId]}
+                  />
+                  <div className="space-y-1 text-muted-foreground">
+                    <p>
+                      {m.knowledge_private_language({}, options)} · <bdi>{head.language || '—'}</bdi> ·{' '}
+                      {m.knowledge_private_licence({}, options)} · <bdi>{head.licence}</bdi>
+                    </p>
+                    <p>{m.knowledge_memo_insert_access({}, options)}</p>
+                  </div>
+                </>
+              )}
               <div className="flex flex-wrap gap-2">
                 {outline && !retry && !(choosing && written) && (
                   <Button
                     type="button"
                     variant="outline"
                     className={knowledgeControl}
-                    disabled={busy}
+                    disabled={busy || (editing && stale)}
                     onClick={() => {
                       if (choosing) {
                         setOutline(undefined);
-                        setTitle(excerpt.title.length <= 256 ? excerpt.title : '');
+                        requestAnimationFrame(() => outlineButton.current?.focus());
                       } else setOutline({ rows: outline.rows, step: editing ? 'choose' : 'edit' });
                     }}
                   >

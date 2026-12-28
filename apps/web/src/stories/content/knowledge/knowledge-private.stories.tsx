@@ -236,7 +236,7 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
             params={{ notebookId, documentId: knowledgeDocumentId }}
             className="inline-flex min-h-11 items-center underline"
           >
-            River survey
+            {scenario.startsWith('extract-briefing') ? 'Week four' : 'River survey'}
           </Link>
         ),
       });
