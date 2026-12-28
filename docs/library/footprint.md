@@ -115,6 +115,32 @@ local recording and upload are independent decisions. The desktop uses the same 
 and a separate command key for the Launcher client. An existing run is read back after acknowledgement.
 A correction or removal appears as a conflict and the desktop leaves the online decision intact.
 
+### Review a Launcher file in Web
+
+In **Import Launcher footprints**, choose the version 1 JSONL file and **Review items**.
+Review looks up titles by exact Subject ID. Session details stay local until confirmation.
+Inspect skipped lines, then **Choose sessions** beside one title. Check UTC endpoints and
+elapsed time. Select individual rows or the current page, review the selection and choose
+**Save privately**. Software and device are optional across the file. Set them before the
+first submission. A different title, page or file requires a new selection.
+
+Keep the exact header. Ignore empty lines. Reject an unreadable file or one exceeding
+16 MiB or 50,000 lines after the header before any write. Read in 64 KiB slices and keep
+only bounded parsed runs, identities and omission details. Enforce the producer's 1,024
+character record limit, valid UTF-8, five fields, routable target, version 4 or 7 origin,
+positive interval through 31 days and elapsed seconds rounded down. Skip malformed lines.
+Keep the first of identical runs and withhold conflicting uses of an origin. See
+[why a time match is insufficient](../research/product-visits/runreview.md).
+
+Resolve at most six exact titles per page. For a longer list, choose a catalogue title to
+check its exact ID across the file. Leave missing titles unavailable. Each confirmed
+page of at most twelve runs sends one request at a time using the original origin as the
+Web command key. Read back each acknowledgement by record ID. Count a match only for the same
+target, process interval, duration and roles. A different or removed record stays untouched.
+A refusal or uncertain response stops the batch. Retry an uncertain row with the original
+body. Confirm remaining rows separately. Reopening the file starts a fresh review. Neither
+the file nor the selection is saved in browser storage.
+
 ## Measurements and lifecycle
 
 A bounded UTC calendar range reads at most 366 daily buckets per measurement. Days group by reported
