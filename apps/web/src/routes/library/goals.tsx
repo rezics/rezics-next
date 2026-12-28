@@ -1,4 +1,3 @@
-import { isYearlyGoalMetric } from '@rezics/progress';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { preparePrivatePage } from '../../kernel/client';
 import { yearlyGoalSearch } from '../../library/activity/statistics/yearly-goal-address';
@@ -14,8 +13,9 @@ export const Route = createFileRoute('/library/goals')({
     await requirePrivatePageAccess(context);
   },
   validateSearch: (search: Record<string, unknown>) => {
-    if (search.metric !== undefined && !isYearlyGoalMetric(search.metric)) throw notFound();
-    return { year: yearlyGoalSearch(search).year?.toString(), ...(search.metric ? { metric: search.metric } : {}) };
+    const { year, metric } = yearlyGoalSearch(search);
+    if (metric === 'invalid') throw notFound();
+    return { year: year?.toString(), ...(metric && { metric }) };
   },
   staleTime: 0,
   gcTime: 0,

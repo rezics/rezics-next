@@ -1,5 +1,5 @@
 import { downloadLocalBlob } from '../shell/local-download';
-import { dayBeforeAlarm, foldContentLine } from '../library/calendar-lines';
+import { calendarTextLine, dayBeforeAlarm, foldContentLine } from '../library/calendar-lines';
 import * as v from 'valibot';
 import { readReadingSchedule, type ReadingScheduleEntry } from './reading-schedule';
 
@@ -12,14 +12,6 @@ export function calendarSelection(realmId: string | null, meetings: readonly Age
   if (!readReadingSchedule(entries)) return;
   // Keep the preview's links and the rest of each source row out of the download.
   return { realmId, meetings: meetings.map(({ id, date, title, reading }) => ({ id, date, title, reading })) };
-}
-
-function calendarText(value: string) {
-  return value
-    .replaceAll('\\', '\\\\')
-    .replace(/\r\n?|[\n\u0085\u2028\u2029]/gu, '\\n')
-    .replace(/\p{Cc}/gu, ' ')
-    .replace(/[,;]/gu, '\\$&');
 }
 
 export function readingAgendaFile(
@@ -37,8 +29,8 @@ export function readingAgendaFile(
       foldContentLine(`UID:reading-${realmId}-${id}@rezics.com`),
       `DTSTAMP:${created}`,
       `DTSTART;VALUE=DATE:${date.replaceAll('-', '')}`,
-      foldContentLine(`SUMMARY:${calendarText(title)}`),
-      ...(reading ? [foldContentLine(`DESCRIPTION:${calendarText(reading)}`)] : []),
+      calendarTextLine('SUMMARY', title, ' '),
+      ...(reading ? [calendarTextLine('DESCRIPTION', reading, ' ')] : []),
       'CLASS:PRIVATE',
       'TRANSP:TRANSPARENT',
       ...(reminder ? dayBeforeAlarm(reminder) : []),

@@ -145,6 +145,8 @@ afterAll(async () => {
 
 test('year selection accepts the native Gregorian bounds and keeps invalid addresses distinct', () => {
   expect(yearlyGoalSearch({})).toEqual({ year: undefined });
+  expect(yearlyGoalSearch({ metric: 'seconds', year: '2026' })).toEqual({ year: 2026, metric: 'seconds' });
+  expect(yearlyGoalSearch({ metric: ['pages'] })).toEqual({ year: undefined, metric: 'invalid' });
   for (const year of [1, 2026, 9999]) {
     expect(yearlyGoalSearch({ year })).toEqual({ year });
     expect(yearlyGoalSearch({ year: String(year) })).toEqual({ year });

@@ -36,34 +36,33 @@ const decision = t.Object(
   },
   closed,
 );
-const detail = {
-  'x-requires-mount': 'economy-inference',
-  'x-exposure': 'gate:economy',
-  'x-action': 'inference:reconcile',
-  'x-authority-resource-types': ['semantic.context'],
-  'x-authority-resource-id': PLATFORM_RESOURCE.id,
-  'x-private-response': true,
-  security: [{ bearerAuth: [] }],
-};
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'deadline_exceeded',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
-
 function requireOperator(actor: Actor): asserts actor is AccountActor {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   if (!actor.scopes.includes('inference:reconcile')) throw new ProblemError('forbidden');
 }
 
 export function economyInferenceReviewRoutes(app: ReturnType<typeof createApp>, port?: EconomyInferenceReviewPort) {
+  const detail = {
+    'x-requires-mount': 'economy-inference',
+    'x-exposure': 'gate:economy',
+    'x-action': 'inference:reconcile',
+    'x-authority-resource-types': ['semantic.context'],
+    'x-authority-resource-id': PLATFORM_RESOURCE.id,
+    'x-private-response': true,
+    security: [{ bearerAuth: [] }],
+  };
+  const failures = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'deadline_exceeded',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+    ),
+  };
   return app
     .get(
       path,
