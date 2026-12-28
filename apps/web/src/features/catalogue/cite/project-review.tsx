@@ -7,6 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../../shell/local-download';
 import { productName } from '../../../shell/product-navigation';
+import { chapterMarkers } from './chapters';
 import { comparePassages } from './history';
 import { openProject, type Row } from './project';
 import { line } from './render';
@@ -125,8 +126,29 @@ export function projectCredits(row: Row, locale: Locale) {
 function Review({ before, after, locale, swap }: { before: Copy; after: Copy; locale: Locale; swap: () => void }) {
   const o = { locale };
   const [failed, setFailed] = useState(false);
-  const { reassigned, pairs } = comparePassages(before.project.citations, after.project.citations);
+  const { reassigned, pairs } = comparePassages(
+    before.project.citations,
+    after.project.citations,
+    before.project.chapters,
+    after.project.chapters,
+  );
+  const ordered = !!before.project.chapters || !!after.project.chapters;
+  function sequence({ project: { citations, chapters } }: Copy) {
+    const markers = chapterMarkers(citations, chapters);
+    let position = 0;
+    return (chapters ?? [{ title: '', passages: citations.map((_, i) => i + 1) }])
+      .flatMap(({ title, passages }, i) => [
+        chapters
+          ? [m.cite_draft_chapter({ number: i + 1 }, o), title].filter(Boolean).join(' · ')
+          : m.cite_merge_current({}, o),
+        ...passages.map((slot) => '#' + slot + ' ' + markers[position++]!.text),
+      ])
+      .join('\n');
+  }
+  const sequences = ordered ? [sequence(before), sequence(after)] : [];
+  const layoutChanged = sequences[0] !== sequences[1];
   const labels = {
+    uses: m.cite_draft_order({}, o),
     added: m.package_project_added({}, o),
     removed: m.package_project_removed({}, o),
     number: m.cite_history_number({}, o),
@@ -157,9 +179,11 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
       (row, index) =>
         row && {
           label: index === 0 ? from : to,
-          marker: row.marker.text,
+          marker:
+            row.marker?.text ?? [m.cite_draft_unused({}, o), row.location || m.cite_inline_whole({}, o)].join(' · '),
           detail: [
             `#${row.position}`,
+            ordered && m.cite_draft_uses({ count: row.uses.length }, o),
             m.changes_revision({ revision: String(row.revision) }, o),
             row.review && m.reporter_status_pending({}, o),
           ]
@@ -173,13 +197,16 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
   const changed = entries.filter((entry) => entry.title || entry.pending);
   const same = entries.filter((entry) => !entry.title && !entry.pending);
   const summary =
-    changed.length || preference ? m.cite_history_check({ count: changed.length }, o) : m.cite_history_same({}, o);
+    changed.length || preference || layoutChanged
+      ? m.cite_history_check({ count: changed.length }, o)
+      : m.cite_history_same({}, o);
   function download() {
     const report = [
       m.cite_history_compare({}, o),
       `${from} · ${before.name} · ${numbering(before)}`,
       `${to} · ${after.name} · ${numbering(after)}`,
       scope,
+      ...sequences.map((text, i) => (i === 0 ? from : to) + ' · ' + m.cite_draft_order({}, o) + '\n' + text),
       ...(numberChanges.length
         ? [redirected, ...reassigned.map((item) => `[${item.number}] ${item.before} → ${item.after}`)]
         : []),
@@ -258,6 +285,18 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
       </div>
       {failed && <p role="alert">{m.literary_reader_citation_download_failed({}, o)}</p>}
       <p>{scope}</p>
+      {ordered && (
+        <NativeDisclosure open={layoutChanged} label={m.cite_draft_order({}, o)}>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            {sequences.map((text, i) => (
+              <div key={i} className="min-w-0">
+                <h3 className="font-medium">{i === 0 ? from : to}</h3>
+                <p className="max-h-[32dvh] overflow-y-auto whitespace-pre-wrap tabular-nums">{text}</p>
+              </div>
+            ))}
+          </div>
+        </NativeDisclosure>
+      )}
       {numberChanges.length > 0 && (
         <div className="space-y-1 rounded-lg bg-muted p-3">
           <h3 className="font-semibold">{redirected}</h3>

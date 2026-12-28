@@ -33,6 +33,30 @@ an `id`, observed `revision` and `location`. Repeat the same ordered `authors` o
 every row for that book. Preserve `review` flags and previous `source` values
 when passing the selection back. An ID and location pair can appear only once.
 
+Optional `chapters` gives the order of actual citations. With three saved
+passages, this example cites passage 3 first, repeats passage 1 and leaves
+passage 2 available for later.
+
+```ts
+const chapters = [
+  { title: 'Case study', passages: [3, 1] },
+  { title: 'Conclusion', passages: [1] },
+];
+```
+
+Use 1–12 chapters with single-line titles
+of up to 48 UTF-16 units (empty is valid) and 1–60 one-based positions in total.
+[Validate](chapters.ts) positions before any reads. The added compact JSON takes
+under 3 KiB within the 32 KiB project limit.
+Remap these positions when moving saved rows. Omit `chapters` to cite each
+passage once in list order.
+
+Only cited IDs are refreshed for export. An unused row in `selection` can
+retain previous input. Read fresh output from `bibliography`. Its markers,
+source positions and structured size issues follow the expanded order.
+Review issues keep their one-based saved positions for correction. Download
+the returned `project` to preserve all rows and chapters.
+
 ### Authority and currentness
 
 [`createCiteReader`](sdk.ts) requires a canonical HTTP(S) origin without a trailing
@@ -41,7 +65,7 @@ Invalid configuration throws `TypeError` before any read. Use a separate trusted
 Web origin for exported links. Text labels default to English. A host may supply
 localized `labels` alongside `read`.
 
-For each distinct ID, [`readPublicOverview`](../public-overview.ts) reads just
+For each distinct cited ID, [`readPublicOverview`](../public-overview.ts) reads just
 that anonymous Global overview with the locale's request languages. Each read
 gets a fresh client, no credentials, no redirects and a 15-second deadline.
 There are at most two reads in flight. Pass an abort signal for the whole batch.

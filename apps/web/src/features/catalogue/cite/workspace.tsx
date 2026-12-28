@@ -11,6 +11,8 @@ import { productName } from '../../../shell/product-navigation';
 import { useAuthoringDeparture } from '../../../threads/authoring-departure';
 import type { Author } from './authors';
 import { Bibliography, Output } from './bibliography';
+import { ChapterOrder } from './chapter-order';
+import { orderOf, remapChapters, type Chapter } from './chapters';
 import { Editor, FinderField, type Draft, type ExportReturn } from './editor';
 import type { Finder } from './find';
 import { BookIntake } from './book-intake';
@@ -21,7 +23,7 @@ import { ProjectMerge } from './project-merge';
 import { ProjectReview } from './project-review';
 import type { Source } from './source';
 
-type Undo = { action: 'remove' | 'merge'; rows: Row[] };
+type Undo = { action: 'remove' | 'merge' | 'chapters'; rows: Row[]; chapters: Chapter[] | undefined };
 type Task = 'checking' | 'reading' | 'opening';
 type Focus = 'search' | 'location' | 'list' | 'listStart' | 'output' | 'authors';
 
@@ -38,10 +40,12 @@ export function CiteWorkspace({
 }) {
   const o = { locale };
   const [rows, setRows] = useState<Row[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>();
+  const order = orderOf(rows, chapters);
   const [undo, setUndo] = useState<Undo>();
   const [draft, setDraft] = useState<Draft>();
   const [choosing, setChoosing] = useState(false);
-  const [output, setOutput] = useState<'text' | ExportReturn | false>(false);
+  const [output, setOutput] = useState<'text' | 'inline' | ExportReturn | false>(false);
   // Start a new preview even if the entire recheck finishes in one React batch.
   const [check, setCheck] = useState(0);
   const [numbered, setNumbered] = useState(false);
@@ -52,7 +56,7 @@ export function CiteWorkspace({
   const main = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const editions = useEditionArrival(locale);
-  const [panel, setPanel] = useState<'compare' | 'import' | 'merge' | 'editions'>(
+  const [panel, setPanel] = useState<'compare' | 'import' | 'merge' | 'editions' | 'chapters'>(
     editions && !initial ? 'editions' : undefined,
   );
   const merge = useRef<HTMLButtonElement>(null);
@@ -78,6 +82,7 @@ export function CiteWorkspace({
       draft?.locationSource,
       draft?.id,
       numbered,
+      chapters,
     ]),
     undefined,
     () => request.current?.abort(),
@@ -195,39 +200,47 @@ export function CiteWorkspace({
     if (to < 0 || to >= rows.length) return;
     const next = [...rows];
     next.splice(to, 0, ...next.splice(from, 1));
+    if (chapters) setChapters(remapChapters(chapters, rows, next));
     setRows(next);
     setOutput(false);
     setUndo(undefined);
     setNotice(m.cite_moved({ position: to + 1 }, o));
   }
   function remove(index: number) {
-    setUndo({ action: 'remove', rows });
-    setRows(rows.filter((_, i) => i !== index));
+    if (chapters && order.includes(index)) return;
+    const next = rows.filter((_, i) => i !== index);
+    setUndo({ action: 'remove', rows, chapters });
+    if (chapters) setChapters(remapChapters(chapters, rows, next));
+    setRows(next);
     reset('list');
   }
   async function recheck(
     action: 'preview' | 'restore' | 'undo' | 'merge' | ExportReturn,
     input?: File,
     current = rows,
+    layout = chapters,
   ) {
     const signal = begin(input ? 'opening' : 'checking');
     try {
       const project = input ? await openProject(input) : undefined;
       if (signal.aborted) return;
       const entries = project?.citations ?? current;
-      const next = await checkRows(entries, read, signal);
+      const plan = project ? project.chapters : action === 'undo' ? undo?.chapters : layout;
+      const exporting = action !== 'restore' && action !== 'undo' && action !== 'merge';
+      const next = await checkRows(entries, read, signal, exporting ? plan : undefined);
       if (signal.aborted) return;
       setRows(next);
-      if (action === 'merge') setUndo({ action, rows });
+      setChapters(plan);
+      if (action === 'merge') setUndo({ action, rows, chapters });
       if (action === 'restore' || action === 'undo') setUndo(undefined);
       if (project) setNumbered(project.numbered);
-      if (next.some((row) => row.review)) {
+      if (orderOf(next, plan).some((index) => next[index]!.review)) {
         setNotice(m.cite_review({}, o));
         setFocus(action === 'merge' ? 'listStart' : 'list');
       } else if (action === 'merge' || action === 'undo') setFocus('listStart');
       else if (action !== 'restore') {
         setCheck((previous) => previous + 1);
-        setOutput(action === 'preview' ? 'text' : action);
+        setOutput(action === 'preview' ? (plan ? 'inline' : 'text') : action);
         setFocus('output');
       } else setFocus('list');
     } catch {
@@ -302,8 +315,28 @@ export function CiteWorkspace({
           }}
         />
       )}
+      {panel === 'chapters' && (
+        <ChapterOrder
+          locale={locale}
+          rows={rows}
+          chapters={chapters}
+          cancel={() => {
+            setPanel(undefined);
+            setFocus('listStart');
+          }}
+          apply={(pool, plan) => {
+            setPanel(undefined);
+            setUndo({ action: 'chapters', rows, chapters });
+            setRows(pool);
+            setChapters(plan);
+            if (plan) void recheck('preview', undefined, pool, plan);
+            else reset('listStart');
+          }}
+        />
+      )}
       {panel === 'merge' && (
         <ProjectMerge
+          chapters={chapters}
           locale={locale}
           rows={rows}
           numbered={numbered}
@@ -347,7 +380,7 @@ export function CiteWorkspace({
       )}
       {populated && !panel && (
         <Button type="button" variant="link" className="ui-control lg:hidden" onClick={() => setFocus('list')}>
-          {m.cite_bibliography({}, o)} ({rows.length})
+          {chapters ? m.cite_draft_pool({}, o) : m.cite_bibliography({}, o)} ({rows.length})
         </Button>
       )}
       <div
@@ -379,40 +412,49 @@ export function CiteWorkspace({
           ) : output ? (
             <Output
               key={check}
-              rows={rows}
+              rows={order.map((index) => rows[index]!)}
+              chapters={chapters}
               locale={locale}
               origin={origin}
               start={output}
-              correct={(index, format) =>
-                void inspect(rows[index]!.id, index, rows[index]!.location, undefined, format)
-              }
+              correct={(index, format) => {
+                const slot = order[index]!;
+                void inspect(rows[slot]!.id, slot, rows[slot]!.location, undefined, format);
+              }}
               numbered={numbered}
               toggle={() => setNumbered(!numbered)}
               download={download}
               close={() => reset('list')}
             />
           ) : draft && !choosing ? (
-            <Editor
-              locale={locale}
-              origin={origin}
-              draft={draft}
-              rows={rows}
-              change={(location) => {
-                setDraft({ ...draft, location, locationSource: draft.id });
-                if (location === draft.location) setFocus('location');
-              }}
-              changeAuthors={(authors) => setDraft({ ...draft, authors })}
-              save={commit}
-              replace={() => {
-                setChoosing(true);
-                setFocus('search');
-              }}
-              cancel={() => {
-                reset(draft.position === null ? 'search' : 'list');
-                if (draft.returnTo) void recheck(draft.returnTo);
-              }}
-              retry={() => void inspect(draft.id, draft.position, draft.location, draft.isbn)}
-            />
+            <>
+              {chapters && draft.position !== null && order.includes(draft.position) && (
+                <p className="text-sm font-medium">
+                  {m.cite_draft_all({ count: order.filter((i) => i === draft.position).length }, o)}
+                </p>
+              )}
+              <Editor
+                locale={locale}
+                origin={origin}
+                draft={draft}
+                rows={rows}
+                change={(location) => {
+                  setDraft({ ...draft, location, locationSource: draft.id });
+                  if (location === draft.location) setFocus('location');
+                }}
+                changeAuthors={(authors) => setDraft({ ...draft, authors })}
+                save={commit}
+                replace={() => {
+                  setChoosing(true);
+                  setFocus('search');
+                }}
+                cancel={() => {
+                  reset(draft.position === null ? 'search' : 'list');
+                  if (draft.returnTo) void recheck(draft.returnTo);
+                }}
+                retry={() => void inspect(draft.id, draft.position, draft.location, draft.isbn)}
+              />
+            </>
           ) : canFind ? (
             <>
               {draft && (
@@ -508,6 +550,12 @@ export function CiteWorkspace({
             className="min-w-0 scroll-mt-24 space-y-2 border-t pt-5 outline-none lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0"
           >
             <Bibliography
+              chapters={chapters}
+              arrange={() => {
+                setNotice('');
+                setOutput(false);
+                setPanel('chapters');
+              }}
               locale={locale}
               rows={rows}
               focusRow={draft?.position ?? null}
@@ -517,7 +565,7 @@ export function CiteWorkspace({
               move={move}
               again={(index) => void inspect(rows[index]!.id, null, '')}
               undo={undo && { action: undo.action, restore: () => void recheck('undo', undefined, undo.rows) }}
-              save={() => download(projectFile(rows, numbered), 'project')}
+              save={() => download(projectFile(rows, numbered, chapters), 'project')}
               preview={() => void recheck('preview')}
             />
             {canFind && !active && rows.length > 2 && (

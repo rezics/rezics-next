@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { chaptersSchema, orderOf, type Chapter } from './chapters';
 import { citationId, validOrigin } from './address';
 import { authorsSchema, type Author } from './authors';
 import {
@@ -32,6 +33,7 @@ const schema = v.strictObject({
   format: v.literal('rezics-cite'),
   version: v.literal(1),
   numbered: v.boolean(),
+  chapters: chaptersSchema,
   authors: v.exactOptional(v.pipe(v.array(v.strictObject({ id, names: authorsSchema })), v.maxLength(maxCitations))),
   citations: v.pipe(v.array(entry), v.minLength(1), v.maxLength(maxCitations)),
 });
@@ -39,13 +41,14 @@ export type Coordinate = v.InferOutput<typeof entry>;
 export type Row = Coordinate & { source?: Source; authors?: Author[] };
 export type ReadSource = (id: string, signal: AbortSignal) => Promise<Source | null>;
 
-export function projectFile(rows: readonly Row[], numbered: boolean) {
+export function projectFile(rows: readonly Row[], numbered: boolean, chapters?: Chapter[]) {
   const byId = new Map(rows.flatMap(({ id, authors }) => (authors ? [[id, authors] as const] : [])));
   return (
     JSON.stringify({
       format: 'rezics-cite',
       version: 1,
       numbered,
+      ...(chapters && { chapters }),
       ...(byId.size && { authors: Array.from(byId, ([id, names]) => ({ id, names })) }),
       citations: rows.map(({ id, revision, location, review }) => ({
         id,
@@ -68,6 +71,7 @@ export async function openProject(file: Uint8Array | { size: number; arrayBuffer
   if (bytes.byteLength > maxProjectBytes) throw new Error('Oversized citation file');
   const parsed = v.parse(schema, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
   distinctLocations(parsed.citations);
+  orderOf(parsed.citations, parsed.chapters);
   const authors = new Map(parsed.authors?.map(({ id, names }) => [id, names]));
   if (
     authors.size !== (parsed.authors?.length ?? 0) ||
@@ -99,14 +103,15 @@ function localPath(path: string) {
 }
 
 /** One pass per export or opened file. Different locations on a single record share a fresh read. */
-export async function checkRows(rows: readonly Row[], read: ReadSource, signal: AbortSignal) {
+export async function checkRows(rows: readonly Row[], read: ReadSource, signal: AbortSignal, chapters?: Chapter[]) {
   if (rows.length > maxCitations) throw new Error('Oversized bibliography');
+  const used = new Set(orderOf(rows, chapters));
   const fresh = await readSources(
-    rows.map((row) => row.id),
+    rows.filter((_, index) => used.has(index)).map((row) => row.id),
     read,
     signal,
   );
-  return rows.map((row) => refreshRow(row, fresh.get(row.id) ?? null));
+  return rows.map((row) => (fresh.has(row.id) ? refreshRow(row, fresh.get(row.id) ?? null) : row));
 }
 
 export async function readSources(ids: readonly string[], read: ReadSource, signal: AbortSignal) {
@@ -138,7 +143,7 @@ export async function readSources(ids: readonly string[], read: ReadSource, sign
   return fresh;
 }
 
-export type CiteSelection = { numbered: boolean; citations: readonly Row[] };
+export type CiteSelection = { numbered: boolean; citations: readonly Row[]; chapters?: Chapter[] };
 export type CiteHost = {
   origin: string;
   read: ReadSource;
@@ -153,12 +158,17 @@ const selectedRow = v.strictObject({
   source: v.exactOptional(v.custom<Source>((value) => !!value && typeof value === 'object' && fitsSource(value))),
 });
 
-const selectionSchema = v.strictObject({ numbered: v.boolean(), citations: v.array(selectedRow) });
+const selectionSchema = v.strictObject({
+  numbered: v.boolean(),
+  chapters: chaptersSchema,
+  citations: v.array(selectedRow),
+});
 
 function selectedBibliography(selection: CiteSelection) {
   const count = selection.citations.length;
   if (!count || count > maxCitations) throw new Error('Invalid selection');
-  const { numbered, citations: rows } = v.parse(selectionSchema, selection);
+  const { numbered, citations: rows, chapters } = v.parse(selectionSchema, selection);
+  orderOf(rows, chapters);
   distinctLocations(rows);
   const authors = new Map<string, string | undefined>();
   for (const row of rows) {
@@ -166,7 +176,7 @@ function selectedBibliography(selection: CiteSelection) {
     if (authors.has(row.id) && authors.get(row.id) !== names) throw new Error('Conflicting author lists');
     authors.set(row.id, names);
   }
-  return { numbered, citations: structuredClone(rows) };
+  return { numbered, citations: structuredClone(rows), ...(chapters && { chapters }) };
 }
 
 const english: CitationLabels = {
@@ -189,12 +199,16 @@ export async function prepareCiteExport(input: Uint8Array | CiteSelection, host:
   }
 
   try {
-    const citations = await checkRows(selected.citations, read, signal);
+    const { numbered, chapters } = selected;
+    const order = orderOf(selected.citations, chapters);
+    const citations = await checkRows(selected.citations, read, signal, chapters);
     signal.throwIfAborted();
-    const { numbered } = selected;
-    const result = { selection: { numbered, citations }, project: projectFile(citations, numbered) };
+    const result = {
+      selection: { numbered, citations, ...(chapters && { chapters }) },
+      project: projectFile(citations, numbered, chapters),
+    };
     const issues = citations.flatMap((row, index) => {
-      if (!row.review) return [];
+      if (!row.review || !order.includes(index)) return [];
       const reason = !row.source
         ? 'missing'
         : row.authors && !needsAuthors(row.source)
@@ -205,7 +219,12 @@ export async function prepareCiteExport(input: Uint8Array | CiteSelection, host:
       return [{ position: index + 1, id: row.id, reason } as const];
     });
     if (issues.length) return { state: 'review', ...result, issues } as const;
-    const bibliography = renderBibliography(citations, labels, origin, numbered);
+    const bibliography = renderBibliography(
+      order.map((index) => citations[index]!),
+      labels,
+      origin,
+      numbered,
+    );
     if (!bibliography) return { state: 'unavailable' } as const;
     return { state: 'ready', ...result, bibliography, csl: formatCsl(bibliography.sources, origin) } as const;
   } catch {

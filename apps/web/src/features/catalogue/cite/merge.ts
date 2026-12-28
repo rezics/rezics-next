@@ -1,5 +1,5 @@
 import { maxCitations, type Row } from './project';
-import { inlineMarkers } from './render';
+import { passageMarkers, type Chapter } from './chapters';
 
 export type Byline = 'current' | 'file';
 
@@ -9,15 +9,17 @@ export function planMerge(
   incoming: readonly Row[],
   skipped: ReadonlySet<number>,
   bylines: ReadonlyMap<string, Byline>,
+  chapters?: Chapter[],
+  fileChapters?: Chapter[],
 ) {
   const rows = [...current];
-  const markers = inlineMarkers(incoming);
+  const markers = passageMarkers(incoming, fileChapters);
   const passages = incoming.map((row, index) => {
     const match = current.findIndex((other) => other.id === row.id && other.location === row.location);
     const target = match >= 0 ? match : skipped.has(index) ? undefined : rows.push(row) - 1;
-    return { row, index, duplicate: match >= 0, target, marker: markers[index]! };
+    return { row, index, duplicate: match >= 0, target, marker: markers[index] };
   });
-  const result = inlineMarkers(rows);
+  const result = passageMarkers(rows, chapters);
   let unresolved = 0;
   let replacements = 0;
   // Group for credit decisions only. Never use a title, ISBN, external key or in-text number as an ID.
@@ -41,7 +43,7 @@ export function planMerge(
         rows[index] = { ...rest, ...(authors && { authors }), ...(pending && { review: true }) };
       }
     }
-    const kept = current.flatMap((row, index) => (row.id === id ? [result[index]!.text] : []));
+    const kept = current.flatMap((row, index) => (row.id === id ? [index] : []));
     return { id, items, first, existing, kept, conflict, choice, authors };
   });
   const additions = rows.length - current.length;

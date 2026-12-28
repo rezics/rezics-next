@@ -240,29 +240,24 @@ per-credit requests or work proportional to other entries are needed.
 
 ### Assemble a bibliography in Cite
 
-The record action links to [Cite](../products/knowledge/cite.md) with one public Subject ID.
-The [route](../../apps/web/src/routes/cite.tsx) also accepts an empty visit. The shared picker
-uses the existing title suggestions, exact ISBN lookup or a locally parsed entry address.
-Only an exact [anonymous Global reading](../../apps/web/src/features/catalogue/cite/query.ts)
-supplies exportable source data. Do not follow a redirect to a replacement automatically. Confirm the
-observed ISBN on a selected ISBN match. The same selection and formatter serve the entry action
-and the tool. Evidence counts use the displayed facts and their presentable references. They
-do not verify the statements. Keep absent details out of the public projection.
+The [Cite route](../../apps/web/src/routes/cite.tsx) opens the [tool](../products/knowledge/cite.md)
+empty or with one public Subject ID.
+Entry and tool share title, ISBN and local address selection and formatting.
+Confirm ISBN matches. Require the [exact anonymous Global record](../../apps/web/src/features/catalogue/cite/query.ts)
+without redirects or inferred details. Evidence counts describe displayed facts and
+presentable references without verifying claims.
 
-One visit has at most 12 ordered citations. A reader may use one record at different locations.
-Opening, applying a merge, undoing and preparing output each cost at most 12 fresh overview reads,
-one per distinct ID, with at most two in flight. Each follows normal descriptor admission,
-skips editing advice and returns at most 32 KiB of projected data. No related-item fan-out.
-The first extra citation requires another list. All exports use the same checked preview,
-which expires after two minutes. A changed revision or disclosure, including a change to fields
-used only in CSL-JSON, requires review. Withhold all exports on a missing record. Retain the
-ID, location and any reader-supplied authors for repair.
+Limit each [private project](../../apps/web/src/features/catalogue/cite/project.ts) to
+12 distinct ID and location pairs. Save order, revisions, review flags, numbering,
+chapters and local authors only by explicit download. Reject files over 32 KiB
+before reading bytes and reject extraneous fields during parsing. Start fresh per reader. No browser storage,
+query or session transfer.
 
-The [local project](../../apps/web/src/features/catalogue/cite/project.ts) stores order, IDs,
-observed revisions, pending review flags, locations, numbering and reader-supplied authors in an
-explicitly downloaded file. Its strict 32 KiB input limit applies before reading bytes. Reject duplicate locations on
-one ID and extraneous fields. Opening reads only those IDs from the network. Keep the list out
-of browser storage, query strings and session handoffs. A new reader starts a separate visit.
+Open, merge, undo and export each read at most 12 IDs once each, two concurrent.
+Use normal descriptor admission and 32 KiB per projection without editing advice
+or related reads. Check only cited IDs for export. Block all formats on missing
+cited records or changed revisions or disclosures, including CSL-only fields.
+Keep private details for repair. Checked previews expire in two minutes.
 
 #### Return from a citation manager
 
@@ -318,37 +313,23 @@ to CSL-JSON from correction repeats the bounded preview check.
 
 #### In-text references
 
-A writer cites the hardback on page 10, the paperback on page 10 and the hardback again
-on page 45. Numbering the rows makes the last page look like a third source. Exporting
-items alone loses all three locations.
+Number each exact Subject ID once by first use. Preserve the [writer’s locations](../research/product-visits/citedraft.md#why-retain-each-location)
+verbatim in markers like `[1, p. 10]` or `[2]` for a whole source.
+When changing IDs require editing, clearing or confirming the location before
+saving or copying, even after retries. Sentence selection filters markers in order
+until preview expiry. Keep the full numbered bibliography with revisions, public
+URLs and current Sources links. No new reads. Writers replace pastes manually.
 
-- [ZoteroBib’s FAQ](https://zbib.org/faq) describes copying a citation from a bibliography
-  entry with a page range or section. Its [copy dialog](https://github.com/zotero/zoterobib/blob/69bbc9e12d36e8725ae81dd43e73ba3fa6fb3147/src/js/components/copy-citation-dialog.jsx#L176-L205)
-  has separate controls for the locator label (initially page) and value.
-  [Zotero’s Word plugin](https://www.zotero.org/support/word_processor_plugin_usage#citations_with_multiple_cited_items)
-  can also cite multiple items together and refresh fields in the document.
-- Zotero 7.0.15 [indexes citations by item ID](https://github.com/zotero/zotero/blob/7.0.15/chrome/content/zotero/xpcom/integration.js#L2057-L2079).
-  Its [processor call](https://github.com/zotero/zotero/blob/7.0.15/chrome/content/zotero/xpcom/integration.js#L2153-L2161)
-  includes surrounding citations and reports bibliography changes.
-- The [CSL citation schema](https://github.com/citation-style-language/schema/blob/v1.0.2/schemas/input/csl-citation.json#L19-L75)
-  places the locator and its label on each cited item. The [CSL specification](https://docs.citationstyles.org/en/stable/specification.html#number-variables)
-  distinguishes a bibliography number from a location within a source.
+#### Citations in chapter order
 
-**Cite’s decision.** Produce simple text for pasting. Assign numbers once in first-use
-order on the full checked list, using the same Subject IDs as CSL-JSON. Selecting passages
-for a sentence filters the markers in list order. The example gives `[1, p. 10]`,
-`[2, p. 10]` and `[1, p. 45]`. A whole source has just its bracketed number. Keep the
-writer’s wording, including timestamps. Guessing a locator type could change the meaning.
-Changing IDs with a location requires editing, clearing or explicitly accepting it before
-copy or save. Preserve this check through retries.
-
-Keep one numbered reference per source, with the observed revision, public entry URL and
-current Sources link. A link lets readers check evidence as it stands when opened. Selecting
-a passage changes neither the references nor their numbering. This costs one marker per row
-and one additional formatted reference per distinct ID, with no new requests. Retire the
-selection with the checked preview. Reordering can change the numbers, so writers need to
-replace pasted text. Cite has no document connection or general style processor. For
-publisher styles, take the items to a citation manager.
+[Separate uses from saved passages](../research/product-visits/citedraft.md).
+Optional [chapters](../../apps/web/src/features/catalogue/cite/README.md#export-a-selection-from-a-trusted-host)
+hold up to 60 uses across 12 chapters. Otherwise cite each passage once.
+Remap uses on list moves. Remove only unused passages. A single correction
+selects or creates a passage. A saved edit updates all its uses. Preview
+renumbering, apply reversibly and recheck. Every format follows the expanded
+order. Unused passages stay in the project. Opening refreshes every saved ID.
+Keep chapter titles, positions, locations and added names off the network.
 
 #### Chicago print book notes
 
@@ -380,7 +361,7 @@ changes passages. Resolve form, credits, location and imprint anew at each
 position. Rechecking, changing the list, closing or expiry discards all
 wording. Keep it out of saved projects.
 
-Scan at most twelve checked entries per preview. Bound the plain equivalent
+Scan at most 60 uses of twelve checked passages per preview. Bound the plain equivalent
 to 8 KiB and offer both text and HTML with only the title italicized. Never
 send markup from source fields. Numbering, finding earlier uses and updating
 the document remain with the writer.
@@ -406,37 +387,26 @@ Rechecking clears these overrides. No further catalogue reads or saved fields.
 
 #### Review saved projects
 
-[Compare two copies](../research/product-visits/citehistory.md) without loading either
-into the editor. Run the project parser separately on each chosen file. Rebuild in-text
-numbers with the export formatter. Check the mapping from number to ID independently
-of the mapping from passage to number. A different ID under the same number deserves
-attention even when the marker text is identical. Plain list numbering is a separate
-preference.
+[Compare two files](../research/product-visits/citehistory.md) locally without
+loading either into the editor or authorizing export. Parse separately. Rebuild
+both sequences with export markers. Flag reassigned numbers even for identical
+text. Compare plain numbering separately.
 
-Reserve exact ID and location pairs first. Within an ID, one unmatched location
-on each side suggests a possible change. Keep all other unmatched passages separate.
-Compare saved revisions, ordered reader credits, review flags and list positions.
-Keep pending rows visible even when the files agree. A private text review includes
-both sides and the full IDs. Neither the review nor its download authorizes export.
-Two 32 KiB files bound the work to 24 passages, at most 144 comparisons for exact
-matches and small per-ID scans. No catalogue reads, manuscript access or saved
-comparison state.
+Match exact ID and location first (at most 144 pairs). Suggest a location change
+only for one unmatched pair per ID. Compare uses, revisions, ordered credits,
+review flags and list positions. Keep pending rows visible. Include both sides
+and full IDs in the private text review. No catalogue reads, document access or automatic persistence.
 
 #### Combine an open bibliography and a project
 
-[Add from project](../products/knowledge/cite.md#add-passages-from-another-project)
-checks the selected project's public IDs and previews it against the live list.
-[Plan the result](../../apps/web/src/features/catalogue/cite/merge.ts) by exact
-Subject ID and location. Existing occurrences keep their order, revisions,
-review flags and numbering preference. Append selected new locations in file
-order. A [byline decision](../research/product-visits/citeconflict.md) affects
-every occurrence of the same ID. Require an explicit choice when incoming names
-differ. A file without local authors cannot erase an existing byline.
+[Check incoming IDs](../products/knowledge/cite.md#add-passages-from-another-project).
+[Preview by ID and location](../../apps/web/src/features/catalogue/cite/merge.ts).
+Append selected new passages in file order up to 12 total. Preserve open revisions,
+flags, numbering and chapters. Require a [choice](../research/product-visits/citeconflict.md)
+per ID for conflicting authors. Absent names never erase credits.
 
-Each input holds at most 12 citations. Reject a result over 12 before applying
-any change. Recheck the combined list on application and on export. Keep one
-in-memory undo until the next list edit and recheck it on restore. Cancellation
-never imports private fields. A public withdrawal still invalidates cached facts.
+Recheck on apply, export and undo. Keep one undo until the next edit.
+Cancel imports nothing. Public withdrawals still invalidate cached facts.
 
 #### Citation manager exchange
 

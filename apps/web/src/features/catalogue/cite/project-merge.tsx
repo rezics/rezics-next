@@ -7,24 +7,26 @@ import { FolderOpen } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { productName } from '../../../shell/product-navigation';
+import type { Chapter } from './chapters';
 import { citationKey } from './biblatex';
 import { planMerge, type Byline } from './merge';
 import { maxCitations, openProject, readSources, refreshRow, type ReadSource, type Row, type Source } from './project';
 import { projectCredits } from './project-review';
 import { authorNames, line } from './render';
 
-type FileList = { name: string; rows: Row[] };
+type FileList = { name: string; rows: Row[]; chapters: Chapter[] | undefined };
 type Props = {
   locale: Locale;
   rows: Row[];
   numbered: boolean;
+  chapters: Chapter[] | undefined;
   read: ReadSource;
   refresh: (sources: Map<string, Source | null>) => void;
   apply: (rows: Row[]) => void;
   close: () => void;
 };
 
-export function ProjectMerge({ locale, rows, numbered, read, refresh, apply, close }: Props) {
+export function ProjectMerge({ locale, rows, chapters, numbered, read, refresh, apply, close }: Props) {
   const o = { locale };
   const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -42,7 +44,7 @@ export function ProjectMerge({ locale, rows, numbered, read, refresh, apply, clo
     const { signal } = controller;
     setFile('loading');
     try {
-      const { citations } = await openProject(selected);
+      const { citations, chapters } = await openProject(selected);
       if (signal.aborted) return;
       const sources = await readSources(
         citations.map(({ id }) => id),
@@ -54,6 +56,7 @@ export function ProjectMerge({ locale, rows, numbered, read, refresh, apply, clo
       refresh(sources);
       setFile({
         name: line(selected.name),
+        chapters,
         rows: citations.map((row) => refreshRow(row, sources.get(row.id) ?? null)),
       });
     } catch {
@@ -80,7 +83,15 @@ export function ProjectMerge({ locale, rows, numbered, read, refresh, apply, clo
         </Button>
       </div>
       {typeof file === 'object' ? (
-        <Preview current={rows} file={file} locale={locale} numbered={numbered} apply={apply} cancel={cancel} />
+        <Preview
+          chapters={chapters}
+          current={rows}
+          file={file}
+          locale={locale}
+          numbered={numbered}
+          apply={apply}
+          cancel={cancel}
+        />
       ) : (
         <>
           <p className="max-w-prose text-sm text-muted-foreground">{m.cite_merge_local({}, o)}</p>
@@ -114,6 +125,7 @@ export function ProjectMerge({ locale, rows, numbered, read, refresh, apply, clo
 }
 
 function Preview({
+  chapters,
   current,
   file,
   numbered,
@@ -124,6 +136,7 @@ function Preview({
   current: Row[];
   file: FileList;
   numbered: boolean;
+  chapters: Chapter[] | undefined;
   locale: Locale;
   apply: Props['apply'];
   cancel: () => void;
@@ -136,6 +149,8 @@ function Preview({
     file.rows,
     skipped,
     bylines,
+    chapters,
+    file.chapters,
   );
   const start = useRef<HTMLHeadingElement>(null);
   const end = useRef<HTMLHeadingElement>(null);
@@ -150,6 +165,9 @@ function Preview({
   const to = m.cite_merge_result({}, o);
   const summary = m.cite_merge_summary({ count: additions, names: replacements }, o);
   const over = rows.length > maxCitations;
+  function markerText(row: Row, marker: (typeof result)[number]) {
+    return marker?.text ?? [m.cite_draft_unused({}, o), row.location].filter(Boolean).join(' · ');
+  }
   return (
     <div className="grid min-w-0 items-start gap-6 text-sm lg:grid-cols-2 lg:gap-10">
       <div className="min-w-0 space-y-2">
@@ -157,6 +175,7 @@ function Preview({
           {from} · <bdi>{file.name}</bdi>
         </h3>
         <p className="text-muted-foreground">{m.cite_merge_hint({}, o)}</p>
+        {(chapters || file.chapters) && <p className="font-medium">{m.cite_draft_merge({}, o)}</p>}
         {over && <p className="font-medium text-destructive">{m.cite_merge_limit({ limit: maxCitations }, o)}</p>}
         <Button type="button" variant="link" className="ui-control lg:hidden" onClick={() => jump(end.current)}>
           {to} ({rows.length} / {maxCitations})
@@ -178,7 +197,7 @@ function Preview({
                 <p className="text-muted-foreground">
                   {m.cite_merge_current({}, o)} ·{' '}
                   <bdi dir="ltr" className="whitespace-pre-wrap">
-                    {kept.join(' ')}
+                    {kept.map((i) => markerText(rows[i]!, result[i])).join(' ')}
                   </bdi>
                 </p>
               )}
@@ -186,8 +205,8 @@ function Preview({
                 const info = (
                   <span className="min-w-0">
                     <bdi dir="ltr" className="font-medium whitespace-pre-wrap tabular-nums">
-                      #{index + 1} {marker.text}
-                      {target !== undefined && ' → #' + (target + 1) + ' ' + result[target]!.text}
+                      #{index + 1} {markerText(row, marker)}
+                      {target !== undefined && ' → #' + (target + 1) + ' ' + markerText(row, result[target])}
                     </bdi>
                     {!row.location && ' · ' + m.cite_inline_whole({}, o)}
                     {duplicate && ' · ' + m.cite_merge_duplicate({}, o)}
@@ -279,7 +298,7 @@ function Preview({
             <li key={index} className="space-y-1 py-2">
               <p className="font-medium">
                 <bdi dir="ltr" className="whitespace-pre-wrap">
-                  #{index + 1} {result[index]!.text}
+                  #{index + 1} {markerText(rows[index]!, result[index])}
                 </bdi>{' '}
                 · <bdi>{source?.title ?? id}</bdi>
               </p>

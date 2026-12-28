@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
@@ -6,11 +6,12 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { FileDown } from 'lucide-react';
+import { FileDown, ListOrdered } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { editionLength, authorNames, needsAuthors, formatBibliography, formatCsl } from './format';
 import { formatBiblatex } from './biblatex';
+import { orderOf, type Chapter } from './chapters';
 import { Chicago } from './book-note';
 import type { ExportReturn } from './editor';
 import { PandocCitation } from './pandoc-citation';
@@ -20,6 +21,8 @@ import { maxCitations, type Row } from './project';
 
 export function Bibliography({
   rows,
+  chapters,
+  arrange,
   locale,
   locked,
   focusRow,
@@ -32,6 +35,8 @@ export function Bibliography({
   undo,
 }: {
   rows: Row[];
+  chapters: Chapter[] | undefined;
+  arrange: () => void;
   locale: Locale;
   locked: boolean;
   focusRow: number | null;
@@ -41,14 +46,16 @@ export function Bibliography({
   remove: (i: number) => void;
   preview: () => void;
   save: () => void;
-  undo: { action: 'remove' | 'merge'; restore: () => void } | undefined;
+  undo: { action: 'remove' | 'merge' | 'chapters'; restore: () => void } | undefined;
 }) {
   const o = { locale };
+  const heading = chapters ? m.cite_draft_pool({}, o) : m.cite_bibliography({}, o);
+  const order = orderOf(rows, chapters);
   const ids = rows.map((row) => row.id);
   return (
-    <section className="grid min-w-0 content-start gap-3" aria-label={m.cite_bibliography({}, o)}>
+    <section className="grid min-w-0 content-start gap-3" aria-label={heading}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold tracking-tight">{m.cite_bibliography({}, o)}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{heading}</h2>
         <span className="text-sm text-muted-foreground tabular-nums">
           {rows.length} / {maxCitations}
         </span>
@@ -57,15 +64,31 @@ export function Bibliography({
         <Button className="ui-control" type="button" onClick={preview} disabled={locked || !rows.length}>
           {m.cite_export({}, o)}
         </Button>
+        <Button
+          className="ui-control"
+          variant="outline"
+          type="button"
+          onClick={arrange}
+          disabled={locked || !rows.length}
+        >
+          <ListOrdered aria-hidden />
+          {m.cite_draft_order({}, o)}
+        </Button>
         <Button className="ui-control" variant="outline" type="button" onClick={save} disabled={locked || !rows.length}>
           <FileDown aria-hidden />
           {m.cite_save({}, o)}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{locked ? m.cite_finish({}, o) : m.cite_file_hint({}, o)}</p>
+      <p className="text-sm text-muted-foreground">
+        {locked ? m.cite_finish({}, o) : chapters ? m.cite_draft_active({}, o) : m.cite_file_hint({}, o)}
+      </p>
       {undo && !locked && (
         <div className="flex items-center justify-between gap-2 text-sm" role="status">
-          {undo.action === 'merge' ? m.cite_merge_done({}, o) : m.cite_removed({}, o)}
+          {undo.action === 'chapters'
+            ? m.cite_draft_done({}, o)
+            : undo.action === 'merge'
+              ? m.cite_merge_done({}, o)
+              : m.cite_removed({}, o)}
           <Button type="button" variant="outline" className="ui-control-sm" onClick={undo.restore}>
             {m.curation_puck_undo({}, o)}
           </Button>
@@ -74,6 +97,7 @@ export function Bibliography({
       <ol className="divide-y border-t">
         {rows.map((row, index) => {
           const { source, location } = row;
+          const uses = order.filter((i) => i === index).length;
           const label = source?.title || shortenIdentifier(row.id, ids);
           return (
             <li
@@ -110,6 +134,11 @@ export function Bibliography({
                     <bdi>{location}</bdi>
                   </p>
                 )}
+                {chapters && (
+                  <p className="text-sm font-medium">
+                    {uses ? m.cite_draft_uses({ count: uses }, o) : m.cite_draft_unused({}, o)}
+                  </p>
+                )}
                 {!source ? (
                   <p className="text-sm font-medium">{m.cite_unavailable({}, o)}</p>
                 ) : (
@@ -142,6 +171,7 @@ export function Bibliography({
                   )}
                   <span className="me-auto" />
                   <OrderActions
+                    removable={!chapters || !uses}
                     locale={locale}
                     index={index}
                     length={rows.length}
@@ -162,6 +192,7 @@ export function Bibliography({
 
 export function Output({
   rows,
+  chapters,
   locale,
   origin,
   start,
@@ -174,7 +205,8 @@ export function Output({
   rows: Row[];
   locale: Locale;
   origin: string;
-  start: 'text' | ExportReturn;
+  chapters: Chapter[] | undefined;
+  start: 'text' | 'inline' | ExportReturn;
   correct: (index: number, format: ExportReturn) => void;
   numbered: boolean;
   toggle: () => void;
@@ -222,7 +254,12 @@ export function Output({
             <TextPreview entry={checked} locale={locale} download={(text) => download(text, 'text')} />
           </TabsContent>
           <TabsContent value="inline" keepMounted={visited.includes('inline')} className="min-w-0">
-            <InlinePreview checked={checked} locale={locale} download={(text) => download(text, 'text')} />
+            <InlinePreview
+              chapters={chapters}
+              checked={checked}
+              locale={locale}
+              download={(text) => download(text, 'text')}
+            />
           </TabsContent>
           <TabsContent value="chicago" keepMounted={visited.includes('chicago')} className="min-w-0">
             <Chicago
@@ -281,10 +318,12 @@ function TextPreview({
 }
 
 function InlinePreview({
+  chapters,
   checked,
   locale,
   download,
 }: {
+  chapters: Chapter[] | undefined;
   checked: NonNullable<ReturnType<typeof formatBibliography>>;
   locale: Locale;
   download: (text: string) => void;
@@ -293,6 +332,11 @@ function InlinePreview({
   const first = useRef<HTMLSpanElement>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const { markers } = checked.inline;
+  const headings = chapters?.flatMap(({ title, passages }, i) =>
+    passages.map((_, j) =>
+      j === 0 ? [m.cite_draft_chapter({ number: i + 1 }, o), title].filter(Boolean).join(' · ') : '',
+    ),
+  );
   const ids = checked.sources.map(({ source }) => source.id);
   const citation = markers
     .filter((_, i) => selected.includes(i))
@@ -304,29 +348,36 @@ function InlinePreview({
         <legend className="mb-2 font-medium">{m.cite_inline_hint({}, o)}</legend>
         <div className="max-h-[34dvh] divide-y overflow-y-auto border-y">
           {markers.map(({ source, location, text }, index) => (
-            <Field key={index} orientation="horizontal">
-              <FieldLabel className="min-h-12 min-w-0 cursor-pointer gap-3 px-2 py-2">
-                <Checkbox
-                  ref={index === 0 ? first : undefined}
-                  checked={selected.includes(index)}
-                  onCheckedChange={(include) =>
-                    setSelected((current) => (include ? [...current, index] : current.filter((i) => i !== index)))
-                  }
-                />
-                <span className="min-w-0">
-                  <span className="block font-medium tabular-nums">
-                    <bdi dir="ltr">{text}</bdi>
-                    {!location && ' ' + m.cite_inline_whole({}, o)}
+            <Fragment key={index}>
+              {headings?.[index] && (
+                <h3 className="bg-muted px-2 py-1.5 text-sm font-semibold">
+                  <bdi>{headings[index]}</bdi>
+                </h3>
+              )}
+              <Field orientation="horizontal">
+                <FieldLabel className="min-h-12 min-w-0 cursor-pointer gap-3 px-2 py-2">
+                  <Checkbox
+                    ref={index === 0 ? first : undefined}
+                    checked={selected.includes(index)}
+                    onCheckedChange={(include) =>
+                      setSelected((current) => (include ? [...current, index] : current.filter((i) => i !== index)))
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-medium tabular-nums">
+                      <bdi dir="ltr">{text}</bdi>
+                      {!location && ' ' + m.cite_inline_whole({}, o)}
+                    </span>
+                    <span className="font-normal text-muted-foreground">
+                      <bdi>{source.title}</bdi> · {source.isbn ? 'ISBN ' + source.isbn : source.type}
+                      {checked.sources.some(
+                        (item) => item.source.id !== source.id && item.source.title === source.title,
+                      ) && ' · ' + shortenIdentifier(source.id, ids)}
+                    </span>
                   </span>
-                  <span className="font-normal text-muted-foreground">
-                    <bdi>{source.title}</bdi> · {source.isbn ? 'ISBN ' + source.isbn : source.type}
-                    {checked.sources.some(
-                      (item) => item.source.id !== source.id && item.source.title === source.title,
-                    ) && ' · ' + shortenIdentifier(source.id, ids)}
-                  </span>
-                </span>
-              </FieldLabel>
-            </Field>
+                </FieldLabel>
+              </Field>
+            </Fragment>
           ))}
         </div>
       </fieldset>
