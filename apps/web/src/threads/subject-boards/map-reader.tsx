@@ -7,15 +7,13 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowRight, Check, EyeOff, Expand, Layers, NotebookPen, PenLine, Search, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useAtlasSession } from '../../atlas/reader-session';
-import { postExplorationId, useExploration } from '../../atlas/progress';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { CopyDiscussionLink } from '../copy-discussion-link';
-import { MapCanvas, MapSymbol } from './map-canvas';
+import { MapCanvas } from './map-canvas';
+import { MapSymbol } from './map-symbol';
 import {
   initialMapView,
-  linkedMapView,
   mapChecks,
   markerHref,
   searchMarkers,
@@ -28,55 +26,7 @@ import {
 import { Preview } from './preview';
 import { usePreviews } from './preview-scope';
 
-type Props = { map: SubjectMap; source?: MapSource | undefined; immutable?: boolean; editing?: boolean };
 const action = 'ui-control-sm';
-
-export function MapReader(props: Props) {
-  const { identity } = useAtlasSession();
-  return <Explore key={JSON.stringify([identity, props.source])} {...props} />;
-}
-
-function Explore({ map, source, immutable, editing }: Props) {
-  const root = useRef<HTMLDivElement>(null);
-  const position = useRef<MapViewport | null>(null);
-  const [view, change] = useState(() => initialMapView(map));
-  const active = source && !editing ? postExplorationId(source) : null;
-  const progress = useExploration(active);
-
-  useEffect(() => {
-    if (!immutable || !source) return;
-    const follow = () => {
-      const linked = linkedMapView(source, map, window.location.hash);
-      if (!linked) return;
-      change(linked);
-      root.current?.scrollIntoView?.({ block: 'center' });
-    };
-    follow();
-    window.addEventListener('hashchange', follow);
-    return () => window.removeEventListener('hashchange', follow);
-  }, [immutable, source?.occurrenceId, map]);
-
-  return (
-    <MapFrame title={map.title} root={root}>
-      {(expanded) => (
-        <>
-          <MapExplorer
-            map={map}
-            source={source}
-            editing={editing}
-            expanded={expanded}
-            view={view}
-            position={position}
-            onChange={change}
-            progress={active ? progress : undefined}
-            details={(marker) => progress.note(marker.key)}
-          />
-          {progress.controls}
-        </>
-      )}
-    </MapFrame>
-  );
-}
 
 type ExplorerProps = {
   map: SubjectMap;

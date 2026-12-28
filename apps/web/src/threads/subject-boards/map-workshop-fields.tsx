@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Crosshair, Plus, Trash2, X } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { MapSymbol } from './map-canvas';
+import { MapSymbol } from './map-symbol';
 import {
   addLayer,
   canAppend,

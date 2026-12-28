@@ -34,7 +34,7 @@ const load = createServerFn({ method: 'GET', strict: false })
       return { status: 404, data: null };
     const blocks = mapBlocks(post.body.doc, { postId, revisionId }, data.occurrenceId);
     if (data.occurrenceId && blocks.length !== 1) return { status: 404, data: null };
-    const { revisionDocumentImage, revisionDocumentImageIds } = await import('../threads/exact-revision-media');
+    const { revisionDocumentImage, revisionDocumentImageIds } = await import('../threads/revision-images');
     const { loadDocumentMedia } = await import('../threads/document-media');
     const declared = revisionDocumentImageIds([post]);
     const uploads = new Set(blocks.map(({ map }) => map.upload));

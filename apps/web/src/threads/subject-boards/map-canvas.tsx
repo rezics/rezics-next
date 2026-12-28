@@ -1,6 +1,6 @@
-import { mapExtent, type MapLayer, type MapMarker, type MapPoint, type SubjectMap } from '@rezics/document';
+import { mapExtent, type MapMarker, type MapPoint, type SubjectMap } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Box, Flag, House, LocateFixed, MapPin, Minus, NotebookPen, Plus, Shrink, Star, UserRound } from 'lucide-react';
+import { LocateFixed, Minus, NotebookPen, Plus, Shrink } from 'lucide-react';
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { PreviewImages } from '../../editor/preview-images';
 import { m } from '../../paraglide/messages.js';
@@ -9,12 +9,8 @@ import { DocumentImageCaption } from '../document-image-credit';
 import type { DocumentImagePresentation } from '../document-media';
 import { selectDocumentImageInspectionVariant } from '../document-image-inspection';
 import { markerGroups, type MapViewport } from './map-reading';
+import { MapSymbol } from './map-symbol';
 import { useRetainedImage } from './preview-scope';
-
-export function MapSymbol({ icon }: { icon: MapLayer['icon'] }) {
-  const Icon = { pin: MapPin, star: Star, flag: Flag, home: House, chest: Box, person: UserRound }[icon];
-  return <Icon aria-hidden className="size-4 shrink-0" />;
-}
 
 type Props = {
   position?: RefObject<MapViewport | null> | undefined;

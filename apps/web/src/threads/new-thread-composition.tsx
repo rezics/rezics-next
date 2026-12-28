@@ -30,7 +30,7 @@ import { threadLocation } from './thread-href';
 import { draftFetch, PostComposer } from './composer';
 import { NewPostRank } from './subject-boards/rank-invitation';
 import { NewPostTemplate } from '../templates/insert-launch';
-import type { ReviewWriting } from './local-writing-draft';
+import type { ReviewWriting } from './contract/review-writing';
 import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewRatingSelection } from './review-rating-selection';
 import { ReviewRating } from './review-rating';

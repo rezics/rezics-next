@@ -3,9 +3,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { ReviewCopyResult, ReviewWriting } from '../threads/local-writing-draft';
+import type { ReviewCopyResult, ReviewWriting } from '../threads/contract/review-writing';
 import { ExistingReviewNotice } from '../threads/write-prompts';
-import { readSubjectPublicationPage } from '../threads/reads';
+import { readReviewDestination } from '../threads/review-destination-read';
 import { readMyRealmsPageForReview } from '../community/realm-actions';
 import { findJoinedRealm } from '../community/joined-realm-actions';
 import { JoinedRealmLookup, type JoinedRealmLookupProps } from '../community/joined-realm-lookup';
@@ -150,11 +150,10 @@ function WriteReviewVisitView({
       const { subjectId } = visit.target;
       const reader = visit.snapshot.subject;
       if (!reader) throw new Error('Missing reviewer');
-      // This is advice for a local copy. The route and the publish command still check admission.
-      const page = await readSubjectPublicationPage({
-        data: { expectedReaderSubject: reader, subjectId, placeId: destination.id, kind: 'review' },
-        signal: ticket.controller.signal,
-      });
+      const page = await readReviewDestination(
+        { expectedReaderSubject: reader, subjectId, placeId: destination.id },
+        ticket.controller.signal,
+      );
       if (!reviewEntryReadIsCurrent(ticket)) return;
       if (
         page.readerSubject !== reader ||
