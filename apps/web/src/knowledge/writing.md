@@ -178,6 +178,15 @@ Bound the plain-text draft at 64,000 UTF-16 units and 1,000 lines before
 allocating paragraph IDs. The preview is a copy of the verified reads,
 without a cross-record transaction. A later edit cannot rewrite that copy.
 
+The [weekly projection](memo-week-text.ts) keeps surrounding paragraphs
+and records each real task as numbered text. Read the checked state of
+each child independently. A path such as 1.1 refers to its parent in that
+memo. Label the status at review time, since the capture date need not be
+the completion date. Count labels against the same draft limits. Literal
+brackets remain prose. Hidden or unsupported material blocks the whole
+source, including previews of changed versions. Keep checklist conversion
+local to this [weekly account](../../../../docs/research/product-visits/weekchecks.md).
+
 The writer can review while a draft is open. Only a clean, available editor
 can take the copy. Transfer creates no save, tag, pin, import date or link.
 See the [seven-day comparison](../../../../docs/research/product-visits/journal.md)
