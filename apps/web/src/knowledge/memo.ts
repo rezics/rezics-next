@@ -40,7 +40,13 @@ export type MemoList =
   | { kind: 'history'; memoId: string };
 export type MemoTagLookup = { prefix: string; after?: string };
 export type MemoTagPage = { labels: string[]; more: boolean };
+export type MemoDirection = 'outgoing' | 'incoming';
+export type MemoRelation = { relationId: string; memo: MemoSummary | null };
+export type MemoRelationChange = { add: string; expectedTargetVersionId: string } | { remove: string };
+export type MemoRelations = { versionId: string; items: MemoRelation[]; next: string | null };
+type RelationQuery = { kind: 'relations'; memoId: string; direction: MemoDirection; cursor?: string };
 export type MemoQuery =
+  | RelationQuery
   | { kind: 'tags'; tagLookup: MemoTagLookup }
   | { kind: 'days'; dayBounds: string[] }
   | (MemoList & { cursor?: string })
@@ -53,6 +59,7 @@ export type MemoPage = {
 export type MemoFailure = { state: 'unavailable' | 'retired' | 'missing' | 'stale' };
 export type MemoResult =
   | MemoFailure
+  | { state: 'relations'; page: MemoRelations }
   | { state: 'tags'; page: MemoTagPage }
   | { state: 'days'; counts: number[] }
   | { state: 'page'; page: MemoPage }
@@ -61,6 +68,7 @@ export type MemoChange =
   | ({ kind: 'create'; body: DocumentSnapshot; originalCapturedAt?: string } & Partial<MemoOrganization>)
   | ({ kind: 'revise'; memoId: string; expectedVersionId: string; body?: DocumentSnapshot } & Partial<MemoOrganization>)
   | { kind: 'link'; memoId: string; expectedVersionId: string; link: { add: string } | { remove: number } }
+  | { kind: 'relation'; memoId: string; expectedVersionId: string; relation: MemoRelationChange }
   | { kind: 'trash' | 'restore'; memoId: string; expectedVersionId: string };
 export type MemoIntent = {
   change: MemoChange;
@@ -220,6 +228,16 @@ export function memoQuery(value: unknown): MemoQuery {
         ...(value.resolveLinks === false ? { resolveLinks: false as const } : {}),
       };
     if (cursor === undefined || token(cursor)) {
+      if (kind === 'relations' && isKnowledgeId(memoId)) {
+        const { direction } = value;
+        if (
+          (direction === 'outgoing' || direction === 'incoming') &&
+          Object.keys(value).every(
+            (key) => key === 'kind' || key === 'memoId' || key === 'direction' || key === 'cursor',
+          )
+        )
+          return { kind, memoId, direction, ...(cursor ? { cursor } : {}) };
+      }
       if (kind === 'search') {
         if (value.limit !== undefined && value.limit !== 1) throw new Error('Invalid memo search size');
         return {
@@ -275,6 +293,13 @@ export function memoChange(value: unknown): MemoChange {
         if (typeof remove === 'number' && Number.isInteger(remove) && remove >= 0 && remove < 16)
           return { kind, memoId, expectedVersionId, link: { remove } };
       }
+      if (kind === 'relation' && record(value.relation) && Object.keys(value).length === 4) {
+        const { add, expectedTargetVersionId, remove } = value.relation;
+        const fields = Object.keys(value.relation).length;
+        if (fields === 2 && isKnowledgeId(add) && add !== memoId && isKnowledgeId(expectedTargetVersionId))
+          return { kind, memoId, expectedVersionId, relation: { add, expectedTargetVersionId } };
+        if (fields === 1 && isKnowledgeId(remove)) return { kind, memoId, expectedVersionId, relation: { remove } };
+      }
     }
   }
   throw new Error('Invalid memo change');
@@ -308,7 +333,44 @@ export function matchesChecklist(tasks: MemoFilters['tasks'], counts: MemoSummar
   return !tasks || (!!counts && (tasks === 'any' || (tasks === 'open' ? counts.open > 0 : counts.open === 0)));
 }
 
-function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' | 'tags' }>, value: unknown): MemoResult {
+function readRevision(row: Record<string, unknown>): MemoRevision | null {
+  const { revisionId, savedAt, excerpt } = row;
+  return isKnowledgeId(revisionId) && date(savedAt) && typeof excerpt === 'string' && excerpt.length <= 320
+    ? { revisionId, savedAt, excerpt }
+    : null;
+}
+
+function readSummary(row: Record<string, unknown>, trashed: boolean): MemoSummary | null {
+  const { deletedAt, restoreUntil, pinned, tags: labels } = row;
+  const ids = receipt(row);
+  const revision = readRevision(row);
+  const capture = readCapture(row);
+  const checklist = readChecklist(row.checklist);
+  if (
+    !ids ||
+    !revision ||
+    !capture ||
+    checklist === null ||
+    typeof pinned !== 'boolean' ||
+    !tags(labels) ||
+    !(deletedAt === null || date(deletedAt)) ||
+    !(restoreUntil === null || date(restoreUntil)) ||
+    (trashed ? !deletedAt || !restoreUntil : deletedAt !== null || restoreUntil !== null)
+  )
+    return null;
+  return {
+    ...ids,
+    ...revision,
+    ...capture,
+    deletedAt,
+    restoreUntil,
+    pinned,
+    tags: labels,
+    ...(checklist && { checklist }),
+  };
+}
+
+function readPage(query: MemoList & { cursor?: string }, value: unknown): MemoResult {
   const failed = { state: 'unavailable' } as const;
   if (
     !record(value) ||
@@ -321,42 +383,19 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' | 'tags' }>,
   const seen = new Set<string>();
   for (const row of value.items) {
     if (!record(row)) return failed;
-    const { revisionId, savedAt, excerpt, deletedAt, restoreUntil, pinned, tags: labels } = row;
-    if (!isKnowledgeId(revisionId) || !date(savedAt) || typeof excerpt !== 'string' || excerpt.length > 320)
-      return failed;
-    const id = query.kind === 'history' ? revisionId : row.memoId;
+    const id = query.kind === 'history' ? row.revisionId : row.memoId;
     if (!isKnowledgeId(id) || seen.has(id)) return failed;
     seen.add(id);
     if (query.kind === 'history') {
-      items.push({ revisionId, savedAt, excerpt });
+      const revision = readRevision(row);
+      if (!revision) return failed;
+      items.push(revision);
       continue;
     }
-    const ids = receipt(row);
-    const capture = readCapture(row);
-    const checklist = readChecklist(row.checklist);
-    if (
-      !ids ||
-      checklist === null ||
-      (query.kind === 'search' && !matchesChecklist(query.filters.tasks, checklist)) ||
-      typeof pinned !== 'boolean' ||
-      !tags(labels) ||
-      !capture ||
-      !(deletedAt === null || date(deletedAt)) ||
-      !(restoreUntil === null || date(restoreUntil)) ||
-      (query.kind !== 'trashed' ? deletedAt !== null || restoreUntil !== null : !deletedAt || !restoreUntil)
-    )
+    const summary = readSummary(row, query.kind === 'trashed');
+    if (!summary || (query.kind === 'search' && !matchesChecklist(query.filters.tasks, summary.checklist)))
       return failed;
-    items.push({
-      ...ids,
-      savedAt,
-      excerpt,
-      ...capture,
-      deletedAt,
-      restoreUntil,
-      pinned,
-      tags: labels,
-      ...(checklist && { checklist }),
-    });
+    items.push(summary);
   }
   if (query.kind === 'search') {
     const { examined } = value;
@@ -365,6 +404,46 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' | 'tags' }>,
     return { state: 'page', page: { items, next: value.next, examined } };
   }
   return { state: 'page', page: { items, next: value.next } };
+}
+
+/** An incoming page can skip trashed sources. Only the writer can see a removable, unavailable slot. */
+function readRelations(query: RelationQuery, value: Record<string, unknown>): MemoResult {
+  const failed = { state: 'unavailable' } as const;
+  const { relations, examined, next } = value;
+  const limit = pageLimit({ kind: 'active' });
+  if (
+    !Array.isArray(value.items) ||
+    value.items.length ||
+    value.tagPage !== undefined ||
+    value.dayCounts !== undefined ||
+    !record(relations) ||
+    !isKnowledgeId(relations.versionId) ||
+    !Array.isArray(relations.items) ||
+    typeof examined !== 'number' ||
+    !Number.isInteger(examined) ||
+    examined < relations.items.length ||
+    examined > limit ||
+    (next !== null && (!token(next) || next === query.cursor || examined !== limit)) ||
+    (query.direction === 'outgoing' && examined !== relations.items.length)
+  )
+    return failed;
+  const items: MemoRelation[] = [];
+  const seen = new Set<string>();
+  const ids = new Set([query.memoId]);
+  for (const entry of relations.items) {
+    if (!record(entry) || !isKnowledgeId(entry.relationId) || seen.has(entry.relationId)) return failed;
+    const { relationId, memo } = entry;
+    seen.add(relationId);
+    if (memo === null && query.direction === 'outgoing') {
+      items.push({ relationId, memo: null });
+      continue;
+    }
+    const peer = record(memo) && readSummary(memo, false);
+    if (!peer || ids.has(peer.memoId)) return failed;
+    ids.add(peer.memoId);
+    items.push({ relationId, memo: peer });
+  }
+  return { state: 'relations', page: { versionId: relations.versionId, items, next } };
 }
 
 /** Resolve only currently disclosed slots, in one private request. Never retain an old preview or infer a link. */
@@ -390,6 +469,13 @@ async function memoLinks(client: KernelClient, ids: (string | null)[]): Promise<
 export async function readMemo(client: KernelClient, accountId: string, request: MemoQuery): Promise<MemoResult> {
   const memos = client.accounts({ accountId }).knowledge.memos;
   function retrieve() {
+    if (request.kind === 'relations') {
+      const { memoId, direction, cursor } = request;
+      return memos.$search.post(
+        { relations: { memoId, direction }, limit: pageLimit({ kind: 'active' }), ...(cursor ? { cursor } : {}) },
+        { fetch },
+      );
+    }
     if (request.kind === 'tags') return memos.$search.post({ tagLookup: request.tagLookup }, { fetch });
     if (request.kind === 'days') return memos.$search.post({ dayBounds: request.dayBounds }, { fetch });
     if (request.kind === 'read')
@@ -411,6 +497,8 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   if (result.status === 409 || result.status === 400) return { state: 'stale' };
   const value: unknown = result.data;
   if (result.status !== 200 || !record(value)) return { state: 'unavailable' };
+  if (request.kind === 'relations') return readRelations(request, value);
+  if (value.relations !== undefined) return { state: 'unavailable' };
   if (request.kind === 'tags') return readTags(request.tagLookup, value);
   if (value.tagPage !== undefined) return { state: 'unavailable' };
   if (request.kind === 'days') {
@@ -481,12 +569,15 @@ export async function writeMemo(client: KernelClient, { change, binding }: MemoI
         return memo.put({ ...basis, ...(change.body ? { body: change.body } : {}), ...organization(change) }, options);
       case 'link':
         return memo.put({ ...basis, link: change.link }, options);
+      case 'relation':
+        return memo.put({ ...basis, relation: change.relation }, options);
     }
   }
   const result = await send();
   if (result.status === 401 || result.status === 403) return { state: 'retired' };
   if (result.status === 412) return { state: 'conflict' };
-  if (result.status === 404) return { state: change.kind === 'link' ? 'rejected' : 'missing' };
+  if (result.status === 404)
+    return { state: change.kind === 'link' || change.kind === 'relation' ? 'rejected' : 'missing' };
   if (result.status === 400 || result.status === 413 || result.status === 422) return { state: 'rejected' };
   const ack = result.status === 200 && record(result.data) ? receipt(result.data) : null;
   if (!ack || (change.kind !== 'create' && ack.memoId !== change.memoId)) return { state: 'uncertain' };

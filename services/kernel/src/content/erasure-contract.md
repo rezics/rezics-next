@@ -86,7 +86,7 @@ The retention inventory follows.
 | `content.author_erasure_checkpoint` | Delete the continuation when installing a terminal receipt or removing either party, including after cancellation. | Up to 16 KiB of private progress per original operation until either transition. It supplies no terminal proof. | Operation update in the same transaction. |
 | `content.operation` | Clear every party field naming the account after its workflow is terminal. | The bound identity and any terminal receipt survive without the erased party. | Party-locator page. |
 | `content.reaction` and `content.reaction_liked_version` | Delete the account's reaction rows first; delete its exact source-version row only after the indexed reaction existence probe is empty. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
-| `content.knowledge_memo`, `content.knowledge_memo_tag` and `content.knowledge_memo_revision` | Drain revisions and their private text, digests, excerpts and Subject links. Delete the head, its folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) or the Knowledge participant. |
+| `content.knowledge_memo`, `content.knowledge_memo_tag`, `content.knowledge_memo_revision` and `content.knowledge_memo_relation` | Drain revisions with their private text, digests, excerpts and Subject links. Remove references in both directions. Delete the head, folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) or the Knowledge participant. |
 
 One content acknowledgement covers authored items, uploads, reactions, reports and moderation records. `none` means
 every bounded phase found no data; otherwise it is `erased`. A recent moderation statement adds the single
@@ -130,12 +130,15 @@ The first index seek is empty when no unheld memo is due.
 At account termination the [Knowledge phase](knowledge-account-erasure.ts) uses the unheld owner index before
 marking notebooks. It takes up to eight heads including active, recently trashed and partially purged memos.
 Once this index is empty, any remaining head in the full owner index keeps the step pending until release.
-The Content participant probes that full index again at final proof. The non-cascading revision foreign key
-prevents an orphan from escaping this proof.
+The Content participant probes that full index again at final proof. Revisions and both endpoints of
+each private reference have non-cascading foreign keys to their heads.
 
 Both paths [detach the head](knowledge-memo-erasure.ts) and set the purge marker before deleting children.
 One page deletes up to eight revisions across the locked heads, at most 16 MiB of canonical bytes plus bounded
-metadata. The database selects revision keys only. A separate indexed absence probe precedes each parent deletion.
+metadata. The database selects revision keys only. [Reference removal](knowledge-memo-purge-relations.sql)
+spends the remaining row budget across the incoming and outgoing indexes. A pair between two selected
+heads costs one deletion. A held endpoint keeps its own history when the other endpoint is purged.
+[Parent deletion](knowledge-memo-purge-finish.sql) checks for remaining revisions and both directions in a later statement.
 The next attempt seeks the remaining keys, so interruption after a full page or loss of the Work result cannot
 reopen the memo. A new hold preserves the remaining rows without restarting the 30-day window.
 
@@ -148,7 +151,7 @@ residual membership while a held sibling blocks completion.
 
 Each user command [enrolls the owner](knowledge-memo-history.ts) for one receipt and one change event.
 Receipts carry memo, revision and version IDs and a keyed request digest. The event subject is the memo ID
-and its data is empty. Neither copy contains text, excerpts, tags, pin state or Subject links. No workflow consumes the result.
+and its data is empty. Neither copy contains text, excerpts, tags, pin state, Subject links or peer IDs. No workflow consumes the result.
 At the account barrier [History](../history/adapters/watch-consumers.ts) checks the exact owner association
 before minimization. The outbox still requires effects settlement. Content completion cannot stand in for
 the shared-history acknowledgement.
