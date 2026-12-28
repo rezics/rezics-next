@@ -604,6 +604,27 @@ test('a stale save can only use a reviewed baseline, and the next edit can still
   expect(unexpected).toEqual([]);
 });
 
+test('a phone save between choosing a paragraph and staging it invalidates the entire decision', async () => {
+  const revise = (text: string) => fromPlainText(text, 'blocks', () => id(80));
+  const start = { ...chapter, body: revise('Two bells.') };
+  const local = revise('One bell.');
+  let head = start;
+  const { visit, unexpected } = setup(placed, { readDocument: async () => ok(head) });
+  await visit.open();
+  visit.edit({ title: 'Across the water', body: local });
+  head = { ...updated, body: revise('Three bells.') };
+  visit.observeHistoryHead(start, head.revisionId);
+  const before = visit.snapshot();
+  const comparison = await visit.compareLatest(before, new AbortController().signal);
+  expect(comparison?.changes?.map((row) => row.keep)).toEqual(['local', null]);
+  expect(await comparison?.apply(new Map())).toBeNull();
+  head = { ...head, revisionId: id(9), headRevisionId: id(9), title: 'Four bells' };
+  expect(await comparison?.apply(new Map([[0, 'latest']]))).toBeUndefined();
+  expect(visit.snapshot()).toBe(before);
+  expect(visit.canSave()).toBe(false);
+  expect(unexpected).toEqual([]);
+});
+
 test('same-account session replacement retires the draft and a late save cannot start a readback', async () => {
   let request: AbortSignal | undefined;
   const pending = Promise.withResolvers<{ ok: true; value: ReturnType<typeof exactTarget> }>();

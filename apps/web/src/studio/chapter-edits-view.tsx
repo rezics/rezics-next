@@ -1,4 +1,4 @@
-import { type DocumentSnapshot } from '@rezics/document';
+import type { DocumentSnapshot } from '@rezics/document';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
@@ -10,23 +10,42 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import type { ChapterChange, Side } from './chapter-edits';
 import { chapterEditsCopy } from './chapter-edits-copy';
+import type { ManuscriptPlacement } from './manuscript-editor-visit';
 import type { ManuscriptView } from './manuscript-contract';
 import { returnCopy } from './manuscript-return-copy';
 
 function Passage({ value, body, locale }: { value: ChapterChange['base']; body: DocumentSnapshot; locale: Locale }) {
   if (typeof value === 'string') return <bdi className="font-semibold">{value}</bdi>;
   if (!value.content?.length) return <span>¶</span>;
+  // Identical link labels can point to different destinations. Do not expose concealed links.
+  const links = value.attrs?.conceal
+    ? []
+    : value.content.flatMap((run) =>
+        run.marks?.some((mark) => mark.type === 'spoiler')
+          ? []
+          : (run.marks ?? []).flatMap((mark) =>
+              mark.type === 'link' && typeof mark.attrs?.href === 'string' ? [mark.attrs.href] : [],
+            ),
+      );
   return (
-    <DocumentBody
-      className="mx-0! min-w-0 text-base!"
-      document={{ ...body, doc: { ...body.doc, content: [value] } }}
-      locale={locale}
-    />
+    <>
+      <DocumentBody
+        className="mx-0! min-w-0 text-base!"
+        document={{ ...body, doc: { ...body.doc, content: [value] } }}
+        locale={locale}
+      />
+      {links.length > 0 && (
+        <p className="text-xs text-muted-foreground wrap-anywhere">
+          {m.thread_inspection_links_unit({}, { locale })} · <bdi>{links.join(' · ')}</bdi>
+        </p>
+      )}
+    </>
   );
 }
 
 export function ChapterChanges({
   changes,
+  placement,
   base,
   latest,
   locale,
@@ -34,6 +53,7 @@ export function ChapterChanges({
   apply,
 }: {
   changes: ChapterChange[];
+  placement: ManuscriptPlacement | undefined;
   base: ManuscriptView;
   latest: ManuscriptView;
   locale: Locale;
@@ -53,7 +73,17 @@ export function ChapterChanges({
           {copy.heading}
         </h3>
         <p className="text-sm">
-          <bdi>{latest.title}</bdi> ·{' '}
+          {placement?.chapterNumber
+            ? m.atlas_reader_chapter({ chapter: placement.chapterNumber.toLocaleString(locale) }, options) + ' · '
+            : null}
+          <bdi>{latest.title}</bdi>
+          {placement?.language && (
+            <>
+              {' '}
+              · <bdi>{placement.language}</bdi>
+            </>
+          )}{' '}
+          ·{' '}
           <ResourceIdentifier
             value={latest.documentId}
             label={m.knowledge_private_document_id({}, options)}
@@ -95,10 +125,12 @@ export function ChapterChanges({
                     className="min-w-0 rounded-md border px-3 pb-2 has-[[data-checked]]:border-foreground"
                   >
                     <FieldLabel htmlFor={id + side} className="flex min-h-11 w-full cursor-pointer items-center gap-2">
-                      <RadioGroupItem id={id + side} value={side} />
+                      <RadioGroupItem id={id + side} aria-describedby={id + side + '-text'} value={side} />
                       {copy[side]}
                     </FieldLabel>
-                    <Passage value={row[side]} body={base.body} locale={locale} />
+                    <div id={id + side + '-text'}>
+                      <Passage value={row[side]} body={base.body} locale={locale} />
+                    </div>
                   </div>
                 ))}
               </RadioGroup>

@@ -148,6 +148,7 @@ export function ManuscriptRecovery({
             {comparison.changes ? (
               <ChapterChanges
                 changes={comparison.changes}
+                placement={visit.selection.kind === 'chapter' ? visit.selection.placement : undefined}
                 base={state.saved}
                 latest={comparison.latest}
                 locale={locale}

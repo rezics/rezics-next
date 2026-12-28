@@ -224,10 +224,10 @@ function Editor({
   const [positionMissing, setPositionMissing] = useState(false);
   const [missed, setMissed] = useState(false);
   const [kept, setKept] = useState(false);
-  const [decision, setDecision] = useState<ChapterDecision>();
+  const [chapterDecision, setChapterDecision] = useState<ChapterDecision>();
   useLayoutEffect(() => {
-    if (decision && decision.staged !== state) setDecision(undefined);
-  }, [decision, state]);
+    if (chapterDecision && chapterDecision.staged !== state) setChapterDecision(undefined);
+  }, [chapterDecision, state]);
   const keptNotice = useRef<HTMLParagraphElement>(null);
   const desk = writingDeskCopy[locale];
   useLayoutEffect(() => {
@@ -841,7 +841,7 @@ function Editor({
             state={state}
             binding={binding}
             onKeep={(result) => {
-              setDecision(result);
+              setChapterDecision(result);
               setKept(true);
             }}
           />
@@ -850,10 +850,10 @@ function Editor({
       ) : null}
       {kept && dirty && !error && (
         <p tabIndex={-1} ref={keptNotice} role="status" className="studio-help">
-          {decision?.staged === state ? (
+          {chapterDecision?.staged === state ? (
             <>
               {returnCopy[locale].applied}{' '}
-              <Button type="button" variant="outline" className="ui-control" onClick={decision.undo}>
+              <Button type="button" variant="outline" className="ui-control" onClick={chapterDecision.undo}>
                 {m.editor_undo({}, options)}
               </Button>
             </>
