@@ -8,6 +8,24 @@ import { editorDOM } from './helpers/editor-dom.ts';
 
 const schema = getSchema(documentExtensionsForProfile('blocks'));
 
+test('passage counts use text code points across breaks and blocks after a long UTF-16 prefix', () => {
+  const heading = schema.node('heading', { level: 2 }, schema.text('A!'));
+  const prefix = '🚀 '.repeat(300);
+  const doc = schema.node('doc', null, [
+    heading,
+    schema.node('paragraph', null, [schema.text(prefix + '序 '), schema.node('hardBreak'), schema.text('👩‍🚀')]),
+    schema.node('paragraph', null, schema.text('，\u3000e\u0301!')),
+  ]);
+  const outline = editorOutline(doc);
+  expect(outline.characters).toBe(310);
+  expect(outline.charactersWithSpaces).toBe(612);
+  // From 序 through the combining accent, leaving the final punctuation out.
+  expect(outline.selectedCharacters(heading.nodeSize + 1 + prefix.length, doc.content.size - 2)).toEqual({
+    withoutSpaces: 7,
+    withSpaces: 9,
+  });
+});
+
 test('outline findings use stable document order and treat semantic inline content as nonempty', () => {
   const doc = schema.node('doc', null, [
     schema.node('heading', { id: 'opening', level: 2 }, schema.text('Opening')),

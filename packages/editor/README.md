@@ -33,6 +33,17 @@ even when the page cannot scroll further up. Replacement controls are absent.
 [Why reveal the inline match](../../docs/research/product-visits/revealfind.md) ·
 [Shared Find implementation](src/components/editor-find.tsx)
 
+## Count a passage
+
+The [built-in outline](src/components/editor-outline.tsx) compares a text selection or Select All
+with the [current document](../../docs/editor.md#count-a-passage). A host that supplies its own
+inspection keeps that view. The word estimate still uses the document text with separators.
+
+While the outline is open, its deferred document scan records [character totals](src/components/editor-character-counts.ts)
+at each text node and every 512 code points. A selection change looks up two ProseMirror positions
+by binary search and counts at most 512 code points per endpoint. The index belongs to that document
+revision. The comparison clears while edits catch up. Nothing is saved.
+
 ## Locate a saved passage
 
 Use `findSnapshotPassages(snapshot, phrase, start, limit)` with an admitted snapshot. Start at zero.

@@ -1,13 +1,15 @@
 'use client';
 
 import { countDocumentText } from '@rezics/document';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Editor } from '@tiptap/core';
 import type { Node as DocumentNode } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
+import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { ChevronDown, X } from 'lucide-react';
 import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
+import { characterIndex } from './editor-character-counts.ts';
 import { editorLabel, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { wordSegmenter } from './editor-text-segmentation.ts';
 
@@ -35,7 +37,7 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
   let totalIssues = 0;
   let previousLevel: number | null = null;
   let words = 0;
-  let characters = 0;
+  const textCounts = characterIndex();
   const segmenter = wordSegmenter(locale);
   doc.descendants((node, position, parent, index) => {
     if (node.type.name === 'heading') {
@@ -69,7 +71,7 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
     if (!node.isTextblock) return;
     const text = node.textBetween(0, node.content.size, '', ' ');
     const counts = countDocumentText(text);
-    characters += counts.characters;
+    textCounts.addBlock(node, position);
     if (segmenter && counts.needsSegmentation) {
       for (const segment of segmenter.segment(text)) if (segment.isWordLike) words += 1;
     } else {
@@ -85,7 +87,9 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
     issues,
     totalIssues,
     words,
-    characters,
+    characters: textCounts.total.withoutSpaces,
+    charactersWithSpaces: textCounts.total.withSpaces,
+    selectedCharacters: textCounts.between,
     minutes: Math.ceil(words / 220),
   };
 }
@@ -115,11 +119,20 @@ function LocalOutline({
   actions?: ReactNode;
   wordTarget?: EditorOutlineWordTarget | undefined;
 }) {
-  const doc = useEditorState({ editor, selector: ({ editor: current }) => current.state.doc });
-  const caret = useEditorState({ editor, selector: ({ editor: current }) => current.state.selection.head });
+  const { doc, selection } = useEditorState({
+    editor,
+    selector: ({ editor: { state } }) => ({ doc: state.doc, selection: state.selection }),
+    equalityFn: (a, b) => b !== null && a.doc === b.doc && a.selection === b.selection,
+  });
+  const caret = selection.head;
   const deferred = useDeferredValue(doc);
   const locale = editor.view.dom.getAttribute('lang') ?? undefined;
   const outline = useMemo(() => editorOutline(deferred, locale), [deferred, locale]);
+  const ready = deferred === doc;
+  const selected =
+    ready && !selection.empty && (selection instanceof TextSelection || selection instanceof AllSelection)
+      ? outline.selectedCharacters(selection.from, selection.to)
+      : null;
   const tree = useMemo(() => groupHeadings(outline.headings), [outline.headings]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const progressId = useId();
@@ -197,13 +210,52 @@ function LocalOutline({
 
   return (
     <>
+      <div className="grid min-w-0 gap-1">
+        <table aria-label={labels.characterCount} aria-busy={!ready} className="w-full text-sm tabular-nums">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="pb-1 text-start font-medium">
+                {labels.characterCount}
+              </th>
+              <th scope="col" className="pb-1 ps-2 text-end font-medium">
+                {labels.characterSelection}
+              </th>
+              <th scope="col" className="pb-1 ps-2 text-end font-medium">
+                {labels.characterDocument}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" className="py-0.5 text-start font-normal">
+                {labels.characterWithoutSpaces}
+              </th>
+              <td className="ps-2 text-end font-semibold">{selected?.withoutSpaces ?? '—'}</td>
+              <td className="ps-2 text-end">{ready ? outline.characters : '—'}</td>
+            </tr>
+            <tr>
+              <th scope="row" className="py-0.5 text-start font-normal">
+                {labels.characterWithSpaces}
+              </th>
+              <td className="ps-2 text-end font-semibold">{selected?.withSpaces ?? '—'}</td>
+              <td className="ps-2 text-end">{ready ? outline.charactersWithSpaces : '—'}</td>
+            </tr>
+          </tbody>
+        </table>
+        <details className="text-xs text-muted-foreground">
+          <NativeDisclosureSummary className="cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:ring-ring">
+            {labels.characterHelp}
+          </NativeDisclosureSummary>
+          <p className="pt-1 leading-relaxed">{labels.characterRules}</p>
+        </details>
+      </div>
       <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span>{labels.characterDocument}</span>
         {progressLabel ? (
           <label htmlFor={progressId}>{progressLabel}</label>
         ) : (
           <span>{editorLabel(labels.wordCount, { count: outline.words })}</span>
         )}
-        <span>{editorLabel(labels.characterCount, { count: outline.characters })}</span>
         <span>{editorLabel(labels.readingTime, { count: outline.minutes })}</span>
       </p>
       {progressLabel && target ? (
