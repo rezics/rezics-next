@@ -10,7 +10,7 @@ import { PassagePreview } from '../passage-preview';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { checkSource, duplicate, passages, sourceHref, type Source } from './evidence';
 import { checkCitation, type CitationCheck } from './citation-check';
-import { CitationContext, type CloseTrail } from './citation-context';
+import { CitationContext, type CloseTrail, type PairFailure } from './citation-context';
 import { currentIndex, VersionStatus } from './versions';
 import { ReferenceResults, type Position } from './reference-results';
 
@@ -24,11 +24,13 @@ function Reading({
   sources,
   add,
   preview,
+  comparing,
 }: {
   preview: RevisionLabel | undefined;
   source: Source;
   sources: Source[];
   add: () => void;
+  comparing: boolean;
 }) {
   const { document, request } = source;
   const choices = useMemo(() => (document ? passages(document) : []), [document]);
@@ -59,7 +61,7 @@ function Reading({
       {duplicate(sources, request) ? (
         <p className="text-sm">{m.research_duplicate()}</p>
       ) : sources.length >= sharedSourceLimit ? (
-        <p className="text-sm">{m.research_version_full()}</p>
+        !comparing && <p className="text-sm">{m.research_version_full()}</p>
       ) : (
         <Button type="button" className={knowledgeControl} onClick={add}>
           {m.research_add()}
@@ -85,6 +87,7 @@ export function ReferenceTrail({
   const [position, setPosition] = useState<Position>(first);
   const [current, setCurrent] = useState<Source | null>(null);
   const [check, setCheck] = useState<CitationCheck>();
+  const [pairFailure, setPairFailure] = useState<PairFailure>();
   const [pending, setPending] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const focus = useRef<string | null | undefined>(null);
@@ -111,6 +114,7 @@ export function ReferenceTrail({
     setPending(true);
     setCurrent(null);
     setCheck(undefined);
+    setPairFailure(undefined);
     setHistory(previous);
     setPosition(place.position);
     setPreview(place.preview);
@@ -165,6 +169,13 @@ export function ReferenceTrail({
       )}
       {pending ? (
         <p role="status">{m.knowledge_reference_loading()}</p>
+      ) : pairFailure ? (
+        <div className="space-y-3">
+          <p role="alert">{pairFailure === 'interrupted' ? m.knowledge_unavailable() : m.research_pair_changed()}</p>
+          <Button className={knowledgeControl} onClick={compare}>
+            {m.knowledge_retry()}
+          </Button>
+        </div>
       ) : current?.failure ? (
         <div className="space-y-3">
           <p role="alert">{current.failure === 'missing' ? m.research_missing() : m.knowledge_unavailable()}</p>
@@ -182,7 +193,13 @@ export function ReferenceTrail({
           {current ? (
             <div className={check ? 'grid gap-6 md:grid-cols-2' : ''}>
               <div className="min-w-0 space-y-3">
-                <Reading preview={preview} source={current} sources={sources} add={() => close(current.request)} />
+                <Reading
+                  comparing={!!check}
+                  preview={preview}
+                  source={current}
+                  sources={sources}
+                  add={() => close(current.request)}
+                />
                 {check ? (
                   <VersionStatus
                     version={check.version}
@@ -204,6 +221,12 @@ export function ReferenceTrail({
                   request={current.request}
                   close={close}
                   retry={compare}
+                  onFailure={(reason) => {
+                    setPairFailure(reason);
+                    setCheck(undefined);
+                    setCurrent({ request: current.request, comment: '' });
+                    focus.current = null;
+                  }}
                 />
               )}
             </div>
