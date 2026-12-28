@@ -83,6 +83,7 @@ export class Timeline {
         .then((next) => {
           if (
             next.generation !== this.page.generation ||
+            next.epoch !== this.page.epoch ||
             next.revision !== this.page.revision ||
             next.cursor !== this.page.cursor ||
             next.count !== this.page.count

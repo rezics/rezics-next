@@ -95,6 +95,28 @@ If a saved chapter becomes unavailable, the reader can retry or explicitly retur
 the opening. The reader needs current access to the destination and a writable save. Losing access
 does not move the cursor, erase visits or reveal the missing chapter's title.
 
+## Find a past choice
+
+In **My visits** in play or Contents, choose **Find choices**. Enter words from an answer,
+its reply or a chapter title. Results cover all recorded paths in this edition, newest first.
+The two visit numbers identify the decision and the arrival. Open a result to read the
+confirmed answers and replies leading to that arrival, including up to three earlier transitions.
+**Back to results** returns to the match. Closing the history leaves progress unchanged.
+[Two visits to the same desk](../../../../docs/research/product-visits/pathfind.md)
+
+[findDecisions](visit-search.ts) takes the current session, its reading, a phrase, the last
+child step to include (initially the save count) and an abort signal. Each request examines
+up to 32 visits in windows of eight and stops at eight hits. Pass a positive `next` to
+continue even after an empty window. Zero means the beginning. A decision can require a
+separate parent page and two admitted programs. Each action shares repeated reads in the
+bounded timeline and chapter caches. A complete scan is linear in recorded visits for fixed
+program and page limits.
+
+`reviewDecision` takes the same session, reading, a result step and a signal. Both operations
+check the save again, validate the selected options at the parent in the reading language
+and omit inaccessible transitions. A changed save requires a fresh reading. Queries and results
+stay in the open view. Neither operation loads prose, explores other options or writes the save.
+
 ## Route and spoilers
 
 [Local route](route-model.ts) loads up to six recent visits along a parent chain. The diagram initially
