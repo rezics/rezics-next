@@ -8,8 +8,8 @@ import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { type DirectoryFilter, useSubjectLookup } from './linked-subject-lookup';
 import { BrowseFieldsLink } from './field-directory';
-import { managedHref } from './managed-address';
-import { selectSubject, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
+import { classificationHref, managedHref } from './managed-address';
+import { selectSubject, type LinkedSubjectAddress } from './linked-subject-address';
 
 export const directoryPaging = cn(buttonVariants({ variant: 'outline' }), 'ui-control scroll-my-28');
 

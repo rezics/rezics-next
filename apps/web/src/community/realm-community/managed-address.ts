@@ -1,6 +1,6 @@
-import type { DiscussionClassificationsQuery } from '@rezics/client';
+import type { DiscussionClassificationsQuery, RealmDiscussionSubjectsQuery } from '@rezics/client';
 import { discussionQuery } from '../../threads/discussion-filter-values';
-import { directoryPosition, isSubjectId, linkedSubjectAddress, classificationHref } from './linked-subject-address';
+import { directoryPosition, isSubjectId, linkedSubjectAddress } from './linked-subject-address';
 
 export type ManagedFilters = Omit<DiscussionClassificationsQuery, 'fieldsOnly' | 'threadId'>;
 
@@ -80,6 +80,15 @@ export function managedAddress(params: URLSearchParams): ManagedFilters | undefi
     ...(answerStatus ? { answerStatus } : {}),
     ...(cursor ? { cursor } : {}),
   };
+}
+
+export function classificationHref(path: string, address: RealmDiscussionSubjectsQuery = {}) {
+  const params = new URLSearchParams({ view: 'classification' });
+  if (address.subjectType) params.set('type', address.subjectType);
+  if (address.subjectId) params.set('subject', address.subjectId);
+  if (address.directoryCursor) params.set('directoryCursor', address.directoryCursor);
+  if (address.subjectId && address.threadCursor) params.set('threadCursor', address.threadCursor);
+  return `${path}?${params}`;
 }
 
 export function managedHref(path: string, query: ManagedFilters = {}) {

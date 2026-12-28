@@ -1,5 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
-import { classificationDestination } from './managed-address';
+import { classificationDestination, classificationHref } from './managed-address';
 import { useClassificationVisit, type PrivateSelection } from './classification-visit';
 import type { LinkedDiscussionPage } from './linked-subject-address';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -25,7 +25,7 @@ import { useSubjectFilter } from './linked-subject-filter';
 import { BrowseFieldsLink } from './field-directory';
 import { LinkedSubjectReference } from './discovery-reference';
 import { LinkedSubjectDirectory, ManagedDirectoryLink, directoryPaging } from './linked-subject-directory';
-import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
+import { linkedSubjectAddress, type LinkedSubjectAddress } from './linked-subject-address';
 import { type SubjectView, useSubjectTrail } from './linked-subject-trail';
 
 function LinkedDiscussions({

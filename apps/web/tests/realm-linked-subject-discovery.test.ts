@@ -4,8 +4,8 @@ import {
   matchesSubjectSelection,
   linkedSubjectAddress,
   selectSubject,
-  classificationHref,
 } from '../src/community/realm-community/linked-subject-address';
+import { classificationHref } from '../src/community/realm-community/managed-address';
 
 const path = '/en/realms/by-address/readers';
 const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000050';
