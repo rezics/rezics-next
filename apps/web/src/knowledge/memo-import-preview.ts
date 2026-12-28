@@ -13,6 +13,7 @@ import { HostedImportError, hostedImportLimits as limits, openMemoArchive } from
 import { admitWriting } from '../threads/portable-writing';
 import { memoTag, validMemoTag, type MemoOrganization } from './memo';
 import { flomoEntries, flomoEntry } from './memo-flomo';
+import { memoTasks } from './memo-import-tasks';
 import { admitMemoBody, inert, readMemoText } from './memo-import-text';
 import { memoPortableBytes, memoPortableLimit, memoPortableVersion } from './memo-portable-format';
 import { readMemoDocument, type MemoLinks } from './memo-text-file';
@@ -35,6 +36,8 @@ type Source = {
   archived?: boolean;
   reply?: boolean;
   literal?: boolean;
+  tasks?: { total: number; checked: number; markedText: string };
+  orderedMarkers?: boolean;
   links?: MemoLinks;
 };
 export type ImportRow = Source & {
@@ -140,8 +143,15 @@ function localBody(source: Source, bytes: Uint8Array<ArrayBuffer>) {
           !result.repairs.attachments &&
           result.nodes <= limits.documentNodes &&
           inert(result.body.doc)
-        )
+        ) {
+          const tasks = memoTasks(text);
+          if (tasks?.orderedMarkers) source.orderedMarkers = true;
+          if (tasks?.total) {
+            source.tasks = { total: tasks.total, checked: tasks.checked, markedText: result.text };
+            return tasks.body;
+          }
           return normalizeDocument({ ...result.body, profile: 'text' });
+        }
       } catch {
         // This source can still be represented literally, including unsupported Markdown extensions.
       }
@@ -157,8 +167,11 @@ export function sourceLine(row: ImportRow) {
 
 /** Variants a previous import could have written. A matching opening is only a candidate. */
 export function copyTexts(row: ImportRow, text: string) {
-  if (!row.browser) return [text, text + '\n' + sourceLine(row)];
-  return row.browser.title ? [text, row.browser.title + '\n' + text] : [text];
+  if (row.browser) return row.browser.title ? [text, row.browser.title + '\n' + text] : [text];
+  const suffix = '\n' + sourceLine(row);
+  // Earlier imports kept [x] and [ ] in the paragraph, optionally with a source line.
+  if (row.tasks) return [text, text + suffix, row.tasks.markedText, row.tasks.markedText + suffix];
+  return [text, text + suffix];
 }
 
 export function importBody(row: ImportRow, keepSource: boolean, keepLinks = false, titles = true) {
@@ -188,7 +201,11 @@ class Review {
     const row: ImportRow = { ...source, number: this.rows.length + 1 };
     if (body) {
       const { text: original, byteLength } = admitMemoBody(body, this.bytes);
-      const variants = source.browser ? copyTexts(row, original) : [original];
+      const variants = source.browser
+        ? copyTexts(row, original)
+        : source.tasks
+          ? [original, source.tasks.markedText]
+          : [original];
       const keys = variants.map((text) => text.trim());
       this.bytes += byteLength;
       const first = keys.map((key) => this.first.get(key)).find(Boolean);

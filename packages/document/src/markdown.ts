@@ -111,6 +111,82 @@ const markdownParser = new MarkdownParser(
   },
 );
 
+// Only this parser carries source evidence across inline decoding. An escaped or
+// entity-encoded bracket can look identical to a task in the rendered paragraph.
+const taskParser = new MarkdownParser(
+  new Schema({
+    nodes: importSchema.spec.nodes.update('list_item', {
+      ...importSchema.spec.nodes.get('list_item')!,
+      attrs: { marker: { default: null } },
+    }),
+    marks: importSchema.spec.marks,
+  }),
+  markdownParser.tokenizer,
+  {
+    ...markdownParser.tokens,
+    // The document schema requires a positive start. Do not silently turn zero into one.
+    ordered_list: {
+      block: 'ordered_list',
+      getAttrs: (token) => ({ order: Number(token.attrGet('start') ?? 1) }),
+    },
+    list_item: {
+      block: 'list_item',
+      getAttrs: (_, tokens, index) => {
+        const inline = tokens[index + 2];
+        if (tokens[index + 1]?.type !== 'paragraph_open' || inline?.type !== 'inline') return null;
+        const marker = /^\[[ xX\t]\](?=[ \t\n])/u.exec(inline.content)?.[0];
+        return marker ? { marker } : null;
+      },
+    },
+  },
+);
+
+type TaskCounts = { total: number; checked: number; orderedMarkers: number };
+
+/** Opt in to editable bullet tasks. A numbered item keeps its number and literal marker. */
+export function fromMarkdownWithTasks(markdown: string, profile: DocumentProfile = 'blocks') {
+  const counts = { total: 0, checked: 0, orderedMarkers: 0 };
+  const body = parseMarkdown(markdown, profile, taskParser, counts);
+  return { body, ...counts };
+}
+
+// Split only between runs of different item kinds. Nested lists have already
+// been converted and stay under their own paragraph, including ordinary items.
+function taskLists(source: DocumentNode, list: DocumentNode, counts: TaskCounts): DocumentNode[] {
+  const runs: DocumentNode[] = [];
+  for (const [index, item] of list.content!.entries()) {
+    const marker = source.content![index]!.attrs?.marker;
+    const paragraph = item.content?.[0];
+    const first = paragraph?.content?.[0];
+    if (
+      typeof marker === 'string' &&
+      paragraph?.type === 'paragraph' &&
+      first?.type === 'text' &&
+      !first.marks?.length &&
+      first.text?.startsWith(marker) &&
+      /[ \t\n]/u.test(first.text.charAt(marker.length))
+    ) {
+      if (list.type === 'orderedList') counts.orderedMarkers++;
+      else {
+        const checked = /[xX]/u.test(marker);
+        counts.total++;
+        if (checked) counts.checked++;
+        item.type = 'taskItem';
+        item.attrs = { checked };
+        const rest = first.text.slice(marker.length + 1);
+        if (rest) first.text = rest;
+        else paragraph.content!.shift();
+      }
+    }
+    if (list.type === 'orderedList') continue;
+    const type = item.type === 'taskItem' ? 'taskList' : 'bulletList';
+    const run = runs.at(-1);
+    if (run?.type === type) run.content!.push(item);
+    else runs.push({ type, content: [item] });
+  }
+  return list.type === 'orderedList' ? [list] : runs;
+}
+
 // Provider replies use pipe tables and TeX delimiters. Keep those extensions
 // local to conversation imports. Math remains readable text in every profile.
 const transcript = commonMark().enable('table');
@@ -220,7 +296,12 @@ export function fromMarkdown(markdown: string, profile: DocumentProfile = 'block
   return parseMarkdown(markdown, profile, markdownParser);
 }
 
-function parseMarkdown(markdown: string, profile: DocumentProfile, parser: MarkdownParser): DocumentSnapshot {
+function parseMarkdown(
+  markdown: string,
+  profile: DocumentProfile,
+  parser: MarkdownParser,
+  tasks?: TaskCounts,
+): DocumentSnapshot {
   const extracted = extractFootnoteDefinitions(markdown);
   const source = parser.parse(extracted.body).toJSON() as DocumentNode;
   const marks = (items: DocumentMark[] | undefined): DocumentMark[] | undefined =>
@@ -250,6 +331,7 @@ function parseMarkdown(markdown: string, profile: DocumentProfile, parser: Markd
     };
     const children = node.content?.flatMap(convert);
     if (children) translated.content = children;
+    if (tasks && (type === 'bulletList' || type === 'orderedList')) return taskLists(node, translated, tasks);
     if (type === 'tableHeader' || type === 'tableCell')
       translated.content = [{ type: 'paragraph', content: children ?? [] }];
     // CommonMark images are inline; the Blocks profile gives each media object a stable block identity.

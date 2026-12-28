@@ -5,7 +5,11 @@ import { isKnowledgeId } from './private-knowledge';
 
 const format = 'rezics-memo-progress-v1';
 const maxBytes = 1024 * 1024;
-export type RecordedCopy = { receipt: MemoReceipt; addedLine?: boolean; verified?: 'same' | 'changed' | 'unavailable' };
+export type RecordedCopy = {
+  receipt: MemoReceipt;
+  addedLine?: boolean;
+  verified?: 'same' | 'markers' | 'changed' | 'unavailable';
+};
 export type RecordProposal = {
   review: ImportReview;
   recorded: Map<number, RecordedCopy>;
