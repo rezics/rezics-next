@@ -1,6 +1,7 @@
 import {
   startReadingChoices,
   mergeReadingChoices,
+  readingChoiceAlternates,
   type ChoiceEvidence,
   type ReadingSelection,
   type ReadingChoiceScan,
@@ -116,6 +117,7 @@ type Journey = { port: ChoicePort; selection: ReadingSelection; intent: string }
 function Choices({ rows, port, selection, intent }: Journey & { rows: ChoiceEvidence[] }) {
   const locale = getLocale();
   const copy = choiceCopy[locale];
+  const alternates = selection.source.kind === 'editions' ? undefined : readingChoiceAlternates(rows);
   return (
     <ol className="divide-y">
       {rows.map((row) => {
@@ -124,13 +126,20 @@ function Choices({ rows, port, selection, intent }: Journey & { rows: ChoiceEvid
         const subject = { id: book.subjectId, type: book.type, types: [book.type], label: title, cover: book.cover };
         const peers = rows.filter((v) => v.book.title === book.title).map((v) => v.book.subjectId);
         const reference = peers.length > 1 || !book.title ? shortenIdentifier(book.subjectId, peers) : null;
+        const first = alternates?.get(book.subjectId);
+        const kind =
+          book.type === 'schema:Book'
+            ? first
+              ? copy.sameWork
+              : m.library_books_work()
+            : first
+              ? copy.otherEdition
+              : m.library_books_edition();
         const description = [
-          book.type === 'schema:Book' ? m.library_books_work() : m.library_books_edition(),
           book.languages?.map((lang) => languageName(lang, locale) ?? lang).join(' / '),
           book.characterCount !== null
             ? m.book_overview_characters({ count: book.characterCount.toLocaleString(locale) })
             : null,
-          reference,
         ]
           .filter(Boolean)
           .join(' · ');
@@ -149,7 +158,22 @@ function Choices({ rows, port, selection, intent }: Journey & { rows: ChoiceEvid
                   <bdi>{title}</bdi> <ArrowUpRight aria-hidden className="inline size-4 text-muted-foreground" />
                   <span className="sr-only"> · {copy.open}</span>
                 </a>
-                <p className="text-muted-foreground">{description}</p>
+                <p className="text-muted-foreground">
+                  {kind}
+                  {first?.title && first.title !== book.title && (
+                    <>
+                      {' '}
+                      · <bdi>{first.title}</bdi>
+                    </>
+                  )}
+                  {description && ' · ' + description}
+                  {reference && (
+                    <>
+                      {' '}
+                      · <bdi className="inline-block max-w-full">{reference}</bdi>
+                    </>
+                  )}
+                </p>
                 <Experience row={row} selection={selection} />
               </div>
             </div>
@@ -217,7 +241,10 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
         }
         if (
           next.ended ||
-          (!throughEnd && next.matches.length === 5 && next.matches.every((row) => row.preferred.length === priorities))
+          (!throughEnd &&
+            next.matches.length === 5 &&
+            next.matches.every((row) => row.preferred.length === priorities) &&
+            (selection.source.kind === 'editions' || !readingChoiceAlternates(next.matches).size))
         )
           break;
       }
