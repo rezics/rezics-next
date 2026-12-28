@@ -2,28 +2,31 @@
 
 [Verification](../verification.md)
 
-Separate preparation, command execution and cleanup. First identify which stage failed and what the command actually reached.
+Identify the failed stage and what the command reached.
 
 ## Fast preflight for focused Kernel checks
 
-Kernel check, typecheck and client generation validate Main, Platform and Auth migration inputs
-before host selection. For a generic prepared command, run the same offline guard on the candidate.
+Kernel check, typecheck and client generation validate migrations before placement.
+For generic prepared commands run the offline preflight.
 
 ```sh
 bun services/kernel/scripts/migration-versions.ts
 ```
 
-For changes to route action or security declarations, use the no-database composition pattern in
-[`community-bootstrap.test.ts`](../../../services/kernel/test/composition/community-bootstrap.test.ts).
-Use `createKernelActionCatalogue` to catch declaration conflicts without compiling HTTP; only a mounted request
-and native fixtures prove response behavior or authorization.
+Record each store's SQL input digest with the installation revision. Shared SQL affects Main and Platform.
+After a publication notice, compare the affected inputs before reusing data. A matching version can hide
+an edited baseline. Digests alone cannot verify a running schema.
 
-On the same frozen candidate, pass multiple compatible test files to the owning command inside the admitted run,
-for example `bun scripts/check.ts --tests-only test/community/publication.test.ts test/community/ban-protected-http.test.ts`
-from `services/kernel`. The files share migration and SQL analysis setup, not mutable test databases. Group only
-cases that fit the existing admission budget and do not wait to fill a group. Keep independent source work running.
-An already-warm eligible host can reuse immutable SQL analysis for the exact schema and toolchain; a cold host may
-be the better choice when the warm host is busy. Do not bypass admission or reuse analyses across incompatible inputs.
+For route action or security changes follow
+[`community-bootstrap.test.ts`](../../../services/kernel/test/composition/community-bootstrap.test.ts).
+`createKernelActionCatalogue` catches declaration conflicts offline. Responses and authorization need a
+mounted request and native fixtures.
+
+Group compatible cases on one frozen candidate within the admission budget. From `services/kernel`,
+`bun scripts/check.ts --tests-only test/community/publication.test.ts test/community/ban-protected-http.test.ts`
+shares migrations and SQL analysis with separate test databases. Keep independent work running.
+Never delay work to fill a group or bypass admission. Reuse immutable SQL analysis only for the exact
+schema and toolchain. A cold host can win when a warm host is busy.
 
 Separate pressure wait and installer time from in-command SQL analysis and test execution. A dependency cache hit
 can still wait under host pressure. Below the admission trigger, preparation separately records pressure at or
@@ -34,31 +37,24 @@ scheduling or cache change a speedup.
 
 ## Placing independent performance checks
 
-Assign the next uncovered assertion before reserving a host. Batch cases that share an exact candidate and
-compatible setup, and carry forward settled receipts for unchanged cases. Place independent batches at the
-same time when host capacity allows. Keep each live check on its own frozen candidate, with documentation
-and further implementation in the working checkout.
+Assign an uncovered assertion before reserving a host. Batch compatible cases on a frozen candidate,
+reuse settled results for unchanged inputs and place independent batches concurrently when capacity
+permits. Keep edits and documentation in the working checkout.
 
-Use A for matched single-host capacity and C for focused Kernel, database and recovery batches. Use B for
-compatible Web or browser batches. These are placement preferences based on the available check hosts.
-When A has no scheduled capacity run, it can take an independent native batch. Check live host pressure,
-recent time to command start and exact cache availability before placement. Pin the best eligible host with
-`--allowed-hosts` when those observations favor it. A list of equally eligible hosts lets the runner rank
-them by available slots and memory, without weighting recent preparation time.
-For a pre-dispatch comparison, use the runner's placement probe across the configured hosts.
-It refreshes the pressure recovery state without starting a check or transferring source.
+Prefer A for matched capacity, C for Kernel, database and recovery, B for Web or browser.
+A can take native work when no capacity run is scheduled. Compare pressure, time to command start
+and exact cache availability. Use `--allowed-hosts` to pin a clear winner. Among eligible hosts
+placement ranks slots and memory without weighting recent preparation time.
+Probe eligibility and refresh pressure recovery without transferring source or starting work.
 
 ```sh
 bun -e 'import { answeringHosts, readHosts } from "./scripts/remote-check.ts"; console.log((await answeringHosts(readHosts(process.env.KERNEL_CHECK_REMOTE!))).map(({ name }) => name).join(","))'
 ```
 
-The probe reports eligible hosts in placement order. The check still acquires its own slot.
-For browser batches, also verify the pinned Playwright executable on the selected host.
-Native private-browser fixtures can require the full Chromium executable even when the
-headless shell serves ordinary browser checks.
-When reusing a receipt, compare the candidate's affected executable inputs before scheduling
-another cold preparation. Use the interval between placement and command start for independent
-source or evidence work.
+The probe lists eligible hosts in placement order. Checks still acquire a slot. Verify the pinned
+Playwright executable for browser work. Private fixtures can need full Chromium even when ordinary
+checks use the headless shell. Compare executable inputs before another cold preparation. Continue
+independent source and evidence work while waiting for command start.
 
 Follow the existing physical attempt through transport interruptions. The runner can rehome a staged check
 before slot acquisition. After acquisition, if preparation stalls, compare its reported phase and elapsed
