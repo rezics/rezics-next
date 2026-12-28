@@ -12,7 +12,7 @@ import type { VndbVisit } from '../../../library/personal-list-import/visit';
 import { m } from '../../../paraglide/messages.js';
 import { reviewBooks, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
-import { shelfCsv, revisedCsv, transferCsv, transferFixture } from './goodreads-transfer';
+import { changedShelves, shelfCsv, revisedCsv, transferCsv, transferFixture } from './goodreads-transfer';
 import { cataloguePreviews } from './catalogue';
 import { PageStory, PatternStory } from '../../page';
 
@@ -265,6 +265,17 @@ function GoodreadsStory({
           prepareSessionOnEntry
           prepareFixture={prepareCatalogue}
         />
+        {shelves && (
+          <aside className="mx-auto max-w-4xl px-4 pb-24 text-sm">
+            <a
+              className="underline"
+              download="changed-shelves.csv"
+              href={`data:text/csv,${encodeURIComponent(changedShelves)}`}
+            >
+              Revised CSV
+            </a>
+          </aside>
+        )}
         {dates && (
           <aside className="mx-auto max-w-4xl px-4 pb-24 text-sm">
             <a className="underline" download="dates.csv" href={`data:text/csv,${encodeURIComponent(datedSample)}`}>
@@ -462,5 +473,10 @@ export const CustomShelves: Story = {
       'library_label.assign',
     ],
   },
+  play: async ({ canvasElement }) => upload(canvasElement, shelfCsv),
+};
+
+export const WithoutLabelPermission: Story = {
+  args: { catalogue: true, shelves: true },
   play: async ({ canvasElement }) => upload(canvasElement, shelfCsv),
 };

@@ -10617,6 +10617,7 @@
   "library_goodreads_reviewed": "Elección revisada",
   "library_goodreads_shelves": "Estanterías personalizadas",
   "library_goodreads_shelf_open": "Etiquetar una estantería",
+  "library_goodreads_shelf_scope": "Cada edición se etiqueta por separado. Si algo falla, se conservan las asignaciones anteriores.",
   "library_goodreads_shelf_help": "Elige una estantería del CSV, una etiqueta privada existente y hasta ocho ediciones. Solo aparecen los libros que conservaste o añadiste.",
   "library_goodreads_shelf_change": "Cambiar estantería",
   "library_goodreads_shelf_empty": "No hay estanterías personalizadas que coincidan.",

@@ -10617,6 +10617,7 @@
   "library_goodreads_reviewed": "Choice reviewed",
   "library_goodreads_shelves": "Custom shelves",
   "library_goodreads_shelf_open": "Label a custom shelf",
+  "library_goodreads_shelf_scope": "Each edition is labeled separately. If a change fails, earlier assignments stay in place.",
   "library_goodreads_shelf_help": "Choose a CSV shelf, an existing private label and up to eight editions. Only books you kept or added are listed.",
   "library_goodreads_shelf_change": "Change shelf",
   "library_goodreads_shelf_empty": "No matching custom shelves.",

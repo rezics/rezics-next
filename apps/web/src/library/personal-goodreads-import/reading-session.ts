@@ -61,18 +61,7 @@ export async function readReading({
   if (!current() || preview.kind !== 'ok' || preview.value.total !== source.total || preview.value.after !== after)
     throw new Error('Preview unavailable');
   const row = preview.value.rows[ordinal - after - 1];
-  const match = row?.candidates.find((candidate) => candidate.id === targetId);
-  if (
-    !row ||
-    row.ordinal !== ordinal ||
-    !source.matches(row) ||
-    !row.rowToken ||
-    row.match === 'incomplete' ||
-    !match ||
-    match.existingState !== item.stateId ||
-    match.label !== item.edition.label
-  )
-    return 'blocked';
+  if (!source.matches(item, row)) return 'blocked';
 
   const api = port.history ?? history;
   const { viewer, requested, page } = await api.list(targetId, visit);

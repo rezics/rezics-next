@@ -52,14 +52,25 @@ function status(row: LabelRow) {
   }
 }
 
-function edition(item: Receipt) {
+function edition(item: Receipt, source: SourceEvidence) {
+  const author = source.author(item);
   return (
     <span className="grid min-w-0 flex-1 gap-1 text-sm wrap-anywhere">
       <span>
         {m.rwimportjump_position({ position: item.ordinal + 1 })} · <bdi>{item.title}</bdi>
       </span>
       <span className="text-muted-foreground">
-        <bdi>{item.edition.label}</bdi> · {item.state}
+        {author && (
+          <>
+            <bdi>{author}</bdi> ·{' '}
+          </>
+        )}
+        {item.title !== item.edition.label && (
+          <>
+            <bdi>{item.edition.label}</bdi> ·{' '}
+          </>
+        )}
+        {item.state}
       </span>
     </span>
   );
@@ -248,7 +259,7 @@ function ShelfChoices({
               : m.library_goodreads_shelf_open()}
         </DialogTitle>
         <DialogDescription>
-          {review ? m.library_selected_labels_partial() : m.library_goodreads_shelf_help()}
+          {review ? m.library_goodreads_shelf_scope() : m.library_goodreads_shelf_help()}
         </DialogDescription>
       </div>
       {!shelf ? (
@@ -295,20 +306,20 @@ function ShelfChoices({
               </Button>
             )}
             {review && label && (
-              <>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
                 <span>
                   → <bdi>{label.name}</bdi>
                 </span>
                 <ResourceIdentifier label={m.library_anilist_labels_native_label()} value={label.id} />
-              </>
+              </span>
             )}
           </div>
           {review ? (
             <ul className="divide-y border-y">
               {review.map((row) => (
                 <li key={row.item.ordinal} className="space-y-1 py-2 text-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    {edition(row.item)}
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    {edition(row.item, source)}
                     {reference(row.item)}
                   </div>
                   <p className="font-medium">{status(row)}</p>
@@ -328,7 +339,7 @@ function ShelfChoices({
                       const checked = selected.includes(item);
                       return (
                         <li key={item.ordinal} className="flex flex-wrap items-center gap-2 py-2">
-                          <div className="min-w-0 flex-1 basis-48">
+                          <div className="min-w-0 flex-1 basis-40">
                             <ImportCheck
                               id={id + item.ordinal}
                               checked={checked}
@@ -336,7 +347,7 @@ function ShelfChoices({
                                 !checked &&
                                 (selected.length >= size || selected.some((other) => other.targetId === item.targetId))
                               }
-                              label={edition(item)}
+                              label={edition(item, source)}
                               onToggle={(on) =>
                                 select(on ? [...selected, item] : selected.filter((other) => other !== item))
                               }
@@ -364,7 +375,7 @@ function ShelfChoices({
         )}
         {review && !done && ready.length > 0 && (
           <Button type="button" disabled={busy} onClick={() => run('apply')}>
-            {m.library_selected_labels_apply()}
+            {m.library_selected_labels_apply()} · {ready.length}
           </Button>
         )}
         {retry && (

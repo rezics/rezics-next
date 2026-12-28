@@ -6,6 +6,7 @@ import { ImportDetails } from '../personal-list-import/presentation';
 import { SubjectCover, rowRatio } from '../subject-row';
 import { useId, type ReactNode } from 'react';
 import { ImportAction as Button } from '../../features/import-review/controls';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -227,11 +228,22 @@ export function GoodreadsReviewRow({
           {row.title || m.library_goodreads_untitled()}
         </h3>
         <SourceEvidence item={row} />
-        {shelves && (
-          <p className="text-sm whitespace-pre-wrap">
-            {m.library_goodreads_shelves()} · <bdi>{shelves.join(' · ')}</bdi>
-          </p>
-        )}
+        {shelves &&
+          (shelves.join(' · ').length > 96 || shelves.length > 4 ? (
+            <NativeDisclosure label={m.library_goodreads_shelves()}>
+              <ul className="text-sm whitespace-pre-wrap">
+                {shelves.map((name) => (
+                  <li key={name}>
+                    <bdi>{name}</bdi>
+                  </li>
+                ))}
+              </ul>
+            </NativeDisclosure>
+          ) : (
+            <p className="text-sm whitespace-pre-wrap">
+              {m.library_goodreads_shelves()} · <bdi>{shelves.join(' · ')}</bdi>
+            </p>
+          ))}
         {saved && action && !decision && (
           <div className="mt-3 space-y-1 border-l-2 border-primary pl-3 text-sm">
             <p className="text-muted-foreground">{m.library_goodreads_previous({ position: saved.ordinal + 1 })}</p>

@@ -10617,6 +10617,7 @@
   "library_goodreads_reviewed": "Choix vérifié",
   "library_goodreads_shelves": "Étagères personnalisées",
   "library_goodreads_shelf_open": "Étiqueter une étagère",
+  "library_goodreads_shelf_scope": "Chaque édition reçoit son étiquette séparément. En cas d’échec, les attributions précédentes sont conservées.",
   "library_goodreads_shelf_help": "Choisissez une étagère du CSV, une étiquette privée existante et jusqu’à huit éditions. Seuls les livres conservés ou ajoutés apparaissent.",
   "library_goodreads_shelf_change": "Changer d’étagère",
   "library_goodreads_shelf_empty": "Aucune étagère personnalisée ne correspond.",
