@@ -149,7 +149,7 @@ export function Browse({
     () => browse(lib, filter, category, list.query, direction),
     [lib, filter, category, list.query, direction],
   );
-  const choices = useMemo(() => {
+  const { choices, hints } = useMemo(() => {
     // Compare the whole result before paging, including ties across a page boundary.
     const entries = results.filter((row) => row.entry);
     const repeated = identityPeers(
@@ -178,21 +178,22 @@ export function Browse({
         ];
       },
     );
+    const hints = new Map<string, string>();
     if (peers.size || matchedPrefixes.size) {
-      // Compare every visible result, even when another title shares the prefix.
-      const hints = searchPrefixes(entries.map(({ item }) => item));
-      for (const [item, hint] of hints) {
-        const prefix = matchedPrefixes.get(item);
-        if (!prefix && !peers.has(item)) continue;
-        const choice = choices.get(item) ?? placement(lib, item);
-        choice.hint = prefix && prefix.length > hint.length ? prefix : hint;
-        choices.set(item, choice);
+      // A different title can share the prefix. Never shorten what the user entered.
+      const prefixes = searchPrefixes(entries.map(({ item }) => item));
+      for (const item of peers.keys()) hints.set(item, prefixes.get(item)!);
+      for (const [item, prefix] of matchedPrefixes) {
+        const hint = prefixes.get(item)!;
+        hints.set(item, prefix.length > hint.length ? prefix : hint);
       }
     }
-    return choices;
+    return { choices, hints };
   }, [results, lib, filter, matchedPrefixes]);
   function choiceFor(item: string) {
     const choice = choices.get(item);
+    const hint = hints.get(item);
+    if (hint) return { ...(choice ?? placement(lib, item)), hint };
     if (choice) return choice;
     if (list.query || filter === 'trash' || (filter === 'all' && personal.places.get(item)?.folder))
       return placement(lib, item);
@@ -353,7 +354,7 @@ export function Browse({
             className="gap-y-2"
             filters={
               <>
-                <div className="min-w-0 flex-[1_1_17rem]">
+                <div className="min-w-0 flex-[1_1_18rem] lg:basis-64">
                   {list.input(
                     items.search,
                     index
@@ -365,7 +366,7 @@ export function Browse({
                   )}
                 </div>
                 {filter === 'all' && (
-                  <div className="flex min-w-0 flex-[1_1_6rem]">
+                  <div className="flex min-w-0 flex-[1_1_6.5rem]">
                     <Category
                       value={category}
                       change={(category) => {
@@ -381,7 +382,11 @@ export function Browse({
             sort={sortMenu('Sort items', results.length)}
             actions={
               filter === 'all' && (
-                <Button variant="ghost" className="ui-control px-2" onClick={() => edit({ kind: 'filter' })}>
+                <Button
+                  variant="ghost"
+                  className="ui-control px-2 @max-[22rem]/toolbar:px-1"
+                  onClick={() => edit({ kind: 'filter' })}
+                >
                   <ListFilter className="@max-[22rem]/toolbar:hidden" />
                   Save filter
                 </Button>
@@ -390,7 +395,7 @@ export function Browse({
           />
           {matchedPrefixes.size > 1 && (
             <p role="status" className="text-sm text-muted-foreground">
-              {matchedPrefixes.size} IDs match. Enter more of the ID to narrow the list.
+              {matchedPrefixes.size.toLocaleString()} IDs match. Type more characters.
             </p>
           )}
         </div>
@@ -506,15 +511,17 @@ export function Browse({
             title={empty}
             density={index ? 'page' : 'compact'}
             description={
-              list.query
-                ? undefined
-                : filter === 'favorites'
-                  ? 'Choose Organize on an item to mark it as a favorite.'
-                  : index && !canOrganize
-                    ? 'A vault editor can add shared folders and tags.'
-                    : index === 'folder'
-                      ? items.organize
-                      : undefined
+              filter === 'all' && category !== 'all'
+                ? 'Choose All types to include other item types.'
+                : list.query
+                  ? undefined
+                  : filter === 'favorites'
+                    ? 'Choose Organize on an item to mark it as a favorite.'
+                    : index && !canOrganize
+                      ? 'A vault editor can add shared folders and tags.'
+                      : index === 'folder'
+                        ? items.organize
+                        : undefined
             }
             icon={EmptyIcon && <EmptyIcon />}
             actions={

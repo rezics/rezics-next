@@ -115,9 +115,11 @@ and keep shared changes in details. The shortcut uses the visible summary and op
 existing dialog without loading the full item.
 
 Compare matching titles across the complete local result before taking each 50-row page.
-A tie can span rows 50 and 51. Walk both visible folder paths for repeated titles and
-sort only the remaining tied IDs for short references. For unique titles, resolve
-paths on the displayed page or for the selected item. This adds no per-row item fetches.
+A tie can span rows 50 and 51. Walk both visible folder paths for repeated titles. When
+a tie remains or a query matches an item ID, compare prefixes across the result, including
+other titles. Keep at least the characters the user entered through details and Organize.
+For unique titles, resolve paths on the displayed page or for the selected item. This adds
+no per-row item fetches. See [finding a displayed reference](../../docs/research/product-visits/finditem.md).
 
 ## REZICS Browser
 
