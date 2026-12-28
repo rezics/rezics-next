@@ -15,7 +15,7 @@ import { issuerOrigin } from '../src/issuer.ts';
 import { hostedWebsiteEndpoints } from '../src/website-origins.ts';
 import { withAuthTransport } from '../src/rate-limit.ts';
 import { sanitizedClientIp } from '../src/turnstile.ts';
-import { mountedWebsiteConfiguration, registerInferenceReviewer } from './website-composition.ts';
+import { mountedWebsiteConfiguration, registerUsageReviewers } from './website-composition.ts';
 import { accessActionCatalogue, declaredAccountActions } from '../../kernel/src/access/action-declarations.ts';
 import { vaultGrantorRegistration } from '../../kernel/scripts/vault-grantor.ts';
 
@@ -347,7 +347,7 @@ async function run() {
     });
     stopAuth = host.stop;
     service = host.service;
-    await registerInferenceReviewer(service, catalogue);
+    await registerUsageReviewers(service, catalogue);
     if (production.vault) {
       await service.internal.registerVaultClient(production.vault);
       await service.internal.registerClient(vaultGrantorRegistration);

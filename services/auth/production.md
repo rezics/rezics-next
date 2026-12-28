@@ -121,6 +121,14 @@ Already issued tokens keep their ordinary lifetime and Access checks. Use native
 immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
 Use the existing client reduction workflow before applying a smaller Website scope set.
 
+## Reviewing sponsored model usage
+
+The default action catalogue includes the [sponsored benchmark review](../kernel/docs/benchmark-providers.md#inspect-and-resolve-uncertain-usage).
+Account registers `rezics-benchmark-reviewer` with only `benchmark:reconcile` when that
+action is mounted. Website sign-in and hosted Wallet review both exclude that scope.
+An operator needs a direct account and Global permission. Registering the client does
+not enable a provider, grant an operator permission or authorize payment.
+
 ## Optional hosted inference
 
 Leave `AUTH_ECONOMY_INFERENCE` unset on first-public installations. A private deployment

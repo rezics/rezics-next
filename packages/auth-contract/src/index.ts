@@ -33,9 +33,15 @@ export * from './platform-admin.ts';
 /** The confidential first-party Website registration. */
 export const WEBSITE_CLIENT_ID = 'rezics-website';
 
-/** Publisher workers and inference reviewers use separate native registrations. */
+/** Provider recovery and Wallet recovery are independent operator responsibilities. */
+export const AI_USAGE_REVIEW_CLIENTS = Object.freeze({
+  'inference:reconcile': { clientId: 'rezics-inference-reviewer', displayName: 'REZICS inference review' },
+  'benchmark:reconcile': { clientId: 'rezics-benchmark-reviewer', displayName: 'REZICS benchmark review' },
+} as const);
+
+/** Publisher workers and usage reviewers use separate native registrations. */
 export function allowedWebsiteScope(scope: string): boolean {
-  return scope !== 'publishing_grant:claim' && scope !== 'inference:reconcile';
+  return scope !== 'publishing_grant:claim' && !Object.hasOwn(AI_USAGE_REVIEW_CLIENTS, scope);
 }
 
 /** Nonsecret first-party identity for the two Auth-page self-operation profiles. */

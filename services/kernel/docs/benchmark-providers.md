@@ -114,7 +114,8 @@ a free retry.
 
 ## Inspect and resolve uncertain usage
 
-1. Read `GET /v1/benchmarks/usage` with a direct staff account, the `benchmark:reconcile`
+1. Sign in through the [dedicated benchmark client](../../auth/production.md#reviewing-sponsored-model-usage).
+   Read `GET /v1/benchmarks/usage` with a direct staff account, the `benchmark:reconcile`
    scope and current permission on the Global Context. The response includes operator-wide
    daily `usage` and a separate `review` list of outstanding calls. Follow `usage.nextBefore`
    as `before` for up to 30 older UTC days and `review.nextAfter` as `after` for up to 20 more
