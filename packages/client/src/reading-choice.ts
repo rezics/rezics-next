@@ -3,6 +3,7 @@ import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import type { KernelClient } from './index.ts';
 import { readNextPage } from './read-next.ts';
+import { retryAfterSeconds } from './problem.ts';
 import { readBookCandidates, readBookShelf, readSelectedBooks, type BookShelfPage } from './reading-shelf.ts';
 import { readReadingSignals, ReadingSignalsError } from './reading-signals.ts';
 import {
@@ -96,7 +97,18 @@ async function loadBooks(
   accountId?: string,
   signal?: AbortSignal,
 ): Promise<ChoiceSourcePage> {
-  const request = { language, ...(signal && { signal }) };
+  // Cancel siblings and any later hydration once the source asks us to wait.
+  // The combined signal carries the same reason through optional shelf reads.
+  const pause = new AbortController();
+  const request = {
+    language,
+    signal: signal ? AbortSignal.any([signal, pause.signal]) : pause.signal,
+    onBusy(status: number, retryAfter: string | null): never {
+      const error = new ChoiceSourceError(status, retryAfterSeconds(retryAfter));
+      pause.abort(error);
+      throw error;
+    },
+  };
   const window = { ...request, ...(cursor && { cursor }) };
   switch (source.kind) {
     case 'shelf':
@@ -108,7 +120,7 @@ async function loadBooks(
       if (!accountId) throw new ChoiceSourceError(401);
       const queue = await readNextPage(
         client,
-        { accountId, ...(signal && { signal }) },
+        { accountId, signal: request.signal, onBusy: request.onBusy },
         { limit: 5, ...(cursor && { cursor }) },
       );
       const subjectIds = queue.members.flatMap((member) => (member.subjectId ? [member.subjectId] : []));

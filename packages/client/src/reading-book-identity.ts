@@ -2,6 +2,7 @@ import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezi
 import { canonicalQuantityDecimal } from '@rezics/filter';
 import type { KernelClient, SubjectRead } from './index.ts';
 import { isPlatformClosedError } from './platform-closed.ts';
+import { decodeKernelFailure } from './problem.ts';
 
 export class BookShelfError extends Error {
   constructor(readonly status: number) {
@@ -9,7 +10,27 @@ export class BookShelfError extends Error {
   }
 }
 
-export type BookSource = { language: string; signal?: AbortSignal };
+export type BookRead = {
+  signal?: AbortSignal;
+  /** A comparison can pause the whole window without changing ordinary optional shelf reads. */
+  onBusy?: (status: number, retryAfter: string | null) => never;
+};
+export type BookSource = BookRead & { language: string };
+
+// A parent selection's cursor belongs to its own index, never to a child read.
+export function bookReadOptions({ signal, onBusy }: BookRead): BookRead {
+  return { ...(signal && { signal }), ...(onBusy && { onBusy }) };
+}
+
+export function checkBookRead(input: BookRead, result: { status: number }) {
+  if (!input.onBusy) return;
+  input.signal?.throwIfAborted();
+  if (result.status !== 429 && result.status !== 503) return;
+  // A rejected fetch can be a synthetic 503. Only a native response is a busy signal.
+  const { status, retryAfter } = decodeKernelFailure(result);
+  if (status === 429 || status === 503) input.onBusy(status, retryAfter);
+}
+
 export type BookIdentity = {
   subjectId: string;
   type: 'schema:Book' | 'bf:Instance';
@@ -29,6 +50,7 @@ const countProperty = 'rezics:characterCount';
 const editionLimit = 4;
 
 function request({ signal }: BookSource) {
+  signal?.throwIfAborted();
   return { cache: 'no-store', redirect: 'manual', ...(signal && { signal }) } as const;
 }
 
@@ -101,6 +123,7 @@ async function workOfEdition(client: KernelClient, subject: Subject, source: Boo
     query: { property: workProperty, language: source.language, limit: 2 },
     fetch: request(source),
   });
+  checkBookRead(source, response);
   if (response.status === 401) throw new BookShelfError(401);
   const page = response.data;
   const row = page?.relations[0];
@@ -132,6 +155,7 @@ async function readIdentity(
     query: { language: source.language, includeViewerActions: false, includeDocuments: false },
     fetch: request(source),
   });
+  checkBookRead(source, response);
   if (response.status === 401) throw new BookShelfError(401);
   if (response.status !== 200 || !response.data || response.data.account) return null;
   const { subject, summary } = response.data;
@@ -175,6 +199,7 @@ export async function readBookEditions(client: KernelClient, workId: string, sou
     query: { property: workProperty, type: 'bf:Instance', language, limit: editionLimit, ...(cursor && { cursor }) },
     fetch: request(source),
   });
+  checkBookRead(source, response);
   if (response.status === 401) throw new BookShelfError(401);
   const page = response.data;
   if (

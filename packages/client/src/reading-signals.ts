@@ -9,7 +9,7 @@ import {
 } from '@rezics/operations/reading-signals';
 import { Value } from 'typebox/value';
 import type { KernelClient } from './index.ts';
-import { decodeKernelFailure, parseRetryAfterDeadline } from './problem.ts';
+import { decodeKernelFailure, retryAfterSeconds } from './problem.ts';
 
 export class ReadingSignalsError extends Error {
   constructor(
@@ -37,9 +37,7 @@ export async function readReadingSignals(
   if (result.status !== 200) {
     // A rejected fetch may have a synthetic 503. Only a real response can supply a retry deadline.
     const failure = decodeKernelFailure(result);
-    const now = Date.now();
-    const at = parseRetryAfterDeadline(failure.retryAfter, now);
-    throw new ReadingSignalsError(failure.status ?? 0, at && at > now ? Math.ceil((at - now) / 1000) : undefined);
+    throw new ReadingSignalsError(failure.status ?? 0, retryAfterSeconds(failure.retryAfter));
   }
   const { data } = result;
   if (!Value.Check(ReadingSignalsSchema, data) || data.subjectId !== subjectId) throw new ReadingSignalsError(502);

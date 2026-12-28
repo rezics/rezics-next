@@ -1,8 +1,9 @@
 import type { KernelClient } from './index.ts';
 import { decodeKernelFailure } from './problem.ts';
 import { BookShelfError, requireBook } from './reading-shelf.ts';
+import { checkBookRead, type BookRead } from './reading-book-identity.ts';
 
-export type ReadNextViewer = { accountId: string; authorization?: string; signal?: AbortSignal };
+export type ReadNextViewer = BookRead & { accountId: string; authorization?: string };
 export type ReadNextMember = {
   id: string;
   subjectId: string | null;
@@ -59,10 +60,12 @@ function options({ authorization, signal }: ReadNextViewer) {
 export async function readNextHeader(client: KernelClient, viewer: ReadNextViewer) {
   const { accountId } = viewer;
   if (!uuid.test(accountId) || viewer.authorization?.trim() === '') throw new ReadNextError(400);
-  const { status, data } = await client.collections.get({
+  const result = await client.collections.get({
     query: { curatorAccountId: accountId, ownerManagement: true, readNext: true, limit: 1 },
     ...options(viewer),
   });
+  checkBookRead(viewer, result);
+  const { status, data } = result;
   if (status !== 200 || !data) throw new ReadNextError(status === 200 ? 502 : status);
   if (
     data.readNext !== true ||
@@ -101,10 +104,12 @@ export async function readNextPage(
     if (cursor) throw new ReadNextError(409);
     return { ...header, members: [], next: null };
   }
-  const { status, data } = await client.collections({ collectionId }).members.get({
+  const result = await client.collections({ collectionId }).members.get({
     query: { view: 'FULL', limit, ...(cursor && { cursor }) },
     ...options(owner),
   });
+  checkBookRead(owner, result);
+  const { status, data } = result;
   if (status !== 200) throw new ReadNextError(status === 202 ? 503 : status);
   if (
     !data ||

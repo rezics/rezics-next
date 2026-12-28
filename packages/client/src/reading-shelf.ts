@@ -3,6 +3,9 @@ import { isPlatformClosedError } from './platform-closed.ts';
 import type { CopyPurchase, KernelClient } from './index.ts';
 import {
   BookShelfError,
+  bookReadOptions,
+  checkBookRead,
+  type BookRead,
   readBookEditions,
   readBookIdentity,
   type BookIdentity,
@@ -12,7 +15,7 @@ import {
 export type { BookIdentity, BookSource };
 export { BookShelfError, readBookIdentity };
 
-type Window = { cursor?: string; signal?: AbortSignal };
+type Window = BookRead & { cursor?: string };
 type Selection = BookSource & { cursor?: string; subjectId?: string };
 type Entry = {
   entryKnown: boolean;
@@ -85,7 +88,7 @@ async function optional<T>(task: Promise<T>, source: { signal?: AbortSignal }): 
 }
 
 async function holdingsPage(client: KernelClient, subjectId: string, input: Window) {
-  const { data, status } = await client.copies.get({
+  const result = await client.copies.get({
     query: {
       subjectId,
       status: 'owned',
@@ -96,6 +99,8 @@ async function holdingsPage(client: KernelClient, subjectId: string, input: Wind
     },
     fetch: fetchOptions(input.signal),
   });
+  checkBookRead(input, result);
+  const { data, status } = result;
   if (status !== 200 || !data || data.copies.length > historyLimit) throw new BookShelfError(status);
   const holdings = data.copies.map((copy): BookHolding => {
     if (copy.subjectId !== subjectId || copy.status !== 'owned') throw new BookShelfError(502);
@@ -128,10 +133,12 @@ async function holdingsPage(client: KernelClient, subjectId: string, input: Wind
 }
 
 async function sessionWindow(client: KernelClient, subjectId: string, input: Window) {
-  const { data, status } = await client.progressSessionDiscovery.get({
+  const result = await client.progressSessionDiscovery.get({
     query: { subjectId, limit: historyLimit, ...(input.cursor && { cursor: input.cursor }) },
     fetch: fetchOptions(input.signal),
   });
+  checkBookRead(input, result);
+  const { data, status } = result;
   if (status !== 200 || !data || data.viewerState !== 'signed_in' || data.progressSessions.length > historyLimit)
     throw new BookShelfError(status);
   return data;
@@ -198,10 +205,12 @@ export async function readBookHoldings(client: KernelClient, subjectId: string, 
   return holdingsPage(client, subjectId, input);
 }
 
-async function readEntry(client: KernelClient, subjectId: string, signal?: AbortSignal): Promise<Entry> {
+async function readEntry(client: KernelClient, subjectId: string, input: BookRead): Promise<Entry> {
   // An Entry point read can mask a denied grant as 404. An admitted exact list proves absence.
   const query = { scope: 'tracked' as const, subjectId, limit: 1 };
-  const { status, data } = await client.libraryRecords.get({ query, fetch: fetchOptions(signal) });
+  const result = await client.libraryRecords.get({ query, fetch: fetchOptions(input.signal) });
+  checkBookRead(input, result);
+  const { status, data } = result;
   if (status !== 200 || !data || data.next !== null || data.records.length > 1) throw new BookShelfError(status);
   const entry = data.records[0];
   if (!entry) return { entryKnown: true, state: null, revision: null, incarnationId: null };
@@ -215,20 +224,23 @@ async function editionHistory(
   client: KernelClient,
   { subjectId, workId }: BookIdentity,
   direct: ReadingSession[],
-  signal?: AbortSignal,
+  input: BookRead,
 ): Promise<'absent' | 'started' | 'completed' | null> {
+  const { signal } = input;
   signal?.throwIfAborted();
-  const { status, data } = await client.progressSessions.get({
+  const result = await client.progressSessions.get({
     query: { subjectId, view: 'BASIC', checkHistory: 'VERSION', limit: historyLimit },
     fetch: fetchOptions(signal),
   });
+  checkBookRead(input, result);
+  const { status, data } = result;
   if (status !== 200 || !data) throw new BookShelfError(status);
   // Both subject lists order by start and session ID. A changed page cannot prove absence.
   if (
     data.next !== null ||
     data.progressSessions.length !== direct.length ||
-    data.progressSessions.some((row, i) =>
-      row.subjectId !== subjectId || row.id !== direct[i]?.id || row.state !== direct[i]?.state,
+    data.progressSessions.some(
+      (row, i) => row.subjectId !== subjectId || row.id !== direct[i]?.id || row.state !== direct[i]?.state,
     )
   )
     return null;
@@ -238,7 +250,7 @@ async function editionHistory(
   // The guard cannot identify the parent or the state. Only the current unique work link
   // and an explicitly named, visible version can establish a positive. Keep its row on the work.
   signal?.throwIfAborted();
-  const work = await sessionWindow(client, workId, signal ? { signal } : {});
+  const work = await sessionWindow(client, workId, input);
   const linked = work.progressSessions.filter(
     (row) =>
       row.subjectId === workId &&
@@ -259,10 +271,10 @@ async function withRecords(
   observed?: Entry,
 ): Promise<BookCandidate> {
   const { subjectId } = identity;
-  // A caller can pass an extended selection. Its source cursor never belongs to a child list.
-  const first = source.signal ? { signal: source.signal } : {};
+  source.signal?.throwIfAborted();
+  const first = bookReadOptions(source);
   const [status, copies, history] = await Promise.all([
-    observed ?? optional(readEntry(client, subjectId, source.signal), source),
+    observed ?? optional(readEntry(client, subjectId, first), source),
     optional(holdingsPage(client, subjectId, first), source),
     optional(sessionsPage(client, subjectId, first), source),
   ]);
@@ -273,7 +285,7 @@ async function withRecords(
     (!!entry.state && ['in_progress', 'paused', 'dropped', 'completed'].includes(entry.state));
   const version =
     identity.type === 'bf:Instance' && !completed && history?.next === null
-      ? await optional(editionHistory(client, identity, history.sessions, source.signal), source)
+      ? await optional(editionHistory(client, identity, history.sessions, first), source)
       : 'absent';
   const known =
     entry.entryKnown &&
@@ -304,10 +316,12 @@ async function pairs<T, R>(rows: T[], project: (row: T) => Promise<R>): Promise<
 
 async function fromEverything(client: KernelClient, input: Selection, candidates: boolean): Promise<BookShelfPage> {
   const query = { scope: 'everything' as const, limit: subjectLimit, ...(input.cursor && { cursor: input.cursor }) };
-  const { data, status } = await client.libraryRecords.get({ query, fetch: fetchOptions(input.signal) });
+  const result = await client.libraryRecords.get({ query, fetch: fetchOptions(input.signal) });
+  checkBookRead(input, result);
+  const { data, status } = result;
   if (status !== 200 || !data || data.records.length > subjectLimit) throw new BookShelfError(status);
   let unavailable = 0;
-  const source = { language: input.language, ...(input.signal && { signal: input.signal }) };
+  const source = { language: input.language, ...bookReadOptions(input) };
   const rows = await pairs(data.records, async (row) => {
     if (!row.subject || row.subject.id !== row.subjectId) {
       unavailable++;
@@ -360,7 +374,7 @@ export function readBookCandidates(client: KernelClient, input: BookSource & { c
 /** Keep the selected Subject and its Work in view as the reader pages their confirmed editions. */
 export async function readBookShelf(client: KernelClient, input: Selection): Promise<BookShelfPage> {
   if (!input.subjectId) return fromEverything(client, input, false);
-  const source = { language: input.language, ...(input.signal && { signal: input.signal }) };
+  const source = { language: input.language, ...bookReadOptions(input) };
   const selected = await readBookIdentity(client, input.subjectId, source);
   if (!selected) throw new BookShelfError(404);
   const identities = new Map([[selected.subjectId, selected]]);

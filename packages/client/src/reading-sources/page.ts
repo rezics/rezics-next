@@ -1,5 +1,5 @@
 import * as t from 'typebox/type';
-import { parseRetryAfterDeadline } from '../problem.ts';
+import { retryAfterSeconds } from '../problem.ts';
 import type { BookIdentity, BookSource } from '../reading-book-identity.ts';
 import type { BookCandidate } from '../reading-shelf.ts';
 
@@ -28,9 +28,7 @@ export function request({ signal }: ChoiceWindow) {
 }
 
 export function retrySeconds(headers: ResponseInit['headers']) {
-  const now = Date.now();
-  const at = parseRetryAfterDeadline(new Headers(headers).get('retry-after'), now);
-  return at && at > now ? Math.ceil((at - now) / 1000) : undefined;
+  return retryAfterSeconds(new Headers(headers).get('retry-after'));
 }
 
 export function unavailable(result: { status: number; headers: ResponseInit['headers'] }) {

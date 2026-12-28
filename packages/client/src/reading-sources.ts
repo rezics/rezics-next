@@ -5,7 +5,7 @@ import type { Static } from 'typebox';
 import * as t from 'typebox/type';
 import { Value } from 'typebox/value';
 import type { KernelClient } from './index.ts';
-import { readBookEditions, readBookIdentity, type BookIdentity } from './reading-book-identity.ts';
+import { bookReadOptions, readBookEditions, readBookIdentity, type BookIdentity } from './reading-book-identity.ts';
 import { readSelectedBooks } from './reading-shelf.ts';
 import {
   ChoiceSourceError,
@@ -138,9 +138,9 @@ async function references(
   }
 }
 
-async function selectedBooks(client: KernelClient, { language, signal }: ChoiceWindow, subjectIds: string[]) {
-  const result = await readSelectedBooks(client, { subjectIds, language, ...(signal && { signal }) });
-  signal?.throwIfAborted();
+async function selectedBooks(client: KernelClient, input: ChoiceWindow, subjectIds: string[]) {
+  const result = await readSelectedBooks(client, { subjectIds, language: input.language, ...bookReadOptions(input) });
+  input.signal?.throwIfAborted();
   return new Map(result.books.map((book) => [book.subjectId, projectChoiceBook(book)]));
 }
 

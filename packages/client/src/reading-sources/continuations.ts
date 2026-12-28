@@ -2,6 +2,7 @@ import type { Static } from 'typebox';
 import * as t from 'typebox/type';
 import { Value } from 'typebox/value';
 import type { KernelClient } from '../index.ts';
+import { bookReadOptions } from '../reading-book-identity.ts';
 import { readBookIdentity, readSelectedBooks } from '../reading-shelf.ts';
 import {
   ChoiceSourceError,
@@ -91,7 +92,7 @@ export async function readContinuations(client: KernelClient, input: ChoiceWindo
     return result;
   }
 
-  const source = { language, ...(signal && { signal }) };
+  const source = { language, ...bookReadOptions(input) };
   const book = await readBookIdentity(client, row.subjectId, source);
   signal?.throwIfAborted();
   if (!book?.workId || book.type !== row.subject.type) {
