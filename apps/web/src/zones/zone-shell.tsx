@@ -79,7 +79,7 @@ import {
   ZoneReadingSections,
 } from './reading-sections';
 import { isBriefIntroduction, isZoneProse, isZoneLead, ZoneProse, ZoneLead } from './zone-prose';
-import { guidePage } from './guide-search';
+import { guidePage } from './guide-page';
 import { ZonePageNavigation } from './zone-page-navigation';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
