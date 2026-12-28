@@ -138,7 +138,12 @@ const preview = v.object({
 });
 
 /** One optional Subject read for the admitted page. Never substitute a redirect for a pinned work. */
-async function readWorkLabels(client: KernelClient, authorization: string, ids: Set<string>, signal: AbortSignal) {
+export async function readWorkLabels(
+  client: KernelClient,
+  authorization: string,
+  ids: Set<string>,
+  signal: AbortSignal,
+) {
   const labels = new Map<string, CheckpointWork & { kind?: 'book' | 'edition' | 'series' }>();
   try {
     const response = await client.subjects.previews.get({

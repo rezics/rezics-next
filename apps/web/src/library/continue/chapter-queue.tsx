@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, Check } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
@@ -13,6 +13,9 @@ import { csrfHeaders } from '../../session/browser-state';
 import { chapterMarks, chapterMarkScope, type ChapterMarks } from './chapter-marks';
 import { readChapterWindow, type ChapterWindow, type QueueChapter } from './chapter-queue-read';
 import type { AvailableChapter } from './hosted-checkpoint-comparison';
+import { orderLimit, samePick, type ReadingOrder, type ReadingPick } from './reading-order';
+import { readingOrderCopy } from './reading-order-copy';
+import { ReadingOrderPanel } from './reading-order-panel';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointItem } from './hosted-checkpoint-source';
 
 type WindowPosition = { direction: 'next' | 'previous'; cursor: string | undefined; trail: PageTrail };
@@ -22,7 +25,13 @@ type Place = {
   opposite: WindowPosition | undefined;
 };
 type Places = Map<string, Place>;
-export type ChapterQueueReturn = { subjectId: string; revision: string; occurrence: string; places: Places };
+export type ChapterQueueReturn = {
+  subjectId: string;
+  revision: string;
+  occurrence: string;
+  places: Places;
+  order?: ReadingOrder;
+};
 
 function saveKey(item: AvailableChapter) {
   return JSON.stringify([
@@ -34,7 +43,14 @@ function saveKey(item: AvailableChapter) {
     item.bodyLanguage ?? item.resolvedLanguage,
   ]);
 }
-export type QueueOwner = { viewer: string; current: () => boolean; returning?: ChapterQueueReturn | undefined };
+export type QueueOwner = {
+  viewer: string;
+  current: () => boolean;
+  returning?: ChapterQueueReturn | undefined;
+  order: ReadingOrder;
+  changeOrder: (order: ReadingOrder) => void;
+  startOrder: (href: string, selected: ChapterQueueReturn) => void;
+};
 export type OpenChapter = (event: MouseEvent<HTMLAnchorElement>, queue?: ChapterQueueReturn) => void;
 
 type Props = {
@@ -64,7 +80,7 @@ export function ChapterQueue({
   ...props
 }: Props & {
   items: HostedCheckpointItem[];
-  listRef: Ref<HTMLUListElement> | undefined;
+  listRef: ((node: HTMLElement | null) => void) | undefined;
 }) {
   const options = { locale: props.locale };
   const list = useRef<HTMLDivElement>(null);
@@ -85,36 +101,97 @@ export function ChapterQueue({
     list.current?.focus();
     list.current?.scrollIntoView({ block: 'start' });
   };
+  const { order, changeOrder } = props.owner;
+  const copy = readingOrderCopy[props.locale];
+  const choosing = order.mode === 'choose';
+  const reviewing = order.mode === 'review' && order.items.length > 0;
+  const changeMode = (mode: ReadingOrder['mode']) => {
+    changeOrder({ ...order, mode });
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: 'start' });
+  };
+  const review = order.items.length > 0 && !reviewing && (
+    <Button {...control} variant="default" onClick={() => changeMode('review')}>
+      {copy.title} · {order.items.length}/{orderLimit}
+    </Button>
+  );
   return (
-    <div ref={list} tabIndex={-1} className="scroll-mt-24 space-y-2 text-sm wrap-anywhere focus-visible:outline-ring">
-      <p className="text-muted-foreground">{m.chapterqueue_hint({}, options)}</p>
-      <ul ref={listRef} className="grid gap-x-8 lg:grid-cols-2">
-        {items.slice(start, start + 2).map((item, index) =>
-          item.availability === 'available' ? (
-            <Work key={saveKey(item)} {...props} places={places} item={item} />
-          ) : (
-            <li key={index} className="border-b py-3 text-muted-foreground">
-              {m.book_reader_checkpoint_withheld({}, options)}
-            </li>
-          ),
+    <div
+      ref={(node) => {
+        list.current = node;
+        listRef?.(node);
+      }}
+      tabIndex={-1}
+      className="scroll-mt-24 space-y-2 text-sm wrap-anywhere focus-visible:outline-ring"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {reviewing && (
+          <h3 className="me-auto font-semibold">
+            {copy.title} · {order.items.length}/{orderLimit}
+          </h3>
         )}
-      </ul>
-      {items.length > 2 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {start > 0 && (
-            <Button {...control} onClick={() => move(-2)}>
-              {m.chapterqueue_previous({}, options)}
-            </Button>
+        <Button
+          {...control}
+          variant={choosing ? 'secondary' : 'outline'}
+          aria-pressed={choosing}
+          onClick={() => changeMode(choosing ? 'browse' : 'choose')}
+        >
+          {choosing && <Check aria-hidden />}
+          {copy.choose}
+        </Button>
+        {review}
+      </div>
+      <p className="text-muted-foreground">
+        {reviewing ? copy.help : choosing ? copy.hint : m.chapterqueue_hint({}, options)}
+      </p>
+      {reviewing ? (
+        <ReadingOrderPanel
+          owner={props.owner}
+          locale={props.locale}
+          onOpen={(href, pick) =>
+            props.owner.startOrder(href, {
+              places,
+              subjectId: pick.subjectId,
+              revision: pick.revision,
+              occurrence: pick.occurrence,
+              order: { ...order, opened: pick },
+            })
+          }
+        />
+      ) : (
+        <>
+          <ul className="grid gap-x-8 lg:grid-cols-2">
+            {items.slice(start, start + 2).map((item, index) =>
+              item.availability === 'available' ? (
+                <Work key={saveKey(item)} {...props} places={places} item={item} />
+              ) : (
+                <li key={index} className="border-b py-3 text-muted-foreground">
+                  {m.book_reader_checkpoint_withheld({}, options)}
+                </li>
+              ),
+            )}
+          </ul>
+          {(items.length > 2 || review) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {review}
+              {start > 0 && (
+                <Button {...control} onClick={() => move(-2)}>
+                  {m.chapterqueue_previous({}, options)}
+                </Button>
+              )}
+              {items.length > 2 && (
+                <span className="text-muted-foreground tabular-nums">
+                  {start + 1}–{Math.min(items.length, start + 2)} / {items.length}
+                </span>
+              )}
+              {start + 2 < items.length && (
+                <Button {...control} onClick={() => move(2)}>
+                  {m.chapterqueue_more({}, options)}
+                </Button>
+              )}
+            </div>
           )}
-          <span className="text-muted-foreground tabular-nums">
-            {start + 1}–{Math.min(items.length, start + 2)} / {items.length}
-          </span>
-          {start + 2 < items.length && (
-            <Button {...control} onClick={() => move(2)}>
-              {m.chapterqueue_more({}, options)}
-            </Button>
-          )}
-        </div>
+        </>
       )}
     </div>
   );
@@ -239,7 +316,7 @@ function Work({
   }
   function open(event: MouseEvent<HTMLAnchorElement>, occurrence: string) {
     if (writing) return event.preventDefault();
-    openChapter(event, { places, subjectId, revision, occurrence });
+    openChapter(event, { places, subjectId, revision, occurrence, order: owner.order });
   }
   async function mark(chapter: QueueChapter, read: boolean) {
     const signal = active.current?.signal;
@@ -265,6 +342,52 @@ function Work({
   function toggle(row: QueueChapter) {
     const read = marks?.get(row.occurrence) === 'read';
     const tied = peers.get(row.occurrence);
+    if (owner.order.mode === 'choose' && page) {
+      const pick: ReadingPick = {
+        subjectId,
+        revision,
+        expected: page.edition,
+        direction: row === page.saved ? 'next' : direction,
+        cursor: row === page.saved ? undefined : cursor,
+        catalogueId: page.catalogueId,
+        language: page.language,
+        occurrence: row.occurrence,
+        body: row.body,
+      };
+      const { items } = owner.order;
+      const index = items.findIndex((entry) => samePick(entry, pick));
+      const full = index < 0 && items.length >= orderLimit;
+      const copy = readingOrderCopy[locale];
+      return (
+        <Button
+          {...control}
+          variant={index < 0 ? 'outline' : 'secondary'}
+          disabled={full}
+          aria-pressed={index >= 0}
+          onClick={() => {
+            if (full || !owner.current()) return;
+            const next = index < 0 ? [...items, pick] : items.filter((_, i) => i !== index);
+            owner.changeOrder({ items: next, mode: 'choose' });
+          }}
+        >
+          {index >= 0 ? (
+            <>
+              <Check aria-hidden />
+              {index + 1}
+              <span className="sr-only">{m.library_remove({}, options)}</span>
+            </>
+          ) : full ? (
+            copy.full
+          ) : (
+            copy.add
+          )}
+          <span className="sr-only">
+            {' '}
+            · {title} · {row.title} {tied && shortenIdentifier(row.occurrence, tied)}
+          </span>
+        </Button>
+      );
+    }
     return (
       marks && (
         <Button
