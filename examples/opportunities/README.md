@@ -505,6 +505,7 @@ bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .tem
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
 bun examples/opportunities/catalogue.ts --updates-since HEAD~1 > .temp/changes.research-table.json
 bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
+bun examples/opportunities/catalogue.ts --without-idea --fit Direct > .temp/ungrouped.research-table.json
 bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
 ```
 
@@ -513,6 +514,12 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
   with an [article name](../../docs/research/opportunities/reading.md) without the extension.
   Fit and topic describe a job. A proposal can include different fits or topics.
   Use `--ideas --trials` to read the corresponding proposals.
+- **Find jobs outside the proposals.** Use `--without-idea` on the job list.
+  It excludes every case linked directly from a current proposal, even on another
+  page or in a different topic. Two jobs can share a tool and still address
+  different people. Add `--fit Direct` to try writing instructions for an existing
+  action. Add `--updates-since` to narrow this result to new or revised jobs.
+  Removing a link in a proposal alone leaves the job unchanged.
 - **Revisit a proposal.** With `--ideas`, `--owner` and `--since` follow direct links
   in each proposal and in the jobs it names. For example, an owner can be one case
   including its anchor, or the same Research table guide linked by several cases.

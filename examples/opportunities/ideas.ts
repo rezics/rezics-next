@@ -35,7 +35,7 @@ export function ideaLayout(updates: boolean) {
 export async function productIdeas(cases: Candidate[], before?: Map<string, string>) {
   const byPath = new Map(cases.map((item) => [item.row.source, item]));
   const text = await Bun.file(new URL('../../' + ideaFile, import.meta.url)).text();
-  const ideas: Candidate[] = [];
+  const ideas: (Candidate & { jobs: string[] })[] = [];
   let priority = 0;
   for (const section of sections(ideaFile, text)) {
     const { group, title, body, path } = section;
@@ -53,6 +53,7 @@ export async function productIdeas(cases: Candidate[], before?: Map<string, stri
     const change = changeSince(before, section) ?? (jobs.some((job) => job.change) ? 'Linked case' : undefined);
     const sources = [...citations, ...jobs.flatMap((job) => job.sources)];
     ideas.push({
+      jobs: paths,
       ...(change && { change }),
       links: [...new Set([...direct, ...jobs.flatMap((job) => job.links)])],
       sources: [...new Map(sources.map((url) => [url.href, url])).values()],

@@ -125,6 +125,9 @@ revision you reviewed to read added and revised cases. Use `--trials` for the fi
 across all pages. With `--ideas`, follow the same change from a job to the
 [proposal](research/index/switching.md) that relies on it. A proposal can stay
 unchanged while one of its linked cases gains a shorter way to finish.
+Try `--without-idea --fit Direct` for jobs that already work and have no direct
+link from a proposal. Start by showing someone how to finish once. Ask what they
+would use the second time before grouping several jobs into a product.
 Open the separate **product visits** table to see
 which existing studies share a section, a file or no link with these cases. A missing link
 is a reason to investigate. Count a distinct job only when the person's decision differs.

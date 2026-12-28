@@ -28,6 +28,7 @@ const { values } = parseArgs({
     sources: { type: 'boolean' },
     visits: { type: 'boolean' },
     ideas: { type: 'boolean' },
+    'without-idea': { type: 'boolean' },
   },
 });
 const page = Number(values.page);
@@ -36,7 +37,10 @@ const domain = values.domain?.toLowerCase().replace(/^www\./, '');
 if (domain !== undefined && !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))
   throw new Error('Use a public domain such as fandomshelf.com with --domain.');
 const revision = values['updates-since'];
-const jobFilter = values.fit !== undefined || values.topic !== undefined || values.trials || revision !== undefined;
+const unlisted = values['without-idea'];
+if (unlisted && (values.ideas || values.visits)) throw new Error('Use --without-idea with individual jobs only.');
+const jobFilter =
+  values.fit !== undefined || values.topic !== undefined || values.trials || revision !== undefined || unlisted;
 if (values.visits && (jobFilter || values.ideas))
   throw new Error('Combine --visits only with --owner, --domain, --since, --sources or --page.');
 if (values.ideas && (values.fit !== undefined || values.topic !== undefined))
@@ -104,7 +108,10 @@ const entries = values.visits ? await productVisits(cases) : values.ideas ? awai
 if (before?.size && page === 1) {
   console.error(`${before.size} earlier links are absent from the current catalogue. Check for moves or removals.`);
 }
+// Compare direct case links across all current proposals before narrowing the jobs.
+const covered = unlisted ? new Set((await productIdeas(cases)).flatMap(({ jobs }) => jobs)) : undefined;
 const selected = entries.filter(({ row, change }) => {
+  if (covered?.has(row.source)) return false;
   if (before && !change) return false;
   if (selectedFit && row.answers?.p1 !== selectedFit) return false;
   if (values.topic && row.answers?.p2 !== values.topic) return false;
