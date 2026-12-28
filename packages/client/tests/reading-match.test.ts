@@ -224,6 +224,7 @@ test('the agent bookshelf keeps status-only imports, completed sessions and a pu
   const claims = new Map([imported, edition].map((id) => [id, fact(link, 'wikibase-item', work)]));
   const requests: Request[] = [];
   let expired = false;
+  let busy = false;
   function reply(request: Request) {
     const { pathname, searchParams } = new URL(request.url);
     const subjectId = searchParams.get('subjectId');
@@ -232,6 +233,7 @@ test('the agent bookshelf keeps status-only imports, completed sessions and a pu
         records: [entry(imported, 'completed'), entry(work, null), entry(edition, 'planned')],
         next: null,
       });
+    if (busy && pathname === '/v1/copies') return json(429, {}, { 'Retry-After': '8' });
     if (pathname === '/v1/copies')
       return json(200, {
         copies:
@@ -333,6 +335,14 @@ test('the agent bookshelf keeps status-only imports, completed sessions and a pu
       (request) => request.method === 'GET' && request.headers.get('authorization') === 'Bearer test-only',
     ),
   ).toBeTrue();
+  requests.length = 0;
+  busy = true;
+  await expect(agent.call('reading_choices', selection)).rejects.toThrow('Wait before repeating');
+  const window = requests.filter((request) => new URL(request.url).pathname === '/v1/copies');
+  expect(window.length).toBeGreaterThan(0);
+  expect(window.every((request) => request.signal.aborted)).toBeTrue();
+  expect(requests.some((request) => request.url.includes('/readingSignals'))).toBeFalse();
+  busy = false;
   expired = true;
   await expect(agent.call('reading_choices', selection)).rejects.toThrow('access');
 });
