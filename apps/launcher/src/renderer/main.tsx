@@ -44,6 +44,8 @@ import {
   bundledInstancePresentation,
   bundledLibraryPanels,
 } from '../plugins/builtin-plugins';
+import { JournalVisit } from '../plugins/visual-novel/journal';
+import { useJournalDeparture } from '../plugins/visual-novel/journal-departure';
 import { MinecraftPreparationActivity, useMinecraftPreparations } from '../plugins/minecraft/preparation';
 import { Failure, Pending, useAction } from './actions';
 import {
@@ -124,17 +126,30 @@ function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
   const accountId = useDeviceAccount();
   const accountName = useDeviceAccountName();
-  const [view, setView] = useState<View>({ type: 'installed' });
+  const [view, commitView] = useState<View>({ type: 'installed' });
+  const journal = useJournalDeparture();
+  const { protect } = journal;
+  const setView = useCallback(
+    (next: View, prepare?: () => void) => {
+      const navigate = () => {
+        prepare?.();
+        commitView(next);
+      };
+      if (next.type === 'game' && view.type === 'game' && next.instance.id === view.instance.id) navigate();
+      else protect(navigate);
+    },
+    [view, protect],
+  );
   const [railOpen, setRailOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  if (offline && (view.type === 'library' || view.type === 'open-source')) setView({ type: 'installed' });
+  if (offline && (view.type === 'library' || view.type === 'open-source')) commitView({ type: 'installed' });
   const handoff = useContext(InstallHandoff);
   // Commit the destination before the previous review's passive cleanup runs.
   useLayoutEffect(() => {
     if (handoff) handoff.current = view.type === 'downloads';
   }, [handoff, view.type]);
   const positions = useRef(new Map<string, number>());
-  const workspaces = useWorkspaces((id) => setView({ type: 'installed', restore: id }));
+  const workspaces = useWorkspaces((id) => commitView({ type: 'installed', restore: id }), protect);
   const { active, includes } = workspaces;
   const lastView = useRef(view);
   const content = useRef<HTMLElement>(null);
@@ -181,17 +196,23 @@ function Launcher({ account }: { account: ReactNode }) {
   const hasGames =
     active.rule === 'games' || active.rule === 'all' || active.included.some((key) => key.startsWith('game:'));
   const gameWorkspace = active.rule === 'games';
-  const library = useLibraryState(
+  const shelf = useLibraryState(
     api,
     (id) => {
       if (id !== active.id) workspaces.switchTo(id);
-      else openInstalled();
+      else commitView({ type: 'installed' });
     },
     active.id,
     includesGame,
     hasGames ? active.id : 'all',
     gameWorkspace,
   );
+  // Defer filter and workspace changes along with the destination so Stay preserves the shelf.
+  const library: LibraryState = {
+    ...shelf,
+    browse: (...args) => protect(() => shelf.browse(...args)),
+    change: (filter) => protect(() => shelf.change(filter)),
+  };
   const tools = useCreativeTools(api);
   const apps = useApplications(library, tools, workspaces);
   const [adding, setAdding] = useState(false);
@@ -201,8 +222,9 @@ function Launcher({ account }: { account: ReactNode }) {
       setView({ type: 'tool', id: tool.id });
       return;
     }
-    if (library.current || !apps.visibleTools?.some((t) => t.id === tool.id)) library.browse();
-    setView({ type: 'installed', toolId: tool.id });
+    setView({ type: 'installed', toolId: tool.id }, () => {
+      if (library.current || !apps.visibleTools?.some((t) => t.id === tool.id)) shelf.browse();
+    });
   };
   const gameShelf = gameWorkspace || (hasGames && !!library.current);
   const hasTools = !!apps.scopedTools?.length;
@@ -250,7 +272,7 @@ function Launcher({ account }: { account: ReactNode }) {
       if (
         (event.ctrlKey || event.metaKey) &&
         event.key.toLowerCase() === 'f' &&
-        !document.querySelector('[role="dialog"]')
+        !document.querySelector('[role="dialog"], [role="alertdialog"]')
       ) {
         event.preventDefault();
         // The next keystroke can arrive before the next animation frame.
@@ -266,7 +288,7 @@ function Launcher({ account }: { account: ReactNode }) {
       api.onInstalledChanged((archivedInstanceIds) => {
         reloadInstances();
         if (archivedInstanceIds?.length) {
-          setView((current) =>
+          commitView((current) =>
             current.type === 'game' && archivedInstanceIds.includes(current.instance.id)
               ? { type: 'installed' }
               : current,
@@ -275,7 +297,7 @@ function Launcher({ account }: { account: ReactNode }) {
       }),
     [api, reloadInstances],
   );
-  const openTasks = useCallback(() => setView({ type: 'downloads' }), []);
+  const openTasks = useCallback(() => protect(() => commitView({ type: 'downloads' })), [protect]);
   const hub = useTaskHub(api, openTasks);
   const preparations = useMinecraftPreparations(api, reloadInstances);
   const activePreparations: MinecraftPreparation[] = [];
@@ -329,6 +351,12 @@ function Launcher({ account }: { account: ReactNode }) {
     setView({ type: 'game', instance });
   }
 
+  function openFromShelf(instance: Instance) {
+    setView({ type: 'game', instance }, () => {
+      if (library.current && !library.current.members.has(instance.id)) shelf.browse();
+    });
+  }
+
   function openPreparation(instance: Instance, mode: MinecraftPreparationMode) {
     const navigation =
       mode === 'upgrade'
@@ -342,8 +370,9 @@ function Launcher({ account }: { account: ReactNode }) {
   const contribution = view.type === 'create' ? collectionCreators.find((c) => c.id === view.kind) : undefined;
   const Creator = contribution?.Component;
   const openPanel = (instance: Instance, panel: string, focusId?: string) => {
-    if (library.current && !library.current.members.has(instance.id)) library.browse();
-    setView({ type: 'game', instance, navigation: { panel, ...(focusId && { focusId }) } });
+    setView({ type: 'game', instance, navigation: { panel, ...(focusId && { focusId }) } }, () => {
+      if (library.current && !library.current.members.has(instance.id)) shelf.browse();
+    });
   };
 
   function includeImports(ids: string[]) {
@@ -376,8 +405,10 @@ function Launcher({ account }: { account: ReactNode }) {
   const extensions = view.type === 'extensions' || view.type === 'support';
   const support = (instanceId?: string) => setView({ type: 'support', ...(instanceId && { instanceId }) });
   const openCollections = () => {
-    if (!hasGames) library.browse(undefined, 'all');
-    setView({ type: 'collections' });
+    protect(() => {
+      if (!hasGames) shelf.browse(undefined, 'all');
+      commitView({ type: 'collections' });
+    });
   };
   const openCreate = (kind: string, group = library.current) => {
     const destination =
@@ -544,18 +575,7 @@ function Launcher({ account }: { account: ReactNode }) {
                 />
               ) : undefined
             }
-            pinned={
-              !apps.term && (
-                <Shortcuts
-                  entries={apps.pins}
-                  openTool={showTool}
-                  openGame={(instance) => {
-                    if (library.current && !library.current.members.has(instance.id)) library.browse();
-                    openGame(instance);
-                  }}
-                />
-              )
-            }
+            pinned={!apps.term && <Shortcuts entries={apps.pins} openTool={showTool} openGame={openFromShelf} />}
             renderActions={gameActions}
             index={library.scope}
             matched={library.matched}
@@ -568,10 +588,7 @@ function Launcher({ account }: { account: ReactNode }) {
             isHome={installed && !inCollection}
             save={() => library.setDialog({ type: 'new', filter: library.filter })}
             create={() => library.setDialog({ type: 'new' })}
-            open={(instance) => {
-              if (library.current && !library.current.members.has(instance.id)) library.browse();
-              openGame(instance);
-            }}
+            open={openFromShelf}
             openGroup={(id) => library.browse(id)}
             add={() => setView({ type: 'create', kind: 'local' })}
           />
@@ -820,6 +837,7 @@ function Launcher({ account }: { account: ReactNode }) {
         ) : view.type === 'game' && game ? (
           <Game
             key={game.id}
+            journal={journal}
             workspaceTitle={workspaceTitle}
             onLaunched={() => workspaces.opened(`game:${game.id}`)}
             workspaceAction={
@@ -838,11 +856,12 @@ function Launcher({ account }: { account: ReactNode }) {
               manageView(provider, { type: 'game', instance: game, navigation: { panel } }, label)
             }
             support={() => support(game.id)}
-            back={() => {
-              if (includesGame(game) && !library.visible.some((candidate) => candidate.id === game.id))
-                library.browse();
-              setView({ type: 'installed', returnId: game.id });
-            }}
+            back={() =>
+              setView({ type: 'installed', returnId: game.id }, () => {
+                if (includesGame(game) && !library.visible.some((candidate) => candidate.id === game.id))
+                  shelf.browse();
+              })
+            }
             session={session}
             refresh={reloadInstances}
             openInstance={created}
@@ -893,6 +912,11 @@ function Launcher({ account }: { account: ReactNode }) {
           </ApplicationShelf>
         )}
       </main>
+      {game &&
+        journal.prompt([game.name, library.index.editionLabels.get(game.id)].filter(Boolean).join(' · '), () => {
+          setRailOpen(false);
+          setView({ type: 'game', instance: game, navigation: { panel: 'journal', focusId: 'vn-journal-heading' } });
+        })}
       <LibraryDialogs library={library} />
       {adding && (
         <AddExisting state={workspaces} apps={apps} tools={tools} library={library} close={() => setAdding(false)} />
@@ -909,10 +933,7 @@ function Launcher({ account }: { account: ReactNode }) {
         inWorkspace={includes}
         collections={hasGames ? library.scope.groups : library.index.groups}
         instance={game}
-        openGame={(instance) => {
-          if (library.current && !library.current.members.has(instance.id)) library.browse();
-          openGame(instance);
-        }}
+        openGame={openFromShelf}
         openCollection={(id) => library.browse(id)}
         destinations={[
           { id: 'library', title: 'Library', keywords: 'all games', open: () => library.browse() },
@@ -921,10 +942,11 @@ function Launcher({ account }: { account: ReactNode }) {
             id: 'add-tool',
             title: 'Add a tool',
             keywords: 'desktop application software ComfyUI',
-            open: () => {
-              library.browse(undefined, gameWorkspace ? 'all' : active.id);
-              tools.choose();
-            },
+            open: () =>
+              protect(() => {
+                shelf.browse(undefined, gameWorkspace ? 'all' : active.id);
+                tools.choose();
+              }),
           },
           { id: 'collections', title: 'Collections', open: openCollections },
           { id: 'create', title: 'Add a game', keywords: 'import local', open: () => openCreate('local') },
@@ -952,6 +974,7 @@ function Launcher({ account }: { account: ReactNode }) {
 }
 
 type GameProps = {
+  journal: ReturnType<typeof useJournalDeparture>;
   onLaunched: () => void;
   workspaceTitle: string;
   workspaceAction: ReactNode;
@@ -974,6 +997,15 @@ type GameProps = {
 };
 
 function Game(props: GameProps) {
+  if (props.instance.kind !== 'visual-novel') return <GameSetup {...props} />;
+  return (
+    <JournalVisit report={props.journal.report} deciding={props.journal.deciding}>
+      <GameSetup {...props} />
+    </JournalVisit>
+  );
+}
+
+function GameSetup(props: GameProps) {
   const Provider = bundledInstancePresentation(props.instance)?.LaunchSetup;
   if (!Provider) return <GameWorkspace {...props} />;
   return (
@@ -989,6 +1021,7 @@ function Game(props: GameProps) {
 }
 
 function GameWorkspace({
+  journal,
   workspaceAction,
   onLaunched,
   workspaceTitle,
@@ -1140,6 +1173,11 @@ function GameWorkspace({
       })),
   ];
   const sections = composeGameSurfaces(baseSections, { ...panelProps, manageSurface, focusId: navigation?.focusId });
+  const navigationSections = journal.status
+    ? sections.map((section) =>
+        section.id === 'journal' ? { ...section, label: section.label + ' · ' + journal.status } : section,
+      )
+    : sections;
   const selectedPanel = sections.find(({ id }) => id === navigation?.panel)?.id ?? sections[0]?.id ?? 'saves';
   useEffect(() => {
     // Remember the initial section so installing an extension never steals a current tab.
@@ -1176,18 +1214,24 @@ function GameWorkspace({
               Profile and sync
             </Button>
           )}
-          {instance.kind !== 'minecraft' && (
-            <ConfirmAction
-              label="Archive instance"
-              title={`Archive ${[instance.name, edition].filter(Boolean).join(' · ')}?`}
-              description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
-              disabled={action.pending || repair.pending || activeSession !== null || backingUp}
-              confirm={async () => {
-                await api.setLocalGameArchived(instance.id, true);
-                refresh();
-                openArchive();
-              }}
-            />
+          {journal.status ? (
+            <Button variant="outline" size="sm" onClick={journal.beforeArchive}>
+              Archive instance
+            </Button>
+          ) : (
+            instance.kind !== 'minecraft' && (
+              <ConfirmAction
+                label="Archive instance"
+                title={`Archive ${[instance.name, edition].filter(Boolean).join(' · ')}?`}
+                description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
+                disabled={action.pending || repair.pending || activeSession !== null || backingUp}
+                confirm={async () => {
+                  await api.setLocalGameArchived(instance.id, true);
+                  refresh();
+                  openArchive();
+                }}
+              />
+            )
           )}
           <Button
             title="Collections and cover"
@@ -1371,7 +1415,11 @@ function GameWorkspace({
         </div>
       )}
       <Tabs value={selectedPanel} onValueChange={(panel: string) => setNavigation({ panel })}>
-        <GameSections sections={sections} current={selectedPanel} select={(panel) => setNavigation({ panel })} />
+        <GameSections
+          sections={navigationSections}
+          current={selectedPanel}
+          select={(panel) => setNavigation({ panel })}
+        />
         {sections.map(({ id, content }) => (
           <TabsContent
             key={id}

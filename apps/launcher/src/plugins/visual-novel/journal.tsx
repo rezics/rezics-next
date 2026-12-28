@@ -1,3 +1,4 @@
+import type { JournalStatus } from './journal-departure';
 import {
   visualNovelJournalLabels as labels,
   visualNovelJournalLimits as limits,
@@ -16,7 +17,17 @@ import { Progress } from '@rezics/ui/shadcn/progress';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Eye, EyeOff, Plus, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 
 type Props = {
@@ -34,9 +45,72 @@ function editable({ status, rating, routes, notes }: VisualNovelJournal): Visual
   return { status, rating, routes, notes };
 }
 
-export function VisualNovelJournalPanel({ api, instance, refresh }: Props) {
+type RecordState = { saved: VisualNovelJournal; draft: VisualNovelJournalDraft };
+type Work = ReturnType<typeof useJournalWork>;
+const Visit = createContext<Work | null>(null);
+
+function useJournalWork(conceal: boolean) {
+  const action = useAction();
+  const [record, setRecord] = useState<RecordState>();
+  const [incoming, setIncoming] = useState<VisualNovelJournalImport>();
+  const [message, setMessage] = useState('');
+  const [visible, setVisible] = useState(false);
+  const dirty = !!record && JSON.stringify(record.draft) !== JSON.stringify(editable(record.saved));
+  const status: JournalStatus | undefined = action.pending
+    ? 'Working'
+    : incoming
+      ? 'Import review'
+      : dirty
+        ? 'Unsaved'
+        : action.error
+          ? 'Check journal'
+          : undefined;
+
+  // Reopen a clean journal from disk. Never replace a draft's base revision with a new read.
+  useEffect(() => {
+    if (!visible && !status) {
+      setRecord(undefined);
+      setMessage('');
+    }
+  }, [visible, status]);
+  return { conceal, action, record, setRecord, incoming, setIncoming, message, setMessage, setVisible, dirty, status };
+}
+
+export function JournalVisit({
+  children,
+  report,
+  deciding = false,
+}: {
+  children: ReactNode;
+  report?: (status: JournalStatus | undefined) => void;
+  deciding?: boolean;
+}) {
+  const work = useJournalWork(deciding);
+  useLayoutEffect(() => {
+    report?.(work.status);
+  }, [report, work.status]);
+  useLayoutEffect(() => () => report?.(undefined), [report]);
+  return <Visit.Provider value={work}>{children}</Visit.Provider>;
+}
+
+export function VisualNovelJournalPanel(props: Props) {
+  const visit = useContext(Visit);
+  if (!visit)
+    return (
+      <JournalVisit key={props.instance.id}>
+        <VisualNovelJournalPanel {...props} />
+      </JournalVisit>
+    );
+  return <Panel {...props} work={visit} />;
+}
+
+function Panel({ work, ...props }: Props & { work: Work }) {
   const id = 'vn-journal-heading';
-  const read = useRemote(useCallback(() => api.readVisualNovelJournal(instance.id), [api, instance.id]));
+  const { setVisible, record } = work;
+  useLayoutEffect(() => {
+    setVisible(true);
+    return () => setVisible(false);
+  }, [setVisible]);
   return (
     <section aria-labelledby={id} className="stack max-w-3xl">
       <div className="section-heading">
@@ -45,12 +119,25 @@ export function VisualNovelJournalPanel({ api, instance, refresh }: Props) {
         </h2>
         <span className="muted">On this device</span>
       </div>
-      {read.pending && <Pending>Opening journal…</Pending>}
-      <Failure error={read.error} retry={read.reload} />
-      {read.data && read.data.instanceId === instance.id && (
-        <Editor key={instance.id} api={api} instance={instance} initial={read.data} refresh={refresh} />
+      {record && record.saved.instanceId === props.instance.id ? (
+        <Editor {...props} work={work} record={record} />
+      ) : (
+        <OpenJournal {...props} accept={work.setRecord} />
       )}
     </section>
+  );
+}
+
+function OpenJournal({ api, instance, accept }: Props & { accept: (record: RecordState) => void }) {
+  const read = useRemote(useCallback(() => api.readVisualNovelJournal(instance.id), [api, instance.id]));
+  useLayoutEffect(() => {
+    if (read.data?.instanceId === instance.id) accept({ saved: read.data, draft: editable(read.data) });
+  }, [read.data, instance.id, accept]);
+  return (
+    <>
+      {read.pending && <Pending>Opening journal…</Pending>}
+      <Failure error={read.error} retry={read.reload} />
+    </>
   );
 }
 
@@ -85,16 +172,17 @@ function Playtime({ api, journal }: Pick<Props, 'api'> & { journal: VisualNovelJ
   );
 }
 
-function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNovelJournal }) {
+function Editor({ api, instance, work, record, refresh }: Props & { work: Work; record: RecordState }) {
   const id = useId();
-  const action = useAction();
-  const [saved, setSaved] = useState(initial);
-  const [draft, setDraft] = useState(() => editable(initial));
+  const { saved, draft } = record;
+  const { action, incoming, setIncoming, setRecord, dirty, message, setMessage } = work;
+  const conceal = work.conceal;
   const [revealed, setRevealed] = useState(false);
   const [includeNotes, setIncludeNotes] = useState(false);
-  const [incoming, setIncoming] = useState<VisualNovelJournalImport>();
   const [replaceNotes, setReplaceNotes] = useState(false);
-  const [message, setMessage] = useState('');
+  useLayoutEffect(() => {
+    if (conceal) hide();
+  }, [conceal]);
   const notice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!message) return;
@@ -108,7 +196,7 @@ function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNo
   const lastRoute = useRef<HTMLInputElement>(null);
   const busy = action.pending;
   const locked = busy || !!incoming;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(editable(saved));
+
   const completed = draft.routes.filter((route) => route.completed).length;
   const names = draft.routes.map((route) => route.name.trim().normalize().toLowerCase());
   const routeError = names.some((name) => !name)
@@ -120,6 +208,7 @@ function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNo
   function hide() {
     setRevealed(false);
     setIncludeNotes(false);
+    setReplaceNotes(false);
   }
 
   useEffect(() => {
@@ -129,19 +218,22 @@ function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNo
 
   useEffect(() => {
     window.addEventListener('blur', hide);
-    return () => window.removeEventListener('blur', hide);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.removeEventListener('blur', hide);
+      document.removeEventListener('visibilitychange', hide);
+    };
   }, []);
 
   function change(patch: Partial<VisualNovelJournalDraft>) {
     setMessage('');
     setIncludeNotes(false);
-    setDraft((previous) => ({ ...previous, ...patch }));
+    setRecord({ saved, draft: { ...draft, ...patch } });
   }
 
   function reset(journal: VisualNovelJournal, notice: string) {
     hide();
-    setSaved(journal);
-    setDraft(editable(journal));
+    setRecord({ saved: journal, draft: editable(journal) });
     setMessage(notice);
   }
 
@@ -322,8 +414,8 @@ function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNo
               onChange={(event) => change({ notes: event.target.value })}
             />
             <FieldDescription>
-              {draft.notes.length.toLocaleString()} / {limits.notes.toLocaleString()} · Saved locally as plain text.
-              Notes hide when this window loses focus.
+              {draft.notes.length.toLocaleString()} / {limits.notes.toLocaleString()} · Saves as plain text on this
+              device. Notes hide when this window loses focus.
             </FieldDescription>
           </>
         )}
@@ -347,7 +439,7 @@ function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNo
             Discard draft
           </Button>
         )}
-        {dirty && <span className="muted">Save before leaving this panel.</span>}
+        {dirty && <span className="muted">Draft kept while you switch panels. Save before quitting Launcher.</span>}
         {!dirty && saved.updatedAt && (
           <time className="muted" dateTime={saved.updatedAt}>
             Updated {new Date(saved.updatedAt).toLocaleString()}

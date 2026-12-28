@@ -116,7 +116,7 @@ type WorkspaceDialog =
   | { type: 'create'; fromManager: boolean }
   | { type: 'membership'; key: WorkspaceKey; title: string; detail: string | undefined };
 
-export function useWorkspaces(onSwitch: (nextId: string) => void) {
+export function useWorkspaces(onSwitch: (nextId: string) => void, protect: (leave: () => void) => void) {
   const preferences = useContext(WorkspacePreferences);
   if (!preferences) throw new Error('useWorkspaces requires AppearanceProvider.');
   const { profile, active, temporary, save } = preferences;
@@ -142,11 +142,15 @@ export function useWorkspaces(onSwitch: (nextId: string) => void) {
   }
 
   function change(patch: Partial<WorkspaceProfile>) {
-    const next = save((current) => ({ ...current, ...patch }));
-    if (next.current !== active.id) {
-      opener.current = null;
-      onSwitch(next.current);
+    function apply() {
+      const next = save((current) => ({ ...current, ...patch }));
+      if (next.current !== active.id) {
+        opener.current = null;
+        onSwitch(next.current);
+      }
     }
+    if (visibleProfile({ ...profile, ...patch }).current !== active.id) protect(apply);
+    else apply();
   }
 
   return {
@@ -160,8 +164,10 @@ export function useWorkspaces(onSwitch: (nextId: string) => void) {
     change,
     opener,
     switchTo(id: string) {
-      const next = save((current) => ({ ...current, current: id }));
-      onSwitch(next.current);
+      protect(() => {
+        const next = save((current) => ({ ...current, current: id }));
+        onSwitch(next.current);
+      });
     },
     setLayout(layout: Workspace['layout']) {
       updateActive((space) => ({ ...space, layout }));
