@@ -5,7 +5,8 @@
 You left a note open, checked a second translation or edited a file elsewhere.
 Start with [a Browser tab](#find-the-tab-with-the-new-count), [a download](#return-to-a-downloaded-chapter),
 [a Desktop window](#keep-typing-in-compare), [a shelf check](#save-a-shelf-check-before-lunch),
-[a checklist](#continue-a-checklist-in-source) or [a manuscript](#keep-your-place-in-a-manuscript).
+[a reading copy](#choose-what-a-reader-gets), [a checklist](#continue-a-checklist-in-source)
+or [a manuscript](#keep-your-place-in-a-manuscript).
 These comparisons use public manuals, source and local examples.
 Check [release scope](../../scope.md) before relying on a particular host.
 
@@ -104,6 +105,21 @@ Keep **Compare → Export → Download .txt** for the page counts and
 **Download citation (CSL-JSON)** on the chosen book for your citation manager.
 If your draft still says `[1, p. 10]`, compare the saved projects in Cite.
 Which printing does citation 1 use now? Check page 10 before changing the draft.
+
+## Choose what a reader gets
+
+In your Studio Book on Desktop, choose **Export & print → Choose chapters**.
+Exclude chapter 13. In **Preview .txt**, check where chapter 14 starts.
+Choose [**Download .txt**](../product-visits/manuscriptout.md) and save privately.
+Does 14 follow 12 in the version notes too? Two selections can suggest
+the same name. Check the opening and both lists before sending a copy.
+
+For the accompanying exchange, select turns 2 and 4 in Dialogue.
+Replace the name and choose **Review TXT → Download TXT**.
+In `transcript.txt`, is “#3 · Agent 4” a third turn or text in a code sample?
+Check the typed URL. **TXT → Download** in the editor saves all five turns
+with names in `conversation.txt`. The Linux visit used sample files and the
+system Save dialog.
 
 ## Continue a checklist in Source
 
