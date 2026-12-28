@@ -1,4 +1,4 @@
-import { SEARCH_CURSOR_LIMIT } from '../search-window/history';
+import { SEARCH_CURSOR_LIMIT } from '../visited-pages';
 import { coverCrop } from '../../media/cover-crop';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';

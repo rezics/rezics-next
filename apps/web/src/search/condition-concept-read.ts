@@ -3,11 +3,8 @@ import { pickText } from '@rezics/composition';
 import { requestLocale } from '../kernel/client.ts';
 import { viewerCredential } from '../session/request.ts';
 import { readRelease } from '../subject/definitions.ts';
-import {
-  conditionConceptRetryAdvice,
-  conditionTypeExtends,
-  type ConditionConceptReference,
-} from './condition-concept-model';
+import { conditionConceptRetryAdvice, type ConditionConceptReference } from './condition-concept-model';
+import { conditionTypeExtends } from './condition-targets';
 
 const CONCEPT = 'skos:Concept';
 const SCHEME = 'skos:ConceptScheme';
