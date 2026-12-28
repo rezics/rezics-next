@@ -3599,7 +3599,10 @@
         "apps/web/src/threads/selection-search.tsx",
         "apps/web/src/threads/subject-selection-search.ts",
         "apps/web/src/threads/watch-action.tsx",
-        "apps/web/src/threads/zone-image-upload.ts"
+        "apps/web/src/threads/zone-image-upload.ts",
+        "apps/web/src/ratings/answer-recovery.tsx",
+        "apps/web/src/ratings/personal-questions/actions.ts",
+        "apps/web/src/ratings/question-definition-field.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
@@ -3907,7 +3910,9 @@
         "apps/web/src/features/catalogue/software-releases/file-scope.ts",
         "apps/web/src/features/catalogue/software-releases/return.tsx",
         "apps/web/src/features/catalogue/software-releases/view.tsx",
-        "apps/web/src/features/catalogue/story-arc-reader/navigation.ts"
+        "apps/web/src/features/catalogue/story-arc-reader/navigation.ts",
+        "apps/web/src/features/catalogue/subject-gallery/publication.ts",
+        "apps/web/src/features/catalogue/subject-gallery/reading.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

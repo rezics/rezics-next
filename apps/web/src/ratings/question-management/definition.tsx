@@ -1,13 +1,10 @@
 import { ExternalLink } from 'lucide-react';
-import { DefinitionTextField } from '../question-definition-field';
 import { realmHomePath } from '../../community/realm-destination';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { grainLabel } from '../question-presentation';
 import type { QuestionDefinitionInput } from './types';
-
-export { DefinitionTextField };
 
 export function QuestionPublication({ realmId }: { realmId: string }) {
   return (
