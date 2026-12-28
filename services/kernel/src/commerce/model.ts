@@ -27,11 +27,9 @@ export type RecordedOrderCharge = Readonly<{
 export type RecordedOrderPresentment = Omit<RecordedOrderCharge, 'amountTaxMinor'>;
 
 /** Closed native Content identity; a subject is never a substitute for this binding. */
-import type { ContentEditionBenefit } from '../access/authenticated-benefit.ts';
-import type { ContentPostBenefit } from '../access/authenticated-benefit.ts';
+import type { ContentEditionBenefit, ContentPostBenefit } from '../access/content-benefit.ts';
 import type { WorkBuyoutTerms } from './work-buyout.ts';
-export type { ContentEditionBenefit } from '../access/authenticated-benefit.ts';
-export type { ContentPostBenefit } from '../access/authenticated-benefit.ts';
+export type { ContentEditionBenefit, ContentPostBenefit };
 
 /** Commerce's bounded immutable delivery terms. Content supplies every source fact.
  * This DTO describes storage, not reusable permission to sell or deliver bytes.

@@ -111,9 +111,9 @@ same [contract](../../../../packages/client/README.md#publish-for-a-shared-accou
 
 ## Authenticated Content benefits
 
-[`authenticated-benefit.ts`](authenticated-benefit.ts) owns the closed `ContentPostBenefit | ContentEditionBenefit`
-selector union and separate opaque Post and edition buyer facts/readers. Content supplies
-`Resource.authenticatedBenefit` only for the exact selected Post and `post:read`, or for
+The [benefit contract](content-benefit.ts) defines the closed `ContentPostBenefit | ContentEditionBenefit`
+selector union and the types for reading opaque buyer facts. [Access](authenticated-benefit.ts) issues and verifies
+each fact. Content supplies `Resource.authenticatedBenefit` only for the exact selected Post and `post:read`, or for
 one exact edition, revision, SHA256 and `edition:read`. The Post selector has no revision
 field: Content chooses and checks each requested revision. Neither selector carries
 evidence. Page preparation, other actions and other targets reject them. No HTTP field,

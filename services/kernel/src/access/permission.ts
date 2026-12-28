@@ -21,17 +21,19 @@ import {
   type AccessWorkProducer,
 } from './work.ts';
 import {
-  authenticatedContentBenefitBinding,
-  copyAuthenticatedContentBenefit,
   matchesContentEditionBuyerFact,
   matchesContentPostBuyerFact,
-  type AuthenticatedContentBenefit,
   type ContentBuyerFact,
+} from './authenticated-benefit.ts';
+import {
+  authenticatedContentBenefitBinding,
+  copyAuthenticatedContentBenefit,
+  type AuthenticatedContentBenefit,
   type ContentEditionBuyerFact,
   type ContentEditionBuyerFactReader,
   type ContentPostBuyerFact,
   type ContentPostBuyerFactReader,
-} from './authenticated-benefit.ts';
+} from './content-benefit.ts';
 import { installDirectViewerReader, ordinaryViewerActions } from './direct-viewer-policy.ts';
 import { memoizedValue } from '../memoized.ts';
 import { accessEvidence, throwEvidenceFailure, throwMissingEvidenceRelation } from './evidence.ts';
