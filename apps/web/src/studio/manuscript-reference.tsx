@@ -223,7 +223,7 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
           current={current}
           denied={() => {
             setAnswer({ kind: 'denied' });
-            panel.current?.focus();
+            if (panel.current?.contains(document.activeElement)) panel.current.focus();
           }}
           close={() => {
             setFinding(false);

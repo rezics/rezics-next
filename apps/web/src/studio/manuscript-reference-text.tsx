@@ -39,8 +39,14 @@ export function ReferenceText({
   const offset = matches?.[index];
   const count = matches?.length ?? 0;
   useLayoutEffect(() => {
-    if (matches) mark.current?.scrollIntoView({ block: 'nearest' });
-  }, [matches, index]);
+    const target = mark.current;
+    const area = target?.parentElement;
+    if (!target || !area) return;
+    // A slow result may arrive after Write. Scroll only the reading text in that case.
+    if (passage && !area.closest('aside')?.contains(document.activeElement)) {
+      area.scrollTop += target.getBoundingClientRect().top - area.getBoundingClientRect().top - area.clientHeight / 2;
+    } else target.scrollIntoView({ block: 'nearest' });
+  }, [matches, index, passage]);
   if (!text.trim()) return <p>{referenceCopy[locale].noText}</p>;
   return (
     <>
@@ -101,7 +107,7 @@ export function ReferenceText({
       </form>
       <div
         dir="auto"
-        className="overflow-y-auto overscroll-contain text-base leading-relaxed whitespace-pre-wrap wrap-anywhere"
+        className="studio-reference-text overflow-y-auto overscroll-contain text-base leading-relaxed whitespace-pre-wrap wrap-anywhere"
         tabIndex={0}
       >
         {offset === undefined ? (
