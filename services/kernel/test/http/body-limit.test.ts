@@ -14,7 +14,7 @@ import {
 import { ProblemError } from '../../src/http/problem.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { ADMISSION_LIMITS } from '../../src/http/admission.ts';
+import { ADMISSION_LIMITS } from '../../src/http/admission-limits.ts';
 import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { parseReportBody } from '../../src/content/report-admission.ts';
 

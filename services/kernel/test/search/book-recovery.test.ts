@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { encodeDiscoveryCursor, decodeDiscoveryCursor, type DiscoveryCursorState } from '../../src/search/cursor.ts';
-import type { Admission, JobContext } from '../../src/http/admission.ts';
+import type { Admission, JobContext } from '../../src/http/request.ts';
 import { createListenerAdmission } from '../../src/http/listeners.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import { createPublicBookIssuers } from '../../src/search/http/public-book-issuers.ts';

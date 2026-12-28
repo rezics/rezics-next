@@ -1,7 +1,8 @@
 import { MessageChannel, Worker, type MessagePort } from 'node:worker_threads';
 import { KERNEL_POOL_MAX, readHttpPoolPolicy } from '../database/pool-settings.ts';
 import { ConfigError } from '../commerce/config.ts';
-import { Admission, ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
+import { Admission } from './admission.ts';
+import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission-limits.ts';
 
 type ListenerLimits = {
   permits: number;

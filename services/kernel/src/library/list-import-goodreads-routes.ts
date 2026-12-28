@@ -3,7 +3,7 @@ import { t } from 'elysia';
 import { languageRanges } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { GrantDeniedError } from '../access/contract/errors.ts';
-import { requireLiveJob } from '../http/admission.ts';
+import { requireLiveJob } from '../http/job.ts';
 import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';

@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import { requireLiveJob } from '../../http/admission.ts';
+import { requireLiveJob } from '../../http/job.ts';
 import { problemSchema } from '../../http/problem.ts';
 import { requiresNativeAdmission } from '../../http/request.ts';
 import type { Access } from '../../request/access.ts';

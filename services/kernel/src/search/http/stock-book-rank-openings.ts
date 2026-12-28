@@ -1,13 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_REQUEST_DEADLINE_MS, type AuthoritativeTime } from '../../command/command.ts';
-import {
-  ADMISSION_LIMITS,
-  requireLiveJob,
-  type Admission,
-  type AdmissionYield,
-  type JobContext,
-} from '../../http/admission.ts';
+import { ADMISSION_LIMITS } from '../../http/admission-limits.ts';
+import { requireLiveJob, type AdmissionYield, type JobContext } from '../../http/job.ts';
+import type { Admission } from '../../http/request.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { BookTurns, type BookTurn } from './book-turn.ts';
 import type { BookReturn } from './public-book-issuers.ts';

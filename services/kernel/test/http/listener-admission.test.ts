@@ -4,7 +4,7 @@ import { createConnection, type Socket } from 'node:net';
 import { Worker } from 'node:worker_threads';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
-import { ADMISSION_LIMITS } from '../../src/http/admission.ts';
+import { ADMISSION_LIMITS } from '../../src/http/admission-limits.ts';
 import { DEFAULT_BODY_LIMIT } from '../../src/http/body.ts';
 import { planHttpListeners, type HttpListener } from '../../src/http/listeners.ts';
 import { LIBRARY_ARCHIVE_LIMITS } from '../../src/library/library-archive.ts';
