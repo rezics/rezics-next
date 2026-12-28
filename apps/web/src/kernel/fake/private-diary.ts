@@ -140,6 +140,7 @@ type State = {
   reopened?: string;
   viewings: DiaryOccurrence[];
   compareDates?: boolean;
+  reactionReads?: number;
 };
 let state: State | undefined;
 export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario, loseJournalReply = false) {
@@ -299,6 +300,32 @@ export function setViewingDatesStory() {
             },
     })),
   ];
+}
+
+const repeatViewing = '0192f3a0-6c1e-7b2a-9d4e-000000002819';
+
+// The later recording was backdated. The viewer revises the earlier entry elsewhere.
+export function setViewingReactionsStory() {
+  setViewingDatesStory();
+  if (!state) return;
+  state.reactionReads = 0;
+  state.journals.set(diarySessionId, {
+    ...journal(state, diarySessionId),
+    finishDate: { year: 2024, month: 5, day: 18 },
+    startDate: null,
+    reflection:
+      'On the second watch I changed my mind.\nThe last scene gives him a way out, even if it lasts only a moment.',
+    assessment: { meaningRevision: 1, units: 17 },
+  });
+  state.journals.set(repeatViewing, {
+    ...journal(state, repeatViewing),
+    finishDate: { year: 2024, month: 5, day: 18 },
+    startDate: null,
+    reflection: 'I was torn about the last scene. Is that smile a victory or a surrender?',
+    assessment: { meaningRevision: 1, units: 12 },
+  });
+  const noScore = '0192f3a0-6c1e-7b2a-9d4e-000000002820';
+  state.journals.set(noScore, { ...journal(state, noScore), assessment: { meaningRevision: 1, units: null } });
 }
 
 // A complete page without a match precedes four separate completions of one work.
@@ -804,6 +831,15 @@ export const routes: FakeRoute[] = [
       ) {
         state.failed = true;
         return { status: 503, code: 'dependency_unavailable', headers };
+      }
+      if (state.reactionReads !== undefined && match![1] === repeatViewing && ++state.reactionReads === 3) {
+        const earlier = journal(state, repeatViewing);
+        state.journals.set(repeatViewing, {
+          ...earlier,
+          revision: earlier.revision + 1,
+          reflection: 'I was torn about the last scene. Now I think that smile is a surrender.',
+          assessment: { meaningRevision: 1, units: 13 },
+        });
       }
       return { status: 200, journal: structuredClone(journal(state, match![1]!)), headers };
     },

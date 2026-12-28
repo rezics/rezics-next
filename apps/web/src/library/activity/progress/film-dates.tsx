@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { formatJournalDate } from '@rezics/progress';
+import { useViewingReactions } from './film-reactions';
+import { formatJournalDate, type ProgressSessionJournal } from '@rezics/progress';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -18,6 +19,7 @@ type Choice = {
   id: string;
   startedAt: string;
   revision: number;
+  journalRevision: number;
   version: string | null | undefined;
   label: string;
   date: string;
@@ -37,6 +39,8 @@ const moving = new WeakMap<
 type Comparison = {
   stage: (target: ProgressIndexWindowTarget | undefined) => void;
   hasAnother: boolean;
+  source: ProgressIndex;
+  readPair: (signal: AbortSignal) => Promise<(ProgressSessionJournal | null)[]>;
   choices: Choice[];
   heading: RefObject<HTMLHeadingElement | null>;
   visible: (id: string) => boolean;
@@ -110,7 +114,23 @@ export function useViewingDates(
       : [];
   if (scope !== saved.scope || choices.length !== saved.choices.length) save({ scope, choices });
   if (!scope || !page || !token) return null;
+  const admitted = (signal: AbortSignal) =>
+    !signal.aborted && current() && store.read() === value && store.headers(viewer)?.['x-csrf-token'] === token;
+  async function readJournal(sessionId: string, signal: AbortSignal) {
+    const result = await readOccurrenceJournal({ data: { sessionId }, signal }).catch(() => null);
+    if (!admitted(signal) || result?.kind === 'retired') throw new Error('Viewing access changed');
+    if (result?.kind !== 'ready') return null;
+    if (result.viewer !== viewer || result.csrfToken !== token) throw new Error('Viewing owner changed');
+    return result.journal.sessionId === sessionId ? result.journal : null;
+  }
   return {
+    source: page,
+    async readPair(signal) {
+      if (!admitted(signal) || choices.length !== 2) throw new Error('No current viewing pair');
+      const journals = await Promise.all(choices.map((choice) => readJournal(choice.id, signal)));
+      if (!admitted(signal)) throw new Error('Viewing access changed');
+      return journals;
+    },
     stage(target) {
       if (target && choices.length && value.observation && current()) {
         moving.set(target, { choices, observation: value.observation, admitted: () => store.read() === value });
@@ -122,23 +142,16 @@ export function useViewingDates(
     visible,
     remove: (id) => save({ scope, choices: choices.filter((item) => item.id !== id) }),
     async read(row, signal) {
-      const admitted = () =>
-        !signal.aborted && current() && store.read() === value && store.headers(viewer)?.['x-csrf-token'] === token;
-      if (!admitted() || !eligible(row, page.subjectId) || choices.length >= 2) return;
-      const result = await readOccurrenceJournal({ data: { sessionId: row.id }, signal });
-      if (!admitted()) return;
-      if (
-        result.kind !== 'ready' ||
-        result.viewer !== viewer ||
-        result.csrfToken !== token ||
-        result.journal.sessionId !== row.id
-      )
-        throw new Error('Viewing date unavailable');
+      if (!admitted(signal) || !eligible(row, page.subjectId) || choices.length >= 2) return;
+      const journal = await readJournal(row.id, signal);
+      if (!admitted(signal)) return;
+      if (!journal) throw new Error('Viewing date unavailable');
       const linked = version(row);
       const choice: Choice = {
         id: row.id,
         startedAt: row.startedAt,
         revision: row.revision,
+        journalRevision: journal.revision,
         cursor,
         version: linked,
         label:
@@ -147,7 +160,7 @@ export function useViewingDates(
             : row.versionSubjectId
               ? m.library_diary_film_unavailable()
               : m.library_diary_film_none(),
-        date: formatJournalDate(result.journal.finishDate) || m.library_diary_reported_not_reported(),
+        date: formatJournalDate(journal.finishDate) || m.library_diary_reported_not_reported(),
       };
       save((previous) =>
         previous.scope === scope && previous.choices.length < 2 && !previous.choices.some((item) => item.id === row.id)
@@ -220,6 +233,7 @@ export function CompareViewing({ row, label }: { row: Row; label: string }) {
 
 export function ViewingDateComparison() {
   const comparison = useContext(ViewingDates);
+  const reactions = useViewingReactions(comparison);
   const count = comparison?.choices.length ?? 0;
   const previous = useRef(count);
   useLayoutEffect(() => {
@@ -248,8 +262,9 @@ export function ViewingDateComparison() {
           {first.version === second.version ? m.library_film_dates_same() : m.library_film_dates_different()}
         </p>
       ) : null}
+      {reactions.controls}
       <ol className={count === 2 ? 'grid gap-3 sm:grid-cols-2' : undefined}>
-        {comparison.choices.map((choice) => {
+        {comparison.choices.map((choice, index) => {
           const started = fullDateTime(choice.startedAt, getLocale());
           const label = [choice.label, choice.date, started].join(' · ');
           return (
@@ -262,6 +277,7 @@ export function ViewingDateComparison() {
               <p className="text-muted-foreground">
                 {m.library_diary_recorded_start()} · <time dateTime={choice.startedAt}>{started}</time>
               </p>
+              {reactions.render(choice, index)}
               <div className="flex flex-wrap items-center gap-x-4">
                 {comparison.visible(choice.id) ? (
                   <a
