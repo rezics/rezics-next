@@ -19,7 +19,7 @@ import { readMemoDocument, type MemoLinks } from './memo-text-file';
 import { isKnowledgeId } from './private-knowledge';
 
 export const looseFileLimit = 128;
-export type ImportIssue = 'invalid' | 'limit' | 'pair' | 'empty' | 'flomo' | 'flomoLimit' | 'withdrawn';
+export type ImportIssue = 'browser' | 'invalid' | 'limit' | 'pair' | 'empty' | 'flomo' | 'flomoLimit' | 'withdrawn';
 type Source = {
   name: string;
   created?: string;
@@ -233,7 +233,7 @@ class Review {
         if (bytes.length > limits.sourceBytes || text.split(/\r\n?|\n/u, 10001).length > 10000) tooLarge();
         this.add(source, fromPlainText(text));
       } catch (error) {
-        this.add(source, null, importFailure(error));
+        this.add(source, null, importFailure(error) === 'limit' ? 'limit' : 'browser');
       }
     }
   }
@@ -405,8 +405,13 @@ async function looseReview(files: readonly File[], review: Review, signal: Abort
         const bytes = await readFile(file, memoPortableBytes);
         const value = parseCatalogueJson(bytes, memoPortableBytes);
         if (!record(value)) invalid();
-        if (value.format === 'rezics-browser-notes-v1') review.browserNotes(name, value, bytes.length);
-        else if ('contentPath' in value) review.add(source, null, 'pair');
+        if (value.format === 'rezics-browser-notes-v1') {
+          try {
+            review.browserNotes(name, value, bytes.length);
+          } catch {
+            review.add(source, null, 'browser');
+          }
+        } else if ('contentPath' in value) review.add(source, null, 'pair');
         else if (value.version === documentVersion) {
           const { preview, links } = readMemoDocument(value, bytes.length);
           review.add(links ? { name, links } : source, preview);
