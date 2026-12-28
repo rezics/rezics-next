@@ -12,7 +12,7 @@ import {
   createDefaultPublicFilterRuntime,
   type DefaultPublicFilterRuntime,
 } from '../../../src/search/public-runtime.ts';
-import { createPublicPreparationStore } from '../../../src/search/public-preparation-store.ts';
+import { retainPublicFilterRepair } from '../../../src/search/public-preparation-store.ts';
 import { createOpenSearch, OpenSearchError } from '../../../src/search/opensearch.ts';
 import { SEARCH_TEMPLATE, HIT_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE } from '../../../src/search/query.ts';
 import { createSearchService } from '../../../src/search/service.ts';
@@ -427,10 +427,7 @@ function supervise(parent: OutcomeRpc) {
               },
               async preparePublic(job) {
                 preparationClient ??= createWorkClient(semantic!.fixtures.runtime.databaseUrl, config.pool);
-                await createPublicPreparationStore(config.pool, await preparationClient, prefix).retain(
-                  { kind: 'repair', key: JSON.stringify(job), job },
-                  Date.now() + 24 * 60 * 60 * 1000,
-                );
+                return retainPublicFilterRepair(config.pool, await preparationClient, prefix, job);
               },
             }),
           });

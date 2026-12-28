@@ -26,9 +26,13 @@ export function createInstalledBookRank(
   return { readBookRankWindow, subjectLiteralStep: receiver?.subjectLiteralStep };
 }
 
+// An installed reader needs its repair path even when an isolated preview can omit it.
+type InstalledSearchOptions = Omit<SearchServiceOptions, 'realmRatings'> &
+  Required<Pick<SearchServiceOptions, 'publicFilters' | 'preparePublic'>>;
+
 /** Bind only the native HTTP service, with the same fenced source for both
  * the ordered windows and Search's final disclosure. */
-export function createInstalledSearchService(options: Omit<SearchServiceOptions, 'realmRatings'>) {
+export function createInstalledSearchService(options: InstalledSearchOptions) {
   const deps = {
     pool: options.pool,
     search: options.client,

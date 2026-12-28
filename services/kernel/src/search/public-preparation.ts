@@ -155,7 +155,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
   };
   async function enqueueRepair(job: PublicFilterConsumerJob, deadline = deadlineFor(30_000)): Promise<void> {
     // No reservation/output/grant is created here: this is the producer's already-admitted job locator.
-    await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
+    await store.retainRepair(job, deadline);
   }
   function bookPublicationUnavailable(error: unknown) {
     return (
