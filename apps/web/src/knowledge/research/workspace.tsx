@@ -41,6 +41,8 @@ import { ReplacementReview, confirmReplacement, type Replacement } from './repla
 import { SectionPicker } from './section-picker';
 import { useSectionAccess, type ReviewedSection, type SectionArrival } from './section-access';
 import { sectionLabels } from './section-labels';
+import { additionLabels } from './addition-labels';
+import type { Addition } from './working-addition';
 import { WorkingCopy } from './working-copy';
 import { workingLabels } from './working-labels';
 import type { WorkingComparison } from './working-file';
@@ -158,6 +160,7 @@ function Workbench({
   const initial = useMemo(() => sharedSources(evidence, locale), [evidence, locale]);
   const [sources, setSources] = useState<Source[]>(initial ?? []);
   const keepSources = usePublicSelectionDeparture(sources, initial);
+  const [addedCount, setAddedCount] = useState(0);
   const [removed, setRemoved] = useState<{ source: Source; index: number } | null>(null);
   const [busy, setBusy] = useState(!!initial?.length);
   const [notice, setNotice] = useState(initial === null ? m.research_broken() : '');
@@ -241,6 +244,7 @@ function Workbench({
   }, [initial]);
 
   function change(next: Source[]) {
+    setAddedCount(0);
     setFailedSwitch(undefined);
     setSources(next);
     setReview(null);
@@ -257,6 +261,22 @@ function Workbench({
     setOpening((n) => n + 1);
     const missing = comparison.sources.findIndex((row) => row.failure);
     target.current = missing < 0 ? '[data-claim]' : '[data-source="' + (missing + 1) + '"]';
+  }
+
+  function addFromFile({ existing, added }: Addition) {
+    if (busy || !writable || existing.length !== sources.length || existing.length + added.length > sharedSourceLimit)
+      return;
+    change([...existing, ...added]);
+    // Only explicit public choices for retained readings can survive this private operation.
+    const retained = reviewedCitations(existing).map((row) => row.path);
+    setSelection(added.length ? (selection ?? []).filter((path) => retained.includes(path)) : []);
+    if (!added.length) {
+      setNotice(additionLabels[locale].failed);
+      target.current = '[data-notice]';
+      return;
+    }
+    setAddedCount(added.length);
+    target.current = '[data-source="' + (existing.length + 1) + '"]';
   }
 
   async function check(rows: Source[], index?: number) {
@@ -373,7 +393,7 @@ function Workbench({
         target.current = '[data-notice]';
         return;
       }
-      setSources(combined);
+      change(combined);
       target.current = '[data-source="' + (next.length + 1) + '"]';
     } else if (request && next.length < sharedSourceLimit && !duplicate(next, request)) {
       void check([...next, { request, comment: '' }], next.length);
@@ -513,6 +533,7 @@ function Workbench({
               sources={sources}
               undoable={!!removed}
               replace={resume}
+              add={addFromFile}
             />
           )}
           {session.state === 'signed-in' && (
@@ -600,7 +621,20 @@ function Workbench({
                 {m.research_trace_title()}
               </Button>
             )}
-            {removed && !full && !review && (
+            {writable && addedCount > 0 && !review && (
+              <Button
+                variant="ghost"
+                className={knowledgeControl}
+                disabled={busy}
+                onClick={() => {
+                  change(sources.slice(0, -addedCount));
+                  target.current = '[data-claim]';
+                }}
+              >
+                {additionLabels[locale].undo}
+              </Button>
+            )}
+            {removed && !full && !review && !duplicate(sources, removed.source.request) && (
               <Button variant="ghost" className={knowledgeControl} data-undo disabled={busy} onClick={undo}>
                 {m.research_undo()}
               </Button>
