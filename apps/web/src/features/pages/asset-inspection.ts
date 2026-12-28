@@ -5,7 +5,7 @@ import type { Subject } from '../../subject/read-contract';
 import type { ModelReference } from '../asset-tools/catalogue';
 import type { SpriteReference } from '../asset-tools/image/sheet';
 import { sheetUnits, type SheetProperty } from '../catalogue/asset-grid';
-import { assetMeasurementUnit } from '../catalogue/asset-specifications';
+import { assetMeasurementUnit } from '../catalogue/asset-measurement';
 import type { AssetField } from './asset-publication';
 import type { TechnicalField } from './asset-technical';
 import { pageText } from './shared';

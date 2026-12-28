@@ -1,7 +1,8 @@
 import { ResourceDetails } from '../../resource-details';
 import { assetCodeLabel, assetCodeOptions, assetFormatLabel } from './asset-codes';
 import { AssetIntake } from './asset-intake-view';
-import { assetMeasurementUnit, assetPriority } from './asset-specifications';
+import { assetMeasurementUnit } from './asset-measurement';
+import { assetPriority } from './asset-specifications';
 import { ExternalLink } from 'lucide-react';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';

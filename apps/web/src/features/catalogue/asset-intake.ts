@@ -1,7 +1,7 @@
 import { draftAssetIntake, intakeLimits, type IntakeIssue } from '@rezics/distribution/intake';
 import { assetCodeOptions } from './asset-codes';
 import { sheetUnits } from './asset-grid';
-import { assetMeasurementUnit } from './asset-specifications';
+import { assetMeasurementUnit } from './asset-measurement';
 import {
   canAddGenericFact,
   genericCreateFact,

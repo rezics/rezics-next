@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Box, ChevronDown, Grid2X2, Shapes } from 'lucide-react';
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { assetFormatName } from '../features/catalogue/asset-codes';
-import { dividedSheet } from '../features/catalogue/asset-grid';
+import { dividedSheet } from '../features/catalogue/divided-sheet';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
