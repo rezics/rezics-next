@@ -180,7 +180,12 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         authorName={authorName}
         applied={applied}
         submit={(query) => {
-          places.current = [];
+          if (
+            query.phrase !== applied?.phrase ||
+            query.author !== applied.author ||
+            query.titleWords !== applied.titleWords
+          )
+            places.current = [];
           move({
             filter,
             position: firstPosition(),

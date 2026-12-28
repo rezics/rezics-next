@@ -109,7 +109,7 @@ export function IssueContext({
             type="button"
             size="icon"
             variant="ghost"
-            className="ui-touch-target"
+            className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
             focusableWhenDisabled
             disabled={disabled || position <= 1}
             aria-label={m.editor_workbench_previous_match() + ' · ' + label}
@@ -129,7 +129,7 @@ export function IssueContext({
             type="button"
             size="icon"
             variant="ghost"
-            className="ui-touch-target"
+            className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
             focusableWhenDisabled
             disabled={disabled || position >= count}
             aria-label={m.editor_workbench_next_match() + ' · ' + label}
