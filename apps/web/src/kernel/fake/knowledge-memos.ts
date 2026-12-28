@@ -268,6 +268,7 @@ type Scenario =
   | 'calendar'
   | 'daily'
   | 'week'
+  | 'week-carry'
   | 'removed'
   | 'archive'
   | 'recent'
@@ -395,7 +396,7 @@ function setup(mode: Scenario) {
       items.sort((a, b) => memoCapturedAt(b).localeCompare(memoCapturedAt(a)));
     }
   }
-  if (mode === 'week') {
+  if (mode === 'week' || mode === 'week-carry') {
     const start = new Date(2026, 9, 26).toISOString();
     items.forEach((memo, index) => {
       const stamp = new Date(2026, 10, 1, 18, -index * 60 * 7).toISOString();
@@ -405,6 +406,29 @@ function setup(mode: Scenario) {
     items[20]!.originalCapturedAt = start;
     const outside = new Date(Date.parse(start) - 1).toISOString();
     items.push(entry(version(fromPlainText('Outside this week.'), [], outside)));
+  }
+  if (mode === 'week-carry') {
+    const shifts = [
+      'North shift\nHigh tide at 17:20.\nPrivate call about next month.\nThree boats stayed overnight.',
+      'South shift\nHigh tide at 17:20.\nPrivate call about next month.\nOne boat stayed overnight.',
+      'Crew handover\n\n- [x] Return radios\n  - [ ] Charge the spare\n- [ ] Check the locker\n\nPrivate reminder about the rota.',
+      'Weather log\n' +
+        Array.from({ length: 34 }, (_, i) => 'Reading ' + (i + 1) + ' · ' + (13 + (i % 5)) + ' °C').join('\n'),
+      'Gear log\nDry sacks ready.\nAsk Jean about the spare key.',
+      'Inventory\nThree new lanterns.',
+      'Bridge lights\nWest lamp working again.',
+      'West bank\nNo change to the path.',
+      'Supply run\nFuel arrived early.',
+      'Dock survey\nTide gauge in place.',
+      'Gauge archive\n' + 'Logged water temperature.\n'.repeat(1000) + 'End of archive.',
+      'Closed survey\n' + 'The next paragraph is concealed. '.repeat(6) + '\nSealed details.',
+      'Access withdrawn\nReturn to the shore.',
+    ];
+    shifts.forEach((text, i) => {
+      const body = i === 2 ? fromMarkdownWithTasks(text, 'text').body : structuredClone(fromPlainText(text));
+      if (i === 11) body.doc.content!.at(-1)!.content![0]!.marks = [{ type: 'spoiler' }];
+      items[i]!.revisions[0]!.body = body;
+    });
   }
   if (mode === 'forms') {
     const report = (text: string, mark?: 'spoiler' | 'link') => {
@@ -529,7 +553,8 @@ function setup(mode: Scenario) {
     inspected: false,
     refuse: mode === 'pause',
     interruptedLookup: mode === 'unchecked' ? items[3]?.memoId : mode === 'pause' ? items[3]?.memoId : undefined,
-    expired: mode === 'pause' ? items[2]?.memoId : undefined,
+    expired: mode === 'pause' ? items[2]?.memoId : mode === 'week-carry' ? items[12]?.memoId : undefined,
+    correcting: mode === 'week-carry' ? items[0]?.memoId : undefined,
     lost: mode === 'lost' || mode === 'offline',
     retryOffline: mode === 'offline',
     failedRead: mode === 'offline' || mode === 'lost' || mode === 'week' || mode === 'forms',
@@ -607,6 +632,17 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       visit.failedRead = false;
       return unavailable;
     }
+    if (visit.correcting === id && visit.inspected) {
+      visit.correcting = undefined;
+      item.versionId = crypto.randomUUID();
+      item.revisions.unshift(
+        version(
+          fromPlainText('North shift\nPrivate call rescheduled.\nHigh tide at 17:25.\nThree boats stayed overnight.'),
+          [],
+        ),
+      );
+    }
+    if (visit.correcting === id) visit.inspected = true;
     if (visit.changedMatch === id) {
       if (visit.inspected) {
         visit.changedMatch = undefined;
