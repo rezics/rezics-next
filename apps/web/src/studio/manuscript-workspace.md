@@ -244,12 +244,23 @@ When the result is unknown, keep this visit open and choose **Retry the same ope
 reuses the original command and key. Once it has a receipt it retries only the readback. You can
 copy your writing while the result is uncertain.
 
-If another session saved a change, choose **Compare with latest draft**. The excerpts show
-the first visible difference. Studio underlines changed wording when it can align the text.
-Open **Preview** to read the full saved version. **Keep my version for editing** keeps
-your local title, text, licence and references. Adjust them to include the other changes you want.
-Only **Save draft** replaces the reviewed version. If it has changed again you must compare again.
-Your outline and published versions stay as they were.
+If another session saved a change, choose **Compare with latest draft**. Check
+the chapter and the two version numbers. **Starting version** shows what you both
+started from. When you edited different paragraphs, the review proposes keeping
+both changes. If you edited the same paragraph or title differently, choose **My
+edits** or **Latest save** for each. On a phone the options appear one above the
+other. **Cancel** leaves your unsaved writing in place.
+
+**Apply to draft** brings the reviewed title and paragraphs into the editor together.
+Use **Undo** immediately to return to your previous writing and the conflict.
+Read the result before choosing **Save draft**. Another save can require another
+comparison. The outline and published versions stay as they were.
+
+If paragraphs moved, references changed or the [comparison limits](manuscript-contract.md#concurrent-chapter-edits)
+are exceeded, review the complete drafts. **Preview** shows the latest saved copy.
+**Keep only my version** reveals **Keep my version for editing**. This keeps your
+entire local title, text, licence and references. Your next save replaces the other
+edits unless you add them back first. The Book opening uses whole-version review.
 
 Before discarding unsaved text, use **Copy title and plain text** to preserve your wording.
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
