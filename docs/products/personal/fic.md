@@ -71,6 +71,8 @@ if you want to answer. Use **Private note** for thoughts you want to keep to you
 
 **My shelf** includes paused and stopped readings. Open a version to update progress,
 edit your note or correct a reading. **Start a new reading** keeps the earlier one.
+**My readings** counts up to 64 readings per version, including the first. At that limit
+you can still update an open reading or choose **Correct this reading** on an earlier one.
 Mark a finish date for each completed reading you want counted in **My year**.
 You can correct an undated finish. Review selected totals before copying a summary.
 
@@ -99,11 +101,13 @@ In **My shelf → Import and export**, choose **Prepare file** and download the 
 Each file holds up to 200 versions. Prepare another file when offered. These files contain
 your own links, ratings, notes and reading history. Keep them safe. Group references stay behind.
 For account records including those references, choose **Full private Library export with group
-references**. This opens the separate owner export at `/library/export`.
+references**. This opens the separate owner export at `/library/export`. Fic cannot import
+that archive.
 
-Open a Fic file, review the contents and select the versions to keep. Each creates a new entry,
-even if a name matches. You can stop after the current version. A retry in the same review
-keeps confirmed rows and retries an uncertain save. Check the shelf before starting a new import.
+Open one Fic diary file at a time, review the versions and select the ones to keep.
+Each creates a new entry, even if a name matches. You can stop after the current version.
+A retry in the same review keeps confirmed rows and retries an uncertain save. Check
+the shelf before starting a new import.
 
 If you may have saved some versions before, choose **Compare with my shelf**.
 Finish the check. An exact match includes your notes, ratings and every recorded reading.
@@ -113,6 +117,9 @@ can explain a difference. Check these entries yourself.
 **Uncheck matches across all pages** changes only the current selection. Check the number
 left before saving. Covered versions skip comparison and can still be selected. Cancel an
 unfinished check to go back to your choices. Run it again after edits elsewhere.
+
+A single link file from Connect opens **Keep one for later**. Check the address and
+give the story a name before saving.
 
 ## Authors and source reports
 
