@@ -34,9 +34,10 @@ test('native restore Source preserves the committed deletion while an isolated o
     // exists. Independent Access retains the later confirmation while the old
     // Auth image has living-looking native rows and no erasure progress.
     for (const row of snapshot)
-      await restored.query('INSERT INTO "user" SELECT * FROM json_populate_record(NULL::"user", $1::json)', [
-        JSON.stringify(row),
-      ]);
+      await restored.query(
+        'INSERT INTO "user" OVERRIDING USER VALUE SELECT * FROM json_populate_record(NULL::"user", $1::json)',
+        [JSON.stringify(row)],
+      );
     expect((await restored.query('SELECT id FROM "user" ORDER BY id')).rows).toEqual(
       snapshot.map(({ id }) => ({ id })),
     );

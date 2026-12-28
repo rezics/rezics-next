@@ -119,9 +119,10 @@ test('recover original committed Auth progress beyond the snapshot, replay bound
       [living.accountId],
     );
     for (const row of oldUsers)
-      await restored.query('INSERT INTO "user" SELECT * FROM json_populate_record(NULL::"user",$1::json)', [
-        JSON.stringify(row),
-      ]);
+      await restored.query(
+        'INSERT INTO "user" OVERRIDING USER VALUE SELECT * FROM json_populate_record(NULL::"user",$1::json)',
+        [JSON.stringify(row)],
+      );
     expect((await restored.query('SELECT 1 FROM auth_erasure WHERE account_id=$1', [victim.accountId])).rowCount).toBe(
       0,
     );
