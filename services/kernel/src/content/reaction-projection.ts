@@ -64,7 +64,6 @@ function parse(event: CloudEvent): Change {
   return { ...data, sourcePartition, epoch, position, targetRoute };
 }
 
-const waveLimit = WORK_QUEUES.effects.workerConcurrency;
 const gatherMs = 4;
 type Step = {
   sourcePartition: number;
@@ -206,6 +205,7 @@ export function createReactionCountEffect(pool: Pool): Effect {
     result: PromiseWithResolvers<void>;
     timer: ReturnType<typeof setTimeout>;
   };
+  const waveLimit = WORK_QUEUES.effects.workerConcurrency;
   const collecting = new Map<string, Group>();
   function submit(key: string, group: Group) {
     if (collecting.get(key) !== group) return;
@@ -256,6 +256,7 @@ export function createReactionCountEffect(pool: Pool): Effect {
 /** The direct log reader owes the same cutover checks and target commits.
  * Settle every funded original before returning a failure to the checkpoint owner. */
 export async function applyReactionCountEnvelopes(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {
+  const waveLimit = WORK_QUEUES.effects.workerConcurrency;
   const effect = createReactionCountEffect(pool);
   const tasks: Promise<void>[] = [];
   const settle = async () => {

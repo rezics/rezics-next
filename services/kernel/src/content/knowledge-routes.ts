@@ -1,4 +1,4 @@
-import { KnowledgeBodyPage, KnowledgeBodyQuery, searchKnowledgeBodies } from './knowledge-body-search.ts';
+import { knowledgeBodySchemas, searchKnowledgeBodies } from './knowledge-body-search.ts';
 import { readKnowledgeBacklinks } from './knowledge-backlinks.ts';
 import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
 import { changeKnowledgeLifecycle, readKnowledgeLifecycle } from './knowledge-lifecycle.ts';
@@ -8,7 +8,7 @@ import { KnowledgeExportSchema, canonicalKnowledgeJson } from './knowledge-porta
 import {
   KNOWLEDGE_BACKUP_BYTE_LIMIT,
   KNOWLEDGE_RESTORE_DOCUMENT_BYTE_LIMIT,
-  KnowledgeNotebookBackupSchema,
+  notebookBackupContract,
 } from './knowledge-restore-portable.ts';
 import {
   backupKnowledgeNotebook,
@@ -19,6 +19,7 @@ import {
 } from './knowledge-restore.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
+import type { TSchema } from 'typebox';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { memoizedValue } from '../memoized.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
@@ -106,8 +107,21 @@ import {
   KnowledgeStructureHistorySchema,
 } from './knowledge-schemas.ts';
 
-export const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
-export const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+export function knowledgeHeaders() {
+  return memoizedValue(knowledgeHeaders, buildKnowledgeHeaders);
+}
+
+function buildKnowledgeHeaders() {
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
+  const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+  return { headers, responseHeaders };
+}
+
+export function knowledgeResponse<S extends TSchema>(schema: S) {
+  const { responseHeaders } = knowledgeHeaders();
+  return { 200: withHeaders(strictContentSchema(schema), responseHeaders), ...failures() };
+}
+
 function idParams() {
   return memoizedValue(idParams, () => t.Object({ id: KnowledgeIdSchema }, { additionalProperties: false }));
 }
@@ -235,6 +249,9 @@ function knowledgeOutlinePageInput(
 
 /** Native private authoring and exact public document reads. Search candidates never grant current disclosure. */
 export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  const { headers, responseHeaders } = knowledgeHeaders();
+  const { KnowledgeBodyQuery, KnowledgeBodyPage } = knowledgeBodySchemas();
+  const { KnowledgeNotebookBackupSchema } = notebookBackupContract();
   app.wrap((handle) => async (request) => {
     const response = await handle(request);
     const path = new URL(request.url).pathname;
@@ -628,7 +645,7 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
         params: privateParams(),
         query: strictContentSchema(KnowledgeBacklinksQuerySchema),
         response: {
-          200: withHeaders(strictContentSchema(KnowledgeBacklinksSchema), responseHeaders),
+          200: withHeaders(strictContentSchema(KnowledgeBacklinksSchema()), responseHeaders),
           ...failures(),
         },
         detail: {
@@ -871,7 +888,7 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
       {
         body: strictContentSchema(KnowledgeNotebookRestorePreviewInputSchema),
         response: {
-          200: withHeaders(strictContentSchema(KnowledgeNotebookRestorePreviewSchema), responseHeaders),
+          200: withHeaders(strictContentSchema(KnowledgeNotebookRestorePreviewSchema()), responseHeaders),
           ...failures(),
         },
         detail: {
@@ -896,7 +913,7 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
         headers,
         body: strictContentSchema(KnowledgeNotebookRestoreInputSchema),
         response: {
-          201: withHeaders(strictContentSchema(KnowledgeNotebookRestoreReceiptSchema), responseHeaders),
+          201: withHeaders(strictContentSchema(KnowledgeNotebookRestoreReceiptSchema()), responseHeaders),
           ...failures(),
         },
         detail: portabilityDetail('knowledge_notebook.restore_from_backup', true, KNOWLEDGE_BACKUP_BYTE_LIMIT),

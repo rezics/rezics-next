@@ -11,8 +11,10 @@ to compare a new service boundary with the existing local operation.
 
 ## Changing a boundary
 
-1. Locate the path in `sourceRoots`. Each covered production file belongs to one module after
-   exclusions. Tests, stories, fixtures and workspace configuration stay outside those roots.
+1. Register a production directory or a single entry point in `sourceRoots`. The
+   [workspace scan](../../scripts/docs/source-checks.md#workspace-imports) also finds missing JS/TS
+   source directories. Assign every covered file to one module after exclusions. Keep tests, stories,
+   fixtures and workspace configuration separate.
    Platform owns Kernel foundation code without a product owner.
 2. Look at the module's kind, public entries, registered capabilities and allowed dependencies.
    Route a new consumer through the defining public entry, including for type imports. If an
@@ -22,7 +24,7 @@ to compare a new service boundary with the existing local operation.
    Keep SQL in the declaring adapter. Pure modules can accept a clock value or an ID as input.
    A consumer that only needs a contract should be able to load it without a database or network.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
-   owner, a reason and a particular existing violation. The baseline may only shrink.
+   owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the
@@ -47,7 +49,8 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | `bun scripts/architecture.ts --map` | Compact module map, capped at 6,800 characters. Consult the manifest for omitted entries |
 | `bun scripts/architecture.ts` | Check the manifest, production graph and baseline, then refresh the cache |
 | `bun scripts/architecture.ts --changed <files...>` | Recheck the listed edges against the cached graph |
-| `bun scripts/architecture.ts --changed <base>` | Show violations introduced since a Git revision |
+| `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
+| `bun scripts/architecture.ts --update-baseline` | Remove only unused entries after a full scan. Review the diff. Missing roots, parser or ownership errors prevent edits. Other findings still fail the audit |
 
 Exit status 0 means success, 1 signals an architecture or manifest violation, and 2 means invalid
 input, unavailable cache or tool failure. A full check targets under 30 seconds. A cached check of

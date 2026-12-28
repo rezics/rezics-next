@@ -377,14 +377,24 @@ function globalEligibility(
   });
 }
 
-const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timestamp()::text AS "databaseAt"
+function bookSearchOpeningSql() {
+  return memoizedValue(
+    bookSearchOpeningSql,
+    () => `SELECT admission.open, context.kind, clock_timestamp()::text AS "databaseAt"
   FROM (${openingAdmission.sql.trim().replace(/;$/, '')}) admission
   LEFT JOIN LATERAL (
     ${correlateSql(contextPublicEvidence, { route: '0', context_id: '$3' })}
-  ) context ON admission.open`;
+  ) context ON admission.open`,
+  );
+}
 
-const bookGlobalReadSql = `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
-  clock_timestamp() < $3::timestamptz AS live`;
+function bookGlobalReadSql() {
+  return memoizedValue(
+    bookGlobalReadSql,
+    () => `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
+  clock_timestamp() < $3::timestamptz AS live`,
+  );
+}
 
 /** The Global reader owns its query, parameters and verdict. A public
  * projection may append its own static SELECT on the same closing cut.
@@ -395,7 +405,9 @@ export type BookGlobalCompanion = (
   dispatch: <Row extends Record<string, unknown>>(statement: PublicBookStatement) => Promise<Row>,
 ) => Promise<void>;
 
-const publicAdmissionSql = correlateSql(openingAdmission, { groups: '$4', at: '$5' });
+function publicAdmissionSql() {
+  return memoizedValue(publicAdmissionSql, () => correlateSql(openingAdmission, { groups: '$4', at: '$5' }));
+}
 
 async function closePublicBook(
   client: AccessClient,
@@ -419,7 +431,7 @@ async function closePublicBook(
                     admission.open AND EXISTS (
                     SELECT FROM core.partition WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL
                   ) AS open, (SELECT row_to_json(checked) FROM (${text}) checked) AS projection
-                  FROM (${bookGlobalReadSql}) access CROSS JOIN (${publicAdmissionSql}) admission`,
+                  FROM (${bookGlobalReadSql()}) access CROSS JOIN (${publicAdmissionSql()}) admission`,
       values,
     });
     if (
@@ -444,7 +456,7 @@ async function readBookGlobalContextDeadline(client: AccessClient, databaseDeadl
     rows: [observed],
   } = await client.query<{ active: boolean; live: boolean }>({
     name: 'semantic_book_global_access_v1',
-    text: bookGlobalReadSql,
+    text: bookGlobalReadSql(),
     values: [0, GLOBAL_CONTEXT, databaseDeadline],
   });
   if (typeof observed?.active !== 'boolean' || typeof observed.live !== 'boolean')
@@ -528,7 +540,7 @@ async function observeSearchOpening(
     const observedAt = Date.now();
     const { rows } = await client.query<{ open: boolean; kind: string | null; databaseAt: string }>({
       name: 'semantic_book_search_opening_v1',
-      text: bookSearchOpeningSql,
+      text: bookSearchOpeningSql(),
       values: [groups, instant, GLOBAL_CONTEXT],
     });
     return { row: rows[0], observedAt };

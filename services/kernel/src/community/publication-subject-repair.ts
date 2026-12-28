@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { Type, type Static } from 'typebox';
 import { AccessUnavailableError, CommandUnavailableError } from '../access/unavailable.ts';
@@ -21,15 +22,19 @@ const keySchema = Type.Object({
   realmId: Type.String(),
   subjectId: Type.String(),
 });
-export const PublicationSubjectRepairCursorSchema = Type.Object({
-  partition: Type.Integer({ minimum: 0, maximum: PARTITIONS - 1 }),
-  epoch: Type.Integer({ minimum: 1, maximum: 2147483647 }),
-  node: Type.String(),
-  generation: Type.String(),
-  position: Type.String({ pattern: '^(0|[1-9][0-9]{0,18})$' }),
-  after: Type.Union([keySchema, Type.Null()]),
-});
-type Cursor = Static<typeof PublicationSubjectRepairCursorSchema>;
+export function PublicationSubjectRepairCursorSchema() {
+  return memoizedValue(PublicationSubjectRepairCursorSchema, () =>
+    Type.Object({
+      partition: Type.Integer({ minimum: 0, maximum: PARTITIONS - 1 }),
+      epoch: Type.Integer({ minimum: 1, maximum: 2147483647 }),
+      node: Type.String(),
+      generation: Type.String(),
+      position: Type.String({ pattern: '^(0|[1-9][0-9]{0,18})$' }),
+      after: Type.Union([keySchema, Type.Null()]),
+    }),
+  );
+}
+type Cursor = Static<ReturnType<typeof PublicationSubjectRepairCursorSchema>>;
 type SlotKey = Static<typeof keySchema>;
 type Home = Omit<Cursor, 'after'>;
 

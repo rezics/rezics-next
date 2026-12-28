@@ -8,7 +8,7 @@ import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol'
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { editionRoutes } from './edition-routes.ts';
 import { listWatches, removeWatch } from './watch-management.ts';
-import { WatchManagementKindSchema, WatchManagementPageSchema, strictContentSchema } from './schemas.ts';
+import { WatchManagementKindSchema, watchSchemas, strictContentSchema } from './schemas.ts';
 import type { WatchDependencies } from './watch-authority.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 
@@ -67,7 +67,7 @@ export function watchRoutes(
           closed,
         ),
         response: {
-          200: withHeaders(WatchManagementPageSchema, sessionHeader()),
+          200: withHeaders(watchSchemas().WatchManagementPageSchema, sessionHeader()),
           ...failures(),
         },
         detail: { ...readDetail, operationId: 'watch.list' },

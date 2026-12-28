@@ -5,7 +5,8 @@ import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { boardCommunitySource } from '../threads/board-community-source';
 import { realmClaimSnapshot } from './realm-claim';
 import { presentRealmBoardRecent } from './realm-community/recent';
-import { readCommunity, type PublishedSubject, type ShelfPage, type RealmPageData } from './realm-page-model';
+import { readCommunity } from './realm-read-result';
+import type { PublishedSubject, ShelfPage, RealmPageData } from './realm-page-model';
 import { readReadingSchedule } from './reading-schedule';
 import type { RealmCategoryIdentity, RealmPublicationCategory } from './contract/visit';
 

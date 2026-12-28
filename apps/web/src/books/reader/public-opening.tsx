@@ -9,7 +9,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../../session/query';
-import { NativeDocumentImage } from '../../threads/document-media-image';
+import { NativeDocumentImage } from '../../threads/document-media';
 import { hostedBookHref } from './address';
 import { followOpeningReturn } from './chapter-return';
 import type { BookCatalogueReturn } from './catalogue-navigation';

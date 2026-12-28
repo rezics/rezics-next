@@ -24,13 +24,12 @@ const standaloneOperations = new Set([
   'content_favorite.remove',
 ]);
 
-const scopedLibraryOperations = new Set<string>(LIBRARY_OPERATION_MARKERS);
-
 /** Capture the complete mounted catalogue on the first request, as the served OpenAPI route does. */
 export function admittedGroupsRoutes(
   app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; clock: () => Date; access: () => Access },
 ) {
+  const scopedLibraryOperations = new Set<string>(LIBRARY_OPERATION_MARKERS);
   let catalogue: readonly MountedRoute[] | undefined;
   return app.get(
     '/v1/platform/exposure',

@@ -16,7 +16,7 @@ import {
 } from './edition-identity';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { DocumentBody } from '../document-body';
-import { NativeDocumentImage } from '../threads/document-media-image';
+import { NativeDocumentImage } from '../threads/document-media';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';

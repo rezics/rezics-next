@@ -19,7 +19,7 @@ if (import.meta.main) {
       console.log(JSON.stringify(await beginPublicationSubjectRepair(pool, Number(operand), deadlineFor(30_000))));
     } else {
       const cursor: unknown = JSON.parse(operand);
-      if (!Value.Check(PublicationSubjectRepairCursorSchema, cursor)) throw new TypeError('Invalid repair cursor');
+      if (!Value.Check(PublicationSubjectRepairCursorSchema(), cursor)) throw new TypeError('Invalid repair cursor');
       const { installNativeHistory } = await import('../src/composition/history.ts');
       installNativeHistory();
       console.log(JSON.stringify(await repairPublicationSubjectPage(pool, cursor, deadlineFor(30_000))));

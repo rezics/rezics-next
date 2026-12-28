@@ -2,21 +2,27 @@ import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-
 import type { AccountActor } from '../request/access.ts';
 
 export const launcherAccess = {
-  clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
+  get clientId(): typeof DEVICE_AUTHORIZATION_CLIENT_ID {
+    return DEVICE_AUTHORIZATION_CLIENT_ID;
+  },
   operation: 'application_data',
   read: 'app_data:read',
   write: 'app_data:write',
 } as const;
 
 export const gameSaveAccess = {
-  clientId: WEBSITE_CLIENT_ID,
+  get clientId(): typeof WEBSITE_CLIENT_ID {
+    return WEBSITE_CLIENT_ID;
+  },
   operation: 'game_save',
   read: 'game_save:read',
   write: 'game_save:write',
 } as const;
 
 export const atlasAccess = {
-  clientId: WEBSITE_CLIENT_ID,
+  get clientId(): typeof WEBSITE_CLIENT_ID {
+    return WEBSITE_CLIENT_ID;
+  },
   operation: 'application_data.atlas',
   read: 'app_data:read',
   write: 'app_data:write',
@@ -31,7 +37,9 @@ export const syncAccess = {
 
 // Native Book progress has its own exposure and does not enroll the client for Application Data.
 export const gamebookAccess = {
-  clientId: WEBSITE_CLIENT_ID,
+  get clientId(): typeof WEBSITE_CLIENT_ID {
+    return WEBSITE_CLIENT_ID;
+  },
   operation: 'gamebook_progress',
   read: 'progress_session:read',
   write: 'progress_session:update',

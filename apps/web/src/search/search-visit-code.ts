@@ -1,8 +1,8 @@
 import { parseSearch } from '../router-search';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT, searchUrlIntake } from './search-input/intake';
 import { isGeneralSearchPath } from './search-address';
+import { loadSearchResultsView } from './search-results-code';
 
-export const loadSearchResultsView = () => import('./search').then(({ SearchPage }) => ({ default: SearchPage }));
 export const loadSearchVisit = () => import('./search-visit').then(({ SearchVisit }) => ({ default: SearchVisit }));
 
 /** Only the code for a submitted visit can start together. The mounted visit

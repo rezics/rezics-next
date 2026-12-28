@@ -2,7 +2,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { useId } from 'react';
 import type { CandidateRead } from '../../subject/candidates';
 import { ComparisonValue } from './comparison-value';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { contextHref } from '../pages/context-navigation';
 import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';

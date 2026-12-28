@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { preparePublicSubjectObservation, privateSubjectReader } from '../access/adapters/collection-reader.ts';
 import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
@@ -34,10 +35,15 @@ type PublicPoint = {
 
 // Take both timestamps on the same statement as the privacy head and exact Subject observations.
 // No book-specific release, term or eligibility query is needed for this visibility formula.
-const publicPoints = `WITH observed AS MATERIALIZED (${points.sql.trimEnd().replace(/;$/, '')})
+function publicPointsStatement() {
+  return memoizedValue(
+    publicPointsStatement,
+    () => `WITH observed AS MATERIALIZED (${points.sql.trimEnd().replace(/;$/, '')})
   SELECT route, id, epoch, "securityRevision", visibility, current_revision, "currentRelease", redirect,
          transaction_timestamp()::text AS at, clock_timestamp()::text AS "checkedAt"
-  FROM observed`;
+  FROM observed`,
+  );
+}
 
 async function publicPacket(
   input: CollectionInput,
@@ -45,6 +51,7 @@ async function publicPacket(
   reader: PublicReader,
   supports: readonly Pair[],
 ) {
+  const publicPoints = publicPointsStatement();
   const ids = [...new Set(supports.flatMap(({ original, terminal }) => [original, terminal]))];
   const values = nativeQueryValues(points, {
     ids,

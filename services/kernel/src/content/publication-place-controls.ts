@@ -33,8 +33,7 @@ import {
   BoardThreadPinInputSchema,
   BoardThreadPinResponseSchema,
   ContentIdSchema,
-  WatchSelectionSchema,
-  WatchScopeSchema,
+  watchSchemas,
   strictContentSchema,
 } from './schemas.ts';
 import { readReviewSummary, setReviewSummary } from './review-summary.ts';
@@ -147,6 +146,7 @@ async function controlPolicy(dependencies: Dependencies, selection: PublicationP
 
 /** A place and discussion purpose select the control policy. Policy identities stay internal. */
 export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const { WatchScopeSchema, WatchSelectionSchema } = watchSchemas();
   const closed = { additionalProperties: false };
   const params = t.Object({ placeId: ContentIdSchema }, closed);
   const summaryParams = t.Object({ placeId: ContentIdSchema, subjectId: ContentIdSchema }, closed);

@@ -1,10 +1,11 @@
 import type { KernelClient } from '@rezics/client';
 import type { CoverSummary } from '@rezics/ui/cover';
 import { notFound } from '@tanstack/react-router';
-import { isPlatformClosedProblem, PlatformClosedError } from '../kernel/platform-closed';
+import { isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
+import { isRecord, readCommunity, statusOf, type Result } from './realm-read-result';
 import { confirmedRealmAddress } from './realm-address-read';
 import type { RealmClaimSnapshot } from './realm-claim';
 import type { RealmHomePresentation } from './realm-home-presentation-native';
@@ -139,7 +140,6 @@ export type MyRealmsPage = {
 
 export type Located = { kind: 'page'; page: RealmPageData } | { kind: 'redirect'; address: string };
 
-type Result<T> = { data?: T | null; error?: unknown; status?: number };
 type Auth = { headers: { authorization: string } } | Record<string, never>;
 
 /** The subject produced by the same preparation that supplies the native read credential. */
@@ -150,26 +150,6 @@ export type ReaderOrigin =
 
 /** Additive capture result used by route reads; default loader helpers still return their original values. */
 export type PreparedRead<T> = { value: T; readerOrigin: ReaderOrigin };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function statusOf(result: Result<unknown>): number | undefined {
-  if (typeof result.status === 'number') return result.status;
-  return isRecord(result.error) && typeof result.error.status === 'number' ? result.error.status : undefined;
-}
-
-/** Maps a community read: missing, unreadable and malformed are all not found; a closed gate stays closed. */
-export function readCommunity<T>(result: Result<T>): T {
-  const status = statusOf(result);
-  const body = isRecord(result.error) ? (isRecord(result.error.value) ? result.error.value : result.error) : undefined;
-  if (isPlatformClosedProblem(status, body)) throw new PlatformClosedError(status ?? 403, body);
-  if (status === 400 || status === 404) throw notFound();
-  if (result.error || status === undefined || status >= 400 || result.data == null)
-    throw new Error('Kernel community read failed');
-  return result.data;
-}
 
 /** A read whose absence is an ordinary answer: it yields null for 404 and otherwise behaves like `readCommunity`. */
 async function readOptional<T>(read: Promise<Result<T>>): Promise<T | null> {

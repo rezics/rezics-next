@@ -14,7 +14,7 @@ import { reactionResource } from './reaction-resource.ts';
 import type { LikeAudience, ReactionTarget } from './reactions.ts';
 import { requireWatchOwner, watchReadOptions, type WatchDependencies } from './watch-authority.ts';
 
-export const LIKE_PAGE_SIZE = RECORD_WINDOW;
+export { RECORD_WINDOW as LIKE_PAGE_SIZE };
 type LikeRequest = RecordSelection & { accountId?: string; targetId?: string };
 type LikeItem = ReactionTarget & { audience: LikeAudience; threadId: string | null; title: string | null };
 

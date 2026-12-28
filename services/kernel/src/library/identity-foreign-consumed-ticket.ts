@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { noEffect, registerCommandCallback } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
@@ -67,16 +68,20 @@ type StoredTicket = {
   proven: boolean;
 };
 
-const ticketCosts = new Map<string, readonly [number, number]>([
-  [lock, [1, 256]],
-  [copiedTicket.sql, [4, 256]],
-  [roleReceipt.sql, [8, 7168]],
-  [find.sql, [4, 1280]],
-  [prefix.sql, [3, 256]],
-  [insert.sql, [6, 256]],
-]);
+function ticketCosts() {
+  return memoizedValue(ticketCosts, () =>
+    new Map<string, readonly [number, number]>([
+      [lock, [1, 256]],
+      [copiedTicket.sql, [4, 256]],
+      [roleReceipt.sql, [8, 7168]],
+      [find.sql, [4, 1280]],
+      [prefix.sql, [3, 256]],
+      [insert.sql, [6, 256]],
+    ]),
+  );
+}
 function ticketFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = ticketCosts.get(sql);
+  const cost = ticketCosts().get(sql);
   if (!cost) return undefined;
   const [points, resultBytes] = cost;
   return {

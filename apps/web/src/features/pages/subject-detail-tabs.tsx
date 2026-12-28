@@ -6,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
 import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { RelationDefinition } from '../../subject/relations';
+import type { RelationDefinition } from '../../subject/read-contract';
 import { LocalPanelPrefix } from './overview-context';
 import type { SubjectPageData } from './page-model';
 import { RelationEvidenceLink, relationEvidenceHref } from './relation-evidence';

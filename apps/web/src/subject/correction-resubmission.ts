@@ -1,4 +1,4 @@
-import { correctionProposalAvailability, statementInput } from '../features/catalogue/statement-editor';
+import { correctionProposalAvailability, statementInput } from '../features/catalogue/statement-edit-application';
 import { stageFact, type FactDraft, type FactsCurrent } from '../features/catalogue/subject-facts';
 import { candidateContext, publicSlotStatements, type Candidate } from './candidates';
 

@@ -46,6 +46,77 @@
       ]
     },
     {
+      "path": "services/auth/db",
+      "extensions": [".sql"],
+      "exclude": ["**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "services/bot/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "services/geo/db",
+      "extensions": [".sql"],
+      "exclude": ["**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "services/geo/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "services/platform/db",
+      "extensions": [".sql"],
+      "exclude": ["**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "services/updates/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "services/vault/init.sql",
+      "extensions": [".sql"]
+    },
+    {
+      "path": "services/vault/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
       "path": "apps/web/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql", ".css", ".json", ".svg"],
       "exclude": [
@@ -72,6 +143,152 @@
         "**/fixtures/**",
         "**/stories/**"
       ]
+    },
+    {
+      "path": "apps/browser-extension/public/background.js",
+      "extensions": [".js"]
+    },
+    {
+      "path": "apps/browser-extension/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/browser-scripts/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/browser/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/desktop/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg", ".html"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/handbook/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg", ".astro"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/launcher/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/local-editor/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/overlay/ui",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/vault/extension/open.js",
+      "extensions": [".js"]
+    },
+    {
+      "path": "apps/vault/host",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/vault/offline.js",
+      "extensions": [".js"]
+    },
+    {
+      "path": "apps/vault/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/web/public/sdk",
+      "extensions": [".ts", ".js"]
     },
     {
       "path": "packages/auth-contract/src",
@@ -111,6 +328,77 @@
     {
       "path": "packages/composition/schema",
       "extensions": [".json"]
+    },
+    {
+      "path": "packages/browser-contract/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/browser-sdk/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/conversation-export/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/distribution/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/geo/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/launcher-contract/extension.schema.json",
+      "extensions": [".json"]
+    },
+    {
+      "path": "packages/launcher-contract/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/launcher-core/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/reader/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/ui/brand",
+      "extensions": [".svg"]
+    },
+    {
+      "path": "packages/updater/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/vault/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/web-clipper/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
     },
     {
       "path": "packages/definitions/src",
@@ -337,6 +625,7 @@
       "allowedDependencies": [
         "access-policy",
         "auth-contract",
+        "auth-request-proofs",
         "auth-service",
         "editor-preferences",
         "kernel-access-contract",
@@ -397,10 +686,7 @@
       "kind": "contract",
       "owner": "economy",
       "paths": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
-      "publicEntries": [
-        "services/kernel/src/economy/contract.ts",
-        "services/kernel/src/economy/promotion-contract.ts"
-      ],
+      "publicEntries": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
       "allowedDependencies": [],
       "capabilities": ["economy-contract"]
     },
@@ -481,6 +767,7 @@
         "services/kernel/src/commerce/work-module.ts"
       ],
       "allowedDependencies": [
+        "distribution-solver",
         "kernel-access",
         "kernel-content",
         "kernel-economy-contract",
@@ -569,13 +856,13 @@
         "services/kernel/src/content/source-fence-schemas.ts",
         "services/kernel/src/content/realm-subject-source.ts",
         "services/kernel/src/content/review-discovery-changes.ts",
-        "services/kernel/src/content/adapters/subject-document.ts",
         "services/kernel/src/content/read-cover-reference.sql",
         "services/kernel/src/content/read-source-fences.sql"
       ],
       "allowedDependencies": [
         "benchmark-reports",
         "benchmark-tasks",
+        "composition",
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
@@ -862,6 +1149,7 @@
         "definitions-compiler",
         "definitions-compiler-adapter",
         "filter",
+        "geo-contract",
         "kernel-access",
         "kernel-community",
         "kernel-content",
@@ -949,6 +1237,7 @@
         "definitions-compiler-adapter",
         "document",
         "filter",
+        "geo-contract",
         "kernel-access",
         "kernel-commerce",
         "kernel-community",
@@ -1117,6 +1406,7 @@
       "allowedDependencies": [
         "composition",
         "filter",
+        "geo-contract",
         "kernel-access",
         "kernel-geo",
         "kernel-history-application",
@@ -1258,7 +1548,7 @@
         "services/kernel/src/geo/reader.ts",
         "services/kernel/src/geo/routes.ts"
       ],
-      "allowedDependencies": ["kernel-platform"],
+      "allowedDependencies": ["geo-contract", "kernel-platform"],
       "capabilities": ["geo-query"]
     },
     {
@@ -1487,6 +1777,7 @@
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
+        "distribution-artifacts",
         "kernel-access",
         "kernel-access-contract",
         "kernel-achievement",
@@ -1518,6 +1809,7 @@
         "kernel-work-contract",
         "kernel-work-core",
         "kernel-zones",
+        "launcher-contract",
         "narrata",
         "operations",
         "operations-resource"
@@ -1562,6 +1854,8 @@
         "definitions-compiler",
         "definitions-compiler-adapter",
         "filter",
+        "geo-contract",
+        "geo-service",
         "kernel-access",
         "kernel-access-application",
         "kernel-access-contract",
@@ -1669,7 +1963,7 @@
       "id": "auth-service",
       "kind": "adapter",
       "owner": "accounts",
-      "paths": ["services/auth/src/**"],
+      "paths": ["services/auth/src/**", "services/auth/db/**"],
       "excludes": ["services/auth/src/contract/**", "services/auth/src/core/**", "services/auth/src/application/**"],
       "publicEntries": [
         "@rezics/auth",
@@ -1681,12 +1975,60 @@
       ],
       "allowedDependencies": [
         "auth-contract",
+        "auth-request-proofs",
         "auth-retention-contract",
         "auth-retention-core",
         "auth-retention-application"
       ],
       "capabilities": ["authentication"],
       "postgresPaths": ["services/auth/src/**"]
+    },
+    {
+      "id": "platform-database",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["services/platform/db/**"],
+      "publicEntries": [],
+      "allowedDependencies": [],
+      "capabilities": ["platform-bootstrap"]
+    },
+    {
+      "id": "bot",
+      "kind": "adapter",
+      "owner": "bot",
+      "paths": ["services/bot/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["client", "document"],
+      "capabilities": ["telegram-bot"]
+    },
+    {
+      "id": "geo-service",
+      "kind": "adapter",
+      "owner": "geo",
+      "paths": ["services/geo/src/**", "services/geo/db/**"],
+      "publicEntries": ["@rezics/geo"],
+      "allowedDependencies": ["geo-contract"],
+      "capabilities": ["geo-projection"],
+      "postgresPaths": ["services/geo/src/postgres.ts", "services/geo/src/projection.ts", "services/geo/src/windows.ts"]
+    },
+    {
+      "id": "updates-service",
+      "kind": "adapter",
+      "owner": "updates",
+      "paths": ["services/updates/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["updater"],
+      "capabilities": ["update-delivery"]
+    },
+    {
+      "id": "vault-service",
+      "kind": "adapter",
+      "owner": "vault",
+      "paths": ["services/vault/src/**", "services/vault/init.sql"],
+      "publicEntries": [],
+      "allowedDependencies": ["vault-protocol"],
+      "capabilities": ["vault-sync"],
+      "postgresPaths": ["services/vault/src/identity.ts", "services/vault/src/store.ts", "services/vault/src/server.ts"]
     },
     {
       "id": "importer",
@@ -1771,12 +2113,14 @@
         "apps/web/src/library/application.tsx",
         "apps/web/src/library/collections/editor/collection-add-review.tsx",
         "apps/web/src/library/collections/collection-choice.ts",
-        "apps/web/src/library/collections/editor/collection-draft-navigation.tsx",
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
         "apps/web/src/library/continue/chapter-marks.ts",
         "apps/web/src/library/continue/chapter-mark-sync.ts",
         "apps/web/src/library/reading-plan.tsx",
         "apps/web/src/library/private-lifetime.tsx",
+        "apps/web/src/library/follow-target-control.tsx",
+        "apps/web/src/library/follow-sign-in.tsx",
+        "apps/web/src/library/mine-following-refresh.ts",
         "apps/web/src/library/follow-control.tsx",
         "apps/web/src/library/follow-transport.ts",
         "apps/web/src/library/score-write.ts",
@@ -1789,8 +2133,6 @@
         "apps/web/src/library/collections/reader/dynamic-collection.ts",
         "apps/web/src/library/collections/reader/saved-query-results.tsx",
         "apps/web/src/library/collections/reader/saved-query-results-windows/index.ts",
-        "apps/web/src/library/collections/directory/mine-collections-windows/visit.ts",
-        "apps/web/src/library/continue/continue-window-navigation.ts",
         "apps/web/src/library/personal-list-import/address.ts",
         "apps/web/src/library/personal-list-import/formats.ts",
         "apps/web/src/library/showcase-import-return/navigation.ts",
@@ -1800,8 +2142,6 @@
         "apps/web/src/library/title.tsx",
         "apps/web/src/library/archive-progress-recovery/page.tsx",
         "apps/web/src/library/activity/statistics/yearly-goal-address.ts",
-        "apps/web/src/library/activity/statistics/yearly-goal-page.tsx",
-        "apps/web/src/library/activity/statistics/yearly-goal-native.ts",
         "apps/web/src/library/activity/statistics/yearly-goal-current.tsx",
         "apps/web/src/library/copies-query.ts",
         "apps/web/src/library/activity/statistics/reading-insights/address.ts",
@@ -1858,6 +2198,7 @@
         "apps/web/src/library/shelf/shelf-preferences.ts",
         "apps/web/src/library/shelf/shelf-return.ts",
         "apps/web/src/library/workspace/library-nav.tsx",
+        "apps/web/src/library/record-links.tsx",
         "apps/web/src/library/record-audience.tsx",
         "apps/web/src/library/workspace/library-workspace-admission.tsx",
         "apps/web/src/library/workspace/pins-current.tsx",
@@ -1885,7 +2226,8 @@
         "web-semantic",
         "progress",
         "web-search-contract",
-        "web-saved-query-presentation"
+        "web-saved-query-presentation",
+        "geo-contract"
       ],
       "capabilities": ["library-pages"]
     },
@@ -1949,6 +2291,7 @@
       "owner": "search",
       "paths": ["apps/web/src/search/**", "apps/web/src/features/pages/**"],
       "excludes": [
+        "apps/web/src/search/operator-preference.ts",
         "apps/web/src/search/personal-recovery/**",
         "apps/web/src/features/pages/curation-opening-read/**",
         "apps/web/src/features/pages/subject-page-read-lifetime/**",
@@ -1965,6 +2308,7 @@
         "apps/web/src/features/pages/subject-visit-navigation.ts",
         "apps/web/src/features/pages/subject-slots.tsx",
         "apps/web/src/search/search.tsx",
+        "apps/web/src/search/search-params.ts",
         "apps/web/src/search/search-address.ts",
         "apps/web/src/search/search-visit.tsx",
         "apps/web/src/search/scoped-search-reader.ts",
@@ -1985,6 +2329,8 @@
         "apps/web/src/features/pages/subject-page-application.tsx",
         "apps/web/src/features/pages/visit-host-port.ts",
         "apps/web/src/search/public-collection-directory/index.ts",
+        "apps/web/src/search/header-search/shell-search.tsx",
+        "apps/web/src/search/header-search/types.ts",
         "apps/web/src/search/header-search/native-entry.ts",
         "apps/web/src/search/saved-query-condition-input.tsx",
         "apps/web/src/search/recent.tsx",
@@ -1996,12 +2342,17 @@
         "apps/web/src/features/pages/subject-frame-model.ts",
         "apps/web/src/features/pages/work-quantity.ts",
         "apps/web/src/features/pages/subject-page-summary.ts",
+        "apps/web/src/features/pages/type-list-page-admission.ts",
         "apps/web/src/features/pages/subject-list-preview.tsx",
         "apps/web/src/features/pages/subject-connections-window.ts",
         "apps/web/src/search/saved-query-selection.ts",
         "apps/web/src/search/library-action-port.tsx",
         "apps/web/src/features/pages/agent-actions.ts",
         "apps/web/src/features/pages/data.tsx",
+        "apps/web/src/features/pages/fact-rows.tsx",
+        "apps/web/src/features/pages/overview-section.tsx",
+        "apps/web/src/features/pages/reading-date.tsx",
+        "apps/web/src/features/pages/reading-overview.tsx",
         "apps/web/src/features/pages/overview-context.ts",
         "apps/web/src/features/pages/overview-holder-items.ts",
         "apps/web/src/search/search-query-options.ts",
@@ -2013,6 +2364,8 @@
         "apps/web/src/features/pages/graph-browser/public-visit.ts",
         "apps/web/src/features/pages/graph-browser/actions.ts",
         "apps/web/src/features/pages/graph-browser/public-visit-view.tsx",
+        "apps/web/src/features/pages/book-rating-stars.tsx",
+        "apps/web/src/features/pages/rating-counts.ts",
         "apps/web/src/features/pages/subject-ratings.ts",
         "apps/web/src/features/pages/subject-summary-reading/contract.ts",
         "apps/web/src/features/pages/subject-summary-reading/visit.ts",
@@ -2055,6 +2408,8 @@
         "apps/web/src/search/refinement/range-draft.ts",
         "apps/web/src/search/refinement/refinement.tsx",
         "apps/web/src/search/refinement/request.ts",
+        "apps/web/src/search/public-result-window.tsx",
+        "apps/web/src/search/release-search-date.ts",
         "apps/web/src/search/result-empty-state.tsx"
       ],
       "allowedDependencies": [
@@ -2083,7 +2438,10 @@
         "public-reaction-recovery",
         "web-search-contract",
         "web-public-collection-discovery-contract",
-        "web-saved-query-presentation"
+        "web-saved-query-presentation",
+        "distribution",
+        "distribution-solver",
+        "geo-contract"
       ],
       "capabilities": ["search-pages"]
     },
@@ -2149,7 +2507,7 @@
       "id": "web-performance",
       "kind": "UI/transport library",
       "owner": "performance",
-      "paths": ["apps/web/src/settings/**", "apps/web/src/inbox/**"],
+      "paths": ["apps/web/src/settings/**", "apps/web/src/inbox/**", "apps/web/src/search/operator-preference.ts"],
       "excludes": [
         "apps/web/src/settings/contract/**",
         "apps/web/src/settings/core/**",
@@ -2160,6 +2518,7 @@
         "apps/web/src/inbox/watched-replies.ts",
         "apps/web/src/settings/auth-management.ts",
         "apps/web/src/settings/index.ts",
+        "apps/web/src/search/operator-preference.ts",
         "apps/web/src/settings/preferences.ts",
         "apps/web/src/settings/ports/accounts.ts",
         "apps/web/src/settings/ports/profile-editor.ts",
@@ -2245,6 +2604,9 @@
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
         "apps/web/src/threads/post-link.ts",
+        "apps/web/src/threads/publication-return.ts",
+        "apps/web/src/threads/subject-discussion-selection.ts",
+        "apps/web/src/threads/board-question-status.ts",
         "apps/web/src/threads/publication-scope.ts",
         "apps/web/src/threads/answer-origin.ts",
         "apps/web/src/threads/prose-prefix.ts",
@@ -2258,6 +2620,9 @@
         "apps/web/src/threads/content-subject-search.ts",
         "apps/web/src/community/index.ts",
         "apps/web/src/community/realm-catalogue-entry.ts",
+        "apps/web/src/community/realm-destination.ts",
+        "apps/web/src/community/realm-community/discussion-address.ts",
+        "apps/web/src/community/realm-picker.tsx",
         "apps/web/src/community/realm-place.ts",
         "apps/web/src/community/realm-reading-return.ts",
         "apps/web/src/media/copy-link.tsx",
@@ -2275,6 +2640,10 @@
         "apps/web/src/threads/write-prompts.tsx",
         "apps/web/src/ratings/own-classifications/types.ts",
         "apps/web/src/ratings/own-classifications/window-navigation.ts",
+        "apps/web/src/moderation/private-reader-origin.ts",
+        "apps/web/src/moderation/private-reader-lifetime.ts",
+        "apps/web/src/moderation/private-reader-navigation.ts",
+        "apps/web/src/moderation/workbench-queue/scope.ts",
         "apps/web/src/moderation/catalogue-reports-address.ts",
         "apps/web/src/moderation/workbench-queue/window-history.ts",
         "apps/web/src/moderation/reporter-history/focus.ts",
@@ -2282,7 +2651,6 @@
         "apps/web/src/moderation/reporter-history/coordinates.ts",
         "apps/web/src/moderation/reporter-history/navigation.ts",
         "apps/web/src/moderation/workbench-queue/read.ts",
-        "apps/web/src/moderation/workbench-history/window-history.ts",
         "apps/web/src/threads/historical-reader-provenance.ts",
         "apps/web/src/threads/studio-document.ts",
         "apps/web/src/threads/revision-return/history-return.ts",
@@ -2290,10 +2658,15 @@
         "apps/web/src/ratings/question-management/address.ts",
         "apps/web/src/ratings/question-management/window-navigation.ts",
         "apps/web/src/community/my-realms-caller.tsx",
+        "apps/web/src/community/current-route-page.tsx",
+        "apps/web/src/community/protected-route.tsx",
+        "apps/web/src/community/realm-management/route-read.ts",
         "apps/web/src/community/realm-page-model.ts",
         "apps/web/src/threads/contract/reaction-recovery.ts",
         "apps/web/src/threads/reaction-session.ts",
         "apps/web/src/ratings/question-contract.ts",
+        "apps/web/src/ratings/question-presentation.ts",
+        "apps/web/src/ratings/work-sources-config.ts",
         "apps/web/src/ratings/question-ids.ts",
         "apps/web/src/ratings/question-read.ts",
         "apps/web/src/ratings/own-votes/readback.ts",
@@ -2303,6 +2676,9 @@
         "apps/web/src/threads/portable-writing.ts",
         "apps/web/src/threads/post-reference-copy.ts",
         "apps/web/src/threads/post-transfer.ts",
+        "apps/web/src/threads/template-intent.ts",
+        "apps/web/src/threads/template-application.ts",
+        "apps/web/src/threads/subject-boards/editor.tsx",
         "apps/web/src/threads/subject-boards/map-reading.ts",
         "apps/web/src/threads/subject-boards/rank-export.ts",
         "apps/web/src/threads/subject-boards/rank-page.tsx",
@@ -2336,7 +2712,6 @@
       "kind": "UI/transport library",
       "owner": "imports",
       "paths": [
-        "apps/web/src/features/import-review/navigation.ts",
         "apps/web/src/features/import-review/person-identity*",
         "apps/web/src/features/import-review/provider-*"
       ],
@@ -2360,6 +2735,8 @@
         "apps/web/src/features/catalogue/definition-publication/actions.ts",
         "apps/web/src/features/catalogue/definition-publication/workspace.tsx",
         "apps/web/src/features/catalogue/work-reading-port.tsx",
+        "apps/web/src/features/catalogue/source-fields.ts",
+        "apps/web/src/features/catalogue/subject-bibliography.tsx",
         "apps/web/src/features/catalogue/statement-reading.tsx",
         "apps/web/src/features/catalogue/game-reader/entry.tsx",
         "apps/web/src/features/catalogue/game-reader/model.ts",
@@ -2432,15 +2809,19 @@
         "apps/web/src/features/catalogue/wiki-citation.tsx",
         "apps/web/src/features/catalogue/value-evidence.ts",
         "apps/web/src/features/catalogue/work-franchise-reading/navigation.ts",
+        "apps/web/src/features/catalogue/create-subject-layout.tsx",
+        "apps/web/src/features/catalogue/correction-field-return.tsx",
         "apps/web/src/features/catalogue/catalogue-entry.ts",
         "apps/web/src/features/catalogue/statement-summary.tsx",
         "apps/web/src/features/catalogue/work-tag-reading/entry.tsx",
         "apps/web/src/features/catalogue/person-reader/contract.ts",
         "apps/web/src/features/catalogue/people-facts/visit.tsx",
         "apps/web/src/features/catalogue/source-concept-explorer/index.ts",
+        "apps/web/src/features/catalogue/source-concept-explorer/read-meaning.ts",
         "apps/web/src/features/catalogue/concept-works/contract.ts",
         "apps/web/src/features/catalogue/credit-inspection/model.ts",
         "apps/web/src/features/catalogue/credit-inspection/edition-translator.tsx",
+        "apps/web/src/features/catalogue/literary-reader/model.ts",
         "apps/web/src/features/catalogue/literary-reader/presentation.ts",
         "apps/web/src/features/catalogue/literary-reader/sections.tsx",
         "apps/web/src/features/catalogue/credit-inspection/destinations.ts",
@@ -2481,7 +2862,10 @@
         "web-app",
         "web-content",
         "web-library",
-        "web-search"
+        "web-search",
+        "distribution",
+        "distribution-artifacts",
+        "distribution-solver"
       ],
       "capabilities": ["semantic-pages"]
     },
@@ -2555,7 +2939,6 @@
         "apps/web/src/ratings/**",
         "apps/web/src/moderation/**",
         "apps/web/src/media/**",
-        "apps/web/src/features/import-review/navigation.ts",
         "apps/web/src/features/import-review/person-identity*",
         "apps/web/src/features/import-review/provider-*",
         "apps/web/src/features/catalogue/**",
@@ -2579,7 +2962,6 @@
         "apps/web/src/paths/server.ts",
         "apps/web/src/paths/workspace.tsx",
         "apps/web/src/shell/resource-href.ts",
-        "apps/web/src/shell/path-link.tsx",
         "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",
         "apps/web/src/favorites/saved-item.tsx",
@@ -2646,11 +3028,16 @@
         "apps/web/src/session/csrf.ts",
         "apps/web/src/features/count.ts",
         "apps/web/src/report/contract/contribution-actions.ts",
+        "apps/web/src/report/submission.tsx",
+        "apps/web/src/report/verification-config.ts",
         "apps/web/src/report/index.ts",
         "apps/web/src/subject/page-visit-binding.tsx",
         "apps/web/src/kernel/viewer-exposure.ts",
         "apps/web/src/session/browser-state.ts",
         "apps/web/src/subject/candidate-contract.ts",
+        "apps/web/src/subject/cast.ts",
+        "apps/web/src/subject/qualified-relations.ts",
+        "apps/web/src/subject/candidate-admission.ts",
         "apps/web/src/subject/read-contract.ts",
         "apps/web/src/identity/read-contract.ts",
         "apps/web/src/reader/lease.ts",
@@ -2667,7 +3054,6 @@
         "apps/web/src/editor/preferred-rich-text-editor.tsx",
         "apps/web/src/editor/preferences.tsx",
         "apps/web/src/editor/labels.ts",
-        "apps/web/src/editor/behavior-labels.ts",
         "apps/web/src/editor/command-labels.ts",
         "apps/web/src/editor/preference-version.ts",
         "apps/web/src/books/catalogue/isbn-intake.ts",
@@ -2685,11 +3071,13 @@
         "apps/web/src/features/import-review/departure.tsx",
         "apps/web/src/features/import-review/file-field.tsx",
         "apps/web/src/conversations/import-review.tsx",
+        "apps/web/src/kernel/retry-after.ts",
+        "apps/web/src/kernel/use-retry-wait.ts",
+        "apps/web/src/kernel/mention-handles.ts",
         "apps/web/src/kernel/read-deadline.ts",
         "apps/web/src/knowledge/create-intent.ts",
         "apps/web/src/knowledge/memo.ts",
         "apps/web/src/knowledge/memo-access.ts",
-        "apps/web/src/knowledge/memo-passage.ts",
         "apps/web/src/knowledge/memo-return.ts",
         "apps/web/src/knowledge/memo-route.tsx",
         "apps/web/src/knowledge/report-memo.ts",
@@ -2754,6 +3142,7 @@
         "apps/web/src/report/content-actions.tsx",
         "apps/web/src/resource-details.tsx",
         "apps/web/src/resource-picker.tsx",
+        "apps/web/src/router-search.ts",
         "apps/web/src/router-departure.ts",
         "apps/web/src/security/page-cache.ts",
         "apps/web/src/session/account-action-dialog.tsx",
@@ -2764,10 +3153,15 @@
         "apps/web/src/shell/history-return-focus.ts",
         "apps/web/src/shell/navigation.ts",
         "apps/web/src/shell/page-content.tsx",
+        "apps/web/src/shell/closed.tsx",
+        "apps/web/src/shell/reading-continuity.ts",
+        "apps/web/src/shell/sidebar-controls.tsx",
         "apps/web/src/shell/pending.tsx",
         "apps/web/src/shell/reader-facts.tsx",
         "apps/web/src/subject/preview-lookup.ts",
-        "apps/web/src/templates/api.ts"
+        "apps/web/src/templates/api.ts",
+        "apps/web/src/templates/address.ts",
+        "apps/web/src/templates/insert-launch.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2794,7 +3188,11 @@
         "web-openings",
         "web-performance",
         "web-search",
-        "web-semantic"
+        "web-semantic",
+        "conversation-export",
+        "geo-contract",
+        "launcher-contract",
+        "reader"
       ],
       "capabilities": ["web-interface"]
     },
@@ -2808,6 +3206,113 @@
       "capabilities": ["display-definition-cache"]
     },
     {
+      "id": "browser-workspace",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["apps/browser/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-contract", "ui", "updater"],
+      "capabilities": ["browser-workspace"]
+    },
+    {
+      "id": "browser-extension",
+      "kind": "adapter",
+      "owner": "browser",
+      "paths": ["apps/browser-extension/src/**", "apps/browser-extension/public/background.js"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-clipper", "conversation-export", "document", "ui"],
+      "capabilities": ["browser-connect"]
+    },
+    {
+      "id": "browser-scripts",
+      "kind": "adapter",
+      "owner": "browser",
+      "paths": ["apps/browser-scripts/src/**"],
+      "publicEntries": ["@rezics/browser-scripts/review"],
+      "allowedDependencies": ["browser-sdk", "distribution-artifacts", "distribution-solver", "document", "ui"],
+      "capabilities": ["browser-script-manager"]
+    },
+    {
+      "id": "desktop",
+      "kind": "adapter",
+      "owner": "desktop",
+      "paths": ["apps/desktop/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["operations-resource"],
+      "capabilities": ["desktop-shell"]
+    },
+    {
+      "id": "game-save-sdk",
+      "kind": "UI/transport library",
+      "owner": "launcher",
+      "paths": ["apps/web/public/sdk/**"],
+      "publicEntries": ["apps/web/public/sdk/game-saves.js", "apps/web/public/sdk/game-saves.d.ts"],
+      "allowedDependencies": [],
+      "capabilities": ["game-save-connection"]
+    },
+    {
+      "id": "handbook",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["apps/handbook/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["ui"],
+      "capabilities": ["handbook-publishing"]
+    },
+    {
+      "id": "launcher",
+      "kind": "adapter",
+      "owner": "launcher",
+      "paths": ["apps/launcher/src/**"],
+      "publicEntries": ["@rezics/launcher/host"],
+      "allowedDependencies": [
+        "auth-contract",
+        "client",
+        "composition",
+        "distribution-artifacts",
+        "launcher-contract",
+        "launcher-core",
+        "ui"
+      ],
+      "capabilities": ["launcher-desktop"]
+    },
+    {
+      "id": "local-editor",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["apps/local-editor/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["document", "editor", "ui"],
+      "capabilities": ["local-document-editing"]
+    },
+    {
+      "id": "overlay",
+      "kind": "UI/transport library",
+      "owner": "launcher",
+      "paths": ["apps/overlay/ui/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["launcher-contract", "ui"],
+      "capabilities": ["overlay-panel"]
+    },
+    {
+      "id": "vault-app",
+      "kind": "UI/transport library",
+      "owner": "vault",
+      "paths": ["apps/vault/src/**", "apps/vault/extension/open.js", "apps/vault/offline.js"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-contract", "ui", "updater", "vault"],
+      "capabilities": ["vault-manager"]
+    },
+    {
+      "id": "vault-host",
+      "kind": "adapter",
+      "owner": "vault",
+      "paths": ["apps/vault/host/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-contract", "ui"],
+      "capabilities": ["vault-hosted-entry"]
+    },
+    {
       "id": "auth-pages",
       "kind": "UI/transport library",
       "owner": "web",
@@ -2817,13 +3322,195 @@
       "capabilities": ["auth-pages"]
     },
     {
+      "id": "browser-contract",
+      "kind": "contract",
+      "owner": "browser",
+      "paths": ["packages/browser-contract/src/**"],
+      "publicEntries": ["@rezics/browser-contract/workspace"],
+      "allowedDependencies": [],
+      "capabilities": ["browser-workspace-contract"]
+    },
+    {
+      "id": "browser-sdk",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["packages/browser-sdk/src/**"],
+      "publicEntries": ["@rezics/browser-sdk", "@rezics/browser-sdk/world.js"],
+      "allowedDependencies": [],
+      "capabilities": ["browser-script-sdk"]
+    },
+    {
+      "id": "browser-clipper",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["packages/web-clipper/src/**"],
+      "publicEntries": ["@rezics/web-clipper"],
+      "allowedDependencies": [],
+      "capabilities": ["browser-capture"]
+    },
+    {
+      "id": "conversation-export",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["packages/conversation-export/src/**"],
+      "publicEntries": ["@rezics/conversation-export"],
+      "allowedDependencies": ["document"],
+      "capabilities": ["conversation-export"]
+    },
+    {
+      "id": "distribution-artifacts",
+      "kind": "UI/transport library",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/artifacts.ts"],
+      "publicEntries": ["@rezics/distribution/artifacts"],
+      "allowedDependencies": [],
+      "capabilities": ["artifact-transfer"]
+    },
+    {
+      "id": "distribution-solver",
+      "kind": "core",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/solver.ts", "packages/distribution/src/versions.ts"],
+      "publicEntries": ["@rezics/distribution/solver"],
+      "allowedDependencies": [],
+      "capabilities": ["package-resolution"]
+    },
+    {
+      "id": "distribution-local",
+      "kind": "adapter",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/local.ts"],
+      "publicEntries": ["@rezics/distribution/local"],
+      "allowedDependencies": ["distribution"],
+      "capabilities": ["local-asset-library"]
+    },
+    {
+      "id": "distribution",
+      "kind": "UI/transport library",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/**"],
+      "excludes": [
+        "packages/distribution/src/artifacts.ts",
+        "packages/distribution/src/local.ts",
+        "packages/distribution/src/solver.ts",
+        "packages/distribution/src/versions.ts"
+      ],
+      "publicEntries": [
+        "@rezics/distribution",
+        "@rezics/distribution/catalogue",
+        "@rezics/distribution/catalogue-files",
+        "@rezics/distribution/fab",
+        "@rezics/distribution/github",
+        "@rezics/distribution/intake",
+        "@rezics/distribution/kernel",
+        "@rezics/distribution/library",
+        "@rezics/distribution/manifest",
+        "@rezics/distribution/private",
+        "@rezics/distribution/project"
+      ],
+      "allowedDependencies": ["client", "distribution-artifacts", "distribution-solver", "filter"],
+      "capabilities": ["asset-catalogue"]
+    },
+    {
+      "id": "geo-contract",
+      "kind": "contract",
+      "owner": "geo",
+      "paths": ["packages/geo/src/**"],
+      "publicEntries": ["@rezics/geo-contract"],
+      "allowedDependencies": [],
+      "capabilities": ["geo-contract"]
+    },
+    {
+      "id": "launcher-contract",
+      "kind": "contract",
+      "owner": "launcher",
+      "paths": ["packages/launcher-contract/src/**", "packages/launcher-contract/extension.schema.json"],
+      "publicEntries": [
+        "@rezics/launcher-contract",
+        "@rezics/launcher-contract/registry",
+        "@rezics/launcher-contract/extension.schema.json"
+      ],
+      "allowedDependencies": ["distribution-artifacts"],
+      "capabilities": ["launcher-contract"]
+    },
+    {
+      "id": "launcher-core",
+      "kind": "adapter",
+      "owner": "launcher",
+      "paths": ["packages/launcher-core/src/**"],
+      "publicEntries": ["@rezics/launcher-core", "@rezics/launcher-core/directory-move"],
+      "allowedDependencies": [
+        "client",
+        "composition",
+        "distribution-artifacts",
+        "distribution-solver",
+        "launcher-contract"
+      ],
+      "capabilities": ["launcher-installation", "launcher-sessions"]
+    },
+    {
+      "id": "reader",
+      "kind": "application",
+      "owner": "content",
+      "paths": ["packages/reader/src/**"],
+      "publicEntries": [
+        "@rezics/reader",
+        "@rezics/reader/contents-navigation",
+        "@rezics/reader/language-state",
+        "@rezics/reader/languages",
+        "@rezics/reader/outline-state",
+        "@rezics/reader/reader-state",
+        "@rezics/reader/source"
+      ],
+      "allowedDependencies": ["definitions", "editor"],
+      "capabilities": ["book-reading"]
+    },
+    {
+      "id": "updater",
+      "kind": "UI/transport library",
+      "owner": "updates",
+      "paths": ["packages/updater/src/**"],
+      "publicEntries": ["@rezics/updater", "@rezics/updater/client", "@rezics/updater/react"],
+      "allowedDependencies": ["ui"],
+      "capabilities": ["update-verification"]
+    },
+    {
+      "id": "vault-protocol",
+      "kind": "contract",
+      "owner": "vault",
+      "paths": ["packages/vault/src/protocol.ts"],
+      "publicEntries": ["@rezics/vault/protocol"],
+      "allowedDependencies": [],
+      "capabilities": ["vault-protocol"]
+    },
+    {
+      "id": "vault",
+      "kind": "UI/transport library",
+      "owner": "vault",
+      "paths": ["packages/vault/src/**"],
+      "excludes": ["packages/vault/src/protocol.ts"],
+      "publicEntries": ["@rezics/vault", "@rezics/vault/archive", "@rezics/vault/passkey", "@rezics/vault/view"],
+      "allowedDependencies": ["vault-protocol"],
+      "capabilities": ["vault-client"]
+    },
+    {
       "id": "auth-contract",
       "kind": "contract",
       "owner": "accounts",
       "paths": ["packages/auth-contract/src/**"],
       "publicEntries": ["@rezics/auth-contract", "packages/auth-contract/src/website-origins.ts"],
       "allowedDependencies": [],
-      "capabilities": ["auth-contract"]
+      "capabilities": ["auth-contract"],
+      "excludes": ["packages/auth-contract/src/dpop.ts"]
+    },
+    {
+      "id": "auth-request-proofs",
+      "kind": "adapter",
+      "owner": "accounts",
+      "paths": ["packages/auth-contract/src/dpop.ts"],
+      "publicEntries": ["@rezics/auth-contract/dpop"],
+      "allowedDependencies": [],
+      "capabilities": []
     },
     {
       "id": "access-policy",
@@ -2869,7 +3556,11 @@
       "kind": "core",
       "owner": "content",
       "paths": ["packages/openings/src/**"],
-      "excludes": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "excludes": [
+        "packages/openings/src/planner.ts",
+        "packages/openings/src/planner/**",
+        "packages/openings/src/calendar.ts"
+      ],
       "publicEntries": ["@rezics/openings", "packages/openings/src/index.ts"],
       "allowedDependencies": [],
       "capabilities": ["opening-terms"]
@@ -2878,7 +3569,11 @@
       "id": "openings-planner",
       "kind": "core",
       "owner": "content",
-      "paths": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "paths": [
+        "packages/openings/src/planner.ts",
+        "packages/openings/src/planner/**",
+        "packages/openings/src/calendar.ts"
+      ],
       "publicEntries": ["@rezics/openings/planner", "@rezics/openings/calendar"],
       "allowedDependencies": ["openings"],
       "capabilities": ["opening-allocation"]
@@ -2895,7 +3590,7 @@
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts"
       ],
-      "publicEntries": ["@rezics/operations", "@rezics/operations/protocol"],
+      "publicEntries": ["@rezics/operations", "@rezics/operations/problem", "@rezics/operations/protocol"],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]
     },
@@ -2936,12 +3631,14 @@
       "excludes": ["packages/composition/src/analysis.ts"],
       "publicEntries": [
         "@rezics/composition",
+        "@rezics/composition/chapter-discovery",
         "@rezics/composition/display",
+        "@rezics/composition/zone-media",
         "@rezics/composition/profiles/*.json",
         "@rezics/composition/schema/*.json",
         "packages/composition/src/page-context.ts"
       ],
-      "allowedDependencies": ["filter"],
+      "allowedDependencies": ["filter", "geo-contract"],
       "capabilities": ["search-composition"]
     },
     {
@@ -2993,6 +3690,7 @@
       ],
       "publicEntries": [
         "@rezics/definitions/contract",
+        "@rezics/definitions/language-limits",
         "@rezics/definitions/schema/release.json",
         "@rezics/definitions/reviewed-vocabulary",
         "@rezics/definitions/bundled-display",
@@ -3006,6 +3704,8 @@
         "@rezics/definitions/schema/catalogue.json",
         "@rezics/definitions/schema/catalogue-node.json",
         "@rezics/definitions/schema/kind.json",
+        "@rezics/definitions/presentation/anime/zone.json",
+        "@rezics/definitions/presentation/book/zone.json",
         "@rezics/definitions/presentation/game/zone.json",
         "@rezics/definitions/presentation/manga/zone.json",
         "@rezics/definitions/presentation/recipe/zone.json",
@@ -3019,7 +3719,10 @@
         "packages/definitions/src/release-digest.ts",
         "packages/definitions/src/language.ts",
         "packages/definitions/src/browser.ts",
-        "packages/definitions/src/bundled-browser.ts"
+        "packages/definitions/src/bundled-browser.ts",
+        "@rezics/definitions/about-post",
+        "@rezics/definitions/rating-target",
+        "@rezics/definitions/vndb-work-tag-snapshot"
       ],
       "allowedDependencies": ["document"],
       "capabilities": ["definitions"]
@@ -3114,8 +3817,15 @@
         "@rezics/document",
         "@rezics/document/atlas",
         "@rezics/document/benchmarks",
+        "@rezics/document/conversation",
+        "@rezics/document/conversation-context",
+        "@rezics/document/conversation-import",
+        "@rezics/document/epub-publication",
+        "@rezics/document/markdown-outline",
         "@rezics/document/realm-rules",
-        "@rezics/document/schema/*.json"
+        "@rezics/document/schema/*.json",
+        "@rezics/document/template-library",
+        "@rezics/document/templates"
       ],
       "allowedDependencies": ["benchmark-reports", "benchmark-tasks", "document-schema"],
       "capabilities": ["document-rendering"]
@@ -3166,9 +3876,11 @@
       "id": "ui",
       "kind": "UI/transport library",
       "owner": "web",
-      "paths": ["packages/ui/src/**"],
+      "paths": ["packages/ui/src/**", "packages/ui/brand/**"],
       "publicEntries": [
         "@rezics/ui",
+        "packages/ui/brand/reader.svg",
+        "packages/ui/brand/rezics.svg",
         "@rezics/ui/styles.css",
         "@rezics/ui/utils",
         "@rezics/ui/shadcn/*",
@@ -3187,7 +3899,16 @@
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/client/src/**"],
-      "publicEntries": ["@rezics/client", "@rezics/client/question-management-schemas"],
+      "publicEntries": [
+        "@rezics/client",
+        "@rezics/client/account-key",
+        "@rezics/client/automation",
+        "@rezics/client/chapter-discovery",
+        "@rezics/client/feed-tuning",
+        "@rezics/client/offline-queue",
+        "@rezics/client/problem",
+        "@rezics/client/question-management-schemas"
+      ],
       "allowedDependencies": [
         "benchmark-reports",
         "benchmark-tasks",
@@ -3195,7 +3916,10 @@
         "auth-contract",
         "bounds",
         "composition",
+        "conversation-export",
         "definitions",
+        "geo-contract",
+        "launcher-contract",
         "source-rating-contract",
         "definitions-compiler",
         "definitions-compiler-adapter",

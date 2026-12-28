@@ -2,14 +2,14 @@
 
 export const WORK_APPLICATION = 'rezics-kernel';
 export const DBOS_SCHEMA = 'dbos';
-export const LOCATOR_EFFECTS_QUEUE = 'locator-effects';
-export const MEDIA_QUEUE = 'media';
+export const LOCATOR_EFFECTS_QUEUE = 'locator-effects' satisfies WorkQueueName;
+export const MEDIA_QUEUE = 'media' satisfies WorkQueueName;
 
 export const WORK_QUEUE_NAMES = [
   'governance',
   'effects',
   'locator-effects',
-  MEDIA_QUEUE,
+  'media',
   'workflows',
   'delivery',
   'import',

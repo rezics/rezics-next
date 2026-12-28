@@ -1,5 +1,6 @@
 import { t } from 'elysia';
 import type { Pool, PoolClient } from 'pg';
+import { memoizedValue } from '../memoized.ts';
 import { lockMessagingAccounts } from '../access/gates/messaging-admission.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedCommandConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -20,16 +21,24 @@ import { ProblemError, problemSchema } from './problem.ts';
 import { defineRateLimit } from './route-metadata.ts';
 import type { Admission, JobContext } from './request.ts';
 
-const strict = { additionalProperties: false } as const;
-const cursor = t.String({ minLength: MESSAGING_DELIVERY_CURSOR_LENGTH, maxLength: MESSAGING_DELIVERY_CURSOR_LENGTH });
-const id = t.String({ format: 'uuid' });
-const notifications = t.Object({ enabled: t.Boolean() }, strict);
-const problems = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('account_suspended', 'forbidden', 'platform_closed'),
-  503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
-};
+function deliverySchemas() {
+  return memoizedValue(deliverySchemas, () => {
+    const strict = { additionalProperties: false } as const;
+    const cursor = t.String({
+      minLength: MESSAGING_DELIVERY_CURSOR_LENGTH,
+      maxLength: MESSAGING_DELIVERY_CURSOR_LENGTH,
+    });
+    const id = t.String({ format: 'uuid' });
+    const notifications = t.Object({ enabled: t.Boolean() }, strict);
+    const problems = {
+      400: problemSchema('invalid_request', 'invalid_cursor'),
+      401: problemSchema('authentication_required', 'invalid_credentials'),
+      403: problemSchema('account_suspended', 'forbidden', 'platform_closed'),
+      503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
+    };
+    return { strict, cursor, id, notifications, problems };
+  });
+}
 
 function detail(operation: string, mutation = false) {
   return {
@@ -55,6 +64,7 @@ type DeliveryRequest = {
 type Dependencies = Readonly<{ pool: Pool; access: () => Access; tokens: KeyRing }>;
 
 export function messagingDeliveryRoutes(app: ReturnType<typeof createApp>, { pool, access, tokens }: Dependencies) {
+  const { strict, cursor, id, notifications, problems } = deliverySchemas();
   const { poll } = messagingDeliveryPollFor(pool);
 
   async function run<T>(

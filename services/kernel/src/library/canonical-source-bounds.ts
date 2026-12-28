@@ -287,8 +287,12 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
       AND s.state='ready' AND s.active=0 AND s.revision=$6
       AND (a.revision=s.revision OR a.revision+1=s.revision)
       AND ${foreignIdentityGenerationHoldSQL}`,
-  foreignServingPublishedJob: publishedIdentityJob.sql,
-  foreignServingNativeSeal: nativeIdentitySeal.sql,
+  get foreignServingPublishedJob() {
+    return publishedIdentityJob.sql;
+  },
+  get foreignServingNativeSeal() {
+    return nativeIdentitySeal.sql;
+  },
   completeForeignServingCut: `UPDATE library.canonical_source_generation
     SET state='complete',query_capture_id=$4,query_capture_revision=$5,serving_basis=$6::jsonb
     WHERE (route,collection_id,generation)=($1,$2,$3) AND state='working' AND serving_basis IS NULL
