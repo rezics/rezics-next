@@ -15,7 +15,24 @@ import type { AvailableChapter } from './hosted-checkpoint-comparison';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointItem } from './hosted-checkpoint-source';
 
 type WindowPosition = { direction: 'next' | 'previous'; cursor: string | undefined; trail: PageTrail };
-export type ChapterQueueReturn = WindowPosition & { subjectId: string; revision: string; occurrence: string };
+type Place = {
+  edition: Extract<ChapterWindow, { state: 'ready' }>['edition'];
+  current: WindowPosition;
+  opposite: WindowPosition | undefined;
+};
+type Places = Map<string, Place>;
+export type ChapterQueueReturn = { subjectId: string; revision: string; occurrence: string; places: Places };
+
+function saveKey(item: AvailableChapter) {
+  return JSON.stringify([
+    item.subjectId,
+    item.revision,
+    item.catalogueId,
+    item.publicationRevisionId,
+    item.occurrenceId,
+    item.bodyLanguage ?? item.resolvedLanguage,
+  ]);
+}
 export type QueueOwner = { viewer: string; current: () => boolean; returning?: ChapterQueueReturn | undefined };
 export type OpenChapter = (event: MouseEvent<HTMLAnchorElement>, queue?: ChapterQueueReturn) => void;
 
@@ -50,6 +67,12 @@ export function ChapterQueue({
 }) {
   const options = { locale: props.locale };
   const list = useRef<HTMLDivElement>(null);
+  // Keep only accepted cursor trails. Leaving the visible pair unmounts its rows and cancels reads.
+  const [places] = useState<Places>(() => props.owner.returning?.places ?? new Map());
+  useLayoutEffect(() => {
+    const eligible = new Set(items.flatMap((item) => (item.availability === 'available' ? [saveKey(item)] : [])));
+    for (const key of places.keys()) if (!eligible.has(key)) places.delete(key);
+  }, [items, places]);
   const [start, setStart] = useState(() => {
     const index = items.findIndex(
       (item) => item.availability === 'available' && item.subjectId === props.owner.returning?.subjectId,
@@ -67,7 +90,7 @@ export function ChapterQueue({
       <ul ref={listRef} className="grid gap-x-8 lg:grid-cols-2">
         {items.slice(start, start + 2).map((item, index) =>
           item.availability === 'available' ? (
-            <Work key={item.subjectId + ':' + item.revision} {...props} item={item} />
+            <Work key={saveKey(item)} {...props} places={places} item={item} />
           ) : (
             <li key={index} className="border-b py-3 text-muted-foreground">
               {m.book_reader_checkpoint_withheld({}, options)}
@@ -96,7 +119,15 @@ export function ChapterQueue({
   );
 }
 
-function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { item: AvailableChapter }) {
+function Work({
+  item,
+  locale,
+  owner,
+  openChapter,
+  bookHref,
+  clue,
+  places,
+}: Props & { item: AvailableChapter; places: Places }) {
   const options = { locale };
   const router = useRouter();
   const host = useRef<HTMLLIElement>(null);
@@ -104,9 +135,10 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
   const { viewer, returning } = owner;
   const language = item.bodyLanguage ?? item.resolvedLanguage;
   const title = item.work?.value ?? item.title;
-  const [position, setPosition] = useState<WindowPosition>(() =>
-    returning?.subjectId === subjectId && returning.revision === revision ? returning : first('next'),
-  );
+  const key = saveKey(item);
+  const [position, setPosition] = useState<WindowPosition>(() => places.get(key)?.current ?? first('next'));
+  const opposite = places.get(key)?.opposite;
+
   const { cursor, direction, trail } = position;
   const searchBudget = useRef(0);
   const [result, setResult] = useState<ChapterWindow>();
@@ -125,6 +157,7 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
     const { signal } = controller;
     async function load() {
       if (!owner.current()) return;
+      const previous = places.get(key);
       const page = await readChapterWindow({
         data: {
           viewer,
@@ -133,12 +166,23 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
           locale,
           direction,
           ...(cursor && { cursor }),
+          ...(previous && { expected: previous.edition }),
         },
         signal,
       });
       if (signal.aborted || !owner.current()) return;
       const history = page.state === 'ready' ? await chapterMarks(scope, chapters(page), signal) : null;
       if (signal.aborted || !owner.current()) return;
+      if (page.state === 'ready') {
+        places.set(key, {
+          current: position,
+          opposite: previous?.current.direction === direction ? previous.opposite : previous?.current,
+          edition: page.edition,
+        });
+      } else if (page.state !== 'unavailable') {
+        // A changed save, expired cursor or lost access invalidates both sides.
+        places.delete(key);
+      }
       // Stop on an unknown slot, a correction, or the first unmarked text. Skip at most two whole windows.
       if (
         page.state === 'ready' &&
@@ -164,7 +208,7 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
       if (!signal.aborted && owner.current()) setResult({ state: 'unavailable' });
     });
     return () => controller.abort();
-  }, [item, viewer, locale, position]);
+  }, [item, viewer, locale, position, key, places]);
 
   useLayoutEffect(() => {
     const node = host.current;
@@ -193,7 +237,7 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
   }
   function open(event: MouseEvent<HTMLAnchorElement>, occurrence: string) {
     if (writing) return event.preventDefault();
-    openChapter(event, { ...position, subjectId, revision, occurrence });
+    openChapter(event, { places, subjectId, revision, occurrence });
   }
   async function mark(chapter: QueueChapter, read: boolean) {
     const signal = active.current?.signal;
@@ -321,8 +365,15 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
               {heading}
               {marks && available.length > 0 && <> · {m.chapterqueue_left({ count: pending.length }, options)}</>}
             </p>
-            <Button {...control} disabled={writing} onClick={() => move(first(earlier ? 'next' : 'previous'))}>
+            <Button
+              {...control}
+              disabled={writing}
+              onClick={() => move(opposite ?? first(earlier ? 'next' : 'previous'))}
+            >
               {earlier ? m.chapterqueue_after({}, options) : m.chapterqueue_before({}, options)}
+              {opposite?.trail.page && opposite.trail.page > 1 && (
+                <> · {m.library_window_number({ page: opposite.trail.page }, options)}</>
+              )}
             </Button>
           </div>
           <ul className="divide-y">
@@ -394,7 +445,10 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
                     : m.gapedition_missing({}, options)}
           </p>
           {result.state !== 'stale' && (
-            <Button {...control} onClick={() => move(result.state === 'changed' ? first(direction) : { ...position })}>
+            <Button
+              {...control}
+              onClick={() => move(result.state === 'unavailable' ? { ...position } : first(direction))}
+            >
               {m.gaprelease_retry({}, options)}
             </Button>
           )}

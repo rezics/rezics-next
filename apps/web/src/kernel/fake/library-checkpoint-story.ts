@@ -183,7 +183,7 @@ export function prepareSerialShelf(mode: SerialVisit) {
       [subject, numberedCheckpoint(subject, 0, 4, 3)],
       [harborBook.id, earlierCheckpoint()],
       [withheld, numberedCheckpoint(withheld, 4)],
-      ...(mode === 'backlog'
+      ...(mode === 'backlog' || mode === 'prequel' || mode === 'expired'
         ? Array.from({ length: 19 }, (_, index) => {
             const id = volume(5 + index).id;
             return [id, numberedCheckpoint(id, index + 5, 9)] as const;

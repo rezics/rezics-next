@@ -23,6 +23,7 @@ const input = v.strictObject({
   subjectId: hostedId,
   revision: hostedCheckpointRevisionSchema,
   locale: v.picklist(locales),
+  expected: v.exactOptional(v.strictObject({ release: hostedId, structure: hostedId })),
   direction: v.picklist(['previous', 'next']),
   cursor: v.exactOptional(hostedCheckpointCursorSchema),
 });
@@ -33,6 +34,7 @@ export type ChapterWindow =
   | { state: 'stale' | 'language' }
   | {
       state: 'ready';
+      edition: { release: string; structure: string };
       saved: QueueChapter;
       revised: boolean;
       items: (QueueChapter | null)[];
@@ -69,6 +71,11 @@ export const readChapterWindow = createServerFn({ method: 'POST' })
     const publication = bookPublicationFromNative(current.value);
     const origin = current.value.occurrence;
     if (publication?.id !== catalogueId || origin.occurrenceId !== occurrenceId) return { state: 'changed' };
+
+    // A retained cursor is meaningful only in the publication that offered it.
+    const edition = { release: current.value.revisionId, structure: publication.structureRevisionId };
+    if (data.expected && (edition.release !== data.expected.release || edition.structure !== data.expected.structure))
+      return { state: 'changed' };
 
     const chapter = (row: HostedOccurrence): QueueChapter | null => {
       if (row.availability !== 'available' || row.parentId === row.occurrenceId) return null;
@@ -128,5 +135,5 @@ export const readChapterWindow = createServerFn({ method: 'POST' })
     if (head.state !== 'ready') return head;
     const latest = bookPublicationFromNative(head.value);
     if (!latest || !samePublication(publication, latest)) return { state: 'changed' };
-    return { state: 'ready', saved, revised, items: items.map(chapter), nextCursor };
+    return { state: 'ready', edition, saved, revised, items: items.map(chapter), nextCursor };
   });

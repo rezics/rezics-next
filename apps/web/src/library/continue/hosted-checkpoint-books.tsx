@@ -75,20 +75,23 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const restored = useRef<string | null>(null);
   const origin = savedChapterOrigin(router);
   const { subject: viewer, identity } = observer.read();
-  const [queue, setQueue] = useState<{ identity: object; returning: QueueOwner['returning'] } | null>(() =>
-    !preview && origin?.queue && origin.current(client, locale, viewer) ? { identity, returning: origin.queue } : null,
+  const [queue, setQueue] = useState<{ identity: object; locale: Locale; returning: QueueOwner['returning'] } | null>(
+    () =>
+      !preview && origin?.queue && origin.current(client, locale, viewer)
+        ? { identity, locale, returning: origin.queue }
+        : null,
   );
   useLayoutEffect(() => {
     if (!queue) return;
-    if (queue.identity !== identity) {
+    const close = () => {
+      queue.returning?.places.clear();
       setQueue(null);
-      return;
-    }
-    const close = () => setQueue(null);
+    };
+    if (queue.identity !== identity || queue.locale !== locale) return close();
     window.addEventListener('pagehide', close);
     return () => window.removeEventListener('pagehide', close);
-  }, [queue, identity]);
-  const showingQueue = queue?.identity === identity;
+  }, [queue, identity, locale]);
+  const showingQueue = queue?.identity === identity && queue.locale === locale;
   const queueOwner =
     !preview && viewer && showingQueue
       ? {
@@ -97,6 +100,15 @@ function CurrentHostedCheckpointBooks(props: Props) {
           returning: queue.returning,
         }
       : undefined;
+  // The reader can revisit this entry via Forward. Do not revive an earlier saved page there.
+  function forgetReturn() {
+    if (snapshot !== controller.getSnapshot()) return;
+    if (origin?.queue) delete origin.queue;
+    if (queue?.returning) {
+      queue.returning.places.clear();
+      setQueue({ identity, locale, returning: undefined });
+    }
+  }
   const returningTo = origin?.current(client, locale, observer.read().subject) ? origin.subjectId : undefined;
   useLayoutEffect(() => {
     const previous = savedChapterOrigin(router);
@@ -154,7 +166,9 @@ function CurrentHostedCheckpointBooks(props: Props) {
       checkChapter={checkChapter}
       queueOwner={queueOwner}
       toggleQueue={() => {
-        if (snapshot === controller.getSnapshot()) setQueue(showingQueue ? null : { identity, returning: undefined });
+        if (snapshot !== controller.getSnapshot()) return;
+        forgetReturn();
+        setQueue(showingQueue ? null : { identity, locale, returning: undefined });
       }}
       returningTo={returningTo}
       listRef={list}
@@ -210,11 +224,23 @@ function CurrentHostedCheckpointBooks(props: Props) {
         void router.navigate({ href });
       }}
       actions={{
-        next: () => controller.next(snapshot),
-        previous: () => controller.previous(snapshot),
-        first: () => controller.first(snapshot),
+        next: () => {
+          forgetReturn();
+          controller.next(snapshot);
+        },
+        previous: () => {
+          forgetReturn();
+          controller.previous(snapshot);
+        },
+        first: () => {
+          forgetReturn();
+          controller.first(snapshot);
+        },
         retry: () => controller.retry(snapshot),
-        refresh: () => controller.refresh(snapshot),
+        refresh: () => {
+          forgetReturn();
+          controller.refresh(snapshot);
+        },
       }}
     />
   );
