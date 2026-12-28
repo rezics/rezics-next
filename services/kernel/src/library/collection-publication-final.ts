@@ -56,7 +56,7 @@ import {
   readCollectionPublicationStagingSeal,
   type CollectionPublicationSearch,
 } from './collection-publication-staging.ts';
-import { collectionPublicationScopeRuntime } from '../search/work.ts';
+import { collectionPublicationScopeRuntime } from '../search/scope-runtime.ts';
 import outputInventoryQuery from './collection-publication-final-output-inventory.sql';
 import outputCommitQuery from './collection-publication-final-output-commit.sql';
 import completeEpisodeQuery from './collection-publication-final-episode-complete.sql';

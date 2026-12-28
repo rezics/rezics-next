@@ -72,17 +72,22 @@ import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
-import { observeSearchIdentityEpoch } from './search/canonical-keyset.ts';
-import { readSearchConfig, type SearchConfig } from './search/work.ts';
-import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
-import type { AuthenticationConfig } from './access/authenticate.ts';
-import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntime } from './search/public-runtime.ts';
-import { createPublicPreparationStore } from './search/public-preparation-store.ts';
+import { observeSearchIdentityEpoch } from './search/identity-epoch.ts';
 import {
+  readSearchConfig,
+  type SearchConfig,
+  configuredBookRankLifetime,
+  readBookRankReceiverKeys,
+} from './search/config.ts';
+import type { AuthenticationConfig } from './access/authenticate.ts';
+import {
+  createDefaultPublicFilterRuntime,
+  type DefaultPublicFilterRuntime,
+  createPublicPreparationStore,
   createDefaultDiscoverySearch,
   type DefaultDiscoverySearch,
   type DiscoveryServingObservation,
-} from './search/default-discovery.ts';
+} from './search/discovery-host.ts';
 import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';

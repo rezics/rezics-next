@@ -9,7 +9,7 @@ import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/se
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
-import { readSearchConfig } from '../../src/search/work.ts';
+import { readSearchConfig } from '../../src/search/config.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { digest, globalResource, release } from './support/identity-epoch.ts';

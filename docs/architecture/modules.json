@@ -1403,7 +1403,6 @@
         "services/kernel/src/search/composition.ts",
         "services/kernel/src/search/rated-source.ts",
         "services/kernel/src/search/realm-discovery.ts",
-        "services/kernel/src/search/work.ts",
         "services/kernel/src/search/discovery-filter.ts",
         "services/kernel/src/search/catalogue-publication.ts",
         "services/kernel/src/search/identity-epoch-participant.ts",
@@ -1423,7 +1422,8 @@
         "services/kernel/src/search/global-context.ts",
         "services/kernel/src/search/native-bindings.ts",
         "services/kernel/src/search/native-ports.ts",
-        "services/kernel/src/search/template-metadata.ts"
+        "services/kernel/src/search/template-metadata.ts",
+        "services/kernel/src/search/scope-runtime.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1463,14 +1463,17 @@
       "compositionEntries": [
         "services/kernel/src/presentation/http/profiles.ts",
         "services/kernel/src/presentation/setup.ts",
+        "services/kernel/src/search/discovery-host.ts",
         "services/kernel/src/search/discovery-kind-directory.ts",
         "services/kernel/src/search/geo-source.ts",
         "services/kernel/src/search/http/routes.ts",
+        "services/kernel/src/search/identity-epoch.ts",
         "services/kernel/src/search/identity-search-writer-preparation.ts",
         "services/kernel/src/search/installed-service.ts",
         "services/kernel/src/search/profile-activity-http.ts",
         "services/kernel/src/search/recent-searches.ts",
-        "services/kernel/src/search/subject-placement.ts"
+        "services/kernel/src/search/subject-placement.ts",
+        "services/kernel/src/search/work.ts"
       ]
     },
     {
