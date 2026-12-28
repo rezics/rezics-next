@@ -1451,11 +1451,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/accounts/index.tsx",
-          "edge": "value import \"../../accounts/management/pages\" #1 => apps/web/src/accounts/management/pages.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/catalogue/addon.tsx",
           "edge": "value import \"../../features/catalogue/classification-create-return\" #1 => apps/web/src/features/catalogue/classification-create-return.ts"
         },
@@ -1593,11 +1588,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/classification-assessments.tsx",
           "edge": "value import \"../../ratings/own-classifications/inventory\" #1 => apps/web/src/ratings/own-classifications/inventory.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/classification-assessments.tsx",
-          "edge": "value import \"../../ratings/own-votes/departure\" #1 => apps/web/src/ratings/own-votes/departure.tsx"
         },
         {
           "rule": "rule 2",
