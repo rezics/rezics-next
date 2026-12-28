@@ -385,6 +385,25 @@ to 8 KiB and offer both text and HTML with only the title italicized. Never
 send markup from source fields. Numbering, finding earlier uses and updating
 the document remain with the writer.
 
+#### Chicago print book bibliography
+
+The [comparison with Zotero and Chicago 18](../research/product-visits/endmatter.md)
+explains the [separate bibliography](../products/knowledge/cite.md#copy-a-chicago-book-bibliography).
+[Format](../../apps/web/src/features/catalogue/cite/chicago-bibliography.ts)
+the unique sources of the same checked selection. Share the print book
+requirements above. Keep passage positions for review only. Block the entire
+copy for an unsupported source, unresolved byline, identical rendered entries
+or plain output over 8 KiB. Never drop a source to fit.
+
+Use an explicitly reused full title for its exact edition unless the reader
+edits the bibliography title. Keep the short form separate. Preserve author
+order. Require either exact matching name parts or explicit confirmation of
+an intact literal credit. Invert a structured name only in first position.
+Sort up to twelve entries by author names, title ignoring initial English
+articles, then year and imprint. Copy one paragraph per edition with a
+hanging indent and an italic title. Use the same preview lifetime as notes.
+Rechecking clears these overrides. No further catalogue reads or saved fields.
+
 #### Review saved projects
 
 [Compare two copies](../research/product-visits/citehistory.md) without loading either
