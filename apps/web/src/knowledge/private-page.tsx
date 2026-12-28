@@ -15,6 +15,7 @@ import type { ManualOperations } from './manual-operations';
 import { NotebookHandover } from './notebook-handover';
 import { ReviewPrivateRevision, type DestinationCheck } from './revision-destination';
 import { InsertSavedMemo } from './memo-insert';
+import { FirstPageMemo, type SavedPageMemo } from './first-page-memo';
 import { FirstPageMemos } from './first-page-memos';
 import { FirstPageRecovery } from './first-page-recovery';
 import { firstPageCopy } from './first-page-copy';
@@ -858,6 +859,8 @@ function PrivateKnowledgeEditor({
     subjectIds: [],
     ...initialWriting,
   }));
+  const [savedMemo, setSavedMemo] = useState<SavedPageMemo>();
+  const [memoCommand, setMemoCommand] = useState(false);
   const [blankPage] = useState(writeFirst ? documentDraft : undefined);
   const documentDraftRef = useRef(documentDraft);
   const [requireUnshared, setRequireUnshared] = useState(writeFirst || !!initialWriting);
@@ -2188,19 +2191,21 @@ function PrivateKnowledgeEditor({
     }
   }
 
-  // A confirmed departure clears the fields before browser history moves. The cleared
-  // values differ from the localized defaults but no draft remains to protect.
+  // A memo receipt covers only the reviewed writing. Protect later edits and filing choices separately.
+  const changedPage = address.kind === 'create' && !documentReceipt && (
+    documentDraft.title !== copy.documentTitle ||
+    documentDraft.language !== locale ||
+    documentDraft.licence !== defaultLicence ||
+    documentDraft.subjectIds.length > 0 ||
+    documentDraft.references.length > 0 ||
+    hasDocumentContent(documentDraft.body)
+  );
   const createDirty =
     !retired &&
     address.kind === 'create' &&
     !documentReceipt &&
     (notebookTitle !== copy.notebookTitle ||
-      documentDraft.title !== copy.documentTitle ||
-      documentDraft.language !== locale ||
-      documentDraft.licence !== defaultLicence ||
-      documentDraft.subjectIds.length > 0 ||
-      documentDraft.references.length > 0 ||
-      hasDocumentContent(documentDraft.body) ||
+      (savedMemo?.draft !== documentDraft && changedPage) ||
       !!selectedNotebook ||
       (writeFirst && chosenSubject.length > 0) ||
       editorPending);
@@ -2210,7 +2215,8 @@ function PrivateKnowledgeEditor({
     (address.kind === 'resume' || !!createdAddress) &&
     !!head &&
     (changed || editorPending);
-  const commandUnresolved = unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
+  const pageCommand = unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
+  const commandUnresolved = pageCommand || memoCommand;
   const memoPassage = useMemoPassage();
   const hasInstructions = !!handover.trim();
   const isEditor = access.collaborationRole === 'editor';
@@ -2334,7 +2340,7 @@ function PrivateKnowledgeEditor({
     ];
     const writing = writeFirst || !!(binding && (fixedNotebookId || notebookReceipt || selectedNotebook || requireUnshared));
     function openLocation() {
-      if (documentFrozen || documentReceipt || editorPendingRef.current) return;
+      if (documentFrozen || documentReceipt || memoCommand || editorPendingRef.current) return;
       revealPlacement.current = !filing;
       setFiling(true);
       if (filing) {
@@ -2486,6 +2492,10 @@ function PrivateKnowledgeEditor({
         )}
       </div>
     );
+    const currentPage = () =>
+      active.current && documentDraftRef.current === documentDraft &&
+      !editorPendingRef.current && !commandInFlight.current &&
+      !documentIntentRef.current && !notebookIntentRef.current;
     const documentForm = (
       <div className="min-w-0 scroll-mt-[var(--shell-header-height,3.5rem)] space-y-3" ref={writingArea}>
         {chapter && (
@@ -2533,7 +2543,7 @@ function PrivateKnowledgeEditor({
             />
           )}
           {writeFirst && !filing ? (
-            <Button type="button" className={controlClass} disabled={editorPending || pending} onClick={openLocation}>
+            <Button type="button" className={controlClass} disabled={editorPending || pending || memoCommand} onClick={openLocation}>
               {m.knowledge_private_choose_notebook({}, options)}
             </Button>
           ) : null}
@@ -2600,7 +2610,21 @@ function PrivateKnowledgeEditor({
             </form>
           )}
         </div>
-        {writeFirst && !filing && <p className="text-sm text-muted-foreground">{first.advice}</p>}
+        {writeFirst && !filing && !documentReceipt && !documentFrozen && !notebookIntent && !access.collaborationRole && (
+          <FirstPageMemo
+            viewer={access.viewer}
+            csrfToken={access.csrfToken}
+            locale={locale}
+            draft={documentDraft}
+            saved={savedMemo}
+            empty={!changedPage}
+            customDetails={documentDraft.language !== locale || documentDraft.licence !== defaultLicence}
+            disabled={editorPending || pageCommand}
+            current={currentPage}
+            onCommand={setMemoCommand}
+            onSaved={setSavedMemo}
+          />
+        )}
         {documentCreateState === 'conflict' ? (
           <FailureNotice state="conflict" locale={locale} />
         ) : documentFailure && documentCreateState !== 'shared' ? (
@@ -2743,12 +2767,8 @@ function PrivateKnowledgeEditor({
                   locale={locale}
                   draft={documentDraft}
                   clean={documentDraft === blankPage}
-                  disabled={editorPending || commandUnresolved}
-                  current={() =>
-                    active.current && documentDraftRef.current === documentDraft &&
-                    !editorPendingRef.current && !commandInFlight.current &&
-                    !documentIntentRef.current && !notebookIntentRef.current
-                  }
+                  disabled={editorPending || pageCommand}
+                  current={currentPage}
                   apply={(writing) => {
                     if (documentDraftRef.current !== blankPage) return;
                     setDocumentDraft(writing);
