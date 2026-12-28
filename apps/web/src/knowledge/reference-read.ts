@@ -1,4 +1,5 @@
-import { inspectSelectedFact, type FactInspection } from './fact-read';
+import { inspectSelectedFact } from '../features/catalogue/cited-fact';
+import type { FactInspection } from '../features/catalogue/source-fields';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';

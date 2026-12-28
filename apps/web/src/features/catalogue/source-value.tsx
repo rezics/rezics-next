@@ -20,7 +20,7 @@ export function SourceValue(props: ComponentProps<typeof CandidateValue>) {
 export function SourceFactValue({
   fact,
   ...reading
-}: Omit<ComponentProps<typeof CandidateValue>, 'snak'> & { fact: SourceFact }) {
+}: Pick<ComponentProps<typeof CandidateValue>, 'locale' | 'related'> & { fact: SourceFact; link: PageLink }) {
   const options = { locale: isLocale(reading.locale) ? reading.locale : getLocale() };
   if (fact.display === 'document') return m.sources_authored({}, options);
   if (fact.display === 'media') return m.sources_media({}, options);

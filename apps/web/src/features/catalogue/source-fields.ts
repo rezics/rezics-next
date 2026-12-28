@@ -1,3 +1,4 @@
+import type { SubjectRead } from '@rezics/client';
 import type { SelectedFact } from '@rezics/composition';
 import { catalogueWebUrl, isGameDestinationProperty } from '@rezics/definitions/contract';
 import type { Related } from '../../subject/read-contract';
@@ -24,6 +25,17 @@ export type SourceField = {
   facts: SourceFact[];
   compareHref?: string;
 };
+
+export type FactInspection =
+  | { state: 'changed'; target: SelectedFact }
+  | {
+      state: 'fact';
+      target: SelectedFact;
+      title: string;
+      field: string;
+      fact: SourceFact;
+      related: SubjectRead['related'];
+    };
 
 const literalTypes = new Set(['string', 'external-id', 'url', 'monolingualtext', 'time', 'quantity', 'wikibase-item']);
 
