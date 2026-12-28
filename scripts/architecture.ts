@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, lstatSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -212,13 +212,12 @@ function packageName(specifier: string): string | undefined {
   return clean.startsWith('@') ? (parts.length > 1 ? `${parts[0]}/${parts[1]}` : parts[0]) : parts[0];
 }
 
-function sourceExtensions(root: SourceRoot): string[] {
-  return root.extensions;
-}
-
+// Keep working-tree enumeration and the captured Git tree on the same boundary.
+// A workspace can declare an individual entry point beside unrelated build outputs.
 function isIncludedByRoot(path: string, sourceRoot: SourceRoot): boolean {
-  const extensions = sourceExtensions(sourceRoot);
-  if (!extensions.some((extension) => path.endsWith(extension))) return false;
+  const base = sourceRoot.path.replace(/\/$/, '');
+  if (path !== base && !path.startsWith(base + '/')) return false;
+  if (!sourceRoot.extensions.some((extension) => path.endsWith(extension))) return false;
   return !matchesAny(path, sourceRoot.exclude);
 }
 
@@ -228,10 +227,11 @@ function enumerateProductionFiles(root: string, manifest: ArchitectureManifest):
     const absolute = join(root, sourceRoot.path);
     let info;
     try {
-      info = statSync(absolute);
+      info = lstatSync(absolute);
     } catch {
       continue;
     }
+    if (info.isFile() && isIncludedByRoot(sourceRoot.path, sourceRoot)) files.push(sourceRoot.path);
     if (!info.isDirectory()) continue;
     const visit = (directory: string): void => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -314,45 +314,6 @@ function exportTargets(value: unknown): string[] {
   return Object.values(value as Record<string, unknown>).flatMap(exportTargets);
 }
 
-function parseJsonc(source: string): string {
-  let output = '';
-  let quote = false;
-  let escaped = false;
-  for (let index = 0; index < source.length; index += 1) {
-    const character = source[index];
-    const next = source[index + 1];
-    if (quote) {
-      output += character;
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === '"') quote = false;
-    } else if (character === '"') {
-      quote = true;
-      output += character;
-    } else if (character === '/' && next === '/') {
-      while (index < source.length && source[index] !== '\n') {
-        output += ' ';
-        index += 1;
-      }
-      if (index < source.length) output += '\n';
-    } else if (character === '/' && next === '*') {
-      output += '  ';
-      index += 2;
-      while (index < source.length && !(source[index] === '*' && source[index + 1] === '/')) {
-        output += source[index] === '\n' ? '\n' : ' ';
-        index += 1;
-      }
-      if (index < source.length) {
-        output += '  ';
-        index += 1;
-      }
-    } else {
-      output += character;
-    }
-  }
-  return output.replace(/,\s*([}\]])/g, '$1');
-}
-
 function readPathMappings(root: string, sourcePath: string): { baseUrl: string; paths: Record<string, string[]> } {
   const configPath = join(workspaceRootForFile(root, sourcePath), 'tsconfig.json');
   const cached = pathMappingsCache.get(configPath);
@@ -364,7 +325,7 @@ function readPathMappings(root: string, sourcePath: string): { baseUrl: string; 
     visiting.add(absolute);
     let config: Record<string, unknown> = {};
     try {
-      config = JSON.parse(parseJsonc(readText(absolute))) as Record<string, unknown>;
+      config = Bun.JSONC.parse(readText(absolute)) as Record<string, unknown>;
     } catch {
       visiting.delete(absolute);
       return { baseUrl: dirname(absolute), paths: {} };
@@ -1651,9 +1612,8 @@ function gitBaseFiles(root: string, base: string, manifest: ArchitectureManifest
   return paths
     .filter((path) => {
       return manifest.sourceRoots.some((candidate) => {
-        const prefix = candidate.path.endsWith('/') ? candidate.path : `${candidate.path}/`;
-        if (!path.startsWith(prefix) || !isIncludedByRoot(path, candidate)) return false;
-        const relativePath = path.slice(prefix.length);
+        if (!isIncludedByRoot(path, candidate)) return false;
+        const relativePath = path.slice(candidate.path.length);
         return !relativePath
           .split('/')
           .slice(0, -1)
