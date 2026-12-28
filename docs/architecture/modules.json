@@ -682,6 +682,7 @@
         "services/kernel/src/access/erasure-status-route.ts",
         "services/kernel/src/access/gates/declaration.ts",
         "services/kernel/src/access/gates/routes.ts",
+        "services/kernel/src/access/geo-search-reader-cut.ts",
         "services/kernel/src/access/routes.ts"
       ]
     },
@@ -1090,7 +1091,8 @@
         "services/kernel/src/community/realm-categories.ts",
         "services/kernel/src/community/realm-category-identity.ts",
         "services/kernel/src/community/realm-governance.ts",
-        "services/kernel/src/community/realm-read.ts"
+        "services/kernel/src/community/realm-read.ts",
+        "services/kernel/src/community/publication-reads.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1113,7 +1115,10 @@
       ],
       "capabilities": ["community"],
       "postgresPaths": ["services/kernel/src/community/**"],
-      "compositionEntries": ["services/kernel/src/community/following-realm-targets.ts"]
+      "compositionEntries": [
+        "services/kernel/src/community/ambient.ts",
+        "services/kernel/src/community/following-realm-targets.ts"
+      ]
     },
     {
       "id": "kernel-community-contract",
@@ -1358,7 +1363,8 @@
         "services/kernel/src/library/viewer-personal-actions.ts",
         "services/kernel/src/library/workspace-routes.ts",
         "services/kernel/src/library/workspace.ts",
-        "services/kernel/src/library/yearly-goal-routes.ts"
+        "services/kernel/src/library/yearly-goal-routes.ts",
+        "services/kernel/src/library/geo-subscription-application.ts"
       ]
     },
     {
@@ -1611,6 +1617,7 @@
       ],
       "compositionEntries": [
         "services/kernel/src/semantic/definition-catalogue.ts",
+        "services/kernel/src/semantic/geo-activity-places.ts",
         "services/kernel/src/semantic/http/bulk.ts",
         "services/kernel/src/semantic/http/chapter-discovery.ts",
         "services/kernel/src/semantic/http/chapter-kinds.ts",
