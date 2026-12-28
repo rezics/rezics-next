@@ -7,6 +7,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { m } from '../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../shell/local-download';
+import { useSyncText } from './reading-sync';
 import { ComparisonReference } from './comparison-reference';
 import {
   checkLimit,
@@ -32,8 +33,14 @@ type Props = {
 type Incoming = { name: string; notes: PassageNoteRecord[] };
 const control = 'ui-control-sm max-w-full whitespace-normal';
 
-export function PassageNoteTransfer(props: Props) {
-  const [open, setOpen] = useState(false);
+export function PassageNoteTransfer({
+  open,
+  setOpen,
+  ...props
+}: Props & {
+  open: boolean;
+  setOpen: (value: boolean) => void;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const next = useRef<PassageNoteRecord | null>(null);
   const title = m.library_passage_file_title();
@@ -127,6 +134,7 @@ function AddressDifference({ note, other }: { note: PassageNoteRecord; other: Pa
 }
 
 function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Props) {
+  const sync = useSyncText(reader, 'passage-notes');
   const [file, setFile] = useState<Incoming>();
   const [selection, setSelection] = useState(new Set<string>());
   const [review, setReview] = useState<NoteChoice[]>();
@@ -292,7 +300,11 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
                     identical: file.notes.length - choices.length,
                   })}
                 </p>
-                {selectable && <p>{m.library_passage_file_check_help({ limit: checkLimit })}</p>}
+                {selectable && (
+                  <p>
+                    {m.library_passage_file_check_help({ limit: checkLimit })} {sync?.changes}
+                  </p>
+                )}
               </>
             )}
           </>

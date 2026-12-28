@@ -67,9 +67,35 @@ no locator. No quotation enters storage unless the writer puts it in a question.
   leaves the account bookmark intact. Undo restores the previous question, source, schedule
   and counts for the last edit, grade or removal in the current visit. A conflicting tab
   requires refreshing before another write.
-- Cards belong to the signed-in reader in this browser profile. They do not sync. Clearing
-  site data loses them. Questions are local writing, so avoid shared browser profiles for
-  sensitive work. Deleting the account bookmark leaves a removable question with no answer.
+- Cards belong to the signed-in reader in this browser profile. By default, clearing
+  site data loses them. Deleting a bookmark leaves a removable question with no answer.
+
+## Sync the study deck
+
+In **Account bookmarks**, open **Study deck → Sync with account** and choose
+**Enable sync** on each trusted browser. You can start with an empty deck. Existing
+questions and schedules join your private account copy. Saved sets, the optional
+review log and an explicit practice pause travel with them. **Show passage** still
+checks the original bookmark. No passage text, search query, open answer, temporary
+selection, held card or Undo travels with the deck.
+
+- Wait for **Synced** before switching devices. Already accepted local changes
+  survive a connection loss. Reopen Account bookmarks when online to continue.
+  An action that needs a fresh bookmark check can still require a connection.
+- Different questions can change independently. If two versions disagree on one
+  question, its grade or a saved set, open **Review changes**. Compare the questions,
+  schedules and counts before choosing the **whole** deck to keep. Use
+  [Transfer cards](#transfer-cards) to keep a private copy of local questions first.
+  If an editor reports a newer version, copy your unsaved wording before reloading.
+- Removals, replacing a card and clearing the review log also sync. **Stop on this device**
+  keeps its local copy. Clearing the account copy leaves local copies on each browser.
+  [Passage notes](../../../../../docs/library/passage-notebook.md#passage-notes) and
+  [comparison notes](parallel-reading.md) have their own switches.
+
+The [deck adapter](study-sync.ts) shares one bounded revision for all 256 cards,
+16 sets, 256 grades and one pause. Memberships refer to positions within this exact
+revision. Merges use stable bookmark keys, never device clocks to choose a version.
+A newer local write blocks replacement even during a download. [Design and limits](../../../../../docs/research/product-visits/syncstudy.md)
 
 ## Set aside for this visit
 
@@ -102,7 +128,7 @@ return. [Why use a visit?](../../../../../docs/research/product-visits/studydefe
 ## Review log
 
 From the schedule, open **Review log**. Recording starts only when you turn it on
-for this account in this browser. A card's review and miss totals can include earlier
+for this deck. A card's review and miss totals can include earlier
 work and imports. The log starts empty even when a question has a hundred reviews.
 
 - **Grades** counts each saved choice on a due question, including in **Grade due**.
@@ -174,8 +200,8 @@ return. No study file changes.
 
 In **Choose cards**, select questions across pages and publications and choose
 **Save selection**. Give the set a distinct name. **Save set** keeps those exact
-cards for this account in this browser. Closing Study, reloading and returning
-tomorrow keep the set. Clearing site data loses it. Use a [separate file](#transfer-a-saved-set)
+cards for this account. Closing Study, reloading and returning tomorrow keep the set.
+Use [deck sync](#sync-the-study-deck) or a [separate file](#transfer-a-saved-set)
 to carry a set to another browser.
 
 - Open **Saved sets** and choose a name to replace the current picks. Review the
@@ -235,8 +261,8 @@ to include. Only an explicit reveal or repair requests an excerpt.
 ## Pause practice
 
 Use **Pause practice** before leaving **Practice all** or **Practice missed
-cards**. It saves one ungraded round for this account in this browser for seven
-days and returns to the schedule. A new round asks before replacing a saved
+cards**. It saves one ungraded round for this deck for seven days
+and returns to the schedule. A new round asks before replacing a saved
 one. **Grade due** and ordinary review still use the schedule. Neither can
 be paused this way.
 
@@ -266,8 +292,8 @@ its own membership rules. Resume never reconstructs a selection from a name.
 The [local deck](study-deck.ts) stores two ordered lists with at most 256 distinct
 keys between them, the round size, skipped count and expiry. It adds no text,
 finished keys, set name, source details, grades or holds to the pause. Neither
-transfer file includes it. This is private browser storage. Avoid shared profiles
-and expect clearing site data to erase the deck. Expiry uses the device clock.
+transfer file includes it. Use [deck sync](#sync-the-study-deck) to resume on
+another trusted browser before expiry. Expiry uses the device clock.
 The next deck access removes an expired pause when storage allows.
 
 [Pause and resume](study-break.tsx) each require one fresh directory admission
@@ -320,7 +346,7 @@ source uses the existing inspection path. [Transfer comparison](../../../../../d
 ## Transfer a saved set
 
 From **Transfer cards**, choose **Transfer a saved set**. This moves one
-selection between your own browsers. It does not sync later edits.
+selection between your own browsers. Later edits travel only with deck sync.
 
 1. In the first browser, find the set by name and check the member count.
    **Download set** saves `rezics-study-set.json`. Keep it private. Anyone who

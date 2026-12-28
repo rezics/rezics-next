@@ -7,6 +7,7 @@ import { ImportFileField } from '../../features/import-review/file-field';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../shell/local-download';
+import { useStudyText } from './reading-sync';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
 import { cardLimit, retryMinutes, studyDeck, type Deck, type StudyCard, type StudySet } from './study-deck';
 import { compareCards, mergeCards, readStudyFile, studyFile, type Difference } from './study-file';
@@ -30,6 +31,7 @@ const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
 type Preview = ReturnType<typeof compareCards> & { name: string; entries: ReturnType<typeof comparisonEntries> };
 
 export function StudyTransfer({ deck, reader, locale, busy, cancel, request, denied, conflict, apply, create }: Props) {
+  const sync = useStudyText();
   const [copy, setCopy] = useState(false);
   const [incomingSet, setIncomingSet] = useState<ReturnType<typeof compareSet>>();
   const [preview, setPreview] = useState<Preview>();
@@ -189,7 +191,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
         <p>
           {m.study_transfer_private()} {m.study_group_file()}
         </p>
-        <p>{m.study_log_transfer()}</p>
+        <p>{sync?.logFile ?? m.study_log_transfer()}</p>
         <p>{m.study_window_transfer()}</p>
         {!!cards.length && (
           <Button variant="outline" className={control} disabled={disabled} onClick={() => void prepare()}>
@@ -234,7 +236,9 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
       </p>
       {!!rows.length && (
         <>
-          <p>{m.study_transfer_scope()}</p>
+          <p>
+            {m.study_transfer_scope()} {sync?.changes}
+          </p>
           {rows.length > 4 && (
             <div className="flex flex-wrap items-center gap-2">
               {!!additions.length && (

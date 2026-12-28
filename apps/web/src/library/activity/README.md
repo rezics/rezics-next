@@ -98,8 +98,9 @@ from individual bookmarks or ordered pairs. Review the chosen comments and exact
 references. Save an editable private memo with chapter links, download the text
 or copy it manually. A direct return from Notes keeps the report draft in memory.
 
-[Study cards](../continue/study.md) turn a checked account bookmark into a local question.
-Each answer requires a fresh read of the exact saved passage.
+[Study cards](../continue/study.md) turn a checked account bookmark into a question.
+Each answer requires a fresh read of the exact saved passage. [Enable sync](../continue/study.md#sync-the-study-deck)
+separately for the study deck, passage notes or comparison notes on each trusted device.
 
 ## Saved hosted Book chapters
 

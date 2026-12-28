@@ -2,7 +2,8 @@ import * as v from 'valibot';
 import { hostedId } from '../../books/reader/native-api';
 import { passageBookmarkAddress, samePassageChapter } from '../../books/reader/passage-bookmarks';
 import type { PassageRead, PassageResult } from './passage-directory-read';
-import { noteLimit, storedNotes, type NoteChange } from './stored-notes';
+import { comparisonLabels } from './comparison-reference';
+import { noteLimit, noteSync, storedNotes, type NoteChange } from './stored-notes';
 import { passageId } from './study-deck';
 
 export const passageNoteLimit = 1200;
@@ -33,6 +34,12 @@ const notes = v.pipe(
   v.maxLength(noteLimit),
   v.check((rows) => new Set(rows.map(noteKey)).size === rows.length),
 );
+
+export function passageNotesSync(reader: string) {
+  return noteSync<PassageNote>(['passage', reader], notes, noteKey, (row) =>
+    [row.text, ...comparisonLabels(noteTarget(row), [])].join(' · '),
+  );
+}
 
 // Pair keys are strings. Keep single positions out of pair transfers and their quota.
 export function passageNotes(

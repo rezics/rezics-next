@@ -11,11 +11,19 @@ import {
 } from '@rezics/ui/shadcn/combobox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
+import { useReadingSync, useSyncText } from './reading-sync';
 import { comparisonLabels, PairReferences } from './comparison-reference';
 import type { PassageResult } from './passage-directory-read';
 import type { Comparison } from './passage-directory-return';
 import { ComparisonTransfer } from './comparison-transfer';
-import { comparisonNotes, noteLimit, observationLimit, pairId, type ComparisonNote } from './comparison-notes';
+import {
+  comparisonNotes,
+  comparisonNotesSync,
+  noteLimit,
+  observationLimit,
+  pairId,
+  type ComparisonNote,
+} from './comparison-notes';
 
 type Pair = ComparisonNote['pair'];
 type Props = {
@@ -77,6 +85,7 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
 export function useComparisonNotes({ reader, enabled, admitted, opening, pair, change, check, denied }: Props) {
   const [rows, setRows] = useState<ComparisonNote[]>();
   const [revision, setRevision] = useState(0);
+  const [transferring, setTransferring] = useState(false);
   const [failure, setFailure] = useState<'conflict' | 'unavailable' | 'full' | 'access'>();
   const [draft, setDraft] = useState<string | null>();
   const [saving, setSaving] = useState(false);
@@ -88,9 +97,14 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
   const active = enabled && !!reader && (admitted || !!rows);
   const editing = active && draft !== undefined;
   const busy = saving || opening;
+  const sync = useSyncText(reader, 'comparison-notes');
+  const control = useReadingSync(reader, comparisonNotesSync, !active || transferring || editing || busy, () =>
+    setRevision((n) => n + 1),
+  );
 
   useLayoutEffect(() => {
     if (!active || !reader) {
+      setTransferring(false);
       setRows(undefined);
       setFailure(undefined);
       setDraft(undefined);
@@ -152,7 +166,7 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
         : failure === 'full'
           ? m.library_comparison_full({ limit: noteLimit })
           : failure === 'conflict'
-            ? m.library_comparison_conflict()
+            ? (sync?.conflict ?? m.library_comparison_conflict())
             : m.library_comparison_storage()}
       {(!rows || failure === 'conflict' || failure === 'full') && (
         <Button variant="outline" size="sm" disabled={busy} onClick={reload}>
@@ -169,6 +183,8 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
       <div className="flex max-w-3xl flex-wrap items-center gap-2 text-sm">
         {!!rows.length && <FindNote rows={rows} disabled={busy || editing} change={change} />}
         <ComparisonTransfer
+          open={transferring}
+          setOpen={setTransferring}
           key={reader}
           reader={reader}
           rows={rows}
@@ -178,6 +194,7 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
           refresh={setRows}
           change={change}
         />
+        {control}
       </div>
     ) : (
       error
@@ -209,7 +226,7 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
             />
           </label>
           <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
-            <p>{m.library_comparison_scope()}</p>
+            <p>{sync?.pair ?? m.library_comparison_scope()}</p>
             <span className="shrink-0 tabular-nums whitespace-nowrap">
               {draft.length}/{observationLimit}
             </span>
@@ -225,7 +242,11 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
               {saved.text}
             </p>
           )}
-          {editing && <p>{m.library_comparison_confirm()}</p>}
+          {editing && (
+            <p>
+              {m.library_comparison_confirm()} {sync?.changes}
+            </p>
+          )}
         </>
       ) : null}
       {error}

@@ -6,6 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { useStudyText } from './reading-sync';
 import { studyReference } from './study-content';
 import { setLimit, setNameKey, setNameLimit, type StudySet } from './study-deck';
 import type { compareSet } from './study-set-file';
@@ -24,6 +25,7 @@ const pageSize = 6;
 const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
 
 export function StudySetTransfer({ sets, preview, busy, status, prepare, create, another, back }: Props) {
+  const sync = useStudyText();
   const [selected, setSelected] = useState(() => new Set(preview?.matches));
   const [name, setName] = useState(preview?.name ?? '');
   const [page, setPage] = useState(1);
@@ -144,7 +146,7 @@ export function StudySetTransfer({ sets, preview, busy, status, prepare, create,
       )}
       {!full && !!matches.length && (
         <>
-          <p>{m.study_copy_scope()}</p>
+          <p>{sync?.setFile ?? m.study_copy_scope()}</p>
           <label className="grid gap-1 font-medium">
             {m.study_group_name()}
             <Input
