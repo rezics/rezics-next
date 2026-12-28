@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { correlateSql } from '../database/pg-parameters.ts';
 import type { Pool, PoolClient } from 'pg';
 import { takeBookDetailCheck } from '../access/subject-detail-permission-clock.ts';
@@ -14,15 +15,20 @@ const requests = `jsonb_to_recordset($1::jsonb) AS request(
   ordinal integer, route integer, subject_id uuid, partition_no integer, link_consumer text,
   observe_global_heads boolean, probe_global_properties boolean, public_detail boolean, include_term_sources boolean)`;
 
-const identityForRequest = correlateSql(readIdentity, {
-  route: 'request.route',
-  subject_id: 'request.subject_id',
-  partition_no: 'request.partition_no',
-  link_consumer: 'request.link_consumer',
-  observe_global_heads: 'request.observe_global_heads',
-});
-const identities = `SELECT request.ordinal,identity.*
+function identities() {
+  return memoizedValue(identities, () => {
+    const identityForRequest = correlateSql(readIdentity, {
+      route: 'request.route',
+      subject_id: 'request.subject_id',
+      partition_no: 'request.partition_no',
+      link_consumer: 'request.link_consumer',
+      observe_global_heads: 'request.observe_global_heads',
+    });
+    return `SELECT request.ordinal,identity.*
 FROM ${requests} CROSS JOIN LATERAL (${identityForRequest}) identity`;
+  });
+}
+
 export const subjectDetailHolderBatchSql = publicBookHolders.sql;
 export const subjectDetailSingleHolderSql = publicBookHolders.singleSql;
 
@@ -119,7 +125,7 @@ async function dispatch(pool: Pool, members: Member[]) {
           });
           const observed = await client.query<SubjectDetailIdentity & { ordinal: number }>({
             name: 'semantic_detail_primary_identities_v1',
-            text: identities,
+            text: identities(),
             values: [JSON.stringify(keys)],
           });
           const byOrdinal = new Map(observed.rows.map(({ ordinal, ...value }) => [ordinal, value]));

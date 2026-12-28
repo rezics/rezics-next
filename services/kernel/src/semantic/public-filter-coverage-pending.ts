@@ -18,10 +18,17 @@ export const PUBLIC_FILTER_CATALOGUE_TEXT_KEYS = Object.freeze(
       { kind: 'order', order: 'name' },
       { kind: 'order', order: 'relevance' },
     ] satisfies PublicFilterDependencyKey[]
-  ).map(publicFilterCoverageKey),
+  ).map(localCoverageKey),
 );
 
 export function publicFilterCoverageKey(key: PublicFilterDependencyKey): string {
+  if (key.kind !== 'realm') return localCoverageKey(key);
+  const route = routeOf(key.realm);
+  if (route === null) throw new TypeError('A Realm dependency requires its native UUID');
+  return JSON.stringify(['authority', 'realm', route, key.realm]);
+}
+
+function localCoverageKey(key: Exclude<PublicFilterDependencyKey, { kind: 'realm' }>): string {
   switch (key.kind) {
     case 'property':
       return JSON.stringify(['property', key.property]);
@@ -33,11 +40,6 @@ export function publicFilterCoverageKey(key: PublicFilterDependencyKey): string 
       return JSON.stringify(['field', key.field]);
     case 'function':
       return JSON.stringify(['function', key.input]);
-    case 'realm': {
-      const route = routeOf(key.realm);
-      if (route === null) throw new TypeError('A Realm dependency requires its native UUID');
-      return JSON.stringify(['authority', 'realm', route, key.realm]);
-    }
   }
 }
 

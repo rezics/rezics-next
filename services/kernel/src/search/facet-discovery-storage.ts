@@ -31,16 +31,10 @@ import {
   type ScopedFacetPage,
 } from './scoped-facet-source.ts';
 import { sourceObservationIsDisclosable } from './query-privacy-observation.ts';
-import { SearchOperationError } from './operation-outcomes.ts';
+import { FacetDeadline } from './operation-outcomes.ts';
+export { FacetDeadline };
 
-const idle = FACET_PREPARATION_LIFETIME_MS;
 const rollbackTimeoutMs = 100;
-/** A late candidate, retirement or terminal read still withholds the whole page. */
-export class FacetDeadline extends SearchOperationError {
-  constructor() {
-    super('index_not_ready');
-  }
-}
 const deadlineError = () => new FacetDeadline();
 const emptyCost = (): PublicFilterCost => ({
   inputKeys: 0,
@@ -468,7 +462,7 @@ export function createFacetDiscoveryStorage(
       `INSERT INTO search.facet_generation
       (partition_no,definition,generation,property,observation,state,phase,expires_at)
       VALUES ($1,$2,$3,$4,$5,'building','population',$6) ON CONFLICT DO NOTHING`,
-      [...key, plan.property, queried.snapshot.observation, now + idle],
+      [...key, plan.property, queried.snapshot.observation, now + FACET_PREPARATION_LIFETIME_MS],
     );
     const rows = await sql<Generation>(
       context,
@@ -832,7 +826,7 @@ export function createFacetDiscoveryStorage(
             after,
             publish ? 'ready' : 'building',
             publish ? clock().toISOString() : null,
-            clock().getTime() + idle,
+            clock().getTime() + FACET_PREPARATION_LIFETIME_MS,
           ],
         );
         meter.frontierWrites++;
@@ -890,7 +884,7 @@ export function createFacetDiscoveryStorage(
       FROM search.facet_value WHERE partition_no=$1 AND definition=$2 AND generation=$3
       AND ($4::text IS NULL OR value>$4) ORDER BY value LIMIT $7
     ) v ON true`,
-      [...key, read.after, clock().getTime(), clock().getTime() + idle, read.size + 1],
+      [...key, read.after, clock().getTime(), clock().getTime() + FACET_PREPARATION_LIFETIME_MS, read.size + 1],
     );
     if (!selected[0]) return { status: 'unready' as const, cost: meter };
     meter.resultWrites++;

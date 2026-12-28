@@ -59,10 +59,34 @@ export function publicGlobalRelationPreviewSql(): string {
   );
 }
 
-export const publicBookHolders = createBookHolderRead(
-  previewWithDisclosure(globalLinkPreviews.sql),
-  rememberGlobalPreviews,
-);
+function bookHolderRead() {
+  return memoizedValue(bookHolderRead, () =>
+    createBookHolderRead(previewWithDisclosure(globalLinkPreviews.sql), rememberGlobalPreviews),
+  );
+}
+
+// Only the Subject detail paths need a compact reader. Keep the same reader
+// and its transaction-bound observations across single and batch lookups.
+export const publicBookHolders = {
+  get sql() {
+    return bookHolderRead().sql;
+  },
+  get load() {
+    return bookHolderRead().load;
+  },
+  get properties() {
+    return bookHolderRead().properties;
+  },
+  get singleSql() {
+    return bookHolderRead().singleSql;
+  },
+  get single() {
+    return bookHolderRead().single;
+  },
+  get observe() {
+    return bookHolderRead().observe;
+  },
+};
 
 /** Keep native compact provenance on the preview read's transaction only. */
 export async function readGlobalRelationPreviews(

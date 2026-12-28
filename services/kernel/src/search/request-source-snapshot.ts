@@ -1,7 +1,7 @@
 import { isCalendarDate } from '@rezics/filter';
 import { SearchUnavailableError } from './opensearch.ts';
 import {
-  SUBJECT_CANDIDATE_BATCH,
+  SUBJECT_CANDIDATE_BATCH as REQUEST_SOURCE_KEYS,
   subjectPartition,
   validQuantityFacet,
   type BookSourcePosition,
@@ -10,7 +10,7 @@ import {
   type SubjectAnchorSnapshot,
 } from './source.ts';
 
-export const REQUEST_SOURCE_KEYS = SUBJECT_CANDIDATE_BATCH;
+export { REQUEST_SOURCE_KEYS };
 
 /** Compare the original home, including the exact epoch and bounded no-effect proof for a Book advance. */
 export function matchesSourceAnchorPosition(

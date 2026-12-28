@@ -6,7 +6,11 @@ import { codeFacet } from './facets.ts';
 export const assetTypes = ['rezics:CreativeAsset', 'rezics:AssetVersion'] as const;
 export const assetKind = 'rezics:assetKind';
 export const triangles = 'rezics:triangleCount';
-export const modelCodes: readonly string[] = ['schema:encodingFormat', 'rezics:licenseName'];
+const modelCodeProperties = ['schema:encodingFormat', 'rezics:licenseName'] as const;
+export const modelCodes: readonly string[] = modelCodeProperties;
+const commonFacetProperties = ['schema:inLanguage', assetKind, ...modelCodeProperties, 'rezics:assetSubtype'] as const;
+export const modelFacetProperties = [...commonFacetProperties, 'rezics:skinningMethod', 'rezics:usesRig'] as const;
+export const spriteFacetProperties = [...commonFacetProperties, 'rezics:colorSpace', 'rezics:alphaMode'] as const;
 const pixel = 'https://rezics.com/vocab/pixel';
 export const grid: ReadonlyMap<string, string> = new Map([
   ['rezics:spriteColumns', '1'],

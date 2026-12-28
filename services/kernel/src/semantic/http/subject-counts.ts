@@ -1,3 +1,4 @@
+import { memoizedValue } from '../../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
@@ -24,8 +25,13 @@ import { withReadTransaction } from '../read.ts';
 import readState from '../terms-read-state.sql';
 import { bookCountMaintenanceRoute } from './book-count-maintenance.ts';
 
-const [characters, words, chapters] = BOOK_COUNTS;
-const property = t.Union([t.Literal(characters), t.Literal(words), t.Literal(chapters)]);
+function countProperty() {
+  return memoizedValue(countProperty, () => {
+    const [characters, words, chapters] = BOOK_COUNTS;
+    return t.Union([t.Literal(characters), t.Literal(words), t.Literal(chapters)]);
+  });
+}
+
 const candidate = t.Union([t.String({ format: 'uuid' }), t.Null()]);
 const path = '/v1/subjects/:id/counts';
 
@@ -48,6 +54,7 @@ export function subjectCountRoute(
   app: ReturnType<typeof createApp>,
   { pool, access, routeKey, clock, nativeCreationEntry, candidateError }: Dependencies,
 ) {
+  const property = countProperty();
   return bookCountMaintenanceRoute(app, { pool, routeKey, access, clock, candidateError }).patch(
     path,
     {

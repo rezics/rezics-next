@@ -1,3 +1,4 @@
+import { storedReleaseValidator } from '@rezics/definitions';
 import { registerDefinitionCatalogueWork } from './register.ts';
 import {
   contextDirectoryEffect,
@@ -111,6 +112,8 @@ export function createSemanticWorkModule(
   return {
     name: 'semantic',
     async register(context) {
+      // Prepare fixed definition patterns before a worker can request a cold body inside a transaction.
+      storedReleaseValidator();
       const searchNativePorts = await composeSearchNativePorts?.();
       // Establish the writer cut before DBOS can resume an old bootstrap delivery.
       if (!context.drainOriginals) await installIdentityEpochBootstrap(context.pool);

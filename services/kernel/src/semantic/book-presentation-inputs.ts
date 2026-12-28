@@ -1,7 +1,6 @@
-import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import type { Item, Statement } from './item.ts';
 import type { SubjectReadRow } from './subject-reading-application.ts';
-import { publicLinkInputSql, publicStoreLineageSql } from './book-detail-proof.ts';
+import { noRejectedAlternativeSql, publicLinkInputSql, publicStoreLineageSql } from './book-detail-proof.ts';
 
 export type PublicStamp = { epoch: number; revision: string; links: string; lineage: string };
 export type BookPresentationBasis = {
@@ -12,14 +11,6 @@ export type BookPresentationBasis = {
   head: number;
 };
 type Display = { id: string; type: string; allowed: boolean; stamp: PublicStamp | null };
-
-/** The title revision covers assertions and adoptions. Detail additionally
- * exposes rejected alternatives, including on an otherwise empty property. */
-export function noRejectedAlternativeSql(route: string, id: string) {
-  return `NOT EXISTS (SELECT FROM semantic.acceptance_current rejected
-    WHERE (rejected.route,rejected.subject_id,rejected.context_id)=
-      (${route},${id},'${GLOBAL_SUBJECT_CONTEXT}'::uuid) AND rejected.verdict='reject')`;
-}
 
 /** Capture at the native read that supplied the value. A later standalone
  * probe cannot bind an earlier label, withheld slot or reference. */

@@ -84,3 +84,14 @@ export const SEMANTIC_RECEIVING_ERASURE_STORES = [
   'identity_epoch_receiving_effect',
   'identity_epoch_receiving_custody',
 ] as const;
+
+const allowedStores = new Set<string>([
+  ...SEMANTIC_ERASURE_STORES,
+  ...SEMANTIC_RECEIVING_ERASURE_STORES,
+  'zone',
+  'write_basis',
+]);
+
+export function isKnownErasureStore(store: string): boolean {
+  return allowedStores.has(store);
+}

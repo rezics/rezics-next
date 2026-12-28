@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { inlineProjectionSuffixSql, inlineProjectionUnaffected, type InlineProjectionSuffix } from '../events/log.ts';
 import { detailLinksUnaffected } from './link-projection-inputs.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -11,17 +12,14 @@ import { AdmissionRefusal } from '../http/problem-error.ts';
 import { observePublicBody, PublicRepresentations, type PublicRepresentation } from '../http/public-representation.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { publicActivationSql, publicStoreLineageSql, publicSubjectPointSql } from './book-detail-proof.ts';
-import {
-  noRejectedAlternativeSql,
-  publicPresentationOf,
-  type BookPresentationBasis,
-  type PublicStamp,
-} from './book-presentation-inputs.ts';
+import { currentPublicBookSql, publicBookObservationSql } from './book-detail-proof.ts';
+import { publicPresentationOf, type BookPresentationBasis, type PublicStamp } from './book-presentation-inputs.ts';
 import { currentReadSnapshot, withBookDetailObservation } from './read.ts';
 import { waitForDetail } from './wait-for-detail.ts';
 import type { SubjectReadingPageResult } from './subject-reading-application.ts';
 import type { SubjectComponent } from './contract/subject-values.ts';
+
+export { currentPublicBookSql };
 
 type Copy = PublicRepresentation<BookPresentationBasis>;
 type Open = { kind: 'published'; encoded: string; revision: number; anchor: SubjectComponent };
@@ -65,35 +63,9 @@ type Lane = { current?: Roster; running: number; arrivals: ReadArrivals };
 const maxMembers = 16;
 const overlapMs = 6;
 
-// Keep the array lengths inside the statement. Exposing a one- or two-ID
-// call to the planner can keep the connection replanning every visit and
-// selecting a full scan of other Subjects' rejected alternatives.
-function statement(includeSuffix: boolean) {
-  const selection = includeSuffix ? 'points' : 'observed';
-  const extra = includeSuffix
-    ? `), observed AS MATERIALIZED (
-  SELECT p.*, CASE WHEN p.id=(SELECT id FROM points WHERE type='schema:Book' AND NOT covered LIMIT 1)
-    THEN (${inlineProjectionSuffixSql('p.home', 'p.epoch', 'p.position::bigint', "'semantic_links'")})
-  END AS suffix FROM points p
-`
-    : '';
-  return `WITH roster AS MATERIALIZED (
-  SELECT $1::integer[] AS routes,$2::uuid[] AS ids
-), ${selection} AS MATERIALIZED (
-  SELECT point.*,${includeSuffix ? 'requested.route/16 AS home,' : ''}active.digest,active.head,(${publicStoreLineageSql}) AS lineage
-  FROM roster CROSS JOIN LATERAL unnest(roster.routes,roster.ids) AS requested(route,id)
-  CROSS JOIN LATERAL (${publicSubjectPointSql('requested.route', 'requested.id')}) point
-  CROSS JOIN (${publicActivationSql}) active
-  WHERE ${noRejectedAlternativeSql('requested.route', 'requested.id')}
-${extra}), finished AS MATERIALIZED (
-  SELECT count(*) AS n,transaction_timestamp()::text AS at,clock_timestamp()::text AS "checkedAt"
-  FROM observed
-)
-SELECT observed.*,finished.at,finished."checkedAt" FROM observed CROSS JOIN finished WHERE finished.n>0`;
+function delayedPublicBookSql() {
+  return memoizedValue(delayedPublicBookSql, () => publicBookObservationSql(inlineProjectionSuffixSql));
 }
-
-export const currentPublicBookSql = statement(false);
-const delayedPublicBookSql = statement(true);
 
 function unchanged(point: Point | undefined, expected: PublicStamp, basis: BookPresentationBasis): point is Point {
   return (
@@ -305,7 +277,7 @@ export class PublicBookDetails {
         async (client) => {
           const { rows } = await client.query<Point>({
             name: suffix ? 'semantic_public_book_detail_delayed_v1' : 'semantic_public_book_detail_v1',
-            text: suffix ? delayedPublicBookSql : currentPublicBookSql,
+            text: suffix ? delayedPublicBookSql() : currentPublicBookSql,
             values: [ids.map((id) => routeOf(id)), ids],
           });
           const points = new Map(rows.map((p) => [p.id, p]));
