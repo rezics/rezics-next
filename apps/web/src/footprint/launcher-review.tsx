@@ -43,7 +43,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<ProgressPickerSubject[]>([]);
   const [attempt, refresh] = useState(0);
-  const [names, setNames] = useState<(string | null)[]>();
+  const [names, setNames] = useState<Map<string, string | null>>();
   const [target, open] = useState<{ id: string; title: string }>();
   const [device, setDevice] = useState<ProgressPickerSubject[]>([]);
   const [software, setSoftware] = useState<ProgressPickerSubject[]>([]);
@@ -67,7 +67,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
     void launcherTitles({ data: { viewer, csrfToken, ids: visible }, signal: request.signal })
       .catch(() => null)
       .then((result) => {
-        if (!request.signal.aborted) setNames(result ?? visible.map(() => null));
+        if (!request.signal.aborted) setNames(new Map(visible.map((id, i) => [id, result?.[i] ?? null] as const)));
       });
     return () => request.abort();
   }, [viewer, csrfToken, visible, attempt, target]);
@@ -139,8 +139,8 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
               ) : (
                 <>
                   <ul className="divide-y border-y">
-                    {visible.map((id, i) => {
-                      const title = names[i];
+                    {visible.map((id) => {
+                      const title = names.get(id);
                       const rows = review.groups.get(id)!;
                       const verified = rows.filter((row) => outcomes.get(row.line) === 'verified').length;
                       const attention = rows.filter((row) => outcomes.has(row.line)).length - verified;
@@ -175,7 +175,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
                       );
                     })}
                   </ul>
-                  {names.some((value) => !value) && (
+                  {visible.some((id) => !names.get(id)) && (
                     <Button
                       type="button"
                       variant="outline"
