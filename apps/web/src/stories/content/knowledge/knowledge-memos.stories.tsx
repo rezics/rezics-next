@@ -241,6 +241,18 @@ export const WeeklyReview: Story = {
   },
   render: screen('week'),
 };
+export const WeekPassages: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Review the week ending November 1, 2026. Choose the first ten memos. Omit a tide reading and private reminders, keep the crew list, then open the editor. The north shift changes on the second read. The archive exceeds the draft limit. Closed survey is concealed. Access withdrawn ends the session.',
+      },
+    },
+  },
+  render: screen('week-carry'),
+};
 export const PauseDraft: Story = {
   parameters: {
     ...Recent.parameters,
