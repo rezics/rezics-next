@@ -50,7 +50,11 @@ function prepareInventory(mode: CopiesStoryMode) {
     ? prepareBookShowcase(mode === 'scan-compare' ? 'isbn-comparison' : 'rich')
     : undefined;
   setCopiesStoryMode(mode);
-  setLoansStoryMode(mode === 'many' || mode.startsWith('scan') || mode.startsWith('walk') ? 'inventory' : 'copy');
+  setLoansStoryMode(
+    mode === 'many' || mode.startsWith('scan') || (mode.startsWith('walk') && mode !== 'walk-morning')
+      ? 'inventory'
+      : 'copy',
+  );
   return () => {
     books?.();
     resetLoansStoryMode();
@@ -100,6 +104,9 @@ export const MoveShelf: Story = { render: () => <CopiesStory mode="walk-move" />
 export const InterruptedMove: Story = { render: () => <CopiesStory mode="walk-partial" /> };
 export const LargeShelfWalk: Story = { render: () => <CopiesStory mode="walk-large" /> };
 export const ExpiredShelfWalk: Story = { render: () => <CopiesStory mode="walk-restart" /> };
+// Save a file on the third page in the morning. After lunch recheck loans, the revised guide and the loose map.
+export const MorningShelf: Story = { render: () => <CopiesStory mode="walk-morning" /> };
+export const AfternoonShelf: Story = { render: () => <CopiesStory mode="walk-afternoon" /> };
 export const PagedShelfWalk: Story = { render: () => <CopiesStory mode="walk-pages" /> };
 
 export const ManyCopies: Story = {

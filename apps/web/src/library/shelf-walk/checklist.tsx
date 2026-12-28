@@ -14,6 +14,8 @@ import { InventoryLoan, useInventoryLoans } from '../copy-inventory-loans';
 import { LibraryTitle } from '../title';
 
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { SaveObservations } from './files';
+import { savedMark, type Suggestions } from './observation-file';
 import { MOVE_LIMIT, type Picked } from './move';
 import { outcome, WALK_PAGES, withEntries, type Mark, type Outcome, type Position, type Sheet } from './walk';
 
@@ -96,6 +98,9 @@ export function Tally({ sheet }: { sheet: Sheet }) {
 }
 
 type Props = {
+  location: string;
+  suggestions: Suggestions | undefined;
+  forget(): void;
   origin: CopiesOrigin;
   picks: Picked[];
   pick: ((copy: Picked) => void) | null;
@@ -108,7 +113,21 @@ type Props = {
   reset(): void;
 };
 
-export function Checklist({ origin, sheet, review, toggle, move, reset, picks, pick, clear, prepare }: Props) {
+export function Checklist({
+  location,
+  suggestions,
+  forget,
+  origin,
+  sheet,
+  review,
+  toggle,
+  move,
+  reset,
+  picks,
+  pick,
+  clear,
+  prepare,
+}: Props) {
   const { copies, next, changed, restarted, pages, index, cursor } = sheet;
   const loans = useInventoryLoans(origin, copies);
   const ids = useMemo(() => copies.map((copy) => copy.id), [copies]);
@@ -118,7 +137,19 @@ export function Checklist({ origin, sheet, review, toggle, move, reset, picks, p
     const loan = loans.forCopy(copy.id);
     const state = outcome(entry.mark, loan);
     entries.set(copy.id, { ...entry, outcome: state });
-    return { copy, loan, mark: entry.mark, state };
+    const suggestion =
+      suggestions &&
+      suggestions.location === location &&
+      !review &&
+      !entry.mark &&
+      loan === null &&
+      copy.subject &&
+      copy.location === location &&
+      copy.kind === 'physical' &&
+      copy.status === 'owned'
+        ? savedMark(suggestions, copy.id, copy.revision, copy.subject.id)
+        : undefined;
+    return { copy, loan, suggestion, mark: entry.mark, state };
   });
   const current = withEntries(sheet, entries);
   const canMove = review || !copies.length;
@@ -221,6 +252,15 @@ export function Checklist({ origin, sheet, review, toggle, move, reset, picks, p
         {repeated && <p role="alert">{m.library_walk_stalled()}</p>}
         {limit && next && !repeated && <p className="text-sm">{m.library_walk_limit({ pages: WALK_PAGES })}</p>}
         {review && <p className="text-sm">{m.library_walk_discard()}</p>}
+        {(review || !copies.length) && <SaveObservations origin={origin} sheet={current} location={location} />}
+        {suggestions && (
+          <div className="flex flex-wrap items-center gap-x-4 text-sm">
+            <span>{m.library_walk_file_active()}</span>
+            <Button variant="link" className="ui-control px-0" onClick={forget}>
+              {m.library_walk_file_stop()}
+            </Button>
+          </div>
+        )}
         {loans.notice}
         {controls()}
       </div>
@@ -246,6 +286,7 @@ export function Checklist({ origin, sheet, review, toggle, move, reset, picks, p
 // Marking one copy in a full window need not render the other 99 sets of controls.
 const ChecklistRow = memo(function ChecklistRow({
   copy,
+  suggestion,
   mark,
   loan,
   state,
@@ -257,6 +298,7 @@ const ChecklistRow = memo(function ChecklistRow({
   full,
 }: {
   copy: CopyItem;
+  suggestion: Mark | undefined;
   mark: Mark | undefined;
   loan: CopyLoanSummary | null | undefined;
   state: Outcome;
@@ -284,6 +326,11 @@ const ChecklistRow = memo(function ChecklistRow({
         </div>
         {copy.note && <p className="whitespace-pre-wrap text-sm">{copy.note}</p>}
         <InventoryLoan loan={loan} />
+        {suggestion && (
+          <p className="text-sm font-medium">
+            {m.library_walk_file_prior()} · {labels[suggestion]}
+          </p>
+        )}
       </div>
       <div className="space-y-1 text-sm sm:text-end">
         {review && state === 'loan' && mark && <p className="font-medium">{labels[mark]}</p>}
@@ -309,6 +356,7 @@ const ChecklistRow = memo(function ChecklistRow({
         {!review && (
           <div
             role="group"
+            aria-describedby={description}
             aria-label={m.library_loans_copy_id() + ' ' + copy.id}
             className="flex flex-wrap gap-2 sm:justify-end"
           >
