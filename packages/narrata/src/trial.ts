@@ -200,7 +200,7 @@ function* selections(ids: string[], min: number, max: number) {
 }
 
 // Navigation metadata does not affect the interpreter. A repeated chapter with different flags is a new state.
-function stateKey(visit: Visit) {
+export function trialStateKey(visit: Visit) {
   const place = ({ occurrenceId, point }: Visit['position']) => [occurrenceId, point];
   return JSON.stringify([
     place(visit.position),
@@ -226,7 +226,7 @@ export async function sampleTrials(read: TrialRead, entry: string, saved: readon
   };
   function observe(chapter: TrialProgram, visit: Visit) {
     const { choice, options, status } = decision(chapter, visit);
-    if (status === 'finished') exits.add(stateKey(visit));
+    if (status === 'finished') exits.add(trialStateKey(visit));
     if (!choice) return;
     const place = trialAddress(chapter, visit);
     const enabled = new Set(options.filter((o) => !o.disabled).map((o) => o.id));
@@ -238,9 +238,9 @@ export async function sampleTrials(read: TrialRead, entry: string, saved: readon
     }
   }
   function edge(parent: Visit, next: Visit) {
-    const key = stateKey(next);
+    const key = trialStateKey(next);
     const sources = predecessors.get(key) ?? new Set();
-    sources.add(stateKey(parent));
+    sources.add(trialStateKey(parent));
     predecessors.set(key, sources);
     for (const id of next.selected) coverage.get(parent.position.occurrenceId + '/' + id)!.selected = true;
   }
@@ -294,7 +294,7 @@ export async function sampleTrials(read: TrialRead, entry: string, saved: readon
       stop({ ...address, reason: 'blocked' });
       continue;
     }
-    const key = stateKey(visit);
+    const key = trialStateKey(visit);
     if (seen.has(key)) {
       const problem: TrialProblem = { ...address, reason: 'loop' };
       cycles.set(key, problem);

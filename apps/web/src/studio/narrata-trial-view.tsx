@@ -23,6 +23,7 @@ import { choiceCopy } from './narrata-choice-copy';
 import { ruleText } from './narrata-rule-text';
 import { ReportResult } from './narrata-report-view';
 import { reportCopy } from './narrata-report-copy';
+import { coverageCopy } from './narrata-coverage-copy';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialBook, TrialPlay } from './narrata-trial-session';
 
@@ -316,6 +317,7 @@ type PlayProps = {
   restoreOriginal: () => void;
   reset: (values: Visit['counters']) => void;
   report: () => void;
+  explore: () => void;
   record: () => void;
   replay: () => void;
   inspect: () => void;
@@ -332,6 +334,7 @@ export function TrialPlayView({
   restoreOriginal,
   reset,
   report,
+  explore,
   record,
   replay,
   inspect,
@@ -413,6 +416,12 @@ export function TrialPlayView({
             <div className="grid gap-4 py-3">{explanation}</div>
           </NativeDisclosure>
         )}
+        {play.suggestion && (
+          <p className="text-sm font-semibold wrap-anywhere">
+            {coverageCopy(locale).try} · {choiceCopy[locale].option} {play.suggestion.number} ·{' '}
+            {book.option(row.occurrenceId, play.suggestion.id)}
+          </p>
+        )}
         <GamebookPassage
           document={frame.document}
           locale={locale}
@@ -425,17 +434,32 @@ export function TrialPlayView({
           visitKey={row.occurrenceId + '/' + steps.length + (play.branch ? '/branch' : '')}
           onChoose={choose}
         />
-        {fork !== undefined && !simulation && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control h-auto max-w-full justify-self-start whitespace-normal"
-            onClick={() => rewind(fork)}
-          >
-            <GitBranch aria-hidden />
-            {copy.tryAnother} · {copy.step} {fork + 1}
-          </Button>
+        {!simulation && (
+          <div className="flex flex-wrap gap-2">
+            {!changed && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ui-control h-auto max-w-full whitespace-normal"
+                onClick={explore}
+              >
+                {coverageCopy(locale).title}
+              </Button>
+            )}
+            {fork !== undefined && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ui-control h-auto max-w-full justify-self-start whitespace-normal"
+                onClick={() => rewind(fork)}
+              >
+                <GitBranch aria-hidden />
+                {copy.tryAnother} · {copy.step} {fork + 1}
+              </Button>
+            )}
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-1 border-t pt-2">
           {recordable && (
