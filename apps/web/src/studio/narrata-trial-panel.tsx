@@ -160,7 +160,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
 
   function explore(book: TrialBook, first: string) {
     run(async (signal) => {
-      const result = await inspectCoverage(book, first, paused.current, saved, signal);
+      const result = await inspectCoverage(book, first, listed(play) ? play : paused.current, saved, signal);
       signal.throwIfAborted();
       setCoverage(result);
     });
@@ -192,12 +192,13 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       if (reports.files.length < 2) {
         setReports({ files: [] });
         setReporting(true);
-      } else
-        run(async (signal) => {
-          await fresh(signal);
-          signal.throwIfAborted();
-          setReporting(true);
-        });
+        return;
+      }
+      run(async (signal) => {
+        await fresh(signal);
+        signal.throwIfAborted();
+        setReporting(true);
+      });
       return;
     }
     if (next.kind === 'audit') {
@@ -322,6 +323,10 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         stop();
         retire();
         setOpen(false);
+      } else if (!request.current && !failure && reporting && !play && reports.files.length > 1) {
+        run(async (signal) => {
+          await fresh(signal);
+        });
       } else if (active && !request.current && !failure)
         run(async (signal) => {
           const { book } = active;
@@ -333,7 +338,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     };
     window.addEventListener('focus', check);
     return () => window.removeEventListener('focus', check);
-  }, [open, active, binding, failure]);
+  }, [open, active, binding, failure, reporting, play, reports]);
 
   const selectedReport = listed(play);
   const activeRoute = play && saved.length ? JSON.stringify(recordedRoute(play)) : undefined;
@@ -436,7 +441,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
               }}
               follow={(item) =>
                 run(async (signal) => {
-                  const prior = paused.current;
+                  const prior = listed(play) ? play : paused.current;
                   const next = await followChoice(coverage, item, prior, signal);
                   signal.throwIfAborted();
                   remember(prior);
