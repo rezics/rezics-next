@@ -203,6 +203,30 @@ queue, highlights, drafts, picker and backups unchanged.
 See [Finding one sentence across offline copies](../../docs/research/product-visits/clipfind.md)
 for the comparison and limits.
 
+### Highlight a match
+
+In **Saved → Find text**, open the copy and step to the exact occurrence.
+For a saved-text match that fits one reading part, choose **Highlight match**.
+Check the date, part, character and marked words in context. Choose **Save
+highlight** or **Cancel**. Both return to the same body occurrence and
+preserve the **Read later** position. An exact existing mark opens for editing.
+Search results from annotations and private notes have no highlight action,
+even when **Read in context** shows the original words.
+
+The [match editor](src/capture/match-highlight.tsx) uses the reader's
+[highlight editor](src/capture/highlight-editor.tsx), including the
+single draft, overlap and size limits. Recheck the saved ID, capture,
+text, revision, notes and marks before editing or writing. A search
+scoped to a set reads just the member against that set's revision.
+The write transaction still checks the clip revision. A failed read or
+changed source clears the old results. Refresh or choose the set again.
+
+After a local edit, rebuild offsets for just that copy. Body matches
+precede note matches so a new note can change the total without moving
+the chosen occurrence. Only the exact range is marked. To include it in
+a [reading note](#reading-note), return to **Highlights** and check it
+explicitly. See [the repeated bell](../../docs/research/product-visits/clipmark.md).
+
 ## Compare saved copies
 
 Save the corrected page on this device. A change to the stored wording makes a

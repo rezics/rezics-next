@@ -294,6 +294,7 @@
   max-height: 15vh;
   overflow: auto;
 }
+.clipper .clip-match-editor,
 .clipper .clip-highlight-editor {
   max-width: 66ch;
   margin-inline: auto;
@@ -498,6 +499,10 @@
   }
 }
 
+.clipper .clip-match-editor,
+.clipper .clip-match-editor .clip-highlight-editor {
+  width: 100%;
+}
 .clipper .clip-match-action {
   margin-block-start: 4px;
 }

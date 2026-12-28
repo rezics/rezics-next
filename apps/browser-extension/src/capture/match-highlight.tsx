@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Hit } from './find';
+import { sample, type Hit } from './find';
 import { HighlightEditor, UnfinishedHighlight } from './highlight-editor';
 import { location, readingParts, savedText, type Highlight } from './highlights';
 import type { ResearchSet, SavedClip } from './saved';
@@ -112,16 +112,27 @@ export function MatchHighlight({
     if (mounted.current && current) done(current);
   }
 
+  async function resumeDraft() {
+    wait(true);
+    const current = await verify();
+    if (mounted.current && current) {
+      choose(true);
+      wait(false);
+    }
+  }
+
   if (!item) return <p role="status">Checking the saved copy…</p>;
   const pending = item.highlightDraft;
   const marks = item.highlights ?? [];
   if (pending && !resume && !sameRange(pending, hit))
-    return (
+    return busy ? (
+      <p role="status">Checking the saved copy…</p>
+    ) : (
       <UnfinishedHighlight
         text={text}
         parts={parts}
         highlightDraft={pending}
-        resume={() => choose(true)}
+        resume={() => void resumeDraft()}
         back={() => void leave()}
         label="Back to match"
       />
@@ -129,12 +140,13 @@ export function MatchHighlight({
 
   const initial = pending ?? marks.find((mark) => sameRange(mark, hit)) ?? { start: hit.start, end: hit.end, note: '' };
   return (
-    <div className="stack clip-highlight-editor">
+    <div className="stack clip-match-editor">
       <small dir="auto">
         {item.title} · {new Date(item.captured).toLocaleString()}
       </small>
       <HighlightEditor
         initial={initial}
+        context={sample({ ...initial, text })}
         pending={pending}
         text={text}
         parts={parts}
