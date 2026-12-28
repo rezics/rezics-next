@@ -9,7 +9,7 @@ import {
   type SubjectLibraryMutation,
   type SubjectLibraryMutationResponse,
 } from './subject-slot';
-import { collectionCursor } from './subject-collection-journey';
+import { collectionCursor } from './subject-collection-journey/cursor';
 import { admitMineCollectionsAddress } from './collections/directory/mine-collections-address';
 import { libraryEntryStateWrite } from './shelf/entries-read';
 import { applySubjectLibraryMutation } from './subject-slot-mutation';

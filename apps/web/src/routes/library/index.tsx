@@ -11,7 +11,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
 import { readPersonalLibraryCurrent } from '../../library/shelf/personal-library-server';
 import { loadCurrentLabelShelfPage, type CurrentLabelShelfData } from '../../library/shelf/label-shelf-read';
-import { labelUndoRevisionParam } from '../../library/labels-address';
+import { labelUndoRevisionParam } from '../../library/label-undo-revision';
 import { resolveShelfPresentation } from '../../library/shelf/shelf-preferences';
 import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import type { SessionEnv } from '../../session/client';

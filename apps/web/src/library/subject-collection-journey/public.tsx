@@ -8,16 +8,18 @@ import { collectionFindHref } from '../../subject/collection-return';
 import { m } from '../../paraglide/messages.js';
 import {
   collectionReadFailure,
-  firstCollectionVisit,
-  nextCollectionVisit,
-  previousCollectionVisit,
   publicCountOf,
   replaceCollectionPage,
   type BoundCollectionPage,
   type ExactPublicCount,
   type PublicCollectionRow,
-  type SubjectCollectionVisit,
 } from './model';
+import {
+  firstCollectionVisit,
+  nextCollectionVisit,
+  previousCollectionVisit,
+  type SubjectCollectionVisit,
+} from './visit';
 
 const controlClass = 'ui-control min-w-0';
 

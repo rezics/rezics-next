@@ -57,7 +57,7 @@ import {
 } from './subject-slot-actions';
 import { CollectionChooserPanel, CollectionReceipt } from './subject-collection-journey/chooser';
 import { PublicCollectionsPanel } from './subject-collection-journey/public';
-import { publicCountOf, type CapturedChooserTarget } from './subject-collection-journey';
+import { publicCountOf, type CapturedChooserTarget } from './subject-collection-journey/model';
 import type {
   SubjectLabelDocument,
   SubjectLabelUndo,
