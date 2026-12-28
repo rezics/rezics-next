@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
@@ -39,6 +39,13 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
   const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
+  const deny = useCallback(() => {
+    setDenied(true);
+    setSelected(undefined);
+    setKept(new Map());
+    setPage(undefined);
+    setQuery('');
+  }, []);
   useLayoutEffect(() => {
     if (!selected) (review || denied ? heading.current : field.current)?.focus();
   }, [review, selected, denied, request]);
@@ -56,9 +63,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
         if (!active()) return;
         const next = result.page;
         if (!viewer || result.sessionSubject !== viewer || !next.signedIn || next.inventoryState === 'forbidden') {
-          setDenied(true);
-          setKept(new Map());
-          setQuery('');
+          deny();
           return;
         }
         if (
@@ -84,7 +89,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
       }
     })();
     return () => controller.abort();
-  }, [request, viewer, isCurrent, review, denied]);
+  }, [request, viewer, isCurrent, review, denied, deny]);
 
   const read = (cursor: string | null) => {
     setPage(undefined);
@@ -97,11 +102,13 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
     if (!next.delete(item.loan.id) && next.size < limit) next.set(item.loan.id, item);
     setKept(next);
     if (!next.size && review) read(null);
+    else if (review) heading.current?.focus();
   };
 
   if (selected)
     return (
       <CounterReview
+        onDenied={deny}
         original={selected}
         origin={origin}
         locale={locale}
@@ -163,7 +170,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
                   </p>
                 ) : (
                   <p role="status" className="me-auto">
-                    {copy.matches} · {items.length}/{page.items.length}
+                    {copy.matches} · {items.length}
                   </p>
                 )}
                 {unavailable === 'unavailable' && (
@@ -233,14 +240,17 @@ function CounterReview({
   origin,
   locale,
   onBack,
-}: Visit & { original: LoanItem; onBack: (current?: LoanItem) => void }) {
+  onDenied,
+}: Visit & { onDenied: () => void; original: LoanItem; onBack: (current?: LoanItem) => void }) {
   const { isCurrent, viewer } = origin;
   const copy = loanCounterCopy(locale);
   const [result, setResult] = useState<ExactLoanResult>();
   const [version, setVersion] = useState(0);
   const [locked, setLocked] = useState(false);
   const [saved, setSaved] = useState(false);
+  const acknowledge = useCallback(() => setSaved(true), []);
   const [invalid, setInvalid] = useState(false);
+  const invalidate = useCallback(() => setInvalid(true), []);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     heading.current?.focus();
@@ -257,9 +267,11 @@ function CounterReview({
         const value = await readExactLoanCurrent({ data: { id }, signal });
         if (!active()) return;
         const next = value.result;
+        if (!viewer || value.sessionSubject !== viewer) {
+          onDenied();
+          return;
+        }
         if (
-          !viewer ||
-          value.sessionSubject !== viewer ||
           value.id !== id ||
           value.locale !== locale ||
           (next.state === 'ready' && (next.item.loan.id !== id || next.item.loan.copyId !== original.loan.copyId))
@@ -273,7 +285,7 @@ function CounterReview({
       }
     })();
     return () => controller.abort();
-  }, [original, viewer, locale, isCurrent, version]);
+  }, [original, viewer, locale, isCurrent, version, onDenied]);
   const refresh = () => {
     setInvalid(false);
     setResult(undefined);
@@ -293,7 +305,9 @@ function CounterReview({
           variant="outline"
           className="ui-control"
           disabled={locked}
-          onClick={() => onBack(saved || closed || result?.state === 'forbidden' ? undefined : (item ?? original))}
+          onClick={() =>
+            onBack(saved || closed || invalid || result?.state === 'forbidden' ? undefined : (item ?? original))
+          }
         >
           {copy.review}
         </Button>
@@ -309,7 +323,7 @@ function CounterReview({
               <p role="status" className="font-medium">
                 {copy.changed}{' '}
                 {original.loan.dueOn !== item.loan.dueOn && (
-                  <span className="tabular-nums">
+                  <span className="mt-1 block tabular-nums">
                     {original.loan.dueOn ?? m.library_loans_undated()} → {item.loan.dueOn ?? m.library_loans_undated()}
                   </span>
                 )}
@@ -318,7 +332,7 @@ function CounterReview({
             {invalid ? (
               <LoanReferences loan={item.loan} />
             ) : (
-              <LoanIdentity item={item} exact reviewed={isCurrent('copy.get')} />
+              <LoanIdentity item={item} exact reviewed={!closed && isCurrent('copy.get')} />
             )}
             <LoanFacts loan={item.loan} today={result.boundary.today} />
           </div>
@@ -330,8 +344,8 @@ function CounterReview({
               originating={origin}
               returnOnly
               onLockChange={setLocked}
-              onSaved={() => setSaved(true)}
-              onInvalidHolding={() => setInvalid(true)}
+              onSaved={acknowledge}
+              onInvalidHolding={invalidate}
               onRefresh={refresh}
               exactRefresh={{ label: m.library_loan_exact_refresh(), receiptHelp: m.library_loan_exact_receipt_help() }}
             />

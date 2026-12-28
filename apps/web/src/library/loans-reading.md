@@ -4,6 +4,23 @@ The native [loan contract](../../../../docs/library/loans.md) owns permissions, 
 copy/person disclosure. Web projects the supplied page once, in its native order, with one selected operation and
 one retained command intent. It neither resolves identities nor invents a return permission for an unavailable copy.
 
+## Private name search
+
+[Find by name](../../../../docs/library/loans.md#finding-returns-by-name) is an in-memory visit under
+the admitted open Loans page. Use one `readLoansCurrent` window at a time, starting with no cursor,
+direction or cutoff. Match a normalized, case-insensitive substring of each disclosed name, folding
+whitespace. A concealed label is never searchable. Typing sends no requests. Store no name in the
+address, router state, query keys or browser storage. Scope the visit to the current owner and
+discard outstanding reads on departure.
+
+Carry at most 20 selected rows keyed by loan ID across windows. The selection holds observations.
+On review, use `readExactLoanCurrent` for one original ID and check the viewer, locale and loan/copy
+pair. An earlier selection grants no action. Use current native permissions, boundary and revisions
+through the existing return controls. A missing acknowledgement keeps those controls mounted and
+prevents switching selections. Return to the selection with the updated row, dropping a closed or
+acknowledged return. Reopen search from the first page so an earlier cursor cannot hide a return.
+The regular list refreshes on close, restarting a later window with its original predicates.
+
 ## Finding a holding and reviewing a loan
 
 Look up open loans for the visible inventory in one owner-scoped `copyIds` read per group of at most 100

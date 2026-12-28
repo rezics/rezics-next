@@ -6,7 +6,7 @@ const messages = {
     matches: 'Matches on this page',
     next: 'Next page',
     keep: 'Keep',
-    remove: 'Remove',
+    remove: 'Deselect',
     review: 'Review selected',
     hint: 'Check each copy. Identical names can belong to different people. Open a loan to check its current status.',
     changed: 'This loan or copy changed. Check the latest details before marking it returned.',

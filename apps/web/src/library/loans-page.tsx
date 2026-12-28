@@ -55,14 +55,14 @@ export function LoansPage({
   }, []);
   const [counter, setCounter] = useState(false);
   const counterTrigger = useRef<HTMLButtonElement>(null);
-  const restoreCounter = useRef(false);
+  const restoreCounter = useRef<LoansPageData | null>(null);
   useLayoutEffect(() => {
-    if (counter || refreshing || !restoreCounter.current) return;
-    restoreCounter.current = false;
+    if (counter || refreshing || !restoreCounter.current || restoreCounter.current === page) return;
+    restoreCounter.current = null;
     const active = document.activeElement;
     if (active === document.body || active === counterTrigger.current?.closest('main'))
       (counterTrigger.current ?? listHeading.current)?.focus();
-  }, [counter, refreshing]);
+  }, [counter, refreshing, page]);
   const [locked, setLocked] = useState(false);
   const listId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -210,7 +210,7 @@ export function LoansPage({
           locale={address.locale}
           onClose={() => {
             setCounter(false);
-            restoreCounter.current = true;
+            restoreCounter.current = page;
             if (address.cursor) void navigate({ to: '/library/loans', search: firstSearch });
             else onRefresh();
           }}
@@ -273,7 +273,7 @@ export function LoansPage({
             </span>
           )}
         </nav>
-        {page.inventoryState !== 'forbidden' && (!emptyList || address.filter === 'open') ? (
+        {page.inventoryState !== 'forbidden' && !emptyList ? (
           <LoanPlan
             key={JSON.stringify(firstSearch)}
             address={address}
