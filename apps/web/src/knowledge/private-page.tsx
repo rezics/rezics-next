@@ -2347,6 +2347,7 @@ function PrivateKnowledgeEditor({
               subjectIds={subjectIds}
               title={documentDraft.title}
               disabled={editorPending}
+              draft={documentDraft.body}
               check={() => checkNewDestination(false)}
               insert={(body) => appendNew(body)}
             />
@@ -3429,6 +3430,7 @@ function PrivateKnowledgeEditor({
                     target={target}
                     title={draft.title}
                     disabled={!canAppend}
+                    draft={draft.body}
                     check={checkAppendDestination}
                     insert={(body) => appendSaved(body)}
                   />
