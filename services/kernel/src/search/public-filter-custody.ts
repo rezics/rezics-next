@@ -1,3 +1,4 @@
+import { digest, publicFilterRegistrationIdentity } from './public-filter-registration.ts';
 import { routeOf } from '../route/route.ts';
 import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
 import { isPreparedTypeFacet, isTypeFacetCapture } from './public-filter-capture-dependencies.ts';
@@ -7,8 +8,7 @@ import {
   DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
   type RankedBookPitOwner,
-  type SourceBindingRepairSettlementRequest,
-} from '../semantic/source-binding-port.ts';
+} from '../semantic/contract/book-rank.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
 import {
   encode,
@@ -103,7 +103,7 @@ import {
   type OpenSearch,
 } from './opensearch.ts';
 import { completePhysicalShards, type PhysicalPitStats } from './physical-pit.ts';
-import type { PublicFilterCost } from '../semantic/index.ts';
+import type { PublicFilterCost, SourceBindingRepairSettlementRequest } from '../semantic/index.ts';
 import { assertRetainedPitDeletions } from './erasure-pit.ts';
 import { drainHomeOrderReads, homeOrderObservation, homeOrderTaskInventoryDrained } from './home-order-lock.ts';
 import type { PublicFilterConsumer, PublicFilterDependencyKey } from '../semantic/index.ts';
@@ -200,29 +200,7 @@ export {
   encode as encodePublicFilterNativeState,
   decode as decodePublicFilterNativeState,
 } from './public-filter-codec.ts';
-const digest = (value: unknown) => createHash('sha256').update(encode(value)).digest('hex');
-export function publicFilterRegistrationIdentity(
-  input: Omit<Parameters<PublicFilterCustody['register']>[0], 'definition'> & {
-    definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>;
-  },
-  incarnation: string,
-) {
-  const definition = input.definition;
-  const consumer: PublicFilterConsumer = {
-    physicalTarget: input.physicalTarget,
-    incarnation,
-    consumerGeneration: input.consumerGeneration,
-    projectionGeneration: input.projectionGeneration,
-    meaningDigest: definition.meaning.digest,
-    readDefinition: definition.readDefinition,
-    catalogue: canonicalDiscoveryCatalogue(input.catalogue ?? null),
-  };
-  const identity = {
-    partition: definition.source.partition,
-    id: digest({ consumer, source: definition.source.id }),
-  };
-  return { consumer, identity };
-}
+
 function validText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 65536 && !value.includes('\0');
 }

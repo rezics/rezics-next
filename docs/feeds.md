@@ -122,8 +122,9 @@ Keep changed rows in place for individual reversal. Reapply the filter on the ne
 read. **Read** finds marked posts again for **Mark unread**. Opening a post, moving a
 saved place and changing a subscription never mark anything. [Why keep both views?](research/product-visits/issuequeue.md)
 
-[Device marks](../apps/web/src/feeds/issue-marks.ts) use one IndexedDB key per read
-opening, a fingerprint of reader, subscribed account and thread IDs. On explicit
+[Read marks](../apps/web/src/feeds/issue-marks.ts) use one IndexedDB key per read
+opening in the reader’s own range, with a fingerprint of reader, subscribed account
+and thread IDs. On explicit
 **Mark read** or page confirmation, store a fingerprint of that key and the admitted
 opening revision ID. A boolean `true` means read without a comparable version.
 Never backfill on a visit. **Mark unread** deletes the key. Compare each observed
@@ -132,6 +133,15 @@ to reload the page. Only a committed write changes the button. Marks survive
 reloads and resubscription in this browser until site data is cleared.
 A storage failure offers recovery without reporting an empty queue. No stored text,
 time, credential or authority travels with a mark.
+
+**Use a second device.** Reading queue syncs this account’s read marks
+by default. Use its control to pause or resume on a device. Open the queue on the second device to pick up changes. A read mark
+can also carry the reviewed version into **Changed**. **Mark unread** removes
+the mark. Sync leaves stars, saved places, searches and **Up next** alone.
+While paused or without access to private application data, keep using the local copy.
+Clearing site data removes that copy. Earlier marks stored without an account
+index become eligible only as the same reader encounters those openings again.
+[How the Web queue attributes marks](../apps/web/src/feeds/README.md#syncing-author-updates-marks)
 
 **Changed** is the subset of **Read** with a different comparable opening revision.
 Apply the same access, oldest-first scan and search limits. Show current visible text
@@ -143,7 +153,7 @@ places alone. A missing or withdrawn opening supplies no comparison or action.
 The third subscription can contain the oldest post. Recheck the directory on each move and
 [merge](../apps/web/src/feeds/issue-queue.ts) the next matching openings across up to
 16 writers, two writers at a time. One move reads at most three pages of five per writer
-(48 requests and 240 read lookups). Compare creation times at millisecond precision,
+(48 requests and 240 opening checks, each with two local key lookups). Compare creation times at millisecond precision,
 preserving each native sequence and breaking cross-author ties by subscription order.
 Check stars for up to 15 output rows. When a writer still needs another page to find
 a match, the last admitted creation time in this move bounds the rest of that list.
@@ -164,16 +174,26 @@ snapshot is implied. Refresh starts over for new posts and changes in another ta
 
 Use the star beside an opening in the queue or a subscribed author’s archive.
 [Stars](../apps/web/src/feeds/issue-stars.ts) are independent of read status and saved
-places. They share the browser and account limits of read marks. Unsubscribing hides
-that writer’s stars. Resubscribing restores them subject to current access.
+places. Unsubscribing hides that writer’s stars. Resubscribing restores them
+subject to current access.
 [Why review a page and keep stars separately?](research/product-visits/authorqueue.md)
 
+**Keep a reading list across devices.** Select **Starred** in Reading queue or
+open a subscribed author’s archive. Starred references sync by default,
+including earlier ones when the same reader opens them again. You can
+pause stars separately from read marks. Removing a star leaves the read mark
+and saved place alone.
+
 An opening outside the latest five cannot be recovered from a fingerprint alone.
-Store a thread ID under a fingerprint of reader and writer, with a per-reader
-sequence for newest save first. Update membership and retrieval together. Store
-no author name, title or excerpt. For each of up to 16 active subscriptions, read
-at most six references before the current sequence, merge by sequence and take
-five. A sixth offers another page. Deleting an earlier star cannot shift a later
+Keep the author and thread IDs and save time, without a title, name or excerpt.
+Update membership and the writer’s retrieval index together. Order by save time
+on the originating device, newest first, with the issue fingerprint breaking
+ties. Undated earlier stars keep their local order. On a new device, those
+references follow dated stars in fingerprint order.
+
+For each of up to 16 active subscriptions, read at most six references after the
+current time and fingerprint boundary in this order, merge and take five.
+A sixth offers another page. Removing an earlier star cannot shift a later
 one past that boundary. Refresh to include newer stars.
 
 Refresh the directory of subscriptions on every Starred page. Reopen each

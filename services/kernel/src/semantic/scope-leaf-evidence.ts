@@ -22,8 +22,8 @@ import {
 import type { Pool } from 'pg';
 import type { AuthoritativeTime } from '../command/command.ts';
 import type { Access, Actor } from '../request/access.ts';
-import type { FactClause } from '../search/disclosure/check.ts';
-import type { IndexedStatement } from '../search/source.ts';
+import type { FactClause } from '../search/current-filter-plan.ts';
+import type { IndexedStatement } from '../search/index.ts';
 import { admitScopeWork, type ScopeWorkContext } from '../search/scope-work-context.ts';
 
 // The dedicated Kind producer retains its own closed native boundary. The

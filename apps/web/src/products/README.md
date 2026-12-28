@@ -11,12 +11,30 @@ to six links, move the most useful one to the top and choose **Save**. Open
 Dialogue, then use the grid next to its name to start **New private note**.
 To restore the usual menu, remove your shortcuts and save.
 
-These [shortcuts](shortcuts.tsx) belong to one browser on this site. Guests
-and each signed-in account have separate choices. Only [directory
-destinations](shortcut-links.tsx) can become links. The [store](shortcut-store.ts)
-keeps their stable addresses in order. Clearing site data clears the choices.
-The [menu comparison](../../../../docs/research/product-visits/toolpins.md)
-explains which actions belong here.
+Guest [shortcuts](shortcuts.tsx) stay in this browser on this site. Signing
+in opens a separate menu for that account. Its saved order syncs by
+default. Check status, pause or resume beside **Shortcuts** on Products.
+When paused or without access to account sync, your changes stay local.
+
+Save works offline while your account is available. Return to Products or
+open a product menu when connected. The [sync adapter](shortcut-sync.tsx)
+shares the whole order, including removals. If both menus changed, compare
+their ordered lists on Products and choose which one to keep. If the menu
+changes while you are editing, your choices stay visible. Close and reopen
+the editor to work from the latest order.
+
+Only [current directory destinations](shortcut-targets.ts) can become
+links. Each site supplies its own labels and applies its usual access checks.
+If a local shortcut has disappeared, review the remaining links and save
+to keep those shown. An unrecognized incoming menu cannot replace yours.
+
+The [GitLab and Notion comparison](../../../../docs/research/product-visits/toolpins.md)
+informs the choice of actions. The [store](shortcut-store.ts) uses one
+[Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+per menu so a local save and an incoming update cannot both replace the
+same order. Browsers without Web Locks keep local editing. The
+[storage event](https://developer.mozilla.org/en-US/docs/Web/API/Window/storage_event)
+updates other tabs. The writing tab refreshes its own links immediately.
 
 ## Find a tool
 

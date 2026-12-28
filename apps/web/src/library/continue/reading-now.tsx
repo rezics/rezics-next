@@ -1,20 +1,20 @@
-import { useLayoutEffect, useState, type ReactNode, type Ref } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useState, type ReactNode, type Ref } from 'react';
+import { useAccountSync } from '../../account-sync';
 import { ArrowRight, Bookmark, Check } from 'lucide-react';
 import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { OpenChapter } from './chapter-queue';
 import { chapterMarks, chapterMarkScope, type ChapterMark } from './chapter-marks';
+import { chapterMarkSync } from './chapter-mark-sync';
 import type { AvailableChapter, CheckChapter } from './hosted-checkpoint-comparison';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointItem } from './hosted-checkpoint-source';
 import type { CheckpointUpdate } from './hosted-checkpoint-update';
 import { readingNowCopy } from './reading-now-copy';
 
-type Observation = { result: CheckpointUpdate; mark?: ChapterMark | null };
-
 // Only an expanded Books window asks for comparisons. One slow title should not block its neighbours.
 function useReadingChanges(viewer: string, items: HostedCheckpointItem[], check: CheckChapter) {
-  const [observations, setObservations] = useState(() => new Map<AvailableChapter, Observation>());
+  const [observations, setObservations] = useState(() => new Map<AvailableChapter, CheckpointUpdate>());
   useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -26,20 +26,7 @@ function useReadingChanges(viewer: string, items: HostedCheckpointItem[], check:
         if (!item) return;
         const result = await check(item, signal).catch(() => ({ state: 'unavailable' as const }));
         if (signal.aborted) return;
-        const observation: Observation = { result };
-        if (result.state === 'ready' && result.next.state === 'available') {
-          const scope = chapterMarkScope(
-            viewer,
-            item.subjectId,
-            item.catalogueId,
-            item.bodyLanguage ?? item.resolvedLanguage,
-          );
-          const { target } = result.next;
-          const marks = await chapterMarks(scope, [target], signal);
-          if (signal.aborted) return;
-          observation.mark = marks?.get(target.occurrence) ?? null;
-        }
-        setObservations((old) => new Map(old).set(item, observation));
+        setObservations((old) => new Map(old).set(item, result));
       }
     }
     void read();
@@ -66,6 +53,9 @@ const destination =
 
 export function ReadingNow({ viewer, items, check, locale, bookHref, openChapter, listRef, clue, saveTime }: Props) {
   const observations = useReadingChanges(viewer, items, check);
+  const adapter = useMemo(() => chapterMarkSync(viewer), [viewer]);
+  const [revision, received] = useReducer((n: number) => n + 1, 0);
+  const { enabled } = useAccountSync(adapter, received);
   const options = { locale };
   const copy = readingNowCopy[locale];
   return (
@@ -104,7 +94,7 @@ export function ReadingNow({ viewer, items, check, locale, bookHref, openChapter
                 {language && <bdi>{languageName(language, locale) ?? language}</bdi>}
                 {saveTime(item)}
               </div>
-              {observation?.result.state !== 'stale' && (
+              {observation?.state !== 'stale' && (
                 <div className="flex flex-wrap items-center gap-x-4 font-medium">
                   <a {...link} href={hostedCheckpointHref(item, locale, bookHref)}>
                     <Bookmark className="size-4 shrink-0" aria-hidden />
@@ -124,9 +114,12 @@ export function ReadingNow({ viewer, items, check, locale, bookHref, openChapter
             </div>
             <div className="grid min-w-0 content-center justify-items-start gap-y-1 text-muted-foreground">
               <CurrentChoices
+                viewer={viewer}
+                revision={revision}
+                enabled={enabled}
                 locale={locale}
                 item={item}
-                observation={observation}
+                result={observation}
                 name={name}
                 openChapter={openChapter}
               />
@@ -139,22 +132,44 @@ export function ReadingNow({ viewer, items, check, locale, bookHref, openChapter
 }
 
 function CurrentChoices({
+  viewer,
+  revision,
+  enabled,
   locale,
   item,
-  observation,
+  result,
   name,
   openChapter,
 }: {
+  viewer: string;
+  revision: number;
+  enabled: boolean;
   locale: Locale;
   item: AvailableChapter;
-  observation: Observation | undefined;
+  result: CheckpointUpdate | undefined;
   name: ReactNode;
   openChapter: OpenChapter;
 }) {
   const options = { locale };
   const copy = readingNowCopy[locale];
-  if (!observation) return <p role="status">{m.gaprelease_checking({}, options)}</p>;
-  const { result, mark } = observation;
+  const [mark, setMark] = useState<ChapterMark | null>();
+  const target = result?.state === 'ready' && result.next.state === 'available' ? result.next.target : undefined;
+  useLayoutEffect(() => {
+    setMark(undefined);
+    if (!target) return;
+    const controller = new AbortController();
+    const scope = chapterMarkScope(
+      viewer,
+      item.subjectId,
+      item.catalogueId,
+      item.bodyLanguage ?? item.resolvedLanguage,
+    );
+    void chapterMarks(scope, [target], controller.signal).then((marks) => {
+      if (!controller.signal.aborted) setMark(marks?.get(target.occurrence) ?? null);
+    });
+    return () => controller.abort();
+  }, [viewer, item, target, revision]);
+  if (!result) return <p role="status">{m.gaprelease_checking({}, options)}</p>;
   if (result.state !== 'ready') {
     return (
       <p role="status">
@@ -205,7 +220,7 @@ function CurrentChoices({
           {mark === 'read' && (
             <span className="inline-flex items-center gap-1 text-xs">
               <Check aria-hidden className="size-4" />
-              {copy.marked}
+              {enabled ? m.chapterqueue_read({}, options) : copy.marked}
             </span>
           )}
           {mark === 'changed' && <span>{m.chapterqueue_changed({}, options)}</span>}

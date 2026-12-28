@@ -43,12 +43,10 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
   template, find a quotation or compare editions. The user script examples mount the SDK controls with fixed
   callbacks on the same sample article.
 
-Use fictional inputs. Each story keeps its device in memory. Reload to restore the fixture. Browser tabs,
-file choices, server connections and agent requests are simulated. The extensions record external actions
-without sending data, invoking Chrome permissions or running user scripts.
-The toolbar controls the theme and available width. Connect uses English interface copy. Its reading inbox actions and state filters
-follow the browser language for English, Chinese (Simplified and Traditional), Japanese, Korean,
-German, French and Spanish. Other languages fall back to English.
+Use fictional inputs. Reload to reset each in-memory device. Tabs, files, connections and agent requests
+are simulated. External actions send nothing, request no Chrome permissions and run no user scripts.
+The toolbar sets theme and width. Connect uses English. Reading inbox actions, filters and Fic link review also follow
+the browser language for Chinese (Simplified and Traditional), Japanese, Korean, German, French and Spanish.
 
 Use the installed [Workspace](../browser/src/workspace/Workspace.tsx), [Connect shell](src/connect.tsx)
 and [Scripts manager](../browser-scripts/src/scripts-manager.tsx). Inject host operations through their
@@ -59,26 +57,31 @@ Check actual browser grants, workers, isolated worlds and external handoffs with
 
 ## Panel and library design
 
-Connect uses the same [Neutral theme and control sizes](../../packages/ui/README.md#control-sizes)
-as Web and Local Editor. Keep the active view visible alongside focus. In the side panel, leave room
-for the source address and saved words even when two titles match. The library tab adds a research
-sets rail and keeps the same queue and reading position. Scope the preview to Connect so a page
-can keep its own typography and highlights.
+Use the shared [Neutral theme and control sizes](../../packages/ui/README.md#control-sizes).
+Show the active view and focus separately. Leave room for source and words to distinguish
+same-title clips. The library tab adds a sets rail and keeps the queue and reading position.
+Scope preview styles to Connect to preserve page typography and highlights.
 
-The open-source [Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper)
-[documents how a selection or template changes what gets clipped](https://obsidian.md/help/web-clipper/capture).
-It normally extracts the article when opened. Connect offers these choices explicitly so opening
-a saved clip never implies a page read. Keep the requested passage distinct from the surrounding
-text in the preview and reserve the primary action for saving the reviewed copy.
+[Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper) offers
+[capture choices](https://obsidian.md/help/web-clipper/capture) and
+[highlights alone](https://obsidian.md/help/web-clipper/highlight). In Connect, request a page
+read explicitly. Separate the passage from context before saving. Following the
+[Zotero batch study](../../docs/research/product-visits/markorder.md#two-ways-to-gather-evidence),
+keep reviewed order and distinguish repeated words by their source positions.
+
+In [Account clips](http://127.0.0.1:6011/?path=/story/connect-account-clips--reading-across-devices)
+find the evening recording. [Account editions](src/capture/account-clip.ts) use the shared
+`connect-library` companion. [Review](src/capture/account-transfer.tsx) rechecks selected
+device copies before projecting text. [Edits](src/capture/account-library.tsx) require the
+same owner and exact previous value. See [what travels](../../docs/products/applications/connect.md#read-a-clip-on-another-device).
 
 ## Working with a selection
 
-In [Conversations](src/library.tsx), **Select all** covers all matches, including later pages. **Manage**
-reviews the selection before saving, exporting or removing records. Select exactly two to **Compare** them.
-In the [clip library](src/capture/list.tsx), **Select page** adds the current page to an ordered set of up
-to 32 clips. **Review** opens that order. Changing a filter keeps earlier choices in both lists.
-The selection bar stays above its own rows so the set directory remains usable alongside the clips.
-**Clear** returns focus to the conversations heading or the clip search.
+In [Conversations](src/library.tsx), **Select all** spans pages. **Manage** reviews saves,
+exports and removals. **Compare** takes two records. In the [device library](src/capture/list.tsx),
+**Select page** adds that page to an ordered set of up to 32 clips. **Review** opens the set.
+Filters keep both selections. Keep the selection bar above its rows and the set directory usable.
+**Clear** focuses the conversations heading or clip search.
 
 ## Finding saved work
 
@@ -114,12 +117,42 @@ answers back to the original question.
 | Private authoring | [Studio delivery](src/studio.ts) and [Web import](../web/src/conversations/editor.tsx) |
 | Site adapters and anchoring | [Web clipper](../../packages/web-clipper/README.md) and [tab access](src/capture/browser.ts) |
 | Saved clips and sets | [Device store](src/capture/saved.ts), [library](src/capture/list.tsx), [review](src/capture/sets.tsx) and [export](src/capture/export.tsx) |
+| One Fic link | [Active tab](src/capture/browser.ts), [review](src/capture/fic-transfer.tsx) and [accepted addresses](../../packages/operations/src/fic-source.ts) |
 | Work discovery | [Subject lookup](src/capture/subjects.tsx), [local results](src/capture/related.tsx) and [public discussions](src/discussions.tsx) |
 
 Keep reusable data work independent of Chrome. A new provider format belongs in the archive reader or
 [Document importer](../../packages/document/src/conversation-import.ts). To recognize a work on a new
 site, add a SiteAdapter to [sources](../../packages/web-clipper/src/sources.ts). Constrain the host and
 path, return a stable identifier and cover a lookalike host. A candidate is always a reader decision.
+
+## Take a story link to Fic
+
+Follow the [reader steps](../../docs/products/applications/connect.md#take-a-story-link-to-fic)
+in the [side panel](http://127.0.0.1:6011/?path=/story/connect-fic-link--review).
+Choose **Link for Fic** and compare the download receipt with the Web address.
+In [Changed address](http://127.0.0.1:6011/?path=/story/connect-fic-link--changed-address)
+the source moves from chapter eight to nine. In **Same Link In Another Tab**
+only the tab changes. Both require a new review.
+
+The side panel asks the existing `activeTab` grant for one tab on the
+reader’s command. [`ficTab`](src/capture/browser.ts) admits the raw address
+through `ficSourceLink` and Connect’s source exclusions. Keep the normalized
+address, window and tab together in memory. Never invoke the page reader,
+strip parameters, inspect a title, contact a site or keep a clip for this action.
+
+On **Download link file** read the active tab again. Reject a change of window,
+tab or address, a pending navigation or loss of access. Leaving the review
+retires pending work. Serialize only [`ficLinkFile`](../../packages/operations/src/fic-source.ts)
+to the existing local JSON download host. Its `rezics-fic-link-v1` record
+has just a format and source. Each check examines one address of at most
+2,048 characters. Work and memory scale with that bounded address.
+Requesting a download gives no receipt for a completed browser write.
+
+**Open Fic import** uses the configured Web origin, a supported locale and
+`/collections?view=fic&task=transfer`. Opening that address cannot select a file.
+The reader chooses the download in Fic for a separate review and save.
+There is no extension store write, new host grant or background listener.
+The file survives closing Connect and must be removed independently.
 
 ## Local clip library
 

@@ -9,6 +9,8 @@ import {
   defaultLeases,
   type DirectoryLease,
 } from './directory-lease.ts';
+import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
+import { acceptanceReferences } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 
 const dev = 'refs/heads/dev';
@@ -328,6 +330,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
   const branch = 'refs/heads/' + name;
   const taskState = join(root, '.temp', 'finish-worktree', createHash('sha256').update(branch).digest('hex'));
   const taskLease = acquireDirectoryLease(taskState + '.lease', settings.leases);
+  let publishedChange: { base: string; tip: string } | undefined;
   let devLease: DirectoryLease | undefined;
   try {
     if (invocation !== root && git(invocation, 'symbolic-ref', 'HEAD').trim() !== branch)
@@ -369,6 +372,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
       if (beforePush.dev !== live.dev) throw new Error('Origin dev changed before publication; retry');
       if (requirePrimary(root) !== primaryTip) throw new Error('Primary dev changed before publication; retry');
       git(root, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', primaryTip + ':' + dev);
+      publishedChange = { base: live.dev, tip: primaryTip };
     }
 
     const published = localRetirement ?? fetchDev(root, branch);
@@ -425,6 +429,56 @@ function finishWorktree(name: string, retirementOnly: boolean) {
       devLease?.release();
     } finally {
       taskLease.release();
+    }
+  }
+
+  // No writes or gates. Read the exact published trees after releasing both leases, even
+  // when other tasks have already moved dev or left edits in the primary checkout.
+  if (publishedChange) {
+    const { base, tip } = publishedChange;
+    const added: string[] = [];
+    const removed: string[] = [];
+    try {
+      const fields = git(
+        root,
+        'diff',
+        '--no-renames',
+        '--name-status',
+        '-z',
+        '--diff-filter=AD',
+        base,
+        tip,
+        '--',
+      ).split('\0');
+      for (let i = 0; i + 1 < fields.length; i += 2) {
+        if (fields[i] === 'A') added.push(fields[i + 1]!);
+        if (fields[i] === 'D') removed.push(fields[i + 1]!);
+      }
+      const stale = acceptanceReferences(root, removed, { commit: tip, env });
+      for (const { source, inventory, line } of stale.slice(0, 8)) {
+        console.warn(`Review ${inventory}:${line} — still cites removed ${source}`);
+      }
+      if (stale.length > 8) console.warn(`${stale.length - 8} more references. Use bun run guide --path <old-path>.`);
+    } catch {
+      console.warn('Could not locate references to removed files. Publication and retirement succeeded.');
+    }
+    if (added.length || removed.length) {
+      try {
+        const manifest = JSON.parse(git(root, 'show', tip + ':' + MANIFEST_PATH));
+        let issues = 0;
+        for (const [file, registrations] of fileRegistrations(manifest, removed)) {
+          if (++issues <= 8)
+            console.warn(`Review ${MANIFEST_PATH} for removed ${file} — still listed in ${registrations.join(', ')}`);
+        }
+        for (const file of added) {
+          const issue = productionOwnership(manifest, file)?.issue;
+          if (!issue) continue;
+          if (++issues <= 8) console.warn(`Review ${MANIFEST_PATH} for ${file} — ${issue}`);
+        }
+        if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <file>.`);
+      } catch {
+        console.warn('Could not resolve production file registrations. Publication and retirement succeeded.');
+      }
     }
   }
 }

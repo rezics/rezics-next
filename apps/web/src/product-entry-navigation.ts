@@ -15,6 +15,7 @@ import { validatePageNode, validatePageRealm } from './features/pages/view-curso
 import { isKnowledgeStart, knowledgeDocumentRequest, knowledgeExactHref } from './knowledge/public-address';
 import { publicNoteStart, sharedPublicationSources } from './knowledge/public-reference';
 import { seriesEntries, seriesSearch } from './knowledge/series/address';
+import { ficAddress } from './library/fic/address';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
 import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
 import { referenceId } from './subject/pasted-reference';
@@ -173,6 +174,10 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       if (!isWithinGlobalSearchQueryLimit(q)) return;
       target.searchParams.set('q', q);
     }
+  } else if (path === '/collections' && select(url, 'view').view === 'fic') {
+    const start = ficAddress(select(url, 'view', 'subject', 'character', 'post', 'realm', 'task'));
+    if (!start) return;
+    target.search = new URLSearchParams(start).toString();
   } else if (path === '/collections' && select(url, 'view').view === 'plan') {
     target.searchParams.set('view', 'plan');
   } else if (path === '/atlases' && url.searchParams.get('scope') === 'public' && url.searchParams.has('subjectId')) {

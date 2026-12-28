@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
@@ -9,9 +10,12 @@ import facetFinal from './public-filter-facet-final.sql';
 import { originalOpeningSql, positionedOriginalCopy } from './public-filter-original-copy.ts';
 import { routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import { publicFilterCoverageKeys, PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-pending.ts';
+import {
+  PUBLIC_FILTER_ACCOUNT_DOMAIN,
+  PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
+  publicFilterCoverageKeys,
+} from './public-filter-coverage-keys.ts';
 import { hasPublicFilterMeaningShape } from './public-filter-source-contract.ts';
-import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from './public-filter-coverage-maintenance.ts';
 import type { PublicCanonicalCaptureInput } from '../search/index.ts';
 import type {
   PrivacyReductionObservation,
@@ -21,15 +25,13 @@ import type {
   PrivacyReductionStart,
 } from './public-filter-source-contract.ts';
 import type {
-  BookRankStableSeal,
   PublicFilterAccessBindingPort,
   PublicFilterConsumerContext,
   PublicFilterSearchBindingPort,
   SourceBindingCustodyExecution as CustodyExecution,
   SourceBindingRetainedDefinition as CustodyRetainedDefinition,
 } from './source-binding-port.ts';
-import { DISCOVERY_BOOK_RANK_CUT_KEYS } from './source-binding-port.ts';
-
+import { DISCOVERY_BOOK_RANK_CUT_KEYS, type BookRankStableSeal } from './contract/book-rank.ts';
 import { readBookRole } from './public-filter-book-role.ts';
 import {
   currentDiscoveryBookWithdrawalCoverage,
@@ -46,12 +48,16 @@ const statement = population.replace(
   /\/\* semantic\.fresh-original \*\/[\s\S]*?\/\* semantic\.end-fresh-original \*\//g,
   '',
 );
-const originalSubjectFinal = population
-  .replace('/* semantic.store-lineage */ SELECT NULL::text', () => originalOpeningSql)
-  .replace(
-    '/* semantic.positioned-original */ SELECT FROM semantic.subject t WHERE false',
-    () => positionedOriginalCopy,
+function originalSubjectFinal() {
+  return memoizedValue(originalSubjectFinal, () =>
+    population
+      .replace('/* semantic.store-lineage */ SELECT NULL::text', () => originalOpeningSql())
+      .replace(
+        '/* semantic.positioned-original */ SELECT FROM semantic.subject t WHERE false',
+        () => positionedOriginalCopy,
+      ),
   );
+}
 // The native registration must match the bound physical target. Plan only its
 // proof family, while keeping the family predicate inside each native statement.
 const attachedCoverage = /\/\* semantic\.attached-coverage \*\/[\s\S]*?\/\* semantic\.end-attached-coverage \*\//;
@@ -59,29 +65,10 @@ const coveragePreparation =
   /\/\* semantic\.coverage-preparation \*\/([\s\S]*?)\/\* semantic\.end-coverage-preparation \*\//;
 const verifiedWithdrawal = '(b.book_withdrawals IS NOT NULL AND attached.job=b.coverage_publication) IS TRUE';
 const reusedWithdrawalPoints = 2;
-const discoveryWithdrawalProof = currentDiscoveryBookWithdrawalCoverage(
-  'r.physical_target',
-  't.incarnation',
-  'b.read_definition',
-  'b.coverage_publication',
-  'r.consumer',
-  'b.book_withdrawals',
-  'b.coverage_generation',
-  'p.epoch',
-);
 const mixedAttachment = `FROM semantic.public_filter_mixed_coverage(
         r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
       ) proof WHERE b.coverage_publication IS NOT NULL`;
 const discoveryTarget = "AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'";
-const discoveryAttachment = `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
-      ${mixedAttachment} AND b.book_withdrawals IS NULL
-        ${discoveryTarget}
-      UNION ALL
-      SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
-        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
-        proof.tag_change_keys,proof.legacy_population_clock
-      FROM (${discoveryWithdrawalProof}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
-        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
 function discoveryPopulationStatement(attachment: string, base = statement) {
   return (
     base
@@ -129,8 +116,7 @@ function populationRoles(statement: string) {
   return { start, final: statement };
 }
 const subjectRoles = populationRoles(statement);
-const discoveryRoles = populationRoles(discoveryPopulationStatement(discoveryAttachment));
-function discoveryRankFinal(operands: string, rankProof: string, final = discoveryRoles.final) {
+function discoveryRankFinal(operands: string, rankProof: string, final: string) {
   return final
     .replace('terminal_step uuid,terminal_root text)', `terminal_step uuid,terminal_root text,${operands})`)
     .replace(
@@ -143,10 +129,40 @@ function discoveryRankFinal(operands: string, rankProof: string, final = discove
       "AND b.admitted AND b.book_rank_verified AND b.execution_id IS NOT NULL AND pg.state='sealed'",
     );
 }
-// A bracketed PIT's Book cut must hold in the snapshot authorizing disclosure.
-export const discoveryPopulationFinal = discoveryRankFinal(
-  'rank_original jsonb,rank_current jsonb',
-  `(o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
+const stableBookRankOperands = 'rank_original jsonb,rank_seal_page uuid,rank_seal_transaction text';
+const stableBookRankProof = `false AS book_rank_checked,
+    (current_setting('transaction_isolation')='repeatable read'
+      AND pg_current_xact_id_if_assigned()::text=i.rank_seal_transaction
+      AND (pg.id,pg.tail,pg.state)=(i.rank_seal_page,i.execution_id,'sealed')
+      AND pg.id=i.start_id AND b.snapshot_kind='pit'
+      AND o.book_rank_copy_cut=i.rank_original
+      AND (b.book_rank_predicate IS NOT NULL OR semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture)))) IS TRUE AS book_rank_verified,`;
+function discoveryPopulationStatements() {
+  return memoizedValue(discoveryPopulationStatements, () => {
+    const discoveryWithdrawalProof = currentDiscoveryBookWithdrawalCoverage(
+      'r.physical_target',
+      't.incarnation',
+      'b.read_definition',
+      'b.coverage_publication',
+      'r.consumer',
+      'b.book_withdrawals',
+      'b.coverage_generation',
+      'p.epoch',
+    );
+    const discoveryAttachment = `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
+      ${mixedAttachment} AND b.book_withdrawals IS NULL
+        ${discoveryTarget}
+      UNION ALL
+      SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
+        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
+        proof.tag_change_keys,proof.legacy_population_clock
+      FROM (${discoveryWithdrawalProof}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
+        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
+    const discoveryRoles = populationRoles(discoveryPopulationStatement(discoveryAttachment));
+    // A bracketed PIT's Book cut must hold in the snapshot authorizing disclosure.
+    const discoveryPopulationFinal = discoveryRankFinal(
+      'rank_original jsonb,rank_current jsonb',
+      `(o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
     CASE WHEN i.rank_original IS NOT NULL OR i.rank_current IS NOT NULL
       THEN (o.book_rank_copy_cut=i.rank_original
         AND (b.book_rank_predicate IS NOT NULL OR semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture)))
@@ -159,17 +175,18 @@ export const discoveryPopulationFinal = discoveryRankFinal(
           THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture,o.book_rank_copy_cut->'demand',b.bootstrap)
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
-);
-const originalDiscoveryFinal = discoveryPopulationStatement(discoveryAttachment, originalSubjectFinal);
-const stableBookRankOperands = 'rank_original jsonb,rank_seal_page uuid,rank_seal_transaction text';
-const stableBookRankProof = `false AS book_rank_checked,
-    (current_setting('transaction_isolation')='repeatable read'
-      AND pg_current_xact_id_if_assigned()::text=i.rank_seal_transaction
-      AND (pg.id,pg.tail,pg.state)=(i.rank_seal_page,i.execution_id,'sealed')
-      AND pg.id=i.start_id AND b.snapshot_kind='pit'
-      AND o.book_rank_copy_cut=i.rank_original
-      AND (b.book_rank_predicate IS NOT NULL OR semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture)))) IS TRUE AS book_rank_verified,`;
-const stableBookPopulationFinal = discoveryRankFinal(stableBookRankOperands, stableBookRankProof);
+      discoveryRoles.final,
+    );
+    const originalDiscoveryFinal = discoveryPopulationStatement(discoveryAttachment, originalSubjectFinal());
+    const stableBookPopulationFinal = discoveryRankFinal(
+      stableBookRankOperands,
+      stableBookRankProof,
+      discoveryRoles.final,
+    );
+    return { discoveryRoles, discoveryPopulationFinal, originalDiscoveryFinal, stableBookPopulationFinal };
+  });
+}
+
 const cleanDiscoveryPopulation = statement
   .replace(attachedCoverage, () => `SELECT proof.* ${mixedAttachment} ${discoveryTarget}`)
   .replace(
@@ -296,10 +313,14 @@ const handedOffAttachment = `SELECT proof.job,proof.bootstrap,proof.registration
             b.coverage_generation,r.consumer,p.epoch,b.coverage_publication)
         AND proof.book_withdrawals IS NOT DISTINCT FROM b.book_withdrawals
         AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
-const handedOffDiscoveryStart = populationRoles(discoveryPopulationStatement(handedOffAttachment)).start.replace(
-  'AND c.after_home=4096 AND c.population_protocol=1',
-  'AND attached.job IS NOT NULL AND c.after_home=4096 AND c.population_protocol=1',
-);
+function handedOffDiscoveryStart() {
+  return memoizedValue(handedOffDiscoveryStart, () =>
+    populationRoles(discoveryPopulationStatement(handedOffAttachment)).start.replace(
+      'AND c.after_home=4096 AND c.population_protocol=1',
+      'AND attached.job IS NOT NULL AND c.after_home=4096 AND c.population_protocol=1',
+    ),
+  );
+}
 type HandedOffStart = Readonly<{ client: PoolClient; pageId: string; proof: string }>;
 type PopulationAccess = Pick<PublicFilterAccessBindingPort, 'requireDeadline' | 'classifyUnavailability'>;
 // A sealed publication owns its coverage. The bootstrap constraint excludes a
@@ -1053,7 +1074,7 @@ async function readPopulations(
           ? namedDiscoveryPageStart
           : cleanDiscoveryResumeStart
         : handedOff
-          ? handedOffDiscoveryStart
+          ? handedOffDiscoveryStart()
           : publication
             ? maintenanceStart
               ? publicationStatement
@@ -1065,13 +1086,13 @@ async function readPopulations(
                     ? namedStableBook
                       ? namedStableBookPopulationFinal
                       : cleanStableBookPopulationFinal
-                    : stableBookPopulationFinal
+                    : discoveryPopulationStatements().stableBookPopulationFinal
                   : receipt
-                    ? originalDiscoveryFinal
-                    : discoveryPopulationFinal
-                : discoveryRoles.start
+                    ? discoveryPopulationStatements().originalDiscoveryFinal
+                    : discoveryPopulationStatements().discoveryPopulationFinal
+                : discoveryPopulationStatements().discoveryRoles.start
               : receipt
-                ? originalSubjectFinal
+                ? originalSubjectFinal()
                 : subjectRoles[role]
     ).replace('semantic.privacy-role', `semantic.privacy-${role}`);
     const values = [

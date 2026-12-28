@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Milestone,
   BookHeart,
+  BookOpenText,
   ListChecks,
   BookMarked,
   BookOpen,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
 import { planCopy } from '../library/reading-plan';
+import { ficEntryCopy } from '../library/fic/entry-copy';
 import { storyTerms } from './story-terms';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { memoViewCopy } from '../knowledge/memo-views-copy';
@@ -132,6 +134,11 @@ function tasks(locale: Locale) {
         search: { view: 'plan' },
         via: productName('lists', locale),
         terms: storyTerms[locale].plan,
+      }),
+      task(productPaths.lists, 'Fic · ' + ficEntryCopy[locale].task, BookOpenText, {
+        search: { view: 'fic' },
+        via: productName('lists', locale),
+        terms: 'REZICS Fic fanfic ' + ficEntryCopy[locale].terms,
       }),
       task('/collections/mine', m.collection_lists_mine({}, o), ListOrdered),
     ],

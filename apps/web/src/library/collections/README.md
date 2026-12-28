@@ -7,6 +7,12 @@ ordering, originating page and selected member together. Use the
 [comparison contract](collection-comparison/README.md) for paired inspection and
 [Collection editing](editor/README.md) for changing membership.
 
+## REZICS Fic
+
+Open [Fic](../fic/README.md) in Lists at `/collections?view=fic`. The shelf stores the reader's
+version and progress. A reader can also place an exact protected Post in a manual private
+Collection, with a separate audience check. Opening the Post still requires current access.
+
 ## Chapter plans
 
 The [reader walkthrough](../../../../../docs/products/personal/collections.md#pick-up-a-story-in-your-edition)
@@ -360,3 +366,39 @@ It queries the exact saved Collection through the installed scoped operation and
 preparing results, empty pages, refusals and unavailability distinct. Exact saved operands remain inspectable in
 every outcome; labels never come from Global values or one-chip hydration. Search owns native facet production and
 admission; Library owns accepted rule execution and Collection membership.
+
+## Sync selected club readings
+
+When signed in, choose **Save to my readings** on a guide. In Lists, open
+**My saved readings** to return. **Club readings** shows sync status.
+This account’s shelf syncs by default. Pausing leaves it available for
+reading, saving and editing.
+
+The shared shelf stays available to everyone using this browser, including
+after sign-out. Signing in and resuming sync never import shared readings. To bring over one reading, expand its browser entry and choose
+**Review for my account**. Check the current assignment. Choose **Include my
+question** only if the question is yours, then save. The [same review as a file](../../../../../docs/library/collections.md#carry-one-preparation-between-browsers)
+compares the public occurrence, typed target and existing answer. An earlier
+account answer can only gain a new question. Keep its completion. The browser
+original stays in place.
+
+The [reading shelf](reader/collection-public-reading/reading-shelf.ts)
+syncs one record per guide and occurrence, and one [calendar selection](../../../../../docs/library/collections.md#a-calendar-for-selected-readings)
+per guide. Keep deadlines, questions and completion independent of the curator's
+prompt, event file, discussion and Library progress. Save no route or download
+URLs. Reject signed query links in synced text. A synced snapshot grants no
+access to a reading. Check the public source again before reuse.
+
+Write the selected local shelf first, including while offline. Keep the last
+read version during editing. Incoming changes can refresh an idle editor.
+If another device changed a draft's saved copy, keep the draft for copying
+or download before reloading. Refuse stale or over-capacity writes without
+evicting another reading. Stopping sync in another tab leaves an unfinished
+question, its completion checkbox and the selected shelf intact. Signing
+out or changing accounts hides the previous account shelf.
+
+[Chrome's instructions for device data](https://support.google.com/chrome/answer/165139?hl=en)
+separate signing in from saving earlier device items. A shared browser may
+hold several readers' questions, so require a separate decision per occurrence.
+Use an [exclusive Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+per account around comparison and local writes from either editor or sync.

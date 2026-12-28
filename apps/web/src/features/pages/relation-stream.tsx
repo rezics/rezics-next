@@ -1,4 +1,4 @@
-import { usePanelAnchor } from './overview-context';
+import { pageRepresentation, usePanelAnchor } from './overview-context';
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
@@ -27,14 +27,9 @@ import {
   seasonType,
   wholeScreenNumber,
 } from '../catalogue/screen-episode-membership';
-import {
-  holderItems,
-  pageRepresentation,
-  statementItems,
-  type Item,
-  type OverviewValue,
-  type Section,
-} from './overview';
+import type { Item, OverviewValue, Section } from './overview';
+import { holderItems } from './overview-holder-items';
+import { statementItems } from './overview-statement-items';
 import { admitRelationRetryAt, relationRetryAfterFromCause, relationRetryBlocks } from './relation-retry-admission';
 import { loadRelationGroup, relationGroupKey, type RelationGroupRequest } from './relation-stream-query';
 import { admitRelationPage } from './relation-page-admission';

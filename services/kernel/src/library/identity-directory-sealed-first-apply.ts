@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { noEffect, registerCommandCallback } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
@@ -9,7 +10,7 @@ import {
 } from '../semantic/identity-adapters/index.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
-import { readForeignLibraryRoleClosure } from '../semantic/identity-scoped-observations.ts';
+import { readForeignLibraryRoleClosure } from '../semantic/identity-scope-closure.ts';
 import roleReceipt from '../semantic/identity-scope-foreign-role-receipt.sql';
 import {
   identitySourceConsumerLibraryWork,
@@ -55,16 +56,20 @@ type Positive = Readonly<{
 const lock = `SELECT 1 FROM semantic.identity_epoch_job
   WHERE (partition_no,job_id,epoch)=($1,$2,$3) AND state='pending' FOR UPDATE`;
 
-const costs = new Map<string, readonly [number, number]>([
-  [lock, [1, 128]],
-  [copy.sql, [4, 256]],
-  [positiveTicket.sql, [5, 1280]],
-  [roleReceipt.sql, [8, 7168]],
-  [prefix.sql, [3, 640]],
-  [advance.sql, [11, 256]],
-]);
+function costs() {
+  return memoizedValue(costs, () =>
+    new Map<string, readonly [number, number]>([
+      [lock, [1, 128]],
+      [copy.sql, [4, 256]],
+      [positiveTicket.sql, [5, 1280]],
+      [roleReceipt.sql, [8, 7168]],
+      [prefix.sql, [3, 640]],
+      [advance.sql, [11, 256]],
+    ]),
+  );
+}
 export function librarySealedFirstApplyFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = costs.get(sql);
+  const cost = costs().get(sql);
   if (!cost) return undefined;
   const [points, output] = cost;
   return {

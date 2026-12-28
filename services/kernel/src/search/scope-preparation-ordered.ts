@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { PublicFilterSourceFactory } from '../semantic/public-filter-source-contract.ts';
+import type { PublicFilterSourceFactory } from '../semantic/index.ts';
 import { createPublicFilterSourceBinding, publicFilterSource } from './native-bindings.ts';
 import type { PublicFilterSourceDefinition } from '../semantic/public-filter-source-binding.ts';
 import { ProblemError } from '../http/problem-error.ts';

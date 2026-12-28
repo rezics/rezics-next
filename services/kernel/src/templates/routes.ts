@@ -32,31 +32,6 @@ import {
 import { archiveTemplate, listTemplates, readTemplate } from './reads.ts';
 
 const path = '/v1/templates';
-const readFailures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  410: problemSchema('template_unavailable'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'semantic_not_ready',
-    'overloaded',
-    'deadline_exceeded',
-    'partition_unavailable',
-  ),
-};
-const validationFailures = {
-  ...readFailures,
-  409: problemSchema('template_read_only'),
-  413: problemSchema('content_too_large'),
-};
-const writeFailures = {
-  ...validationFailures,
-  409: problemSchema('conflict', 'template_read_only'),
-  410: problemSchema('template_unavailable', 'command_result_erased'),
-  422: problemSchema('idempotency_conflict'),
-};
 function detail(operation: string) {
   return {
     operationId: 'template.' + operation,
@@ -66,11 +41,38 @@ function detail(operation: string) {
     security: [{ bearerAuth: [] }, {}],
   };
 }
-const bounded = {
-  'x-body-limit': 600 * 1024,
-  'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
-};
 export function templateRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const bounded = {
+    'x-body-limit': 600 * 1024,
+    'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+  };
+
+  const readFailures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    410: problemSchema('template_unavailable'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'semantic_not_ready',
+      'overloaded',
+      'deadline_exceeded',
+      'partition_unavailable',
+    ),
+  };
+  const validationFailures = {
+    ...readFailures,
+    409: problemSchema('template_read_only'),
+    413: problemSchema('content_too_large'),
+  };
+  const writeFailures = {
+    ...validationFailures,
+    409: problemSchema('conflict', 'template_read_only'),
+    410: problemSchema('template_unavailable', 'command_result_erased'),
+    422: problemSchema('idempotency_conflict'),
+  };
+
   return app
     .get(
       '/v1/templates/capabilities',

@@ -110,7 +110,7 @@ export async function readThreadCommunityPoll(
   id: string,
   actor: Actor,
   deadline: number,
-): Promise<Anchored<Static<typeof CommunityPollResponseSchema>>> {
+): Promise<Anchored<Static<ReturnType<typeof CommunityPollResponseSchema>>>> {
   const route = routeOfThread(id);
   const context = { actor, deadline };
   let retain!: Parameters<RetainContentRead<ThreadView>>[0];

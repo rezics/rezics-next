@@ -13,7 +13,8 @@ import {
   withLibraryIdentityWork,
 } from '../library/identity-native-planner-work.ts';
 import { partitionOf } from '../route/route.ts';
-import { identityJobPartition, serializeIdentityValue as json } from './identity-adapters/index.ts';
+import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
+import { serializeIdentityValue as json } from './identity-core/index.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import releasedPage from './identity-epoch-pending-directory-page.sql';

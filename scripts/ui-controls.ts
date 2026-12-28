@@ -13,7 +13,7 @@ const { parseSync, Visitor } = createRequire(new URL('../package.json', import.m
 const browserForms = new Map([
   ['apps/web/src/search/get-choice-field.tsx', 'GetChoiceField'],
   ['apps/web/src/library/copies-fallback.tsx', 'CopiesFallback'],
-  ['apps/web/src/features/pages/rating-control.tsx', 'NoScriptForm'],
+  ['apps/web/src/features/pages/rating-control-view.tsx', 'NoScriptForm'],
 ]);
 
 const controls = new Set([

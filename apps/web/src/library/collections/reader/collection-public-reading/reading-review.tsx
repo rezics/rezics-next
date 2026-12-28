@@ -1,30 +1,34 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Download } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { collectionSharedMemberAddress } from '../../../../subject/collection-return';
 import { ReadingChoices, type Selection } from './reading-choices';
 import { downloadReadings } from './reading-download';
-import { checkPlan, planLimit, storePlan, type Review, type SavedPlan } from './reading-plan';
+import { saveCalendar } from './reading-shelf';
+import { shelfLabels } from './reading-shelf-labels';
+import { checkPlan, planLimit, type Review, type SavedPlan } from './reading-plan';
 
 export function ReadingReview({
   collectionId,
   pageHref,
   choices,
   onChange,
+  owner,
   compare,
   previous,
   onSaved,
   back,
 }: Selection & {
   collectionId: string;
-  compare: boolean;
+  owner: string | null;
+  compare: SavedPlan | undefined;
   previous: SavedPlan | undefined;
   onSaved: (plan: SavedPlan) => void;
   back: () => void;
 }) {
-  const [request, setRequest] = useState({ choices, previous: compare ? previous : undefined });
+  const [request, setRequest] = useState({ choices, previous: compare });
   const [result, setResult] = useState<Review>();
   const [busy, setBusy] = useState(true);
   const [remember, setRemember] = useState(false);
@@ -38,6 +42,7 @@ export function ReadingReview({
     }
   }, [message]);
   const download = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => download.current?.abort(), []);
   const start = useRef<HTMLButtonElement>(null);
   function focusStart() {
     start.current?.focus();
@@ -102,15 +107,19 @@ export function ReadingReview({
         return;
       }
       if (remember) {
-        if (!storePlan(collectionId, fresh.plan)) {
-          setMessage(m.collection_plan_storage_error());
+        if (!(await saveCalendar(owner, collectionId, previous, fresh.plan, controller.signal))) {
+          setMessage(
+            owner ? m.collection_plan_downloaded() + ' ' + shelfLabels().failed : m.collection_plan_storage_error(),
+          );
           return;
         }
         onSaved(fresh.plan);
         onChange(fresh.plan.entries);
         setResult(fresh);
         setRemember(false);
-        setMessage(m.collection_plan_saved());
+        setMessage(
+          owner ? m.collection_plan_downloaded() + ' ' + m.collection_reading_saved() : m.collection_plan_saved(),
+        );
       } else setMessage(m.collection_plan_downloaded());
     } catch {
       if (!controller.signal.aborted) setMessage(m.collection_lists_agenda_error());
@@ -142,7 +151,7 @@ export function ReadingReview({
             type="button"
             onClick={() => {
               setBusy(true);
-              setRequest({ choices, previous: compare ? previous : undefined });
+              setRequest({ choices, previous: compare });
             }}
           >
             {m.library_collections_retry()}
@@ -167,7 +176,13 @@ export function ReadingReview({
           <p className="text-muted-foreground">{m.collection_plan_file()}</p>
           <label className="ui-control flex cursor-pointer items-center gap-3">
             <Checkbox disabled={busy} checked={remember} onCheckedChange={setRemember} />
-            {previous ? m.collection_plan_replace() : m.collection_plan_remember()}
+            {owner
+              ? previous
+                ? shelfLabels().replace
+                : shelfLabels().plan
+              : previous
+                ? m.collection_plan_replace()
+                : m.collection_plan_remember()}
           </label>
           <Button
             type="button"

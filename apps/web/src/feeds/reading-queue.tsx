@@ -4,17 +4,23 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, RefreshCw, X } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { AccountSync, useAccountSync } from '../account-sync';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { useReaderCurrentOrigin } from '../session/reader';
+import { isPublicationScopeId } from '../threads/publication-scope';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { IssueFind, matchTitle, type IssueQuery } from './issue-find';
 import { placeLimit, type PassagePlace } from './issue-passage';
-import { MarksUnavailable } from './issue-marks';
+import { issueMarkHints } from './issue-mark-hints';
+import { issueMarkAdapter, MarksUnavailable } from './issue-marks';
+import { issueStarAdapter } from './issue-stars';
 import { QueueRows } from './queue-rows';
 import { issueQueue, issueRef, reopenIssue, type IssueRef, type QueueFilter, type QueueRow } from './issue-queue';
 import { firstPosition, targetPosition, type Position } from './reading';
-import { Retry, useUpdateRead } from './update-read';
+import { operations, Retry, useUpdateRead } from './update-read';
 
 const scanLimit = 3;
 const pickLimit = 8;
@@ -102,10 +108,37 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const stopped = scan === 'stopped';
   const running = stopped ? undefined : scan;
   const stopButton = useRef<HTMLButtonElement>(null);
+  const origin = useReaderCurrentOrigin('queue-marks', operations);
+  const reader = origin.current(0, false) ? origin.subject : null;
+  const adapter = useMemo(() => (isPublicationScopeId(reader) ? issueMarkAdapter(reader) : null), [reader]);
+  const stars = useMemo(() => (isPublicationScopeId(reader) ? issueStarAdapter(reader) : null), [reader]);
+  const hints = issueMarkHints[getLocale()];
+  // Reopen the same page, including the native admission checks. A reader
+  // reviewing a selection must keep the exact observed marks until submit or cancel.
+  const [revision, setRevision] = useState(0);
+  const reviewing = useRef(false);
+  const deferred = useRef(false);
+  const onApplied = useCallback(() => {
+    if (reviewing.current) deferred.current = true;
+    else setRevision((value) => value + 1);
+  }, []);
+  const onReview = useCallback((active: boolean) => {
+    reviewing.current = active;
+    if (!active && deferred.current) {
+      deferred.current = false;
+      setRevision((value) => value + 1);
+    }
+  }, []);
+  // Keep both areas current, with the control for the selected list.
+  const saved = filter === 'starred';
+  useAccountSync(saved ? adapter : stars, onApplied);
+  const visible = saved ? stars : adapter;
+  const sync = visible && <AccountSync key={visible.owner + visible.area} adapter={visible} onApplied={onApplied} />;
+
   // Leave the in-flight query on Stop so its signal is aborted. Keep the
   // interrupted position as the target for an explicit single-page retry.
   const query = useUpdateRead(
-    ['queue', sources, position.cursor, filter, applied, stopped, active, opened],
+    ['queue', sources, position.cursor, filter, applied, stopped, active, opened, revision],
     !stopped,
     async (options) => {
       const { loadAuthorUpdates, updateAuthors } = await import('./actions');
@@ -113,7 +146,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
       const available = new Set(directory.map((author) => author.id));
       function reopen(ref: IssueRef) {
-        return reopenIssue(ref, async (accountId, selection) => {
+        return reopenIssue(options.data.subject, ref, options.signal, async (accountId, selection) => {
           options.signal.throwIfAborted();
           if (!available.has(accountId) || !ids.includes(accountId)) return null;
           return loadAuthorUpdates({
@@ -150,6 +183,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           if (!title || !result || result === 'expired') return result;
           return { ...result, items: result.items.map((item) => ({ ...item, matches: title(item.title) })) };
         },
+        options.signal,
       );
       // The opener may have left Unread, Changed or a phrase match. Never insert it in the filtered page.
       const outside =
@@ -296,6 +330,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
             <X aria-hidden /> {m.library_remove()}
           </Button>
         </div>
+        {sync}
         {query.isPaused ? (
           <p role="status">{m.feeds_issuefind_offline()}</p>
         ) : busy ? (
@@ -390,11 +425,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       />
       <div className="my-2 flex items-center gap-2">
         <p className="text-sm text-muted-foreground">
-          {filter === 'changed'
-            ? m.feeds_changedissue_scope()
-            : filter === 'starred'
-              ? m.feeds_queue_star_device()
-              : m.feeds_queue_device()}
+          {filter === 'changed' ? hints.changed : saved ? hints.saved : hints.order}
         </p>
         <Button
           className="ui-touch-target ms-auto"
@@ -407,6 +438,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           <RefreshCw aria-hidden />
         </Button>
       </div>
+      {sync}
       {data?.outside && !running && (
         <section className="mb-4">
           <h2 className="mb-1 text-sm font-semibold">{m.feeds_lettersdesk_outside()}</h2>
@@ -531,6 +563,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
                 rememberPlace={rememberPlace}
                 retryPage={retryPage}
                 filter={filter}
+                onReview={onReview}
                 rows={result.rows}
                 alongside={data?.previous ? [data.previous] : undefined}
                 picks={picks}

@@ -5,7 +5,7 @@ import { ProducerHistoryPage } from '../../../features/pages/producer-history';
 import {
   producerRecoveryExample,
   type RecoveryExample,
-} from '../../../features/pages/producer-history-reading/examples';
+} from '../../../kernel/fake/producer-history-recovery';
 import { ProducerHistoryEntry } from '../../../features/catalogue/producer-history/entry';
 import { ProducerHistoryOriginChoice } from '../../../features/catalogue/producer-history/session';
 import { organizationHistoryVisitReturnFragment } from '../../../features/pages/subject-visit-navigation';

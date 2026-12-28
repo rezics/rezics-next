@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { noEffect, registerCommandCallback } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
@@ -47,15 +48,19 @@ type Result = Readonly<{ disposition: 'tombstone'; copy: Copy }> &
 const lock = `SELECT 1 FROM semantic.identity_epoch_job
   WHERE (partition_no,job_id,epoch)=($1,$2,$3) AND state='pending' FOR UPDATE`;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const costs = new Map<string, readonly [number, number]>([
-  [lock, [1, 128]],
-  [copiedTicket.sql, [4, 256]],
-  [prefix.sql, [3, 256]],
-  [find.sql, [3, 1280]],
-  [insert.sql, [7, 256]],
-]);
+function costs() {
+  return memoizedValue(costs, () =>
+    new Map<string, readonly [number, number]>([
+      [lock, [1, 128]],
+      [copiedTicket.sql, [4, 256]],
+      [prefix.sql, [3, 256]],
+      [find.sql, [3, 1280]],
+      [insert.sql, [7, 256]],
+    ]),
+  );
+}
 function footprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = costs.get(sql);
+  const cost = costs().get(sql);
   if (!cost) return undefined;
   const [points, output] = cost;
   return {

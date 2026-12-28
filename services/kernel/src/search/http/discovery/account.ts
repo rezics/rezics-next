@@ -3,7 +3,7 @@ import type { Static } from 'typebox';
 import type { DiscoveryUnionHit } from '../../discovery.ts';
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
-import { CoverSummarySchema } from '../../../semantic/http/summaries.ts';
+import { CoverSummarySchema } from '../../../semantic/contract/summaries.ts';
 import { MatchEvidenceSchema } from '../match-evidence-schema.ts';
 import { closed, id, nullableText, key, unavailable, evidenceOrDefault, admitIdentity } from './primitives.ts';
 import { AccountContextSchema } from '../../account-context-http.ts';

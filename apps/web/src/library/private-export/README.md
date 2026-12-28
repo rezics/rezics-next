@@ -15,7 +15,9 @@ match the generated contract, the visit stays unavailable. Web does not build a 
 private readers.
 
 The inventory includes annotations, provenance, journals, VNDB upload/evidence, AniList upload/evidence and hosted-reading checkpoints.
-`hostedReading` retains exact target Post and revision IDs, digest and optional nullable `bodyLanguage` as owner evidence; it does not grant recovery authority.
+`hostedReading` retains exact target Post and revision IDs, digest and optional nullable `bodyLanguage` as owner evidence. Recovery requires its own authority.
+`fic` contains each private Fic record, including the owner's notes, links and reading history.
+Post IDs confer no access. Protected group text and its attribution stay outside the file.
 Web keeps native record fields and meanings intact, including absent, null, invalid and zero provider values.
 
 - In the completed private capture's row preview, the current owner can select note rows and download a separate
@@ -54,7 +56,7 @@ archive intact for recovery. Selected notes and the Passage Notebook each produc
 
 The completed receipt counts records, including each provider upload and its evidence separately. Show every
 populated section and the Library entry and Collection counts even when either is zero. An empty capture has
-its own explanation. Keep the six omission summaries visible, with all 22 totals and original omissions in
+its own explanation. Keep the six omission summaries visible, with every section total and original omission in
 manifest details. Use the exact filename, local capture time and deadline beside the download action. A browser
 offer can still be missed. Download again and Retry download both offer the same bytes without a new read.
 A missing page pauses this capture for exact retry or cancellation. Once its deadline is known the visit can

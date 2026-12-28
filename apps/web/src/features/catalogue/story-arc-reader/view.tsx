@@ -4,7 +4,7 @@ import { Cover } from '@rezics/ui/cover';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { arcReturn, arcReturnFragment, type ArcReturn } from './navigation';
 import { characterChaptersHref } from '../character-work-visit/chapter-link';
-import { withSubjectVisitReturn } from '../../pages/subject-visit-return';
+import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { X } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages/overview-section';

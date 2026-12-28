@@ -13,6 +13,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { useStudyText } from './reading-sync';
 import { studyReference } from './study-content';
 import { passageId, pauseDays, type Deck, type Paused } from './study-deck';
 import type { Practice } from './study-practice';
@@ -63,7 +64,9 @@ function Confirm({
 }
 
 function Summary({ paused, cards, locale }: { paused: Paused; cards: Deck['cards']; locale: Locale }) {
+  const sync = useStudyText();
   const { remaining, revisit, removed, total, expires } = paused;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(expires);
   const next = cards.find((card) => passageId(card.target) === (remaining[0] ?? revisit[0]));
   return (
     <span className="grid gap-1">
@@ -77,9 +80,7 @@ function Summary({ paused, cards, locale }: { paused: Paused; cards: Deck['cards
       )}
       {!!removed && <span>{m.study_break_removed({ count: removed })}</span>}
       <span className="text-muted-foreground">
-        {m.study_break_until({
-          date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(expires),
-        })}
+        {sync?.until.replace('{date}', date) ?? m.study_break_until({ date })}
       </span>
     </span>
   );
@@ -96,6 +97,7 @@ type Props = {
 };
 
 export function StudyBreak({ deck, practice, busy, locale, now, change, exit }: Props) {
+  const sync = useStudyText();
   const paused = deck.paused && deck.paused.expires > now ? deck.paused : undefined;
   const summary = paused && <Summary paused={paused} cards={deck.cards} locale={locale} />;
   if (!practice) {
@@ -122,7 +124,7 @@ export function StudyBreak({ deck, practice, busy, locale, now, change, exit }: 
     );
   }
   const label = m.study_break_pause();
-  const scope = m.study_break_scope({ days: pauseDays });
+  const scope = sync?.pause.replace('{days}', String(pauseDays)) ?? m.study_break_scope({ days: pauseDays });
   return (
     <>
       <p className="text-muted-foreground">{scope}</p>

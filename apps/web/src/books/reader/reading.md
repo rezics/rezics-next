@@ -223,12 +223,45 @@ its requesting-row focus marker. The controls wrap and use a 44-pixel minimum ta
 
 ## Reading display preferences
 
-Book-owned appearance controls change only scoped CSS, retaining the shared renderer and exact admitted
-Document object. Text defaults to 18 px serif and supports 12–32 px. Line width, serif/sans, paragraph
-indent, CJK spacing and line breaking are explicit local choices. A versioned, bounded, validated browser value
-contains display fields only. Storage denial keeps the visit usable and reports that choices cannot persist.
-SSR starts with defaults; the client restores once. No account preference, body, position, identity, native request
-or theme store is added. Theme remains the shared Shell Appearance control.
+Open **Tools → Reading appearance** while reading a chapter. Adjust text size
+(12–32 px), line width, typeface, paragraph indent, line and paragraph spacing,
+CJK text spacing and line breaking. **Reset display choices** restores 18 px
+serif and the other standard settings for the active layout. The page theme
+still follows Shell Appearance.
+
+When signed in, each setting uses this account’s choice if available.
+The remaining settings [keep this browser’s appearance](../../../../../docs/research/product-visits/accountreading.md).
+For example, if you use 17 px serif on a phone and only set a narrow width
+in your account, the phone keeps 17 px serif at the narrower width.
+
+**Reader display** syncs account settings by default. A change to one
+control saves that setting for this account. Signing in alone never copies
+the browser layout. To use it elsewhere, choose **Use this browser’s layout**,
+review the listed differences and choose **Copy to account**. Cancel leaves
+both layouts alone.
+
+Stopping sync here switches to the browser layout. You can inspect any
+account settings saved on this device. Changes to the browser layout stay
+here, even when you resume sync. Guest reading, offline downloads and
+interactive story visits use the browser layout.
+
+The [account layout](display-account.tsx) keeps each choice separately.
+If the phone changes size to 22 offline and desktop changes the width, both
+edits can travel on reconnect. If desktop also chooses 19, **Review changes**
+asks which size to keep. The [adapter](display-sync.ts) accepts one of eight
+known fields per record. The shared [sync controls](../../account-sync/index.tsx)
+handle stopping and clearing the account copy. The browser copy and each
+account’s local copy remain separate.
+
+[Apple Books](https://support.apple.com/guide/iphone/read-books-iphc1af7c57/ios)
+keeps size and reset beside the book. Keep the text in view when adjusting it.
+[KOReader](https://koreader.rocks/user_guide/#L1-formattingyourbook) distinguishes
+a default for newly opened books from choices retained by previously opened
+books. Here the distinction is between layouts for different devices. There
+is no per-book override. [Display attributes](display-settings.tsx) change
+scoped CSS without changing the admitted document or saving a position.
+Server rendering starts with defaults. Storage denial keeps the controls
+usable for the visit and reports the loss of persistence.
 
 The frozen body supplies language and direction. Interface locale is independent.
 Use the [language selector](contents.md#chapter-body-languages) to switch published

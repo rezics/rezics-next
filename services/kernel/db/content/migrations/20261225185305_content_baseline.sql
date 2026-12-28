@@ -5298,6 +5298,8 @@ CREATE TABLE content.revision (
     body bytea,
     translations jsonb,
     translation_body bytea,
+    fic jsonb,
+    CONSTRAINT revision_fic_available CHECK (fic IS NULL OR (availability = 'available' AND octet_length(fic::text) <= 32768)),
     body_sha256 bytea,
     search_text text,
     licence text NOT NULL,

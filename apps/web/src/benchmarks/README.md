@@ -50,12 +50,21 @@ use the unfiltered version.
   `?view=reports&sheet=1`. This address bypasses the directory read. Each row reuses the session-bound
   report read. [Sheet actions](sheet-actions.tsx) select the active pair by ID and copy requirements
   after a fresh read. [Local storage](decision-store.ts) keeps all pairs in one bounded write.
+  The [sync adapter](decision-sync.ts) uses the lowercased ordered release UUIDs joined by
+  an underscore. The signed-in editor owns sync and conflict controls. Report and release
+  entry points register the same adapter so a save can sync before the editor opens.
+  The [HTML storage specification](https://html.spec.whatwg.org/multipage/webstorage.html#introduction)
+  warns against assuming that browser storage serializes a read followed by a write.
+  Use one exclusive [Web Lock](https://www.w3.org/TR/web-locks/) per collection across tabs.
+  Recheck the local snapshot or the expected pair inside it. Browsers without Web Locks
+  can still save locally. Incoming changes require the lock. Refresh the active evidence
+  after receiving changes, waiting for open drafts, dialogs and comparisons to close.
   [Storage and limits](../../../../docs/benchmarks.md#decision-sheet)
 - **Compare sheets** opens a [read-only comparison](sheet-comparison.tsx) for the same A.
   One read per distinct report selection feeds both sets of requirement facts. The editor
   remounts on return. Keep the two sheet names and the temporary choice out of URLs.
 - **Sheet file** opens [single-sheet transfer](sheet-file.tsx) from the empty state or saved
-  sheet actions. Validate with the [store](decision-store.ts) before querying a file’s IDs.
+  sheet actions. Validate with the [sheet schema](decision-data.ts) before querying a file’s IDs.
   Use fresh [report reads](requirement.ts) again for the final action. The file carries the
   original fingerprints. Only the editor can accept changes and reset targets.
 - **Export decision** rechecks every saved row and opens a read-only text preview.

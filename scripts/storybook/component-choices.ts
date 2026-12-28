@@ -369,7 +369,7 @@ export const decisions: Decision[] = [
       },
       {
         name: 'StarRating',
-        caller: 'apps/web/src/features/pages/rating-control.tsx',
+        caller: 'apps/web/src/features/pages/rating-control-view.tsx',
         use: 'Edit a standard work rating on five stars before saving.',
         example: 'forms-rating--quarter-stars',
       },

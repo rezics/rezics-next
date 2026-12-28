@@ -15,7 +15,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
-import { editorLabels } from '../../threads/composer';
+import { editorLabels } from '../../editor/labels';
 import { authoredFieldValue, newAuthoredField, type AuthoredField } from './authored-field';
 import { ScalarControl } from './statement-editor-view';
 import { editableScalar, type SnakInput, type StatementInput } from './statement-editor';

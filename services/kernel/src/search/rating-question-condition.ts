@@ -8,10 +8,19 @@ import {
   type ReviewContextDependencies,
 } from '../content/review-context-eligibility.ts';
 import type { ReadContext } from '../content/model.ts';
-import {
-  publicFilterReviewQuestionKey,
-  type PublicFilterReviewQuestionKey,
-} from '../semantic/public-filter-review-question.ts';
+
+/** Native selection identity for the request bridge. This key alone grants no
+ * population coverage, retention, budget or authority to a Source. */
+type PublicFilterReviewQuestionKey = Readonly<{
+  kind: 'reviewQuestion';
+  question: string;
+  revision: string;
+}>;
+
+function publicFilterReviewQuestionKey(question: string, revision: number): PublicFilterReviewQuestionKey {
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new RangeError('Invalid question revision');
+  return Object.freeze({ kind: 'reviewQuestion', question, revision: String(revision) });
+}
 
 declare const bound: unique symbol;
 export type RatingQuestionConditions = Readonly<{

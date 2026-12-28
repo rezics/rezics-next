@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { COLLECTION_TARGET_FAMILIES } from '@rezics/operations/resource';
 import { Type } from 'typebox';
 
@@ -6,6 +7,22 @@ export const PASSAGE_BOOKMARK_CHANGED_EVENT = 'com.rezics.library.passage-bookma
 export const COLLECTION_PUBLICATION_REQUESTED = 'com.rezics.library.collection.publication-requested.v1';
 
 const id = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
+
+function memberChangedEvent() {
+  return memoizedValue(memberChangedEvent, () =>
+    Type.Object(
+      {
+        collectionId: id,
+        memberId: id,
+        target: Type.Object(
+          { family: Type.Union(COLLECTION_TARGET_FAMILIES.map((family) => Type.Literal(family))), id },
+          { additionalProperties: false },
+        ),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
 
 /** Closed library events. Private updates identify the changed item without exposing its state. Collection events carry the collection id; a member fact carries its occurrence and native target. */
 export const LIBRARY_EVENTS = {
@@ -36,6 +53,7 @@ export const LIBRARY_EVENTS = {
     { additionalProperties: false },
   ),
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
+  'com.rezics.library.fic.changed.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.collection.reading.changed.v1': Type.Object(
     { collectionId: id },
     { additionalProperties: false },
@@ -109,17 +127,9 @@ export const LIBRARY_EVENTS = {
     { collectionId: id, generation: id, removed: Type.Integer({ minimum: 1, maximum: 100 }) },
     { additionalProperties: false },
   ),
-  'com.rezics.library.collection.member.changed.v1': Type.Object(
-    {
-      collectionId: id,
-      memberId: id,
-      target: Type.Object(
-        { family: Type.Union(COLLECTION_TARGET_FAMILIES.map((family) => Type.Literal(family))), id },
-        { additionalProperties: false },
-      ),
-    },
-    { additionalProperties: false },
-  ),
+  get 'com.rezics.library.collection.member.changed.v1'() {
+    return memberChangedEvent();
+  },
   'com.rezics.library.collection.member.purged.v1': Type.Object(
     { memberId: id, deletionId: id },
     { additionalProperties: false },

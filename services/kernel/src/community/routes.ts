@@ -20,7 +20,7 @@ import {
 import { SitemapQuerySchema } from '../content/schemas.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '../http/request.ts';
-import { banReviewPageSchema, banReviewPageQuerySchema } from './ban-review-page-schemas.ts';
+import { banReviewPageSchema as banPage, banReviewPageQuerySchema } from './ban-review-page-schemas.ts';
 import { realmBanExpiryPattern } from './ban-expiration.ts';
 import { listRealmDiscovery } from './discovery.ts';
 import {
@@ -108,7 +108,7 @@ import { readRealmRulesAuthoringPage, RulesAuthoringPageSchema, RulesAuthoringQu
 import {
   createRealmHomePublicationReader,
   RealmHomePublicationPageSchema,
-  RealmHomePublicationQuerySchema,
+  RealmHomePublicationQuerySchema as publicationQuerySchema,
   realmHomePublicationResponse,
 } from './realm-home-publications.ts';
 import {
@@ -464,9 +464,6 @@ function banResponse() {
       closed,
     ),
   );
-}
-function banPage() {
-  return memoizedValue(banPage, () => banReviewPageSchema);
 }
 const memberIdentity = t.Union([
   t.Object(
@@ -1022,6 +1019,7 @@ function memberActionAdvice(input: {
 }
 
 export function communityRoutes(app: ReturnType<typeof createApp>, dependencies: CommunityRouteDependencies) {
+  const RealmHomePublicationQuerySchema = publicationQuerySchema();
   const realmDependencies = (): RealmDependencies & CommunityAmbient & { clock: () => Date } => ({
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,

@@ -1,11 +1,11 @@
 import type { KernelClient, SubjectLinksResponse, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { readCalendarDate, type CalendarDate } from '@rezics/filter';
 import { languageName } from '../../../subject/language';
 import { isRecord, spoilerLevel, type Stmt } from '../../pages/reading-values';
 import { encodedBytes } from '../release-fidelity/encoding';
-import { isA, selectedStatements } from '../release-fidelity/model';
+import { selectedStatements } from '../release-fidelity/model';
 
 export const softwareApplicationType = 'schema:SoftwareApplication';
 export const softwareReleaseType = 'rezics:SoftwareRelease';
@@ -76,8 +76,8 @@ export type SoftwareHistory =
     };
 
 export function softwareReadingKind(definitions: Definitions, type: string): SoftwareFacts['kind'] | undefined {
-  if (isA(definitions, type, softwareReleaseType)) return 'release';
-  return isA(definitions, type, softwareApplicationType) ? 'application' : undefined;
+  if (typeExtends(definitions, type, softwareReleaseType)) return 'release';
+  return typeExtends(definitions, type, softwareApplicationType) ? 'application' : undefined;
 }
 
 function statements(definitions: Definitions, subject: Subject, property: string, datatype: string) {
@@ -159,7 +159,7 @@ export function listing(row: Stmt, definitions: Definitions, related: Record<str
       )
         return [];
       const type = market.type;
-      if (typeof type !== 'string' || !field.targets?.some((base) => isA(definitions, type, base))) return [];
+      if (typeof type !== 'string' || !field.targets?.some((base) => typeExtends(definitions, type, base))) return [];
       const value = pickText(market.labels as Record<string, string>, locale);
       return value.text ? [{ label, value }] : [];
     }
@@ -205,7 +205,7 @@ function linkedSubjects(
         const id = row.value.type === 'value' ? row.value.content : undefined;
         const summary = typeof id === 'string' && uuid.test(id) ? related[id] : undefined;
         const link =
-          typeof id === 'string' && summary?.type && !summary.redirect && isA(definitions, summary.type, target)
+          typeof id === 'string' && summary?.type && !summary.redirect && typeExtends(definitions, summary.type, target)
             ? destination(id, pickText(summary.labels, locale))
             : undefined;
         if (!link || (property !== 'rezics:releaseNotes' && row.rezics?.release !== subject.release)) {
@@ -265,7 +265,7 @@ export function projectSoftwareFacts(
     !summary.redirect &&
     definitions.types[softwareApplicationType] &&
     definitions.properties[releaseOfSoftware]?.targets?.includes(softwareApplicationType) &&
-    isA(definitions, summary.type, softwareApplicationType)
+    typeExtends(definitions, summary.type, softwareApplicationType)
   ) {
     const application = destination(associated.id, pickText(summary.labels, locale));
     if (application) fields.application = { ...application, membership: associated.statement.id };
@@ -303,7 +303,7 @@ export async function readSoftwareCurrentRelease(
     !definitions.types[softwareReleaseType] ||
     !definitions.properties[currentSoftwareRelease]?.targets?.includes(softwareReleaseType) ||
     !definitions.properties[releaseOfSoftware]?.targets?.includes(softwareApplicationType) ||
-    !isA(definitions, summary.type, softwareReleaseType)
+    !typeExtends(definitions, summary.type, softwareReleaseType)
   )
     return { state: 'withheld' };
   try {
@@ -385,12 +385,9 @@ export async function readSoftwareReleaseHistory(
   }
 }
 
-const record = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
 /** Optional facts belong only to the exact Global page that admitted this membership. */
 function historyDetails(value: unknown, definitions: Definitions, digest: string): HistoryDetails {
-  if (!record(value) || value.definitions !== digest) return {};
+  if (!isRecord(value) || value.definitions !== digest) return {};
   const supports = (property: string, datatype: string) => {
     const field = definitions.properties[property];
     return (
@@ -447,10 +444,10 @@ export function projectSoftwareReleaseHistory(
     !Number.isInteger(limit) ||
     limit < 1 ||
     limit > softwareHistoryLimit ||
-    !record(body) ||
+    !isRecord(body) ||
     !Array.isArray(body.links) ||
     body.links.length > limit ||
-    !record(body.freshness) ||
+    !isRecord(body.freshness) ||
     typeof body.freshness.caught_up !== 'boolean' ||
     (body.next !== null && (!validCursor(body.next) || body.next === cursor)) ||
     encodedBytes(body) > maxWindowBytes
@@ -466,14 +463,14 @@ export function projectSoftwareReleaseHistory(
   const rows: Extract<SoftwareHistory, { state: 'ready' }>['rows'] = [];
   const seen = new Set<string>();
   for (const row of data.links) {
-    if (!record(row)) continue;
+    if (!isRecord(row)) continue;
     const { assertion, property, subject: holder, statement, summary } = row;
     if (
-      !record(assertion) ||
-      !record(assertion.property) ||
-      !record(assertion.value) ||
-      !record(summary) ||
-      !record(summary.label) ||
+      !isRecord(assertion) ||
+      !isRecord(assertion.property) ||
+      !isRecord(assertion.value) ||
+      !isRecord(summary) ||
+      !isRecord(summary.label) ||
       typeof summary.label.value !== 'string' ||
       typeof summary.label.language !== 'string' ||
       typeof holder !== 'string' ||
@@ -484,7 +481,7 @@ export function projectSoftwareReleaseHistory(
       summary.id !== holder ||
       typeof summary.type !== 'string' ||
       !definitions.types[summary.type] ||
-      !isA(definitions, summary.type, softwareReleaseType) ||
+      !typeExtends(definitions, summary.type, softwareReleaseType) ||
       property !== releaseOfSoftware ||
       assertion.id !== statement ||
       assertion.property.id !== releaseOfSoftware ||

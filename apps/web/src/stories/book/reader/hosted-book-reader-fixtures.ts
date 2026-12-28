@@ -105,7 +105,10 @@ export function translatedChapterSource(
           if (original.state !== 'ready') return original;
           const selected = address.selection.body;
           if (
+            id !== address.publication.id ||
+            query.revisionId !== address.publication.releaseRevisionId ||
             occurrence !== address.selection.occurrenceId ||
+            query.language !== language ||
             query.targetPostId !== selected.postId ||
             query.targetRevisionId !== selected.revisionId ||
             query.targetSha256 !== selected.sha256 ||

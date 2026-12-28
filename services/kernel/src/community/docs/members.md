@@ -2,7 +2,7 @@
 
 [Kernel Community](../README.md)
 
-[Roster reads](../member-page.ts) require management permission. The [current count](../member-count.ts) has independent coverage and never exposes roster identities.
+[Roster reads](../member-page.ts) require management permission. The [count reader](../member-count-read.ts) has separate coverage and hides roster identities.
 
 ## Realm member page
 
@@ -33,7 +33,7 @@ The exact selected Account identity is observed before Realm source selection. P
 
 ## Current native Realm member count
 
-`readRealmMemberCount(client, { realmId, at })` in `member-count.ts` returns only
+`readRealmMemberCount(client, { realmId, at })` returns only
 `{ count, version }` from the supplied current Realm-home snapshot at live authoritative T. It does not authorize
 reading a Realm or disclose account identities, coverage reasons or an endpoint. The header consumer performs its
 ordinary current Realm/privacy checks before and at final disclosure and enriches its existing DTO.

@@ -78,6 +78,7 @@ import { LIBRARY_OPERATION_DECLARATIONS } from '../library/operation-declaration
 import { readingInsightsRoutes } from '../library/reading-insights-routes.ts';
 import { yearlyCompletionGoalRoutes } from '../library/yearly-goal-routes.ts';
 import { diaryRoutes } from '../library/diary-routes.ts';
+import { ficRoutes } from '../library/fic-routes.ts';
 import { hostedReadingRoutes } from '../library/hosted-reading-routes.ts';
 import { createSessionCommands } from '../library/sessions.ts';
 import {
@@ -147,6 +148,7 @@ import { openingRoutes } from '../openings/routes.ts';
 import { pathRoutes } from '../paths/routes.ts';
 import { templateRoutes } from '../templates/routes.ts';
 import { applicationDataRoutes } from '../application-data/routes.ts';
+import { accountSyncRoutes } from '../application-data/sync.ts';
 import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
@@ -694,6 +696,12 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   host.bindReading(() => contentDependencies.access);
+  ficRoutes(app, {
+    pool: dependencies.pool,
+    tokens,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
   hostedReadingRoutes(app, {
     pool: dependencies.pool,
     tokens,
@@ -1040,6 +1048,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   };
   applicationDataRoutes(app, applicationData);
   atlasExplorationRoutes(app, applicationData);
+  accountSyncRoutes(app, applicationData);
   footprintRoutes(app, {
     pool: dependencies.pool,
     clock,
@@ -1108,6 +1117,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof templateRoutes> &
   ReturnType<typeof applicationDataRoutes> &
   ReturnType<typeof atlasExplorationRoutes> &
+  ReturnType<typeof accountSyncRoutes> &
   ReturnType<typeof footprintRoutes> &
   ReturnType<typeof privateFileRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &
@@ -1168,6 +1178,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof progressRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
+  ReturnType<typeof ficRoutes> &
   ReturnType<typeof hostedReadingRoutes> &
   ReturnType<typeof diaryRoutes> &
   ReturnType<typeof contextRoutes> &

@@ -1,5 +1,6 @@
 import { builtinModules, createRequire } from 'node:module';
 import type { Node } from 'oxc-parser';
+import { MANIFEST_PATH, loadManifest, missingWorkspaceRoot } from './architecture-map.ts';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 
@@ -52,6 +53,7 @@ const nodeBuiltins = new Set(
 export function checkWorkspaceImports(rootDirectory: string): string[] {
   const root = resolve(rootDirectory);
   const errors = new Set<string>();
+  const architecture = isFile(join(root, MANIFEST_PATH)) ? loadManifest(root) : undefined;
   const rootManifest = readManifest(join(root, 'package.json'));
 
   for (const group of ['apps', 'services', 'packages']) {
@@ -63,7 +65,7 @@ export function checkWorkspaceImports(rootDirectory: string): string[] {
       const workspaceDirectory = join(groupDirectory, entry.name);
       const manifestPath = join(workspaceDirectory, 'package.json');
       if (!isFile(manifestPath)) continue;
-      checkDirectory(root, workspaceDirectory, readManifest(manifestPath), errors);
+      checkDirectory(root, workspaceDirectory, readManifest(manifestPath), errors, architecture);
     }
   }
 
@@ -80,6 +82,7 @@ function checkDirectory(
   workspaceDirectory: string,
   manifest: PackageManifest,
   errors: Set<string>,
+  architecture?: ReturnType<typeof loadManifest>,
 ): void {
   const workspaceName = manifest.name ?? relative(root, workspaceDirectory).split(sep).join('/');
   const declared = new Set([
@@ -91,6 +94,9 @@ function checkDirectory(
   const aliases = resolveTsconfig(root, join(workspaceDirectory, 'tsconfig.json')).paths;
 
   for (const file of sourceFiles(workspaceDirectory)) {
+    const relativeFile = relative(root, file).split(sep).join('/');
+    const missing = architecture && missingWorkspaceRoot(architecture, relativeFile);
+    if (missing) errors.add(`error: ${workspaceName} has no source root for ${missing} in ${MANIFEST_PATH}`);
     const source = readFileSync(file, 'utf8');
     for (const specifier of collectModuleSpecifiers(file, source)) {
       if (isExemptSpecifier(specifier, aliases)) continue;
@@ -98,7 +104,6 @@ function checkDirectory(
       const packageName = packageNameOf(specifier);
       if (!packageName || packageName === manifest.name || declared.has(packageName)) continue;
 
-      const relativeFile = relative(root, file).split(sep).join('/');
       // The load generator supplies k6 and its submodules to these scripts.
       if (packageName === 'k6' && relativeFile.startsWith('scripts/performance/') && file.endsWith('.js')) continue;
       errors.add(

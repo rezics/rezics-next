@@ -171,6 +171,7 @@ export type BoardRecord = Omit<BoardView, 'community'>;
 export type PublishingAs = Readonly<{ accountId: ContentId; grantId: ContentId }>;
 
 export type ThreadInput = Readonly<{
+  fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
   placeId: ContentId;
   kind?: 'discussion' | 'review';
@@ -188,6 +189,7 @@ export type ThreadInput = Readonly<{
   poll?: import('./community-poll-store.ts').CommunityPollInput;
 }>;
 export type PostInput = Readonly<{
+  fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
   threadId: ThreadId;
   visibility?: 'published' | 'draft' | 'protected';
@@ -199,6 +201,7 @@ export type PostInput = Readonly<{
   mediaIds?: readonly MediaId[];
 }>;
 export type RevisionInput = Readonly<{
+  fic?: import('@rezics/operations/fic-post').FicAttachment;
   classification?: import('./discussion-classification.ts').ClassificationSelection;
   /** When supplied, body is the translation. The locked head supplies the original. */
   translation?: import('./post-languages.ts').TranslationInput;

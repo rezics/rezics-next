@@ -23,7 +23,9 @@ import {
 import { projectCopy } from './project-copy';
 import type { ProjectSave } from './project-save';
 
-type Action = { kind: 'rename' | 'duplicate' | 'remove'; item: Entry } | { kind: 'create' | 'rescue' | 'leave' };
+type Action =
+  | { kind: 'rename' | 'duplicate' | 'remove' | 'latest'; item: Entry }
+  | { kind: 'create' | 'rescue' | 'leave' };
 export type Libraries = { device: TableLibrary; account: TableLibrary | null; key: string; refreshing: boolean };
 export type Enter = (location: Location, project?: Project) => void;
 type Props = {
@@ -59,6 +61,7 @@ export function ProjectPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure>();
   const [refresh, setRefresh] = useState(0);
+  const seen = useRef(save.generation);
   const [path, setPath] = useState<string[]>([]);
   const [page, setPage] = useState<Awaited<ReturnType<TableLibrary['list']>>>();
   const work = useRef<AbortController | null>(null);
@@ -74,6 +77,11 @@ export function ProjectPanel({
   const homeButton = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => () => work.current?.abort(), []);
+  useEffect(() => {
+    if (!home || location !== 'account' || busy || action || seen.current === save.generation) return;
+    seen.current = save.generation;
+    setRefresh((n) => n + 1);
+  }, [home, location, busy, action, save.generation]);
   useEffect(() => {
     if (!home || (location === 'account' && libraries.refreshing)) return;
     const controller = new AbortController();
@@ -124,6 +132,11 @@ export function ProjectPanel({
     if (!action) return;
     if (action.kind === 'leave') return enter(location);
     void run(async (signal) => {
+      if (action.kind === 'latest') {
+        const latest = await destination.open(action.item, signal);
+        if (!signal.aborted) enter(target, latest);
+        return;
+      }
       if (action.kind === 'remove' || action.kind === 'rename') {
         if (action.kind === 'remove') await destination.remove(action.item, signal);
         else await destination.rename(action.item, name.trim(), signal);
@@ -146,12 +159,13 @@ export function ProjectPanel({
     });
   }
   const linkCount = current.table.rows.filter((row) => row.reference).length;
-  const needsName = action && action.kind !== 'remove' && action.kind !== 'leave';
+  const needsName = action && action.kind !== 'remove' && action.kind !== 'leave' && action.kind !== 'latest';
   const blocked =
     busy ||
     (target === 'account' && libraries.refreshing) ||
     error === 'uncertain' ||
     error === 'changed' ||
+    error === 'removed' ||
     error === 'denied';
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const control = knowledgeControl + ' max-w-full whitespace-normal';
@@ -330,6 +344,18 @@ export function ProjectPanel({
             <ArrowLeft aria-hidden />
             {words.home}
           </Button>
+          {initial && location === 'account' && save.error === 'changed' && (
+            <Button
+              className={control}
+              variant="outline"
+              disabled={save.saving || busy || libraries.refreshing || save.offline}
+              onFocus={remember}
+              onClick={() => prompt({ kind: 'latest', item: initial.entry })}
+            >
+              <RefreshCw aria-hidden />
+              {words.latest}
+            </Button>
+          )}
           {(!initial || location === 'account' || save.error || !save.writable) && (
             <Button
               className={control}
@@ -347,7 +373,7 @@ export function ProjectPanel({
               onFocus={remember}
               onClick={() => prompt({ kind: 'rescue' }, 'account')}
             >
-              {words.upload}
+              {initial && location === 'account' ? words.rescue : words.upload}
             </Button>
           )}
         </div>
@@ -372,7 +398,8 @@ export function ProjectPanel({
           >
             {'item' in action && (
               <p>
-                <bdi className="font-semibold">{action.item.name}</bdi> · {copy.records} {action.item.count}
+                <bdi className="font-semibold">{action.item.name}</bdi> · {copy.records}{' '}
+                {action.kind === 'latest' ? current.table.rows.length : action.item.count}
                 {target === 'account' && (
                   <>
                     {' '}
@@ -402,6 +429,8 @@ export function ProjectPanel({
             )}
             {action.kind === 'leave' ? (
               <p>{copy.lose}</p>
+            ) : action.kind === 'latest' ? (
+              <p>{dirty ? copy.lose : words.changed}</p>
             ) : action.kind === 'remove' ? (
               <p>
                 {words[target]} · {words.confirm}
@@ -435,13 +464,13 @@ export function ProjectPanel({
                 type="submit"
                 className={control}
                 disabled={blocked || (!!needsName && !name.trim())}
-                variant={needsName ? 'default' : 'destructive'}
+                variant={needsName || (action.kind === 'latest' && !dirty) ? 'default' : 'destructive'}
               >
                 {busy
                   ? words.saving
                   : action.kind === 'leave'
                     ? copy.discard
-                    : action.kind === 'remove' || action.kind === 'rename'
+                    : action.kind === 'remove' || action.kind === 'rename' || action.kind === 'latest'
                       ? words[action.kind]
                       : target === 'device'
                         ? words.keep

@@ -36,6 +36,8 @@ export {
   workReleaseCardStatementBytes,
   workReleaseCardResponseBytes,
 } from './copy-work-reader-port.ts';
+export type { BookCardPublication } from './book-card-publication.ts';
+export type { BookLifecycle, FirstBookListing } from './book-lifecycle.ts';
 export type { WorkReleaseCard, WorkReleaseCardField, WorkReleaseCards } from './work-release-cards.ts';
 export {
   createIdentityAdapterApplication,
@@ -86,8 +88,10 @@ export type {
   CopyWorkSearchEvidencePort,
   CopyWorkReaderPort,
   CopyWorkListPresentationDependencies,
+  CopyWorkListOpening,
   CopyWorkListPresentationOptions,
   CopyWorkListPresentationResult,
+  CopyWorkListPresentationVisit,
   CopyWorkListFact,
   CopyWorkWorkContext,
 } from './copy-work-reader-port.ts';
@@ -173,6 +177,7 @@ export {
 } from './public-filter-source.ts';
 export { terminalSubjectCandidateLimit, terminalKeywordOperand } from './public-filter-source-contract.ts';
 export type * from './public-filter-source-contract.ts';
+export type { ColdEnrollmentStage } from './public-filter-coverage-baseline.ts';
 export { createLibraryObservationApplication } from './library-observation.ts';
 export type { LibraryObservationProvider } from './contract/library-observation.ts';
 export {
@@ -182,6 +187,7 @@ export {
   sourceBindingApplication,
 } from './source-binding-application.ts';
 export type {
+  BookPitAdoptionBinding,
   NativeSourceBindingPorts,
   PublicFilterAccessBindingPort,
   PublicFilterConsumerContext,
@@ -201,6 +207,7 @@ export type {
   SourceBindingGenerationResult,
   SourceBindingNativeOwner,
   SourceBindingRepairSettlement,
+  SourceBindingRepairSettlementRequest,
   SourceBindingRetainedDefinition,
   SourceBindingSettlementResult,
 } from './source-binding-port.ts';

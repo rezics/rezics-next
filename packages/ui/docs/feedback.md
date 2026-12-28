@@ -28,7 +28,7 @@ Other admitted reactions use the labelled smile-plus picker. Chips retain the te
 
 Use [StarRating](../src/components/star-rating.tsx) to edit one score. Pass the question label, localized
 range and step in `scaleLabel`, and the draft in stored units. Use `null` for an unanswered question.
-The [Subject editor](../../../apps/web/src/features/pages/rating-control.tsx) owns the audience, Save,
+The [Subject editor](../../../apps/web/src/features/pages/rating-control-view.tsx) owns the audience, Save,
 Clear and conflict handling. Stage `onChange` locally so cancelling a numeric edit can restore the draft.
 
 - For the [standard rating](https://storybook.rezics.com/ui/?path=/story/forms-rating--quarter-stars),

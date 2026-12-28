@@ -1,3 +1,4 @@
+import { workspaceId } from '@rezics/browser-contract/identity';
 import { choiceLabels } from './references';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Client, Entry, View } from '@rezics/vault';
@@ -15,7 +16,6 @@ import {
   transferPage,
   trustedPage,
   validateSnapshot,
-  workspaceId,
   type Direction,
   type Destination,
   type Snapshot,

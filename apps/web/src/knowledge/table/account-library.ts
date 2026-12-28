@@ -15,6 +15,7 @@ function entry(row: TableSummary): Entry {
 function fail(state: string): never {
   switch (state) {
     case 'not-found':
+      throw new LibraryError('removed');
     case 'conflict':
       throw new LibraryError('changed');
     case 'uncertain':

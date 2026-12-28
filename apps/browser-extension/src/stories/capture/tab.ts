@@ -1,4 +1,5 @@
 import { clip, readTemplate, type Quote } from '@rezics/web-clipper';
+import { ficTab } from '../../capture/browser';
 import type { CaptureServices } from '../../capture/services';
 import { reading, wiki, type Source } from './fixtures';
 
@@ -166,5 +167,7 @@ export function createTab(source: Source = wiki, selected = true) {
       );
     });
   };
-  return { root, readPage, locate, pickField, dispose: () => cancelPick?.() };
+  const readFicTab: CaptureServices['readFicTab'] = async (expected) =>
+    ficTab({ id: 1, windowId: 1, url: source.url }, expected);
+  return { root, readFicTab, readPage, locate, pickField, dispose: () => cancelPick?.() };
 }

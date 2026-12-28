@@ -6,6 +6,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { m } from '../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../shell/local-download';
+import { useSyncText } from './reading-sync';
 import { comparePairs, comparisonFile, readComparisonFile } from './comparison-file';
 import { comparisonNotes, noteLimit, pairId, type ComparisonNote, type PairRecord } from './comparison-notes';
 import { PairReferences } from './comparison-reference';
@@ -24,8 +25,14 @@ type Props = {
 const References = memo(PairReferences);
 const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
 
-export function ComparisonTransfer(props: Props) {
-  const [open, setOpen] = useState(false);
+export function ComparisonTransfer({
+  open,
+  setOpen,
+  ...props
+}: Props & {
+  open: boolean;
+  setOpen: (value: boolean) => void;
+}) {
   const opener = useRef<HTMLButtonElement>(null);
   const target = useRef<PairRecord['pair'] | null>(null);
   const title = m.library_pair_transfer_title();
@@ -76,6 +83,7 @@ export function ComparisonTransfer(props: Props) {
 type Preview = ReturnType<typeof comparePairs> & { name: string };
 
 function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Props) {
+  const sync = useSyncText(reader, 'comparison-notes');
   const [preview, setPreview] = useState<Preview>();
   const [saved, setSaved] = useState<PairRecord[]>();
   const [selected, setSelected] = useState(new Set<string>());
@@ -215,7 +223,9 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
                 identical: preview.identical,
               })}
             </p>
-            <p>{m.library_pair_transfer_scope()}</p>
+            <p>
+              {m.library_pair_transfer_scope()} {sync?.changes}
+            </p>
             <Button variant="outline" size="sm" className={control} disabled={busy} onClick={reset}>
               {m.study_transfer_another()}
             </Button>

@@ -98,8 +98,9 @@ from individual bookmarks or ordered pairs. Review the chosen comments and exact
 references. Save an editable private memo with chapter links, download the text
 or copy it manually. A direct return from Notes keeps the report draft in memory.
 
-[Study cards](../continue/study.md) turn a checked account bookmark into a local question.
-Each answer requires a fresh read of the exact saved passage.
+[Study cards](../continue/study.md) turn a checked account bookmark into a question.
+Each answer requires a fresh read of the exact saved passage. [Manage sync](../continue/study.md#sync-the-study-deck)
+separately for the study deck, passage notes or comparison notes on each trusted device.
 
 ## Saved hosted Book chapters
 
@@ -216,7 +217,7 @@ a completion, a notification or a reading history entry.
 [Serial reader comparison](../../../../../docs/research/product-visits/serials.md)
 
 [Catch up](../continue/chapter-queue.md) checks several saved works in Continue.
-Review earlier gaps and later chapters, with explicit read marks in this browser.
+Review earlier gaps and later chapters. [Sync chapter marks](../continue/chapter-queue.md#use-another-device) on each trusted device.
 
 **Find another book.** Only a confirmed end in that comparison can offer sequels or a series. The end
 describes the current publication. It says nothing about completion or the reader's preferred edition.

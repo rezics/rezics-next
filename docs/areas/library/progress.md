@@ -24,10 +24,12 @@ Subject, occurrence identity, recorded time and accepted meaning must remain dis
 4. Repeat with a selected [provider occurrence](portability.md#mal-and-anilist-scalar-progress-adoption).
    Require the exact confirmed measure. A scalar count cannot establish individual Episode
    identities or a completion date.
-5. For [Hosted Reading](../../library/continue.md), save Books whose Subjects live on different
-   homes. Traverse every page by Subject UUID. Bind each opaque cursor to owner account, caller,
-   limit and owner partition epoch. Check current disclosure and metadata-only responses.
-   From a later page open the exact saved chapter under current Content access.
+5. For [Hosted Reading](../../../services/kernel/src/library/hosted-reading.md#checkpoint-save-resume-and-export),
+   save Books whose Subjects live on different homes. Page by descending activity and then
+   Subject UUID. Bind each opaque cursor to owner account, caller, limit and owner partition
+   epoch. Check current disclosure and metadata-only responses. From a later page open the exact
+   saved chapter. [Resume a translation after a correction](../content/books.md#resume-a-translated-chapter)
+   and check the saved address again after withdrawal.
 
 ```sh
 bun run --cwd services/kernel check test/library/progress-http.test.ts \

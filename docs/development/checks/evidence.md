@@ -6,9 +6,8 @@ Separate preparation, command execution and cleanup. First identify which stage 
 
 ## Fast preflight for focused Kernel checks
 
-Kernel check, typecheck and client generation validate migration versions and headers before reserving
-a host. For a generic prepared shell command that bypasses those entry points, run the same guard on
-the exact candidate first. It opens no database.
+Kernel check, typecheck and client generation validate Main, Platform and Auth migration inputs
+before host selection. For a generic prepared command, run the same offline guard on the candidate.
 
 ```sh
 bun services/kernel/scripts/migration-versions.ts

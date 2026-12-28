@@ -54,8 +54,8 @@ import {
   readCanonicalStatementPresenceSql,
   readWideCanonicalStatementCountSql,
 } from './identity-search-index-statements.ts';
-import { SEARCH_INDEX_SMALL_WINDOW, SEARCH_INDEX_STATEMENT_KEYS } from './contract/identity-search-statement-bounds.ts';
-import { readSearchCanonicalGenerationSql } from './search-source.ts';
+import { SEARCH_INDEX_SMALL_WINDOW, SEARCH_INDEX_STATEMENT_KEYS } from './contract/identity-values.ts';
+import { readSearchCanonicalGenerationSql } from './search-snapshot.ts';
 import composedReleaseRead from './composite-read.sql';
 import contextOwnerRead from './context-read-creator.sql';
 import contextCommunityRead from './context-read-community.sql';

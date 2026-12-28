@@ -5,7 +5,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Link, useRouter } from '@tanstack/react-router';
 import { editionReadingFragment } from '../books/reader/book-link';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
-import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
+import { subjectVisitReturnHref } from '../features/pages/subject-visit-navigation';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
 import { mapPicker } from '../search/picker-suggestions';

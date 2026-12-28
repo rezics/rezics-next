@@ -36,6 +36,7 @@ the choice you made.
 | Compare two catalogue entries | [Compare](../knowledge/analytics.md) at `/catalogue/compare` |
 | Cite a page or recording and build a bibliography | [Cite](../knowledge/cite.md) at `/cite` |
 | Follow or make a reading order | [Lists](../personal/collections.md) at `/collections` |
+| Keep a fanfiction recommendation until you reach the right chapter | [Fic](../personal/fic.md) in Lists at `/collections?view=fic` |
 | Make a ranking or compare two orders | [Rank](../community/boards.md) at `/rank` |
 | Explore a story map at a particular time | [Worlds](../knowledge/atlas.md) at `/atlases` |
 

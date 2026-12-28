@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { AssetCloseStage } from './public-filter-custody-contract.ts';
 import type { BookShelfFacet } from './book-keyword-pruning.ts';
 import type { AccessClient } from '../request/access.ts';
-import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
+import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/contract/book-rank.ts';
 import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery, DiscoveryEngineHit } from './discovery.ts';
 import type { SearchHit } from './query.ts';

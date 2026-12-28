@@ -3,7 +3,6 @@ import type { Locale } from '../../paraglide/runtime.js';
 const en = {
   projects: 'Projects on this device',
   visitor: 'Anyone using this browser while signed out can open guest projects.',
-  member: 'These projects appear only for this account in this browser.',
   local:
     'Named projects automatically save your writing and exact links here. Source texts and undo history stay out. Clearing site data deletes projects.',
   hint: 'Start a project on this device to write your own assessments.',
@@ -27,6 +26,7 @@ const en = {
   saved: 'Saved on this device',
   retry: 'Try again',
   conflict: 'The project changed elsewhere. Save your work as a copy or reopen the latest project.',
+  removed: 'This project was deleted elsewhere. Choose Save a copy to keep your work under a new name.',
   full: 'This shelf is full. Delete a project to make room.',
   taken: 'Choose a different project name.',
   unavailable: 'Browser storage unavailable. Keep this page open and try again.',
@@ -39,7 +39,6 @@ export const projectLabels = {
   'zh-Hans': {
     projects: '本机项目',
     visitor: '使用此浏览器的任何人都能在退出登录后打开访客项目。',
-    member: '本机项目仅在此浏览器中向当前账号显示。',
     local: '命名的项目会自动保存你写的内容和精确链接，不保存来源正文或撤销记录。清除网站数据会删除项目。',
     hint: '新建本机项目，即可写下自己的评估。',
     device: '本机项目',
@@ -62,6 +61,7 @@ export const projectLabels = {
     saved: '已保存在本机',
     retry: '重试',
     conflict: '项目已在别处更改。请将当前内容另存为副本，或重新打开最新项目。',
+    removed: '项目已在别处删除。如需保留当前内容，请选择“保存副本”并另起一个名称。',
     full: '项目数量已达上限。请先删除一个项目。',
     taken: '请使用其他项目名称。',
     unavailable: '浏览器存储不可用。请保持此页打开，稍后重试。',
@@ -71,7 +71,6 @@ export const projectLabels = {
   'zh-Hant': {
     projects: '本機專案',
     visitor: '任何使用此瀏覽器的人都能在登出後開啟訪客專案。',
-    member: '本機專案只會在這個瀏覽器中向目前帳號顯示。',
     local: '命名的專案會自動儲存你寫的內容和精確連結，不保留來源全文或復原紀錄。清除網站資料會刪除專案。',
     hint: '建立本機專案，即可寫下自己的評估。',
     device: '本機專案',
@@ -94,6 +93,7 @@ export const projectLabels = {
     saved: '已儲存在本機',
     retry: '重試',
     conflict: '專案已在別處變更。請將目前內容另存為副本，或重新開啟最新專案。',
+    removed: '專案已在別處刪除。若要保留目前內容，請選「儲存副本」並取新名稱。',
     full: '專案數量已達上限。請先刪除一個專案。',
     taken: '請使用其他專案名稱。',
     unavailable: '瀏覽器儲存空間無法使用。請保持此頁開啟，稍後再試。',
@@ -103,7 +103,6 @@ export const projectLabels = {
   ja: {
     projects: 'この端末のプロジェクト',
     visitor: 'ログアウト中はこのブラウザーを使う誰でもゲストのプロジェクトを開けます。',
-    member: 'このブラウザーで現在のアカウントにのみ表示されます。',
     local:
       '名前を付けると、入力した内容と正確なリンクがここに自動保存されます。資料の本文と操作履歴は保存されません。サイトデータを消去するとプロジェクトも削除されます。',
     hint: 'この端末でプロジェクトを作成すると、資料を評価してメモを残せます。',
@@ -127,6 +126,7 @@ export const projectLabels = {
     saved: 'この端末に保存済み',
     retry: '再試行',
     conflict: '別の場所で変更されました。コピーを保存するか、最新のプロジェクトを開き直してください。',
+    removed: '別の場所で削除されました。作業を残すには、別の名前でコピーを保存してください。',
     full: '上限に達しました。プロジェクトを削除して空きを作ってください。',
     taken: '別のプロジェクト名を指定してください。',
     unavailable: 'ブラウザーの保存領域を利用できません。このページを閉じずに再試行してください。',
@@ -136,7 +136,6 @@ export const projectLabels = {
   ko: {
     projects: '이 기기의 프로젝트',
     visitor: '로그아웃 상태에서 이 브라우저를 쓰는 누구나 게스트 프로젝트를 열 수 있습니다.',
-    member: '이 브라우저에서 현재 계정에만 표시되는 프로젝트입니다.',
     local:
       '이름을 지정하면 작성한 내용과 정확한 링크가 여기에 자동 저장됩니다. 자료 원문과 실행 취소 기록은 저장되지 않습니다. 사이트 데이터를 지우면 프로젝트가 삭제됩니다.',
     hint: '이 기기에서 프로젝트를 시작해 직접 평가를 작성하세요.',
@@ -160,6 +159,7 @@ export const projectLabels = {
     saved: '이 기기에 저장됨',
     retry: '다시 시도',
     conflict: '다른 곳에서 프로젝트가 변경되었습니다. 사본을 저장하거나 최신 프로젝트를 다시 여세요.',
+    removed: '다른 곳에서 프로젝트가 삭제되었습니다. 작업을 유지하려면 새 이름으로 사본을 저장하세요.',
     full: '프로젝트 수가 한도에 도달했습니다. 하나를 삭제해 공간을 확보하세요.',
     taken: '다른 프로젝트 이름을 선택하세요.',
     unavailable: '브라우저 저장소를 사용할 수 없습니다. 이 페이지를 닫지 말고 다시 시도하세요.',
@@ -169,7 +169,6 @@ export const projectLabels = {
   de: {
     projects: 'Projekte auf diesem Gerät',
     visitor: 'Im abgemeldeten Zustand kann jeder in diesem Browser Gastprojekte öffnen.',
-    member: 'Diese Projekte siehst du nur mit diesem Konto in diesem Browser.',
     local:
       'Benannte Projekte speichern deine Texte und genauen Links automatisch hier. Quelltexte und der Verlauf zum Rückgängigmachen bleiben außen vor. Beim Löschen der Websitedaten gehen die Projekte verloren.',
     hint: 'Starte auf diesem Gerät ein Projekt, um eigene Einschätzungen zu schreiben.',
@@ -194,6 +193,8 @@ export const projectLabels = {
     saved: 'Auf diesem Gerät gespeichert',
     retry: 'Erneut versuchen',
     conflict: 'Das Projekt wurde anderswo geändert. Speichere eine Kopie oder öffne das aktuelle Projekt erneut.',
+    removed:
+      'Das Projekt wurde anderswo gelöscht. Speichere eine Kopie unter neuem Namen, um deine Arbeit zu behalten.',
     full: 'Das Limit ist erreicht. Lösche ein Projekt, um Platz zu schaffen.',
     taken: 'Wähle einen anderen Projektnamen.',
     unavailable: 'Der Browserspeicher ist nicht verfügbar. Lass diese Seite offen und versuche es erneut.',
@@ -204,7 +205,6 @@ export const projectLabels = {
   fr: {
     projects: 'Projets sur cet appareil',
     visitor: 'Toute personne utilisant ce navigateur sans connexion à un compte peut ouvrir les projets invités.',
-    member: 'Ces projets apparaissent uniquement pour ce compte dans ce navigateur.',
     local:
       'Les projets nommés enregistrent automatiquement vos écrits et les liens exacts ici. Le texte des sources et l’historique des annulations sont exclus. Effacer les données du site supprime les projets.',
     hint: 'Créez un projet sur cet appareil pour rédiger vos évaluations.',
@@ -229,6 +229,7 @@ export const projectLabels = {
     saved: 'Enregistré sur cet appareil',
     retry: 'Réessayer',
     conflict: 'Le projet a été modifié ailleurs. Enregistrez une copie ou rouvrez la dernière version.',
+    removed: 'Le projet a été supprimé ailleurs. Enregistrez une copie sous un autre nom pour conserver votre travail.',
     full: 'La limite est atteinte. Supprimez un projet pour libérer une place.',
     taken: 'Choisissez un autre nom de projet.',
     unavailable: 'Stockage du navigateur indisponible. Gardez cette page ouverte et réessayez.',
@@ -239,7 +240,6 @@ export const projectLabels = {
   es: {
     projects: 'Proyectos en este dispositivo',
     visitor: 'Cualquiera que use este navegador sin iniciar sesión puede abrir los proyectos de invitado.',
-    member: 'Estos proyectos solo aparecen para esta cuenta en este navegador.',
     local:
       'Los proyectos con nombre guardan automáticamente aquí tus escritos y los enlaces exactos. Se excluyen los textos de las fuentes y el historial de deshacer. Si borras los datos del sitio, perderás los proyectos.',
     hint: 'Crea un proyecto en este dispositivo para escribir tus evaluaciones.',
@@ -263,6 +263,7 @@ export const projectLabels = {
     saved: 'Guardado en este dispositivo',
     retry: 'Reintentar',
     conflict: 'El proyecto cambió en otro lugar. Guarda una copia o vuelve a abrir la versión más reciente.',
+    removed: 'El proyecto se eliminó en otro lugar. Guarda una copia con otro nombre para conservar tu trabajo.',
     full: 'Has alcanzado el límite. Elimina un proyecto para dejar espacio.',
     taken: 'Elige otro nombre de proyecto.',
     unavailable: 'El almacenamiento del navegador no está disponible. Mantén la página abierta y vuelve a intentarlo.',
@@ -271,3 +272,84 @@ export const projectLabels = {
       'Cambios sin guardar. Vuelve a comprobar o retira las fuentes nuevas que no tengan un enlace exacto verificado.',
   },
 } satisfies Record<Locale, typeof en>;
+
+type SyncLabels = { projects: string; member: string; private: string; scope: string; paused: string; confirm: string };
+export const syncedLabels: Record<Locale, SyncLabels> = {
+  en: {
+    projects: 'My projects',
+    member: 'This browser keeps a local copy for this account. Use a trusted device.',
+    private: 'Private project',
+    scope:
+      'Sync includes project names, your writing, assessments and exact links. Source texts and undo history stay out. Check sync status before switching devices.',
+    paused:
+      'Sync is off. Your writing and exact links save here. Clearing site data loses changes that have not synced.',
+    confirm: 'Delete this project here? The deletion also applies to your account when this device syncs.',
+  },
+  'zh-Hans': {
+    projects: '我的项目',
+    member: '此浏览器会为当前账号保留本地副本。请使用可信设备。',
+    private: '私人项目',
+    scope: '项目名称、你写的内容、评估和精确链接会同步。来源正文和撤销记录不会同步。换设备前请查看同步状态。',
+    paused: '同步已关闭。你的文字和精确链接会保存在此处。清除网站数据会丢失尚未同步的更改。',
+    confirm: '要在本机删除这个项目吗？本机同步时也会从账号中删除它。',
+  },
+  'zh-Hant': {
+    projects: '我的專案',
+    member: '這個瀏覽器會為目前帳號保留本機副本。請使用可信任的裝置。',
+    private: '私人專案',
+    scope: '專案名稱、你寫的內容、評估和精確連結都會同步。來源內文和復原紀錄不會同步。換裝置前請查看同步狀態。',
+    paused: '同步已關閉。你寫的內容和精確連結會儲存在這裡。清除網站資料會失去尚未同步的變更。',
+    confirm: '要從本機刪除這個專案嗎？這部裝置同步時也會從帳號中刪除它。',
+  },
+  ja: {
+    projects: 'マイプロジェクト',
+    member: 'このブラウザに現在のアカウント用のコピーが残ります。信頼できる端末をお使いください。',
+    private: '非公開プロジェクト',
+    scope:
+      'プロジェクト名、執筆内容、評価、参照先の正確なリンクを同期します。資料の本文と取り消し履歴は含みません。端末を替える前に同期状況を確認してください。',
+    paused:
+      '同期はオフです。書いた内容と正確なリンクはここに保存されます。サイトデータを消去すると未同期の変更が失われます。',
+    confirm: 'この端末からプロジェクトを削除しますか？この端末が同期するとアカウントからも削除されます。',
+  },
+  ko: {
+    projects: '내 프로젝트',
+    member: '이 브라우저에 현재 계정의 사본을 보관합니다. 신뢰할 수 있는 기기를 사용하세요.',
+    private: '비공개 프로젝트',
+    scope:
+      '프로젝트 이름, 작성한 글, 평가와 정확한 링크를 동기화합니다. 출처 원문과 실행 취소 기록은 제외합니다. 기기를 바꾸기 전에 동기화 상태를 확인하세요.',
+    paused:
+      '동기화가 꺼져 있습니다. 작성한 글과 정확한 링크가 이 기기에 저장됩니다. 사이트 데이터를 지우면 동기화하지 않은 변경 사항이 사라집니다.',
+    confirm: '이 기기에서 프로젝트를 삭제할까요? 이 기기가 동기화할 때 계정에서도 삭제됩니다.',
+  },
+  de: {
+    projects: 'Meine Projekte',
+    member: 'Dieser Browser behält eine Kopie für dein Konto. Verwende ein vertrauenswürdiges Gerät.',
+    private: 'Privates Projekt',
+    scope:
+      'Projektnamen, eigene Texte, Bewertungen und genaue Links werden synchronisiert. Quelltexte und Bearbeitungsverlauf bleiben außen vor. Prüfe vor dem Gerätewechsel den Status.',
+    paused:
+      'Die Synchronisierung ist aus. Eigene Texte und genaue Links bleiben hier. Beim Löschen der Websitedaten gehen nicht synchronisierte Änderungen verloren.',
+    confirm: 'Projekt hier löschen? Beim Abgleich dieses Geräts wird es auch aus deinem Konto gelöscht.',
+  },
+  fr: {
+    projects: 'Mes projets',
+    member: 'Ce navigateur conserve une copie pour ce compte. Utilisez un appareil de confiance.',
+    private: 'Projet privé',
+    scope:
+      'La synchronisation inclut les noms des projets, vos textes, vos évaluations et les liens précis. Elle exclut les textes sources et les annulations. Vérifiez son état avant de changer d’appareil.',
+    paused:
+      'La synchronisation est désactivée. Vos textes et liens précis sont enregistrés ici. Effacer les données du site fait perdre les modifications non synchronisées.',
+    confirm: 'Supprimer ce projet ici ? Il sera aussi supprimé du compte lorsque cet appareil se synchronisera.',
+  },
+  es: {
+    projects: 'Mis proyectos',
+    member: 'Este navegador guarda una copia local para tu cuenta. Utiliza un dispositivo de confianza.',
+    private: 'Proyecto privado',
+    scope:
+      'Se sincronizan los nombres de proyectos, tus textos, valoraciones y enlaces exactos. Se excluyen los textos de las fuentes y el historial de deshacer. Comprueba la sincronización antes de cambiar de dispositivo.',
+    paused:
+      'La sincronización está desactivada. Tus textos y enlaces exactos se guardan aquí. Si borras los datos del sitio, perderás los cambios sin sincronizar.',
+    confirm:
+      '¿Eliminar este proyecto de aquí? También se eliminará de tu cuenta cuando este dispositivo se sincronice.',
+  },
+};

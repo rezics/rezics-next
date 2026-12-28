@@ -17,9 +17,10 @@ import {
 } from '../../../books/reader/route';
 import { readHostedDiscovery } from '../../../books/reader/discovery';
 import { observeHostedBookVisit } from '../../../books/reader/visit';
-import { hostedBookAddressHref } from '../../../books/reader/address';
+import { hostedBookAddressHref, hostedBookHref } from '../../../books/reader/address';
 import {
   createIllustrativeHostedBook,
+  illustrativeBookResponse,
   illustrativeBookIds,
   illustrativeBookCursor,
   illustrativeBookLastCursor,
@@ -55,7 +56,7 @@ import type { PassageOrigin } from '../../../books/reader/passage-reopen';
 import { passageBookmarkChapterOf } from '../../../books/reader/passage-bookmarks';
 import { storyPassageBookmarks, storyReader, translatedChapterSource } from './hosted-book-reader-fixtures';
 
-type SavedReading = { address: BookChapterAddress; title: string };
+type SavedReading = { address: BookChapterAddress; title: string } | 'withheld';
 type CheckpointState = 'none' | 'saved' | 'withheld' | 'unavailable';
 type ChapterTools = 'complete' | 'recover' | 'interrupted';
 type JourneyProps = {
@@ -74,7 +75,7 @@ function IllustrativeCheckpoint({
   page,
   current,
   initialState,
-  saved,
+  saved: checkpoint,
   setSaved,
   open,
 }: {
@@ -86,7 +87,8 @@ function IllustrativeCheckpoint({
   open: (address: BookChapterAddress, keyboard: boolean) => void;
 }) {
   const [unavailable, setUnavailable] = useState(initialState === 'unavailable');
-  const withheld = initialState === 'withheld';
+  const withheld = checkpoint === 'withheld';
+  const saved = withheld ? null : checkpoint;
   const [notice, setNotice] = useState<'saved' | 'cleared' | null>(null);
   const locale = getLocale();
   const options = { locale };
@@ -96,21 +98,15 @@ function IllustrativeCheckpoint({
       <HostedBookCheckpointControls
         locale={locale}
         chapter={page.kind === 'chapter'}
-        saved={!unavailable && saved !== null}
+        saved={!unavailable && checkpoint !== null}
         withheld={withheld}
-        navigate={saved && !withheld ? (_href, keyboard) => open(saved.address, keyboard) : undefined}
+        navigate={saved ? (_href, keyboard) => open(saved.address, keyboard) : undefined}
         {...(withheld
           ? {
-              publicContentsHref: hostedBookAddressHref(
-                {
-                  kind: 'contents',
-                  publication: page.address.publication,
-                  selection: null,
-                  parentOccurrenceId: null,
-                  cursor: null,
-                },
-                locale,
-              ),
+              publicContentsHref: hostedBookHref(page.address.publication.id, locale, {
+                subject: illustrativeBookIds.subject,
+                view: 'contents',
+              }),
             }
           : {})}
         resume={
@@ -150,7 +146,7 @@ function IllustrativeCheckpoint({
               },
             }
           : {})}
-        {...(!unavailable && saved
+        {...(!unavailable && checkpoint
           ? {
               clear: () => {
                 if (!current()) return;
@@ -208,7 +204,7 @@ function IllustrativeProgress({ current }: { current: () => boolean }) {
   );
 }
 
-const storyBookmarkOrigin = { subjectId: illustrativeBookIds.post, cursor: null };
+const storyBookmarkOrigin = { subjectId: illustrativeBookIds.subject, cursor: null };
 const storyViewer = { kind: 'session', subject: storyReader } as const;
 
 function BookJourney({
@@ -260,7 +256,7 @@ function BookJourney({
   );
   runtime.navigation.bind(getLocale());
   const [contentsReturn, setContentsReturn] = useState<BookContentsAddress | null>(null);
-  const [saved, setSaved] = useState<SavedReading | null>(null);
+  const [saved, setSaved] = useState<SavedReading | null>(checkpoint === 'withheld' ? 'withheld' : null);
   const [discussion, setDiscussion] = useState<string>();
   const [arrival, setArrival] = useState<HostedBookReaderProps['arrival']>();
   useEffect(() => {
@@ -790,6 +786,7 @@ export const IndependentToolRecovery: Story = {
     await expect(shortChapter).toHaveTextContent('The keeper opened the eastern shutters.');
     await expect(canvas.getByText(m.book_reader_checkpoint_withheld())).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="checkpoint-resume"]')).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_details() })).toBeEnabled();
     await userEvent.click(await summaryFor(canvasElement, m.book_reader_tools()));
     const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
     await userEvent.click(account);
@@ -812,6 +809,8 @@ export const IndependentToolRecovery: Story = {
       languageName('fr', getLocale()) ?? 'fr',
     );
     await expect(translation).toHaveTextContent('Un trait de lumière a traversé le carnet.');
+    await expect(canvas.getByText(m.book_reader_checkpoint_withheld())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-slot="checkpoint-resume"]')).toBeNull();
   },
 };
 export const IndependentCheckpointFailure: Story = { args: { chapter: true, checkpoint: 'unavailable' } };
@@ -1028,7 +1027,7 @@ function CatalogueJourney({ state }: { state: CatalogueState }) {
   const locale = getLocale();
   const [href, setHref] = useState(() =>
     hostedBookSubjectHref(
-      illustrativeBookIds.post,
+      illustrativeBookIds.subject,
       locale,
       state === 'multiple' || state === 'selected' ? undefined : illustrativeBookCursor,
     ),
@@ -1045,23 +1044,7 @@ function CatalogueJourney({ state }: { state: CatalogueState }) {
       if (!url.pathname.startsWith(`/v1/hostedCatalogues/${illustrativeBookIds.catalogue}`))
         return fallback(input, init);
       const { api } = await runtime.book.ready;
-      const query = Object.fromEntries(url.searchParams) as Parameters<typeof api.children>[1];
-      const occurrence = url.pathname.split('/occurrences/')[1]?.split('/')[0];
-      const result = url.pathname.endsWith('/children')
-        ? await api.children(illustrativeBookIds.catalogue, query)
-        : url.pathname.endsWith('/navigation')
-          ? await api.navigate(illustrativeBookIds.catalogue, occurrence!, {
-              ...query,
-              direction: url.searchParams.get('direction') as 'previous' | 'next',
-            })
-          : url.pathname.endsWith('/metadata')
-            ? await api.metadata(illustrativeBookIds.catalogue, occurrence!, query)
-            : occurrence
-              ? await api.resolve(illustrativeBookIds.catalogue, occurrence, query)
-              : await api.catalogue(illustrativeBookIds.catalogue, query);
-      return Response.json(result.state === 'ready' ? result.value : {}, {
-        status: result.state === 'ready' ? 200 : 503,
-      });
+      return illustrativeBookResponse(api, url);
     };
     globalThis.fetch = Object.assign(transport, { preconnect: fallback.preconnect });
     void runtime.book.ready.then(() => {
@@ -1096,7 +1079,7 @@ function CatalogueJourney({ state }: { state: CatalogueState }) {
             title: 'The observatory, the coast, and the long way home / 天文台から海へ',
           };
           return Response.json({
-            subjectId: illustrativeBookIds.post,
+            subjectId: illustrativeBookIds.subject,
             items: search.cursor === illustrativeBookCursor ? [] : [row],
             nextCursor: !search.cursor
               ? illustrativeBookCursor

@@ -7,7 +7,7 @@ import { jsonParameter } from '../database/json.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
-import { libraryScopeSourceKey } from '../semantic/identity-scoped-observations.ts';
+import { libraryScopeSourceKey } from '../semantic/identity-scope-closure.ts';
 import type { WorkContext } from '../work/registry.ts';
 import {
   CANONICAL_SOURCE_WORKFLOW,

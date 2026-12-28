@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { bookProjectionRepair } from '../request/book-projection-repair.ts';
 import { bindSqlOperands } from '../database/pg-parameters.ts';
 import { originalOpeningSql } from './public-filter-original-copy.ts';
@@ -50,11 +51,16 @@ import {
   discoveryBookAttachment,
   captureDiscoveryBookWithdrawals,
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
-  currentDiscoveryBookWithdrawalCoverage,
+  currentDiscoveryBookCoverage,
+  handoffServingPit,
+  handoffDiscoveryBookPit,
+  handoffDiscoveryBookPitForPage,
+  handoffCleanDiscoveryBookPitForPage,
   discoveryBookWithdrawalCaptureCost,
   discoveryBookWithdrawalCurrentKeys,
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
+export { handoffDiscoveryBookPitForPage, handoffCleanDiscoveryBookPitForPage };
 import mixedBookRenewal from './public-filter-mixed-book-renewal.sql';
 import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
@@ -158,13 +164,16 @@ import type {
   SourceBindingCustodyExecution,
   SourceBindingRepairSettlement,
   SourceBindingFailureReason,
-  RankedBookPitOwner,
 } from './source-binding-port.ts';
+import { DISCOVERY_BOOK_RANK_SCOPED_KEYS, type RankedBookPitOwner } from './contract/book-rank.ts';
 import {
-  DISCOVERY_BOOK_RANK_CLAIM_KEYS,
-  DISCOVERY_BOOK_RANK_CUT_KEYS,
-  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
-} from './source-binding-port.ts';
+  analyzedBookPitClaim,
+  openRankedBookPitClaim,
+  openScopedBookPitClaim,
+  scopedBookRankClaimKeys,
+  scopedBookRankClaimPoints,
+} from './public-filter-book-rank-claim.ts';
+export { openRankedBookPitClaim, openScopedBookPitClaim };
 import { sourceBindingApplication } from './source-binding-application.ts';
 import {
   hasPublicFilterMeaningShape,
@@ -845,27 +854,9 @@ export type FreshPitBookAdoption = Readonly<{
     plan: NamedBookPagePlan,
   ): Promise<PrivacyReductionObservation>;
 }>;
-/** Lock the exact unissued claim before classifying its current Book rank proof. */
-const bookRankClaimPoints = 6 + DISCOVERY_BOOK_RANK_CUT_KEYS;
-const scopedBookRankClaimPoints = bookRankClaimPoints + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
-const scopedBookRankClaimKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
 // An active Book attachment can spend the named proof before trying mixed coverage.
 const bookAttachPoints = 50;
 const bookAttachKeys = 70;
-function rankedBookPitClaim(scoped: boolean, analyzed = false) {
-  return {
-    name: analyzed
-      ? 'semantic_open_analyzed_book_pit_claim_v1'
-      : scoped
-        ? 'semantic_open_scoped_book_pit_claim_v3'
-        : 'semantic_open_ranked_book_pit_claim_v2',
-    text: `/* semantic.native-keyed:${scoped ? scopedBookRankClaimPoints : bookRankClaimPoints}:${scoped ? scopedBookRankClaimKeys : DISCOVERY_BOOK_RANK_CLAIM_KEYS}:1 */
-      SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,${scoped}${analyzed ? ',$8::jsonb' : ''})`,
-  };
-}
-export const openRankedBookPitClaim = rankedBookPitClaim(false);
-export const openScopedBookPitClaim = rankedBookPitClaim(true);
-const analyzedBookPitClaim = rankedBookPitClaim(true, true);
 export type NativePublicFilterPreparation =
   | (Extract<PublicSourceBootstrapResult, { status: 'begun' }> & {
       enrollmentAdvanced?: true;
@@ -1289,7 +1280,6 @@ function restoreDefinition(
     dependencyKeys: keys,
   };
 }
-const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
 const mixedReconciliation = readFileSync(
   new URL('./public-filter-mixed-reconcile.sql-fragment', import.meta.url),
   'utf8',
@@ -1301,68 +1291,13 @@ const assetCoverage = readFileSync(new URL('./public-filter-asset-coverage.sql-f
 const assetPendingKeys = 18;
 const assetProbeInputs = 32 + assetPendingKeys;
 const assetAttachmentInputs = 2 * 32 + 4 * assetPendingKeys;
-const assetAttachment = bindSqlOperands(assetCoverage, ['$1', '$2', '$3', '$12', '$13']);
+function assetAttachment() {
+  return memoizedValue(assetAttachment, () => bindSqlOperands(assetCoverage, ['$1', '$2', '$3', '$12', '$13']));
+}
 const mixedPendingOriginal = readFileSync(
   new URL('./public-filter-mixed-pending-original.sql-fragment', import.meta.url),
   'utf8',
 );
-const handoffCurrentPopulation = /\/\* handoff-current-population \*\/[\s\S]*?\/\* end-handoff-current-population \*\//;
-const handoffDiscoveryBookPit = handoffServingPit.replace(
-  handoffCurrentPopulation,
-  () =>
-    `SELECT proof.tag_change_keys FROM (${currentDiscoveryBookWithdrawalCoverage(
-      'i.physical_target',
-      'i.incarnation',
-      'i.read_definition',
-      'b.coverage_publication',
-      'i.search_consumer',
-      'b.book_withdrawals',
-      'b.coverage_generation',
-      'i.owner_epoch',
-    )}) proof WHERE b.book_withdrawals IS NOT NULL AND proof.generation>=b.coverage_generation
-      AND i.physical_target ~ 'discovery-g[1-9][0-9]*$' LIMIT 1`,
-);
-function returnDiscoveryBookHandoffCoverage(statement: string) {
-  return statement
-    .replace(
-      '/* handoff-retained-proof */',
-      `,population.coverage || jsonb_build_object(
-      'physical_target',i.physical_target,'incarnation',i.incarnation,'child_definition',i.read_definition,
-      'child_bootstrap',b.bootstrap,'observation',o.observation,'child_generation',b.coverage_generation,
-      'child_consumer',i.search_consumer,'owner_epoch',i.owner_epoch,'book_withdrawals',b.book_withdrawals) AS coverage`,
-    )
-    .replace('/* handoff-moved-proof */', ',a.coverage')
-    .replace('/* handoff-returned-proof */', ',m.coverage::text AS proof');
-}
-export const handoffDiscoveryBookPitForPage = returnDiscoveryBookHandoffCoverage(
-  handoffDiscoveryBookPit.replace(
-    'SELECT proof.tag_change_keys FROM (',
-    'SELECT proof.tag_change_keys,to_jsonb(proof) AS coverage FROM (',
-  ),
-);
-export const handoffCleanDiscoveryBookPitForPage = returnDiscoveryBookHandoffCoverage(
-  handoffServingPit.replace(
-    handoffCurrentPopulation,
-    () => `SELECT NULL::integer AS tag_change_keys,to_jsonb(proof) AS coverage
-      FROM semantic.public_filter_mixed_coverage(
-        i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.search_consumer
-      ) proof WHERE b.book_withdrawals IS NULL AND proof.generation>=b.coverage_generation
-        AND i.physical_target ~ 'discovery-g[1-9][0-9]*$'
-        AND i.book_definition`,
-  ),
-);
-const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_bootstrap b
-  CROSS JOIN LATERAL (${currentDiscoveryBookWithdrawalCoverage(
-    '$1',
-    '$2',
-    '$3',
-    '$4',
-    '$5',
-    'b.book_withdrawals',
-    '$6',
-  )}) population
-  WHERE (b.partition_no,b.bootstrap)=(0,$7::uuid) AND b.coverage_publication=$4::uuid`;
-
 const retireSplitObservations = readFileSync(
   new URL('./public-filter-source-retire-split.sql', import.meta.url),
   'utf8',
@@ -4400,7 +4335,7 @@ export function createNativePublicFilterSourceBinding(
         if (discoveryBook && !independent) throw new BindingError('owner_unavailable');
         if (assets && !assetEnrollment && !independent) throw new BindingError('owner_unavailable');
         const coverage = assets
-          ? `(${assetAttachment}) asset`
+          ? `(${assetAttachment()}) asset`
           : mixed
             ? independent
               ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
@@ -4948,7 +4883,7 @@ export function createNativePublicFilterSourceBinding(
                 !capture.text &&
                 isDeepStrictEqual(capture.filterDocument, { type: { in: ['schema:Book'] } }));
           // The two extra points are the local database identity and restore generation.
-          const lineage = ordinaryOpening ? `,(${originalOpeningSql}) AS original_opening` : '';
+          const lineage = ordinaryOpening ? `,(${originalOpeningSql()}) AS original_opening` : '';
           const footprint = assets
             ? `48:${assetAttachmentInputs}:2`
             : independent

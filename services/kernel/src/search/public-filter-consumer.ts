@@ -40,13 +40,13 @@ import {
   type StockBookRankRetention,
 } from './stock-book-rank-window.ts';
 import {
-  DISCOVERY_BOOK_RANK_CLAIM_KEYS,
+  DISCOVERY_BOOK_RANK_CLAIM_BASE_KEYS,
   DISCOVERY_BOOK_RANK_CUT_KEYS,
   DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
   DISCOVERY_BOOK_RANK_RETENTION_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
   type RankedBookPitOwner,
-} from '../semantic/source-binding-port.ts';
+} from '../semantic/contract/book-rank.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
@@ -118,10 +118,18 @@ import {
 import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
 import { routeOf } from '../route/route.ts';
 import type {
+  NativePublicFilterPreparation,
+  PrivacyReductionStart,
   PublicFilterConsumer,
+  PublicFilterCost,
   PublicFilterDependencyKey,
   PublicFilterProjectionMeaning,
+  PublicFilterProjectionRecord,
+  PublicFilterSourceBinding,
+  PublicFilterSourceBootstrapBinding,
   PublicFilterSourceDefinition,
+  PublicSourceBootstrap,
+  PublicSourceRepair,
 } from '../semantic/index.ts';
 import {
   PUBLIC_FILTER_PREPARATION_BATCH_SIZE,
@@ -188,6 +196,8 @@ function sameKeysetScope(previous: PublicFilterSourceDefinition, next: PublicFil
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+
+const DISCOVERY_BOOK_RANK_CLAIM_KEYS = DISCOVERY_BOOK_RANK_CLAIM_BASE_KEYS + DISCOVERY_BOOK_RANK_CUT_KEYS;
 
 // Source receipts bind this request size. Keep it stable across Search replay,
 // with enough remaining input allowance for producer and independent replay reads.
@@ -797,19 +807,7 @@ import {
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { bookPopulationGenericPlans, cleanBookPopulationStart } from '../semantic/index.ts';
-import type {
-  PublicFilterCost,
-  PrivacyReductionStart,
-  PublicFilterProjectionRecord,
-} from '../semantic/public-filter-source-contract.ts';
 import { advanceNativePublicFilterPreparation } from './native-bindings.ts';
-import type {
-  NativePublicFilterPreparation,
-  PublicFilterSourceBinding,
-  PublicFilterSourceBootstrapBinding,
-  PublicSourceBootstrap,
-  PublicSourceRepair,
-} from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
   PublicFilterConsumerOperations,
@@ -840,7 +838,6 @@ import {
 } from './public-filter-preparation-segment.ts';
 import {
   createPublicFilterCustody,
-  publicFilterRegistrationIdentity,
   closeFencedBookLease,
   stepRetainedObservationErasure,
   retireServingPitClaim,
@@ -853,6 +850,7 @@ import {
   withDiscoveryRepairCustody,
   withPublicFilterRepairAllowance,
 } from './public-filter-custody.ts';
+import { publicFilterRegistrationIdentity } from './public-filter-registration.ts';
 import type {
   RetainedRepairSettlement,
   RetainedRepairPage,

@@ -1,19 +1,16 @@
 import type { KernelClient } from '@rezics/client';
+import { uuid, type NativeRealm, type RealmClaimInput, type RealmClaimSnapshot } from './realm-claim-input';
 import { isRealmContextId } from './realm-context';
 import { realmClaimStatusResponse, type RealmClaimStatus, type RealmClaimStatusRead } from './realm-claim-status';
 import type { RealmClaimCallerLifetime } from './realm-claim-caller-lifetime';
 
-type NativeRealm = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['realms']>['get']>>['data']>['realm'];
-export type RealmClaimSnapshot = Pick<
-  NativeRealm,
-  | 'realmId'
-  | 'contextId'
-  | 'headRevisionId'
-  | 'ownershipState'
-  | 'orphanedAt'
-  | 'claimEligibleAt'
-  | 'governanceReadOnly'
->;
+export {
+  validateRealmClaimInput,
+  validateRealmClaimRead,
+  type RealmClaimInput,
+  type RealmClaimSnapshot,
+} from './realm-claim-input';
+
 export type RealmClaimReceipt = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['realms']>['claimRequests']['post']>>['data']
 >;
@@ -24,7 +21,6 @@ export type RealmClaimRead =
       admission: 'allowed' | 'denied' | 'signed-out' | 'unavailable';
     }
   | { kind: 'denied' | 'closed' | 'unavailable' };
-export type RealmClaimInput = { realmId: string; idempotencyKey: string };
 export type RealmClaimResult =
   | { kind: 'pending'; request: RealmClaimReceipt }
   | { kind: 'signed-out' | 'denied' | 'closed' | 'conflict' | 'unavailable' };
@@ -44,17 +40,6 @@ export type RealmClaimState = {
   recovered: RealmClaimStatus | null;
   recovery: 'unchecked' | 'none' | 'found' | 'submitted' | 'unavailable' | 'unused';
 };
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export function validateRealmClaimRead(input: { realmId: string }) {
-  if (typeof input?.realmId !== 'string' || !uuid.test(input.realmId)) throw new Error('Invalid Realm claim read');
-  return { realmId: input.realmId.toLowerCase() };
-}
-export function validateRealmClaimInput(input: RealmClaimInput): RealmClaimInput {
-  if (typeof input?.idempotencyKey !== 'string' || !uuid.test(input.idempotencyKey))
-    throw new Error('Invalid Realm claim request');
-  return { ...validateRealmClaimRead(input), idempotencyKey: input.idempotencyKey };
-}
 
 /** No role, membership, timer or creator identity supplies this decision. */
 export function realmClaimSnapshot(realm: NativeRealm): RealmClaimSnapshot | null {

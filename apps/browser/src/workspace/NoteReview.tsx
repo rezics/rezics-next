@@ -5,6 +5,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorText, type Workspace } from './library';
+import type { Companion } from '@rezics/account-sync/companion';
+import { accountNote, saveAccountNote } from './account-library';
 import { hasNoteContent, NoteChanged, noteTitleLimit, saveNote, type ResearchNote } from './note-library';
 import { ReferenceLabel } from './NoteReferences';
 import { noteReferences, sameReference } from './note-references';
@@ -69,6 +71,7 @@ export function NoteReview({
   original,
   draft,
   review,
+  account,
   space,
   current,
   close,
@@ -76,6 +79,7 @@ export function NoteReview({
   original: ResearchNote;
   draft: ResearchNote;
   review: Review;
+  account?: Companion;
   space?: Workspace;
   current?: ResearchNote;
   close: (saved: boolean) => void;
@@ -115,6 +119,10 @@ export function NoteReview({
   const blocked = useMemo(() => {
     if (!space) return 'This workspace was removed. Cancel to return to your draft.';
     if (!current) return 'This note was removed. Cancel to return to your draft.';
+    if (account)
+      return accountNote(current) === accountNote(saved)
+        ? undefined
+        : 'This note changed again. Cancel and review the latest version.';
     // The fresh read can be ahead of the last storage notification. Only compare later snapshots.
     if (space === review.observed) return;
     if (current.updated !== saved.updated) return 'This note changed again. Cancel and review the latest version.';
@@ -124,7 +132,7 @@ export function NoteReview({
     );
     if (links.some((link) => !sameReference(link, now.get(link.id))))
       return 'A reference changed. Cancel and review the note again.';
-  }, [space, current, review, saved, links]);
+  }, [space, current, review, saved, links, account]);
   const message = blocked || (failure ? errorText(failure) : undefined);
   const outdated = !!blocked || failure instanceof NoteChanged;
   useEffect(() => {
@@ -140,7 +148,9 @@ export function NoteReview({
     setPending(true);
     report(undefined);
     try {
-      await saveNote(space.id, { name, body, references: kept.map((link) => link.id) }, saved, { links: kept });
+      const value = { name, body, references: kept.map((link) => link.id) };
+      if (account) await saveAccountNote(account, value, saved);
+      else await saveNote(space.id, value, saved, { links: kept });
       close(true);
     } catch (e) {
       report(e);
@@ -171,8 +181,12 @@ export function NoteReview({
       {!outdated && (
         <p>
           {preview ? 'Saving updates the original note in ' : 'Choose the text and references to keep in '}
-          <bdi>{space === review.observed ? review.spaceName : space?.name}</bdi>.{' '}
-          {preview ? 'Saved tabs will still open this note.' : 'Cancel returns to your draft.'}
+          <bdi>{account || space === review.observed ? review.spaceName : space?.name}</bdi>.{' '}
+          {preview
+            ? account
+              ? 'Other linked browsers receive the update when sync runs.'
+              : 'Saved tabs will still open this note.'
+            : 'Cancel returns to your draft.'}
         </p>
       )}
       {message && (

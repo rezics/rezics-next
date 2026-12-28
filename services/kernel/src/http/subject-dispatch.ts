@@ -1,4 +1,5 @@
 import type { MessagePort } from 'node:worker_threads';
+import { memoizedValue } from '../memoized.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { bindDispatchDeadline, httpRequestDeadline } from '../request/deadline.ts';
 import { ADMISSION_LIMITS } from './admission.ts';
@@ -16,18 +17,27 @@ import type { HttpListener } from './listeners.ts';
 import { lostCommandReply, ProblemError, problemResponse } from './problem.ts';
 
 // The startup check and the transport select the same exact native POST handlers.
-export const subjectExecutors = {
-  create: ['/v1/subjects'],
-  search: [customMethod('/v1/subjects', 'search'), customMethod('/v1/subjects', 'facets')],
-} as const;
+function subjectRoutes() {
+  return memoizedValue(subjectRoutes, () => {
+    const executors = {
+      create: ['/v1/subjects'],
+      search: [customMethod('/v1/subjects', 'search'), customMethod('/v1/subjects', 'facets')],
+    } as const;
 
-const destinations = new Map<string, keyof typeof subjectExecutors>();
-for (const role of ['create', 'search'] as const) {
-  for (const path of subjectExecutors[role]) {
-    const publicPath = customMethodPath(path);
-    destinations.set(publicPath, role);
-    destinations.set(publicPath + '/', role);
-  }
+    const destinations = new Map<string, keyof typeof executors>();
+    for (const role of ['create', 'search'] as const) {
+      for (const path of executors[role]) {
+        const publicPath = customMethodPath(path);
+        destinations.set(publicPath, role);
+        destinations.set(publicPath + '/', role);
+      }
+    }
+    return { executors, destinations };
+  });
+}
+
+export function subjectExecutors() {
+  return subjectRoutes().executors;
 }
 
 type Envelope = {
@@ -144,6 +154,7 @@ function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean, 
 export function subjectDispatch(listener: HttpListener) {
   const [queries, commands] = listener.ports ?? [];
   if (!queries || !commands) throw new Error('Missing Subject executor');
+  const { destinations } = subjectRoutes();
   const { permits, queue, shared } = listener.ingressBody;
   // Charge both the wire and the receiver's separate parser while both
   // representations can exist. All four listeners use one byte budget.
@@ -165,6 +176,7 @@ export function subjectDispatch(listener: HttpListener) {
 /** A private executor has no listening socket. Preserve the original
  * source address and deadline, then enter the owner's native handler. */
 export function receiveSubjects(ports: MessagePort[], dispatch: Dispatch) {
+  const { destinations } = subjectRoutes();
   for (const port of ports) {
     const readers = new Map<number, AbortController>();
     port.once('close', () => {

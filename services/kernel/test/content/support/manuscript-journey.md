@@ -26,9 +26,9 @@ bun scripts/check.ts --tests-only test/content/manuscript-journey.test.ts test/c
   that release current. A later reading-only subset must preserve both historical entries.
 - [Reader return and moderation](../manuscript-journey-readers.test.ts) delivers the committed opening
   event to the native Subject projection. The fixture has no background worker, so withdrawal can also
-  be checked while the discovery result is stale. The already admitted operator account exercises Library
-  separately from the author, leaving platform exposure unchanged. The moderation case checks a denied
-  account and a Global moderator against the same published chapter.
+  be checked while the discovery result is stale. Open reading progress in the disposable system.
+  Save as an ordinary reader and sign in again to [resume the original translation](../../../../../docs/areas/content/books.md#resume-a-translated-chapter).
+  The moderation case checks a denied account and a Global moderator against the same published chapter.
 
 Each case creates an isolated native Auth and Kernel system and disposes of both on failure or success.
 All Books, placements, grants of source consent and publication evidence come from mounted requests.

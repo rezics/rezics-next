@@ -61,6 +61,8 @@ export const readNativeHostedBookLanguages = createServerFn({ method: 'GET' })
       const now = await api.catalogue(publication.id, { kind: 'publication' });
       if (now.state !== 'ready') return now;
       if (
+        now.value.kind !== 'publication' ||
+        now.value.catalogueId !== publication.id ||
         now.value.revisionId !== data.currentReleaseRevisionId ||
         now.value.sourceRevisionId !== data.currentStructureRevisionId
       )
@@ -105,21 +107,18 @@ export const readNativeHostedBookLanguages = createServerFn({ method: 'GET' })
       });
       if (result.state !== 'ready') return result;
       const frozen = bookPublicationFromNative(result.value);
-      const selected = bookSelectionFromNative(result.value.occurrence, publication.id);
-      if (
-        !frozen ||
-        !samePublication(publication, frozen) ||
-        !selected ||
-        selected.occurrenceId !== selection.occurrenceId
-      )
+      const { occurrence } = result.value;
+      if (!frozen || !samePublication(publication, frozen) || occurrence.occurrenceId !== selection.occurrenceId)
         return { state: 'changed' };
-      if (result.value.occurrence.availability !== 'available') return { state: 'denied' };
+      if (occurrence.availability !== 'available') return { state: 'denied' };
+      const selected = bookSelectionFromNative(occurrence, publication.id);
+      if (!selected) return { state: 'changed' };
       return {
         state: 'ready',
         value: {
           address: { kind: 'chapter', publication, selection: selected, languagePreference: data.operation.preference },
           language: selected.bodyLanguage ?? null,
-          title: result.value.occurrence.title,
+          title: occurrence.title,
         },
       };
     } catch (error) {

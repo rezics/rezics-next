@@ -2,16 +2,21 @@ import { isSubjectBoard, type SubjectBoard } from '@rezics/document';
 import { reuseBoard } from './rank-file';
 
 export const savedBoardLimit = 16;
-export type SavedBoard = { id: string; version: string; updated: number; board: SubjectBoard };
+export type BoardAccount = { owner: string; current: () => boolean };
+export type SavedBoard = { id: string; version: string; updated: number; board: SubjectBoard; owner?: string };
 export type BoardChange =
   | { kind: 'save'; board: SubjectBoard; previous?: SavedBoard | undefined }
   | { kind: 'delete'; previous: SavedBoard };
 type Result = { kind: 'ready'; rows: SavedBoard[] } | { kind: 'changed' | 'full' | 'unavailable' };
 const storeName = 'boards';
+export const boardId = /^[a-zA-Z0-9_-]{1,96}$/;
+export const accountId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
-function database(create = true) {
+function database(account?: BoardAccount, create = true) {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('rezics-rank', 1);
+    if (account && (!accountId.test(account.owner) || !account.current())) throw new Error('Rank account unavailable');
+    // The original database has no owner. Never scan it for account data.
+    const request = indexedDB.open(account ? 'rezics-rank-account-' + account.owner : 'rezics-rank', 1);
     let blocked = false;
     request.onupgradeneeded = () => {
       if (!create) request.transaction?.abort();
@@ -26,10 +31,12 @@ function database(create = true) {
   });
 }
 
-function valid(row: SavedBoard) {
+export function validBoard(row: SavedBoard, account?: BoardAccount) {
   return (
     row &&
+    row.owner === account?.owner &&
     typeof row.id === 'string' &&
+    (!account || boardId.test(row.id)) &&
     typeof row.version === 'string' &&
     Number.isSafeInteger(row.updated) &&
     row.updated >= 0 &&
@@ -40,70 +47,106 @@ function valid(row: SavedBoard) {
 }
 
 // A reviewed export can read exactly one key. Never open the picker or recreate cleared storage.
-export async function readSavedBoard(id: string, current: () => boolean): Promise<SavedBoard | null> {
-  const db = await database(false);
+export async function readSavedBoard(
+  id: string,
+  current: () => boolean,
+  account?: BoardAccount,
+): Promise<SavedBoard | null> {
+  const db = await database(account, false);
   try {
-    if (!current()) return null;
+    if (!current() || (account && !account.current())) return null;
     const row = await new Promise<SavedBoard | undefined>((resolve, reject) => {
       const tx = db.transaction(storeName, 'readonly');
       const request = tx.objectStore(storeName).get(id);
       tx.onabort = () => reject(tx.error);
       tx.oncomplete = () => resolve(request.result);
     });
-    return row && valid(row) ? row : null;
+    return current() && (!account || account.current()) && row && validBoard(row, account) ? row : null;
   } finally {
     db.close();
   }
 }
 
-/** Access only on explicit Save or Open. Compare the version and replace in one transaction across tabs. */
-export async function deviceBoards(change?: BoardChange): Promise<Result> {
+/** Validate one bounded library and perform the comparison and write under the same lock. */
+export async function withBoards<T>(
+  account: BoardAccount | undefined,
+  write: boolean,
+  visit: (rows: SavedBoard[], store: IDBObjectStore) => T,
+  signal?: AbortSignal,
+): Promise<T> {
+  const db = await database(account);
+  const active = () => !signal?.aborted && (!account || account.current());
   try {
-    const db = await database();
-    try {
-      return await new Promise<Result>((resolve, reject) => {
-        const tx = db.transaction(storeName, change ? 'readwrite' : 'readonly');
-        const store = tx.objectStore(storeName);
-        const request = store.getAll(undefined, savedBoardLimit + 1);
-        let result: Result = { kind: 'unavailable' };
-        tx.onabort = () => reject(tx.error);
-        tx.oncomplete = () => resolve(result);
-        request.onsuccess = () => {
-          let rows: SavedBoard[] = request.result;
-          if (rows.length > savedBoardLimit || !rows.every(valid)) return;
-          if (change) {
-            const prior = change.previous;
-            if (prior) {
-              if (!rows.some((row) => row.id === prior.id && row.version === prior.version)) {
-                result = { kind: 'changed' };
-                return;
-              }
-              rows = rows.filter((row) => row.id !== prior.id);
-            }
-            if (change.kind === 'delete') store.delete(change.previous.id);
-            else {
-              if (rows.length >= savedBoardLimit) {
-                result = { kind: 'full' };
-                return;
-              }
-              const row = {
-                id: prior?.id ?? crypto.randomUUID(),
-                version: crypto.randomUUID(),
-                updated: Date.now(),
-                board: reuseBoard(change.board, false),
-              };
-              if (!valid(row)) return;
-              store.put(row);
-              result = { kind: 'ready', rows: [row, ...rows.sort((a, b) => b.updated - a.updated)] };
-              return;
-            }
-          }
-          result = { kind: 'ready', rows: rows.sort((a, b) => b.updated - a.updated) };
-        };
-      });
-    } finally {
-      db.close();
-    }
+    if (!active()) throw new Error('Rank visit ended');
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(storeName, write ? 'readwrite' : 'readonly');
+      const store = tx.objectStore(storeName);
+      const request = store.getAll(undefined, savedBoardLimit + 1);
+      let result: T;
+      const abort = () => {
+        try {
+          tx.abort();
+        } catch {
+          // A committing transaction can no longer abort. Recheck access on completion.
+        }
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      tx.onabort = () => {
+        signal?.removeEventListener('abort', abort);
+        reject(tx.error ?? new Error('Rank transaction aborted'));
+      };
+      tx.oncomplete = () => {
+        signal?.removeEventListener('abort', abort);
+        if (active()) resolve(result);
+        else reject(new Error('Rank visit ended'));
+      };
+      request.onsuccess = () => {
+        const rows: SavedBoard[] = request.result;
+        if (!active() || rows.length > savedBoardLimit || !rows.every((row) => validBoard(row, account)))
+          return abort();
+        try {
+          result = visit(rows, store);
+        } catch (error) {
+          abort();
+          reject(error);
+        }
+      };
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function savedBoards(account?: BoardAccount, change?: BoardChange): Promise<Result> {
+  try {
+    return await withBoards<Result>(account, !!change, (rows, store) => {
+      if (change) {
+        const prior = change.previous;
+        if (prior) {
+          if (
+            prior.owner !== account?.owner ||
+            !rows.some((row) => row.id === prior.id && row.version === prior.version)
+          )
+            return { kind: 'changed' };
+          rows = rows.filter((row) => row.id !== prior.id);
+        }
+        if (change.kind === 'delete') store.delete(change.previous.id);
+        else {
+          if (rows.length >= savedBoardLimit) return { kind: 'full' };
+          const row = {
+            ...(account && { owner: account.owner }),
+            id: prior?.id ?? crypto.randomUUID(),
+            version: crypto.randomUUID(),
+            updated: Date.now(),
+            board: reuseBoard(change.board, false),
+          };
+          if (!validBoard(row, account)) return { kind: 'unavailable' };
+          store.put(row);
+          return { kind: 'ready', rows: [row, ...rows.sort((a, b) => b.updated - a.updated)] };
+        }
+      }
+      return { kind: 'ready', rows: rows.sort((a, b) => b.updated - a.updated) };
+    });
   } catch {
     return { kind: 'unavailable' };
   }

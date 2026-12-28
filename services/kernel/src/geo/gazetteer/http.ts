@@ -8,14 +8,11 @@ import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest } from '../../http/request.ts';
 import { AuthenticationError, type AccountActor, type Actor } from '../../request/access.ts';
 import {
+  PlaceAddressSchema,
+  PlaceAdoptionSchema,
   PlaceBoundaryCandidateSchema,
   PlaceBoundaryProposalSchema,
   PlaceBoundaryReviewSchema,
-  type PlaceBoundaryGeometry,
-} from './boundary-contract.ts';
-import {
-  PlaceAddressSchema,
-  PlaceAdoptionSchema,
   PlaceConflictError,
   PlaceDetailsInputSchema,
   PlaceDetailsSchema,
@@ -25,6 +22,7 @@ import {
   PlaceProposalSchema,
   PlaceRetirementSchema,
   PlaceSnapshotSchema,
+  type PlaceBoundaryGeometry,
 } from './contract.ts';
 import { PLACE_LOOKUP_MAX_LIMIT, PLACE_LOOKUP_MAX_RADIUS_METERS, reversePlaces, searchPlaces } from './lookup.ts';
 import {
@@ -64,60 +62,98 @@ export type PlaceRoutePorts = {
 };
 
 const places = '/v1/geo/places';
-const closed = { additionalProperties: false };
-const uuid = t.String({ format: 'uuid' });
-const nullableId = t.Union([uuid, t.Null()]);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-const lookupOptions = {
-  limit: t.Optional(t.Integer({ minimum: 1, maximum: PLACE_LOOKUP_MAX_LIMIT })),
-  language: t.Optional(t.String({ minLength: 1, maxLength: 63 })),
-};
-const searchBody = t.Object(
-  {
-    query: t.String({ maxLength: 512 }),
-    postalCode: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
-    parentSubjectId: t.Optional(uuid),
-    ...lookupOptions,
-  },
-  closed,
-);
-const reverseBody = t.Object(
-  {
-    coordinate: t.Tuple([t.Number({ minimum: -180, maximum: 180 }), t.Number({ minimum: -90, maximum: 90 })]),
-    radiusMeters: t.Number({ minimum: 1, maximum: PLACE_LOOKUP_MAX_RADIUS_METERS }),
-    ...lookupOptions,
-  },
-  closed,
-);
-const lookupResult = t.Object(
-  {
-    status: t.Union([t.Literal('none'), t.Literal('matches'), t.Literal('ambiguous')]),
-    partial: t.Boolean(),
-    items: t.Array(
-      t.Object(
-        {
-          subjectId: uuid,
-          versionId: uuid,
-          kind: PlaceKindSchema,
-          name: t.String(),
-          parents: t.Array(uuid, { maxItems: 12 }),
-          address: t.Optional(PlaceAddressSchema),
-          distanceMeters: t.Optional(t.Number({ minimum: 0 })),
-        },
-        closed,
+
+function createRouteSchemas() {
+  const closed = { additionalProperties: false };
+  const uuid = t.String({ format: 'uuid' });
+  const nullableId = t.Union([uuid, t.Null()]);
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+  const lookupOptions = {
+    limit: t.Optional(t.Integer({ minimum: 1, maximum: PLACE_LOOKUP_MAX_LIMIT })),
+    language: t.Optional(t.String({ minLength: 1, maxLength: 63 })),
+  };
+  const searchBody = t.Object(
+    {
+      query: t.String({ maxLength: 512 }),
+      postalCode: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+      parentSubjectId: t.Optional(uuid),
+      ...lookupOptions,
+    },
+    closed,
+  );
+  const reverseBody = t.Object(
+    {
+      coordinate: t.Tuple([t.Number({ minimum: -180, maximum: 180 }), t.Number({ minimum: -90, maximum: 90 })]),
+      radiusMeters: t.Number({ minimum: 1, maximum: PLACE_LOOKUP_MAX_RADIUS_METERS }),
+      ...lookupOptions,
+    },
+    closed,
+  );
+  const lookupResult = t.Object(
+    {
+      status: t.Union([t.Literal('none'), t.Literal('matches'), t.Literal('ambiguous')]),
+      partial: t.Boolean(),
+      items: t.Array(
+        t.Object(
+          {
+            subjectId: uuid,
+            versionId: uuid,
+            kind: PlaceKindSchema,
+            name: t.String(),
+            parents: t.Array(uuid, { maxItems: 12 }),
+            address: t.Optional(PlaceAddressSchema),
+            distanceMeters: t.Optional(t.Number({ minimum: 0 })),
+          },
+          closed,
+        ),
+        { maxItems: PLACE_LOOKUP_MAX_LIMIT },
       ),
-      { maxItems: PLACE_LOOKUP_MAX_LIMIT },
+    },
+    closed,
+  );
+  const candidateRef = t.Object({ subjectId: uuid, candidateId: uuid }, closed);
+  const candidateResult = t.Object(
+    { ...candidateRef.properties, snapshot: PlaceSnapshotSchema, currentVersionId: nullableId },
+    closed,
+  );
+  const adoptionResult = t.Object({ subjectId: uuid, versionId: uuid }, closed);
+  const retirementResult = t.Object({ subjectId: uuid, retiredVersionId: uuid }, closed);
+
+  const failures = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    413: problemSchema('content_too_large'),
+    503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
+  };
+  const writeFailures = {
+    ...failures,
+    409: problemSchema('conflict'),
+    422: problemSchema('idempotency_conflict'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'deadline_exceeded',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
     ),
-  },
-  closed,
-);
-const candidateRef = t.Object({ subjectId: uuid, candidateId: uuid }, closed);
-const candidateResult = t.Object(
-  { ...candidateRef.properties, snapshot: PlaceSnapshotSchema, currentVersionId: nullableId },
-  closed,
-);
-const adoptionResult = t.Object({ subjectId: uuid, versionId: uuid }, closed);
-const retirementResult = t.Object({ subjectId: uuid, retiredVersionId: uuid }, closed);
+  };
+
+  return {
+    headers,
+    searchBody,
+    reverseBody,
+    lookupResult,
+    candidateRef,
+    candidateResult,
+    adoptionResult,
+    retirementResult,
+    failures,
+    writeFailures,
+  };
+}
+let schemas: ReturnType<typeof createRouteSchemas> | undefined;
 
 function detail(
   operationId: `geo.place_${'search' | 'reverse' | 'get' | 'candidate' | 'propose' | 'boundary_candidate' | 'propose_boundary' | 'adopt' | 'retire'}`,
@@ -144,28 +180,20 @@ function detail(
   };
 }
 
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  413: problemSchema('content_too_large'),
-  503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
-};
-const writeFailures = {
-  ...failures,
-  409: problemSchema('conflict'),
-  422: problemSchema('idempotency_conflict'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'deadline_exceeded',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
-
 export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRoutePorts) {
+  const {
+    headers,
+    searchBody,
+    reverseBody,
+    lookupResult,
+    candidateRef,
+    candidateResult,
+    adoptionResult,
+    retirementResult,
+    failures,
+    writeFailures,
+  } = (schemas ??= createRouteSchemas());
+
   function ready(): PlaceRoutePorts {
     if (!ports) throw new ProblemError('dependency_unavailable');
     return ports;

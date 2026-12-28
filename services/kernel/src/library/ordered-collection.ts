@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { systemClock, type KernelClock } from '../clock.ts';
@@ -66,21 +67,26 @@ const body = (sql: string) => sql.trimEnd().replace(/;$/, '');
 
 // No result or anchor lookup can execute without an eligible outer row.
 // Keep the same indexed range and exact seal as the first-page reader.
-const range = correlateSql(seek, {
-  route: 'permitted.route',
-  owner_account_id: 'permitted.owner_account_id',
-  collection_id: 'permitted.collection_id',
-  episode_id: 'permitted.episode',
-  version: 'permitted.version::bigint',
-  count: 'permitted.count',
-  at: '$1',
-  after: '$2',
-  limit: '$3',
-});
+function orderedRangeStatement() {
+  return memoizedValue(orderedRangeStatement, () =>
+    correlateSql(seek, {
+      route: 'permitted.route',
+      owner_account_id: 'permitted.owner_account_id',
+      collection_id: 'permitted.collection_id',
+      episode_id: 'permitted.episode',
+      version: 'permitted.version::bigint',
+      count: 'permitted.count',
+      at: '$1',
+      after: '$2',
+      limit: '$3',
+    }),
+  );
+}
 
 /** The header and the later range use separate statement snapshots. Both
  * require a live viewer and the exact independently validated Source cut. */
 async function openSealedCursor(pool: Pool, deadline: number, opening: OrderedOpening, header: Header) {
+  const range = orderedRangeStatement();
   const { pinned, collection, cursorReader } = opening;
   function gate(reader: ReturnType<typeof cursorReader>, values: unknown[]) {
     const active = appendSql(

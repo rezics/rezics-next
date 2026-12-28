@@ -170,7 +170,10 @@
 }
 
 @media (height > 28rem) {
-  [data-slot='reading-position']:has([data-bookmarks][open]) {
+  [data-slot='reading-position']:has([data-bookmarks][open]),
+  [data-slot='reading-position']:has(
+    [data-slot='book-display-settings'][open] [data-display-sync] :is([aria-expanded='true'], [data-display-review])
+  ) {
     max-height: 54dvh;
   }
 

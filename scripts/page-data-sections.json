@@ -8,28 +8,11 @@
       "path": "/en",
       "sections": [
         {
-          "id": "catalogue",
-          "name": "Explore the catalogue",
-          "selector": "section[aria-labelledby='home-catalogue']",
-          "itemSelector": "[data-slot='cover-card']",
-          "native": {
-            "method": "POST",
-            "path": "/v1/pages:read",
-            "body": {
-              "target": {
-                "route": "/"
-              },
-              "languages": ["en"]
-            },
-            "items": "/reads"
-          }
-        },
-        {
           "id": "public-feed",
           "name": "Public feed",
           "personas": ["anonymous"],
-          "selector": "section[aria-label]",
-          "heading": "Home",
+          "selector": "[data-home-feed-mounted='true'] section[data-feed-result-state]:not([inert])",
+          "heading": "Discover",
           "itemSelector": "[data-feed-id]",
           "native": {
             "method": "GET",
@@ -45,14 +28,15 @@
           "id": "home-feed",
           "name": "Home feed",
           "personas": ["member"],
-          "selector": "section[data-feed-result-state], section[aria-label]",
-          "heading": "Home",
+          "selector": "[data-home-feed-mounted='true'][data-feed-source-state*='following:'] section[data-feed-result-state]:not([inert])",
+          "heading": "Discover",
           "itemSelector": "[data-feed-id]",
           "native": {
             "method": "GET",
             "path": "/v1/feedItems",
             "query": {
               "stream": "home",
+              "mix": "explore",
               "limit": "20"
             },
             "items": "/feedItems"
@@ -62,8 +46,8 @@
           "id": "following-feed",
           "name": "Following feed",
           "personas": ["member"],
-          "selector": "section[data-feed-result-state], section[aria-label]",
-          "heading": "Home",
+          "selector": "[data-home-feed-mounted='true'][data-feed-source-state*='following:'] section[data-feed-result-state]:not([inert])",
+          "heading": "Following",
           "itemSelector": "[data-feed-id]",
           "native": {
             "method": "GET",
@@ -80,49 +64,34 @@
           }
         },
         {
-          "id": "follows",
-          "name": "Following communities",
-          "personas": ["member"],
-          "selector": "nav",
-          "heading": "Following",
-          "itemSelector": "a[href*='/realms'], a[href*='/spaces']",
-          "native": {
-            "method": "GET",
-            "path": "/v1/follows",
-            "query": {
-              "view": "FULL",
-              "limit": "100"
-            },
-            "items": "/follows"
-          }
-        },
-        {
           "id": "library-nav",
           "name": "Library navigation",
           "personas": ["member"],
-          "selector": "nav a[href*='/library']:not([href*='collections']), nav [role='link'][aria-disabled='true']",
-          "itemSelector": "a[href*='/library']:not([href*='collections'])",
+          "selector": "#shell-navigation [data-shell-primary-links]",
+          "itemSelector": "a[href='/en/library']",
           "native": {
             "method": "GET",
             "path": "/v1/platform/exposure",
             "items": "/admitted",
-            "admission": "library_entry.list"
-          },
-          "heading": "Library"
+            "admission": "personal_library"
+          }
         },
         {
           "id": "collections-nav",
-          "name": "Collections navigation",
+          "name": "Account menu Collections link",
           "personas": ["member"],
-          "selector": "nav a[href*='/library/collections'], nav [role='link'][aria-disabled='true']",
-          "itemSelector": "a[href*='/library/collections']",
+          "selector": "#account-menu",
+          "itemSelector": "a[href='/en/library/collections']",
           "native": {
             "method": "GET",
             "path": "/v1/platform/exposure",
             "items": "/admitted",
-            "admission": "collection.list"
-          },
-          "heading": "Collections"
+            "admission": "collections",
+            "action": {
+              "role": "button",
+              "name": "Account"
+            }
+          }
         }
       ]
     },
@@ -132,182 +101,40 @@
       "seedIdentity": { "provider": "vndb", "sourceKey": "v2002", "nativeType": "wd:Q689445" },
       "sections": [
         {
-          "id": "related-edition-of",
-          "name": "Related works: edition of",
-          "selector": "[data-slot='type-list']",
-          "heading": "edition of",
-          "property": "schema:exampleOfWork",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/relations",
-            "query": {
-              "property": "schema:exampleOfWork",
-              "limit": "12"
-            },
-            "items": "/relations"
-          },
-          "sql": {
-            "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
-            "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
           "id": "related-editions",
-          "name": "Related works: Editions",
-          "selector": "[data-slot='type-list']",
-          "heading": "Editions",
+          "name": "Game release memberships",
+          "selector": "[data-slot='game-editions']",
+          "itemSelector": "li[data-slot='game-release-membership']",
           "property": "schema:exampleOfWork",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
               "property": "schema:exampleOfWork",
-              "limit": "12"
+              "limit": "20",
+              "context": "{GLOBAL}",
+              "language": "en"
             },
-            "items": "/links"
+            "items": "/links",
+            "action": {
+              "disclosure": "game-release-destination"
+            }
           },
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "related-side-stories",
-          "name": "Related works: Side stories",
-          "selector": "[data-slot='type-list']",
-          "heading": "Side stories",
-          "property": "rezics:sideStoryOf",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "rezics:sideStoryOf",
-              "limit": "12"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "related-adaptations",
-          "name": "Related works: Adaptations",
-          "selector": "[data-slot='type-list']",
-          "heading": "Adaptations",
-          "property": "wdt:P144",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "wdt:P144",
-              "limit": "12"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "related-alternative",
-          "name": "Related works: Alternative telling",
-          "selector": "[data-slot='type-list']",
-          "heading": "Alternative",
-          "property": "rezics:alternativeVersion",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "rezics:alternativeVersion",
-              "limit": "12"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "related-bangumi",
-          "name": "Related works: Related from Bangumi",
-          "selector": "[data-slot='type-list']",
-          "heading": "Bangumi",
-          "property": "rezics:bangumiRelatedTo",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "rezics:bangumiRelatedTo",
-              "limit": "12"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "related-characters",
-          "name": "Related works: characters",
-          "selector": "[data-slot='type-list']",
-          "heading": "character",
-          "property": "schema:character",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/relations",
-            "query": {
-              "property": "schema:character",
-              "limit": "12"
-            },
-            "items": "/relations"
-          },
-          "sql": {
-            "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
-            "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "related-contributors",
-          "name": "Related works: contributor",
-          "selector": "[data-slot='type-list']",
-          "heading": "contributor",
-          "property": "schema:contributor",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/relations",
-            "query": {
-              "property": "schema:contributor",
-              "limit": "12"
-            },
-            "items": "/relations"
-          },
-          "sql": {
-            "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
-            "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
+          }
         },
         {
           "id": "game-reader",
-          "name": "Game work and released editions",
-          "selector": "[data-slot='game-reader']",
+          "name": "Game work assertions",
+          "selector": "[data-slot='game-work']",
           "itemSelector": "[data-game-current-assertion]",
-          "property": "schema:exampleOfWork",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "query": {
               "context": "{GLOBAL}",
               "language": "en",
@@ -319,14 +146,15 @@
         {
           "id": "tags",
           "name": "Tags",
-          "selector": "[data-slot='subject-concept-tags']",
-          "itemSelector": "li",
+          "selector": "[data-slot='book-tags'], [data-slot='subject-concept-tags']",
+          "itemSelector": "li[data-tag-index]",
+          "property": "schema:genre",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements/schema:genre"
           },
-          "property": "schema:genre",
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
@@ -341,6 +169,7 @@
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements/schema:abstract"
           },
           "sql": {
@@ -359,7 +188,10 @@
             "query": {
               "question": "{QUESTION}"
             },
-            "items": "/populations"
+            "items": "/populations",
+            "action": {
+              "disclosure": "work-rating-details"
+            }
           }
         },
         {
@@ -370,6 +202,7 @@
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/threads",
+            "publicRead": true,
             "query": {
               "place": "{GLOBAL}",
               "kind": "review",
@@ -379,89 +212,197 @@
           }
         },
         {
-          "id": "discussion",
-          "name": "Discussion",
-          "selector": "[data-slot='thread-list']",
-          "itemSelector": "li[data-row-key]",
+          "id": "related-side-stories",
+          "name": "Side stories",
+          "subjectView": "relations?node=side-stories",
+          "selector": "[data-slot='relation-stream'][data-node='side-stories']",
+          "itemSelector": "[role='listitem']",
+          "property": "rezics:sideStoryOf",
           "native": {
             "method": "GET",
-            "path": "/v1/subjects/{subject}/threads",
+            "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
-              "place": "{GLOBAL}",
-              "kind": "discussion",
-              "limit": "6"
+              "property": "rezics:sideStoryOf",
+              "limit": "12"
             },
-            "items": "/threads"
+            "items": "/links"
+          },
+          "sql": {
+            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
+            "params": ["subject", "property", "filter"]
           }
         },
         {
-          "id": "connections-relations",
-          "name": "Connections: Relations",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Relations",
+          "id": "related-adaptations",
+          "name": "Adaptations",
+          "subjectView": "relations?node=adaptations",
+          "selector": "[data-slot='relation-stream'][data-node='adaptations']",
+          "itemSelector": "[role='listitem']",
           "property": "wdt:P144",
           "native": {
             "method": "GET",
-            "path": "/v1/subjects/{subject}/relations",
+            "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
               "property": "wdt:P144",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "limit": "12"
             },
-            "items": "/relations"
+            "items": "/links"
           },
           "sql": {
-            "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
-            "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
+            "params": ["subject", "property", "filter"]
+          }
         },
         {
-          "id": "connections-characters",
-          "name": "Connections: Characters",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Characters",
+          "id": "related-alternative",
+          "name": "Alternative telling",
+          "subjectView": "relations?node=versions",
+          "selector": "[data-slot='relation-stream'][data-node='versions']",
+          "itemSelector": "[role='listitem']",
+          "property": "rezics:alternativeVersion",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
+            "query": {
+              "property": "rezics:alternativeVersion",
+              "limit": "12"
+            },
+            "items": "/links"
+          },
+          "sql": {
+            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
+            "params": ["subject", "property", "filter"]
+          }
+        },
+        {
+          "id": "related-bangumi",
+          "name": "Related from Bangumi",
+          "subjectView": "relations?node=related",
+          "selector": "[data-slot='relation-stream'][data-node='related']",
+          "itemSelector": "[role='listitem']",
+          "property": "rezics:bangumiRelatedTo",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
+            "query": {
+              "property": "rezics:bangumiRelatedTo",
+              "limit": "12"
+            },
+            "items": "/links"
+          },
+          "sql": {
+            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
+            "params": ["subject", "property", "filter"]
+          }
+        },
+        {
+          "id": "related-characters",
+          "name": "characters",
+          "subjectView": "characters?node=characters",
+          "selector": "[data-slot='relation-stream'][data-node='characters']",
+          "itemSelector": "[data-slot='character-directory-row']",
           "property": "schema:character",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/relations",
+            "publicRead": true,
             "query": {
               "property": "schema:character",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "limit": "12"
             },
             "items": "/relations"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
+          }
+        },
+        {
+          "id": "related-contributors",
+          "name": "contributor",
+          "subjectView": "credits?node=credit-schema-contributor",
+          "selector": "[data-slot='relation-stream'][data-node='credit-schema-contributor']",
+          "itemSelector": "[data-statement], [data-work-cast-row]",
+          "property": "schema:contributor",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/relations",
+            "publicRead": true,
+            "query": {
+              "property": "schema:contributor",
+              "limit": "12"
+            },
+            "items": "/relations"
           },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          "sql": {
+            "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
+            "params": ["subject", "property"]
+          }
+        },
+        {
+          "id": "discussion",
+          "name": "Discussion feed",
+          "subjectView": "discussion",
+          "selector": "#subject-community-feed",
+          "itemSelector": "ol > [data-feed-kind]",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/community",
+            "query": {
+              "kind": "all",
+              "sort": "newest",
+              "limit": "20"
+            },
+            "items": "/entries"
+          }
+        },
+        {
+          "id": "connections-relations",
+          "name": "Relations",
+          "subjectView": "relations?node=out-adaptations",
+          "selector": "[data-slot='relation-stream'][data-node='out-adaptations']",
+          "itemSelector": "[role='listitem']",
+          "property": "wdt:P144",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/relations",
+            "publicRead": true,
+            "query": {
+              "property": "wdt:P144",
+              "limit": "12"
+            },
+            "items": "/relations"
+          },
+          "sql": {
+            "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
+            "params": ["subject", "property"]
+          }
         },
         {
           "id": "connections-credits",
-          "name": "Connections: Credits / voice actors",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Credits",
+          "name": "Credits / voice actors",
+          "subjectView": "credits?node=credit-wdt-P725",
+          "selector": "[data-slot='relation-stream'][data-node='credit-wdt-P725']",
+          "itemSelector": "[data-statement], [data-work-cast-row]",
           "property": "wdt:P725",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/relations",
+            "publicRead": true,
             "query": {
               "property": "wdt:P725",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "limit": "8"
             },
             "items": "/relations"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
         }
       ]
     },
@@ -471,56 +412,15 @@
       "seedIdentity": { "provider": "bangumi", "sourceKey": "10380", "nativeType": "schema:TVSeries" },
       "sections": [
         {
-          "id": "related-members",
-          "name": "Related works: Members",
-          "selector": "[data-slot='type-list']",
-          "heading": "Members",
-          "property": "wdt:P179",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "wdt:P179",
-              "limit": "12"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "related-episodes",
-          "name": "Related works: Episodes",
-          "selector": "[data-slot='type-list']",
-          "heading": "Episodes",
-          "property": "schema:isPartOf",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "schema:isPartOf",
-              "limit": "12"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
           "id": "seasons",
           "name": "Seasons and episodes",
-          "selector": "[data-slot='screen-profile-reader']",
-          "itemSelector": "[data-slot='cover-card'], li[data-episode-id]",
+          "selector": "[data-screen-episode-list]",
+          "itemSelector": "li[data-screen-member-type]",
           "property": "schema:isPartOf",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
               "property": "schema:isPartOf",
               "language": "en",
@@ -537,29 +437,31 @@
           "id": "synopsis",
           "name": "About / synopsis",
           "selector": "[data-slot='subject-summary']",
+          "itemSelector": "[data-slot='summary-disclosure'], #subject-summary-reading > .max-w-prose",
           "property": "schema:abstract",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements/schema:abstract"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-slot='summary-disclosure'], #subject-summary-reading > .max-w-prose"
+          }
         },
         {
           "id": "tags",
           "name": "Tags",
-          "selector": "[data-slot='subject-concept-tags']",
+          "selector": "[data-slot='book-tags'], [data-slot='subject-concept-tags']",
+          "itemSelector": "li[data-tag-index]",
+          "property": "schema:genre",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements/schema:genre"
           },
-          "itemSelector": "li",
-          "property": "schema:genre",
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
@@ -576,109 +478,155 @@
             "query": {
               "question": "{QUESTION}"
             },
-            "items": "/populations"
+            "items": "/populations",
+            "action": {
+              "disclosure": "work-rating-details"
+            }
           }
         },
         {
           "id": "reviews",
           "name": "Reviews",
           "selector": "[data-slot='review-list']",
+          "itemSelector": "li[data-row-key]",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/threads",
+            "publicRead": true,
             "query": {
               "place": "{GLOBAL}",
               "kind": "review",
               "limit": "6"
             },
             "items": "/threads"
-          },
-          "itemSelector": "li[data-row-key]"
+          }
         },
         {
-          "id": "discussion",
-          "name": "Discussion",
-          "selector": "[data-slot='thread-list']",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/threads",
-            "query": {
-              "place": "{GLOBAL}",
-              "kind": "discussion",
-              "limit": "6"
-            },
-            "items": "/threads"
-          },
-          "itemSelector": "li[data-row-key]"
-        },
-        {
-          "id": "connections-relations",
-          "name": "Connections: Relations",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "property": "wdt:P144",
+          "id": "related-members",
+          "name": "Members",
+          "subjectView": "contents?node=series-works",
+          "selector": "[data-slot='relation-stream'][data-node='series-works']",
+          "itemSelector": "[role='listitem']",
+          "property": "wdt:P179",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
-              "property": "wdt:P144",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "property": "wdt:P179",
+              "limit": "12"
             },
             "items": "/links"
           },
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
+          }
+        },
+        {
+          "id": "related-episodes",
+          "name": "Episodes",
+          "subjectView": "contents?node=parts",
+          "selector": "[data-slot='relation-stream'][data-node='parts']",
+          "itemSelector": "[role='listitem']",
+          "property": "schema:isPartOf",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
+            "query": {
+              "property": "schema:isPartOf",
+              "limit": "12"
+            },
+            "items": "/links"
           },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']",
-          "heading": "Relations"
+          "sql": {
+            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
+            "params": ["subject", "property", "filter"]
+          }
+        },
+        {
+          "id": "discussion",
+          "name": "Discussion feed",
+          "subjectView": "discussion",
+          "selector": "#subject-community-feed",
+          "itemSelector": "ol > [data-feed-kind]",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/community",
+            "query": {
+              "kind": "all",
+              "sort": "newest",
+              "limit": "20"
+            },
+            "items": "/entries"
+          }
+        },
+        {
+          "id": "connections-relations",
+          "name": "Relations",
+          "subjectView": "relations?node=adaptations",
+          "selector": "[data-slot='relation-stream'][data-node='adaptations']",
+          "itemSelector": "[role='listitem']",
+          "property": "wdt:P144",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
+            "query": {
+              "property": "wdt:P144",
+              "limit": "12"
+            },
+            "items": "/links"
+          },
+          "sql": {
+            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
+            "params": ["subject", "property", "filter"]
+          }
         },
         {
           "id": "connections-characters",
-          "name": "Connections: Characters",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Characters",
+          "name": "Characters",
+          "subjectView": "characters?node=characters",
+          "selector": "[data-slot='relation-stream'][data-node='characters']",
+          "itemSelector": "[data-slot='character-directory-row']",
           "property": "schema:character",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/relations",
+            "publicRead": true,
             "query": {
               "property": "schema:character",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "limit": "12"
             },
             "items": "/relations"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
         },
         {
           "id": "connections-credits",
-          "name": "Connections: Credits / screenwriters",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Credits",
+          "name": "Credits / screenwriters",
+          "subjectView": "credits?node=credit-wdt-P58",
+          "selector": "[data-slot='relation-stream'][data-node='credit-wdt-P58']",
+          "itemSelector": "[data-statement], [data-work-cast-row]",
           "property": "wdt:P58",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/relations",
+            "publicRead": true,
             "query": {
               "property": "wdt:P58",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "limit": "8"
             },
             "items": "/relations"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
         }
       ]
     },
@@ -688,95 +636,38 @@
       "seedIdentity": { "provider": "bangumi", "sourceKey": "84148", "nativeType": "schema:Book" },
       "sections": [
         {
-          "id": "related-edition-of",
-          "name": "Related works: edition of",
-          "selector": "[data-slot='type-list']",
-          "heading": "edition of",
-          "property": "schema:exampleOfWork",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/relations",
-            "query": {
-              "property": "schema:exampleOfWork",
-              "limit": "12"
-            },
-            "items": "/relations"
-          },
-          "sql": {
-            "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
-            "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "literary-reader",
-          "name": "Literary reader: edition of",
-          "selector": "[data-slot='literary-reader']",
-          "native": {
-            "method": "POST",
-            "path": "/v1/pages:read",
-            "body": {
-              "target": {
-                "subject": "{subject}"
-              },
-              "languages": ["en"]
-            },
-            "items": "/catalogue/directions"
-          },
-          "itemSelector": "li"
-        },
-        {
-          "id": "editions",
-          "name": "Editions section",
-          "selector": "[data-slot='type-list']",
-          "heading": "Editions",
-          "property": "schema:exampleOfWork",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "schema:exampleOfWork",
-              "limit": "12"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
           "id": "synopsis",
           "name": "About / synopsis",
           "selector": "[data-slot='subject-summary']",
+          "itemSelector": "[data-slot='summary-disclosure'], #subject-summary-reading > .max-w-prose",
           "property": "schema:abstract",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements/schema:abstract"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-slot='summary-disclosure'], #subject-summary-reading > .max-w-prose"
+          }
         },
         {
           "id": "tags",
           "name": "Tags",
-          "selector": "[data-slot='subject-concept-tags']",
+          "selector": "[data-slot='book-tags'], [data-slot='subject-concept-tags']",
+          "itemSelector": "li[data-tag-index]",
           "property": "schema:genre",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements/schema:genre"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "li"
+          }
         },
         {
           "id": "ratings",
@@ -789,125 +680,137 @@
             "query": {
               "question": "{QUESTION}"
             },
-            "items": "/populations"
+            "items": "/populations",
+            "action": {
+              "disclosure": "work-rating-details"
+            }
           }
         },
         {
           "id": "reviews",
           "name": "Reviews",
           "selector": "[data-slot='review-list']",
+          "itemSelector": "li[data-row-key]",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/threads",
+            "publicRead": true,
             "query": {
               "place": "{GLOBAL}",
               "kind": "review",
-              "limit": "6"
+              "limit": "3"
             },
             "items": "/threads"
-          },
-          "itemSelector": "li[data-row-key]"
+          }
         },
         {
-          "id": "discussion",
-          "name": "Discussion",
-          "selector": "[data-slot='thread-list']",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/threads",
-            "query": {
-              "place": "{GLOBAL}",
-              "kind": "discussion",
-              "limit": "6"
-            },
-            "items": "/threads"
-          },
-          "itemSelector": "li[data-row-key]"
-        },
-        {
-          "id": "connections-relations",
-          "name": "Connections: Relations",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "property": "wdt:P144",
+          "id": "editions",
+          "name": "Editions section",
+          "subjectView": "editions?node=editions",
+          "selector": ":is([data-slot='relation-stream'], [data-slot='literary-window'])[data-node='editions']",
+          "itemSelector": "[role='listitem'], li[data-statement-id]",
+          "property": "schema:exampleOfWork",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
-              "property": "wdt:P144",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "property": "schema:exampleOfWork",
+              "limit": "12"
             },
             "items": "/links"
           },
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
+          }
+        },
+        {
+          "id": "discussion",
+          "name": "Discussion feed",
+          "subjectView": "discussion",
+          "selector": "#subject-community-feed",
+          "itemSelector": "ol > [data-feed-kind]",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/community",
+            "query": {
+              "kind": "all",
+              "sort": "newest",
+              "limit": "20"
+            },
+            "items": "/entries"
+          }
+        },
+        {
+          "id": "connections-relations",
+          "name": "Relations",
+          "subjectView": "relations?node=adaptations",
+          "selector": "[data-slot='relation-stream'][data-node='adaptations']",
+          "itemSelector": "[role='listitem']",
+          "property": "wdt:P144",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
+            "query": {
+              "property": "wdt:P144",
+              "limit": "12"
+            },
+            "items": "/links"
           },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']",
-          "heading": "Relations"
+          "sql": {
+            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
+            "params": ["subject", "property", "filter"]
+          }
         },
         {
           "id": "connections-credits",
-          "name": "Connections: Credits / authors",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Credits",
+          "name": "Credits / authors",
+          "subjectView": "credits?node=credit-schema-author",
+          "selector": "[data-slot='relation-stream'][data-node='credit-schema-author']",
+          "itemSelector": "[data-statement], [data-work-cast-row]",
           "property": "schema:author",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/relations",
+            "publicRead": true,
             "query": {
               "property": "schema:author",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
+              "limit": "8"
             },
             "items": "/relations"
           },
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
         }
       ]
     },
     {
       "id": "character",
-      "path": "/en/subjects/{subject}",
+      "path": "/en/subjects/{subject}#connections?stream=out%3Awdt%3AP22",
       "seedIdentity": { "provider": "bangumi", "sourceKey": "character:4", "nativeType": "wd:Q95074" },
       "sections": [
         {
           "id": "profile",
           "name": "Character profile",
           "selector": "[data-slot='character-reader']",
-          "itemSelector": "[data-fact-text]",
+          "itemSelector": "[data-slot='people-fact-window'] li[data-statement]",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements"
           }
         },
         {
-          "id": "discussion",
-          "name": "Discussion",
-          "selector": "[data-slot='thread-list']",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/threads",
-            "query": {
-              "place": "{GLOBAL}",
-              "kind": "discussion",
-              "limit": "6"
-            },
-            "items": "/threads"
-          },
-          "itemSelector": "li[data-row-key]"
-        },
-        {
           "id": "connections-father",
           "name": "Connections: father",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
+          "selector": "[data-slot='subject-connections'] > section[aria-labelledby='connections-relations']",
+          "heading": "Character identities and relationships",
+          "itemSelector": "[role='listitem'], [data-work-statement]",
           "property": "wdt:P22",
           "native": {
             "method": "GET",
@@ -923,15 +826,14 @@
           "sql": {
             "text": "SELECT count(*)::int AS n FROM semantic.candidate WHERE subject_id = $1::uuid AND property = $2",
             "params": ["subject", "property"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']",
-          "heading": "Character identities and relationships"
+          }
         },
         {
           "id": "connections-works",
           "name": "Connections: Work appearances",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
+          "selector": "[data-slot='subject-connections'] > section[aria-labelledby='connections-characters']",
           "heading": "Work appearances",
+          "itemSelector": "article[data-work-statement]",
           "property": "schema:character",
           "native": {
             "method": "GET",
@@ -947,14 +849,14 @@
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
         },
         {
           "id": "connections-voice",
           "name": "Connections: Voice performances",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Voice performances",
+          "selector": "[data-slot='subject-connections'] > section[aria-labelledby='connections-credits']",
+          "heading": "Performances",
+          "itemSelector": "article[data-work-statement]",
           "property": "wdt:P725",
           "native": {
             "method": "GET",
@@ -964,78 +866,58 @@
               "language": "en",
               "limit": "12",
               "context": "{GLOBAL}",
-              "filter": "{subject}"
+              "filter": "{subject}",
+              "qualifier": "wdt:P453"
             },
             "items": "/links"
           },
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
+        },
+        {
+          "id": "discussion",
+          "name": "Discussion feed",
+          "subjectView": "discussion",
+          "selector": "#subject-community-feed",
+          "itemSelector": "ol > [data-feed-kind]",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/community",
+            "query": {
+              "kind": "all",
+              "sort": "newest",
+              "limit": "20"
+            },
+            "items": "/entries"
+          }
         }
       ]
     },
     {
       "id": "person",
-      "path": "/en/subjects/{subject}",
+      "path": "/en/subjects/{subject}#connections?stream=out%3Awdt%3AP106",
       "seedIdentity": { "provider": "bangumi", "sourceKey": "person:1916", "nativeType": "schema:Person" },
       "sections": [
         {
           "id": "about",
           "name": "About this person",
           "selector": "[data-slot='person-reader-facts']",
-          "itemSelector": "[data-fact-text]",
+          "itemSelector": "[data-slot='people-fact-window'] li[data-statement]",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}",
+            "publicRead": true,
             "items": "/subject/statements"
           }
         },
         {
-          "id": "discussion",
-          "name": "Discussion",
-          "selector": "[data-slot='thread-list']",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/threads",
-            "query": {
-              "place": "{GLOBAL}",
-              "kind": "discussion",
-              "limit": "6"
-            },
-            "items": "/threads"
-          },
-          "itemSelector": "li[data-row-key]"
-        },
-        {
-          "id": "connections-credits",
-          "name": "Connections: Credits / Screenwriter of",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Credits",
-          "property": "wdt:P58",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/links",
-            "query": {
-              "property": "wdt:P58",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}"
-            },
-            "items": "/links"
-          },
-          "sql": {
-            "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
-            "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
-        },
-        {
           "id": "connections-occupation",
           "name": "Connections: occupation",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
+          "selector": "[data-slot='subject-connections'] > section[aria-labelledby='connections-relations']",
           "heading": "Relations",
+          "itemSelector": "[role='listitem'], [data-work-statement]",
           "property": "wdt:P106",
           "native": {
             "method": "GET",
@@ -1047,89 +929,60 @@
               "context": "{GLOBAL}"
             },
             "items": "/relations"
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
         },
         {
-          "id": "library-nav",
-          "name": "Library navigation",
-          "personas": ["member"],
-          "selector": "nav a[href*='/library']:not([href*='collections']), nav [role='link'][aria-disabled='true']",
-          "itemSelector": "a[href*='/library']:not([href*='collections'])",
+          "id": "discussion",
+          "name": "Discussion feed",
+          "subjectView": "discussion",
+          "selector": "#subject-community-feed",
+          "itemSelector": "ol > [data-feed-kind]",
           "native": {
             "method": "GET",
-            "path": "/v1/platform/exposure",
-            "items": "/admitted",
-            "admission": "library_entry.list"
-          },
-          "heading": "Library"
+            "path": "/v1/subjects/{subject}/community",
+            "query": {
+              "kind": "all",
+              "sort": "newest",
+              "limit": "20"
+            },
+            "items": "/entries"
+          }
         },
         {
-          "id": "collections-nav",
-          "name": "Collections navigation",
-          "personas": ["member"],
-          "selector": "nav a[href*='/library/collections'], nav [role='link'][aria-disabled='true']",
-          "itemSelector": "a[href*='/library/collections']",
-          "native": {
-            "method": "GET",
-            "path": "/v1/platform/exposure",
-            "items": "/admitted",
-            "admission": "collection.list"
-          },
-          "heading": "Collections"
-        }
-      ]
-    },
-    {
-      "id": "tag",
-      "path": "/en/subjects/{subject}",
-      "seedIdentity": {
-        "provider": "vndb",
-        "sourceKey": "g105",
-        "nativeType": "skos:Concept",
-        "namespace": "vndb.tag.cont"
-      },
-      "sections": [
-        {
-          "id": "works",
-          "name": "Works using this tag",
-          "selector": "[data-slot='type-list']",
-          "property": "schema:genre",
+          "id": "connections-credits",
+          "name": "Credits / Screenwriter of",
+          "subjectView": "works?node=credit-wdt-P58",
+          "selector": "[data-slot='relation-stream'][data-node='credit-wdt-P58']",
+          "itemSelector": "[data-statement], [data-work-cast-row]",
+          "property": "wdt:P58",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
-              "property": "schema:genre",
-              "limit": "24"
+              "property": "wdt:P58",
+              "limit": "8"
             },
             "items": "/links"
           },
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-slot='cover-card']"
-        },
-        {
-          "id": "discussion",
-          "name": "Discussion",
-          "selector": "[data-slot='thread-list']",
-          "native": {
-            "method": "GET",
-            "path": "/v1/subjects/{subject}/threads",
-            "query": {
-              "place": "{GLOBAL}",
-              "kind": "discussion",
-              "limit": "6"
-            },
-            "items": "/threads"
-          },
-          "itemSelector": "li[data-row-key]"
-        },
+          }
+        }
+      ]
+    },
+    {
+      "id": "tag",
+      "path": "/en/subjects/{subject}#connections?stream=in%3Awdt%3AP31",
+      "seedIdentity": { "provider": "vndb", "sourceKey": "g105", "nativeType": "skos:Concept", "namespace": "vndb.tag.cont" },
+      "sections": [
         {
           "id": "connections-releases",
           "name": "Connections: Releases of this type",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
+          "selector": "[data-slot='subject-connections'] > section[aria-labelledby='connections-relations']",
+          "heading": "Relations",
+          "itemSelector": "[role='listitem'], [data-work-statement]",
           "property": "wdt:P31",
           "native": {
             "method": "GET",
@@ -1140,38 +993,54 @@
               "limit": "12",
               "context": "{GLOBAL}"
             },
-            "items": "/links"
+            "items": "/links",
+            "action": {
+              "disclosure": "reading-overview-tools"
+            }
           },
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']",
-          "heading": "Relations"
+          }
         },
         {
-          "id": "connections-credits",
-          "name": "Connections: Credits / Screenwriter of",
-          "selector": "[data-slot='subject-connections'] > section[aria-labelledby]",
-          "heading": "Credits",
-          "property": "wdt:P58",
+          "id": "works",
+          "name": "Works using this tag",
+          "subjectView": "works?node=works",
+          "selector": "[data-slot='relation-stream'][data-node='works']",
+          "itemSelector": "[role='listitem'], [data-statement]",
+          "property": "schema:genre",
           "native": {
             "method": "GET",
             "path": "/v1/subjects/{subject}/links",
+            "publicRead": true,
             "query": {
-              "property": "wdt:P58",
-              "language": "en",
-              "limit": "12",
-              "context": "{GLOBAL}",
-              "filter": "{subject}"
+              "property": "schema:genre",
+              "limit": "12"
             },
             "items": "/links"
           },
           "sql": {
             "text": "SELECT COALESCE(SUM(value), 0)::int AS n FROM semantic.inbound_link_count WHERE route = ((get_byte(uuid_send($1::uuid), 10) * 256) + get_byte(uuid_send($1::uuid), 11)) AND subject_id = $1::uuid AND context_id = '00000000-0000-8000-8000-000000000000'::uuid AND property = $2 AND filter_value = $3::uuid",
             "params": ["subject", "property", "filter"]
-          },
-          "itemSelector": "[data-work-statement], [data-slot='cover-card'], [data-row-key], [data-slot='list-row']"
+          }
+        },
+        {
+          "id": "discussion",
+          "name": "Discussion feed",
+          "subjectView": "discussion",
+          "selector": "#subject-community-feed",
+          "itemSelector": "ol > [data-feed-kind]",
+          "native": {
+            "method": "GET",
+            "path": "/v1/subjects/{subject}/community",
+            "query": {
+              "kind": "all",
+              "sort": "newest",
+              "limit": "20"
+            },
+            "items": "/entries"
+          }
         }
       ]
     },
@@ -1182,17 +1051,19 @@
         {
           "id": "results",
           "name": "Results for Steins",
-          "selector": "[data-slot='discovery-results']",
-          "itemSelector": "[data-slot='list-row-link']",
+          "selector": "[data-search-page-settled] section[data-search-results]:not(:has([inert]))",
+          "itemSelector": "li[data-search-hit]",
           "native": {
             "method": "POST",
             "path": "/v1/subjects:search",
+            "publicRead": true,
             "body": {
               "representation": "discovery-v1",
               "text": "Steins",
-              "limit": 100,
+              "limit": 10,
               "languages": ["en"],
               "descriptions": true,
+              "emptyRecoveryActions": [{ "kind": "edit-query" }],
               "kindPage": {
                 "limit": 8
               }
@@ -1202,23 +1073,25 @@
         },
         {
           "id": "kinds",
-          "name": "Result kinds / counts",
-          "selector": "[data-slot='view-tabs'], [data-slot='discovery-results']",
-          "itemSelector": "[data-slot=count]",
+          "name": "Result type shortcuts",
+          "selector": "[data-search-page-settled]:has(section[data-search-results])",
+          "itemSelector": "nav[aria-labelledby] a[href*='kinds=']",
           "native": {
             "method": "POST",
             "path": "/v1/subjects:search",
+            "publicRead": true,
             "body": {
               "representation": "discovery-v1",
               "text": "Steins",
-              "limit": 100,
+              "limit": 10,
               "languages": ["en"],
               "descriptions": true,
+              "emptyRecoveryActions": [{ "kind": "edit-query" }],
               "kindPage": {
                 "limit": 8
               }
             },
-            "items": "/kindPage/values"
+            "items": "/kinds/values"
           }
         }
       ]
@@ -1230,11 +1103,12 @@
         {
           "id": "discovery",
           "name": "Public Collection discovery",
-          "selector": "[data-slot='discovery-results'], main",
-          "itemSelector": "[data-slot='cover-card'], [data-slot='list-row-link']",
+          "selector": "[data-slot='public-collection-discovery-result-region']",
+          "itemSelector": "li[data-directory-entry]",
           "native": {
             "method": "POST",
             "path": "/v1/subjects:search",
+            "publicRead": true,
             "body": {
               "representation": "discovery-v1",
               "limit": 24,
@@ -1266,23 +1140,48 @@
     },
     {
       "id": "library",
-      "path": "/en/library",
+      "path": "/en/library?orderBy=lastActivity&direction=desc",
       "personas": ["member"],
       "sections": [
         {
           "id": "shelf",
           "name": "Personal library shelf",
-          "personas": ["member"],
-          "selector": "main, [data-slot='cover-grid'], [data-slot='cover-card']",
-          "itemSelector": "[data-slot='cover-card'], [data-slot='list-row']",
+          "selector": "section[aria-labelledby='tracked-entries-heading']:not([hidden])",
+          "itemSelector": "[data-personal-library-shelf-focus] [data-shelf-entry-identity]",
           "native": {
             "method": "GET",
             "path": "/v1/libraryEntries",
             "query": {
               "view": "FULL",
-              "limit": "20"
+              "limit": "20",
+              "page": "1",
+              "orderBy": "lastActivity",
+              "direction": "desc"
             },
             "items": "/libraryEntries"
+          }
+        }
+      ]
+    },
+    {
+      "id": "following",
+      "path": "/en/library/following",
+      "personas": ["member"],
+      "sections": [
+        {
+          "id": "follows",
+          "name": "Followed targets",
+          "selector": "article:has(nav[aria-label='Target kind'])",
+          "heading": "Following",
+          "itemSelector": "[data-follow-target-type]",
+          "native": {
+            "method": "GET",
+            "path": "/v1/follows",
+            "query": {
+              "view": "FULL",
+              "limit": "20"
+            },
+            "items": "/follows"
           }
         }
       ]

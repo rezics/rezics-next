@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { Type, type Static } from 'typebox';
 import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 
@@ -44,47 +45,55 @@ const pending = Type.Object({
 });
 // Only the private seek position and exact Content locators can cross preparation requests.
 const reviewId = Type.String({ minLength: 36, maxLength: 36 });
-const reviewWindow = Type.Object({
-  position: Type.String({ minLength: 1, maxLength: LIST_CURSOR_BOUNDS.default.maxTokenLength }),
-  retained: Type.Array(
-    Type.Object({ threadId: reviewId, workId: reviewId, publishedAt: Type.String({ minLength: 1, maxLength: 64 }) }),
-    { maxItems: 12 },
-  ),
-});
-export type ZoneReviewWindow = Static<typeof reviewWindow>;
-const position = Type.Object({
-  basis: Type.String(),
-  // The classification owner validates its bounded witness locators against its current basis on every use.
-  book: Type.Optional(Type.Unknown()),
-  reviews: Type.Optional(reviewWindow),
-  after: Type.Union([key, Type.Null()]),
-  rows: Type.Array(candidate),
-  pending: Type.Optional(pending),
-  discovery: Type.Optional(
+function reviewWindow() {
+  return memoizedValue(reviewWindow, () =>
     Type.Object({
-      next: Type.Number(),
+      position: Type.String({ minLength: 1, maxLength: LIST_CURSOR_BOUNDS.default.maxTokenLength }),
+      retained: Type.Array(
+        Type.Object({ threadId: reviewId, workId: reviewId, publishedAt: Type.String({ minLength: 1, maxLength: 64 }) }),
+        { maxItems: 12 },
+      ),
+    }),
+  );
+}
+export type ZoneReviewWindow = Static<ReturnType<typeof reviewWindow>>;
+export function ZonePagePositionSchema() {
+  return memoizedValue(ZonePagePositionSchema, () => {
+    const position = Type.Object({
+      basis: Type.String(),
+      // The classification owner validates its bounded witness locators against its current basis on every use.
+      book: Type.Optional(Type.Unknown()),
+      reviews: Type.Optional(reviewWindow()),
+      after: Type.Union([key, Type.Null()]),
       rows: Type.Array(candidate),
-      covered: Type.Union([key, Type.Null()]),
+      pending: Type.Optional(pending),
+      discovery: Type.Optional(
+        Type.Object({
+          next: Type.Number(),
+          rows: Type.Array(candidate),
+          covered: Type.Union([key, Type.Null()]),
+          exhausted: Type.Boolean(),
+        }),
+      ),
       exhausted: Type.Boolean(),
-    }),
-  ),
-  exhausted: Type.Boolean(),
-});
-const locator = Type.Object({ generation: Type.String(), revision: Type.String() });
-export const ZonePagePositionSchema = Type.Object({
-  reads: Type.Record(Type.String(), position),
-  predecessor: Type.Optional(locator),
-  anchor: Type.Optional(locator),
-  replay: Type.Optional(
-    Type.Object({
-      locator,
-      key: Type.String(),
-      position: Type.Object({
-        basis: Type.String(),
-        rows: Type.Array(Type.Object({ id: Type.String(), source: Type.Number() }), { maxItems: 100 }),
-        exhausted: Type.Boolean(),
-      }),
-      next: nullableText,
-    }),
-  ),
-});
+    });
+    const locator = Type.Object({ generation: Type.String(), revision: Type.String() });
+    return Type.Object({
+      reads: Type.Record(Type.String(), position),
+      predecessor: Type.Optional(locator),
+      anchor: Type.Optional(locator),
+      replay: Type.Optional(
+        Type.Object({
+          locator,
+          key: Type.String(),
+          position: Type.Object({
+            basis: Type.String(),
+            rows: Type.Array(Type.Object({ id: Type.String(), source: Type.Number() }), { maxItems: 100 }),
+            exhausted: Type.Boolean(),
+          }),
+          next: nullableText,
+        }),
+      ),
+    });
+  });
+}

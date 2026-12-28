@@ -10,18 +10,14 @@ import { collectionViewerActionHref } from '../../../../subject/collection-retur
 import { subjectViewHref } from '../../../../subject/subject-href';
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { useCollectionDraftNavigation } from '../../editor/collection-draft-navigation';
+import { saveReading } from './reading-shelf';
+import { shelfLabels } from './reading-shelf-labels';
+import { useReadingShelf, useShelfRevision, useShelfVisit } from './use-reading-shelf';
 import { readingSession } from './session-file';
 import { PreparationDownload } from './session-file-review';
 import { readingDate, type ReadingTarget } from '../../reading-schedule';
 import type { SharedCollectionMember } from './guide-start-query';
-import {
-  changeSession,
-  questionLimit,
-  savedSessions,
-  sessionKey,
-  type Session,
-  type SessionNote,
-} from './session-notes';
+import { questionLimit, savedSessions, sessionKey, type Session, type SessionNote } from './session-notes';
 
 export function SessionPreparation({
   page,
@@ -33,7 +29,11 @@ export function SessionPreparation({
   href: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const { owner } = useReadingShelf();
+  const [editing, setEditing] = useState<string | null>();
+  // A draft started as a guest belongs to the browser even if a session arrives.
+  const shelf = editing === null ? null : owner;
+  const dirty = editing !== undefined && editing === shelf;
   const session = readingSession(page, target);
   if (!session) return null;
   const { subject } = page.member;
@@ -66,20 +66,36 @@ export function SessionPreparation({
       <details onToggle={(event) => setOpen(event.currentTarget.open)}>
         <LibraryDisclosureSummary className="font-medium">{m.collection_session_prepare()}</LibraryDisclosureSummary>
         {(open || dirty) && (
-          <Preparation key={JSON.stringify(session)} session={session} open={open} setDirty={setDirty} />
+          <Preparation
+            key={JSON.stringify([session, shelf])}
+            session={session}
+            owner={shelf}
+            open={open}
+            setEditing={setEditing}
+          />
         )}
       </details>
     </div>
   );
 }
 
-export function ForgetSession({ row, forgotten }: { row: SessionNote; forgotten: () => void }) {
-  const [confirm, setConfirm] = useState(false);
+export function ForgetSession({
+  row,
+  forgotten,
+  owner,
+}: {
+  row: SessionNote;
+  forgotten: () => void;
+  owner: string | null;
+}) {
+  const signal = useShelfVisit(owner);
+  const [confirming, setConfirm] = useState<SessionNote>();
+  const confirm = confirming === row;
   const [error, setError] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-x-2">
       {confirm && (
-        <Button type="button" variant="ghost" className="ui-control" onClick={() => setConfirm(false)}>
+        <Button type="button" variant="ghost" className="ui-control" onClick={() => setConfirm(undefined)}>
           {m.library_collection_cancel()}
         </Button>
       )}
@@ -87,10 +103,10 @@ export function ForgetSession({ row, forgotten }: { row: SessionNote; forgotten:
         type="button"
         variant={confirm ? 'destructive' : 'ghost'}
         className="ui-control h-auto whitespace-normal"
-        onClick={() => {
-          if (!confirm) setConfirm(true);
-          else if (changeSession(row, row, null) === 'saved') {
-            setConfirm(false);
+        onClick={async () => {
+          if (!confirm) setConfirm(row);
+          else if ((await saveReading(owner, row, row, null, signal())) === 'saved') {
+            setConfirm(undefined);
             forgotten();
           } else setError(true);
         }}
@@ -105,20 +121,25 @@ export function ForgetSession({ row, forgotten }: { row: SessionNote; forgotten:
 function Preparation({
   session,
   open,
-  setDirty,
+  setEditing,
+  owner,
 }: {
   session: Session;
   open: boolean;
-  setDirty: (dirty: boolean) => void;
+  setEditing: (shelf: string | null | undefined) => void;
+  owner: string | null;
 }) {
+  const revision = useShelfRevision();
+  const signal = useShelfVisit(owner);
+  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const [previous, setPrevious] = useState(() =>
-    savedSessions()?.find((row) => sessionKey(row) === sessionKey(session)),
+    savedSessions(owner)?.find((row) => sessionKey(row) === sessionKey(session)),
   );
   const changed = previous && (previous.chapter !== session.chapter || previous.target !== session.target);
   const [finished, setFinished] = useState(!changed && !!previous?.finished);
   const [question, setQuestion] = useState(previous?.question ?? '');
-  const [result, setResult] = useState<ReturnType<typeof changeSession>>();
+  const [result, setResult] = useState<Awaited<ReturnType<typeof saveReading>>>();
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (result) feedback.current?.scrollIntoView({ block: 'nearest' });
@@ -127,8 +148,26 @@ function Preparation({
   const retargeted = previous && previous.target !== session.target;
   const dirty = question !== (previous?.question ?? '') || finished !== (!changed && !!previous?.finished);
   useEffect(() => {
-    setDirty(dirty);
-  }, [dirty, setDirty]);
+    setEditing(dirty ? owner : undefined);
+  }, [dirty, owner, setEditing]);
+  function reload(row: SessionNote | undefined) {
+    setPrevious(row);
+    setQuestion(row?.question ?? '');
+    setFinished(row?.chapter === session.chapter && row.target === session.target && row.finished);
+    setResult(undefined);
+  }
+  useEffect(() => {
+    const incoming = savedSessions(owner)?.find((row) => sessionKey(row) === sessionKey(session));
+    if (
+      busy ||
+      (incoming
+        ? previous && (Object.keys(incoming) as (keyof SessionNote)[]).every((key) => incoming[key] === previous[key])
+        : !previous)
+    )
+      return;
+    if (dirty) setResult('changed');
+    else reload(incoming);
+  }, [revision, busy, owner, session, previous, dirty]);
   const navigation = useCollectionDraftNavigation({
     dirty,
     locked: false,
@@ -143,7 +182,7 @@ function Preparation({
   return (
     <div className="space-y-2 py-2 wrap-anywhere">
       {navigation}
-      <p className="text-muted-foreground">{m.collection_session_scope()}</p>
+      <p className="text-muted-foreground">{owner ? shelfLabels().scope : m.collection_session_scope()}</p>
       {moved && (
         <p className="border-s-2 ps-3" role="status">
           {m.collection_plan_was({
@@ -167,7 +206,7 @@ function Preparation({
           maxLength={questionLimit}
           autoComplete="off"
           spellCheck={false}
-          readOnly={!!retargeted}
+          readOnly={busy || !!retargeted}
           onChange={(event) => {
             setQuestion(event.target.value);
             setResult(undefined);
@@ -177,6 +216,7 @@ function Preparation({
       {!retargeted && (
         <label className="ui-control flex cursor-pointer items-center gap-2">
           <Checkbox
+            disabled={busy}
             checked={finished}
             onCheckedChange={(value) => {
               setFinished(!!value);
@@ -191,18 +231,22 @@ function Preparation({
           <Button
             type="button"
             className="ui-control h-auto whitespace-normal"
-            onClick={() => {
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
               const next = { ...session, finished, question };
-              const result = changeSession(session, previous, next);
+              const result = await saveReading(owner, session, previous, next, signal());
+              setBusy(false);
               if (result === 'saved') setPrevious(next);
               setResult(result);
             }}
           >
-            {m.collection_session_save()}
+            {owner ? shelfLabels().save : m.collection_session_save()}
           </Button>
         )}
-        {previous && (
+        {previous && !busy && (
           <ForgetSession
+            owner={owner}
             row={previous}
             forgotten={() => {
               input.current?.focus();
@@ -221,8 +265,30 @@ function Preparation({
       )}
       {result && result !== 'saved' && (
         <p ref={feedback} role="alert">
-          {result === 'full' ? m.collection_session_full() : m.collection_session_error()}
+          {result === 'full'
+            ? m.collection_session_full()
+            : result === 'changed'
+              ? m.collection_transfer_changed()
+              : owner
+                ? shelfLabels().failed
+                : m.collection_session_error()}
         </p>
+      )}
+      {result === 'changed' && (
+        <div>
+          <p>{m.collection_session_lost()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              reload(savedSessions(owner)?.find((row) => sessionKey(row) === sessionKey(session)));
+              input.current?.focus();
+            }}
+          >
+            {m.library_collection_reload()}
+          </Button>
+        </div>
       )}
       <PreparationDownload
         row={retargeted && previous ? previous : { ...session, finished, question }}

@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { useStudyText } from './reading-sync';
 import type { PassageKey } from './passage-directory-read';
 import { gradeLabel, studyReference } from './study-content';
 import { logLimit, passageId, type Deck, type StudyCard } from './study-deck';
@@ -25,6 +26,7 @@ const pageSize = 6;
 const control = 'h-auto min-h-9 max-w-full py-1 whitespace-normal';
 
 export function StudyLog({ deck, current, locale, busy, cancel, record, open, start }: Props) {
+  const sync = useStudyText();
   const { cards, log } = deck;
   const [confirm, setConfirm] = useState(false);
   const [only, setOnly] = useState(false);
@@ -53,7 +55,11 @@ export function StudyLog({ deck, current, locale, busy, cancel, record, open, st
       </Button>
     </div>
   );
-  const scope = <p className="text-muted-foreground">{m.study_log_scope({ limit: logLimit })}</p>;
+  const scope = (
+    <p className="text-muted-foreground">
+      {sync?.log.replace('{count}', String(logLimit)) ?? m.study_log_scope({ limit: logLimit })}
+    </p>
+  );
   if (!log)
     return (
       <>
@@ -76,13 +82,11 @@ export function StudyLog({ deck, current, locale, busy, cancel, record, open, st
   const visible = Math.max(1, Math.min(page, pages));
   const offset = (visible - 1) * pageSize;
   const rows = ranked
-    ? missed
-        .slice(offset, offset + pageSize)
-        .map(({ card, latest, reviews, misses }) => ({
-          card,
-          entry: latest,
-          counts: m.study_history({ reviews, misses }),
-        }))
+    ? missed.slice(offset, offset + pageSize).map(({ card, latest, reviews, misses }) => ({
+        card,
+        entry: latest,
+        counts: m.study_history({ reviews, misses }),
+      }))
     : recent.slice(offset, offset + pageSize).map((row) => ({ ...row, counts: undefined }));
   const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
   const periods = { today: m.study_log_today(), week: m.study_log_week(), all: m.study_log_all() };
@@ -190,7 +194,9 @@ export function StudyLog({ deck, current, locale, busy, cancel, record, open, st
       <div className="flex flex-wrap items-center gap-2 border-t pt-2">
         {confirm ? (
           <>
-            <p role="alert">{m.study_log_confirm()}</p>
+            <p role="alert">
+              {m.study_log_confirm()} {sync?.changes}
+            </p>
             <Button
               variant="destructive"
               className={control}

@@ -3,12 +3,14 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { sheetPrivacy } from './decision-privacy';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { downloadLocalBlob } from '../shell/local-download';
 import { useSubjectLabels } from '../subject/public-labels';
-import { pairKey, readSheetFile, sheetFile, sheetLimit, type DecisionStore, type Sheet } from './decision-store';
+import { pairKey, readSheetFile, sheetFile, sheetLimit, type Sheet } from './decision-data';
+import { type DecisionStore, useSheetReview } from './decision-store';
 import { direction, mismatchNames } from './report-facts';
 import { checkRequirement, requirementFacts, type Evidence } from './requirement';
 import { help, row } from './shared';
@@ -36,6 +38,7 @@ function blockImport(store: DecisionStore, sheet: Sheet) {
 
 export function SheetFile({ accountId, store, dirty }: Props & { dirty?: boolean }) {
   const [open, setOpen] = useState(false);
+  useSheetReview(store, open);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
@@ -131,7 +134,7 @@ function Transfer({ accountId, store }: Props) {
       if (!omit && scopes.includes(undefined)) return setError(m.benchmark_sheet_missing());
       const accepted = { pair, rows: rows.filter((_, i) => scopes[i]), note: include ? sheet.note : '' };
       if (incoming) {
-        if (!store.save(accepted)) setError(m.benchmark_sheet_storage());
+        if (!(await store.save(accepted, signal))) setError(m.benchmark_sheet_storage());
       } else {
         downloadLocalBlob(sheetFile(accepted), 'rezics-decision-sheet.json');
         setMessage(m.thread_portable_download_started());
@@ -174,6 +177,7 @@ function Transfer({ accountId, store }: Props) {
               )}
             </>
           )}
+          {review.incoming && store.enabled && <p className={help}>{sheetPrivacy(true)}</p>}
           <div className={row}>
             <Button
               type="button"
@@ -181,7 +185,11 @@ function Transfer({ accountId, store }: Props) {
               disabled={missing && !omit}
               onClick={() => void check(review.sheet, review)}
             >
-              {review.incoming ? m.benchmark_file_add() : m.benchmark_file_download()}
+              {review.incoming
+                ? store.enabled
+                  ? m.benchmark_sheet_save()
+                  : m.benchmark_file_add()
+                : m.benchmark_file_download()}
             </Button>
           </div>
         </>

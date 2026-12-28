@@ -7,7 +7,7 @@ import { SPOILER_PROPERTY } from '../../pages/values';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { literaryGrain, type LiteraryDefinitions } from '../literary-reader/model';
 import { editionTranslatorProperty } from '../literary-reader/presentation';
-import { LiteraryAssertionView, LiteraryStatus } from '../literary-reader/sections';
+import { LiteraryAssertionView, LiteraryStatus } from '../literary-reader/assertion';
 import { editionTranslatorReturn } from './destinations';
 import { creditAssertion } from './model';
 

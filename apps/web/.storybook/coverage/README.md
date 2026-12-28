@@ -8,7 +8,7 @@ Locate a story by outcome. The tables distinguish available fixtures from missin
 - **[Accounts, organizations and staff](accounts.md)** Check the active viewer, account recovery, route guards and privileged actions.
 - **[Discussions, notices and messages](community.md)** Trace publication and return paths across posts, the Inbox and direct messages.
 - **[Check-in and economy](economy.md)** Check participation rewards, private auctions, Wallet access, offers and orders.
-- **[Collections, saved items and sharing](collections.md)** Check a shared item as a different viewer, including refusal and recovery.
+- **[Collections, saved items and sharing](collections.md)** [Browse the public directory](collections.md#public-directory). Check a shared item as a different viewer, including refusal and recovery.
 - **[Library and progress](library.md)** [Edit one saved answer](library.md#my-ratings). Check private copies, loans, follows, import, progress and undo.
 - **[Realms and Zones](realms.md)** [Choose a reading group](realms.md#realm-directory), check membership and compare community readings.
 - **[Subjects and sources](subjects.md)** [Choose a model, sprite or software file](subjects.md#creative-assets-and-software), [rate a book or assess a tag](subjects.md#ratings-and-classification). Trace sources and relations.
@@ -26,6 +26,9 @@ Link each example as `apps/web/src/stories/<area>/<feature>/<file>#<export>`.
 A `missing` cell records a gap. Reserve `planned: <dependency>` for an outcome waiting on an API.
 The tables are the inventory of these gaps. A fixture only covers the state it actually renders.
 The router owns the route inventory. A page may embed a region covered by its own pattern story.
+
+To compare the seeded reader and its Kernel response, follow the [page data check](../../../../scripts/docs/page-data.md#compare-a-visit).
+Use the same action and viewer as the story. Storybook supplies fixtures. The running stack supplies the native evidence.
 
 Each preview keeps its interface language in its own document. Check a second preview in a different
 language, then open a menu in the first one. Its labels, links and actions must keep the original locale.
@@ -52,7 +55,7 @@ starting point. The source links identify what to review. They carry no claim of
 | Switch browser workspaces | apps/browser-extension/src/stories/workspace.stories.tsx#ResearchDesk | Find the field journal in Coastal archive. Switch to Personal, then return and open the same workspace. |
 | Review a browser resource | apps/browser-extension/src/stories/local-links.stories.tsx#MovedFile | Replace a file link without changing its display name. Compare the destination review in apps/browser-extension/src/stories/remote.stories.tsx#SavedDestination before reconnecting. |
 | Review an agent request | apps/browser-extension/src/stories/agents.stories.tsx#ConcurrentRequests | Inspect the ferry excerpt, take over the tab and resume to review the updated departure. |
-| Resume a game | apps/launcher/src/renderer/installed-games.stories.tsx#ReturningPlayer | Edit a journal entry in apps/launcher/src/plugins/visual-novel/journal.stories.tsx#SaveRoute and recover a concurrent edit in apps/launcher/src/plugins/visual-novel/journal.stories.tsx#ReloadAfterConflict. |
+| Resume a game | apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx#ReturningPlayer | Edit a journal entry in apps/launcher/src/plugins/visual-novel/journal.stories.tsx#SaveRoute and recover a concurrent edit in apps/launcher/src/plugins/visual-novel/journal.stories.tsx#ReloadAfterConflict. |
 | Review an installation | apps/launcher/src/renderer/package-install-review.stories.tsx#ChangesReady | Compare the update with the new package. Cancel a pending download in apps/launcher/src/renderer/package-install-review.stories.tsx#CancelDownloadWithKeyboard. |
 | Compare chapter placements | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#Editions | Follow the selected Post revision in apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#EditionPlacements. Try apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#Afterwords for an ambiguous reading. |
 | Compare two Subjects | apps/web/src/stories/catalogue/work-relationships/subject-comparison.stories.tsx#FilmAndRecording | Separate same-name credits. Follow the roles and supporting evidence in apps/web/src/stories/catalogue/work-relationships/subject-comparison.stories.tsx#AlbumAndConcert. |

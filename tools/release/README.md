@@ -60,6 +60,10 @@ migrations and operator commands. The frozen install needs every workspace manif
 development dependencies for Reylo and dbmate. Account reads `contracts/actions.json` directly.
 Main generates its OpenAPI response from mounted routes.
 
+The [native build](Dockerfile) loads the entry modules and offline queries as the runtime user with
+networking disabled. It also reads Account bindings and checks migration tools and shared Platform files.
+Keep service startup behind `import.meta.main` and exercise deferred entry modules in the same offline step.
+
 ## Production operator
 
 Use a trusted Linux checkout of this repository. Run mutations from a clean, reviewed release tool revision that has landed on dev.

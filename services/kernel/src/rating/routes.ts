@@ -77,16 +77,14 @@ import { personalInventory } from './personal-inventory.ts';
 import { personalQuestions } from './personal-questions.ts';
 import {
   PersonalDirectoryInput,
-  PersonalDirectoryPage,
+  personalQuestionPages,
   PersonalAnswersInput,
-  PersonalAnswersPage,
   PersonalQuestionTransition,
   PersonalQuestionInput,
   PersonalQuestionCreated,
   PersonalQuestionQuery,
   PersonalAnswerInput,
   PersonalAnswerSaved,
-  PersonalQuestionPage,
 } from './personal-question-schemas.ts';
 import { createOwnVotesReader } from './own-votes-page.ts';
 import {
@@ -301,6 +299,7 @@ function voteView(vote: Vote) {
 /** Private account-owned vote transport. Commands remain responsible for partition ownership and current account state. */
 /** HTTP registrations are data; composition inspects these before mounting handlers. */
 export function ratingRouteDeclarations() {
+  const { PersonalDirectoryPage, PersonalAnswersPage, PersonalQuestionPage } = personalQuestionPages();
   return {
     personalDirectory: {
       method: 'POST' as const,
@@ -374,7 +373,7 @@ export function ratingRouteDeclarations() {
       method: 'GET' as const,
       path: '/v1/me/rating-votes' as const,
       options: {
-        query: OwnVotesPageQuerySchema,
+        query: OwnVotesPageQuerySchema(),
         response: { 200: OwnVotesPageSchema(), ...aggregateFailures() },
         detail: detail('rating.own_votes_page'),
       },

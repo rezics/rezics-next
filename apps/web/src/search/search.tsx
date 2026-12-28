@@ -2898,6 +2898,5 @@ function LoadedRealmCatalogueSearch({
 }
 
 // Retain current callers while the reusable region owns the only query implementation.
-export { ShellSearch } from './header-search/shell-search';
 export { ScopeChip } from './header-search/scope-chip';
 export type { SearchScope, SearchScopeKind } from './header-search/types';

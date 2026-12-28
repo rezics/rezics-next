@@ -38,8 +38,7 @@ import { withRequestDeadline } from '../request/deadline.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
 import { readAccountDiscoveryWitness } from './native-bindings.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
-import type { ColdEnrollmentStage } from '../semantic/public-filter-coverage-baseline.ts';
-import type { PublicFilterConsumer } from '../semantic/index.ts';
+import type { ColdEnrollmentStage, PublicFilterConsumer } from '../semantic/index.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import type {
   SearchNativePublicationCompletionReader,
@@ -210,9 +209,6 @@ const SUBJECT_VALIDATION_CHECKPOINT_BYTES = 4096;
 const SUBJECT_VALIDATION_RECHECK_INPUTS = 6 * PAGE + 1;
 const SUBJECT_VALIDATION_RECHECK_SQL_BYTES = 4096;
 const SUBJECT_CUT_AUTHORITY_INPUTS = 32;
-// Only a sparse cut reads the writer revisions. Replace the former four
-// physical keys in its allowance, retaining the separate engine-only cost.
-const SUBJECT_SPARSE_CUT_AUTHORITY_INPUTS = SUBJECT_CUT_AUTHORITY_INPUTS - 4 + SUBJECT_REPAIR_LANES;
 // Raw cuts each read a key and its owner. The inline proof also reserves
 // the Source lookahead for each home, the writer's three inputs and a hit.
 const SUBJECT_CUT_INPUTS_PER_KEY = 2 * 2 + 2 + 3 + 1;
@@ -2375,6 +2371,9 @@ export function createSearchGenerationPublication(
     await save(client, job, meter);
   }
 
+  // Only a sparse cut reads the writer revisions. Replace the former four
+  // physical keys in its allowance, retaining the separate engine-only cost.
+  const SUBJECT_SPARSE_CUT_AUTHORITY_INPUTS = SUBJECT_CUT_AUTHORITY_INPUTS - 4 + SUBJECT_REPAIR_LANES;
   function subjectCutLimit(meter: Meter, closeInIntent = false) {
     const bookends = (closeInIntent ? 1 : 2) * (SUBJECT_SPARSE_CUT_AUTHORITY_INPUTS + 2);
     // Reserve one exact physical count and the normal target/frontier save.

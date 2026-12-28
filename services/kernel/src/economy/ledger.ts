@@ -189,13 +189,17 @@ function available(position: Pick<Position, 'posted' | 'held' | 'restricted'>): 
   return BigInt(position.posted) - BigInt(position.held) - BigInt(position.restricted);
 }
 
-const walletBalanceColumns = pg`asset.asset_id AS id, asset.scale, asset.transferable,
+let cachedColumns: ReturnType<typeof pg> | undefined;
+function balanceColumns() {
+  return (cachedColumns ??= pg`asset.asset_id AS id, asset.scale, asset.transferable,
   COALESCE(position.account_role, 'wallet') AS "accountRole",
   COALESCE(position.posted, 0)::text AS posted, COALESCE(position.held, 0)::text AS held,
   (CASE WHEN program.expires_at <= statement_timestamp()
     THEN COALESCE(position.posted - position.held, 0)
     ELSE COALESCE(position.restricted, 0) END)::text AS restricted,
-  COALESCE(pending.units, 0)::text AS pending`;
+  COALESCE(pending.units, 0)::text AS pending`);
+}
+
 function walletBalanceJoins(account: ReturnType<typeof pg>) {
   return pg`LEFT JOIN economy.asset_program AS program
     ON program.book_id = asset.book_id AND program.asset_id = asset.asset_id
@@ -605,6 +609,7 @@ export function createEconomyLedger(
   bookId: string,
 ): EconomyLedger & NativeFundingLedger & { creatorClearing: CreatorClearing } {
   if (!isEconomyBookId(bookId)) throw new TypeError('Invalid Economy book ID');
+  const walletBalanceColumns = balanceColumns();
 
   function listBalances(
     input: EconomyPageRequest,

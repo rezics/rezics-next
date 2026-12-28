@@ -115,6 +115,46 @@ test('requires owner integration of divergent dev and publishes the exact review
   expect(existsSync(f.work)).toBe(false);
 });
 
+test('a moved story identifies the still-cited path at publication without changing the reviewed tip', () => {
+  const f = fixture();
+  const old = 'apps/web/src/old.stories.tsx';
+  const inventory = 'apps/web/.storybook/coverage/library.md';
+  mkdirSync(join(f.work, 'apps/web/src'), { recursive: true });
+  mkdirSync(join(f.work, 'apps/web/.storybook/coverage'), { recursive: true });
+  f.commit(f.work, old, 'export const Guest = {}');
+  const retired = 'apps/web/src/retired.tsx';
+  f.commit(f.work, retired, 'export const page = true;');
+  f.commit(f.work, inventory, `| ${old}#Guest |`);
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.work, 'mv', old, 'apps/web/src/current.stories.tsx');
+  git(f.work, 'rm', retired);
+  mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  f.commit(
+    f.work,
+    'docs/architecture/modules.json',
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [{ path: 'apps/web/src', extensions: ['.tsx'], exclude: ['**/*.stories.*'] }],
+      modules: [{ id: 'web', paths: ['apps/web/src/owned.tsx'], publicEntries: [retired] }],
+    }),
+  );
+  f.commit(f.work, 'apps/web/src/owned.tsx', 'export const page = true;');
+  f.commit(f.work, 'apps/web/src/unowned.tsx', 'export const orphan = true;');
+  mkdirSync(join(f.work, 'packages/new/src'), { recursive: true });
+  f.commit(f.work, 'packages/new/src/index.ts', 'export const value = 1;');
+  const tip = git(f.work, 'rev-parse', 'HEAD');
+  const result = f.finish();
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(inventory + ':1');
+  expect(result.message).toContain('removed ' + retired + ' — still listed in web.publicEntries');
+  expect(result.message).toContain(old);
+  expect(result.message).toContain('apps/web/src/unowned.tsx');
+  expect(result.message).toContain('missing source root for packages/new/src');
+  expect(result.message).not.toContain('apps/web/src/owned.tsx');
+  expect(result.message).not.toContain('current.stories.tsx');
+  expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
+});
+
 test('merges local dev before pushing and preserves disjoint primary edits', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');

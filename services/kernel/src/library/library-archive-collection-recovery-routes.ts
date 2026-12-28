@@ -24,39 +24,54 @@ const closed = { additionalProperties: false } as const;
 const text = t.String();
 const nullableText = t.Union([text, t.Null()]);
 const id = t.String({ format: 'uuid' });
-const exportSection = t.Enum([...exportSections]);
-const manifestV1 = t.Object(
-  {
-    format: t.Literal(LIBRARY_EXPORT_FORMAT),
-    version: t.Literal(1),
-    exportId: id,
-    capturedAt: text,
-    expiresAt: text,
-    privacy: t.Literal('private'),
-    completeness: t.Literal('supported-native-facts'),
-    sections: t.Array(exportSection),
-    omissions: t.Object(
+function archiveSchemas() {
+  return memoizedValue(archiveSchemas, () => {
+    const exportSection = t.Enum([...exportSections]);
+    const manifestV1 = t.Object(
       {
-        trash: text,
-        providerIdentifiers: text,
-        personalImportEvidence: text,
-        commerce: text,
-        publication: text,
-        reimport: text,
+        format: t.Literal(LIBRARY_EXPORT_FORMAT),
+        version: t.Literal(1),
+        exportId: id,
+        capturedAt: text,
+        expiresAt: text,
+        privacy: t.Literal('private'),
+        completeness: t.Literal('supported-native-facts'),
+        sections: t.Array(exportSection),
+        omissions: t.Object(
+          {
+            trash: text,
+            providerIdentifiers: text,
+            personalImportEvidence: text,
+            commerce: text,
+            publication: text,
+            reimport: text,
+          },
+          closed,
+        ),
+        fullExport: t.Literal(false),
+        rows: t.Integer({ minimum: 0 }),
+        recordBytes: t.Integer({ minimum: 0 }),
       },
       closed,
-    ),
-    fullExport: t.Literal(false),
-    rows: t.Integer({ minimum: 0 }),
-    recordBytes: t.Integer({ minimum: 0 }),
-  },
-  closed,
-);
+    );
+    const coverage = t.Object(
+      {
+        section: exportSection,
+        capture: t.Union([t.Literal('present'), t.Literal('empty')]),
+        treatment: t.Union([t.Literal('requires-explicit-mapping'), t.Literal('retained-unsupported')]),
+        rows: t.Integer({ minimum: 0 }),
+        reason: text,
+      },
+      closed,
+    );
+    return { manifestV1, coverage };
+  });
+}
 function manifestSchema() {
   return memoizedValue(manifestSchema, () =>
     t.Object(
       {
-        ...manifestV1.properties,
+        ...archiveSchemas().manifestV1.properties,
         coverage: t.Literal('private-library-owner-facts-v1'),
         sectionTotals: sectionTotals(),
       },
@@ -84,16 +99,6 @@ const presentationStatus = t.Object(
     source: t.Union([presentationReview.properties.source, t.Null()]),
     releaseDigest: nullableText,
     reason: nullableText,
-  },
-  closed,
-);
-const coverage = t.Object(
-  {
-    section: exportSection,
-    capture: t.Union([t.Literal('present'), t.Literal('empty')]),
-    treatment: t.Union([t.Literal('requires-explicit-mapping'), t.Literal('retained-unsupported')]),
-    rows: t.Integer({ minimum: 0 }),
-    reason: text,
   },
   closed,
 );
@@ -142,7 +147,7 @@ function statusFields() {
     createdAt: nullableText,
     expiresAt: text,
     manifest: t.Union([manifestSchema(), t.Null()]),
-    coverage: t.Array(coverage),
+    coverage: t.Array(archiveSchemas().coverage),
     sourceRecordCount: t.Integer({ minimum: 0 }),
     selectedCollectionId: t.Union([id, t.Null()]),
     selectedOccurrences: t.Integer({ minimum: 0 }),

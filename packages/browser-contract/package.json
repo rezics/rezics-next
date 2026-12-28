@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./identity": "./src/identity.ts",
     "./workspace": "./src/workspace.ts"
   },
   "scripts": {

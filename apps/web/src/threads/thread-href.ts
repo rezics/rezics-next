@@ -1,6 +1,6 @@
 import { slug } from '@rezics/definitions/slug';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
-import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-return';
+import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-navigation';
 import { admittedPublicationReturn } from './publication-return';
 import { parseHistoryReturnToken } from './revision-return/history-return';
 import { parseBoardIntent } from './subject-boards/board-source';

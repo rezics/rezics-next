@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
-import {
-  SEARCH_RECEIVING_ROLE_CAPTURE,
-  SEARCH_RECEIVING_ROLE_SEEK,
-} from './contract/identity-search-statement-bounds.ts';
+import { SEARCH_RECEIVING_ROLE_CAPTURE, SEARCH_RECEIVING_ROLE_SEEK } from './contract/identity-values.ts';
 
 const dimensions = (
   rows: number,

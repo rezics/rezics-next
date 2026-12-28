@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { memoizedValue } from '../memoized.ts';
 import { readAccount, accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { withConnection } from '../database/pool.ts';
@@ -38,16 +39,6 @@ export type InboxKindFilter = Extract<
   NoticeCandidate['kind'],
   'reply' | 'mention' | 'thread_watch' | 'moderation_decision' | 'answer_change' | 'status_change' | 'discussion_view'
 >;
-// Literal predicates keep the partial recipient indexes usable with generic plans.
-const kindPredicates: Record<InboxKindFilter, ReturnType<typeof pg>> = {
-  reply: pg`AND n.kind='reply'`,
-  mention: pg`AND n.kind='mention'`,
-  thread_watch: pg`AND n.kind='thread_watch'`,
-  answer_change: pg`AND n.kind='answer_change'`,
-  status_change: pg`AND n.kind='status_change'`,
-  discussion_view: pg`AND n.kind='discussion_view'`,
-  moderation_decision: pg`AND n.kind='moderation_decision'`,
-};
 const LIST_CURSOR_EPOCH = 2;
 const MARK_SEEN_METHOD = 'POST' as const;
 
@@ -168,14 +159,32 @@ function dependenciesForDisclosure(dependencies: InboxReadVisit) {
   };
 }
 
-const noticeColumns = pg`n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
+function inboxFragments() {
+  return memoizedValue(inboxFragments, buildInboxFragments);
+}
+
+function buildInboxFragments() {
+  // Literal predicates keep the partial recipient indexes usable with generic plans.
+  const kindPredicates: Record<InboxKindFilter, ReturnType<typeof pg>> = {
+    reply: pg`AND n.kind='reply'`,
+    mention: pg`AND n.kind='mention'`,
+    thread_watch: pg`AND n.kind='thread_watch'`,
+    answer_change: pg`AND n.kind='answer_change'`,
+    status_change: pg`AND n.kind='status_change'`,
+    discussion_view: pg`AND n.kind='discussion_view'`,
+    moderation_decision: pg`AND n.kind='moderation_decision'`,
+  };
+
+  const noticeColumns = pg`n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
     n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id, n.geo_context`;
 
-const noticeWithReadState = pg`SELECT ${noticeColumns},
+  const noticeWithReadState = pg`SELECT ${noticeColumns},
     n.acknowledged_at IS NULL AND (s.seen_notice_id IS NULL OR
       (n.created_at,n.notice_id) > (s.seen_created_at,s.seen_notice_id)) AS unread
   FROM content.notice AS n
   LEFT JOIN content.notice_seen AS s ON s.route=n.route AND s.account_id=n.recipient_id`;
+  return { kindPredicates, noticeColumns, noticeWithReadState };
+}
 
 // The arms are exclusive. A saved frontier is a strict lower index bound at full
 // PostgreSQL precision, including when retention has removed the marked notice.
@@ -184,6 +193,7 @@ function unreadRange(
   accountId: string,
   request: 'summary' | { filter: ReturnType<typeof pg>; limit: number },
 ) {
+  const { noticeColumns } = inboxFragments();
   const home = pg`${accountRoute}`;
   const recipient = pg`${accountId}`;
   const order = request === 'summary' ? pg`created_at,notice_id` : pg`created_at DESC,notice_id DESC`;
@@ -264,6 +274,7 @@ export async function listNoticeInbox(
   const accountRoute = route(accountId);
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 50) throw new RangeError('Invalid limit');
   const selection = inboxSelection(input.selection);
+  const { kindPredicates, noticeWithReadState } = inboxFragments();
   const kind = input.kind;
   if (kind !== undefined && (typeof kind !== 'string' || !Object.hasOwn(kindPredicates, kind)))
     throw new RangeError('Invalid notice kind filter');
@@ -355,6 +366,7 @@ export async function readNoticeInboxItem(
   const accountRoute = route(accountId);
   if (routeOf(noticeId) !== accountRoute) throw new RangeError('Unknown notice');
   await assertCurrentInboxViewer(visit, accountId);
+  const { noticeWithReadState } = inboxFragments();
   const rows = await withNoticeInboxReadConnection(visit.pool, visit.deadline, async (client) => {
     const result = await client.query(
       pg`${noticeWithReadState}

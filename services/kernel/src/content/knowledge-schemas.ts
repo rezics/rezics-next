@@ -109,41 +109,45 @@ export const KnowledgeBacklinksQuerySchema = t.Object(
   { additionalProperties: false },
 );
 const knowledgeBacklinkDigest = t.String({ pattern: '^[0-9a-f]{64}$' });
-export const KnowledgeBacklinksSchema = t.Object(
-  {
-    target: t.Object(
-      { documentId: UUID, revisionId: UUID, sha256: knowledgeBacklinkDigest, scope: t.Optional(t.Literal('live')) },
+export function KnowledgeBacklinksSchema() {
+  return memoizedValue(KnowledgeBacklinksSchema, () =>
+    t.Object(
+      {
+        target: t.Object(
+          { documentId: UUID, revisionId: UUID, sha256: knowledgeBacklinkDigest, scope: t.Optional(t.Literal('live')) },
+          { additionalProperties: false },
+        ),
+        sourceNotebookId: UUID,
+        items: t.Array(
+          t.Object(
+            {
+              documentId: UUID,
+              revisionId: UUID,
+              title: t.String({ minLength: 1, maxLength: 512 }),
+              sha256: knowledgeBacklinkDigest,
+              references: t.Array(
+                t.Object(
+                  {
+                    referenceId: KnowledgeReferenceSchema.properties.id,
+                    role: KnowledgeReferenceSchema.properties.role,
+                    sourceBlockId: KnowledgeReferenceSchema.properties.sourceBlockId,
+                  },
+                  { additionalProperties: false },
+                ),
+                { maxItems: 64 },
+              ),
+              copiedFromTarget: t.Boolean(),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 50 },
+        ),
+        next: t.Union([t.String(), t.Null()]),
+      },
       { additionalProperties: false },
     ),
-    sourceNotebookId: UUID,
-    items: t.Array(
-      t.Object(
-        {
-          documentId: UUID,
-          revisionId: UUID,
-          title: t.String({ minLength: 1, maxLength: 512 }),
-          sha256: knowledgeBacklinkDigest,
-          references: t.Array(
-            t.Object(
-              {
-                referenceId: KnowledgeReferenceSchema.properties.id,
-                role: KnowledgeReferenceSchema.properties.role,
-                sourceBlockId: KnowledgeReferenceSchema.properties.sourceBlockId,
-              },
-              { additionalProperties: false },
-            ),
-            { maxItems: 64 },
-          ),
-          copiedFromTarget: t.Boolean(),
-        },
-        { additionalProperties: false },
-      ),
-      { maxItems: 50 },
-    ),
-    next: t.Union([t.String(), t.Null()]),
-  },
-  { additionalProperties: false },
-);
+  );
+}
 export const KnowledgeOwnedNotebookPageQuerySchema = t.Object(
   { ...KnowledgePageQuerySchema.properties, subjectId: t.Optional(UUID) },
   { additionalProperties: false },
@@ -209,23 +213,31 @@ export const KnowledgeNotebookRestoreInputSchema = t.Object(
   { ...KnowledgeNotebookRestorePreviewInputSchema.properties, sha256 },
   { additionalProperties: false },
 );
-export const KnowledgeNotebookRestorePreviewSchema = t.Object(
-  {
-    sha256,
-    title: notebookTitle,
-    subjectId: UUID,
-    documentCount: t.Integer({ minimum: 0, maximum: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT }),
-  },
-  { additionalProperties: false },
-);
-export const KnowledgeNotebookRestoreReceiptSchema = t.Object(
-  {
-    notebookId: UUID,
-    structureRevisionId: UUID,
-    documentCount: t.Integer({ minimum: 0, maximum: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT }),
-  },
-  { additionalProperties: false },
-);
+export function KnowledgeNotebookRestorePreviewSchema() {
+  return memoizedValue(KnowledgeNotebookRestorePreviewSchema, () =>
+    t.Object(
+      {
+        sha256,
+        title: notebookTitle,
+        subjectId: UUID,
+        documentCount: t.Integer({ minimum: 0, maximum: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT }),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
+export function KnowledgeNotebookRestoreReceiptSchema() {
+  return memoizedValue(KnowledgeNotebookRestoreReceiptSchema, () =>
+    t.Object(
+      {
+        notebookId: UUID,
+        structureRevisionId: UUID,
+        documentCount: t.Integer({ minimum: 0, maximum: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT }),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
 
 export const KnowledgeCommandResponseSchema = t.Object(
   {

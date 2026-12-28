@@ -9,7 +9,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { AuthenticatorCode } from './authenticator-code';
 import { Editor, type Draft } from './editor';
-import { ItemDetails } from './entries';
+import { ItemDetails } from './item-details';
 import { folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { hasCode, inFolder } from './folders';
 import { LabelEditor } from './organization';

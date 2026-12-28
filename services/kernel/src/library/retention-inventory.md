@@ -6,6 +6,14 @@ Check every new private table, old generation, workflow key and materialized cop
 
 ## Retention inventory
 
+Each [private Fic record](../../../../docs/library/fic.md) lives in `library.fic` with its current
+reader-entered draft and version. The `library.fic_post` reverse lookup holds only IDs. Explicit
+deletion removes the parent and cascades to its references in one command. The replay result retains
+only record ID and revision. The [owner probe](erasure-probe.sql) covers every parent. The appended
+[erasure page](erasure-owned-fic.sql) removes up to three parents and 96 references, then the next
+empty pass drains any remaining account source fence under the existing capture and Collection guards.
+A removed or withdrawn recommendation does not erase the reader's own record. Its ID grants no access.
+
 Saved Collections use the existing in-place `collection` deletion episode, CAS and exact 720-hour window;
 Undo leaves `rule_filter`, `rule_sort`, `rule_release_digest` and `rule_revision` unchanged. Terminal cleanup in
 `collection-retention.ts` and `saved-collection-retention.ts` clears those private columns, drains

@@ -1,14 +1,11 @@
 import { DiscussionActivitySchema, ReplyStatus } from './discussion-activity-schema.ts';
+import { FicAttachmentSchema } from '@rezics/operations/fic-post';
 import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
-import {
-  REVIEW_TAG_LIMIT,
-  REVIEW_THEME_LIMIT,
-  SUBJECT_REVIEW_TITLE_LIMIT,
-  ZONE_IMAGE_PURPOSES,
-} from '@rezics/composition';
+import { REVIEW_TAG_LIMIT, REVIEW_THEME_LIMIT, SUBJECT_REVIEW_TITLE_LIMIT } from '@rezics/composition';
+import { ZONE_IMAGE_PURPOSES } from '@rezics/composition/zone-media';
 import {
   MediaImportRequestSchema,
   MediaImportAcceptedSchema,
@@ -18,7 +15,7 @@ import {
   checkMediaImportStatus,
 } from '@rezics/definitions/media-import';
 import { translationLimit } from './post-languages.ts';
-import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language-limits';
 import { DocumentSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { Static, TSchema, TProperties } from 'typebox';
@@ -33,7 +30,7 @@ import { AuthorConversationActivitySchema } from './author-item-context-schema.t
 import { AuthorContributionSelectionSchema } from './author-contribution-actions-schema.ts';
 import type { BoardView } from './model.ts';
 import type { FeedReviewContext } from './model.ts';
-import { FeedReviewContextSchema } from './feed-context-schema.ts';
+import { FeedAuthorSchema, FeedParentContextSchema, FeedReviewContextSchema } from './feed-context-schema.ts';
 import { ContributionAttributionSchema } from '../access/contribution-attribution.ts';
 import type { ItemView, PostEntry, ThreadView } from './reads.ts';
 import { RELATED_REPORT_CASE_LIMIT, type ReporterReportView, type ReportReadView, type ReportView } from './reports.ts';
@@ -43,8 +40,6 @@ import type { DocumentMediaPage } from './media-presentation.ts';
 import type { OwnDraftEntry } from './own-drafts.ts';
 import { RealmPresentationImageSchema } from './realm-presentation-image.ts';
 export { RealmPresentationImageSchema };
-import { FeedAuthorSchema } from './feed-contract.ts';
-import { FeedParentContextSchema } from './feed-context-schema.ts';
 import type { SubjectThreadCard, SubjectThreadCardEntry } from './subject-threads-cards.ts';
 import type { SubjectThreadEntry } from './subject-entry.ts';
 
@@ -62,32 +57,6 @@ export { SourceFenceQuerySchema, SourceFenceResponseSchema } from './source-fenc
 export const ContentIdSchema = t.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
-const WatchChoiceSchema = t.Object(
-  {
-    choiceId: DiscussionChoices.items,
-    fieldName: t.String({ minLength: 1, maxLength: 80 }),
-    name: t.String({ minLength: 1, maxLength: 512 }),
-  },
-  closed,
-);
-const watchPolicyRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
-export const WatchSelectionSchema = t.Object(
-  {
-    choiceIds: t.Array(DiscussionChoices.items, { minItems: 1, maxItems: 32, uniqueItems: true }),
-    policyRevision: watchPolicyRevision,
-  },
-  closed,
-);
-export const WatchScopeSchema = t.Object(
-  {
-    choices: t.Array(WatchChoiceSchema, { minItems: 1, maxItems: 32 }),
-    policyRevision: watchPolicyRevision,
-    incomplete: t.Boolean(),
-  },
-  closed,
-);
-export type WatchScope = Static<typeof WatchScopeSchema>;
-export type WatchSelection = Static<typeof WatchSelectionSchema>;
 export const WatchManagementKindSchema = t.Union([t.Literal('thread'), t.Literal('publication')]);
 export const WatchManagementAdviceSchema = t.Union([t.Literal('available'), t.Literal('denied')]);
 export const WatchManagementViewerSchema = t.Object(
@@ -109,53 +78,96 @@ const watchManagementIdentity = {
   revision: t.Integer({ minimum: 1, maximum: 2147483646 }),
   createdAt: t.String({ format: 'date-time' }),
 };
-export const WatchManagementItemSchema = t.Union([
-  t.Object(
+
+export function watchSchemas() {
+  return memoizedValue(watchSchemas, buildWatchSchemas);
+}
+
+function buildWatchSchemas() {
+  const WatchChoiceSchema = t.Object(
     {
-      ...watchManagementIdentity,
-      kind: t.Literal('thread'),
-      state: t.Literal('available'),
-      resourceId: ContentIdSchema,
-      title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-      place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
-      command: WatchManagementCommandSchema,
+      choiceId: DiscussionChoices.items,
+      fieldName: t.String({ minLength: 1, maxLength: 80 }),
+      name: t.String({ minLength: 1, maxLength: 512 }),
     },
     closed,
-  ),
-  t.Object(
+  );
+  const watchPolicyRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
+  const WatchSelectionSchema = t.Object(
     {
-      ...watchManagementIdentity,
-      kind: t.Literal('publication'),
-      state: t.Literal('available'),
-      scope: t.Optional(WatchScopeSchema),
-      resourceId: ContentIdSchema,
-      title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-      place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
-      command: WatchManagementCommandSchema,
+      choiceIds: t.Array(DiscussionChoices.items, { minItems: 1, maxItems: 32, uniqueItems: true }),
+      policyRevision: watchPolicyRevision,
     },
     closed,
-  ),
-  t.Object(
-    { ...watchManagementIdentity, state: t.Literal('unavailable'), command: WatchManagementCommandSchema },
+  );
+  const WatchScopeSchema = t.Object(
+    {
+      choices: t.Array(WatchChoiceSchema, { minItems: 1, maxItems: 32 }),
+      policyRevision: watchPolicyRevision,
+      incomplete: t.Boolean(),
+    },
     closed,
-  ),
-]);
-export const WatchManagementPageSchema = t.Object(
-  {
-    viewer: WatchManagementViewerSchema,
-    actions: WatchManagementActionsSchema,
-    items: t.Array(WatchManagementItemSchema, { maxItems: 20 }),
-    next: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
-  },
-  closed,
-);
+  );
+  const WatchManagementItemSchema = t.Union([
+    t.Object(
+      {
+        ...watchManagementIdentity,
+        kind: t.Literal('thread'),
+        state: t.Literal('available'),
+        resourceId: ContentIdSchema,
+        title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+        place: t.Object(
+          { placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) },
+          closed,
+        ),
+        command: WatchManagementCommandSchema,
+      },
+      closed,
+    ),
+    t.Object(
+      {
+        ...watchManagementIdentity,
+        kind: t.Literal('publication'),
+        state: t.Literal('available'),
+        scope: t.Optional(WatchScopeSchema),
+        resourceId: ContentIdSchema,
+        title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+        place: t.Object(
+          { placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) },
+          closed,
+        ),
+        command: WatchManagementCommandSchema,
+      },
+      closed,
+    ),
+    t.Object(
+      { ...watchManagementIdentity, state: t.Literal('unavailable'), command: WatchManagementCommandSchema },
+      closed,
+    ),
+  ]);
+  const WatchManagementPageSchema = t.Object(
+    {
+      viewer: WatchManagementViewerSchema,
+      actions: WatchManagementActionsSchema,
+      items: t.Array(WatchManagementItemSchema, { maxItems: 20 }),
+      next: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
+    },
+    closed,
+  );
+  return { WatchSelectionSchema, WatchScopeSchema, WatchManagementItemSchema, WatchManagementPageSchema };
+}
+
+type WatchSchemas = ReturnType<typeof watchSchemas>;
+export type WatchScope = Static<WatchSchemas['WatchScopeSchema']>;
+export type WatchSelection = Static<WatchSchemas['WatchSelectionSchema']>;
+export type WatchManagementItem = Static<WatchSchemas['WatchManagementItemSchema']>;
+export type WatchManagementPage = Static<WatchSchemas['WatchManagementPageSchema']>;
 export type WatchManagementKind = Static<typeof WatchManagementKindSchema>;
 export type WatchManagementAdvice = Static<typeof WatchManagementAdviceSchema>;
 export type WatchManagementViewer = Static<typeof WatchManagementViewerSchema>;
 export type WatchManagementActions = Static<typeof WatchManagementActionsSchema>;
 export type WatchManagementCommand = Static<typeof WatchManagementCommandSchema>;
-export type WatchManagementItem = Static<typeof WatchManagementItemSchema>;
-export type WatchManagementPage = Static<typeof WatchManagementPageSchema>;
+
 const nullableId = t.Union([ContentIdSchema, t.Null()]);
 const reportTarget = t.Object(
   {
@@ -266,31 +278,35 @@ export const ReportOutcomeSchema = t.Union([
   t.Null(),
 ]);
 export const ReportReceiptSchema = t.Object({ reportId: ContentIdSchema }, closed);
-const ModeratorReportResponseSchema = t.Object(
-  {
-    report: t.Unsafe<ReportView>(
-      t.Object(
-        {
-          id: ContentIdSchema,
-          partition: t.Integer({ minimum: 0, maximum: 4095 }),
-          target: reportTarget,
-          revisionId: nullableId,
-          ruleRef,
-          reason: reportReason,
-          evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
-          reporterId: nullableId,
-          outcome: ReportOutcomeSchema,
-          resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-          createdAt: t.String({ format: 'date-time' }),
-          transactionId: t.String({ format: 'uuid' }),
-          triage: t.Optional(ReportTriageSchema),
-        },
-        closed,
-      ),
+function ModeratorReportResponseSchema() {
+  return memoizedValue(ModeratorReportResponseSchema, () =>
+    t.Object(
+      {
+        report: t.Unsafe<ReportView>(
+          t.Object(
+            {
+              id: ContentIdSchema,
+              partition: t.Integer({ minimum: 0, maximum: 4095 }),
+              target: reportTarget,
+              revisionId: nullableId,
+              ruleRef,
+              reason: reportReason,
+              evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
+              reporterId: nullableId,
+              outcome: ReportOutcomeSchema,
+              resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+              createdAt: t.String({ format: 'date-time' }),
+              transactionId: t.String({ format: 'uuid' }),
+              triage: t.Optional(ReportTriageSchema),
+            },
+            closed,
+          ),
+        ),
+      },
+      closed,
     ),
-  },
-  closed,
-);
+  );
+}
 const reporterReport = t.Unsafe<ReporterReportView>(
   t.Object(
     {
@@ -310,86 +326,94 @@ const reporterReport = t.Unsafe<ReporterReportView>(
     closed,
   ),
 );
-export const ReportResponseSchema = t.Object(
-  {
-    report: t.Unsafe<ReportReadView>(t.Union([reporterReport, ModeratorReportResponseSchema.properties.report])),
-    inspection: t.Optional(
-      t.Unsafe<ReportInspection>(
-        t.Object(
-          {
-            reportedRevision: t.Object(
+export function ReportResponseSchema() {
+  return memoizedValue(ReportResponseSchema, () =>
+    t.Object(
+      {
+        report: t.Unsafe<ReportReadView>(t.Union([reporterReport, ModeratorReportResponseSchema().properties.report])),
+        inspection: t.Optional(
+          t.Unsafe<ReportInspection>(
+            t.Object(
               {
-                state: t.Union([
-                  t.Literal('available'),
-                  t.Literal('taken-down'),
-                  t.Literal('erased'),
-                  t.Literal('withheld'),
-                  t.Literal('unavailable'),
-                ]),
-                value: t.Unknown(),
-                destination: t.Union([
-                  t.Object(
-                    {
-                      placeId: ContentIdSchema,
-                      threadId: ContentIdSchema,
-                    },
-                    closed,
-                  ),
-                  t.Null(),
-                ]),
-              },
-              closed,
-            ),
-            currentTarget: t.Object(
-              {
-                state: t.Union([
-                  t.Literal('available'),
-                  t.Literal('taken-down'),
-                  t.Literal('erased'),
-                  t.Literal('withheld'),
-                  t.Literal('unavailable'),
-                ]),
-                value: t.Unknown(),
-                destination: t.Union([
-                  t.Object(
-                    {
-                      placeId: ContentIdSchema,
-                      threadId: ContentIdSchema,
-                    },
-                    closed,
-                  ),
-                  t.Null(),
-                ]),
-              },
-              closed,
-            ),
-            viewer: t.Object(
-              { canDismiss: t.Boolean(), canTakeDown: t.Boolean(), canRestrictRevision: t.Optional(t.Literal(true)) },
-              closed,
-            ),
-            notes: t.Optional(TriageNotesSchema),
-            relatedCases: t.Optional(
-              t.Array(
-                t.Object(
+                reportedRevision: t.Object(
                   {
-                    id: ContentIdSchema,
-                    outcome: ReportOutcomeSchema,
-                    createdAt: t.String({ format: 'date-time' }),
-                    resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+                    state: t.Union([
+                      t.Literal('available'),
+                      t.Literal('taken-down'),
+                      t.Literal('erased'),
+                      t.Literal('withheld'),
+                      t.Literal('unavailable'),
+                    ]),
+                    value: t.Unknown(),
+                    destination: t.Union([
+                      t.Object(
+                        {
+                          placeId: ContentIdSchema,
+                          threadId: ContentIdSchema,
+                        },
+                        closed,
+                      ),
+                      t.Null(),
+                    ]),
                   },
                   closed,
                 ),
-                { maxItems: RELATED_REPORT_CASE_LIMIT },
-              ),
+                currentTarget: t.Object(
+                  {
+                    state: t.Union([
+                      t.Literal('available'),
+                      t.Literal('taken-down'),
+                      t.Literal('erased'),
+                      t.Literal('withheld'),
+                      t.Literal('unavailable'),
+                    ]),
+                    value: t.Unknown(),
+                    destination: t.Union([
+                      t.Object(
+                        {
+                          placeId: ContentIdSchema,
+                          threadId: ContentIdSchema,
+                        },
+                        closed,
+                      ),
+                      t.Null(),
+                    ]),
+                  },
+                  closed,
+                ),
+                viewer: t.Object(
+                  {
+                    canDismiss: t.Boolean(),
+                    canTakeDown: t.Boolean(),
+                    canRestrictRevision: t.Optional(t.Literal(true)),
+                  },
+                  closed,
+                ),
+                notes: t.Optional(TriageNotesSchema),
+                relatedCases: t.Optional(
+                  t.Array(
+                    t.Object(
+                      {
+                        id: ContentIdSchema,
+                        outcome: ReportOutcomeSchema,
+                        createdAt: t.String({ format: 'date-time' }),
+                        resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+                      },
+                      closed,
+                    ),
+                    { maxItems: RELATED_REPORT_CASE_LIMIT },
+                  ),
+                ),
+              },
+              closed,
             ),
-          },
-          closed,
+          ),
         ),
-      ),
+      },
+      closed,
     ),
-  },
-  closed,
-);
+  );
+}
 
 const subjects = t.Array(ContentIdSchema, { maxItems: 128, uniqueItems: true });
 const media = t.Array(ContentIdSchema, { maxItems: 32, uniqueItems: true });
@@ -416,15 +440,15 @@ const visibility = t.Union([
   t.Literal('protected'),
   t.Literal('taken_down'),
 ]);
-function reactionKind() {
-  return memoizedValue(reactionKind, () =>
-    t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind)))),
-  );
+function buildReactionKind() {
+  return t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind))));
 }
-const subjectReactionKinds = REACTION_KINDS;
-const subjectReactionKind = t.Unsafe<(typeof subjectReactionKinds)[number]>(
-  t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
-);
+function reactionKind() {
+  return memoizedValue(reactionKind, buildReactionKind);
+}
+function subjectReactionKind() {
+  return memoizedValue(subjectReactionKind, buildReactionKind);
+}
 function viewerReaction() {
   return memoizedValue(viewerReaction, () => ({ viewerReaction: t.Optional(t.Union([reactionKind(), t.Null()])) }));
 }
@@ -639,6 +663,7 @@ export function ThreadInputSchema() {
   return memoizedValue(ThreadInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         placeId: ContentIdSchema,
         publishingAs,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
@@ -664,6 +689,7 @@ export function PostInputSchema() {
   return memoizedValue(PostInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         publishingAs,
         visibility: t.Optional(t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')])),
         body: document(),
@@ -681,6 +707,7 @@ export function RevisionInputSchema() {
   return memoizedValue(RevisionInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         title: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
         classification: t.Optional(InitialClassification),
         translation: t.Optional(
@@ -713,9 +740,17 @@ export function ReactionInputSchema() {
 export function ReactionResponseSchema() {
   return memoizedValue(ReactionResponseSchema, () => t.Object({ kind: reactionKind() }, closed));
 }
-export const SubjectReactionInputSchema = t.Object({ kind: subjectReactionKind }, closed);
-export const SubjectReactionResponseSchema = t.Object({ kind: subjectReactionKind }, closed);
-export const SubjectOwnReactionResponseSchema = t.Object({ kind: t.Union([subjectReactionKind, t.Null()]) }, closed);
+export function SubjectReactionInputSchema() {
+  return memoizedValue(SubjectReactionInputSchema, () => t.Object({ kind: subjectReactionKind() }, closed));
+}
+export function SubjectReactionResponseSchema() {
+  return memoizedValue(SubjectReactionResponseSchema, () => t.Object({ kind: subjectReactionKind() }, closed));
+}
+export function SubjectOwnReactionResponseSchema() {
+  return memoizedValue(SubjectOwnReactionResponseSchema, () =>
+    t.Object({ kind: t.Union([subjectReactionKind(), t.Null()]) }, closed),
+  );
+}
 export const SubjectReactionRedirectResponseSchema = t.Object(
   {
     redirect: t.Object({ from: ContentIdSchema, to: ContentIdSchema }, closed),
@@ -1269,34 +1304,48 @@ export function MediaImportPollSchema() {
     strictContentSchema(MediaImportStatusSchema, checkMediaImportStatus),
   );
 }
-const boardQuestion = t.Object(
-  {
-    threadId: ContentIdSchema,
-    status: DiscussionActivitySchema.properties.replyStatus,
-    answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
-  },
-  closed,
-);
-
-export const BoardThreadsQuerySchema = t.Object(
-  {
-    ...ContentPageQuerySchema.properties,
-    sort: t.Optional(
-      t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')]),
+function boardQuestion() {
+  return memoizedValue(boardQuestion, () =>
+    t.Object(
+      {
+        threadId: ContentIdSchema,
+        status: DiscussionActivitySchema.properties.replyStatus,
+        answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
+      },
+      closed,
     ),
-    query: t.Optional(t.String({ maxLength: 4096 })),
-    questionsOnly: t.Optional(t.Literal('yes')),
-    replyStatus: t.Optional(ReplyStatus),
-  },
-  closed,
-);
+  );
+}
+
+export function BoardThreadsQuerySchema() {
+  return memoizedValue(BoardThreadsQuerySchema, () =>
+    t.Object(
+      {
+        ...ContentPageQuerySchema.properties,
+        sort: t.Optional(
+          t.Union([
+            t.Literal('newest'),
+            t.Literal('oldest'),
+            t.Literal('active'),
+            t.Literal('recent'),
+            t.Literal('hot'),
+          ]),
+        ),
+        query: t.Optional(t.String({ maxLength: 4096 })),
+        questionsOnly: t.Optional(t.Literal('yes')),
+        replyStatus: t.Optional(ReplyStatus),
+      },
+      closed,
+    ),
+  );
+}
 export function BoardThreadsResponseSchema() {
   return memoizedValue(BoardThreadsResponseSchema, () =>
     t.Object(
       {
         pinnedThreads: t.Array(ThreadViewSchema(), { maxItems: 5 }),
         threads: t.Array(ThreadViewSchema(), { maxItems: 100 }),
-        questions: t.Optional(t.Array(boardQuestion, { maxItems: 105 })),
+        questions: t.Optional(t.Array(boardQuestion(), { maxItems: 105 })),
         next: t.Union([t.String(), t.Null()]),
         rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
       },
@@ -1406,35 +1455,6 @@ export function BoardOpeningCardSchema() {
     ),
   );
 }
-export const BoardPageQuerySchema = t.Object(
-  {
-    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')])),
-    query: t.Optional(t.String({ maxLength: 4096 })),
-    questionsOnly: t.Optional(t.Literal('yes')),
-    replyStatus: t.Optional(ReplyStatus),
-  },
-  closed,
-);
-export function BoardPageResponseSchema() {
-  return memoizedValue(BoardPageResponseSchema, () =>
-    t.Object(
-      {
-        board: BoardViewSchema(),
-        pinRevision: t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' }),
-        pinnedThreads: t.Array(BoardOpeningCardSchema(), { maxItems: 5 }),
-        threads: t.Array(BoardOpeningCardSchema(), { maxItems: 20 }),
-        questions: t.Optional(t.Array(boardQuestion, { maxItems: 25 })),
-        next: t.Union([t.String(), t.Null()]),
-        rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-        reactionsAsOf: reactionFreshness,
-        viewer: t.Object({ participation: boardAdvice }, closed),
-        actions: t.Object({ createThread: boardAdvice }, closed),
-      },
-      closed,
-    ),
-  );
-}
 /** Private, exact selected inspection; it is not a Board page or command. */
 export const BoardPinAdviceInputSchema = t.Object(
   {
@@ -1507,22 +1527,26 @@ export const SitemapThreadItemSchema = t.Object(
 );
 export const SitemapBoardPageSchema = sitemapPageSchema(SitemapBoardItemSchema);
 export const SitemapThreadPageSchema = sitemapPageSchema(SitemapThreadItemSchema);
-export const SubjectThreadsQuerySchema = t.Object(
-  {
-    place: ContentIdSchema,
-    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-    q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
-    reviewTagId: t.Optional(ContentIdSchema),
-    ratingQuestionId: t.Optional(ContentIdSchema),
-    stars: t.Optional(t.Numeric({ minimum: 1, maximum: 10, multipleOf: 1 })),
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
-    following: t.Optional(t.Literal('1')),
-    reviewTotal: t.Optional(t.Literal('1')),
-    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
-  },
-  closed,
-);
+export function SubjectThreadsQuerySchema() {
+  return memoizedValue(SubjectThreadsQuerySchema, () =>
+    t.Object(
+      {
+        place: ContentIdSchema,
+        kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+        q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
+        reviewTagId: t.Optional(ContentIdSchema),
+        ratingQuestionId: t.Optional(ContentIdSchema),
+        stars: t.Optional(t.Numeric({ minimum: 1, maximum: 10, multipleOf: 1 })),
+        sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+        following: t.Optional(t.Literal('1')),
+        reviewTotal: t.Optional(t.Literal('1')),
+        cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
+      },
+      closed,
+    ),
+  );
+}
 function subjectThreadCardAuthor() {
   return memoizedValue(subjectThreadCardAuthor, () =>
     t.Union([
@@ -1790,7 +1814,7 @@ export function SubjectThreadsResponseSchema() {
   return memoizedValue(SubjectThreadsResponseSchema, () =>
     t.Object(
       {
-        sort: SubjectThreadsQuerySchema.properties.sort,
+        sort: SubjectThreadsQuerySchema().properties.sort,
         following: t.Optional(t.Literal(true)),
         reviewTags: t.Optional(
           t.Array(
@@ -1815,9 +1839,9 @@ export function SubjectThreadsResponseSchema() {
         reviewQuery: t.Optional(
           t.Object(
             {
-              q: SubjectThreadsQuerySchema.properties.q,
-              reviewTagId: SubjectThreadsQuerySchema.properties.reviewTagId,
-              ratingQuestionId: SubjectThreadsQuerySchema.properties.ratingQuestionId,
+              q: SubjectThreadsQuerySchema().properties.q,
+              reviewTagId: SubjectThreadsQuerySchema().properties.reviewTagId,
+              ratingQuestionId: SubjectThreadsQuerySchema().properties.ratingQuestionId,
               stars: t.Optional(t.Integer({ minimum: 1, maximum: 10 })),
             },
             closed,
@@ -1857,16 +1881,20 @@ export function SubjectThreadsResponseSchema() {
 
 const subjectCommunityThreadKind = t.Union([t.Literal('discussion'), t.Literal('review'), t.Literal('question')]);
 
-export const SubjectCommunityQuerySchema = t.Object(
-  {
-    replyStatus: t.Optional(ReplyStatus),
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
-    kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
-    cursor: ContentPageQuerySchema.properties.cursor,
-    limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
-  },
-  closed,
-);
+export function SubjectCommunityQuerySchema() {
+  return memoizedValue(SubjectCommunityQuerySchema, () =>
+    t.Object(
+      {
+        replyStatus: t.Optional(ReplyStatus),
+        sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
+        kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
+        cursor: ContentPageQuerySchema.properties.cursor,
+        limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
+      },
+      closed,
+    ),
+  );
+}
 
 export function SubjectCommunityResponseSchema() {
   return memoizedValue(SubjectCommunityResponseSchema, () =>
@@ -2370,13 +2398,17 @@ export const ReportPageQuerySchema = t.Object(
   closed,
 );
 
-export const ReportPageResponseSchema = t.Object(
-  {
-    reports: t.Array(ModeratorReportResponseSchema.properties.report, { maxItems: 100 }),
-    next: t.Union([t.String(), t.Null()]),
-  },
-  closed,
-);
+export function ReportPageResponseSchema() {
+  return memoizedValue(ReportPageResponseSchema, () =>
+    t.Object(
+      {
+        reports: t.Array(ModeratorReportResponseSchema().properties.report, { maxItems: 100 }),
+        next: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  );
+}
 
 export const CatalogueReportPageQuerySchema = t.Object(
   {
@@ -2388,13 +2420,17 @@ export const CatalogueReportPageQuerySchema = t.Object(
   },
   closed,
 );
-export const CatalogueReportPageResponseSchema = t.Object(
-  {
-    ...ReportPageResponseSchema.properties,
-    reports: t.Array(ModeratorReportResponseSchema.properties.report, { maxItems: 50 }),
-  },
-  closed,
-);
+export function CatalogueReportPageResponseSchema() {
+  return memoizedValue(CatalogueReportPageResponseSchema, () =>
+    t.Object(
+      {
+        ...ReportPageResponseSchema().properties,
+        reports: t.Array(ModeratorReportResponseSchema().properties.report, { maxItems: 50 }),
+      },
+      closed,
+    ),
+  );
+}
 
 export const ModerationReasonSchema = t.Object({ reason: t.String({ minLength: 1, maxLength: 1024 }) }, closed);
 export const ModerationResponseSchema = t.Object({ securityRevision: t.String({ pattern: '^[1-9][0-9]*$' }) }, closed);

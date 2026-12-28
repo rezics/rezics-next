@@ -7,6 +7,14 @@ Keep private downloads and account recovery on their own surfaces. The
 [Library archive](../library/private-export/README.md) has separate admission
 and custody rules.
 
+## Sync across devices
+
+In **Settings → Account**, [review automatic sync](../../../../docs/accounts/device-sync.md).
+The [selection](../account-sync/selection.tsx) starts enabled for each account in
+this browser. Pause all or change a category immediately. **Sync now** checks all
+enabled features. Each result opens its ordinary controls for conflicts, pause
+and erasure. Count completed passes separately from enabled categories.
+
 ## Contribution progress and daily activity
 
 **Settings → Account → Contribution progress** shows the current recipient’s private first-post track.

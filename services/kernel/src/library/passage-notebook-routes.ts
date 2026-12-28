@@ -14,7 +14,7 @@ import type { HostedReadingRouteDependencies } from './hosted-reading-routes.ts'
 import {
   PASSAGE_NOTEBOOK_MAX_BYTES,
   PASSAGE_NOTEBOOK_MAX_ROWS,
-  passageNotebookSchema,
+  passageNotebookSchema as notebookSchema,
 } from './passage-notebook-format.ts';
 import { PASSAGE_NOTEBOOK_MAX_SELECTION, createPassageNotebook } from './passage-notebook.ts';
 
@@ -48,6 +48,7 @@ async function authorized<T>(operation: () => Promise<T>): Promise<T> {
 
 export function passageNotebookRoutes(app: ReturnType<typeof createApp>, dependencies: HostedReadingRouteDependencies) {
   const cursor = t.String({ minLength: 1, maxLength: 4096 });
+  const passageNotebookSchema = notebookSchema();
   const batchLimit = PASSAGE_NOTEBOOK_MAX_SELECTION;
   const ordinal = t.Integer({ minimum: 0, maximum: PASSAGE_NOTEBOOK_MAX_ROWS - 1 });
   const batch = t.Object(

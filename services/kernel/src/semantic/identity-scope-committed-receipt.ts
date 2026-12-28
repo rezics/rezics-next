@@ -20,10 +20,10 @@ import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../li
 import {
   currentCollectionKindInputAdmission,
   type CollectionKindPreparationLocator,
-} from '../library/collection-kind-work-admission.ts';
+} from '../library/collection-kind-admission.ts';
 import type { WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { identityScopeAddress } from './identity-scoped-observations.ts';
+import { identityScopeAddress } from './identity-scope-address.ts';
 import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityPrearmTicketLocator } from './identity-epoch-prearm-contract.ts';
 import type { IdentityScopeObservation } from './identity-scope-types.ts';

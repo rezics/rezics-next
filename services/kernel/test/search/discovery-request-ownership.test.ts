@@ -42,7 +42,7 @@ import * as ownerRegistry from '../../src/search/discovery-owner-registry.ts';
 import * as hydration from '../../src/search/discovery-hydration.ts';
 import * as publicRuntime from '../../src/search/public-runtime.ts';
 import * as freshness from '../../src/search/freshness.ts';
-import * as generations from '../../src/search/generations.ts';
+import * as capability from '../../src/search/discovery-capability.ts';
 import * as currentDiscovery from '../../src/search/discovery-current.ts';
 import * as copyWork from '../../src/semantic/copy-work-application.ts';
 import * as figures from '../../src/rating/public-figure-http.ts';
@@ -724,7 +724,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
         return { asOf: new Date('2026-11-02T00:00:00.000Z'), behind: 0, catchingUp: false };
       },
     }),
-    spyOn(generations, 'assertDiscoveryCapabilityBinding').mockImplementation(async () => {
+    spyOn(capability, 'assertDiscoveryCapabilityBinding').mockImplementation(async () => {
       calls.push('capability');
       if (refuseCapability) throw new ProblemError('search_restart_required');
     }),

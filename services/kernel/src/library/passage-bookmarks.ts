@@ -1,4 +1,4 @@
-import { parseDocument } from '@rezics/document';
+import { parseDocument } from '@rezics/document/snapshot';
 import { systemClock } from '../clock.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import { commandAttemptDeadline, noEffect, type CommandResult, type CommandTransaction } from '../command/command.ts';

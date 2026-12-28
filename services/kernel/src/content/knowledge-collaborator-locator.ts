@@ -2,7 +2,6 @@ import type { AccessClient } from '../request/access.ts';
 import { PARTITIONS, ROUTES, partitionOf, routeOf } from '../route/route.ts';
 
 const maxPageSize = 100;
-const routesPerPartition = ROUTES / PARTITIONS;
 const firstId = '00000000-0000-0000-0000-000000000000';
 
 export type KnowledgeCollaboratorLocator = Readonly<{
@@ -36,6 +35,7 @@ export async function pageKnowledgeCollaboratorLocators(
   )
     throw new TypeError('Invalid Knowledge collaborator locator cursor');
 
+  const routesPerPartition = ROUTES / PARTITIONS;
   const firstRoute = sourcePartition * routesPerPartition;
   const { rows } = await client.query<KnowledgeCollaboratorLocator & { collaborator: boolean }>(
     `WITH page AS MATERIALIZED (

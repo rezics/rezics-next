@@ -55,8 +55,12 @@ rows per source page (native maximum 20), 24 ancestors and two neighbours. Body 
 resolution. Consumer cursors allow 8,192 characters; native/route cursors allow 4,096. No private checkpoint enters
 the retained outline or a public link.
 
-Checkpoint transport costs one body-free metadata request on initial observation and one after each successful
-save or clear. A later chapter open still performs its existing exact-body admission and canonical-byte verification.
+Checkpoint observation and each successful save or clear read `/libraryHostedReading/metadata` once.
+For a withheld save the reader also checks the public catalogue before offering Contents.
+Only opening a chapter requests and verifies its exact bytes. Check a [manuscript](../../../tests/hosted-book-document.test.ts)
+and a [translated Post](../../../tests/hosted-book-reader.test.tsx) with separate Subject and source IDs.
+After a correction, keep the original release, occurrence, language, revision and digest.
+An exact response with a withheld chapter and null bytes denies access. Only an interrupted scroll turn offers Retry.
 
 For route admission, navigation and lists, expect zero body requests for selected
 and moved chapters. For an opened body, check one exact request and independent
@@ -89,33 +93,24 @@ stories omit those route actions. The installed native offline journey remains t
 
 ### Check recovery and long chapters
 
-`illustrative-source.ts` supplies labelled native-format examples through the actual mapper, exclusively for tests
-and stories. It is never a production source. Story IDs remain `interfaces-hosted-book-reader` with named states
-`nested-contents`, `exact-chapter`, `sparse-continuation`, `failed-page-recovery`, `moved-occurrence`,
-`unavailable-navigation` and `retired-reading`. `multiple-contents-pages`, `nested-level-return` and
-`failed-previous-retry` cover branch append, independent sibling restoration, frozen chapter return
-and exact failed-page recovery; `saved-continue` and `independent-checkpoint-failure` cover checkpoint
-presentation independently of the body. Review at 390px/1280px in light/dark and all eight locale globals.
-The reading column keeps the shared reading measure, wrapping controls, focus rings and safe area spacing.
-`long-contents` supplies 243 chapter occurrences through the same mapper, including multilingual labels, long
-titles and unavailable entries. The mounted regression traverses all pages, returns locally and follows the final
-chapter back to its exact native cursor.
-
-Review stories opt into two parts and distinct multilingual chapters, including long titles, prose, a table and a
-code block through the actual mapper and shared renderer. Regression fixtures retain their original small default.
-The saved Continue example opens its exact saved occurrence. The checkpoint-unavailable example keeps an independent
-unsaved progress edit under Review reading progress; Retry does not reset that edit. Checkpoint controls are the
-same presentation used by the native owner, with explicitly local illustrative state. Main review stories remain
-manual and stable; set the Storybook `readerJourney` parameter to `true` to run the retained interaction assertions.
-
-`book-checkpoint-recovery.stories.tsx` mounts the actual checkpoint component inside the shared Book reader with
-installed native response shapes. Its named states are `saved`, `unknown-save`, `unknown-clear`, `failed-read` and
-`replaced-visit`; all use locale globals and wrapping controls.
+Review `interfaces-hosted-book-reader` at 390px and 1280px in light and dark across all eight locale globals.
+Set `readerJourney` to `true` for the optional traversal checks. `MultipleContentsPages`, `NestedLevelReturn`
+and `FailedPreviousRetry` cover branch append, sibling restoration and exact return after failure.
+`LongContents` has 243 occurrences with repeated bodies, long titles and unavailable entries.
+Follow the last chapter back to its cursor. In `IndependentCheckpointFailure`, retry with a progress edit pending.
 
 `MultipleCataloguePages`, `SparseCatalogueContinuation`, `DirectCatalogueEntry`, `FailedCatalogueRetry` and
-`SelectedCatalogueReturn` mount the real chooser/reader route composition with illustrative native-format responses.
-Their local HTTP and Router seams retain only the explicit address, abort replaced reads and restore the HTTP seam
-on unmount.
+`SelectedCatalogueReturn` use the reader tests' illustrative responses for nested chapters.
+Check that an empty page preserves More and a selected publication returns to the exact chooser cursor.
+
+[Checkpoint Recovery](../../stories/book/reader/book-checkpoint-recovery.stories.tsx) mounts the checkpoint
+component with a simulated transport. Inspect `Saved`, `UnknownSave`, `UnknownClear`, `DelayedRetry`, `Applied`,
+`Denied` and `FailedRead`. In `ReplacedVisit`, deliver the old response and check that no saved link appears.
+The [mounted cases](../../../tests/hosted-book-checkpoint.test.tsx) also replace a visit with an identical address.
+
+In [OriginalWithdrawn](../../stories/book/reader/edition-trial.stories.tsx), open the revised edition.
+Before replacing the save, return to Continue. Both the reader and the [saved list](../../../tests/hosted-checkpoint-receiving.test.tsx)
+must withhold the old chapter title and link. Saving the revised edition should make that edition available.
 
 Test keyboard and pointer focus at the end of a page. Open a failed selection
 and an expired direct address. Confirm a changed edition or account cannot

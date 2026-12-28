@@ -2,8 +2,15 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadManifest, MANIFEST_PATH, ownedModulesForPaths } from './architecture-map.ts';
+import {
+  fileRegistrations,
+  loadManifest,
+  MANIFEST_PATH,
+  ownedModulesForPaths,
+  productionOwnership,
+} from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
+import { acceptanceReferences } from './acceptance-references.ts';
 import { capacityTerms, findJourneys, inJourneyTopic, journeyPath, journeyTopics } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
 
@@ -54,12 +61,14 @@ function ownerContext(path: string, all: boolean) {
   ) {
     throw new Error('Use a repository source path, for example apps/web/src/feeds/editor.tsx.');
   }
-  const modules = ownedModulesForPaths(loadManifest(root), [file]);
+  const manifest = loadManifest(root);
   const documents = new Set<string>();
   function include(name: string) {
     if (existsSync(join(root, name))) documents.add(name);
   }
   const directory = existsSync(join(root, file)) && statSync(join(root, file)).isDirectory();
+  const production = directory ? undefined : productionOwnership(manifest, file);
+  const modules = production?.modules ?? ownedModulesForPaths(manifest, [file]);
   if (!directory && /\.[^/]+$/.test(file)) include(file.replace(/\.[^/.]+$/, '.md'));
   const parent = directory ? file : dirname(file);
   for (let folder = parent; folder !== '.'; folder = dirname(folder)) {
@@ -73,8 +82,17 @@ function ownerContext(path: string, all: boolean) {
       return source && dirname(source) === parent ? [{ task, rule, name, source }] : [];
     }),
   );
+  // A source archive can still resolve ownership without Git history.
+  let referencedBy;
+  try {
+    const references = directory ? [] : acceptanceReferences(root, [file]);
+    if (references.length) referencedBy = references.map(({ inventory, line, rows }) => ({ inventory, line, rows }));
+  } catch {
+    referencedBy = 'Unavailable outside a readable Git checkout.';
+  }
   return {
     path: file,
+    referencedBy,
     documents: [...documents],
     handbook: handbook(documents, file),
     growth: 'docs/architecture.md#bounded-operations',
@@ -82,6 +100,8 @@ function ownerContext(path: string, all: boolean) {
     nearbyExamples: nearbyExamples.length ? nearbyExamples : undefined,
     productAreas: 'docs/areas/README.md',
     manifest: MANIFEST_PATH,
+    ownershipIssue: production?.issue,
+    registrations: fileRegistrations(manifest, [file]).get(file),
     modules: modules.map(({ id, owner: engineeringOwner, publicEntries, allowedDependencies }) => {
       if (all || publicEntries.length <= 12) return { id, engineeringOwner, publicEntries, allowedDependencies };
       const nearby = publicEntries.filter((entry) => entry.startsWith(parent + '/'));
@@ -174,9 +194,7 @@ if (import.meta.main) {
   });
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
-    console.log(
-      'List tasks without arguments. Use --path for owner documents, handbook links, growth rules and examples.',
-    );
+    console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
     console.log('Use --all for the full entry and dependency lists of large modules.');
     console.log('bun run guide journeys [topic, task or story ID]');
     console.log('bun run guide capacity [topic, task or story ID] [--path <caller>]');

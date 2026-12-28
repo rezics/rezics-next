@@ -1,6 +1,6 @@
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { pageDocumentReferences, pickLanguage } from '@rezics/composition';
-import { originalLanguage } from './jsonld';
+import { originalLanguage } from '../../subject/language';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { bestRank, isRecord, pageText, spoilerLevel, webUrl, type Related, type Stmt, type Subject } from './shared';
 
@@ -42,20 +42,8 @@ const GAME_TYPES = ['schema:VideoGame'] as const;
 const RELEASE_TYPES = ['wd:Q20631656'] as const;
 const AGENT_TYPES = ['schema:Person', 'schema:Organization', 'schema:SoftwareApplication'] as const;
 
-function typeIsA(
-  definitions: PublicationDefinitions | undefined,
-  type: string,
-  base: string,
-  seen = new Set<string>(),
-): boolean {
-  if (type === base) return true;
-  if (!definitions?.types[type] || seen.has(type)) return false;
-  seen.add(type);
-  return (definitions.types[type]?.bases ?? []).some((candidate) => typeIsA(definitions, candidate, base, seen));
-}
-
 function matchesType(type: string, bases: readonly string[], definitions: PublicationDefinitions | undefined): boolean {
-  return bases.some((base) => typeIsA(definitions, type, base) || type === base);
+  return definitions ? bases.some((base) => typeExtends(definitions, type, base)) : bases.includes(type);
 }
 
 /** Released overlay kind, including descendants compiled into the page catalogue. */

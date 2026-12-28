@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { readPartitions, type Partition } from '../partition/partition.ts';
+import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { IdentityMapping } from './identity-adapters/identity-epoch-contract.ts';
 import { readIdentityMappings } from './identity-adapters/read.ts';
@@ -13,7 +13,7 @@ import {
   SEARCH_INDEX_TERM_REPLAY_POINTS,
 } from './identity-search-index-terms.ts';
 import { digestOf, encoder, type CreditSearchCeilings, type WorkHeader } from './credit-search-cut.ts';
-import { inSearchSnapshot, readPartition } from './search-source.ts';
+import { inSearchSnapshot } from './search-snapshot.ts';
 import readSubjects from './search-source-subjects.sql';
 import readCreditNames from './credit-search-names.sql';
 

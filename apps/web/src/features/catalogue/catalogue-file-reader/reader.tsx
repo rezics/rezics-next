@@ -30,8 +30,8 @@ import {
 } from '../catalogue-file-profile/origin';
 import { CandidateValue } from '../../pages/data';
 import { ProfileBoundNotes, ProfileSourceList } from '../music-reader-view';
-import type { SubjectPageData } from '../../pages/subject';
-import { boundedProfileRelations, profileRelationPages } from '../../pages/views';
+import type { SubjectPageData } from '../../pages/page-model';
+import { profileRelationPages } from '../../pages/views';
 import { PlainLink, type PageLink } from '../../pages/shared';
 import {
   catalogueFileDestinationHref,
@@ -1257,8 +1257,7 @@ export function CatalogueFileOverview({
       locale,
       public: publicRead,
       unsupported: true,
-      relationPages: profileRelationPages(page),
-      bounds: boundedProfileRelations(page),
+      ...profileRelationPages(page),
     });
     return (
       <CatalogueFileDetail
@@ -1288,8 +1287,7 @@ export function CatalogueFileOverview({
       viewer?.actions.statementPropose === 'allowed' &&
       !page.requestedRealm &&
       page.context?.population.kind !== 'realm',
-    relationPages: profileRelationPages(page),
-    bounds: boundedProfileRelations(page),
+    ...profileRelationPages(page),
   });
   return (
     <CatalogueFileDetail

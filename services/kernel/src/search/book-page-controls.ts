@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { AdmissionYield } from '../http/request.ts';
-import type { BookRankCopyCuts } from '../semantic/source-binding-port.ts';
+import type { BookRankCopyCuts } from '../semantic/contract/book-rank.ts';
 
 function control(columns: Record<string, string>, sql: string) {
   const names = Object.keys(columns);

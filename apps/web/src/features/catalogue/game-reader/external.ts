@@ -1,11 +1,11 @@
 import type { SubjectRead } from '@rezics/client';
 import { gameDestinationProperties, catalogueDestinationUrl, type Release } from '@rezics/definitions/contract';
+import { gameReleaseType } from '../work-release-cards';
 import { selectedStatements } from '../release-fidelity/model';
 import type { GameStatement } from './model';
 
 type Subject = SubjectRead['subject'];
 const versionProperty = 'schema:softwareVersion';
-export const gameReleaseType = 'wd:Q20631656';
 
 /** Only properties declared on this holder can be promoted to actions. */
 export function gameDestinationFields(definitions: Pick<Release, 'types' | 'properties'>, type: string) {

@@ -1,7 +1,7 @@
 import type { ChapterFacetQuery, ChapterQuery, ChapterSearchPage } from '@rezics/client/chapter-discovery';
 import { COLLECTION_PLAN_LIMIT } from '@rezics/operations/resource';
 import * as v from 'valibot';
-import { withSubjectVisitReturn } from '../../features/pages/subject-visit-return';
+import { withSubjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import type { Locale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import { hostedBookHref, parseCanonicalChapterHref } from './address';

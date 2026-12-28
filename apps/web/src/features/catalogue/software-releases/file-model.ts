@@ -1,14 +1,15 @@
 import { PAGE_GLOBAL_CONTEXT, pickText, type SelectedContext } from '@rezics/composition';
+import { typeExtends } from '@rezics/definitions/contract';
 import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
 import type { Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
 import { isRecord, spoilerLevel, type Snak, type Subject } from '../../pages/shared';
-import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/model';
+import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
 import type { ConnectionVisit } from '../../pages/subject-connections';
 import { publicPublicationStatements } from '../../pages/subject-metadata';
 import { subjectPageRealm, subjectPageTitle } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
-import { isA, releaseUuid } from '../release-fidelity/model';
+import { releaseUuid } from '../release-fidelity/model';
 import { workOccurrences } from '../work-connection-model';
 import {
   projectSoftwareFacts,
@@ -195,7 +196,7 @@ export function fileWindow(
         summary?.id !== id ||
         summary.redirect ||
         typeof summary.type !== 'string' ||
-        !(stream ? isA(stream.definitions, summary.type, expected) : summary.type === media)
+        !(stream ? typeExtends(stream.definitions, summary.type, expected) : summary.type === media)
       ) {
         partial = true;
         return false;

@@ -34,7 +34,7 @@ account nor its bookmark ID addresses a write. Recipient account erasure removes
 The [export](../../services/kernel/src/library/passage-notebook.ts) retains the reading-progress
 gate and owner scopes. Each file uses version `1` of `https://rezics.com/formats/passage-notebook`
 and holds up to 128 rows within 512 KiB of compact UTF-8 JSON. The
-[canonical Library archive](export.md) keeps its separate 22 sections.
+[canonical Library archive](export.md) keeps its separate 23 sections.
 
 `GET /v1/libraryPassageNotebook` returns `notebook` and `nextCursor`. Save only `notebook`.
 Pass the returned cursor unchanged as `cursor` for the next file until it is null. The
@@ -80,10 +80,14 @@ it, choose **Delete** and confirm. The bookmark and any saved pair stay.
 - Account denial closes the private view. Copy unsaved changes before
   leaving or reloading. If another tab changed the note, copy your edits
   before discarding the draft and reopening the current version.
-- Use a trusted browser profile. Clearing site data removes the notes.
-  They do not sync or enter the bookmark archive, pair transfers, Study
-  cards or reports automatically. [Transfer important notes](#transfer-passage-notes)
-  before retiring a browser.
+- Your account’s notes and their original references sync by default.
+  Open **Passage notes** to pause or resume on this device. Clearing site
+  data loses any local edits still waiting for sync. Wait for **Synced**
+  before switching devices.
+  [File transfer](#transfer-passage-notes) remains available without sync.
+- Later edits and deletions also sync. If both copies changed, use **Review
+  changes** to choose which version of that note to keep. Bookmark names,
+  pairs, Study cards and report drafts stay separate.
 
 [Passage notes](../../apps/web/src/library/continue/passage-notes.ts)
 keep up to 128 entries of 1,200 UTF-16 units per account in the existing

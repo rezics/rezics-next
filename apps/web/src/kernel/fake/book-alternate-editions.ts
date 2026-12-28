@@ -113,12 +113,12 @@ export function prepareReaderEditions(mode: ReaderEditionCase) {
 }
 
 const available = () => (active?.mode === 'single' ? [original] : [original, revision, letters]);
-export function originalWithdrawn() {
-  return active?.withdrawn;
+export function originalWithdrawn(catalogueId: string) {
+  return active?.withdrawn && catalogueId === original.identity.catalogueId;
 }
 export async function editionChapter(occurrence?: string) {
   const book = occurrence ? available().find((book) => book.index(occurrence) >= 0) : original;
-  if (!book || (book === original && active?.withdrawn)) return;
+  if (!book || originalWithdrawn(book.identity.catalogueId)) return;
   const {
     occurrence: { selectedLanguage, ...chapter },
   } = await book.chapter(occurrence ? book.index(occurrence) : 1);
@@ -135,7 +135,7 @@ export const routes: FakeRoute[] = [
         status: 200,
         subjectId: bookShort.id,
         items: available()
-          .filter((book) => book !== original || !active?.withdrawn)
+          .filter((book) => !originalWithdrawn(book.identity.catalogueId))
           .map(({ identity, title, threadId }) => ({ ...identity, title, threadId })),
         nextCursor: null,
       };
@@ -145,22 +145,23 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/hostedCatalogues\/([^/]+)(\/children|\/outline|\/occurrences\/([^/]+)(?:\/(metadata|navigation|body|languages))?)?$/,
     story: async ({ match, request }) => {
-      if (!active) return;
+      const visit = active;
+      if (!visit) return;
       const book = available().find((book) => book.identity.catalogueId === match?.[1]);
       if (!book) return;
       const { identity, title, chapter, chapters } = book;
       const query = new URL(request.url).searchParams;
       const missing = { status: 404, code: 'not_found' };
       if (
-        (book === original && active.withdrawn) ||
+        originalWithdrawn(identity.catalogueId) ||
         (query.has('revisionId') && query.get('revisionId') !== identity.revisionId)
       )
         return missing;
       const result = { status: 200, ...identity };
       if (!match?.[2]) return { ...result, title };
       if (!match[3]) {
-        if (book === revision && active.mode === 'interrupted') {
-          active.mode = 'available';
+        if (book === revision && visit.mode === 'interrupted') {
+          visit.mode = 'available';
           return { status: 503, code: 'unavailable' };
         }
         const start = Number(query.get('cursor') ?? 0);
@@ -194,7 +195,7 @@ export const routes: FakeRoute[] = [
           items: [{ language: 'en', title: occurrence.title, target: occurrence.target, isDefault: true }],
           nextCursor: null,
         };
-      if (active?.mode === 'withdrawn' && book === revision) active.withdrawn = true;
+      if (visit.mode === 'withdrawn' && book === revision) visit.withdrawn = true;
       return { ...result, occurrence, document, ...(match[4] === 'body' && { selectedLanguage: 'en' }) };
     },
   },

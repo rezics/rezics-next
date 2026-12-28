@@ -57,6 +57,30 @@ text and selects the exact quotation. Moving focus away cancels that request. If
 fails, show that the position is unavailable. Never substitute the same words from another
 alternative or the default paragraph.
 
+To use an exact quotation on another device, open **Tools → Quotation sync** in the signed-in
+Reader. **Quotation bookmarks** syncs account copies by default. Device bookmarks
+stay local. If you paused sync, you can still open copies already on this device.
+Resume before adding another. In the original chapter, use **Preview match** to distinguish repeated words, then
+choose **Copy for sync** beside the name to include. Expand folded text first. The Reader verifies
+that occurrence again and checks the saved name and address against the device entry in one
+local write. The copy keeps the name, versioned chapter and block address, range and digest.
+The search text, surrounding prose and device entry ID stay out of the account.
+
+The [quotation list](quotation-sync.tsx) shows the current book's copies. Open a name to return
+through the same admission and position checks. A withdrawn version remains unavailable.
+Confirm removal by name to remove the copy independently of the original. Ordinary device
+bookmarks and native account bookmarks never enter this list. The [local store](quotation-sync-store.ts)
+keeps up to 32 copies per account and catalogue, including offline changes. While sync is enabled,
+the [shared control](../../account-sync/index.tsx) reconciles this account's copies across books
+and retries on reconnect. Check its status for delivery and review competing names for one
+occurrence there. A change of reader retires the request.
+
+The [W3C text position selector](https://www.w3.org/TR/annotation-model/#text-position-selector)
+describes how to avoid copying text and why a position needs a known resource state.
+The [ePub.js comparison](../../../../../docs/research/product-visits/returnpassage.md#following-an-annotation)
+also separates section selection from locating a range. Here the frozen chapter and body digest
+identify that state. The Reader then checks its own block offsets and quotation digest.
+
 Opening a bookmark dismisses Tools after the destination is checked. Outline the focused passage
 even when the whole chapter fits on screen. Clear the outline when focus leaves, another passage
 opens or the reading ends. A saved quotation keeps its exact text selection. For a cross-chapter trip,

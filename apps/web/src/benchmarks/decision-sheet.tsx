@@ -3,6 +3,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useQueries } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { AccountSync } from '../account-sync';
+import { sheetPrivacy, syncConsent, syncRemoval } from './decision-privacy';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -14,14 +16,8 @@ import { DecisionRecord } from './decision-record';
 import { SheetComparison } from './sheet-comparison';
 import { SheetFile } from './sheet-file';
 import { SheetActions } from './sheet-actions';
-import {
-  capacity,
-  pairKey,
-  type DecisionStore,
-  useDecisionStore,
-  type Requirement,
-  type Sheet,
-} from './decision-store';
+import { capacity, pairKey, type Requirement, type Sheet } from './decision-data';
+import { type DecisionStore, useDecisionStore, useSheetReview } from './decision-store';
 import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { checkRequirement, requirementFacts, type Evidence } from './requirement';
 import { Attribution, Method, mismatchNames } from './report-facts';
@@ -174,16 +170,17 @@ function SheetEditor({
   store: DecisionStore;
   compare: () => void;
 }) {
-  const { current, save, error } = store;
+  const { save, error } = store;
   const saved = store.sheets[0]!;
   const [draft, setDraft] = useState<Sheet>();
   const [confirmed, setConfirmed] = useState(false);
   const sheet = draft ?? saved;
   const { pair, rows } = sheet;
+  useSheetReview(store, !!draft);
   useAuthoringDeparture(!!draft, false, 'decision-sheet');
   const checks = useQueries({
     queries: rows.map((item) => ({
-      queryKey: ['benchmarks', 'sheet', getLocale(), accountId, pair, item.id, item.against],
+      queryKey: ['benchmarks', 'sheet', getLocale(), accountId, store.revision, pair, item.id, item.against],
       queryFn: ({ signal }: { signal: AbortSignal }) => checkRequirement(accountId, item, pair, signal),
       gcTime: 0,
       retry: false,
@@ -202,10 +199,10 @@ function SheetEditor({
       <SheetActions accountId={accountId} compare={compare} store={store} dirty={!!draft} checks={checks} />
       <form
         className="grid min-w-0 gap-3"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
-          if (draft && save(draft)) {
-            setDraft(undefined);
+          if (draft && (await save(draft))) {
+            setDraft((current) => (current === draft ? undefined : current));
             setConfirmed(true);
           }
         }}
@@ -229,7 +226,7 @@ function SheetEditor({
             >
               {m.managed_refresh()}
             </Button>
-            <DecisionRecord saved={saved} dirty={!!draft} checks={checks} labels={labels} current={current} />
+            <DecisionRecord saved={saved} dirty={!!draft} checks={checks} labels={labels} store={store} />
           </div>
           {pair.map((id, i) => (
             <div key={id} className="grid min-w-0 content-start">
@@ -333,6 +330,7 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
   const store = useDecisionStore(accountId);
   const { state, sheet, error, load } = store;
   const [review, setReview] = useState(false);
+  useSheetReview(store, review);
   const key = sheet && pairKey(sheet.pair) + (review ? '/review' : '');
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef<string | undefined>(undefined);
@@ -348,7 +346,8 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
       <PageHeading className="justify-self-start" tabIndex={-1} ref={heading}>
         {review ? m.benchmark_diff_compare() : m.benchmark_sheet()}
       </PageHeading>
-      <p className={help}>{m.benchmark_sheet_local()}</p>
+      <p className={help}>{store.adapter && !store.enabled ? syncConsent() : sheetPrivacy(store.enabled)}</p>
+      {store.adapter && <AccountSync adapter={store.adapter} onApplied={store.refresh} />}
       {sheet ? (
         review ? (
           <SheetComparison
@@ -360,7 +359,12 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
             }}
           />
         ) : (
-          <SheetEditor key={key} store={store} accountId={accountId} compare={() => setReview(true)} />
+          <SheetEditor
+            key={key + '/' + store.revision}
+            store={store}
+            accountId={accountId}
+            compare={() => setReview(true)}
+          />
         )
       ) : state?.invalid ? (
         <p role="alert">{m.benchmark_sheet_invalid()}</p>
@@ -389,7 +393,9 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
       {state?.invalid && (
         <NativeDisclosure label={m.benchmark_sheet_clear()}>
           <div className={row}>
-            <p>{m.benchmark_sheet_confirm()}</p>
+            <p>
+              {m.benchmark_sheet_confirm()} {store.enabled && syncRemoval()}
+            </p>
             <Button className="ui-control" variant="destructive" onClick={store.remove}>
               {m.benchmark_sheet_clear()}
             </Button>

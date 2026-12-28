@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { collectionTargetSchema } from '../resource/schemas.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -172,30 +173,34 @@ const operation = t.Object(
 
 export const bulkOperationResultSchema = t.Object({ operation }, closed);
 
-const outcome = t.Object(
-  {
-    ordinal: t.String({ pattern: '^(0|[1-9][0-9]*)$' }),
-    subjectId: nullableId,
-    target: collectionTargetSchema(),
-    memberId: nullableId,
-    state: targetState,
-    reason: nullableReason,
-    resultingMemberId: nullableId,
-    deletion: t.Union([
-      t.Object({ deletionId: id, revision: t.Integer({ minimum: 1 }), restoreUntil: t.String() }, closed),
-      t.Null(),
-    ]),
-    memberDeletion: t.Union([
-      t.Object({ deletionId: id, revision: t.Integer({ minimum: 1 }), purgeAfter: t.String() }, closed),
-      t.Null(),
-    ]),
-  },
-  closed,
-);
-export const bulkOutcomePageSchema = t.Object(
-  { outcomes: t.Array(outcome, { maxItems: 20 }), next: nullableString },
-  closed,
-);
+export function bulkOutcomePageSchema() {
+  return memoizedValue(bulkOutcomePageSchema, () => {
+    const outcome = t.Object(
+      {
+        ordinal: t.String({ pattern: '^(0|[1-9][0-9]*)$' }),
+        subjectId: nullableId,
+        target: collectionTargetSchema(),
+        memberId: nullableId,
+        state: targetState,
+        reason: nullableReason,
+        resultingMemberId: nullableId,
+        deletion: t.Union([
+          t.Object({ deletionId: id, revision: t.Integer({ minimum: 1 }), restoreUntil: t.String() }, closed),
+          t.Null(),
+        ]),
+        memberDeletion: t.Union([
+          t.Object({ deletionId: id, revision: t.Integer({ minimum: 1 }), purgeAfter: t.String() }, closed),
+          t.Null(),
+        ]),
+      },
+      closed,
+    );
+    return t.Object(
+      { outcomes: t.Array(outcome, { maxItems: 20 }), next: nullableString },
+      closed,
+    );
+  });
+}
 export const bulkOutcomeQuerySchema = t.Object(
   {
     limit: t.Optional(t.Integer({ minimum: 1, maximum: 20, default: 20 })),
@@ -208,6 +213,6 @@ export const bulkCancelSchema = t.Object({}, closed);
 
 export type BulkAdmission = Static<typeof bulkAdmissionSchema>;
 export type BulkOperationResult = Static<typeof bulkOperationResultSchema>;
-export type BulkOutcomePage = Static<typeof bulkOutcomePageSchema>;
+export type BulkOutcomePage = Static<ReturnType<typeof bulkOutcomePageSchema>>;
 export type BulkOutcomeQuery = Static<typeof bulkOutcomeQuerySchema>;
 export type BulkCancel = Static<typeof bulkCancelSchema>;

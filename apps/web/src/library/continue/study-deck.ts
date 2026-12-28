@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { syncChanged } from '../../account-sync';
 import { studyRange } from './study-window';
 import { hostedId } from '../../books/reader/native-api';
 import type { PassageKey } from './passage-directory-read';
@@ -26,6 +27,12 @@ export const studyCards = v.pipe(
   v.array(card),
   v.maxLength(cardLimit),
   v.check((cards) => new Set(cards.map(({ target }) => passageId(target))).size === cards.length),
+  v.check((cards) =>
+    cards.every(
+      ({ reviews, misses, days }) =>
+        reviews < Number.MAX_SAFE_INTEGER && misses <= reviews && (days ? reviews > misses : !reviews || misses > 0),
+    ),
+  ),
 );
 export const setLimit = 16;
 export const setNameLimit = 64;
@@ -60,14 +67,29 @@ const paused = v.strictObject({
 });
 export type Paused = v.InferOutput<typeof paused>;
 
-const deck = v.pipe(
+// The 4,096 possible memberships use positions in this exact snapshot, never references to another record.
+const member = v.pipe(count, v.maxValue(cardLimit - 1));
+const compactSet = v.strictObject({
+  ...studySet.entries,
+  keys: v.pipe(v.array(member), v.maxLength(cardLimit)),
+});
+const gradesLog = v.exactOptional(v.pipe(v.array(decision), v.maxLength(logLimit)));
+export const studyRecord = v.strictObject({
+  format: v.literal(1),
+  cards: studyCards,
+  paused: v.exactOptional(paused),
+  sets: v.exactOptional(v.pipe(v.array(compactSet), v.maxLength(setLimit))),
+  log: gradesLog,
+});
+
+export const deckSchema = v.pipe(
   v.strictObject({
     version: v.nullable(v.pipe(v.string(), v.uuid())),
     cards: studyCards,
     paused: v.exactOptional(paused),
     sets: v.exactOptional(v.pipe(v.array(studySet), v.maxLength(setLimit))),
     // Absent until this reader opts in. An empty array means recording is on.
-    log: v.exactOptional(v.pipe(v.array(decision), v.maxLength(logLimit))),
+    log: gradesLog,
   }),
   v.check(({ cards, log, sets = [], paused }) => {
     if (new Set(sets.map((set) => setNameKey(set.name))).size !== sets.length) return false;
@@ -94,13 +116,13 @@ const deck = v.pipe(
     );
   }),
 );
-export type Deck = v.InferOutput<typeof deck>;
+export type Deck = v.InferOutput<typeof deckSchema>;
 
 export function withoutPause({ paused: _paused, ...deck }: Deck): Deck {
   return deck;
 }
 
-function unexpired(deck: Deck) {
+export function unexpired(deck: Deck) {
   return deck.paused && deck.paused.expires <= Date.now() ? withoutPause(deck) : deck;
 }
 
@@ -152,7 +174,11 @@ function connect(): Promise<IDBDatabase> {
 type Result = { state: 'ready'; deck: Deck } | { state: 'unavailable' | 'conflict' };
 
 /** Compare and replace one bounded, reader-owned set in one transaction, including for Undo. */
-export async function studyDeck(reader: string, signal: AbortSignal, change?: Deck): Promise<Result> {
+export async function studyDeck(
+  reader: string,
+  signal: AbortSignal,
+  change?: Deck | ((stored: Deck) => Deck | undefined),
+): Promise<Result> {
   const unavailable = { state: 'unavailable' } as const;
   if (!reader || signal.aborted) return unavailable;
   try {
@@ -176,9 +202,11 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
           signal.removeEventListener('abort', abort);
           resolve(value);
         };
+        let wrote = false;
         const write = (value: Deck) => {
           try {
             store.put(value, reader);
+            wrote = true;
           } catch {
             // Some browser storage failures occur synchronously inside the request callback.
             abort();
@@ -186,9 +214,15 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
         };
         // Failure to purge an expired pause cannot prevent reading the rest of the deck.
         tx.onabort = () => finish(!change && !signal.aborted ? result : unavailable);
-        tx.oncomplete = () => finish(signal.aborted ? unavailable : result);
+        tx.oncomplete = () => {
+          finish(signal.aborted ? unavailable : result);
+          if (wrote && typeof change !== 'function') syncChanged(reader, 'study');
+        };
         request.onsuccess = () => {
-          const saved = v.safeParse(deck, request.result === undefined ? { version: null, cards: [] } : request.result);
+          const saved = v.safeParse(
+            deckSchema,
+            request.result === undefined ? { version: null, cards: [] } : request.result,
+          );
           if (!saved.success) return;
           if (!change) {
             // Expiry removes only the checkpoint. A later stale write cannot restore it.
@@ -197,11 +231,13 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
             result = { state: 'ready', deck: current };
             return;
           }
-          if (change.version !== saved.output.version) {
+          // A remote replacement must still match the exact local data inside this transaction.
+          const proposed = typeof change === 'function' ? change(unexpired(saved.output)) : change;
+          if (!proposed || proposed.version !== saved.output.version) {
             result = { state: 'conflict' };
             return;
           }
-          const next = v.safeParse(deck, { ...unexpired(change), version: crypto.randomUUID() });
+          const next = v.safeParse(deckSchema, { ...unexpired(proposed), version: crypto.randomUUID() });
           if (!next.success) return;
           write(next.output);
           result = { state: 'ready', deck: next.output };

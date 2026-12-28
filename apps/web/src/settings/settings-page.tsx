@@ -1,3 +1,4 @@
+import { SyncSelection } from '../account-sync/selection';
 import { WatchesSection } from './watches';
 import type { WatchManagementIO } from './watch-native';
 import { MutedDiscussionsSection } from './muted-discussions';
@@ -764,6 +765,9 @@ function SettingsSections({
                 {m.proposal_recovery_find()}
                 <ChevronRightIcon aria-hidden className="ms-auto size-4 shrink-0 rtl:rotate-180" />
               </Link>
+            )}
+            {selected === 'account' && owner.isCurrent() && (
+              <SyncSelection key={page.accountId} owner={page.accountId} />
             )}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
           </AccountSafetySection>

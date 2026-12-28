@@ -257,6 +257,13 @@ test('local and Episode unit facts retain equal IDs and independent counters und
 
 test('native owner export streams independent persisted facts, preserves dates, and retries original identity', async () => {
   expect((await request('POST', '/v1/libraryExports', 'anonymous')).status).toBe(401);
+  const ficDraft = {
+    label: 'The other ending',
+    warnings: [],
+    readings: [{ status: 'paused', startedAt: '2026-02-03', chapter: 2 }],
+    postIds: [newId(route)],
+  };
+  const fic = await json(await command('POST', '/v1/libraryFic', ficDraft), 201);
   const original = await capture(key);
   const id = original.exportId;
   expect((await capture(key)).exportId).toBe(id);
@@ -286,6 +293,8 @@ test('native owner export streams independent persisted facts, preserves dates, 
     records.reduce((bytes, record) => bytes + Buffer.byteLength(JSON.stringify(record), 'utf8'), 0),
   );
   expect(sections.entries).toHaveLength(18);
+  expect(sections.fic).toMatchObject([{ ...ficDraft, id: fic.id, revision: 1 }]);
+  expect(final.manifest.sectionTotals.fic.rows).toBe(1);
   const providerRows = records as Record<string, any>[];
   expect(providerRows.filter((r) => r.section === 'vndbEvidence').map((r) => r.ordinal)).toEqual(
     Array.from({ length: 36 }, (_, i) => i),

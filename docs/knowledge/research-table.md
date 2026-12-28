@@ -33,11 +33,17 @@ temporary copy. To keep the work, choose a destination and confirm the name.
    table and cannot be undone. Duplicating or saving to another location opens
    an independent copy. The original stays where it was.
 
-Keep a [JSON backup](#keep-the-whole-table) somewhere private. If storage fails,
-protect unsaved changes with a file before leaving. If another visit changed the
-table, keep a separate copy and reopen the original to compare. If the account save
-is unconfirmed, check the list before trying again. The temporary option and file
-controls remain available without account table access.
+This browser remembers the chosen list for your account when storage allows.
+On another device choose **In my account** and open the table by name and ID.
+Offline, applied changes to an open account table stay in this tab. Reconnect
+and wait for **Saved**. Before closing offline, choose **Keep on this device**
+or store a [JSON backup](#keep-the-whole-table) privately.
+
+If the account table changed, save a separate copy first or choose **Open
+latest version** and confirm to replace the work here. Cancel to keep editing.
+A deleted table can be saved as a new one. If a save is unconfirmed, check
+the account list before trying again. Temporary tables and files remain
+available without account access.
 
 When the same account renews its session, your open table and unfinished record
 stay in place while account actions wait for permission. Choose **Apply** to put
@@ -446,8 +452,10 @@ The table must pass the same validation as a file. The active view is checked
 against its properties. Account operations use the
 [account adapter](../../apps/web/src/knowledge/table-account.ts) with paged
 summaries and version checks. Each open table sends at most one revision
-at a time, then catches up to the latest applied changes. No automatic action
-copies a table between locations.
+at a time, then catches up to the latest applied changes. Returning to the tab
+or reconnecting checks the open table or current list page. An uncertain save
+can be confirmed by the exact intended table and name. Automatic updates
+never copy a table between locations.
 
 The [reader](../../apps/web/src/knowledge/table/records.ts) accepts a closed UTF-8 JSON
 object with `format` equal to `rezics.research-table.v1`, a positive safe integer `nextId`

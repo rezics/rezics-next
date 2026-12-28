@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ReplyEditorMode, RichTextEditorProps } from '@rezics/editor';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
-import { knowledgeEditorLabels } from './editor-labels';
+import { editorLabels } from '../editor/labels';
 
 type Props = Pick<
   RichTextEditorProps,
@@ -22,7 +22,7 @@ type Props = Pick<
 /** The owning visit decides what to do with a validated snapshot and a save shortcut. */
 export function MemoComposer({ locale, onShortcut, ...props }: Props) {
   const [mode, setMode] = useState<ReplyEditorMode>('quick');
-  const labels = useMemo(knowledgeEditorLabels, [locale]);
+  const labels = useMemo(editorLabels, [locale]);
   return (
     <div
       className="min-w-0 lg:[&_[data-reply-mode]:not([data-reply-mode=full])_.ProseMirror]:min-h-48!"

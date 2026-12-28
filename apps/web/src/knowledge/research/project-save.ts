@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useSyncEnabled } from '../../account-sync';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import type { BrowserSession } from '../../session/browser-state';
-import { ProjectError, projectData, projectStore, type Project } from './project-store';
+import { ProjectError, projectData, projectStore, researchProjects, type Project } from './project-store';
 import type { WorkingComparison } from './working-file';
 
 export function projectFailure(error: unknown): ProjectError['reason'] | 'unavailable' {
@@ -23,6 +24,14 @@ export function useResearchProject(session: BrowserSession, comparison: WorkingC
           ? 'visitor'
           : null;
   const store = useMemo(() => (owner ? projectStore(owner) : null), [owner]);
+  const adapter = useMemo(
+    () => (owner?.startsWith('account:') ? researchProjects(owner.slice('account:'.length)) : null),
+    [owner],
+  );
+  const enabled = useSyncEnabled(adapter?.owner, 'research-projects');
+  const [generation, setGeneration] = useState(0);
+  const applied = useCallback(() => setGeneration((n) => n + 1), []);
+  const seen = useRef(0);
   const [active, setActive] = useState<Project>();
   const [error, setError] = useState<ReturnType<typeof projectFailure>>();
   const [writing, setWriting] = useState(false);
@@ -41,6 +50,39 @@ export function useResearchProject(session: BrowserSession, comparison: WorkingC
     },
     [store],
   );
+
+  // An incoming revision must not replace a sentence being typed, restore publication reads
+  // without an explicit open, or let a later autosave resurrect a removed project.
+  useEffect(() => {
+    if (seen.current === generation || !store || writing) return;
+    if (!active || error) {
+      seen.current = generation;
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    const review = async () => {
+      const entries = await store.list(signal);
+      if (signal.aborted) return;
+      const current = entries.find((item) => item.id === active.head.id);
+      if (!current) throw new ProjectError('removed');
+      if (current.version !== active.head.version) {
+        // A rename alone is safe to take without disturbing the live comparison or its undo stack.
+        const { project } = await store.open(current, locale, signal);
+        if (signal.aborted) return;
+        if (project.data.text !== active.data.text) throw new ProjectError('conflict');
+        setActive(project);
+      }
+      seen.current = generation;
+    };
+    void review().catch((cause) => {
+      if (!signal.aborted) {
+        seen.current = generation;
+        setError(projectFailure(cause));
+      }
+    });
+    return () => controller.abort();
+  }, [generation, active, store, writing, error, locale]);
 
   // As in the table editor, keep a single write in flight and coalesce intervening edits.
   useEffect(() => {
@@ -67,10 +109,13 @@ export function useResearchProject(session: BrowserSession, comparison: WorkingC
 
   const issue = error ?? (active && !busy && !data ? 'unverified' : undefined);
   return {
+    adapter,
+    enabled,
+    generation,
+    applied,
     store,
     active,
     issue,
-    visitor: owner === 'visitor',
     saved: !!active && !changed && !writing && !error,
     saving: writing || (!!active && changed && !issue),
     retry: () => setError(undefined),

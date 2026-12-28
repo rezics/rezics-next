@@ -2,8 +2,9 @@ import { QueryClient, queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { SessionEnv } from '../session/client';
+import type { ExposureReadState } from './exposure-read';
 
-export type ExposureReadState = 'ready' | 'denied' | 'unavailable';
+export type { ExposureReadState } from './exposure-read';
 export type ViewerExposure = { subject: string | null; admitted: readonly string[]; state?: ExposureReadState };
 export type ViewerObservation = { subject: string; id: number };
 export type ViewerExposureSnapshot =
@@ -32,7 +33,7 @@ export const readViewerExposure = createServerFn({ method: 'GET' })
       const authorization = viewerCredential(request);
       // The expected subject can reject a read, but only the prepared request establishes its identity.
       if (!subject || subject !== expected || !authorization) return { ...closedExposure, state: 'denied' };
-      const { readAdmittedResult } = await import('./exposure');
+      const { readAdmittedResult } = await import('./exposure-read');
       return { subject, ...(await readAdmittedResult(authorization)) };
     } catch {
       return { ...closedExposure, state: 'unavailable' };

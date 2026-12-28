@@ -11,7 +11,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { prepareWatchSelection } from './board-watch-choice.ts';
-import { WatchSelectionSchema, type WatchSelection } from './schemas.ts';
+import { watchSchemas, type WatchSelection } from './schemas.ts';
 import lockWatch from './board-watch-lock.sql';
 import writeWatch from './board-watch-write.sql';
 import type { ContentCommandDependencies } from './commands.ts';
@@ -44,7 +44,7 @@ export async function setBoardWatch(
   if (
     typeof input.watching !== 'boolean' ||
     (!input.watching && (input.selection || input.replace)) ||
-    (input.selection !== undefined && !Value.Check(WatchSelectionSchema, input.selection)) ||
+    (input.selection !== undefined && !Value.Check(watchSchemas().WatchSelectionSchema, input.selection)) ||
     !Number.isSafeInteger(input.expectedRevision) ||
     input.expectedRevision < 0 ||
     input.expectedRevision > 2147483646

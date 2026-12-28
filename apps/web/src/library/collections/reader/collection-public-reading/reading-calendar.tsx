@@ -7,7 +7,10 @@ import { m } from '../../../../paraglide/messages.js';
 import { ReadingChoices } from './reading-choices';
 import { SavedReadings } from './saved-readings';
 import { ReadingReview } from './reading-review';
-import { savedPlan, storePlan, planLimit, type Deadline } from './reading-plan';
+import { useGuideShelf, useShelfRevision, useShelfVisit } from './use-reading-shelf';
+import { saveCalendar } from './reading-shelf';
+import { shelfLabels } from './reading-shelf-labels';
+import { savedPlan, planLimit, type Deadline, type SavedPlan } from './reading-plan';
 import { calendarDayText } from '../../../calendar-day-field';
 import { readGuideCalendar } from './guide-start-query';
 
@@ -23,14 +26,16 @@ export function ReadingCalendar({
   pageHref: string;
   savedOnly?: boolean;
 }) {
+  const owner = useGuideShelf(true);
+  const revision = useShelfRevision();
   const [available, setAvailable] = useState(false);
   useEffect(() => {
-    if (savedOnly) setAvailable(!!savedPlan(collectionId));
-  }, [collectionId, savedOnly]);
+    if (savedOnly) setAvailable(!!(savedPlan(owner, collectionId) || (owner && savedPlan(null, collectionId))));
+  }, [collectionId, savedOnly, owner, revision]);
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  if (savedOnly && !available) return null;
+  if (savedOnly && !available && !open) return null;
   return (
     <>
       <Button
@@ -51,24 +56,41 @@ export function ReadingCalendar({
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next && savedOnly) setAvailable(!!savedPlan(collectionId));
+          if (!next && savedOnly)
+            setAvailable(!!(savedPlan(owner, collectionId) || (owner && savedPlan(null, collectionId))));
         }}
         title={m.collection_lists_agenda_title()}
         description={m.collection_lists_agenda_scope()}
         closeLabel={m.library_entry_reading_close()}
         finalFocus={() => opener.current ?? false}
       >
-        {open && <Dates collectionId={collectionId} pageHref={pageHref} />}
+        {open && (
+          <Dates
+            key={JSON.stringify([owner, collectionId])}
+            owner={owner}
+            collectionId={collectionId}
+            pageHref={pageHref}
+          />
+        )}
       </ResponsiveDialog>
     </>
   );
 }
 
-function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: string }) {
-  const [previous, setPrevious] = useState(() => savedPlan(collectionId));
-  const [compare, setCompare] = useState(false);
+function Dates({ collectionId, pageHref, owner }: { collectionId: string; pageHref: string; owner: string | null }) {
+  const revision = useShelfRevision();
+  const signal = useShelfVisit(owner);
+  const [device, setDevice] = useState<SavedPlan>();
+  const [previous, setPrevious] = useState(() => savedPlan(owner, collectionId));
+  const [compare, setCompare] = useState<SavedPlan>();
   const [choices, setChoices] = useState<Deadline[]>([]);
   const [review, setReview] = useState(false);
+  useEffect(() => {
+    if (review || choices.length) return;
+    setPrevious(savedPlan(owner, collectionId));
+    setDevice(owner ? savedPlan(null, collectionId) : undefined);
+    setCompare(undefined);
+  }, [owner, revision, collectionId, review, choices.length]);
   const [storageError, setStorageError] = useState(false);
   const [visit, setVisit] = useState<Visit>(() => ({ readingFrom: calendarDayText(new Date()), cursor: null }));
   const [result, setResult] = useState<Result>();
@@ -113,6 +135,7 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
         choices={choices}
         onChange={setChoices}
         back={back}
+        owner={owner}
         compare={compare}
         previous={previous}
         onSaved={setPrevious}
@@ -121,6 +144,20 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
   return (
     <div className="min-w-0 space-y-3 text-sm" data-reading-calendar>
       <SavedReadings collectionId={collectionId} />
+      {owner && device && !choices.length && (
+        <Button
+          variant="outline"
+          type="button"
+          className="ui-control h-auto max-w-full whitespace-normal"
+          onClick={() => {
+            setCompare(device);
+            setChoices(device.entries);
+            setReview(true);
+          }}
+        >
+          {shelfLabels().localPlan} ({device.entries.length})
+        </Button>
+      )}
       <form
         method="post"
         className="flex flex-wrap items-end gap-2"
@@ -152,14 +189,15 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
           </Button>
         ) : previous ? (
           <Button
-            className="ui-control"
+            className="ui-control h-auto max-w-full whitespace-normal"
             type="button"
             onClick={() => {
-              setCompare(true);
+              setCompare(previous);
               setChoices(previous.entries);
               setReview(true);
             }}
           >
+            {owner && m.publishing_myself() + ' · '}
             {m.collection_plan_compare({ count: previous.entries.length })}
           </Button>
         ) : result?.kind === 'ready' && result.rows.length > 0 ? (
@@ -167,21 +205,22 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
         ) : null}
         {!choices.length && previous && (
           <Button
-            className="ui-control"
+            className="ui-control h-auto max-w-full whitespace-normal"
             type="button"
             variant="ghost"
-            onClick={() => {
-              if (storePlan(collectionId, null)) {
+            onClick={async () => {
+              if (await saveCalendar(owner, collectionId, previous, null, signal())) {
                 setPrevious(undefined);
-                setCompare(false);
+                setCompare(undefined);
                 setStorageError(false);
               } else setStorageError(true);
             }}
           >
+            {owner && m.publishing_myself() + ' · '}
             {m.collection_plan_forget()}
           </Button>
         )}
-        {storageError && <p role="alert">{m.library_export_save_failed()}</p>}
+        {storageError && <p role="alert">{owner ? shelfLabels().failed : m.library_export_save_failed()}</p>}
         {choices.length >= planLimit && <p>{m.collection_plan_limit()}</p>}
       </div>
       <div

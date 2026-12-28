@@ -84,6 +84,20 @@ export function ResearchTablePage() {
   );
 }
 
+// Remember only the chosen shelf. A preference can never select a table or grant access.
+function shelf(owner: string, choose?: Location): Location {
+  if (owner === 'visitor') return 'device';
+  const key = 'rezics:tables:home:' + owner;
+  try {
+    if (choose === 'account') localStorage.setItem(key, 'account');
+    else if (choose === 'device') localStorage.removeItem(key);
+    else if (localStorage.getItem(key) === 'account') return 'account';
+  } catch {
+    // Choosing a shelf still works when the browser blocks preferences.
+  }
+  return 'device';
+}
+
 function TableWorkspace({ copy, owner }: { copy: TableCopy; owner: string }) {
   const device = useMemo(() => deviceTables(owner), [owner]);
   const admission = useTableAccount();
@@ -94,18 +108,20 @@ function TableWorkspace({ copy, owner }: { copy: TableCopy; owner: string }) {
     initial: Project | undefined;
     key: number;
     admission: string;
-  }>({
-    location: 'device',
+  }>(() => ({
+    location: shelf(owner),
     initial: undefined,
     key: 0,
     admission: admission.key,
-  });
-  const enter: Enter = (location, initial) =>
+  }));
+  const enter: Enter = (location, initial) => {
+    shelf(owner, location);
     setVisit({ location, initial, key: visit.key + 1, admission: admission.key });
+  };
   // A pending same-viewer check pauses account actions. A withdrawn read closes the project.
-  const retired = visit.location === 'account' && (!account || visit.admission !== admission.key);
+  const retired = visit.location === 'account' && (!account || (visit.initial && visit.admission !== admission.key));
   if (retired && visit.initial) {
-    enter('device');
+    setVisit({ location: 'device', initial: undefined, key: visit.key + 1, admission: admission.key });
     return null;
   }
   return (
@@ -169,22 +185,24 @@ function TableVisit({
   const matches = matchingRows(table, view);
   const pages = Math.ceil(matches.length / pageSize);
   const current = { table, view, page: Math.max(1, Math.min(page, pages)) };
-  const save = useProjectSave(libraries[location]!, initial, current, location === 'device');
-  const dirty = initial ? save.changed || save.saving || !!save.error : table !== kept;
+  const save = useProjectSave(libraries[location]!, initial, current, location, libraries.refreshing);
+  const dirty = initial ? save.changed || save.saving || (!!save.error && save.remote !== 'changed') : table !== kept;
   const home = !initial && !started && !dirty && !board && !editing && !panel && !change;
   const controls = !editing && !panel;
   const status =
     location === 'account' && libraries.refreshing
       ? m.knowledge_private_preparing()
-      : save.error
-        ? copy.unsaved
-        : save.saving
-          ? words.saving
-          : !save.writable
-            ? words.readonly
-            : controls
-              ? words.saved
-              : null;
+      : save.remote
+        ? null
+        : save.error || (save.offline && save.changed)
+          ? copy.unsaved
+          : save.saving
+            ? words.saving
+            : !save.writable
+              ? words.readonly
+              : controls
+                ? words.saved
+                : null;
   useTableDeparture(dirty, copy);
 
   const start = (page - 1) * pageSize;
@@ -340,10 +358,12 @@ function TableVisit({
           )}
         </div>
         {initial && visitor && <p className="text-sm text-muted-foreground">{words.visitor}</p>}
-        {initial && location === 'account' && save.writable && (
-          <p className="text-sm text-muted-foreground">{words.remote}</p>
+        {initial && location === 'account' && save.writable && !save.error && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {save.offline ? words.offline : words.remote}
+          </p>
         )}
-        {(!initial || !save.writable) && (
+        {(!initial || (!save.writable && !save.remote)) && (
           <p className="text-sm text-muted-foreground">
             {dirty && <strong className="text-foreground">{copy.unsaved} · </strong>}
             {copy.notice}

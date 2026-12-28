@@ -2,12 +2,12 @@ import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomBytes } from 'node:crypto';
 import { derivedId, newId, routeOf } from '../../src/route/route.ts';
+import { createCommittedContinuations } from '../../src/access/committed-continuations.ts';
 import {
   CONTINUATION_NAMESPACE,
   continuationEntryDigest,
-  createCommittedContinuations,
   insertDeletionContinuation,
-} from '../../src/access/committed-continuations.ts';
+} from '../../src/access/continuation-binding.ts';
 import { lifecycleExecutor } from '../../src/access/lifecycle-20261025094010-command.ts';
 import { createAccess } from '../../src/access/permission.ts';
 import loadContinuation from '../../src/access/committed-continuation-load.sql';

@@ -14,13 +14,9 @@ import {
 } from './moderation-directory-schemas.ts';
 import { locateThreadPost } from './post-location.ts';
 import { listDiscussionViews, changeDiscussionView } from './discussion-views.ts';
-import {
-  DiscussionViewListSchema,
-  DiscussionViewChangeSchema,
-  DiscussionViewReceiptSchema,
-} from './discussion-view-schemas.ts';
+import { discussionViewSchemas } from './discussion-view-schemas.ts';
 import { readDiscussionLists, setDiscussionList } from './discussion-lists.ts';
-import { DiscussionListCommandSchema, DiscussionListsSchema } from './discussion-list-schemas.ts';
+import { discussionListSchemas } from './discussion-list-schemas.ts';
 import { locateReplyTail } from './reply-tail.ts';
 import {
   FRONTIER_PAGE_SIZE,
@@ -28,19 +24,10 @@ import {
   readThreadFrontier,
   setThreadFrontier,
 } from './thread-read-frontier.ts';
-import {
-  ThreadFrontierItemSchema,
-  ThreadReadFrontierCommandSchema,
-  ThreadReadFrontierSchema,
-} from './thread-read-frontier-schemas.ts';
+import { threadReadFrontierSchemas } from './thread-read-frontier-schemas.ts';
 import { editionRoutes } from './edition-routes.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
-import {
-  BoardSearchInput,
-  SubjectSearchInput,
-  searchBoardReplies,
-  searchSubjectReplies,
-} from './discussion-search-sources.ts';
+import { discussionSearchInputs, searchBoardReplies, searchSubjectReplies } from './discussion-search-sources.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
 import {
   AuthorContributionActionsInputSchema,
@@ -50,7 +37,7 @@ import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
 import { InvalidPublicationCursorError, listBoardThreads, type ContentBoardDependencies } from './boards.ts';
 import { BoardPinLimitError } from './board-pin.ts';
 import { searchManagedDiscussions } from './managed-search.ts';
-import { ManagedDiscussionSearch, SelectionSearchResponse } from './selection-search-schema.ts';
+import { selectionSearchSchemas } from './selection-search-schema.ts';
 import { readDiscussionLinks, setDiscussionLink } from './discussion-links.ts';
 import {
   DiscussionLinkInput,
@@ -69,17 +56,7 @@ import {
   DISCUSSION_DIRECTORY_GROUP,
   READ_CLASSIFICATIONS_ACTION,
 } from './classification-evidence.ts';
-import {
-  ClassificationChanged,
-  DiscussionAssignmentInput,
-  DiscussionClassificationsQuery,
-  DiscussionClassificationsResponse,
-  PublicDiscussionClassificationsQuery,
-  PublicDiscussionClassificationsResponse,
-  PublicDiscussionLabelsQuery,
-  PublicDiscussionLabelsResponse,
-  DiscussionFieldsInput,
-} from './classification-schemas.ts';
+import { classificationSchemas } from './classification-schemas.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
 import { readPublicDiscussionSubjects, readRealmDiscussionSubjects } from './realm-discussion-subjects.ts';
@@ -93,6 +70,8 @@ import { listSubjectCommunity } from './subject-community-feed.ts';
 import { InvalidSitemapCursorError, listSitemapThreads } from './sitemap.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
+import { FicDisclosureSchema, FicPostSchema } from '@rezics/operations/fic-post';
+import { readFicPost } from './fic-post.ts';
 import type { Static } from 'typebox';
 import { parseItem } from 'structured-headers';
 import { GrantDeniedError } from '../access/contract/index.ts';
@@ -314,13 +293,15 @@ function reviseHeaders() {
   );
 }
 const readSecurity = [{ bearerAuth: [] }, {}];
-const directoryRead = {
-  'x-exposure': `gate:${DISCUSSION_DIRECTORY_GROUP}`,
-  'x-action': 'realm:read',
-  'x-private-response': true,
-  'x-resource-types': ['community.realm'],
-  security: readSecurity,
-};
+function directoryRead() {
+  return memoizedValue(directoryRead, () => ({
+    'x-exposure': `gate:${DISCUSSION_DIRECTORY_GROUP}`,
+    'x-action': 'realm:read',
+    'x-private-response': true,
+    'x-resource-types': ['community.realm'],
+    security: readSecurity,
+  }));
+}
 function directoryFailures() {
   return {
     ...readFailures(),
@@ -338,13 +319,13 @@ function reactionResponse() {
   return memoizedValue(reactionResponse, () => strictContentSchema(ReactionResponseSchema()));
 }
 function subjectReactionInput() {
-  return memoizedValue(subjectReactionInput, () => strictContentSchema(SubjectReactionInputSchema));
+  return memoizedValue(subjectReactionInput, () => strictContentSchema(SubjectReactionInputSchema()));
 }
 function subjectReactionResponse() {
-  return memoizedValue(subjectReactionResponse, () => strictContentSchema(SubjectReactionResponseSchema));
+  return memoizedValue(subjectReactionResponse, () => strictContentSchema(SubjectReactionResponseSchema()));
 }
 function subjectOwnReactionResponse() {
-  return memoizedValue(subjectOwnReactionResponse, () => strictContentSchema(SubjectOwnReactionResponseSchema));
+  return memoizedValue(subjectOwnReactionResponse, () => strictContentSchema(SubjectOwnReactionResponseSchema()));
 }
 function threadInput() {
   return memoizedValue(threadInput, () => strictContentSchema(ThreadInputSchema()));
@@ -392,7 +373,7 @@ function subjectThreadsQuery() {
     strictContentSchema(
       t.Object(
         {
-          ...SubjectThreadsQuerySchema.properties,
+          ...SubjectThreadsQuerySchema().properties,
           limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
         },
         { additionalProperties: false },
@@ -584,6 +565,23 @@ function sessionComponent(anchor: AnchoredPosition) {
 }
 
 export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const {
+    ClassificationChanged,
+    DiscussionAssignmentInput,
+    DiscussionClassificationsQuery,
+    DiscussionClassificationsResponse,
+    PublicDiscussionClassificationsQuery,
+    PublicDiscussionClassificationsResponse,
+    PublicDiscussionLabelsQuery,
+    PublicDiscussionLabelsResponse,
+    DiscussionFieldsInput,
+  } = classificationSchemas();
+  const { DiscussionViewListSchema, DiscussionViewChangeSchema, DiscussionViewReceiptSchema } = discussionViewSchemas();
+  const { DiscussionListCommandSchema, DiscussionListsSchema } = discussionListSchemas();
+  const { ThreadFrontierItemSchema, ThreadReadFrontierCommandSchema, ThreadReadFrontierSchema } =
+    threadReadFrontierSchemas();
+  const { ManagedDiscussionSearch, SelectionSearchResponse } = selectionSearchSchemas();
+  const { BoardSearchInput, SubjectSearchInput } = discussionSearchInputs();
   const positionItem = t.Object(
     {
       threadId: ContentIdSchema,
@@ -739,7 +737,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           400: problemSchema('invalid_request', 'invalid_cursor'),
         },
         detail: {
-          ...directoryRead,
+          ...directoryRead(),
           operationId: 'realm.public_discussion_subjects',
           description: 'Browse current opening references while the public discussion directory is open.',
         },
@@ -764,7 +762,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           400: problemSchema('invalid_request', 'invalid_cursor'),
         },
         detail: {
-          ...directoryRead,
+          ...directoryRead(),
           operationId: 'realm.public_discussion_classifications',
           description: 'Browse eligible fields and current discussions while the public discussion directory is open.',
         },
@@ -786,7 +784,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         parse: [parseBody, 'json'],
         transform: rejectOversized,
         detail: {
-          ...directoryRead,
+          ...directoryRead(),
           operationId: 'realm.public_discussion_search',
           'x-read-only': true,
           description: 'Search readable replies in the selected public directory. Continue even after an empty window.',
@@ -839,7 +837,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           200: strictContentSchema(PublicDiscussionLabelsResponse),
         },
         detail: {
-          ...directoryRead,
+          ...directoryRead(),
           operationId: 'realm.public_discussion_labels',
           description:
             'Read current labels for the displayed opening revision while the public discussion directory is open.',
@@ -871,7 +869,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           400: problemSchema('invalid_request', 'invalid_cursor'),
         },
         detail: {
-          ...directoryRead,
+          ...directoryRead(),
           operationId: 'realm.public_discussion_links',
           description: 'Follow disclosed discussion links from this opening in the public Realm directory.',
         },
@@ -1149,6 +1147,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         response: {
           201: withHeaders(threadResponse(), { ...sessionHeader(), location: t.String() }),
           ...postingFailures(),
+          412: problemSchema('precondition_failed'),
           409: t.Union([
             problemSchema('conflict', { existingThreadId: t.Optional(t.String({ format: 'uuid' })) }),
             problemSchema('media_unavailable'),
@@ -1385,6 +1384,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         response: {
           201: withHeaders(postResponse().wire, sessionHeader()),
           ...postingFailures(),
+          412: problemSchema('precondition_failed'),
           409: problemSchema('media_unavailable', 'thread_locked'),
         },
         detail: {
@@ -1537,6 +1537,39 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
             );
             session.record(sessionComponent(location.anchor));
             return location.value;
+          }),
+        );
+      },
+    )
+    .get(
+      '/v1/posts/:id/fic',
+      {
+        params,
+        query: strictContentSchema(FicDisclosureSchema),
+        response: {
+          200: withHeaders(strictContentSchema(FicPostSchema), sessionHeader()),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'post.fic',
+          description:
+            'Read a protected Fic card or explicitly reveal the selected revision or later remark. Only an authorized account can see a Post. Other readers receive 404.',
+          'x-resource-types': ['content.post'],
+          'x-exposure': 'public',
+          'x-action': 'post:read',
+          'x-private-response': true,
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new ProblemError('not_found');
+        const context = { actor, deadline: job.deadline };
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readFicPost(dependencies, context, await containingThread(id, context), id, query);
+            session.record(sessionComponent(result.anchor));
+            return result.value;
           }),
         );
       },
@@ -1982,7 +2015,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         params: t.Object({ placeId: t.String({ format: 'uuid' }) }, { additionalProperties: false }),
         query: t.Object(
           {
-            ...BoardThreadsQuerySchema.properties,
+            ...BoardThreadsQuerySchema().properties,
             kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
             includePublicReplies: t.Optional(t.Literal('1')),
           },
@@ -2337,7 +2370,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
       '/v1/subjects/:id/community',
       {
         params,
-        query: SubjectCommunityQuerySchema,
+        query: SubjectCommunityQuerySchema(),
         response: {
           200: withHeaders(subjectCommunityResponse(), sessionHeader()),
           ...readFailures(),
@@ -2482,7 +2515,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
       '/v1/threads/:id/poll',
       {
         params,
-        response: { 200: withHeaders(CommunityPollResponseSchema, sessionHeader()), ...readFailures() },
+        response: { 200: withHeaders(CommunityPollResponseSchema(), sessionHeader()), ...readFailures() },
         detail: {
           operationId: 'thread.read_poll',
           'x-resource-types': ['content.thread'],

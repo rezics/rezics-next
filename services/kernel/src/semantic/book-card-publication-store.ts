@@ -1,12 +1,4 @@
-import { memoizedValue } from '../memoized.ts';
-import type { PoolClient } from 'pg';
-import { bookDetailLabelKeys, bookDetailLabelSql } from './book-detail-label.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
-import {
-  anonymousSubjectObservationSql,
-  type AnonymousSubjectDecision,
-  type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -14,241 +6,29 @@ import { deadlineFor } from '../request/deadline.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
-  bookCardPublicationVariant,
   encodeBookCardPublicationBundle,
   prepareBookCardPublicationBundle,
-  preparePublishedBookSummary,
-  type BookCardPublication,
   type BookCardPublicationBundle,
-  type BookCardVariant,
 } from './book-card-publication.ts';
 import type { CopyWorkListPresentationDependencies, CopyWorkSearchEvidencePort } from './copy-work-reader-port.ts';
 import { SUBJECT_ADOPTED, SUBJECT_MERGED, SUBJECT_REVISED } from './events.ts';
+import { bookListPublicationOwners, type BookListPublicationBasis } from './list-presentation.ts';
+import { summaryKeys } from './book-summary-publication-basis.ts';
 import {
-  bookListPublicationOwners,
-  readBookListPublicationBasis,
-  type BookListPublicationBasis,
-} from './list-presentation.ts';
-import {
-  bookSummaryClosingInputsSql,
-  bookSummaryClosingObservation,
-  type BookSummaryClosingRow,
-  summaryKeys,
+  activeRelease,
+  baseProfiles,
+  extendedProfiles,
+  profileRevision,
+  profiles,
+  restoreLineage,
 } from './book-summary-publication-inputs.ts';
-import { withBookDetailObservation, withReadTransaction } from './read.ts';
-import type { SubjectSummaryBatchAuthorizer } from './subject-reading-application.ts';
 
+export { readPublishedBookCards, readPublishedBookSummary } from './book-summary-publication-inputs.ts';
+
+const maxPublicationBytes = 512_000;
 const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
 const statementVisibilityChanged = 'com.rezics.subject.statement_visibility_changed.v1';
-const baseProfiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']] as const;
-const extendedProfiles = [...baseProfiles, ['zh-Hans', 'zh', 'zh-Hant']] as const;
-const profiles = [...extendedProfiles, ['zh-Hant', 'en']] as const;
-const profileRevision = '3';
-const maxPublicationBytes = 512_000;
-const profileKeys = new Set<string>(profiles.map((languages) => languages.join(',')));
-const restoreLineage = `(SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
-  FROM dbos.workflow_writer_fence_domain WHERE singleton)`;
-const activeRelease = `(SELECT head::text||'/'||digest FROM semantic.definition_activation
-  WHERE route=0 ORDER BY head DESC LIMIT 1)`;
-
-type StoredBookCardVersion = {
-  route: number;
-  id: string;
-  lineage: string;
-  epoch: number;
-  position: string;
-  incarnation: string;
-};
-const readVersions = new WeakMap<BookCardPublication, StoredBookCardVersion>();
-const supportsLanguages = (languages: readonly string[]) => profileKeys.has(languages.join(','));
-
-const currentBookCards = `FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
-  JOIN semantic.book_card_publication c ON (c.route,c.subject_id)=(requested.route,requested.id)
-  JOIN core.partition p ON (p.partition_no,p.epoch)=(c.route/16,c.source_epoch)
-  WHERE c.published IS NOT NULL AND p.write_state='active' AND c.lineage=${restoreLineage}
-    AND c.publication_release=${activeRelease} AND c.published->>'profileRevision'='${profileRevision}'
-    AND c.published->'variants' ? $3::text`;
-
-function currentSummarySql() {
-  return memoizedValue(
-    currentSummarySql,
-    () => `WITH packet AS MATERIALIZED (
-  SELECT requested.route,requested.id,(c.published->'variants'->$3::text) - 'result' AS variant
-  ${currentBookCards}
-), inputs AS MATERIALIZED (
-  SELECT packet.*,
-    CASE WHEN packet.variant#>>'{summaryInputs,edition}'
-      ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-      THEN (packet.variant#>>'{summaryInputs,edition}')::uuid
-    END AS edition,
-    ARRAY(SELECT (home->>'partition')::integer
-      FROM jsonb_array_elements(packet.variant#>'{summaryInputs,basis,homes}') home
-      UNION SELECT 0) AS partitions
-  FROM packet
-)
-SELECT inputs.variant,cardinality(inputs.partitions) AS home_count,closing.*
-FROM inputs
-CROSS JOIN LATERAL (${bookSummaryClosingInputsSql({
-      partitions: 'inputs.partitions',
-      routes:
-        'array_remove(ARRAY[inputs.route,get_byte(uuid_send(inputs.edition),10)*256+get_byte(uuid_send(inputs.edition),11)],NULL)',
-      ids: 'array_remove(ARRAY[inputs.id,inputs.edition],NULL)',
-      lookahead: 'NULL::uuid',
-      representatives: `CASE WHEN inputs.variant#>'{summaryInputs,representatives}' <> 'null'::jsonb
-    THEN jsonb_build_array(jsonb_build_object('route',inputs.route,'id',inputs.id,'partition_no',inputs.route/16))
-    ELSE '[]'::jsonb END`,
-    })}) closing`,
-  );
-}
-
-// Observe Access's wall deadline after all live closing inputs are materialized.
-// Media and Source Fence dependencies use the regular Access formula.
-function currentSummaryWithAccessSql() {
-  return memoizedValue(
-    currentSummaryWithAccessSql,
-    () => `WITH closed AS MATERIALIZED (${currentSummarySql()}), selected AS MATERIALIZED (
-SELECT closed.*,
-  CASE WHEN variant#>'{summaryInputs,representatives}'='[]'::jsonb
-    AND EXISTS (
-      SELECT FROM jsonb_array_elements(variant#>'{summaryInputs,basis,homes}') old
-      JOIN jsonb_array_elements(closed.homes) live ON old->'partition'=live->'partition'
-      WHERE (old->>'partition')::integer=($1::integer[])[1]/16
-        AND (old->>'revision') IS DISTINCT FROM (live->>'revision')
-    ) THEN (${bookDetailLabelSql('($1::integer[])[1]', '($2::uuid[])[1]', '$5::uuid', '$6::uuid', '$7')})
-  END AS "currentLabels"
-FROM closed)
-SELECT selected.*,
-  CASE WHEN variant#>'{summaryInputs,media}'='null'::jsonb AND variant#>'{summaryInputs,reference}'='null'::jsonb
-    AND variant#>'{summaryInputs,descriptionSources}' IS NULL
-    THEN ${anonymousSubjectObservationSql(
-      "array_remove(ARRAY[(($2::uuid[])[1])::text,variant#>>'{summaryInputs,edition}'],NULL)",
-      '$4',
-    )}
-  END AS "accessObservation"
-FROM selected`,
-  );
-}
-
-type SummaryRow = BookSummaryClosingRow & {
-  currentLabels?: Record<string, string> | null;
-  variant: Omit<BookCardVariant, 'result'>;
-  home_count: number;
-  accessObservation?: AnonymousSubjectReadObservation | null;
-};
-
-/** Read the common published Summary without fetching the Search-specific List payload. */
-export async function readPublishedBookSummary(
-  deps: CopyWorkListPresentationDependencies,
-  original: string,
-  languages: readonly string[],
-  digest: string,
-  prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>,
-) {
-  const route = routeOf(original);
-  if (route === null || !supportsLanguages(languages)) return;
-  const prepared = await preparePublishedBookSummary(deps, original, languages, digest, prepareDecisions);
-  if (!prepared) return;
-  const read = async (client: PoolClient) => {
-    const values = [[route], [original], languages.join(',')];
-    const close = (row: SummaryRow | undefined, decide?: AnonymousSubjectDecision) =>
-      row?.variant
-        ? prepared.confirm(
-            client,
-            { original, ...row.variant },
-            bookSummaryClosingObservation(row, row.home_count),
-            decide,
-            row.currentLabels,
-          )
-        : Promise.resolve(undefined);
-    if (prepared.anonymousSubjectRead)
-      return prepared.anonymousSubjectRead.read(
-        client,
-        async (bounded, databaseDeadline) => {
-          const {
-            rows: [row],
-          } = await bounded.query<SummaryRow>({
-            name: 'semantic_book_card_summary_with_access_v2',
-            text: currentSummaryWithAccessSql(),
-            values: [...values, databaseDeadline, ...bookDetailLabelKeys(original, languages)],
-          });
-          return { row, ...(row?.accessObservation && { observation: row.accessObservation }) };
-        },
-        close,
-      );
-    const {
-      rows: [row],
-    } = await client.query<SummaryRow>({
-      name: 'semantic_book_card_summary_with_inputs_v1',
-      text: currentSummarySql(),
-      values,
-    });
-    return close(row);
-  };
-  const summary = prepared.anonymousSubjectRead
-    ? await withBookDetailObservation(deps.pool, read, deps.deadline)
-    : await withReadTransaction(deps.pool, read, deps.deadline, { batchTransactionSetup: true });
-  // The closure has validated the captured packet, and its backend has returned to the pool.
-  return summary === undefined ? undefined : structuredClone(summary);
-}
-
-/** Load one exact language profile from each private Book packet. */
-async function loadPublishedBookCards(
-  client: AccessClient,
-  originals: readonly string[],
-  languages: readonly string[],
-): Promise<ReadonlyMap<string, BookCardPublication>> {
-  if (!supportsLanguages(languages) || !originals.length || originals.length > 100) return new Map();
-  const keys = summaryKeys(originals);
-  if (keys.length !== originals.length) return new Map();
-  const { rows } = await client.query<StoredBookCardVersion & { list: string; variant: BookCardVariant }>({
-    name: 'semantic_book_card_publications_v3',
-    text: `SELECT c.route,c.subject_id::text AS id,c.lineage,c.source_epoch AS epoch,
-                  c.source_position::text AS position,c.incarnation::text,
-                  c.published->>'list' AS list,c.published->'variants'->$3::text AS variant
-      ${currentBookCards}`,
-    values: [keys.map(({ route }) => route), originals, languages.join(',')],
-  });
-  const publications = new Map<string, BookCardPublication>();
-  for (const { list, variant, ...version } of rows) {
-    const basis = readBookListPublicationBasis(list);
-    if (!basis) continue;
-    const card = bookCardPublicationVariant(version.id, basis, variant);
-    readVersions.set(card, version);
-    publications.set(version.id, card);
-  }
-  return publications;
-}
-
-/** A late refusal can evict only the exact versions loaded for that attempt. */
-async function discardLoadedBookCards(client: AccessClient, publications: ReadonlyMap<string, BookCardPublication>) {
-  if (publications.size > 100) return;
-  const versions = [...publications.values()].flatMap((card) => {
-    const version = readVersions.get(card);
-    return version ? [version] : [];
-  });
-  if (!versions.length) return;
-  await client.query({
-    name: 'semantic_discard_book_card_publications_v2',
-    text: `WITH versions AS (
-      SELECT * FROM jsonb_to_recordset($1::jsonb) v(route int,id uuid,lineage text,epoch int,position bigint,incarnation uuid)
-    ), removed AS (
-      UPDATE semantic.book_card_publication c SET published=NULL FROM versions v
-      WHERE (c.route,c.subject_id,c.lineage,c.source_epoch,c.source_position)=(v.route,v.id,v.lineage,v.epoch,v.position)
-        AND c.incarnation=v.incarnation AND c.published IS NOT NULL
-      RETURNING c.route,c.subject_id
-    )
-    DELETE FROM semantic.book_card_publication_account a USING removed r
-    WHERE (a.route,a.subject_id)=(r.route,r.subject_id)`,
-    values: [JSON.stringify(versions)],
-  });
-}
-
-export const readPublishedBookCards = Object.assign(loadPublishedBookCards, {
-  discard: discardLoadedBookCards,
-  supportsLanguages,
-});
-
 type Wake = { original: string; route: number; epoch: number; position: string };
 type PublicationRuntime = Pick<CopyWorkListPresentationDependencies, 'pool' | 'access' | 'routeKey'>;
 type PublicationMode = 'event' | 'sweep';

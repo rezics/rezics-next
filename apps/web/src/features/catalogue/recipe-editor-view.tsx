@@ -48,7 +48,7 @@ import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { CreateSubjectLanguageRemove } from './create-subject-language-remove';
 import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
-import { editorLabels } from '../../threads/composer';
+import { editorLabels } from '../../editor/labels';
 import { PageHeading } from '../../shell/page-heading';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
 import type { CandidateSlot } from '../../subject/candidate-contract';

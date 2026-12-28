@@ -42,10 +42,14 @@ export const presentedDestinationSchema = t.Union([
 ]);
 
 export type PlanStop = { subjectId: string; destination: ReadingDestination; note?: string | null };
-export const planSchema = t.Array(
-  t.Object({ subjectId: id, destination: destinationSchema, note: t.Optional(text) }, closed),
-  { minItems: 1, maxItems: COLLECTION_PLAN_LIMIT },
-);
+export function planSchema() {
+  return memoizedValue(planSchema, () =>
+    t.Array(
+      t.Object({ subjectId: id, destination: destinationSchema, note: t.Optional(text) }, closed),
+      { minItems: 1, maxItems: COLLECTION_PLAN_LIMIT },
+    ),
+  );
+}
 
 function validator() {
   return memoizedValue(validator, () => Compile(destinationSchema));

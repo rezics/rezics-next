@@ -74,7 +74,13 @@ export const loadComparisonEntry = createServerFn({ method: 'POST', strict: fals
         if (fact) facts.push(fact);
         if (facts.length === 4) break;
       }
-      return { id: entry.id, title: entry.title, type: entry.type, facts };
+      return {
+        id: entry.id,
+        title: entry.title,
+        type: entry.type,
+        ...(entry.typeId && { typeId: entry.typeId }),
+        facts,
+      };
     } catch {
       return null;
     }

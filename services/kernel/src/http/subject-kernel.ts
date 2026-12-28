@@ -10,7 +10,7 @@ import { actionCatalogue, MountedRouteCatalogue, type MountedRoute } from './req
 import { subjectExecutors } from './subject-dispatch.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
 
-type Role = keyof typeof subjectExecutors;
+type Role = keyof ReturnType<typeof subjectExecutors>;
 type Viewers = { resources: ViewerActionResources; bindings: ViewerActionBindings };
 type Declarations = {
   actions: ActionCatalogue;
@@ -30,7 +30,7 @@ function scopes(actions: ActionCatalogue, { resources, bindings }: Viewers) {
 }
 
 function handlers(role: Role, app: { routes: readonly MountedRoute[] }, routes: readonly MountedRoute[]) {
-  const selected = subjectExecutors[role].map((path) => {
+  const selected = subjectExecutors()[role].map((path) => {
     const matches = routes.filter((route) => route.method.toUpperCase() === 'POST' && route.path === path);
     if (matches.length !== 1) throw new Error(`Expected one native Subject handler for POST ${path}`);
     return matches[0]!;

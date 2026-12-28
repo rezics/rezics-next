@@ -374,6 +374,14 @@ export async function readHostedBook(
           ? api.body(publication.id, selection.occurrenceId, { ...selectedQuery, ...nativeBookSelection(selection) })
           : api.resolve(publication.id, selection.occurrenceId, selectedQuery),
       );
+      // Disclosure can close after metadata admission. A withheld slot is the same refusal at either read.
+      if (
+        exact.occurrence.kind === 'chapter' &&
+        exact.occurrence.availability === 'unavailable' &&
+        exact.document === null &&
+        (!('selectedLanguage' in exact) || exact.selectedLanguage === null)
+      )
+        return { state: 'denied' };
       const document = await decodeHostedBookDocument(exact, selection);
       live();
       requireCondition(

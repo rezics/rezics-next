@@ -1,9 +1,12 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
   auditArchitecture,
+  baselineRegressions,
+  pruneBoundaryBaseline,
   buildGraph,
   changedGraph,
   formatModuleMap,
@@ -18,6 +21,7 @@ import {
   modulesForPaths,
   parseArchitectureArguments,
   validateBaseline,
+  validateManifest,
   writeGraphCache,
 } from './architecture';
 
@@ -37,9 +41,16 @@ function put(root: string, path: string, content: string): void {
   writeFileSync(absolute, content);
 }
 
-function copySources(root: string, paths: readonly string[]): void {
-  for (const path of paths) put(root, path, readFileSync(join(process.cwd(), path), 'utf8'));
+// The production cases inspect the same real graph. Never copy files onto the checkout
+// or keep a second, fixed inventory of callers as new features join a public entry.
+function inspectProduction() {
+  const root = process.cwd();
+  const committed = loadManifest(root);
+  const graph = buildGraph(root, committed);
+  const result = auditArchitecture(root, committed, loadBaseline(root), graph);
+  return { committed, graph, result };
 }
+let production: ReturnType<typeof inspectProduction> | undefined;
 
 function baseline(): BoundaryBaseline {
   return { version: 1, modules: {} };
@@ -50,8 +61,8 @@ function manifest(modules: ArchitectureManifest['modules']): ArchitectureManifes
     version: 1,
     sourceRoots: [
       { path: 'src', extensions: ['.ts'] },
-      { path: 'packages', extensions: ['.ts'] },
-      { path: 'apps', extensions: ['.ts'] },
+      { path: 'packages/foo/src', extensions: ['.ts'] },
+      { path: 'apps/web/src', extensions: ['.ts'] },
     ],
     modules,
   };
@@ -128,10 +139,21 @@ describe('architecture boundaries', () => {
     put(root, 'src/core/pure.ts', 'import type React from "react"; import "../adapter/private";\n');
     put(root, 'src/adapter/private.ts', 'export const native = true;\n');
     put(root, 'src/orphan.ts', 'export const orphan = true;\n');
+    current.sourceRoots.push({ path: 'main.ts', extensions: ['.ts'] });
+    put(root, 'main.ts', 'import "@fixture/foo/world.js?raw";');
+    put(root, 'unrelated.ts', 'export const ignored = true;');
+    put(
+      root,
+      'packages/foo/package.json',
+      JSON.stringify({ name: '@fixture/foo', exports: { './world.js': './src/index.ts' } }),
+    );
     put(root, 'packages/foo/src/index.ts', 'import "../../../apps/web/src/main";\n');
     put(root, 'apps/web/src/main.ts', 'export const app = true;\n');
 
-    const result = auditArchitecture(root, current, baseline(), buildGraph(root, current));
+    const graph = buildGraph(root, current);
+    expect(graph.imports['main.ts']?.[0]?.targets).toEqual(['packages/foo/src/index.ts']);
+    expect(graph.hashes['unrelated.ts']).toBeUndefined();
+    const result = auditArchitecture(root, current, baseline(), graph);
     const report = result.errors.join('\n');
     expect(report).toContain('rule 3: src/main/a.ts:');
     expect(report).toContain('value-import cycle');
@@ -144,6 +166,60 @@ describe('architecture boundaries', () => {
     expect(report).toContain('rule 1: src/orphan.ts:');
     expect(report).toContain('rule 7: packages/foo/src/index.ts:');
     expect(report).toContain('apps/web/src/main.ts');
+    const peer = current.modules.find(({ id }) => id === 'peer')!;
+    peer.publicEntries.push('src/peer/index.ts');
+    expect(validateManifest(current)).toContain('peer: duplicate publicEntries entry src/peer/index.ts');
+  });
+
+  test('a dotted route or server module and an SDK declaration cannot bypass private imports', () => {
+    const root = fixtureRoot();
+    const current = manifest([
+      {
+        id: 'entry',
+        kind: 'adapter',
+        owner: 'web',
+        paths: ['src/index.ts'],
+        publicEntries: [],
+        allowedDependencies: ['peer'],
+        capabilities: [],
+      },
+      {
+        id: 'peer',
+        kind: 'adapter',
+        owner: 'web',
+        paths: ['src/peer/**'],
+        publicEntries: [],
+        allowedDependencies: [],
+        capabilities: [],
+      },
+    ]);
+    current.sourceRoots[0]!.extensions.push('.tsx');
+    const generated = 'src/peer/generated/runtime.js';
+    current.sourceRoots[0]!.extensions.push('.js');
+    current.sourceRoots[0]!.exclude = ['src/peer/generated/**'];
+    current.sourceRoots[0]!.generatedEntries = [generated];
+    put(
+      root,
+      'src/index.ts',
+      'import "./peer/$id_.$slug"; import "./peer/session.server"; import "./peer/generated/runtime.js"; export type Row = import("./peer/model.ts").Row;',
+    );
+    put(root, 'src/peer/$id_.$slug.tsx', 'export const route = true;');
+    put(root, 'src/peer/session.server.ts', 'export const server = true;');
+    put(root, 'src/peer/model.d.ts', 'export interface Row { id: string }');
+    const graph = buildGraph(root, current);
+    const result = auditArchitecture(root, current, baseline(), graph);
+    const privateImports = result.errors.filter((message) => message.startsWith('rule 2:'));
+    expect(privateImports).toHaveLength(4);
+    expect(privateImports.join('\n')).toContain('=> ' + generated);
+    put(root, generated, 'export const messages = true;');
+    expect(buildGraph(root, current)).toEqual(graph);
+    expect(privateImports.join('\n')).toContain('type import "./peer/model.ts" #1 => src/peer/model.d.ts');
+    writeGraphCache(root, graph);
+    put(root, 'src/peer/model.ts', 'export type Row = { id: string };');
+    const changed = changedGraph(root, current, ['src/peer/model.ts']);
+    expect(changed.imports['src/index.ts']?.find(({ kind }) => kind === 'type')?.targets).toEqual([
+      'src/peer/model.ts',
+    ]);
   });
 
   test('reports eager repository reads through aliases, local calls, callbacks and static initialization', () => {
@@ -242,17 +318,9 @@ describe('architecture boundaries', () => {
   });
 
   test('Kernel production modules have no cross-module load-time evaluation', () => {
-    const root = process.cwd();
-    const graph = buildGraph(root, loadManifest(root));
-    expect(
-      findLoadTimeReads(
-        root,
-        graph,
-        Object.keys(graph.hashes)
-          .filter((file) => file.startsWith('services/kernel/src/'))
-          .sort(),
-      ),
-    ).toEqual([]);
+    const { result } = (production ??= inspectProduction());
+    expect(result.errors.filter((error) => error.startsWith('rule 1:') || error.startsWith('parser:'))).toEqual([]);
+    expect(result.violations.filter((row) => row.rule === 'rule 9')).toEqual([]);
   }, 60_000);
 
   test('requires an owner and reason on every ratchet group', () => {
@@ -285,12 +353,81 @@ describe('architecture boundaries', () => {
     ]);
     put(root, 'src/a.ts', 'export const a = true;\n');
     put(root, 'src/b.ts', 'export const b = true;\n');
-    writeGraphCache(root, buildGraph(root, current));
+    const clean = buildGraph(root, current);
+    writeGraphCache(root, clean);
     put(root, 'src/a.ts', 'import "./b"; export const a = true;\n');
     put(root, 'src/b.ts', 'import "./a"; export const b = true;\n');
     const graph = changedGraph(root, current, ['src/a.ts', 'src/b.ts']);
     const result = auditArchitecture(root, current, baseline(), graph);
     expect(result.errors.join('\n')).toContain('value-import cycle');
+
+    // A fixed cycle can leave two stale exemptions. Reintroducing it used to pass
+    // --changed because the same JSON suppressed both edges in the new graph.
+    const old: BoundaryBaseline = {
+      version: 1,
+      modules: { core: { owner: 'platform', reason: 'pre-boundary code', violations: result.violations } },
+    };
+    const before = auditArchitecture(root, current, old, clean);
+    const after = auditArchitecture(root, current, old, graph);
+    expect(after.errors).toEqual([]);
+    expect(baselineRegressions(old, old, before, after)).toHaveLength(2);
+    expect(baselineRegressions(old, old, after, after)).toEqual([]);
+    expect(pruneBoundaryBaseline(old, after.unusedBaseline)).toEqual(old);
+    expect(pruneBoundaryBaseline(old, before.unusedBaseline)).toEqual(baseline());
+  });
+
+  test('a moved package export makes a previously admitted relative import private', () => {
+    const root = fixtureRoot();
+    const current = manifest([
+      {
+        id: 'app',
+        kind: 'adapter',
+        owner: 'web',
+        paths: ['apps/web/src/**'],
+        publicEntries: [],
+        allowedDependencies: ['package'],
+        capabilities: [],
+      },
+      {
+        id: 'package',
+        kind: 'core',
+        owner: 'web',
+        paths: ['packages/foo/src/**'],
+        publicEntries: ['@fixture/foo'],
+        allowedDependencies: [],
+        capabilities: [],
+      },
+    ]);
+    put(root, 'docs/architecture/modules.json', JSON.stringify(current));
+    put(root, 'docs/architecture/boundary-baseline.json', JSON.stringify(baseline()));
+    put(root, 'apps/web/src/main.ts', 'import "../../../packages/foo/src/old";');
+    put(root, 'packages/foo/src/old.ts', 'export const id = 1;');
+    put(root, 'packages/foo/src/current.ts', 'export const id = 2;');
+    const publish = (entry: string) =>
+      put(
+        root,
+        'packages/foo/package.json',
+        JSON.stringify({ name: '@fixture/foo', exports: { '.': './src/' + entry } }),
+      );
+    publish('old.ts');
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    git('init', '-q');
+    git('add', '.');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '-qm', 'Fixture');
+    const base = git('rev-parse', 'HEAD');
+    publish('current.ts');
+    const changed = Bun.spawnSync([process.execPath, join(import.meta.dir, 'architecture.ts'), '--changed', base], {
+      cwd: root,
+    });
+    expect(changed.exitCode, changed.stderr.toString()).toBe(1);
+    expect(changed.stderr.toString()).toContain('rule 2: apps/web/src/main.ts:');
+    expect(changed.stderr.toString()).toContain('packages/foo/src/old.ts');
+
+    // A package can drop its public export while the underlying source still exists.
+    put(root, 'packages/foo/package.json', JSON.stringify({ name: '@fixture/foo', exports: {} }));
+    const missing = auditArchitecture(root, current, baseline(), buildGraph(root, current));
+    expect(missing.complete).toBe(false);
+    expect(missing.errors.join('\n')).toContain('public entry @fixture/foo has no target');
   });
 
   test('check tooling resolves oxc-parser from the canonical root package without NODE_PATH', () => {
@@ -424,48 +561,8 @@ describe('architecture boundaries', () => {
   });
 
   test('registers extracted packages and admitted source edges at public entries', () => {
-    const root = process.cwd();
-    const committed = loadManifest(root);
-    const baseline = loadBaseline(root);
-    const sourceGroups = [
-      'packages/access/package.json packages/access/src/index.ts packages/bounds/package.json packages/bounds/src/index.ts packages/operations/package.json packages/operations/src/index.ts packages/operations/src/protocol.ts',
-      'services/kernel/src/access/gates/admission.ts services/kernel/src/access/gates/catalogue.ts services/kernel/src/access/gates/declaration.ts services/kernel/src/access/gates/management-read.ts services/kernel/src/access/gates/visibility.ts services/kernel/src/access/permission.ts services/kernel/src/access/policy-core.ts services/kernel/src/access/policy-filter.ts services/kernel/src/access/adapters/collection-policy.ts',
-      'services/kernel/src/history/core/operational-work-axes.ts services/kernel/src/history/core/operational-work-budget.ts services/kernel/src/library/canonical-source-bounds.ts services/kernel/src/library/collection-command-work.ts services/kernel/src/library/collection-directory-bounds.ts services/kernel/src/library/collection-kind-input-bounds.ts services/kernel/src/library/collection-order-bounds.ts services/kernel/src/library/collection-publication-bounds.ts services/kernel/src/library/collection-retention-bounds.ts services/kernel/src/library/collection-rule-edit-bounds.ts services/kernel/src/library/collection-rule-read-bounds.ts services/kernel/src/library/collection-selected-publication-bounds.ts services/kernel/src/library/collection-source-native.ts services/kernel/src/library/collection-source-probe-bounds.ts services/kernel/src/library/collection-source-work-native.ts services/kernel/src/library/command-support.ts services/kernel/src/library/copy-operation-bounds.ts services/kernel/src/library/core/collection-history.ts services/kernel/src/library/core/identity-bounds.ts services/kernel/src/library/core/page-plan.ts services/kernel/src/library/entry-operation-bounds.ts services/kernel/src/library/follow-operation-bounds.ts services/kernel/src/library/identity-native-bounds.ts services/kernel/src/library/identity-original-work.ts services/kernel/src/library/label-command-admission.ts services/kernel/src/library/label-operation-bounds.ts services/kernel/src/library/loan-operation-bounds.ts services/kernel/src/library/members-preparation-budget.ts services/kernel/src/library/members-preparation-source-declaration.ts services/kernel/src/library/native-public-output-bounds.ts services/kernel/src/library/native-source-custody-bounds.ts services/kernel/src/library/pin-operation-bounds.ts services/kernel/src/library/published-log-bounds.ts services/kernel/src/library/published-log-native.ts services/kernel/src/library/session-operation-bounds.ts services/kernel/src/library/shelf-maintenance-bounds.ts services/kernel/src/library/shelf-maintenance-statement-bounds.ts services/kernel/src/library/subject-collection-read-bounds.ts services/kernel/src/search/service-scope-order.ts services/kernel/src/semantic/adapters/collection-reduction.ts services/kernel/src/semantic/public-filter-collection-reduction-work.ts services/kernel/src/work/adapters/native.ts services/kernel/src/work/core/selected-cost.ts',
-      'services/kernel/src/http/headers.ts services/kernel/src/http/kernel.ts services/kernel/src/http/operation-adapter.ts services/kernel/src/library/continue-routes.ts services/kernel/src/library/operation-declarations.ts services/kernel/src/library/progress-routes.ts services/kernel/src/content/feed-operation-declarations.ts services/kernel/src/content/feed-routes.ts',
-      'services/kernel/src/content/community-projection/index.ts services/kernel/src/content/board-page.ts services/kernel/src/content/conversation-activity.ts services/kernel/src/content/feed-conversation-activity.ts services/kernel/src/content/realm-community.ts services/kernel/src/content/subject-threads-cards.ts',
-      'apps/web/src/routes/editions/$id.tsx apps/web/src/routes/search.tsx apps/web/src/checkout/reader-origin.ts apps/web/src/search/search.tsx apps/web/src/kernel/client.ts apps/web/src/inbox/inbox-read.ts apps/web/src/settings/account-rename-actions.ts apps/web/src/settings/actions.server.ts apps/web/src/settings/actions.ts apps/web/src/settings/managed-account-actions-read.ts apps/web/src/settings/managed-account-detail-read.ts apps/web/src/settings/shelf-preferences-current.tsx apps/web/src/settings/verification-actions.ts',
-    ];
-    copySources(
-      root,
-      sourceGroups.flatMap((group) => group.split(/\s+/)),
-    );
-    const graphManifest: ArchitectureManifest = {
-      version: 1,
-      sourceRoots: [
-        'services/kernel/src',
-        'apps/web/src',
-        'packages/access/src',
-        'packages/bounds/src',
-        'packages/operations/src',
-      ].map((path) => ({ path, extensions: ['.ts', '.tsx'] })),
-      modules: [],
-    };
-    const graph = buildGraph(root, graphManifest);
+    const { graph, committed, result } = (production ??= inspectProduction());
     const module = (id: string) => committed.modules.find((candidate) => candidate.id === id);
-    const split = (value: string) => value.trim().split(/\s+/);
-    const expectTargets = (target: string, sources: string) => {
-      for (const source of split(sources))
-        expect(graph.imports[source]?.some((edge) => edge.targets.includes(target))).toBe(true);
-    };
-    const expectImports = (specifier: string, target: string, sources: string) => {
-      const expected = split(sources).sort();
-      const actual = Object.entries(graph.imports)
-        .filter(([, edges]) => edges.some((edge) => edge.specifier === specifier))
-        .map(([source]) => source)
-        .sort();
-      expect(actual).toEqual(expected);
-      expectTargets(target, sources);
-    };
 
     expect(committed.sourceRoots.map(({ path }) => path)).toEqual(
       expect.arrayContaining(['packages/access/src', 'packages/bounds/src', 'packages/operations/src']),
@@ -476,7 +573,11 @@ describe('architecture boundaries', () => {
       operations: {
         kind: 'core',
         owner: 'performance',
-        publicEntries: ['@rezics/operations', '@rezics/operations/protocol'],
+        publicEntries: expect.arrayContaining([
+          '@rezics/operations',
+          '@rezics/operations/protocol',
+          '@rezics/operations/problem',
+        ]),
         allowedDependencies: [],
       },
     }))
@@ -499,82 +600,55 @@ describe('architecture boundaries', () => {
     expect(module('web-search')?.publicEntries).toContain('apps/web/src/search/library-action-port.tsx');
     expect(module('web-library')?.publicEntries).toContain('apps/web/src/library/search-action-binding.tsx');
 
-    expectImports(
-      '@rezics/access',
-      'packages/access/src/index.ts',
-      'services/kernel/src/access/gates/admission.ts services/kernel/src/access/gates/catalogue.ts services/kernel/src/access/gates/declaration.ts services/kernel/src/access/gates/management-read.ts services/kernel/src/access/gates/visibility.ts services/kernel/src/access/permission.ts services/kernel/src/access/policy-core.ts services/kernel/src/access/policy-filter.ts services/kernel/src/access/adapters/collection-policy.ts',
-    );
-    expectImports(
-      '@rezics/bounds',
-      'packages/bounds/src/index.ts',
-      'services/kernel/src/history/core/operational-work-axes.ts services/kernel/src/history/core/operational-work-budget.ts services/kernel/src/library/canonical-source-bounds.ts services/kernel/src/library/collection-command-work.ts services/kernel/src/library/collection-directory-bounds.ts services/kernel/src/library/collection-kind-input-bounds.ts services/kernel/src/library/collection-order-bounds.ts services/kernel/src/library/collection-publication-bounds.ts services/kernel/src/library/collection-retention-bounds.ts services/kernel/src/library/collection-rule-edit-bounds.ts services/kernel/src/library/collection-rule-read-bounds.ts services/kernel/src/library/collection-selected-publication-bounds.ts services/kernel/src/library/collection-source-native.ts services/kernel/src/library/collection-source-probe-bounds.ts services/kernel/src/library/collection-source-work-native.ts services/kernel/src/library/command-support.ts services/kernel/src/library/copy-operation-bounds.ts services/kernel/src/library/core/collection-history.ts services/kernel/src/library/core/identity-bounds.ts services/kernel/src/library/core/page-plan.ts services/kernel/src/library/entry-operation-bounds.ts services/kernel/src/library/follow-operation-bounds.ts services/kernel/src/library/identity-native-bounds.ts services/kernel/src/library/identity-original-work.ts services/kernel/src/library/label-command-admission.ts services/kernel/src/library/label-operation-bounds.ts services/kernel/src/library/loan-operation-bounds.ts services/kernel/src/library/members-preparation-budget.ts services/kernel/src/library/members-preparation-source-declaration.ts services/kernel/src/library/native-public-output-bounds.ts services/kernel/src/library/native-source-custody-bounds.ts services/kernel/src/library/pin-operation-bounds.ts services/kernel/src/library/published-log-bounds.ts services/kernel/src/library/published-log-native.ts services/kernel/src/library/session-operation-bounds.ts services/kernel/src/library/shelf-maintenance-bounds.ts services/kernel/src/library/shelf-maintenance-statement-bounds.ts services/kernel/src/library/subject-collection-read-bounds.ts services/kernel/src/search/service-scope-order.ts services/kernel/src/semantic/adapters/collection-reduction.ts services/kernel/src/semantic/public-filter-collection-reduction-work.ts services/kernel/src/work/adapters/native.ts services/kernel/src/work/core/selected-cost.ts',
-    );
-    expectImports(
-      '@rezics/operations',
-      'packages/operations/src/index.ts',
-      'services/kernel/src/content/feed-operation-declarations.ts services/kernel/src/content/feed-routes.ts services/kernel/src/http/kernel.ts services/kernel/src/http/operation-adapter.ts services/kernel/src/library/continue-routes.ts services/kernel/src/library/operation-declarations.ts services/kernel/src/library/progress-routes.ts',
-    );
-    expectImports(
-      '@rezics/operations/protocol',
-      'packages/operations/src/protocol.ts',
-      'services/kernel/src/http/headers.ts',
-    );
+    const entries = new Map([
+      ['@rezics/access', 'packages/access/src/index.ts'],
+      ['@rezics/bounds', 'packages/bounds/src/index.ts'],
+      ['@rezics/operations', 'packages/operations/src/index.ts'],
+      ['@rezics/operations/protocol', 'packages/operations/src/protocol.ts'],
+      ['@rezics/operations/problem', 'packages/operations/src/problem.ts'],
+    ]);
+    const used = new Set<string>();
+    for (const [file, imports] of Object.entries(graph.imports)) {
+      for (const { specifier, targets } of imports) {
+        const entry = entries.get(specifier);
+        if (!entry) continue;
+        expect(targets, file + ' importing ' + specifier).toEqual([entry]);
+        if (file.startsWith('services/kernel/src/')) used.add(specifier);
+      }
+    }
+    expect([...used].sort()).toEqual([...entries.keys()].sort());
 
-    expectTargets(
+    const shared = new Set([
+      ...entries.values(),
       'services/kernel/src/content/community-projection/index.ts',
-      'services/kernel/src/content/board-page.ts services/kernel/src/content/conversation-activity.ts services/kernel/src/content/feed-conversation-activity.ts services/kernel/src/content/realm-community.ts services/kernel/src/content/subject-threads-cards.ts',
-    );
-    expectTargets('apps/web/src/checkout/reader-origin.ts', 'apps/web/src/routes/editions/$id.tsx');
-    expectTargets('apps/web/src/search/search.tsx', 'apps/web/src/routes/search.tsx');
-
-    const performanceSources = split(
-      'apps/web/src/inbox/inbox-read.ts apps/web/src/settings/account-rename-actions.ts apps/web/src/settings/actions.server.ts apps/web/src/settings/actions.ts apps/web/src/settings/managed-account-actions-read.ts apps/web/src/settings/managed-account-detail-read.ts apps/web/src/settings/shelf-preferences-current.tsx apps/web/src/settings/verification-actions.ts',
-    );
-    expectTargets('apps/web/src/kernel/client.ts', performanceSources.join(' '));
-    for (const source of performanceSources)
-      expect(
-        baseline.modules['web-performance']?.violations.some(
-          (violation) =>
-            violation.rule === 'rule 2' &&
-            violation.file === source &&
-            violation.edge.includes('apps/web/src/kernel/client.ts'),
-        ),
-      ).toBe(false);
+      'apps/web/src/checkout/reader-origin.ts',
+      'apps/web/src/search/search.tsx',
+      'apps/web/src/kernel/client.ts',
+    ]);
+    const targets = new Set(Object.values(graph.imports).flatMap((edges) => edges.flatMap((edge) => edge.targets)));
+    expect([...shared].filter((entry) => !targets.has(entry))).toEqual([]);
+    expect(
+      result.violations.filter(({ rule, edge }) => rule === 'rule 2' && shared.has(edge.split(' => ').at(-1)!)),
+    ).toEqual([]);
 
     const removedCycles = [
-      [
-        'kernel-library',
-        'services/kernel/src/library/builtin-runtime.ts',
-        '../semantic/identity-adapters/identity-epoch-read.ts',
-      ],
-      [
-        'kernel-library',
-        'services/kernel/src/library/collection-list-facts.ts',
-        '../semantic/identity-adapters/identity-epoch-read.ts',
-      ],
-      ['kernel-library', 'services/kernel/src/library/collection-source-work-native.ts', './collection-source-work.ts'],
-      ['kernel-library', 'services/kernel/src/library/members-preparation.ts', '../history/operational-work-budget.ts'],
-      [
-        'kernel-library',
-        'services/kernel/src/library/viewer-facts.ts',
-        '../semantic/identity-adapters/identity-epoch-read.ts',
-      ],
-      ['kernel-platform', 'services/kernel/src/command/operational.ts', '../history/operational-work-budget.ts'],
-      ['kernel-platform', 'services/kernel/src/command/operational.ts', '../history/operational-work.ts'],
-      ['kernel-platform', 'services/kernel/src/command/operational.ts', '../work/selected-runtime.ts'],
-      [
-        'kernel-search',
-        'services/kernel/src/search/account-context-native.ts',
-        '../semantic/identity-adapters/identity-epoch-read.ts',
-      ],
+      ['services/kernel/src/library/builtin-runtime.ts', '../semantic/identity-adapters/identity-epoch-read.ts'],
+      ['services/kernel/src/library/collection-list-facts.ts', '../semantic/identity-adapters/identity-epoch-read.ts'],
+      ['services/kernel/src/library/collection-source-work-native.ts', './collection-source-work.ts'],
+      ['services/kernel/src/library/members-preparation.ts', '../history/operational-work-budget.ts'],
+      ['services/kernel/src/library/viewer-facts.ts', '../semantic/identity-adapters/identity-epoch-read.ts'],
+      ['services/kernel/src/command/operational.ts', '../history/operational-work-budget.ts'],
+      ['services/kernel/src/command/operational.ts', '../history/operational-work.ts'],
+      ['services/kernel/src/command/operational.ts', '../work/selected-runtime.ts'],
+      ['services/kernel/src/search/account-context-native.ts', '../semantic/identity-adapters/identity-epoch-read.ts'],
     ] as const;
-    for (const [moduleId, file, specifier] of removedCycles) {
+    for (const [file, specifier] of removedCycles) {
       const isRemovedCycle = (violation: { rule: string; file: string; edge: string }) =>
         violation.rule === 'rule 3' &&
         violation.file === file &&
-        violation.edge.includes(JSON.stringify(specifier) + ' #1 =>') &&
+        violation.edge.includes(JSON.stringify(specifier) + ' #') &&
         violation.edge.endsWith('(value-import cycle)');
-      expect(baseline.modules[moduleId]?.violations.some(isRemovedCycle)).toBe(false);
+      expect(result.violations.filter(isRemovedCycle)).toEqual([]);
     }
-  }, 15_000);
+  }, 60_000);
 });

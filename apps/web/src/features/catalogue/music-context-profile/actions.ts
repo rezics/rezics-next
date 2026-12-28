@@ -1,7 +1,7 @@
 import { expectedCandidateReader } from '../../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { isExploreId } from '../../pages/graph-browser';
+import { hasUuidShape } from '../../pages/reading-values';
 import { exploreContext } from '../../pages/graph-browser/actions';
 import { isMusicContextCursor, isMusicContextStream } from './navigation';
 import { readMusicContext, type MusicContextRead } from './index';
@@ -12,10 +12,10 @@ export const readSubjectMusicContext = createServerFn({ method: 'POST', strict: 
     const input = value as Record<string, unknown>;
     if (
       typeof input.id !== 'string' ||
-      !isExploreId(input.id) ||
+      !hasUuidShape(input.id) ||
       typeof input.locale !== 'string' ||
       input.locale.length > 35 ||
-      (input.context !== undefined && (typeof input.context !== 'string' || !isExploreId(input.context))) ||
+      (input.context !== undefined && (typeof input.context !== 'string' || !hasUuidShape(input.context))) ||
       (input.stream !== undefined && !isMusicContextStream(input.stream)) ||
       (input.cursor !== undefined && (!isMusicContextCursor(input.cursor) || !input.stream))
     )

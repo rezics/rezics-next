@@ -6,10 +6,9 @@ import type { KnowledgeDependencies } from '../knowledge-model.ts';
 import {
   commandContext,
   failures,
-  headers,
+  knowledgeHeaders,
   operation,
   requireAccount,
-  responseHeaders,
   writeRate,
   writeSecurity,
 } from '../knowledge-routes.ts';
@@ -22,6 +21,7 @@ import { changeBenchmarkTask } from './commands.ts';
 import { readBenchmarkTasks } from './reads.ts';
 
 export function benchmarkRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  const { headers, responseHeaders } = knowledgeHeaders();
   return app
     .get(
       '/v1/benchmarks',

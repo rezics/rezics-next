@@ -2,7 +2,7 @@ import { authoritativeTimeValue, currentCommand, type CommandTransaction } from 
 import { GrantDeniedError } from '../access/contract/index.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
+import { InvalidMediaClaimError, MediaUnavailableError } from './media-errors.ts';
 import claim from './claim-knowledge-media.sql';
 
 /** Claim the exact stored revision after its document head and placement exist.

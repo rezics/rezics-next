@@ -1,7 +1,7 @@
 import type { Release } from '@rezics/definitions';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
-import type { IndexedStatement } from '../search/source.ts';
+import type { IndexedStatement } from '../search/index.ts';
 
 export const erasedStatementAgentsSql = `SELECT id::text FROM unnest($1::uuid[]) AS requested(id)
  WHERE semantic.search_agent_erased(get_byte(uuid_send(id),10)*256+get_byte(uuid_send(id),11),id)`;

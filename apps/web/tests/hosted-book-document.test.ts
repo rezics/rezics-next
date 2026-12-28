@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { createKernelClient } from '@rezics/client';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { documentParagraphs, fromPlainText, serializeDocument } from '@rezics/document';
 import * as v from 'valibot';
 import {
   bodySearch,
@@ -41,7 +41,8 @@ const documentId = id(5);
 const authorId = id(6);
 const revisionId = id(7);
 const subjectId = id(8);
-const bytes = Buffer.from(serializeDocument(fromPlainText('The boat came in before dawn.')));
+const manuscript = fromPlainText('The sea was calm.\nThe boat came in before dawn.');
+const bytes = Buffer.from(serializeDocument(manuscript));
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 const publication = { kind: 'publication', catalogueId, revisionId: release, sourceRevisionId: id(3) };
 const original = { catalogueId, documentId, revisionId, sha256 };
@@ -62,7 +63,7 @@ const address = {
   occurrenceId,
   bodyLanguage: 'en',
   ...exact,
-  documentPosition: { blockId: 'opening', offset: 0 },
+  documentPosition: { blockId: documentParagraphs(manuscript)[1]!.id, offset: 4 },
 };
 const search = parseHostedBookSearch({
   view: 'chapter',
@@ -207,7 +208,13 @@ test('a document opens from a threadless catalogue and keeps its exact address t
 
   const saved = await readHostedCheckpoint(client, 'viewer', subjectId, signal);
   if (saved.state !== 'ready' || saved.value.state !== 'saved') throw new Error('Expected the saved document');
-  expect(saved.value.resume).toEqual({ availability: 'available', title: chapter.title, targetDocumentId: documentId });
+  expect(saved.value.address).toEqual(address);
+  expect(saved.value.resume).toEqual({
+    availability: 'available',
+    title: chapter.title,
+    position: chapter.position,
+    targetDocumentId: documentId,
+  });
   expect(bodySearch(checkpointBody(saved.value.address))).toEqual(pin);
   expect(matchesCheckpointChapter(saved.value.address, result.page)).toBe(true);
   const passage = { id: id(11), name: 'Opening', address };

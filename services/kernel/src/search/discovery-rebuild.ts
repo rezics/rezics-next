@@ -10,14 +10,8 @@ import { startDiscoveryIndexing } from './runner.ts';
 import type { DiscoveryProducerEntry } from './index.ts';
 import { resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
 import { nativeDiscoveryRegistry } from './account-discovery.ts';
-import {
-  admitSearchTurn,
-  allocateDiscovery,
-  discoveryGenerations,
-  RebuildError,
-  runSearchTurn,
-  searchTurnMetadataProducers,
-} from './generations.ts';
+import { admitSearchTurn, runSearchTurn, searchTurnMetadataProducers } from './search-turn.ts';
+import { allocateDiscovery, discoveryGenerations, RebuildError } from './generations.ts';
 import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 
 type DiscoveryRebuild = {

@@ -4,6 +4,25 @@
 
 Price the private session independently of its hosted reader, current presentation and optional public log.
 
+## Private Fic records
+
+[Five owner operations](../../../../docs/library/fic.md) share the reading progress gate. The reader pays for
+the exact record or selected page. Reading does one owner admission, checks the partition and selects the
+row or page in the same transaction. Selection uses the primary key `(route, account_id, id)`. A Post
+filter uses `fic_post_return` to seek by `(route, account_id, post_id, id)`, then looks up at most one
+parent per key. For a page of k records, 1 ≤ k ≤ 20, either path reads at most k + 1 records and returns
+up to k drafts of at most 32 KiB each plus fixed metadata. Edits preserve the creation key. A complete
+visit follows successive cursors, with work proportional to the selected records and their bytes.
+There is no remote source access and no Post or Subject hydration.
+
+A mutation admits one owner command with a request receipt, account lock and native source fence.
+It affects one parent with at most 64 reading runs and 32 Post IDs. Replacing the draft removes up to
+32 old index rows and inserts up to 32 in one transaction. Deletion cascades to the same bounded set.
+The event has an empty payload. [Export](../../../../docs/library/export.md#private-fic-records) and
+[terminal cleanup](retention-inventory.md#retention-inventory) page independently.
+[Acceptance](../../test/library/fic-shelf.test.ts) crosses both a cursor and an intervening edit,
+moves an indexed Post reference and verifies owner isolation and replay.
+
 ## Private hosted reading and checkpoint pagination
 
 - Operation and touches: `hosted_reading.get`, `.metadata` and `.list` admit the owner and current home in

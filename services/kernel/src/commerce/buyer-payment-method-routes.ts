@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { authorizeExposureGroup, PlatformClosedError } from '../access/gates/admission.ts';
@@ -74,21 +75,23 @@ const list = t.Object(
   object,
 );
 const removal = t.Object({ id: identifier, state: t.Literal('removed') }, object);
-const problems = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict'),
-  422: problemSchema('idempotency_conflict'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'deadline_exceeded',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
+function paymentProblems() {
+  return memoizedValue(paymentProblems, () => ({
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict'),
+    422: problemSchema('idempotency_conflict'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'deadline_exceeded',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+    ),
+  }));
+}
 
 function detail(operation: string, action: typeof listAction | typeof manageAction) {
   return {
@@ -110,6 +113,7 @@ type Dependencies = {
 };
 
 export function buyerPaymentMethodRoutes(app: ReturnType<typeof createApp>, deps: Dependencies) {
+  const problems = paymentProblems();
   const rail = deps.rail;
   if (
     rail &&

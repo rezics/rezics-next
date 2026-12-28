@@ -16,7 +16,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { identityJobPartition, type IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import {
   erasureRecordPredicate,
-  SEMANTIC_ERASURE_STORES,
+  isKnownErasureStore,
   SEMANTIC_RECEIVING_ERASURE_STORES,
 } from './account-erasure-stores.ts';
 export { SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
@@ -304,8 +304,7 @@ async function sourceVersion(
   key: string,
   owner: string | null,
 ): Promise<string | null> {
-  if (![...SEMANTIC_ERASURE_STORES, ...SEMANTIC_RECEIVING_ERASURE_STORES, 'zone', 'write_basis'].includes(store))
-    throw new TypeError('Unknown Semantic Source store');
+  if (!isKnownErasureStore(store)) throw new TypeError('Unknown Semantic Source store');
   const { partition } = currentCommand(tx);
   if (store === 'record_source_set_member') return readSourceMemberVersion(tx, key, owner);
   const table =

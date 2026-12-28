@@ -69,7 +69,8 @@ import { sourceTuple } from './fences.ts';
 import { prepareDirectIdentitySubjectScope, readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
 import { anyCurrentMatch } from '../search/current-filter-plan.ts';
-import { indexedStatement, inSearchSnapshot, readSearchCanonicalGeneration } from './search-source.ts';
+import { indexedStatement } from './scope-leaf-selection.ts';
+import { inSearchSnapshot, readSearchCanonicalGeneration } from './search-snapshot.ts';
 import { searchVisibility } from './search-source-terms.ts';
 import readSubjects from './search-source-subjects.sql';
 import readCandidateContent from './search-candidate-content.sql';
@@ -183,7 +184,7 @@ type BookKeywordOpening = {
   runtime: Prepared['runtime'];
   needsRepair: boolean;
 };
-const BOOK_KEYWORD_HEADER_PREFETCH = 2 * MAX_RELATION_FACET_PROBES;
+const bookKeywordHeaderPrefetch = () => 2 * MAX_RELATION_FACET_PROBES;
 
 function bookKeywordPhase(tx: CommandTransaction): BookKeywordSnapshot {
   return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true, keywordBases: new Map() };
@@ -402,7 +403,7 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
     const route = routeOf(id);
     return route === null ? [] : [{ id, route }];
   });
-  if (subjects.length > BOOK_KEYWORD_HEADER_PREFETCH) return;
+  if (subjects.length > bookKeywordHeaderPrefetch()) return;
   const homes = new Set(subjects.map(({ route }) => partitionOf(route)));
   if (homes.size < 2) return;
   if (closing && phase.subjects.size === 0) {
@@ -621,6 +622,7 @@ const bookKeywordProbe = (subject: string, value: string): RelationFacetProbe =>
 
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
 export function relationSource(pool: Pool, routeKey?: Uint8Array) {
+  const BOOK_KEYWORD_HEADER_PREFETCH = bookKeywordHeaderPrefetch();
   /** Independently anchored original and terminal public identities, bounded redirect traversal. */
   async function canonicalPublicSubjects(
     ids: readonly string[],

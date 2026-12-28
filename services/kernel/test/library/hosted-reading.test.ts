@@ -181,7 +181,7 @@ test('checkpoint, Progress and passage addresses require exactly one complete ch
   const document = { ...base, targetDocumentId: sourceId };
   const post = { ...base, targetPostId: sourceId };
   const chapterSchema = strict(hostedChapterAddressSchema({}))['~standard'];
-  const passageSchema = strict(hostedPassageAddress)['~standard'];
+  const passageSchema = strict(hostedPassageAddress())['~standard'];
   for (const source of [document, post]) {
     const address = { ...source, documentPosition };
     const save = { ...address, subjectId, expectedRevision };

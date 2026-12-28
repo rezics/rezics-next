@@ -11,8 +11,10 @@ to compare a new service boundary with the existing local operation.
 
 ## Changing a boundary
 
-1. Locate the path in `sourceRoots`. Each covered production file belongs to one module after
-   exclusions. Tests, stories, fixtures and workspace configuration stay outside those roots.
+1. Register a production directory or a single entry point in `sourceRoots`. The
+   [workspace scan](../../scripts/docs/source-checks.md#workspace-imports) also finds missing JS/TS
+   source directories. Assign every covered file to one module after exclusions. Keep tests, stories,
+   fixtures and workspace configuration separate.
    Platform owns Kernel foundation code without a product owner.
 2. Look at the module's kind, public entries, registered capabilities and allowed dependencies.
    Route a new consumer through the defining public entry, including for type imports. If an
@@ -22,7 +24,7 @@ to compare a new service boundary with the existing local operation.
    Keep SQL in the declaring adapter. Pure modules can accept a clock value or an ID as input.
    A consumer that only needs a contract should be able to load it without a database or network.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
-   owner, a reason and a particular existing violation. The baseline may only shrink.
+   owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the
@@ -30,9 +32,19 @@ needs only an approved projection of the registry. Its report reader needs neith
 
 ## Parser and runtime
 
-The check uses Bun's transpiler import scan for value dependencies and a code-aware lexical pass to retain type-only imports and source locations. It does not execute modules. Relative paths, package exports, workspace path aliases, and declaration-file fallbacks are resolved; conditional workspace exports are combined across their declared targets. SQL files are graph targets but are not parsed as TypeScript.
+Bun identifies value imports. A lexical pass keeps type-only imports and source locations.
+The resolver follows aliases, conditional exports, dotted route names and SDK declarations.
+Data files such as SQL and the browser version pin are targets. No source module is executed.
 
-The full graph is cached under `.temp/architecture/graph.json`. `--changed <files...>` hashes the production roots, reparses only the listed changed files, and checks those edges against the complete cached graph. If the changed list is incomplete or the manifest or resolution configuration changed, the command asks for a fresh full scan.
+Register ignored app outputs such as the route tree and translation runtime in `generatedEntries`
+and exclude their generated bodies. Their importers have the same owners and boundaries on a
+clean checkout and after generation. Keep tracked declarations in the ordinary source roots.
+Every concrete public entry must resolve to its declaring module. Use `bun run guide --path <file>`
+to see which exact registrations to update when moving a file.
+
+`--changed <files...>` hashes the production roots, reparses changed files and checks against
+the full cache in `.temp/architecture/graph.json`. Missing changes, a new resolver, or changes to
+the manifest or workspace resolution require a fresh scan.
 
 `--changed <base>` compares the candidate with a Git revision. If the manifest, baseline, resolution files, and production source tree match the captured commit, the diff proves there are no new architecture violations. Otherwise it audits the final candidate once, reconstructs the graph at the captured Git commit from unchanged source edges plus the changed source blobs and base resolution files, and reports only errors newly present in the candidate. Existing violations do not block a candidate that adds none. The boundary baseline still cannot grow.
 
@@ -47,7 +59,8 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | `bun scripts/architecture.ts --map` | Compact module map, capped at 6,800 characters. Consult the manifest for omitted entries |
 | `bun scripts/architecture.ts` | Check the manifest, production graph and baseline, then refresh the cache |
 | `bun scripts/architecture.ts --changed <files...>` | Recheck the listed edges against the cached graph |
-| `bun scripts/architecture.ts --changed <base>` | Show violations introduced since a Git revision |
+| `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
+| `bun scripts/architecture.ts --update-baseline` | Remove only unused entries after a full scan. Review the diff. Missing roots, parser or ownership errors prevent edits. Other findings still fail the audit |
 
 Exit status 0 means success, 1 signals an architecture or manifest violation, and 2 means invalid
 input, unavailable cache or tool failure. A full check targets under 30 seconds. A cached check of

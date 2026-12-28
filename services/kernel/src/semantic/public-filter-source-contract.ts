@@ -1,4 +1,3 @@
-import type { SubjectSnapshot } from '../search/source.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import type { KindCataloguePin, Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
@@ -8,7 +7,7 @@ import type { Partition } from '../partition/partition.ts';
 import type { Access, AccessContext } from '../access/index.ts';
 import type { KernelClock } from '../clock.ts';
 import type { FilterDocument, FilterStatement, NumericFilterRange } from '@rezics/filter';
-import type { IndexedStatement, SearchPlan } from '../search/index.ts';
+import type { IndexedStatement, SearchPlan, SubjectSnapshot } from '../search/index.ts';
 import type { Statement } from './item.ts';
 import type { PublicFilterQueriedObservation } from './source-binding-port.ts';
 export type { PublicFilterQueriedObservation } from './source-binding-port.ts';

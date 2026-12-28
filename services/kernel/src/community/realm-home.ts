@@ -123,7 +123,7 @@ const currentViewer = t.Object(
   closed,
 );
 export function RealmHomeQuerySchema() {
-  return memoizedValue(RealmHomeQuerySchema, () => t.Pick(RealmHomePublicationQuerySchema, ['languages'], closed));
+  return memoizedValue(RealmHomeQuerySchema, () => t.Pick(RealmHomePublicationQuerySchema(), ['languages'], closed));
 }
 export function RealmHomePresentationSchema() {
   return memoizedValue(RealmHomePresentationSchema, () =>

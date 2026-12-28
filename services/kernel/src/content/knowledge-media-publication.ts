@@ -2,7 +2,7 @@ import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { MediaUnavailableError } from './media.ts';
+import { MediaUnavailableError } from './media-errors.ts';
 import publish from './publish-knowledge-media.sql';
 
 /** Record exact public-selection retention within the owner's publication command.

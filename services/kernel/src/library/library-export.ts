@@ -65,7 +65,11 @@ export function exportAuthorityTypes() {
 
 function owner(actor: Actor) {
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-  if (routeOf(actor.accountId) === null || libraryExportActions.some((action) => !actor.scopes.includes(action)))
+  if (
+    routeOf(actor.accountId) === null ||
+    (actor.requestedBy !== null && actor.requestedBy !== actor.accountId) ||
+    libraryExportActions.some((action) => !actor.scopes.includes(action))
+  )
     throw new ProblemError('forbidden');
   return actor;
 }

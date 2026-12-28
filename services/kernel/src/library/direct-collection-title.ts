@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -24,7 +25,9 @@ export const titleHeadCost = {
   nativeRows: 8,
   emptySeeks: 3,
   statements: 1,
-  bytes: statementBytes(head) + 1024,
+  get bytes(): number {
+    return memoizedValue(titleHeadCost, () => statementBytes(head) + 1024);
+  },
 };
 type Pin = { digest: string; generation: string; basis: { digest: string } };
 const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);

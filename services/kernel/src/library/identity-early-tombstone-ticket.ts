@@ -15,7 +15,7 @@ import type {
   IdentityNativeReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED, IDENTITY_SCOPE_RETIREMENT } from '../semantic/events.ts';
-import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import withdrawBeforeDispatch from '../semantic/identity-scope-withdraw-before-dispatch.sql';
 import {
   identitySourceConsumerLibraryWork,

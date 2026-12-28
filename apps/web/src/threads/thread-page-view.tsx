@@ -32,7 +32,7 @@ import { exactRevisionHref, exactRevisionRoute } from './exact-revision-href';
 import { PostHistory } from './post-history';
 import { FeedActionBar } from '../features/feed/action-bar';
 import { Byline } from './byline';
-import type { VerificationConfig } from '../report/turnstile';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { ThreadPost } from './reads';
 import type { PageAuthors } from '../identity/read';
@@ -45,6 +45,7 @@ import { ReplySubjects } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { rememberTranslation } from './post-languages';
 import { ThreadPostReadingBody } from './post-reading-body';
+import { FicPostLink, ficHref, isFicDocument } from '../library/fic/community/href';
 import type { DocumentMentions } from '../document-body';
 import type { ThreadDocumentMedia } from './document-media-read';
 import { ContentActionMenu, ContentActions } from '@rezics/ui/content-actions';
@@ -1340,6 +1341,7 @@ export function ThreadReadingPost({
   const restoreMenuFocus = useRef(false);
   const restorePostFocus = useRef(false);
   const ownsPost = viewerId !== undefined && post.availability === 'available' && authorId === viewerId;
+  const fic = placeId !== PAGE_GLOBAL_CONTEXT && post.availability === 'available' && isFicDocument(post.body);
 
   useEffect(() => {
     if (!current()) {
@@ -1826,6 +1828,10 @@ export function ThreadReadingPost({
                   onDelete={deletePost}
                   onEdit={() => {
                     if (!commandReady() || !ownsPost) return;
+                    if (fic) {
+                      void router.navigate({ href: ficHref(getLocale(), post.id) });
+                      return;
+                    }
                     const key = crypto.randomUUID();
                     editOwner.current = { lifetime, ticket, key, references };
                     setEditSubjectIds(undefined);
@@ -2109,7 +2115,7 @@ export function ThreadReadingPost({
             boardIntent={boardIntent}
             guestBoardHref={guestReplyHref && !replyUnavailable && !titleReadbackCurrent ? guestSaveHref : undefined}
             translationAuthor={
-              ownsPost && post.visibility === 'published' && signedIn && personalReady && !titleReadbackCurrent
+              ownsPost && !fic && post.visibility === 'published' && signedIn && personalReady && !titleReadbackCurrent
                 ? {
                     current: () => commandReady(),
                     currentHref: actionHref,
@@ -2145,6 +2151,7 @@ export function ThreadReadingPost({
             readerIdentity={lifetime}
             isReaderCurrent={() => current()}
           />
+          {fic ? <FicPostLink postId={post.id} /> : null}
           {post.revisionId && !titleReadbackCurrent ? (
             <PostQuoteCopy
               key={lifetime.id}

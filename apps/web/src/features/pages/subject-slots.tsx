@@ -1,3 +1,4 @@
+import { FicLink } from '../catalogue/fic-link';
 import { createContext, useContext, useId, useSyncExternalStore, type ComponentType } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -205,6 +206,14 @@ export function SubjectExploreSlot({
     <section data-slot="subject-explore" className="flex min-w-0 flex-wrap gap-x-2 gap-y-3">
       <p className="w-full text-sm font-medium">{m.graph_explore_title({}, o)}</p>
       <CompanionLink href={graph.href} label={graph.label} />
+      <FicLink
+        id={subjectId}
+        type={subjectType}
+        types={subjectTypes}
+        context={observedContext}
+        realm={realm}
+        locale={locale}
+      />
       <CompanionLink
         href={`/${locale}/conversations?subjectId=${encodeURIComponent(subjectId)}${subjectType === 'rezics:AIModel' || subjectType === 'rezics:AIModelRelease' ? '&role=generatedBy' : ''}`}
         label={m.conversation_title({}, o)}

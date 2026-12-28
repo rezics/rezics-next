@@ -7,6 +7,7 @@ import {
   newShelf,
   type Guide,
 } from '../../../features/catalogue/subject-comparison/endings/model';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { game, gameSparse, visualNovel } from '../../../kernel/fixtures/game-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -52,9 +53,9 @@ const letters: Guide = {
   ],
 };
 
-function fixture() {
+function fixture(owner = 'guest') {
   const cleanup = prepareGameShowcase('rich');
-  const key = 'rezics.endings.v1:guest';
+  const key = 'rezics.endings.v1:' + owner;
   const before = localStorage.getItem(key);
   const shelf = newShelf();
   shelf.rule.needs.mutual = 'require';
@@ -78,13 +79,18 @@ function fixture() {
   };
 }
 
-function Visit({ story = 'find' }: { story?: 'find' | 'routes' }) {
+function accountFixture() {
+  return fixture(catalogueContributor);
+}
+
+function Visit({ story = 'find', signedIn = false }: { story?: 'find' | 'routes'; signedIn?: boolean }) {
   return (
     <PageStory
-      visitor="Signed Out"
-      credentialMode="anonymous"
+      visitor={signedIn ? 'Signed In' : 'Signed Out'}
+      credentialMode={signedIn ? 'session' : 'anonymous'}
+      accountId={signedIn ? catalogueContributor : undefined}
       previewNewTabs
-      prepareFixture={fixture}
+      prepareFixture={signedIn ? accountFixture : fixture}
       audienceFixture="game"
       ratingsFixture="subject-ratings-empty"
       path={comparisonHref(getLocale(), { story })}
@@ -111,6 +117,7 @@ type Story = StoryObj<typeof meta>;
 
 // No ending satisfies both requirements in Letters. The second work has one known match and incomplete coverage.
 export const Shortlist: Story = {};
+export const SavedAccount: Story = { args: { signedIn: true } };
 export const Walkthrough: Story = { args: { story: 'routes' } };
 export const FirstVisit: Story = {
   render: () => (
