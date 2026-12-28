@@ -1,6 +1,8 @@
 import type { ZoneImagePurpose } from '@rezics/composition';
 import type { PublicationScope } from './publication-scope';
 
+export const replyImageLimit = 32;
+
 /** The image operations shared by Content's transport and Settings' consumer-owned avatar port. */
 export type UploadRefusalReason = 'closed' | 'type' | 'too-large' | 'rejected' | 'rate-limited' | 'unavailable';
 

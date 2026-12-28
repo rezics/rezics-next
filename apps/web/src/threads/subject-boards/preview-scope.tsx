@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { RichTextEditorProps } from '@rezics/editor';
 import { browserSessionOwner } from '../../reader/lifetime/index';
-import { replyImageLimit } from '../upload';
+import { replyImageLimit } from '../upload-vocabulary';
 import { lookupSubjectPreviews, previewSubjectsLimit, type SubjectPreviewRecord } from '../../subject/preview-lookup';
 import { getLocale } from '../../paraglide/runtime.js';
 

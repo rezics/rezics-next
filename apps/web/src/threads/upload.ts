@@ -34,7 +34,6 @@ const _contractCoversTypeList: PostImageType extends ReservationInput['mediaType
 
 /** Kernel reservation rejects a byteCount above 20 MiB. */
 const postImageByteLimit = 20 * 1024 * 1024;
-export const replyImageLimit = 32;
 
 const initialDelay = 250;
 const maxDelay = 2_000;
