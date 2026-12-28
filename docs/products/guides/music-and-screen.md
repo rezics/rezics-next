@@ -30,6 +30,9 @@ number, date and format with your copy. **Find this track on the edition** opens
 track list. A recording can play twice, so check the selected position. Use **Next page**
 if your occurrence is later in the list.
 
+If two copies share the same catalogue number, [compare the discs and sleeves](../personal/library.md#compare-two-copies-of-a-record)
+before choosing which one to keep.
+
 ## Find another scene
 
 On the recording, look under **Where this recording is used**. Open **Citations**

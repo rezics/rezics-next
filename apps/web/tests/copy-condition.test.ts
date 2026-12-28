@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   COPY_CONDITION_CLEAR,
+  copyConditionChanges,
   copyConditionDraftOf,
   copyConditionOperand,
   copyConditionWritten,
@@ -27,4 +28,12 @@ test('condition drafts distinguish omit, recorded grades and an intentional clea
   expect(copyConditionWritten(undefined, 'fair')?.state).toBe('recorded');
   expect(kindAdmitsCondition('physical-v1')).toBe(true);
   expect(kindAdmitsCondition('digital')).toBe(false);
+});
+
+test('changing the sleeve keeps the original disc observation and a digital switch drops both', () => {
+  const original = { mediaCondition: 'good', packagingCondition: 'near_mint' };
+  const revised = { ...original, packagingCondition: COPY_CONDITION_CLEAR };
+  expect(copyConditionChanges(revised, original, true)).toEqual({ packagingCondition: null });
+  expect(copyConditionChanges(revised, { mediaCondition: '', packagingCondition: '' }, false)).toEqual({});
+  expect(copyConditionChanges(original, original, true)).toEqual({});
 });

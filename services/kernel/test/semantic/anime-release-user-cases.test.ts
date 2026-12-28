@@ -4,9 +4,9 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { HttpResponse, Statement, StatementInput, Subject } from '../../../../specs/semantic-driver.ts';
 import {
   compiledProfile,
-  copyOnlyTypes,
   launchProfiles,
   libraryProfile,
+  sharedCopyTypes,
 } from '../../../../packages/definitions/test/support/library-profiles.ts';
 import { selectLibraryProfile } from '../../src/library/profile.ts';
 import {
@@ -285,7 +285,8 @@ test('release grain preserves independent work season episode identities and exi
   const expectedProfiles: Record<string, { profileId: string }> = Object.fromEntries(
     launchProfiles.map(([, , type, id]) => [type, { profileId: id }]),
   );
-  for (const key of copyOnlyTypes) expectedProfiles[key] = { profileId: 'catalogue.copies' };
+  for (const key of sharedCopyTypes) expectedProfiles[key] = { profileId: 'catalogue.copies' };
+  expectedProfiles['schema:MusicRelease'] = { profileId: 'music.release' };
   const actualProfiles = Object.fromEntries(
     Object.entries(definition.types)
       .filter(([, type]) => type.library !== undefined)
@@ -297,7 +298,7 @@ test('release grain preserves independent work season episode identities and exi
     expect(selectLibraryProfile(definition, type)?.id).toBe(id);
   }
   expect(Object.keys(definition.libraryProfiles ?? {}).sort()).toEqual(
-    [...launchProfiles.map(([, , , id]) => id), 'catalogue.copies'].sort(),
+    [...launchProfiles.map(([, , , id]) => id), 'catalogue.copies', 'music.release'].sort(),
   );
 
   const work = await fixture.createSubject('schema:TVSeries', 'Independent work without mandatory season');

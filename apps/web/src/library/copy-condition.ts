@@ -1,4 +1,9 @@
-import { COPY_CONDITION_VALUES, type CopyConditionDisplay, type CopyConditionValue } from '@rezics/client';
+import {
+  COPY_CONDITION_VALUES,
+  type CopyConditionDisplay,
+  type CopyConditionPatch,
+  type CopyConditionValue,
+} from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 
 export const COPY_CONDITION_CLEAR = '__clear__';
@@ -15,15 +20,15 @@ const labels: Record<CopyConditionValue, () => string> = {
   poor: () => m.library_copy_condition_poor(),
 };
 
-export function copyConditionChoices() {
-  return COPY_CONDITION_VALUES.map((id) => ({ id, label: labels[id]() }));
+export function copyConditionChoices(values: readonly CopyConditionValue[] = COPY_CONDITION_VALUES) {
+  return values.map((id) => ({ id, label: labels[id]() }));
 }
 
 export function copyConditionDisplayText(display: CopyConditionDisplay | undefined): string {
   if (!display || display.state === 'not_recorded') return m.library_copy_condition_not_recorded();
   if (display.state === 'unavailable') return m.library_copy_condition_unavailable();
   if (display.state === 'cleared') return m.library_copy_condition_cleared();
-  return display.label;
+  return labels[display.id]();
 }
 
 export function copyConditionDraftOf(display: CopyConditionDisplay | undefined): string {
@@ -42,15 +47,28 @@ export function kindAdmitsCondition(condition: unknown): boolean {
   return condition === 'physical-v1';
 }
 
+/** An untouched observation keeps its original vocabulary and accepting release. */
+export function copyConditionChanges(
+  draft: CopyConditionDraft,
+  baseline: CopyConditionDraft,
+  editable: boolean,
+): CopyConditionPatch {
+  if (!editable) return {};
+  const changed = (field: keyof CopyConditionDraft) =>
+    draft[field] === baseline[field] ? undefined : copyConditionOperand(draft[field]);
+  const mediaCondition = changed('mediaCondition');
+  const packagingCondition = changed('packagingCondition');
+  return {
+    ...(mediaCondition === undefined ? {} : { mediaCondition }),
+    ...(packagingCondition === undefined ? {} : { packagingCondition }),
+  };
+}
+
 export function copyConditionWritten(
   previous: CopyConditionDisplay | undefined,
   value: CopyConditionValue | null | undefined,
 ): CopyConditionDisplay | undefined {
   if (value === undefined) return previous;
   if (value === null) return { state: 'cleared' };
-  return {
-    state: 'recorded',
-    id: value,
-    label: copyConditionChoices().find((choice) => choice.id === value)?.label ?? value,
-  };
+  return { state: 'recorded', id: value, label: labels[value]() };
 }

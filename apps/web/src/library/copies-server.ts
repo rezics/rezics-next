@@ -110,15 +110,15 @@ function isPresentation(value: unknown): value is NativeCopyPresentation {
     labelPair(value, 'kindLabel', 'kindLabelLanguage') &&
     labelPair(value, 'statusLabel', 'statusLabelLanguage') &&
     isStatusEditing(value.statusEditing) &&
-    (value.mediaCondition === undefined || isConditionDisplay(value.mediaCondition)) &&
-    (value.packagingCondition === undefined || isConditionDisplay(value.packagingCondition)) &&
+    isConditionDisplay(value.mediaCondition) &&
+    isConditionDisplay(value.packagingCondition) &&
     isConditionEditing(value.conditionEditing)
   );
 }
 
-const omittedCondition = {
-  mediaCondition: { state: 'not_recorded' },
-  packagingCondition: { state: 'not_recorded' },
+const unavailableCondition = {
+  mediaCondition: { state: 'unavailable' },
+  packagingCondition: { state: 'unavailable' },
   conditionEditing: { state: 'unavailable', currentness: 'unavailable', reason: 'current_source_unavailable' },
 } satisfies CopyConditionPresentation;
 
@@ -126,8 +126,8 @@ function conditionPresentation(
   presentation: NativeCopyPresentation,
 ): Pick<NativeCopyPresentation, 'mediaCondition' | 'packagingCondition' | 'conditionEditing'> {
   return {
-    mediaCondition: presentation.mediaCondition ?? omittedCondition.mediaCondition,
-    packagingCondition: presentation.packagingCondition ?? omittedCondition.packagingCondition,
+    mediaCondition: presentation.mediaCondition,
+    packagingCondition: presentation.packagingCondition,
     conditionEditing:
       presentation.conditionEditing.state === 'supported'
         ? { ...presentation.conditionEditing, choices: [...presentation.conditionEditing.choices] }
@@ -139,7 +139,7 @@ function conditionPresentation(
 export function nativeCopyPresentation(copy: NativeCopy): NativeCopyPresentation {
   const presentation = copy.presentation;
   if (!isPresentation(presentation))
-    return { meaning: 'unavailable', statusEditing: { state: 'unavailable' }, ...omittedCondition };
+    return { meaning: 'unavailable', statusEditing: { state: 'unavailable' }, ...unavailableCondition };
   const { meaning, statusEditing } = presentation;
   return {
     meaning,

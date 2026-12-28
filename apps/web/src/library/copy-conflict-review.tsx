@@ -2,7 +2,7 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { CopyPlatform } from './copy-platform';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { copyConditionDraftOf } from './copy-condition';
+import { copyConditionDisplayText, copyConditionDraftOf } from './copy-condition';
 import type { CopyDraft } from './copy-fields';
 import type { CopyItem } from './copies-read';
 
@@ -53,15 +53,22 @@ export type ConflictReview =
 export function CopyConflictReview({
   review,
   disabled,
+  blockedGrades = false,
   onReview,
   onAccept,
 }: {
   review: ConflictReview;
   disabled: boolean;
+  blockedGrades?: boolean;
   onReview: () => void;
   onAccept: () => void;
 }) {
   const copy = review.state === 'ready' ? review.copy : null;
+  const showGrades =
+    blockedGrades ||
+    copy?.conditionEditing?.state === 'supported' ||
+    (copy?.mediaCondition && copy.mediaCondition.state !== 'not_recorded') ||
+    (copy?.packagingCondition && copy.packagingCondition.state !== 'not_recorded');
   return (
     <section
       aria-label={m.library_copy_conflict_review_title()}
@@ -120,6 +127,12 @@ export function CopyConflictReview({
               [m.library_copy_acquired(), copy.acquiredOn],
               [m.library_copy_disposed(), copy.disposedOn],
               [m.library_copy_note(), copy.note],
+              ...(showGrades
+                ? [
+                    [m.library_copy_condition_media(), copyConditionDisplayText(copy.mediaCondition)],
+                    [m.library_copy_condition_packaging(), copyConditionDisplayText(copy.packagingCondition)],
+                  ]
+                : []),
             ].map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -130,7 +143,14 @@ export function CopyConflictReview({
           {copy.meaning !== 'known' ? (
             <p>{copy.meaning === 'unknown' ? m.library_copy_meaning_unknown() : m.library_history_unavailable()}</p>
           ) : null}
-          <Button type="button" variant="outline" className="ui-control" disabled={disabled} onClick={onAccept}>
+          {blockedGrades ? <p role="alert">{m.library_copy_condition_conflict()}</p> : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            disabled={disabled || blockedGrades}
+            onClick={onAccept}
+          >
             {m.library_copy_conflict_review_accept()}
           </Button>
         </>

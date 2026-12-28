@@ -72,21 +72,20 @@ if students could locate both without help? Drop it if they need synchronized au
 
 ### Decide which duplicate record to keep
 
-**Gap.** A [collector describes one torn sleeve and one scratched disc](https://www.reddit.com/r/vinyl/comments/zvtahv).
-From a pressing open **Your copies of this edition**. Use a private note for the disc
-and sleeve, then [compare up to four copies](../../library/copies.md#open-and-compare-the-right-copies)
-on one page. Can the collector identify the part worth replacing before the next fair?
-[Discogs](https://support.discogs.com/hc/en-us/articles/360014145653-How-To-Add-To-Your-Collection-On-iOS)
-already records the two conditions independently. For a local comparison, try
-[a private sheet](../../../examples/opportunities/pressings.research-table.json)
-with one row per copy. Carry any decision back by hand.
+**Direct.** A [collector describes one torn sleeve and one scratched disc](https://www.reddit.com/r/vinyl/comments/zvtahv).
+Check the catalogue number on the [exact pressing](../../products/guides/music-and-screen.md#check-the-performance).
+In **Your copies of this edition**, [record each physical copy](../../products/personal/library.md#compare-two-copies-of-a-record)
+with its own location, disc grade and sleeve grade. Compare up to four on one page.
+Open **Edit this copy** for each and cancel to keep its saved grades in view.
+If a copy changed, select the new revision yourself. Can you name the part worth
+replacing at the next fair without pulling both records off the shelf?
 
-[Separate grades](../../library/copies.md#physical-copy-condition) need explicit
-`physical-v1` admission. In the [bundled catalogue](../../../packages/definitions/release/rezics.json)
-the physical kind lacks it. Both [definitions](../../../packages/definitions/catalogue/core.yaml)
-of `catalogue.copies` share that omission. Sixteen types use the profile.
-If notes fail, decide which physical copies should get grades before changing it.
-Keep digital copies out. A personal grade supplies no valuation.
+[Discogs](https://support.discogs.com/hc/en-us/articles/360014145653-How-To-Add-To-Your-Collection-On-iOS)
+already records both. Stay there if it answers that question. [Separate grades](../../library/copies.md#physical-copy-condition)
+require the [music release profile](../../../packages/definitions/catalogue/works.yaml)
+with physical grading enabled. A digital copy, a generic album or an older release
+can lack the controls. Use [a private sheet](../../../examples/opportunities/pressings.research-table.json)
+to try the comparison locally. Neither path appraises the records.
 
 ### Credit a guest musician for one night
 

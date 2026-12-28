@@ -76,6 +76,15 @@ classes:
       - musicBy
       - contributor
     annotations:
+      library:
+        id: music.release
+        copies:
+          kinds:
+            - id: physical
+              condition: physical-v1
+              statuses: [{ id: owned }, { id: disposed }]
+            - id: digital
+              statuses: [{ id: owned }]
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, wdt:P437]

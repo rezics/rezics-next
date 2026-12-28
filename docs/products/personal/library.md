@@ -47,6 +47,18 @@ For software, record the version and where you got it. A mod on another store ca
 in a [Launcher](../applications/launcher.md) list even when it is absent from this device.
 You never have to prove a purchase to keep these records.
 
+### Compare two copies of a record
+
+Open the [exact release](../guides/music-and-screen.md#check-the-performance) and choose
+**Your copies of this edition → Add a copy → Physical**. Give each copy a location.
+Under **More**, grade the disc and packaging separately. Add a note such as “skips on side B”.
+Only physical releases with condition fields enabled offer these choices.
+
+Choose **Compare** on each row, then **Open comparison**. On each card choose
+**Edit this copy** to check its saved grades. Cancel to return without changing anything.
+**Not checked yet** means that you have yet to open that copy here.
+If a copy changes, select it again. The grades are private and carry no price.
+
 ## What changes when you remove a copy?
 
 Your notes, labels, [progress](progress.md) and other copies survive. Keep a wish on a private

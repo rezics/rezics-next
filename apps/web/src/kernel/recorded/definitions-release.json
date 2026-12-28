@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:63802f014b8f50a5b6906ffbcbf95ff8c899e9ec335ed9c14496eb390b45feed",
+  "digest": "sha256:4282c78ec9f3d1464ea640370dfefb5ce1c93155d489bf43f2f1aac42ddc6abf",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -2479,7 +2479,7 @@
           "zh-Hans": "带有目录号、载体、日期和曲目表的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
           "zh-Hant": "帶有目錄號、載體、日期與曲目表的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
         },
-        "library": { "profileId": "catalogue.copies" }
+        "library": { "profileId": "music.release" }
       },
       "schema:Quotation": {
         "iri": "http://schema.org/Quotation",
@@ -19573,6 +19573,83 @@
           "kinds": [
             {
               "id": "physical",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                },
+                {
+                  "id": "disposed",
+                  "labels": {
+                    "en": "Disposed",
+                    "de": "Abgegeben",
+                    "es": "Desprendido",
+                    "fr": "Cédé",
+                    "ja": "手放した",
+                    "ko": "처분함",
+                    "zh-Hans": "已处置",
+                    "zh-Hant": "已處置"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Physical",
+                "de": "Physisch",
+                "es": "Físico",
+                "fr": "Physique",
+                "ja": "物理",
+                "ko": "실물",
+                "zh-Hans": "实体",
+                "zh-Hant": "實體"
+              }
+            },
+            {
+              "id": "digital",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Digital",
+                "de": "Digital",
+                "es": "Digital",
+                "fr": "Numérique",
+                "ja": "デジタル",
+                "ko": "디지털",
+                "zh-Hans": "数字",
+                "zh-Hant": "數位"
+              }
+            }
+          ]
+        }
+      },
+      "music.release": {
+        "id": "music.release",
+        "copies": {
+          "kinds": [
+            {
+              "id": "physical",
+              "condition": "physical-v1",
               "statuses": [
                 {
                   "id": "owned",

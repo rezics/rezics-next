@@ -286,6 +286,7 @@ test('malformed or wrong-shape native presentation is unavailable without invent
       statusEditing: { state: 'supported', statuses: [{ id: 'grant', label: 'Access' }] },
     },
     { ...presentation, meaning: 'physical' },
+    { ...presentation, mediaCondition: undefined },
     { ...presentation, mediaCondition: { state: 'recorded', id: 'invented', label: 'Invented' } },
     { ...presentation, packagingCondition: { state: 'cleared', id: 'good' } },
     { ...presentation, conditionEditing: { state: 'supported', currentness: 'retired', choices: [] } },
@@ -314,6 +315,8 @@ test('malformed or wrong-shape native presentation is unavailable without invent
       status: 'shelf',
       revision: 8,
       meaning: 'unavailable',
+      mediaCondition: { state: 'unavailable' },
+      packagingCondition: { state: 'unavailable' },
       statusEditing: { state: 'unavailable' },
     });
     expect(result.ok && result.copy.kindLabel).toBeUndefined();
