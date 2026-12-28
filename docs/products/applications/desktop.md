@@ -109,16 +109,30 @@ To see a passage, you still need its [bookmark and access to the book](reader.md
 Choose a private destination in the system Save dialog. Check that the file arrived before
 leaving the page. If you cancel, request the file again.
 
+- In **Activity history**, choose **Download progress** before leaving a Letterboxd review.
+  Keep `rezics-film-progress.json` and the original CSV. Reopen both under the same
+  account and check suggested matches before saving any viewing. For episodes,
+  open the tracking session and save `rezics-episodes.json` from its checklist.
+- A Lists reading preparation can travel with or without your question. At **Account
+  bookmarks**, the reading pairs file keeps selected observations separately from a report.
 - In **Notes**, use [Import folder](../personal/knowledge.md#bring-a-markdown-folder-into-a-notebook)
   to download a transfer record before saving and after each batch. Keep the folder separately.
   **Download notebook backup** saves the active outline and its saved pages when available.
   Share a manual and its acknowledgement privately with the other person.
+  Keep each numbered memo part. An import progress file records choices and needs
+  the original input. Save unfinished notebook writing and a Research comparison
+  from their own editors. These files may include private words and references.
   For [selected notebook pages](../personal/knowledge.md#take-selected-notebook-pages-with-you),
   choose **View Markdown**. Desktop blocks **Download ZIP**. On each page, choose
   **Select all text**. Copy it into a private UTF-8 file at the path shown so links
   between pages still work.
 - In **Studio**, choose **Save selection** to reuse the chapter order with the same book.
-  The file contains private titles and version IDs. Keep a separate copy of the manuscript.
+  The file contains private titles and version IDs. Keep a separate JSON backup
+  in the chapter editor. The text file for a reviewer omits formatting.
+- In a recipe, use JSON to reopen versions or shopping items. Use the text sheets to
+  read them elsewhere. In an atlas or Library’s exploration view, check whether you
+  selected this device’s progress or your account copy. Save unsent profile links
+  from your own profile editor.
 - In **Dialogue**, review each side of a comparison separately. Save both JSON files and
   reopen them together to compare the excerpts again.
 - In **Library**, open **Save progress** in a Goodreads review and choose **Download progress**.

@@ -327,10 +327,10 @@ Only the active rows travel. Undo a removal before making the file to include th
 
 Anyone with the file or clipboard contents can read the addresses and everything you wrote.
 Keep the copy private. Check the download before leaving. If the file is missing, choose
-**View full file** and copy the entire text into a UTF-8 JSON file. Download from a web
-browser. [Desktop](../../../desktop/src/export-download.ts) has no download rule for
-this format. A download request neither saves a notebook note nor dismisses the departure
-warning. Make another copy to keep later edits.
+**View full file** and copy the entire text into a UTF-8 JSON file. On
+[Desktop](../../../desktop/README.md#save-a-web-export), keep the comparison in front
+until **Save** opens. A download request leaves your notebook and the departure
+warning unchanged. Make another copy to keep later edits.
 
 1. **Choose a working file** reads a local preview. Inspect the writing and expand **Exact
    revision** to see each address. No publication is requested by this step.
