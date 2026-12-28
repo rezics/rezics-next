@@ -2785,7 +2785,7 @@
       "id": "web-accounts",
       "kind": "UI/transport library",
       "owner": "accounts",
-      "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**"],
+      "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**", "apps/web/src/staff/accounts/**"],
       "publicEntries": [
         "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
@@ -2810,7 +2810,8 @@
         "apps/web/src/accounts/publishing/summary.tsx",
         "apps/web/src/accounts/resource-access/permission-presentation.ts",
         "apps/web/src/accounts/resource-access/session-page.tsx",
-        "apps/web/src/accounts/staff-navigation/links.tsx"
+        "apps/web/src/accounts/staff-navigation/links.tsx",
+        "apps/web/src/staff/accounts/page.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3097,7 +3098,11 @@
         "apps/web/src/ratings/personal-questions/inventory.ts",
         "apps/web/src/threads/review-page.tsx",
         "apps/web/src/threads/review-questions.ts",
-        "apps/web/src/threads/review-vote-read.ts"
+        "apps/web/src/threads/review-vote-read.ts",
+        "apps/web/src/moderation/case-visit.ts",
+        "apps/web/src/moderation/triage-model.ts",
+        "apps/web/src/moderation/triage-panel.tsx",
+        "apps/web/src/moderation/workbench-triage/labels.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-recovery-page.tsx",
@@ -3430,6 +3435,37 @@
       "capabilities": ["opening-participation", "opening-studio"]
     },
     {
+      "id": "web-staff",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": [
+        "apps/web/src/staff/page.tsx",
+        "apps/web/src/staff/destination.tsx",
+        "apps/web/src/staff/realm-claims.tsx",
+        "apps/web/src/staff/audit/actions.ts",
+        "apps/web/src/staff/audit/filters.tsx",
+        "apps/web/src/staff/audit/labels.ts",
+        "apps/web/src/staff/audit/page.tsx",
+        "apps/web/src/staff/audit/rows.tsx",
+        "apps/web/src/staff/moderation/**",
+        "apps/web/src/staff/permissions/page.tsx"
+      ],
+      "publicEntries": [],
+      "compositionEntries": ["apps/web/src/staff/page.tsx"],
+      "allowedDependencies": [
+        "client",
+        "composition",
+        "ui",
+        "web-account-reference",
+        "web-accounts",
+        "web-app",
+        "web-content",
+        "web-library",
+        "web-performance"
+      ],
+      "capabilities": ["staff-workspace"]
+    },
+    {
       "id": "web-composition",
       "kind": "composition root",
       "owner": "web",
@@ -3455,7 +3491,8 @@
         "web-search",
         "web-search-contract",
         "subject-canonical-lifetime",
-        "web-semantic"
+        "web-semantic",
+        "web-staff"
       ],
       "capabilities": []
     },
@@ -3500,7 +3537,18 @@
         "apps/web/src/routes/**",
         "apps/web/src/reader/lifetime/**",
         "apps/web/src/about-post.tsx",
-        "apps/web/src/features/feed/content-preview.tsx"
+        "apps/web/src/features/feed/content-preview.tsx",
+        "apps/web/src/staff/accounts/**",
+        "apps/web/src/staff/audit/actions.ts",
+        "apps/web/src/staff/audit/filters.tsx",
+        "apps/web/src/staff/audit/labels.ts",
+        "apps/web/src/staff/audit/page.tsx",
+        "apps/web/src/staff/audit/rows.tsx",
+        "apps/web/src/staff/destination.tsx",
+        "apps/web/src/staff/moderation/**",
+        "apps/web/src/staff/page.tsx",
+        "apps/web/src/staff/permissions/page.tsx",
+        "apps/web/src/staff/realm-claims.tsx"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -3728,7 +3776,12 @@
         "apps/web/src/subject/about-selection.ts",
         "apps/web/src/subject/relations.ts",
         "apps/web/src/subject/review-reader.ts",
-        "apps/web/src/subject/picker-point.ts"
+        "apps/web/src/subject/picker-point.ts",
+        "apps/web/src/platform/exposure/group-id.ts",
+        "apps/web/src/platform/return-link.tsx",
+        "apps/web/src/shell/workspace-section.tsx",
+        "apps/web/src/staff/audit/data.ts",
+        "apps/web/src/staff/navigation.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
