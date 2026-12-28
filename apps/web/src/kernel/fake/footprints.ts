@@ -1,4 +1,4 @@
-import { gameSummary, isGameShowcase } from '../fixtures/game-showcase';
+import { gameId, gameSummary, isGameShowcase } from '../fixtures/game-showcase';
 import { playTimes, playTitles } from '../fixtures/game-time';
 import { subjectRoles } from '../../footprint/model';
 import type { EntryInput, FootprintLoad } from '../../footprint/server';
@@ -116,20 +116,25 @@ type Fixture = {
   scenario: Scenario;
   entries: Entry[];
   failedRead: boolean;
-  inspect?: boolean;
+  inspect: boolean;
+  compare: boolean;
+  delayed?: string;
+  delayReads: number;
   failedInspection?: boolean;
   imports: Map<string, { body: string; id: string }>;
   receipt?: { key: string; body: string; response: { status: number; id: string; revision: number } };
 };
 let active: Fixture | undefined;
 
-export function prepareFootprints(scenario: Scenario, inspect = false) {
+export function prepareFootprints(scenario: Scenario, review?: 'inspect' | 'compare') {
   return () => {
     const fixture: Fixture = {
       scenario,
-      inspect,
+      inspect: review === 'inspect',
+      compare: review === 'compare',
+      delayReads: 0,
       entries:
-        inspect || scenario === 'play'
+        review === 'inspect' || scenario === 'play'
           ? playTimes()
           : scenario === 'empty' || scenario === 'launcher'
             ? []
@@ -213,6 +218,10 @@ export const routes: FakeRoute[] = [
       fixture.imports.set(originId, { body: text, id });
       // Simulate an existing owner correction and an interrupted acknowledgement on a separate origin.
       const corrected = originId === 'b1359000-3333-4052-8384-000000000003';
+      // An acknowledged record can move off this title, be removed, or fail its first reads.
+      if (fixture.compare && originId === 'b1359000-3333-4052-8384-000000000004')
+        return { status: 201, id, revision: 1, headers };
+      if (fixture.compare && originId === 'b1359000-3333-4052-8384-000000000005') fixture.delayed = id;
       fixture.entries.push({
         ...body,
         id,
@@ -220,8 +229,15 @@ export const routes: FakeRoute[] = [
         measurement: 'process_elapsed',
         recordedAt: '2026-11-10T10:00:00Z',
         ...(corrected && { durationSeconds: 30 }),
+        ...(corrected &&
+          fixture.compare && {
+            targetId: gameId(100),
+            startedAt: '2026-10-05T10:00:00.000Z',
+            endedAt: '2026-10-05T10:00:30.000Z',
+            platformId: gameId(20),
+          }),
       });
-      return fixture.imports.size === 1 ? unavailable : { status: 201, id, revision: 1, headers };
+      return !fixture.compare && fixture.imports.size === 1 ? unavailable : { status: 201, id, revision: 1, headers };
     },
   },
   {
@@ -231,6 +247,7 @@ export const routes: FakeRoute[] = [
       const fixture = storyFixture(request);
       if (fixture?.scenario !== 'launcher') return;
       const record = fixture.entries.find((row) => row.id === match?.[1]);
+      if (record && record.id === fixture.delayed && fixture.delayReads++ < 2) return unavailable;
       return record
         ? { status: 200, record, titles: playTitles, headers }
         : { status: 404, code: 'not_found', headers };
