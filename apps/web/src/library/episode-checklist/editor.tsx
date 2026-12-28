@@ -1,3 +1,5 @@
+import { CompareEpisodes, EpisodeFiles, FileEvidence, type FileReview } from './file-review';
+import type { FileMark } from './episode-file';
 import { useId, useRef } from 'react';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
@@ -57,13 +59,15 @@ export function EpisodeChecklistEditor({
   onReview,
   onClear,
   onContinue,
+  transfer,
   find,
   expired,
 }: {
   visit: ChecklistVisit;
   embedded?: boolean;
   busy: boolean;
-  onToggle: (id: string, completed: boolean) => void;
+  transfer?: FileReview;
+  onToggle: (id: string, completed: boolean, source?: FileMark) => void;
   onUndo?: (() => void) | undefined;
   onReview: () => void;
   onClear: () => void;
@@ -86,7 +90,7 @@ export function EpisodeChecklistEditor({
           {m.library_progress_episodes_heading()}
         </h3>
       ) : null}
-      {catalogue && !dirty && visit.rows.length > 0 && (
+      {catalogue && !transfer?.file && !dirty && visit.rows.length > 0 && (
         <EpisodeReturn
           visit={visit}
           names={names}
@@ -98,7 +102,19 @@ export function EpisodeChecklistEditor({
           }}
         />
       )}
-      {visit.rows.length ? (
+      {transfer && catalogue && visit.binding && !dirty && !transfer.file && (
+        <EpisodeFiles rows={visit.rows} parent={visit.binding.subjectId} change={transfer.change} />
+      )}
+      {transfer?.file ? (
+        <CompareEpisodes
+          {...transfer}
+          file={transfer.file}
+          names={names}
+          rows={visit.rows}
+          busy={!catalogue}
+          onToggle={onToggle}
+        />
+      ) : visit.rows.length ? (
         <ul ref={list} role="list" className="divide-y divide-border">
           {visit.rows.map((row, index) => {
             const id = row.episodeSubjectId;
@@ -160,7 +176,7 @@ export function EpisodeChecklistEditor({
             : 'flex flex-wrap gap-3'
         }
       >
-        {!embedded || visit.rows.length || dirty ? (
+        {!embedded || (!transfer?.file && visit.rows.length) || dirty ? (
           <Exposure operation="progress_session.record">
             <Button
               type="button"
@@ -179,7 +195,7 @@ export function EpisodeChecklistEditor({
             {m.library_progress_episode_page_undo()}
           </Button>
         ) : null}
-        {!embedded || (marked && !dirty) ? (
+        {!embedded || (!transfer?.file && marked && !dirty) ? (
           <Exposure operation="progress_session.record">
             <Button
               type="button"
@@ -230,11 +246,13 @@ export function EpisodeChecklistReview({
           {visit.selection.add.map((id) => (
             <li key={`add:${id}`} className="h-auto break-words">
               {m.library_progress_episodes_mark()}: <EpisodeTitle name={episodeFacts.get(id)} />
+              <FileEvidence mark={episodeFacts.get(id)?.source} />
             </li>
           ))}
           {visit.selection.remove.map((id) => (
             <li key={`remove:${id}`} className="h-auto break-words">
               {m.library_progress_episodes_unmark()}: <EpisodeTitle name={episodeFacts.get(id)} />
+              <FileEvidence mark={episodeFacts.get(id)?.source} />
             </li>
           ))}
         </ul>
