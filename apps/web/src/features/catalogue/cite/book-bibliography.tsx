@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Input } from '@rezics/ui/shadcn/input';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import type { CheckedBibliography, EditionWording } from './chicago';
-import { chicagoBibliography, type BookReview, type NameReview } from './chicago-bibliography';
+import { bibliographyName, chicagoBibliography, type BookReview, type NameReview } from './chicago-bibliography';
 import { SourceLink } from './pandoc-citation';
 import { CitationPreview } from './preview';
 
@@ -22,6 +23,7 @@ export function BookBibliography({
   edit: (index: number, focus: 'authors' | 'location') => void;
 }) {
   const o = { locale };
+  const prefix = useId();
   const [edits, setEdits] = useState(new Map<string, BookReview>());
   const result = chicagoBibliography(checked.sources, edits, reviewed);
   const ids = checked.sources.map(({ source }) => source.id);
@@ -38,9 +40,11 @@ export function BookBibliography({
     <div className="grid min-w-0 gap-3">
       <p>{m.cite_end_scope({}, o)}</p>
       <ul className="min-w-0 divide-y border-y">
-        {result.books.map(({ book: { source, positions }, title, authors, checked: resolved, issue }) => {
+        {result.books.map(({ book: { source, positions }, title, authors, checked: resolved, imprint, issue }) => {
           const { id } = source;
           const draft = edits.get(id);
+          const warning = prefix + id;
+          const references = positions.map((position) => '#' + position).join(' ');
           const rival = checked.sources.find((item) => item.source.id === result.conflicts.get(id));
           function update(change: BookReview) {
             setEdits(new Map(edits).set(id, { ...draft, ...change }));
@@ -53,13 +57,13 @@ export function BookBibliography({
           return (
             <li key={id} className="grid min-w-0 gap-2 py-3">
               <div className="flex flex-wrap items-center gap-x-3">
-                <span className="me-auto text-muted-foreground">
-                  {positions.map((position) => '#' + position).join(' ')} ·{' '}
-                  {source.isbn ? 'ISBN ' + source.isbn : source.type}
+                <span className="min-w-32 flex-1 text-muted-foreground">
+                  {references} · {source.isbn ? 'ISBN ' + source.isbn : source.type}
                   {checked.sources.some(
                     ({ source: other }) =>
                       other.id !== id && other.title === source.title && other.isbn === source.isbn,
                   ) && ' · ' + shortenIdentifier(id, ids)}
+                  {imprint && <bdi className="block">{imprint}</bdi>}
                 </span>
                 <Button
                   type="button"
@@ -76,29 +80,26 @@ export function BookBibliography({
                   <label className="grid min-w-0 gap-1 font-medium">
                     <span>
                       {m.cite_note_title({}, o)}
-                      {title !== source.title && (
-                        <span className="font-normal text-muted-foreground">
-                          {' '}
-                          · <bdi>{source.title}</bdi>
-                        </span>
-                      )}
+                      <span className="sr-only"> · {references}</span>
                     </span>
-                    <Input
+                    <Textarea
+                      rows={1}
+                      className="max-h-28 min-h-9 py-2 pointer-coarse:min-h-11"
                       dir="auto"
                       autoComplete="off"
                       maxLength={8192}
                       value={title}
                       aria-invalid={issue === 'incomplete' || !!rival}
+                      aria-describedby={issue === 'incomplete' || rival ? warning : undefined}
                       onChange={(event) => update({ title: event.currentTarget.value })}
                     />
+                    {title !== source.title && <bdi className="font-normal text-muted-foreground">{source.title}</bdi>}
                   </label>
                   {authors.map((author, i) => {
                     if ('family' in author)
                       return (
                         <p key={i}>
-                          <bdi>
-                            {author.family}, {author.given}
-                          </bdi>
+                          {m.cite_author_number({ number: i + 1 }, o)} · <bdi>{bibliographyName(author, i === 0)}</bdi>
                         </p>
                       );
                     const choice = draft?.names?.[i];
@@ -118,6 +119,7 @@ export function BookBibliography({
                                   maxLength={1024}
                                   value={choice?.[key] ?? ''}
                                   aria-invalid={!!choice && !resolved?.[i]}
+                                  aria-describedby={issue === 'name' && !resolved?.[i] ? warning : undefined}
                                   onChange={(event) => credit(i, { [key]: event.currentTarget.value })}
                                 />
                               </label>
@@ -141,12 +143,12 @@ export function BookBibliography({
                 </h3>
               )}
               {issue && (
-                <p role="status" className="font-medium">
+                <p role="status" id={warning} className="font-medium">
                   {failures[issue]}
                 </p>
               )}
               {rival && (
-                <p role="status" className="font-medium">
+                <p role="status" id={warning} className="font-medium">
                   {m.cite_end_collision({ position: rival.positions[0]! }, o)}
                 </p>
               )}
@@ -154,13 +156,13 @@ export function BookBibliography({
           );
         })}
       </ul>
-      {result.text ? (
+      {'text' in result ? (
         <>
           <CitationPreview locale={locale} group="text" shortened={false} text={result.text} entries={result.parts} />
           <p className="text-muted-foreground">{m.cite_end_paste({}, o)}</p>
         </>
       ) : (
-        <p role="status">{result.oversized ? m.subject_citation_unavailable({}, o) : m.cite_end_blocked({}, o)}</p>
+        <p role="status">{'oversized' in result ? m.subject_citation_unavailable({}, o) : m.cite_end_blocked({}, o)}</p>
       )}
     </div>
   );

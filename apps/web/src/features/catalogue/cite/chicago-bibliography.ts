@@ -20,7 +20,7 @@ function reviewName(author: Author, choice?: NameReview): Author | undefined {
   return { family, given };
 }
 
-function name(author: Author, first: boolean) {
+export function bibliographyName(author: Author, first: boolean) {
   if ('literal' in author) return line(author.literal);
   return first ? author.family + ', ' + author.given : author.given + ' ' + author.family;
 }
@@ -64,8 +64,10 @@ export function chicagoBibliography(
     const draft = edits.get(id);
     const title = draft?.title ?? reviewed.get(id)?.full?.title ?? book.source.title;
     const details = chicagoBook(book);
-    if (details.issue) return { book, title, issue: details.issue } as const;
+    if (details.issue)
+      return { book, title, issue: details.issue, authors: undefined, checked: undefined, imprint: undefined } as const;
     const { authors, csl, publisher, year } = details;
+    const imprint = publisher + ', ' + year;
     const checked = authors.map((a, i) => reviewName(a, draft?.names?.[i]));
     const printed = line(title);
     if (!printed || !printed.isWellFormed() || checked.some((a) => !a))
@@ -74,10 +76,11 @@ export function chicagoBibliography(
         title,
         authors,
         checked,
+        imprint,
         issue: !printed || !printed.isWellFormed() ? 'incomplete' : 'name',
       } as const;
 
-    const byline = checked.map((a, i) => name(a!, i === 0)).join(', and ');
+    const byline = checked.map((a, i) => bibliographyName(a!, i === 0)).join(', and ');
     const role = csl.translator?.[0]
       ? 'Translated by ' + line(csl.translator[0].literal)
       : csl.editor?.[0]
@@ -86,11 +89,13 @@ export function chicagoBibliography(
     const parts = {
       before: byline + stop(byline),
       title: printed,
-      after: stop(printed) + (role ? role + stop(role) : '') + publisher + ', ' + year + '.',
+      after: stop(printed) + (role ? role + stop(role) : '') + imprint + '.',
     };
     const text = parts.before + parts.title + parts.after;
     // Never silently merge indistinguishable editions or invent a suffix to separate them.
-    const rival = entries.find((entry) => english.compare(entry.text, text) === 0);
+    const rival = entries.find(
+      (entry) => english.compare(entry.text.replace(/\s+/gu, ' '), text.replace(/\s+/gu, ' ')) === 0,
+    );
     if (rival) {
       conflicts.set(id, rival.id);
       conflicts.set(rival.id, id);
@@ -108,7 +113,7 @@ export function chicagoBibliography(
         words(role),
       ],
     });
-    return { book, title, authors, checked, issue: undefined } as const;
+    return { book, title, authors, checked, imprint, issue: undefined } as const;
   });
   if (!entries.length || entries.length !== books.length || conflicts.size) return { books, conflicts } as const;
   entries.sort(compare);

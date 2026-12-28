@@ -229,9 +229,7 @@ export function Output({
               locale={locale}
               initial={typeof start === 'object' ? start.position : 0}
               startList={typeof start === 'object' && !!start.bibliography}
-              edit={(position, focus, list) =>
-                correct(position, { position, focus, ...(list && { bibliography: true as const }) })
-              }
+              edit={(position, focus, bibliography = false) => correct(position, { position, focus, bibliography })}
             />
           </TabsContent>
           {(['csl', 'bib'] as const).map((kind) => (

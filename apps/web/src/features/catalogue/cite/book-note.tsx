@@ -22,10 +22,10 @@ export function Chicago({ startList, ...props }: ChicagoProps & { startList: boo
   return (
     <Tabs defaultValue={startList ? 'list' : 'note'} className="min-w-0 gap-3">
       <TabsList variant="line" aria-label="Chicago 18" className="max-w-full group-data-horizontal/tabs:h-auto">
-        <TabsTrigger value="note" className="ui-control whitespace-normal">
+        <TabsTrigger value="note" className="ui-control flex-auto whitespace-normal">
           {m.cite_end_notes({}, { locale })}
         </TabsTrigger>
-        <TabsTrigger value="list" className="ui-control whitespace-normal">
+        <TabsTrigger value="list" className="ui-control flex-auto whitespace-normal">
           {m.cite_bibliography({}, { locale })} ({checked.sources.length})
         </TabsTrigger>
       </TabsList>
