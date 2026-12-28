@@ -1,3 +1,4 @@
+import { choiceBlock } from '@rezics/narrata';
 import { fromMarkdown, normalizeDocument, withDocumentIds } from '@rezics/document';
 
 export function crossingScene(revised = false) {
@@ -34,4 +35,46 @@ export function crossingScene(revised = false) {
       ],
     }),
   });
+}
+
+export function scenesInProgress(choice: boolean) {
+  const body = fromMarkdown(
+    [
+      '# Northbound',
+      '## The crossing',
+      'At dawn Mira boarded an empty boat.',
+      '### Tickets',
+      'The ferryman tore her ticket.',
+      '## The crossing',
+      'At dusk Mira recognised the ferryman.',
+      '### Tickets',
+      'She kept both tickets beside the [timetable](https://example.org/ferry).',
+      '> ### A warning\n> Wait for the *third* bell.',
+      '- A brass key\n- Two tickets',
+      '# The logbook',
+      ...Array.from({ length: 20 }, (_, index) => '## Day ' + (index + 1) + '\n\nThe tide rose before sunset.'),
+      '# Homecoming',
+      'This time, she let the last boat go without her.',
+    ].join('\n\n'),
+  );
+  const content = [...body.doc.content!];
+  const dusk = content[6]!;
+  content[6] = {
+    ...dusk,
+    content: [...dusk.content!, { type: 'text', text: ' Her brother.', marks: [{ type: 'spoiler' }] }],
+  };
+  if (choice)
+    content.splice(
+      9,
+      0,
+      choiceBlock(
+        'tickets',
+        {
+          choicePointId: 'choice-point:' + '1'.repeat(32),
+          options: [{ id: 'option:' + '2'.repeat(32), label: 'Keep the tickets', outcome: { kind: 'continue' } }],
+        },
+        'Keep the tickets',
+      ),
+    );
+  return normalizeDocument({ ...body, doc: { ...body.doc, content } });
 }
