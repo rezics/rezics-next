@@ -18,9 +18,18 @@ main {
 main > section,
 main > form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
 main > form {
-  max-width: 25rem;
+  max-width: 28rem;
+}
+
+main > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

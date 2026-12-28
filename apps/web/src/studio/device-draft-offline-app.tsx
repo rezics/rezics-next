@@ -2,22 +2,62 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { createRoot } from 'react-dom/client';
 import { RichTextEditor } from '@rezics/editor';
 import { type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { LocaleProvider } from '@rezics/ui/locale';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { localizedBehaviorLabels, localizedTableLabels } from '../editor/behavior-labels';
+import { localizedEditorEmojiPicker } from '../editor/emoji-picker-labels';
+import { localizedFormattingLabels } from '../editor/formatting-labels';
+import { localizedEditorPreferences, localizedEditorWorkbench } from '../editor/labels';
+import { localizedMediaLabels } from '../editor/media-labels';
+import { baseLocale, extractLocaleFromCookie, overwriteGetLocale, toLocale, type Locale } from '../paraglide/runtime.js';
 import { deviceDraftViewerMatches, observeDeviceDraftViewerChange } from '../session/device-draft-viewer';
+import { deviceDraftCopy } from './device-draft-copy';
 import { deviceDraftOfflineScope } from './device-draft-offline-link';
-import { DeviceDraftVersions, deviceDraftCopy as copy } from './device-draft-versions';
+import { DeviceDraftVersions } from './device-draft-versions';
 import {
   openStudioDeviceDraft,
   subscribeStudioDeviceDraftQuarantine,
   type StudioDeviceDraftVault,
 } from './device-draft-vault';
 import type { DeviceDraft, DeviceDraftEntry } from './device-draft';
+import { workspaceEditorLabels } from './workspace-language';
 import '@rezics/ui/styles.css';
 import '@rezics/editor/styles.css';
 import './device-draft-offline.css';
 
 const scope = deviceDraftOfflineScope(location.hash);
+
+// The standalone entry has no locale route. Follow the Website's language preference without writing a new one.
+function browserLocale(): Locale {
+  for (const tag of navigator.languages) {
+    const exact = toLocale(tag);
+    if (exact) return exact;
+    const [language, ...subtags] = tag.toLowerCase().split('-');
+    if (language === 'zh') {
+      return subtags.some((part) => ['hant', 'tw', 'hk', 'mo'].includes(part)) ? 'zh-Hant' : 'zh-Hans';
+    }
+    const base = toLocale(language);
+    if (base) return base;
+  }
+  return baseLocale;
+}
+
+const locale = extractLocaleFromCookie() ?? browserLocale();
+overwriteGetLocale(() => locale);
+const copy = deviceDraftCopy[locale];
+const editorLanguage = {
+  labels: {
+    ...localizedBehaviorLabels(),
+    ...localizedFormattingLabels(),
+    ...localizedMediaLabels(locale),
+    ...workspaceEditorLabels(locale),
+  },
+  preferencesLabels: localizedEditorPreferences(),
+  workbenchLabels: localizedEditorWorkbench(),
+  tableLabels: localizedTableLabels(),
+  emojiPicker: { ...localizedEditorEmojiPicker(), locale: 'en' },
+};
 
 function subscribeConnectivity(change: () => void) {
   window.addEventListener('online', change);
@@ -43,17 +83,13 @@ function DraftOfflineApp() {
         : '/studio';
   return (
     <main>
-      <h1>{copy.heading}</h1>
+      <h1 className="mb-4 text-2xl font-semibold tracking-tight">{copy.heading}</h1>
       {offline && viewerMatches && !quarantined ? (
         <OfflineDraftUnlock />
       ) : (
         <>
-          {offline ? (
-            <p>This offline draft address is unavailable.</p>
-          ) : (
-            <p>Open Studio to verify your current account and compare the latest saved draft.</p>
-          )}
-          <a href={resume}>Open Studio</a>
+          <p>{offline ? copy.addressUnavailable : copy.online}</p>
+          <a href={resume}>{copy.openStudio}</a>
         </>
       )}
     </main>
@@ -115,6 +151,7 @@ function OfflineDraftUnlock() {
       <label htmlFor="passphrase">{copy.passphrase}</label>
       <Input
         id="passphrase"
+        aria-describedby="passphrase-help"
         type="password"
         name="passphrase"
         required
@@ -123,10 +160,13 @@ function OfflineDraftUnlock() {
         autoComplete="off"
         disabled={status === 'opening'}
       />
-      <Button className="ui-control" type="submit" disabled={status === 'opening'}>
+      <p id="passphrase-help" className="text-sm text-muted-foreground">
+        {copy.offlinePassphraseHelp}
+      </p>
+      <Button className="ui-control h-auto min-h-10 whitespace-normal py-2" type="submit" disabled={status === 'opening'}>
         {copy.unlock}
       </Button>
-      {status ? <p role="status">{copy[status]}</p> : null}
+      {status ? <p role="status">{status === 'unavailable' ? copy.addressUnavailable : copy[status]}</p> : null}
     </form>
   );
 }
@@ -193,17 +233,20 @@ function OfflineDraftEditor({ entry, vault }: Opened) {
   }
   return (
     <section>
-      <p role="status">{copy[status]}</p>
+      <p role="status">
+        {status === 'unavailable' ? copy.editorUnavailable : status === 'changed' ? copy.editorChanged : copy[status]}
+      </p>
       {status === 'unavailable' ? <Button className="ui-control" onClick={() => void save()}>{copy.retry}</Button> : null}
-      <label htmlFor="offline-draft-title">Draft title</label>
+      <label htmlFor="offline-draft-title">{copy.title}</label>
       <Input id="offline-draft-title" value={local.title} onChange={(event) => change({ title: event.target.value })} />
       <RichTextEditor
+        {...editorLanguage}
         value={local.body}
-        label="Draft body"
+        label={copy.body}
         toolbar="always"
         preset="writing"
-        renderImage={() => <span>Image unavailable offline</span>}
-        renderMedia={() => <span>Media unavailable offline</span>}
+        renderImage={() => <span>{copy.image}</span>}
+        renderMedia={() => <span>{copy.media}</span>}
         onSnapshotPending={() => {
           pendingSnapshot.current = true;
           setStatus('saving');
@@ -222,4 +265,12 @@ function OfflineDraftEditor({ entry, vault }: Opened) {
 }
 
 const root = document.getElementById('studio-offline');
-if (root) createRoot(root).render(<DraftOfflineApp />);
+if (root) {
+  document.documentElement.lang = locale;
+  document.title = `${copy.heading} · REZICS`;
+  createRoot(root).render(
+    <LocaleProvider locale={locale}>
+      <DraftOfflineApp />
+    </LocaleProvider>,
+  );
+}
