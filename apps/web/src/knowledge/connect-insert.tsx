@@ -9,12 +9,13 @@ import { m } from '../paraglide/messages.js';
 import { KnowledgeDestinationReview } from './authoring-controls';
 import type { KnowledgeAuthoringDestination } from './authoring';
 import { addClips, clipDraft, type ClipReview, type ReviewedClip } from './connect-clips';
+import { connectMemoCopy } from './connect-memo-copy';
 import { excerptLabels } from './connect-excerpt-labels';
 import { ConnectExcerpts } from './connect-excerpts';
 import { revisionAudience } from './revision-audience';
 import { RevisionLocation, type RevisionTarget } from './revision-destination';
 import { useWritingReview } from './note-autosave';
-import { knowledgeControl } from './workspace';
+import { knowledgeControl, memoShortcut } from './workspace';
 
 type NewNote = {
   destination: KnowledgeAuthoringDestination;
@@ -28,40 +29,61 @@ type Append = {
   defaultTitle?: never;
   check: () => Promise<'shared' | 'location' | 'failed' | undefined>;
 };
+type Memo = {
+  memo: { shortcut: boolean; state: 'new' | 'pause' | 'full'; editor: () => HTMLElement | false };
+  title?: never;
+  defaultTitle?: never;
+  check?: never;
+  target?: never;
+};
 type Props = {
   reviewing?: (value: boolean) => void;
   locale: string;
-  title: string;
   insert: (body: DocumentSnapshot, title: string) => void | 'large' | 'draft';
   disabled?: boolean;
-} & ((NewNote & { defaultTitle: string; check?: never }) | ((NewNote | SavedNote) & Append));
+} & (
+  | Memo
+  | ({ title: string; memo?: never } & (
+      | (NewNote & { defaultTitle: string; check?: never })
+      | ((NewNote | SavedNote) & Append)
+    ))
+);
 
 export function PasteConnectClips(props: Props) {
   const [open, setOpen] = useState(false);
   useWritingReview(open, props.reviewing);
   const [addedId, setAddedId] = useState<string>();
   const added = props.check && addedId && props.draft.doc.content?.at(-1)?.attrs?.id === addedId;
+  const shortcut = props.memo?.shortcut;
   const opener = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useLayoutEffect(() => {
-    if (open || props.disabled || !returning.current) return;
+    if (open || props.memo || props.disabled || !returning.current) return;
     const frame = requestAnimationFrame(() => {
       returning.current = false;
       if (document.activeElement === document.body) opener.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, props.disabled]);
+  }, [open, props.disabled, props.memo]);
   return (
     <>
       <Button
         ref={opener}
         type="button"
-        variant="outline"
-        className={props.check ? knowledgeControl + ' min-w-11' : knowledgeControl}
+        variant={shortcut ? 'ghost' : 'outline'}
+        className={
+          shortcut
+            ? memoShortcut + ' @max-4xl:min-w-16'
+            : props.check
+              ? knowledgeControl + ' min-w-11'
+              : knowledgeControl
+        }
         title={m.knowledge_clip_open()}
         disabled={props.disabled}
         aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => {
+          returning.current = false;
           setAddedId(undefined);
           setOpen(true);
         }}
@@ -71,12 +93,14 @@ export function PasteConnectClips(props: Props) {
         ) : (
           <ClipboardPaste aria-hidden className={props.check ? 'max-sm:hidden' : undefined} />
         )}
-        {props.check && !added && (
-          <span aria-hidden className="sm:hidden">
+        {(shortcut || (props.check && !added)) && (
+          <span aria-hidden className={shortcut ? '@4xl:hidden' : 'sm:hidden'}>
             Connect
           </span>
         )}
-        <span className={props.check ? 'max-sm:sr-only' : undefined}>{m.knowledge_clip_open()}</span>
+        <span className={shortcut ? '@max-4xl:sr-only' : props.check ? 'max-sm:sr-only' : undefined}>
+          {m.knowledge_clip_open()}
+        </span>
       </Button>
       {props.check && (
         <span role="status" className="sr-only">
@@ -87,10 +111,14 @@ export function PasteConnectClips(props: Props) {
         open={open}
         onOpenChange={setOpen}
         title={m.knowledge_clip_open()}
-        description={<span className="sr-only">{m.knowledge_clip_hint()}</span>}
+        description={
+          <span className="sr-only">
+            {props.memo?.state === 'full' ? connectMemoCopy(props.locale).full : m.knowledge_clip_hint()}
+          </span>
+        }
         closeLabel={m.editor_workbench_close()}
         className="sm:max-w-2xl"
-        finalFocus={() => opener.current ?? false}
+        finalFocus={() => (props.memo && returning.current ? props.memo.editor() : (opener.current ?? false))}
       >
         {open && (
           <Review
@@ -230,7 +258,8 @@ function Source({
 }
 
 function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
-  const { locale, title, check, target } = props;
+  const { locale, title, check, target, memo } = props;
+  const copy = connectMemoCopy(locale);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   useLayoutEffect(
@@ -303,6 +332,13 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
     setError('');
     setPasting(false);
   }
+
+  if (memo?.state === 'full')
+    return (
+      <p role="status" className="text-sm">
+        {copy.full}
+      </p>
+    );
 
   if (editing)
     return (
@@ -381,17 +417,29 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
             {m.notes_week_edit()}
           </Button>
           <div
+            key="preview"
             tabIndex={0}
-            className="max-h-[28dvh] sm:max-h-[40dvh] space-y-2 overflow-auto border-s-2 border-primary ps-3 pe-2"
+            className={`space-y-2 overflow-auto border-s-2 border-primary ps-3 pe-2 ${memo ? 'max-h-[40dvh]' : 'max-h-[28dvh] sm:max-h-[40dvh]'}`}
           >
-            <h3 dir="auto" className="text-xl font-semibold">
-              {check ? m.knowledge_memo_insert_preview() : preview.title}
-            </h3>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h3 dir="auto" className="text-xl font-semibold">
+                {memo ? m.knowledge_memo_new() : check ? m.knowledge_memo_insert_preview() : preview.title}
+              </h3>
+              {memo && (
+                <span className="text-muted-foreground">
+                  {copy.sources} · {clips.filter((clip) => clip.selected.size).length}
+                </span>
+              )}
+            </div>
             <p dir="auto" className="whitespace-break-spaces text-base leading-relaxed">
               {preview.text}
             </p>
           </div>
-          {props.target ? (
+          {props.memo ? (
+            <p>
+              {copy.review} {props.memo.state === 'pause' && m.notes_pause_limit()}
+            </p>
+          ) : props.target ? (
             <RevisionLocation target={props.target} locale={locale} />
           ) : (
             <KnowledgeDestinationReview
@@ -407,15 +455,21 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
               {m.knowledge_private_document_title()} · <bdi>{title || '—'}</bdi>
             </p>
           )}
-          <p>{check ? revisionAudience(locale).guard : m.knowledge_memo_insert_access()}</p>
+          {!memo && <p>{check ? revisionAudience(locale).guard : m.knowledge_memo_insert_access()}</p>}
           {busy && <p role="status">{m.knowledge_navigation_preparing()}</p>}
           <Button
             type="button"
-            className={knowledgeControl}
+            className={knowledgeControl + ' max-w-full whitespace-normal'}
             disabled={busy || props.disabled}
             onClick={() => void confirm()}
           >
-            {check ? m.knowledge_memo_append_confirm() : m.knowledge_memo_insert_confirm()}
+            {memo
+              ? memo.state === 'pause'
+                ? copy.pause
+                : copy.start
+              : check
+                ? m.knowledge_memo_append_confirm()
+                : m.knowledge_memo_insert_confirm()}
           </Button>
         </>
       ) : (
@@ -442,7 +496,10 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
               className={knowledgeControl}
               disabled={!clips.some((clip) => clip.selected.size)}
               onClick={() => {
-                const draft = clipDraft(clips, title, props.defaultTitle);
+                const draft = clipDraft(
+                  clips,
+                  props.memo ? 'memo' : { title: props.title, defaultTitle: props.defaultTitle },
+                );
                 if (!draft) return setError(m.knowledge_memo_insert_large());
                 setPreview(draft);
               }}

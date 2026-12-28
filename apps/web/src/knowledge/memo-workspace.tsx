@@ -43,6 +43,7 @@ import { MemoTemplates, TemplatePicker } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
 import { PausedDraft, usePausedMemo, type PausedMemo } from './memo-pause';
 import { MemoDraftCopy } from './memo-draft-copy';
+import { PasteConnectClips } from './connect-insert';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -489,21 +490,22 @@ export function MemoWorkspace({
     requestAnimationFrame(() => focus.current?.querySelector<HTMLElement>('.ProseMirror')?.focus());
   }
 
+  function currentDraft(): PausedMemo {
+    return {
+      // Keep the edit baseline, never a resolved Subject or a retry intent.
+      head: head && { ...head, links: [] },
+      body: body.current,
+      position: position.current,
+      organization,
+      copied,
+      recovered,
+    };
+  }
+
   function switchDraft() {
     if (pending.current || locked.current || switchBlocked || !operations.current()) return;
-    let next: PausedMemo | undefined;
-    if (dirty && writable) {
-      next = {
-        // Keep the edit baseline, never a resolved Subject or a retry intent.
-        head: head && { ...head, links: [] },
-        body: body.current,
-        position: position.current,
-        organization,
-        copied,
-        recovered,
-      };
-    } else if (dirty || !paused) return;
-    setPaused(next);
+    if (dirty ? !writable : !paused) return;
+    setPaused(dirty ? currentDraft() : undefined);
     reset(paused?.body);
     if (!paused) return;
     const original = paused.head;
@@ -755,6 +757,28 @@ export function MemoWorkspace({
       else void read({ memoId: row.memoId, ...(hit ? { hit } : {}) });
     });
   }
+
+  // Keep even a draft with only blank paragraphs or formatting when replacing the editor.
+  const pauseForClip = dirty || draft !== base.current;
+  const clipBlocked = switchBlocked || taskPending || lifecycle || (pauseForClip && !writable);
+
+  function startClipMemo(value: DocumentSnapshot) {
+    if (
+      clipBlocked ||
+      pending.current ||
+      locked.current ||
+      body.current !== draft ||
+      (pauseForClip && paused) ||
+      !operations.current() ||
+      !operations.can('create')
+    )
+      return 'draft' as const;
+    if (pauseForClip) setPaused(currentDraft());
+    reset(value);
+    setCopied(false);
+    focusEditor();
+  }
+
   function insertTemplate(value: DocumentSnapshot, tags: string[], starter = false) {
     if (pending.current || dirty || locked.current || blocked || body.current !== base.current || !operations.current())
       return false;
@@ -877,6 +901,18 @@ export function MemoWorkspace({
               disabled={dirty || blocked || body.current !== base.current}
               editor={() => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false}
               insert={insertTemplate}
+            />
+          )}
+          {operations.can('create') && (
+            <PasteConnectClips
+              locale={locale}
+              memo={{
+                shortcut: !capture,
+                state: pauseForClip ? (paused ? 'full' : 'pause') : 'new',
+                editor: () => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false,
+              }}
+              disabled={clipBlocked}
+              insert={startClipMemo}
             />
           )}
           <MemoTools>

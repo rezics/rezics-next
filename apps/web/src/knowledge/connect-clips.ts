@@ -1,3 +1,4 @@
+import { documentText, fromPlainText } from '@rezics/document';
 import { portableWritingLimits } from '../threads/portable-writing';
 import { selectedMemoBody } from './memo-selection';
 
@@ -105,7 +106,10 @@ export function addClips(current: ClipReview, input: string): ClipReview | 'limi
   return { clips, bytes: current.bytes + bytes, lines };
 }
 
-export function clipDraft(clips: ReviewedClip[], title: string, defaultTitle?: string) {
+export function clipDraft(
+  clips: ReviewedClip[],
+  target: 'memo' | { title: string; defaultTitle?: string | undefined },
+) {
   const chosen = clips.filter((clip) => clip.selected.size);
   const text = chosen
     .map((clip) => {
@@ -122,6 +126,18 @@ export function clipDraft(clips: ReviewedClip[], title: string, defaultTitle?: s
       return lines.join('\n');
     })
     .join('\n\n');
+  if (target === 'memo') {
+    // Only the visible projection crosses into the Text editor. No link marks or Markdown interpretation.
+    if (!text.trim()) return null;
+    const body = fromPlainText(text);
+    if (
+      documentText(body) !== text ||
+      new TextEncoder().encode(JSON.stringify(body)).length > portableWritingLimits.snapshotBytes
+    )
+      return null;
+    return { body, text, title: '' };
+  }
+  const { title, defaultTitle } = target;
   const suggested = chosen.length === 1 ? chosen[0]!.title.trim() : '';
   const body = selectedMemoBody(text);
   return (
