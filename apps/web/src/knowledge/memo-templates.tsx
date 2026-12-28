@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
+import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { FileInput, ListPlus } from 'lucide-react';
 import { readWithin } from '../kernel/read-deadline';
@@ -18,6 +20,8 @@ import {
   type Template,
 } from './memo-template';
 import { roundCopy } from './memo-round-copy';
+import { starterCopy } from './memo-starter-copy';
+import { StarterLibrary } from './memo-starter-library';
 import { TemplateReview, type TemplateChoice } from './memo-template-review';
 import type { MemoOperations } from './memo-workspace';
 import { isKnowledgeId } from './private-knowledge';
@@ -29,7 +33,7 @@ type Props = {
   head: MemoDetail | undefined;
   disabled: boolean;
   editor: () => HTMLElement | false;
-  insert: (value: DocumentSnapshot, tags: string[]) => boolean;
+  insert: (value: DocumentSnapshot, tags: string[], starter?: boolean) => boolean;
 };
 
 export function MemoTemplates(props: Props) {
@@ -66,8 +70,8 @@ export function MemoTemplates(props: Props) {
         {open && (
           <TemplatePicker
             {...props}
-            insert={(body, tags) => {
-              if (!props.insert(body, tags)) return false;
+            insert={(body, tags, starter) => {
+              if (!props.insert(body, tags, starter)) return false;
               inserted.current = true;
               setOpen(false);
               return true;
@@ -79,7 +83,41 @@ export function MemoTemplates(props: Props) {
   );
 }
 
-export function TemplatePicker({ operations, locale, head, disabled, insert }: Omit<Props, 'editor'>) {
+export function TemplatePicker(props: Omit<Props, 'editor'>) {
+  const copy = starterCopy();
+  const [active, setActive] = useState(props.head ? 'personal' : 'starters');
+  const visited = useVisitedTabs(active);
+  return (
+    <Tabs value={active} onValueChange={(value) => setActive(String(value))} className="min-w-0 gap-4">
+      <TabsList
+        variant="line"
+        aria-label={m.notes_form_title()}
+        className="w-full min-h-11 group-data-horizontal/tabs:h-auto"
+      >
+        <TabsTrigger value="starters" className="h-auto min-h-11 whitespace-normal">
+          {copy.starters}
+        </TabsTrigger>
+        <TabsTrigger value="personal" className="h-auto min-h-11 whitespace-normal">
+          {copy.personal}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="starters" keepMounted={visited.includes('starters')}>
+        <StarterLibrary
+          disabled={props.disabled || active !== 'starters'}
+          insert={(body) => {
+            if (props.disabled || !props.operations.current() || !props.operations.can('create')) return false;
+            return props.insert(body, [], true);
+          }}
+        />
+      </TabsContent>
+      <TabsContent value="personal" keepMounted={visited.includes('personal')}>
+        <PersonalTemplates {...props} disabled={props.disabled || active !== 'personal'} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function PersonalTemplates({ operations, locale, head, disabled, insert }: Omit<Props, 'editor'>) {
   const [template, setTemplate] = useState<Template>();
   const [id, setId] = useState('');
   const [notice, setNotice] = useState<string>();
@@ -90,7 +128,11 @@ export function TemplatePicker({ operations, locale, head, disabled, insert }: O
   const request = useRef<AbortController | undefined>(undefined);
   const canRead = operations.can('read');
 
-  useLayoutEffect(() => () => request.current?.abort(), []);
+  // Retain the selected prompts across tabs, but never deliver a delayed read from a hidden tab.
+  useLayoutEffect(() => {
+    if (disabled) setBusy(false);
+    return () => request.current?.abort();
+  }, [disabled]);
   function exit(message?: string) {
     request.current?.abort();
     setBusy(false);
