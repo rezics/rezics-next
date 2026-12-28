@@ -70,3 +70,21 @@ If the job is a scheduled refresh of thousands of keyed rows with linked
 tables, keep it in a database such as Baserow. The private visit compares at
 most 200 incoming records with 200 stored records. It has no shared history,
 background sync, schema migration or way to infer which copy is newer.
+
+## What never came back
+
+An [Airtable user](https://community.airtable.com/other-questions-13/csv-import-delete-prior-rows-12150)
+wants to remove a row when its key disappears from a later spreadsheet.
+[Power Query](https://learn.microsoft.com/en-us/power-query/merge-queries-left-anti)
+can return just the unmatched rows with a left anti join. For a shipment,
+first establish whether the return covers the full order. A partial shipment
+and a dropped leading zero can both make an expected item appear to be missing.
+
+In the [twelve-file handoff](../../../examples/opportunities/README.md#check-an-illustration-delivery)
+I filtered to Mira before comparing. The old count of six included a request
+that lacked a filename. Following the five complete pairs across two pages
+now identifies two Mira files and three Nao files. The sixth needs a decision
+about the request itself. A repeated incoming pair counts as present even
+when neither size can be applied. If the order itself repeats an absent pair,
+both record numbers matter. Keep these lists read-only. Confirm the spelling,
+scope and file contents with the supplier before revising an agreement.

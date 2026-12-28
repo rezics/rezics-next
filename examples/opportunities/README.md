@@ -3,7 +3,7 @@
 A club host needs to decide where two editions should stop. A student needs to reconstruct
 which answer influenced a paragraph. Try each task with a few entries before building an
 integration. These [Research tables](../../docs/knowledge/research-table.md) have
-four editable properties and saved views. Only Bingo preloads rows, one per square.
+up to four editable properties and saved views. Only Bingo preloads rows, one per square.
 No account, public catalogue entry or particular source site is needed to open a file.
 
 ## Open a starter
@@ -27,6 +27,7 @@ property for your own decision. The example files are in English in every locale
 | [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |
 | [Pressings](pressings.research-table.json) | Give each copy of the same pressing the same Title. Identify the edition in Source or page. Enter a distinct copy code, your own disc and sleeve observations and a decision. | In **Side by side**, compare a scratched disc in a clean sleeve with the reverse. Check **Missing observations** before choosing. Recheck the codes on the records yourself. The sheet never edits your Library. |
 | [Illustrations](illustrations.research-table.json) | Use an image code in Title and a private quote reference in Source or page. Enter production and use fees on separate rows. Use one currency, one consistent code per supplier and a count of cents. | Put zero for a waived fee. Leave a pending amount empty. In **Awaiting a price**, follow up on blanks. In [Totals](../../docs/knowledge/research-table.md#reconcile-totals) on **All fees**, summarize cents by supplier. A price settles no rights. |
+| [Delivery](delivery.research-table.json) | Enter one promised file. Put the expression in Title and leave Bytes empty until a list comes back. | [Check two equal counts](#check-an-illustration-delivery). A repeated filename in a different folder can be correct. A file of zero bytes still has a name. |
 | [Discovery trial](trial.research-table.json) | Name one recurring job. Record the public evidence in Source or page, then its date, the obstacle, the exact REZICS action and what would disprove the fit in Finding. | Use **Try existing** before adding a tool. In **Counterexamples**, look for users who chose the previous method on a second visit. Keep private research out of the public index. |
 
 **Before leaving**, save a file or choose a [storage location](../../docs/knowledge/research-table.md#keep-a-working-table).
@@ -34,6 +35,32 @@ A temporary table can disappear on reload. Anyone with the file or access to the
 may see your entries. A view hides rows on screen only. A full backup keeps all of them.
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
+
+## Check an illustration delivery
+
+Mira and Nao each need six expressions. Both lists have twelve lines of data.
+Keep your working table private. These files contain invented names and counts.
+
+1. Open [Delivery](delivery.research-table.json). In **Import rows → Choose CSV file**,
+   bring in the [request](delivery-requested.csv). Leave **Append as new records**
+   selected, check Title, Folder and Filename, then **Preview → Add records**.
+   **Mira only** shows six rows. Keep that view open.
+2. Import the [return](delivery-received.csv). Under **Match by**, choose Folder
+   (column 3). Under **Also match by**, choose Filename (column 1). Map Bytes
+   to column 2. **Preview** compares the whole order. Five rows offer updates.
+   The two Mira entries for `smile.png` disagree on size and both are blocked.
+   The other five unmatched entries lack a Title for adding records.
+3. Expand **Absent from CSV**. Check #3, #5, #9, #10 and #11. Ask whether
+   `Laugh.png` should have been `laugh.png` and whether a preview was intentional.
+   Under **Missing key in table**, #12 has no filename. Ask what Nao's Surprise
+   should be called before deciding whether it arrived.
+4. Select only the Bytes change for CSV 4. Choose **Review changes → Apply
+   selected changes**. In **Zero bytes**, open Mira's Wink. The filename
+   matched but the reported size is zero. Request a replacement. On the next
+   return check again against the original agreement.
+
+The table reads the lists alone. Open the actual files separately to check
+which expression they show, their revision and whether they work.
 
 ## Check two matching corrections
 
