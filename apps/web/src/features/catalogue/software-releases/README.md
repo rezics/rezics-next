@@ -147,10 +147,20 @@ choice replaces the previous one. A personal choice never certifies an installab
 [Compare two F-Droid builds](../../../../../../docs/research/product-visits/releasechoice.md)
 for the limits of a system or architecture mention.
 
+Changing the task, OS, CPU or licence leaves the file in place for review. **Cancel** or
+applying the same trimmed terms keeps the decision. After a change, inspect the previous
+file and its sources again. **Confirm for current requirements** keeps that exact file.
+**Change file** previews alternatives until **Replace my choice**. A changed release or file
+revision also requires review. [Switching computers](../../../../../../docs/research/product-visits/repick.md)
+shows why two files with the same name can lead to different decisions.
+
 One reader-scoped [tab record](../software-alternatives/shortlist.ts) retains user requirements,
-release IDs and at most one choice with its statement IDs and current file window position.
-It contains no returned descriptions, claims, URLs or credentials. Reopen to read the chosen
-release, file window and technical facts again. Recheck the exact membership, version statement,
-file identity and association. Restart from the first page if the cursor has expired. Clear a
-choice to keep the shortlist or remove the final release to forget it. With storage unavailable
-the list lasts only on the mounted page. No selection enters a comparison URL or account history.
+release IDs and at most one choice with its statement IDs, file window position, release
+and file revisions and an edit flag. It contains no returned descriptions, claims,
+URLs or credentials. Reopen to read the chosen release, file window and technical facts
+again. Recheck the exact membership, version statement, file identity and association. If the
+link is gone, choose again. Clear the previous choice before choosing the same file under
+a different application or version statement. Restart from the first page if the cursor has
+expired. Clear a choice to keep the shortlist or remove the final release to forget it.
+With storage unavailable the list lasts only on the mounted page. No selection enters a
+comparison URL or account history.

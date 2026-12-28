@@ -43,6 +43,7 @@ function Files({
   const [file, select] = useState<Build | undefined>(() => prior && resume(prior));
   const selected = useRef<HTMLParagraphElement>(null);
   const confirming = useRef(false);
+  const summary = useId();
   useLayoutEffect(() => {
     if (confirming.current) selected.current?.focus();
     confirming.current = false;
@@ -79,45 +80,47 @@ function Files({
             );
           const updated =
             exact &&
-            prior.confirmation &&
-            (prior.confirmation.release !== scope.revision || prior.confirmation.file !== details.revision);
-          const confirmed = exact && prior.confirmation && !updated;
+            prior.revisions &&
+            (prior.revisions.release !== scope.revision || prior.revisions.file !== details.revision);
+          const confirmed = exact && prior.revisions && !updated && !prior.requirementsChanged;
           const line = [target.label, target.description?.text].join(' ');
           const clues = [list.needs.system, list.needs.cpu].filter(Boolean);
           return (
             <div className="space-y-2 py-3">
-              {exact && !confirmed && (
-                <div className="space-y-1 border-s-2 border-primary ps-3">
-                  <p role="status" className="font-semibold">
-                    {updated ? m.software_choice_updated({}, o) : m.software_choice_requirements({}, o)}
-                  </p>
-                  <p>
-                    <bdi>{target.label}</bdi>{' '}
-                    <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
-                  </p>
-                  {target.description && <p lang={target.description.lang ?? undefined}>{target.description.text}</p>}
-                  {list.needs.text && (
-                    <p>
-                      {m.software_alt_task({}, o)} · <bdi>{list.needs.text}</bdi>
+              <div id={summary} className="space-y-2">
+                {exact && !confirmed && (
+                  <div className="space-y-1 border-s-2 border-primary ps-3">
+                    <p role="status" className="font-semibold">
+                      {updated ? m.software_choice_updated({}, o) : m.software_choice_saved({}, o)}
                     </p>
+                    <p>
+                      <bdi>{target.label}</bdi>{' '}
+                      <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
+                    </p>
+                    {target.description && <p lang={target.description.lang ?? undefined}>{target.description.text}</p>}
+                    {list.needs.text && (
+                      <p>
+                        {m.software_alt_task({}, o)} · <bdi>{list.needs.text}</bdi>
+                      </p>
+                    )}
+                  </div>
+                )}
+                {clues.map((term, i) => (
+                  <p key={i}>
+                    <bdi>{term}</bdi> ·{' '}
+                    {contains(line, term) ? m.software_choice_mention({}, o) : m.software_alt_absent({}, o)}
+                  </p>
+                ))}
+                <p className={muted}>{m.software_choice_limits({}, o)}</p>
+                <div className="font-medium">
+                  <bdi>{candidate.title}</bdi> · <bdi>{version.text}</bdi>
+                  {need && (
+                    <>
+                      {' '}
+                      · <bdi>{need}</bdi>
+                    </>
                   )}
                 </div>
-              )}
-              {clues.map((term, i) => (
-                <p key={i}>
-                  <bdi>{term}</bdi> ·{' '}
-                  {contains(line, term) ? m.software_choice_mention({}, o) : m.software_alt_absent({}, o)}
-                </p>
-              ))}
-              <p className={muted}>{m.software_choice_limits({}, o)}</p>
-              <div className="font-medium">
-                <bdi>{candidate.title}</bdi> · <bdi>{version.text}</bdi>
-                {need && (
-                  <>
-                    {' '}
-                    · <bdi>{need}</bdi>
-                  </>
-                )}
               </div>
               {confirmed ? (
                 <p
@@ -134,6 +137,7 @@ function Files({
                 <Button
                   type="button"
                   className={action}
+                  aria-describedby={exact ? summary : undefined}
                   onClick={() => {
                     confirming.current = true;
                     save({
@@ -144,7 +148,7 @@ function Files({
                         version: version.row.id,
                         id: file.id,
                         statement: file.statement,
-                        confirmation: { release: scope.revision, file: details.revision },
+                        revisions: { release: scope.revision, file: details.revision },
                         cursor: position.cursor,
                         reading: position.reading,
                         page: position.page ?? 1,
@@ -171,6 +175,7 @@ function Candidate(props: Row) {
   const { id, locale, list, active, toggle, remove, save } = props;
   const o = { locale: locale as never };
   const name = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const options = subjectPageQuery(id, locale);
   const query = useQuery({
     ...options,
@@ -190,7 +195,7 @@ function Candidate(props: Row) {
   return (
     <li className="min-w-0 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 font-semibold">
+        <h3 ref={heading} tabIndex={-1} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 font-semibold">
           {item && (
             <>
               <SubjectLink destination={{ id, label: item.title }} locale={locale} />
@@ -212,7 +217,7 @@ function Candidate(props: Row) {
       {chosen && (
         <div className="my-2 flex flex-wrap items-center gap-2">
           <p data-saved-file="" tabIndex={-1} className="flex-1 basis-44">
-            {!chosen.confirmation && (
+            {chosen.requirementsChanged && (
               <span className="block font-semibold">{m.software_choice_requirements({}, o)}</span>
             )}
             {m.software_choice_saved({}, o)} · <bdi className="font-mono text-xs">{shortenIdentifier(chosen.id)}</bdi>
@@ -221,7 +226,10 @@ function Candidate(props: Row) {
             type="button"
             variant="outline"
             className={action}
-            onClick={() => save({ ...list, chosen: undefined })}
+            onClick={() => {
+              heading.current?.focus();
+              save({ ...list, chosen: undefined });
+            }}
           >
             {m.software_choice_clear({}, o)}
           </Button>
