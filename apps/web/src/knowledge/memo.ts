@@ -12,6 +12,7 @@ export type MemoOrganization = { pinned: boolean; tags: string[] };
 export type MemoFilters = {
   q?: string;
   tag?: string;
+  tasks?: 'open' | 'done' | 'any';
   from?: string;
   until?: string;
   pinned?: boolean;
@@ -21,6 +22,7 @@ export type MemoSummary = MemoReceipt &
   MemoOrganization &
   MemoCapture &
   MemoRevision & {
+    checklist?: { open: number; total: number };
     deletedAt: string | null;
     restoreUntil: string | null;
   };
@@ -167,7 +169,7 @@ function readCapture({ createdAt, originalCapturedAt }: Record<string, unknown>)
 
 function memoFilters(value: unknown): MemoFilters {
   if (!record(value)) throw new Error('Invalid memo filters');
-  const { q, tag, pinned, from, until, order } = value;
+  const { q, tag, pinned, tasks, from, until, order } = value;
   if (
     (q !== undefined &&
       (typeof q !== 'string' ||
@@ -177,6 +179,7 @@ function memoFilters(value: unknown): MemoFilters {
         /[\p{Cc}\p{Cs}]/u.test(q.replace(/\s+/gu, ' ')))) ||
     (tag !== undefined && (typeof tag !== 'string' || tag.length > 96 || !validMemoTag(tag) || memoTag(tag) !== tag)) ||
     (pinned !== undefined && typeof pinned !== 'boolean') ||
+    (tasks !== undefined && tasks !== 'open' && tasks !== 'done' && tasks !== 'any') ||
     (order !== undefined && order !== 'newest' && order !== 'oldest') ||
     (from !== undefined && !memoInstant(from)) ||
     (until !== undefined && !memoInstant(until)) ||
@@ -186,6 +189,7 @@ function memoFilters(value: unknown): MemoFilters {
   return {
     ...(q ? { q } : {}),
     ...(tag ? { tag } : {}),
+    ...(tasks ? { tasks } : {}),
     ...(from ? { from } : {}),
     ...(until ? { until } : {}),
     ...(pinned !== undefined ? { pinned } : {}),
@@ -283,6 +287,27 @@ function receipt(value: Record<string, unknown>): MemoReceipt | null {
     : null;
 }
 
+function readChecklist(value: unknown): MemoSummary['checklist'] | null {
+  if (value === undefined) return;
+  if (!record(value)) return null;
+  const { open, total } = value;
+  if (
+    typeof total !== 'number' ||
+    !Number.isSafeInteger(total) ||
+    total < 1 ||
+    typeof open !== 'number' ||
+    !Number.isSafeInteger(open) ||
+    open < 0 ||
+    open > total
+  )
+    return null;
+  return { open, total };
+}
+
+export function matchesChecklist(tasks: MemoFilters['tasks'], counts: MemoSummary['checklist']) {
+  return !tasks || (!!counts && (tasks === 'any' || (tasks === 'open' ? counts.open > 0 : counts.open === 0)));
+}
+
 function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' | 'tags' }>, value: unknown): MemoResult {
   const failed = { state: 'unavailable' } as const;
   if (
@@ -308,8 +333,11 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' | 'tags' }>,
     }
     const ids = receipt(row);
     const capture = readCapture(row);
+    const checklist = readChecklist(row.checklist);
     if (
       !ids ||
+      checklist === null ||
+      (query.kind === 'search' && !matchesChecklist(query.filters.tasks, checklist)) ||
       typeof pinned !== 'boolean' ||
       !tags(labels) ||
       !capture ||
@@ -318,7 +346,17 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' | 'tags' }>,
       (query.kind !== 'trashed' ? deletedAt !== null || restoreUntil !== null : !deletedAt || !restoreUntil)
     )
       return failed;
-    items.push({ ...ids, savedAt, excerpt, ...capture, deletedAt, restoreUntil, pinned, tags: labels });
+    items.push({
+      ...ids,
+      savedAt,
+      excerpt,
+      ...capture,
+      deletedAt,
+      restoreUntil,
+      pinned,
+      tags: labels,
+      ...(checklist && { checklist }),
+    });
   }
   if (query.kind === 'search') {
     const { examined } = value;

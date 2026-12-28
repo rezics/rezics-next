@@ -169,6 +169,7 @@ function summary(row: MemoSummaryRow) {
     originalCapturedAt: row.original_captured_at?.toISOString() ?? null,
     pinned: row.pinned,
     tags: row.tags,
+    ...(row.task_total > 0 ? { checklist: { total: row.task_total, open: row.task_open } } : {}),
     ...saved(row),
     deletedAt: row.deleted_at?.toISOString() ?? null,
     restoreUntil: row.deleted_at

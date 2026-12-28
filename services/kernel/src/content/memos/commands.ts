@@ -1,3 +1,4 @@
+import { documentChecklist } from '@rezics/document';
 import { createHmac } from 'node:crypto';
 import {
   authoritativeTimeValue,
@@ -70,7 +71,11 @@ function memoBody(input: unknown) {
     .join('');
   const folded = foldMemoText(text);
   if (Buffer.byteLength(folded) > MEMO_TEXT_BYTES) throw new DocumentTooLargeError();
-  return { folded, revision: { body: Buffer.from(canonicalBytes), digest: Buffer.from(sha256, 'hex'), excerpt } };
+  return {
+    folded,
+    checklist: documentChecklist(snapshot.doc),
+    revision: { body: Buffer.from(canonicalBytes), digest: Buffer.from(sha256, 'hex'), excerpt },
+  };
 }
 
 async function nextRevision(
@@ -222,6 +227,8 @@ export async function changeMemo(
           pinned,
           tags,
           folded: body!.folded,
+          task_total: body!.checklist.total,
+          task_open: body!.checklist.open,
         }),
       );
       if (inserted.rowCount !== 1) throw new KnowledgeInvalidInputError();
@@ -236,6 +243,8 @@ export async function changeMemo(
           pinned,
           tags,
           folded: body?.folded ?? null,
+          task_total: body?.checklist.total ?? null,
+          task_open: body?.checklist.open ?? null,
           expected: change.expectedVersionId,
           deleted: change.kind === 'trash' ? at : null,
         }),

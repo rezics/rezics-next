@@ -1,5 +1,14 @@
-import { documentText, fromPlainText, parseDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
-import { compareTagKeys, memoCapturedAt, memoInstant, type MemoCapture } from '../../knowledge/memo';
+import {
+  documentChecklist,
+  documentText,
+  fromPlainText,
+  normalizeDocument,
+  parseDocument,
+  serializeDocument,
+  withDocumentIds,
+  type DocumentSnapshot,
+} from '@rezics/document';
+import { compareTagKeys, matchesChecklist, memoCapturedAt, memoInstant, type MemoCapture } from '../../knowledge/memo';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
@@ -63,9 +72,11 @@ function summary({ revisionId, savedAt, body }: Revision) {
   return { revisionId, savedAt, excerpt: Array.from(documentText(body)).slice(0, 160).join('') };
 }
 function row(memo: Entry) {
+  const counts = documentChecklist(memo.revisions[0]!.body.doc);
   return {
     ...receipt(memo),
     ...summary(memo.revisions[0]!),
+    ...(counts.total > 0 ? { checklist: counts } : {}),
     pinned: memo.pinned,
     tags: memo.tags,
     createdAt: memo.createdAt,
@@ -106,7 +117,55 @@ function fieldNotes() {
     return { ...item, tags: ['Estuary'], pinned: !!end || i % 7 === 0 };
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
+function surveyMemos() {
+  const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  function survey(bank: string, done: boolean) {
+    const base = fromPlainText('Weekend survey · ' + bank);
+    return normalizeDocument({
+      ...base,
+      doc: withDocumentIds({
+        type: 'doc',
+        content: [
+          paragraph('Weekend survey · ' + bank),
+          {
+            type: 'taskList',
+            content: [
+              {
+                type: 'taskItem',
+                attrs: { checked: true },
+                content: [
+                  paragraph('Count the nests'),
+                  {
+                    type: 'taskList',
+                    content: [
+                      { type: 'taskItem', attrs: { checked: done }, content: [paragraph('Send the count to Robin')] },
+                    ],
+                  },
+                ],
+              },
+              { type: 'taskItem', attrs: { checked: true }, content: [paragraph('Return the key')] },
+            ],
+          },
+        ],
+      }),
+    });
+  }
+  function capture(body: DocumentSnapshot, day: number, tag: string, pinned = false) {
+    const date = new Date(Date.UTC(2026, 11, 26 - day, 8)).toISOString();
+    return { ...entry(version(body, [], date)), tags: [tag], pinned };
+  }
+  return [
+    capture(survey('North bank', false), 0, 'Nests'),
+    capture(survey('North bank', true), 1, 'Nests'),
+    capture(fromPlainText('How to write a checklist in Markdown\n- [ ] Send the count to Robin'), 2, 'Workshop'),
+    ...Array.from({ length: 128 }, (_, i) =>
+      capture(fromPlainText('River level · ' + (130 - i) + ' cm'), i + 3, 'Estuary'),
+    ),
+    capture(survey('South bank', false), 131, 'Estuary', true),
+  ];
+}
 type Scenario =
+  | 'checklists'
   | 'passage'
   | 'pause'
   | 'tag-batch'
@@ -245,6 +304,7 @@ function setup(mode: Scenario) {
     }
   }
   const interruptions = new Map<string, 'change' | 'reject' | 'lost'>();
+  if (mode === 'checklists') items.splice(0, items.length, ...surveyMemos());
   if (mode === 'tag-batch') {
     items.length = 0;
     const reports = [
@@ -475,6 +535,8 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     const tag = typeof input.tag === 'string' ? fold(input.tag) : '';
     const phrase = (value: string) => value.trim().replace(/\s+/gu, ' ').toLowerCase();
     const q = typeof input.q === 'string' ? phrase(input.q) : '';
+    const tasks = input.tasks;
+    if (tasks !== undefined && tasks !== 'open' && tasks !== 'done' && tasks !== 'any') return invalid;
     if (visit.slow && q && offset === 128) await new Promise((resolve) => setTimeout(resolve, 950));
     if (visit.interrupted && q && offset === 256) {
       visit.interrupted = false;
@@ -483,7 +545,8 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     const candidates = visit.items.filter(
       (entry) =>
         !entry.deletedAt &&
-        (input.pinned === undefined || entry.pinned === input.pinned) &&
+        (tag || tasks || input.pinned === undefined || entry.pinned === input.pinned) &&
+        (tag || !tasks || matchesChecklist(tasks, row(entry).checklist)) &&
         (typeof input.from !== 'string' || memoCapturedAt(entry) >= input.from) &&
         (typeof input.until !== 'string' || memoCapturedAt(entry) < input.until) &&
         (!tag || entry.tags.some((label) => fold(label) === tag)),
@@ -493,7 +556,10 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     const items: ReturnType<typeof row>[] = [];
     while (at < candidates.length && at - offset < 128 && items.length < input.limit) {
       const candidate = candidates[at++]!;
-      if (!q || phrase(documentText(candidate.revisions[0]!.body)).includes(q)) items.push(row(candidate));
+      if (input.pinned !== undefined && candidate.pinned !== input.pinned) continue;
+      if (q && !phrase(documentText(candidate.revisions[0]!.body)).includes(q)) continue;
+      const summary = row(candidate);
+      if (matchesChecklist(tasks, summary.checklist)) items.push(summary);
     }
     return { status: 200, items, examined: at - offset, next: at < candidates.length ? String(at) : null, headers };
   }
