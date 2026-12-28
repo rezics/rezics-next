@@ -6,7 +6,7 @@ import type { Subject } from '../../../subject/read-contract';
 import { OverviewContext, type OverviewValue } from '../../../features/pages/overview';
 import { PlainLink } from '../../../features/pages/shared';
 import { WorkFranchiseOverview } from '../../../features/pages/showcase-work/overview';
-import type { ProfileRelationWindow } from '../../../features/pages/views';
+import type { ProfileRelationWindow } from '../../../features/pages/profile-relation-windows';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';

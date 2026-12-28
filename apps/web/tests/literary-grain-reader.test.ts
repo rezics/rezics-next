@@ -12,7 +12,7 @@ import {
   literaryWindows,
 } from '../src/features/catalogue/literary-reader/model';
 import { literaryAddress, literaryDestination } from '../src/features/catalogue/literary-reader/navigation';
-import { profileRelationWindows } from '../src/features/pages/views';
+import { profileRelationWindows } from '../src/features/pages/profile-relation-windows';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import { defaultReader } from '../src/subject/reader';
 

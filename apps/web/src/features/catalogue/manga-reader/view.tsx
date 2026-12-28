@@ -12,7 +12,7 @@ import type { Reader } from '../../../subject/reader';
 import { m } from '../../../paraglide/messages.js';
 import { bestRank, pageText, PlainLink, spoilerLevel, type PageLink } from '../../pages/shared';
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
-import type { ProfileRelationWindow } from '../../pages/views';
+import type { ProfileRelationWindow } from '../../pages/profile-relation-windows';
 import {
   volumeShelf,
   mangaRelationGroup,

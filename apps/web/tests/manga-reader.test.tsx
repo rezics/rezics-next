@@ -15,7 +15,7 @@ import {
   mangaReaderWindowStatus,
   type MangaReaderObservation,
 } from '../src/features/catalogue/manga-reader/model';
-import type { ProfileRelationWindow } from '../src/features/pages/views';
+import type { ProfileRelationWindow } from '../src/features/pages/profile-relation-windows';
 import type { RelationDefinition } from '../src/subject/relations';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

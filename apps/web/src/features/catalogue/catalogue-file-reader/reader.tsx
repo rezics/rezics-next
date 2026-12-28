@@ -31,7 +31,7 @@ import {
 import { CandidateValue } from '../../pages/data';
 import { ProfileBoundNotes, ProfileSourceList } from '../music-reader-view';
 import type { SubjectPageData } from '../../pages/page-model';
-import { profileRelationPages } from '../../pages/views';
+import { profileRelationPages } from '../../pages/profile-relation-windows';
 import { PlainLink, type PageLink } from '../../pages/shared';
 import {
   catalogueFileDestinationHref,

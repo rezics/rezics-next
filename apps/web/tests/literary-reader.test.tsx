@@ -10,7 +10,7 @@ import {
   literaryReaderRetired,
 } from '../src/features/catalogue/literary-reader/model';
 import { LiteraryReader } from '../src/features/catalogue/literary-reader/view';
-import { listView } from '../src/features/pages/views';
+import { listView } from '../src/features/pages/list-view';
 
 test('literary work identity keeps multilingual names, and exact editions retain their own destination', () => {
   const subject = literaryFixture().publicRead().subject;

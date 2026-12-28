@@ -3,7 +3,7 @@ import { musicReaderVisit } from '../../src/features/catalogue/music-reader';
 import { screenReaderVisit } from '../../src/features/catalogue/screen-profile';
 import { catalogueEntries } from '../../src/features/catalogue/catalogue-entry';
 import { sealFacts, sendFacts, stageFact } from '../../src/features/catalogue/subject-facts';
-import { listView } from '../../src/features/pages/views';
+import { listView } from '../../src/features/pages/list-view';
 import { albumFixture, albumId, artistId } from '../../src/kernel/fake/catalogue-album-profile';
 import { screenProfileFixture } from '../../src/kernel/fake/catalogue-screen-profile';
 

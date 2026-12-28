@@ -2,7 +2,7 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ProfileRelationWindow } from '../src/features/pages/views';
+import type { ProfileRelationWindow } from '../src/features/pages/profile-relation-windows';
 import {
   literaryDirection,
   literaryGrainExample,

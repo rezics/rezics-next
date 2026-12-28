@@ -3,7 +3,7 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { literaryWindow, type LiteraryWindow } from '../catalogue/literary-reader/model';
 import type { SubjectPageData } from './page-model';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
-import { profileRelationWindows } from './views';
+import { profileRelationWindows } from './profile-relation-windows';
 
 export const SeriesMembershipContext = createContext<(LiteraryWindow & { key: string }) | undefined>(undefined);
 

@@ -7,7 +7,7 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import type { SubjectPageData } from '../src/features/pages/subject';
 import type { Subject } from '../src/subject/read-contract';
 import type { OverviewValue } from '../src/features/pages/overview';
-import type { ProfileRelationWindow } from '../src/features/pages/views';
+import type { ProfileRelationWindow } from '../src/features/pages/profile-relation-windows';
 import { workFranchiseGroups } from '../src/features/pages/showcase-work/model';
 import { workFranchiseReturn } from '../src/features/catalogue/work-franchise-reading/navigation';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';

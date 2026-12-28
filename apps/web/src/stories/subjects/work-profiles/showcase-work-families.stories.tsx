@@ -11,7 +11,7 @@ import { subjectVisitReturn } from '../../../features/pages/subject-visit-naviga
 import { m } from '../../../paraglide/messages.js';
 import { kindLabel } from '../../../features/pages/showcase-work/relation';
 import { WorkFranchiseOverview } from '../../../features/pages/showcase-work/overview';
-import type { ProfileRelationWindow } from '../../../features/pages/views';
+import type { ProfileRelationWindow } from '../../../features/pages/profile-relation-windows';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';

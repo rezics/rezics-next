@@ -16,7 +16,7 @@ import type { Section } from '../overview';
 import { OverviewContext } from '../overview-context';
 import { holderItems } from '../overview-holder-items';
 import { statementItems } from '../overview-statement-items';
-import type { ProfileRelationWindow } from '../views';
+import type { ProfileRelationWindow } from '../profile-relation-windows';
 import { kindLabel, WorkRelation } from './relation';
 import { uncoveredWorkDestinations, workDestinations, workFranchiseGroups, WORK_FRANCHISE_PREVIEW } from './model';
 import { useWorkRegionReturn } from './return';
