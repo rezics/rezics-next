@@ -239,6 +239,8 @@ export default function ShelfWalk({
                 setMoving(false);
                 if (attempted) {
                   setPicks([]);
+                  // The same cursor can still be offered after the move. Recount later pages only on fresh reads.
+                  setSheet({ ...sheet, through: 0 });
                   read({ location: visit.location, cursor: undefined, index: 0, review: true });
                 }
               }}

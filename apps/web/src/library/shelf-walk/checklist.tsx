@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import { CheckIcon } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -268,9 +268,10 @@ const ChecklistRow = memo(function ChecklistRow({
   full: boolean;
 }) {
   const labels = outcomeLabels();
+  const description = useId();
   return (
     <li className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center sm:gap-5">
-      <div className="min-w-0 space-y-1">
+      <div id={description} className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3">
           <h3 className="font-semibold">
             {copy.subject?.label ? (
@@ -295,6 +296,7 @@ const ChecklistRow = memo(function ChecklistRow({
         {review && pick && (selected || (state === 'here' && copy.subject)) && (
           <Button
             className="ui-control"
+            aria-describedby={description}
             aria-pressed={selected}
             variant={selected ? 'default' : 'outline'}
             disabled={full && !selected}

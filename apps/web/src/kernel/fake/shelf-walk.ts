@@ -54,6 +54,8 @@ export function shelfWalkFixture(mode: WalkMode) {
       { ...blue, id: id(9900), note: 'Keep here.' },
       ...Array.from({ length: 92 }, (_, i) => ({ ...guide, id: id(9500 + i), kind: 'digital' })),
       ...bindings.slice(4),
+      // The first continuation still exists after relocation. Its old observations are no longer current.
+      ...Array.from({ length: 8 }, (_, i) => ({ ...guide, id: id(9600 + i), kind: 'digital' })),
     );
   }
   if (mode === 'walk-large' || mode === 'walk-restart') {
