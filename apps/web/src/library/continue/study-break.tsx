@@ -18,7 +18,7 @@ import { passageId, pauseDays, type Deck, type Paused } from './study-deck';
 import type { Practice } from './study-practice';
 
 export type BreakAction = 'save' | 'discard' | 'resume';
-const control = 'h-auto min-h-9 max-w-full py-1 whitespace-normal';
+const control = 'h-auto min-h-11 max-w-full py-1 whitespace-normal md:min-h-9';
 
 function Confirm({
   label,
