@@ -113,7 +113,10 @@ generation's immutable publication identity and binding. It may move the current
 another origin identity for the same admitted revision. Withdrawal or lifecycle replacement closes the generation;
 later explicit publication requires a new binding. Receipt replay never moves a publication pointer.
 
-Decision: The Web editor retains each admitted reference manifest beside its compatible body and freezes both in
+Document reads, publication previews and portable exports include the reference manifest, even when empty.
+Only create and revise commands can omit it. Their bodies must then contain no reference components.
+
+The Web editor retains each admitted reference manifest beside its compatible body and freezes both in
 create/revise intents, including exact uncertain retries. Inline reference editing requires explicit Apply or Cancel;
 body/manifest inconsistencies require explicit component restoration, unavailable-entry retention, duplicate removal,
 or source-anchor detachment before Save. Existing source block IDs stay stable. Fact references always use a neutral fallback in public.

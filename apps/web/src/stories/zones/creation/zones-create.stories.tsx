@@ -284,7 +284,7 @@ function StartSite({ id, path = '/my/zones/new' }: { id: string; path?: string }
         const zone = {
           id: site.id,
           labels,
-          primaryLanguage: primaryLanguage ?? null,
+          primaryLanguage,
           navigation,
           revision,
           visibility,

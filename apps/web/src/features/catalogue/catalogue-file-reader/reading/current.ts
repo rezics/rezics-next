@@ -1,7 +1,6 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
-import { addressLease } from '../../../../reader/lease';
-import { browserObservation, type BrowserObservationSnapshot } from '../../../../reader/lifetime/index';
+import { addressLease, browserObservation, type BrowserObservationSnapshot } from '../../../../reader/lifetime/index';
 
 const noSubscribe = () => () => {};
 const unobserved = JSON.stringify(['unobserved', 'unobserved']);

@@ -38,7 +38,8 @@ const { flushSync } = await import('react-dom');
 const { ConsolidationWorkspace } = await import('../src/library/label-consolidation/workspace');
 const { LabelShelfEntries } = await import('../src/library/shelf/shelf-view');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { consolidationEnvelope } = await import('../src/library/label-consolidation/envelope');
 const { usePrivateReportOrigin } = await import('../src/library/activity/statistics/private-report-current-origin');
 const { ConsolidationReview } = await import('../src/library/label-consolidation/review');
@@ -71,7 +72,7 @@ const releases: (() => void)[] = [];
 function client() {
   const value = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   value.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'csrf' });
-  const lifetime = viewerExposureLifetime(value);
+  const lifetime = browserObservation(value);
   releases.push(lifetime.subscribe(() => {}));
   const snapshot = lifetime.getSnapshot();
   if (snapshot.state !== 'signed-in') throw new Error('Missing test viewer');

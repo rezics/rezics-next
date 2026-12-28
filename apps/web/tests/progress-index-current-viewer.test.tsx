@@ -296,8 +296,10 @@ const { renderToString } = await import('react-dom/server');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider, useLocation } =
   await import('@tanstack/react-router');
 const { CurrentViewerProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
-const { readProgressIndex, readCurrentViewerProgressIndex } = await import('../src/library/activity/progress/progress-server');
-const { progressIndexAdmission, progressIndexSession } = await import('../src/library/activity/progress/progress-index-origin');
+const { readProgressIndex, readCurrentViewerProgressIndex } =
+  await import('../src/library/activity/progress/progress-server');
+const { progressIndexAdmission, progressIndexSession } =
+  await import('../src/library/activity/progress/progress-index-origin');
 const {
   progressIndexReturnSelectionFromLocationState,
   progressIndexSelectionLocationState,
@@ -305,7 +307,8 @@ const {
 } = await import('../src/library/activity/progress/progress-start-draft-navigation');
 const { prepareSession } = await import('../src/session/request');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
@@ -340,7 +343,7 @@ async function mount(hydrate = false, initialLoader?: CurrentViewerProgressIndex
   let requested: { subjectId?: string; cursor?: string } = { subjectId: id(1) };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   client.setQueryData(sessionQuery.queryKey, browser);
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stopObservation = lifetime.subscribeCache(() => {});
   const seedExposure = () => {
     const current = lifetime.getSnapshot();
@@ -461,7 +464,7 @@ async function mountRouted() {
   const loader = await readCurrentViewerProgressIndex({ data: requested });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   client.setQueryData(sessionQuery.queryKey, browser);
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stopObservation = lifetime.subscribeCache(() => {});
   const observation = lifetime.getSnapshot();
   if (observation.state === 'signed-in') {

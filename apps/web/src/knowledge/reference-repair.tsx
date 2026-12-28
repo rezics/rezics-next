@@ -12,7 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useOperationAdmission } from '../kernel/exposure';
-import { viewerExposureLifetime } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
@@ -143,7 +143,7 @@ export function KnowledgeReferenceRepairRoute({ address, token }: { address: Kno
     sessionSource.snapshot,
     sessionSource.serverSnapshot,
   );
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const read = useOperationAdmission('knowledge_document.private_read');
   const revise = useOperationAdmission('knowledge_document.revise');

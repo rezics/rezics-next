@@ -107,8 +107,8 @@ any JARs. It shows new installs, version replacements, re-enables and reinstalls
 instance, installed state, exact releases and artifact digests again. A changed plan requires a refreshed
 preview before Launcher stages files.
 When a Modrinth requirement names a project and the plan keeps its already enabled release, Launcher
-checks that JAR and its retained requirements using their recorded fingerprints. Older records without
-a fingerprint get a presence check. The Host checks during review, before downloads and again after
+checks that JAR and its retained requirements using their recorded fingerprints.
+The Host checks during review, before downloads and again after
 downloads finish. A missing or damaged dependency directs the player to repair the named mod. A failed
 check keeps the previously installed releases and leaves unrelated mod files outside this check.
 [Modrinth App's installed-project handling](https://github.com/modrinth/code/blob/0444aa6d1f98d017b8bd608c06796f973093c805/packages/modrinth-content-management/src/install/mod.rs#L146-L162)
@@ -145,7 +145,7 @@ Provider repair downloads the installed release again by default. With a player-
 offline and requires the installed size and SHA-256 or SHA-512 digest. The host checks the staged copy
 before reading its mod metadata. Local imports require the original JAR for repair. The operation
 checks the expected bytes and mod IDs, keeps the selected release, and preserves dependency rules and
-enabled state. Older records without digests get an existence check until repair or reinstall records one.
+enabled state. A missing fingerprint or list of mod IDs blocks Play and requires a fresh installation.
 An interrupted mod change rolls back only files that match its staged copies and protects unrelated files.
 
 The Mods folder view inspects top-level JARs for the selected loader. It identifies files using the Launcher
@@ -161,10 +161,10 @@ open the Mods folder in their file manager, including on filesystems without har
 The CLI can scan and change manual files through the same Host.
 
 An Overlay panel artifact is a UTF-8 JSON document of at most 16 KiB. Its title and text appear in the bundled
-panel component. An optional destination is one of `info`, `guide` or `community`. New installations retain
+panel component. An optional destination is one of `info`, `guide` or `community`. Installations retain
 both the published artifact digest and a digest of the saved panel content. Extensions distinguishes a missing
-or damaged panel from one outside the display limit. Panels installed before the digest was introduced still
-undergo shape validation. Repair fetches the exact installed release, checks its published size and digest,
+or damaged panel from one outside the display limit. Launcher hides panels missing either digest.
+Repair fetches the exact installed release, checks its published size and digest,
 and preserves its local enablement and position. A withdrawn release, changed digest, or stale repair request
 leaves the installed record in place.
 Overlay displays the first eight usable enabled panels in Extensions order. Players can move a panel up or

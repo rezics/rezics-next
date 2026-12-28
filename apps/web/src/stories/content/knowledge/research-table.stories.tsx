@@ -8,7 +8,8 @@ import { csvCopy } from '../../../knowledge/table/csv-copy';
 import { defaultView, emptyTable, type ResearchTable } from '../../../knowledge/table/records';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { prepareTableLibrary } from '../../../kernel/fake/knowledge-tables';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { sessionQuery } from '../../../session/query';
 import { PageStory, type PageStoryContext } from '../../page';
 
@@ -212,7 +213,7 @@ function accountEvents({ queryClient, router }: PageStoryContext) {
       setStoryRequestContext({ visitor: 'Signed In', accountId: subject, url: router.state.location.publicHref });
       queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken: crypto.randomUUID() });
     }
-    const viewer = viewerExposureLifetime(queryClient).getSnapshot();
+    const viewer = browserObservation(queryClient).getSnapshot();
     if (viewer.state === 'signed-in' && event.code !== 'KeyR')
       queryClient.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
         subject: viewer.observation.subject,

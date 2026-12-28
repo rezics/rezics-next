@@ -92,7 +92,7 @@ export type OverlayInput = {
   session: (Omit<Session, 'lifetime' | 'protection'> & { gameJob?: true }) | null;
 };
 export type OverlayOutput =
-  | { v: 1; type: 'ready'; sessionFrameLimit?: typeof overlaySessionFrameLimit; shortcut?: OverlayShortcut }
+  | { v: 1; type: 'ready'; sessionFrameLimit: typeof overlaySessionFrameLimit; shortcut: OverlayShortcut }
   | { v: 1; type: 'hotkey-unavailable' }
   | { v: 1; type: 'webview2-unavailable'; runtimeDetected?: true }
   | { v: 1; type: 'session-status'; sessionId: string; attached: boolean }
@@ -249,7 +249,7 @@ export function sameMinecraftSelection(left: MinecraftSelection, right: Minecraf
 export type MinecraftCustomJava = { kind: 'custom'; executable: string };
 export type MinecraftJavaPolicy = { kind: 'managed' } | MinecraftCustomJava;
 export type MinecraftLaunchProfiles =
-  | { state: 'ready' | 'unverified' }
+  | { state: 'ready' }
   | { state: 'unavailable'; reason: 'storage' | 'source' }
   | { state: 'repairable'; selection: MinecraftSelection; revision: string; profiles: ('game' | 'loader')[] };
 
@@ -501,7 +501,7 @@ export type InstalledPackage = {
     conflicts: { id: string; releaseId?: string }[];
     jarIds: string[];
     fileName: string;
-    integrity?: { size: number; algorithm: 'sha256' | 'sha512'; digest: string };
+    integrity: { size: number; algorithm: 'sha256' | 'sha512'; digest: string };
   };
   fileIssue?: 'missing' | 'damaged' | 'unavailable';
 };
@@ -840,15 +840,14 @@ export function parseOverlayOutput(frame: string): OverlayOutput | undefined {
     const data: unknown = JSON.parse(frame);
     if (!data || typeof data !== 'object' || !('v' in data) || data.v !== 1 || !('type' in data)) return;
     if (data.type === 'ready') {
-      const shortcut = 'shortcut' in data ? data.shortcut : undefined;
-      if (shortcut !== undefined && !isOverlayShortcut(shortcut)) return;
-      return {
-        v: 1,
-        type: 'ready',
-        ...(shortcut && { shortcut }),
-        ...('sessionFrameLimit' in data &&
-          data.sessionFrameLimit === overlaySessionFrameLimit && { sessionFrameLimit: overlaySessionFrameLimit }),
-      };
+      if (
+        Object.keys(data).length !== 4 ||
+        !('shortcut' in data) ||
+        !isOverlayShortcut(data.shortcut) ||
+        !('sessionFrameLimit' in data) ||
+        data.sessionFrameLimit !== overlaySessionFrameLimit
+      ) return;
+      return { v: 1, type: 'ready', shortcut: data.shortcut, sessionFrameLimit: overlaySessionFrameLimit };
     }
     if (data.type === 'hotkey-unavailable') {
       return { v: 1, type: data.type };

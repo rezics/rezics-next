@@ -1,3 +1,4 @@
+import { pinFixture } from './fixtures/minecraft-installation.ts';
 import { expect, test } from 'bun:test';
 import { getPlatform, MinecraftFolder } from '@xmcl/core';
 import { createHash } from 'node:crypto';
@@ -9,7 +10,6 @@ import { ZipFile } from 'yazl';
 import { Minecraft } from '../src/minecraft.ts';
 import { MinecraftAuth } from '../src/minecraft-auth.ts';
 import { MinecraftVersions } from '../src/minecraft-versions.ts';
-import { writeJson } from '../src/storage.ts';
 
 test.skipIf(process.platform === 'darwin')(
   'recreates native files for each launch and removes them after Java exits',
@@ -68,7 +68,7 @@ test.skipIf(process.platform === 'darwin')(
         ],
         javaVersion: { component: 'fixture-java', majorVersion: 21 },
       };
-      await writeJson(folder.getVersionJson(id), descriptor);
+      const installation = await pinFixture(folder.root, descriptor);
 
       const auth = new MinecraftAuth(undefined, join(root, 'unused-credentials.json'));
       auth.launchCredentials = async () => ({ profile: { name: 'Fixture', id }, token: 'fixture-session' });
@@ -83,7 +83,7 @@ test.skipIf(process.platform === 'darwin')(
       } as const;
       for (let attempt = 0; attempt < 2; attempt++) {
         let done: Promise<unknown> | undefined;
-        await minecraft.start(game, { versionId: id }, settings, (child, _token, cleanup) => {
+        await minecraft.start(game, installation, settings, (child, _token, cleanup) => {
           done = Promise.all([once(child, 'close'), cleanup]);
         });
         expect(await done).toEqual([[0, null], undefined]);
@@ -102,8 +102,8 @@ test.skipIf(process.platform === 'darwin')(
       await writeFile(library, conflictingBytes);
       artifact.sha1 = createHash('sha1').update(conflictingBytes).digest('hex');
       artifact.size = conflictingBytes.length;
-      await writeJson(folder.getVersionJson(id), descriptor);
-      await expect(minecraft.start(game, { versionId: id }, settings)).rejects.toMatchObject({
+      const conflicting = await pinFixture(folder.root, descriptor);
+      await expect(minecraft.start(game, conflicting, settings)).rejects.toMatchObject({
         issue: { kind: 'installation', action: 'repair' },
       });
       expect((await readdir(folder.root)).filter((name) => name.startsWith('natives-'))).toEqual([]);

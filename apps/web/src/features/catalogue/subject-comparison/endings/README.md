@@ -72,7 +72,8 @@ syncs those deletions when enabled. **Stop on this device** leaves its local cop
 
 Each [title](sync.ts) has its own document keyed by Subject ID. Keep release choices, routes and
 their exact checklist positions together. Preferences travel separately, with no document for
-defaults. Concurrent additions with the same selection position use Subject ID as the tie breaker.
+defaults. Adding a title from Compare, the picker or a guide file assigns it the next position.
+Updating a title preserves its position. Concurrent additions at the same position sort by Subject ID.
 The public address, previews, unsaved edits and spoiler disclosures never enter these documents.
 A clean shelf reopens concealed after incoming changes and checks public identity again.
 

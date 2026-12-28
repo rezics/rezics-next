@@ -7,7 +7,7 @@ import type { SessionStore } from '../src/session/store';
 
 import { loadMineFollowingPage, unfollowFollow } from '../src/library/mine-following';
 import type { MineFollowingPage } from '../src/library/mine-following';
-import { loadFollowState, writeFollowRecord, type FollowWriteInput } from '../src/library/follow-records';
+import { loadCurrentFollowState, writeFollowRecord, type FollowWriteInput } from '../src/library/follow-records';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -291,14 +291,15 @@ test('Following management has a genuine discovery destination after the last un
   const originalFollowActions = { ...(await import('../src/library/follow-actions')) };
   mock.module('../src/library/follow-actions', () => ({
     ...originalFollowActions,
-    readFollowState: ({ data }: { data: { targetId: string } }) =>
-      loadFollowState(client, pageRequest('/en/library/following'), env, data.targetId),
+    readCurrentFollowState: ({ data }: { data: { targetId: string } }) =>
+      loadCurrentFollowState(client, pageRequest('/en/library/following'), env, data.targetId),
     setFollow: ({ data, headers }: { data: FollowWriteInput; headers: Record<string, string> }) => {
       expect(headers['X-CSRF-Token']).toBe(csrfToken);
       return writeFollowRecord(client, pageRequest('/en/library/following', 'POST', true), env, data);
     },
   }));
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -327,7 +328,7 @@ test('Following management has a genuine discovery destination after the last un
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
   queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken });
   queryClient.setQueryData(exposureQuery.queryKey, ['personal_library']);
-  const lifetime = viewerExposureLifetime(queryClient);
+  const lifetime = browserObservation(queryClient);
   const stopAdmission = lifetime.subscribe(() => {});
   const admission = lifetime.getSnapshot();
   if (admission.state !== 'signed-in') throw new Error('Expected current viewer observation');

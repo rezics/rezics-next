@@ -15,7 +15,6 @@ import {
   isZoneHeaderMode,
   pickText,
   pickZoneName,
-  zonePrimaryLanguage,
   type CompositionDocument,
   type ZoneConfiguration,
   type ZoneImagePurpose,
@@ -116,15 +115,15 @@ function pageChangeSummary({ saved, draft }: { saved: ZoneConfiguration; draft: 
 }
 
 function NameChanges({ saved, draft, locale }: { saved: ZoneConfiguration; draft: ZoneConfiguration; locale: string }) {
-  const before = zonePrimaryLanguage(saved);
-  const after = zonePrimaryLanguage(draft);
+  const before = saved.primaryLanguage;
+  const after = draft.primaryLanguage;
   const languages = UI_LOCALES.filter((language) => saved.labels[language] !== draft.labels[language]);
   if (before === after && !languages.length) return null;
   const display = new Intl.DisplayNames([locale], { type: 'language' });
   return (
     <div className="space-y-2 text-sm">
       <strong>{m.zones_create_names()}</strong>
-      {before !== after && after && (
+      {before !== after && (
         <p>
           {m.zone_name_language()} · {display.of(after)}
         </p>
@@ -339,7 +338,7 @@ export function ZoneConfigurationEditor({
   const fields = page && simplePageFields(page.document);
   const localized =
     fields && !fields.plain && (writingLanguage || fields.next || targetPage || fields.heading || fields.body);
-  const preferred = draft?.configuration.primaryLanguage ?? UI_LOCALES.find((key) => key === locale);
+  const preferred = draft?.configuration.primaryLanguage;
   const language = localized
     ? (writingLanguage ??
       (preferred && fields.languages.includes(preferred) ? preferred : (fields.languages[0] ?? preferred)))
@@ -1384,7 +1383,7 @@ export function ZoneConfigurationEditor({
                   </div>
                   <ZoneIntroductionFields
                     locale={UI_LOCALES.find((language) => language === locale) ?? 'en'}
-                    primaryLanguage={zonePrimaryLanguage(draft.configuration) ?? 'en'}
+                    primaryLanguage={draft.configuration.primaryLanguage}
                     introductions={draft.configuration.introductions}
                     disabled={editDisabled}
                     descriptions={descriptions}

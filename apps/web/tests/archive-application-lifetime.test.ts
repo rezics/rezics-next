@@ -7,7 +7,8 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { QueryClient } = await import('@tanstack/react-query');
 const { libraryApplication } = await import('../src/session/library-application');
 const { exposureQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { createKernelClient } = await import('@rezics/client');
 const { ArchiveEntryRecoveryJourney } = await import('../src/library/archive-entry-recovery/controller');
 const { archiveRecoveryNative } = await import('../src/library/archive-entry-recovery/native');
@@ -136,7 +137,7 @@ test('installed Library composition keeps recovery sections independent and eras
         ),
       );
     });
-    const viewer = viewerExposureLifetime(client).getSnapshot();
+    const viewer = browserObservation(client).getSnapshot();
     if (viewer.state !== 'signed-in') throw new Error('Expected the installed signed-in observation');
     let finishGlobal!: () => void;
     let finishScoped!: () => void;

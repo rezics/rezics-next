@@ -481,14 +481,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
               next.restoreUntil = deadline.rows[0]!.purge_after;
             } else if (operation === 'publish') next.visibility = (input as ZonePublishInput).visibility;
             else {
-              const requested = (input as ZoneConfigureInput).configuration;
-              // Older clients may omit additive metadata. Only an explicit language selection changes
-              // an existing primary; dropping the field must not silently rename the Zone by fallback.
-              const configured =
-                row.configuration.primaryLanguage && requested.primaryLanguage === undefined
-                  ? { ...requested, primaryLanguage: row.configuration.primaryLanguage }
-                  : requested;
-              const mounts = (input as ZoneConfigureInput).mounts;
+              const { configuration: configured, mounts } = input as ZoneConfigureInput;
               next.configuration = configured;
               next.mounts = mounts;
               next.releaseDigest = configuration!.releaseDigest;

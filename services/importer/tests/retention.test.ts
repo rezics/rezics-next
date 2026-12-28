@@ -35,9 +35,13 @@ function completePrepared(store: RunStore<SourceProjection>, recordSource: strin
   });
   expect(store.seal(run, { complete: true }).status).toBe('ready');
   store.prepare(run, key, { commands: [command(recordSource, key)] });
-  store.acknowledge(run, {
-    results: [{ key: `cmd-${key}`, status: 201, value: { id: '00000000-0000-4000-8000-000000000001', revision: 1 } }],
-  });
+  store.acknowledge(
+    run,
+    {
+      results: [{ key: `cmd-${key}`, status: 201, value: { id: '00000000-0000-4000-8000-000000000001', revision: 1 } }],
+    },
+    { recordKey: key },
+  );
   expect(finish(store, run)).toBe('complete');
   return run;
 }
@@ -173,9 +177,13 @@ test('operator retires a superseded complete capture, keeps authority, and resum
       ).toEqual(seeded.ack);
       const reopened = session.reopen(session.acquire(source) as Exclude<ReturnType<ImportSession['acquire']>, 'busy'>);
       expect(reopened?.id).toBe(seeded.active);
-      session.store.acknowledge(reopened!, {
-        results: [{ key: 'cmd-Q3', status: 201, value: { id: '00000000-0000-4000-8000-000000000002', revision: 1 } }],
-      });
+      session.store.acknowledge(
+        reopened!,
+        {
+          results: [{ key: 'cmd-Q3', status: 201, value: { id: '00000000-0000-4000-8000-000000000002', revision: 1 } }],
+        },
+        { recordKey: 'Q3' },
+      );
       expect(finish(session.store, reopened!)).toBe('complete');
       expect(
         session.store.database
@@ -267,9 +275,13 @@ test('apply refuses missing confirmation, stale pins, unsafe paths, live owners 
       if (own === 'busy') throw new Error('busy');
       const active = later.reopen(own);
       if (!active) throw new Error('missing active generation');
-      later.store.acknowledge(active, {
-        results: [{ key: 'cmd-Q3', status: 201, value: { id: '00000000-0000-4000-8000-000000000009', revision: 1 } }],
-      });
+      later.store.acknowledge(
+        active,
+        {
+          results: [{ key: 'cmd-Q3', status: 201, value: { id: '00000000-0000-4000-8000-000000000009', revision: 1 } }],
+        },
+        { recordKey: 'Q3' },
+      );
       expect(finish(later.store, active)).toBe('complete');
       later.release(own);
     } finally {

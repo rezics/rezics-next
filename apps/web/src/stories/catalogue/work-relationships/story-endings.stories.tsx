@@ -60,16 +60,17 @@ function fixture(owner = 'guest') {
   const shelf = newShelf();
   shelf.rule.needs.mutual = 'require';
   shelf.titles = [
-    { id: visualNovel.id, active: 0, editions: [newEdition(letters)] },
+    { id: visualNovel.id, position: 0, active: 0, editions: [newEdition(letters)] },
     {
       id: game.id,
+      position: 1,
       active: 0,
       editions: [
         { ...newEdition(coast), done: [1] },
         newEdition({ ...coast, release: 'PC · expanded cut', finished: 'unknown' }),
       ],
     },
-    { id: gameSparse.id, active: 0, editions: [] },
+    { id: gameSparse.id, position: 2, active: 0, editions: [] },
   ];
   localStorage.setItem(key, JSON.stringify(shelf));
   return () => {

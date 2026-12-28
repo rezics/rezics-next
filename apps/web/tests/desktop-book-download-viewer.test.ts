@@ -40,7 +40,7 @@ test('projects only the current Website account as private native download autho
 test('distinguishes confirmed guest and unavailable Website identity', async () => {
   const guest = await desktopBookDownloadViewer(
     new Request(url),
-    website(async () => false),
+    website(async () => ({ signedIn: false, csrfToken: null })),
   );
   expect(await guest.json()).toEqual({ state: 'signed-out' });
   expect(guest.headers.get('x-rezics-book-download-viewer')).toBe('1');

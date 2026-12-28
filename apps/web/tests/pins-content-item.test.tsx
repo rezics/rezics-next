@@ -60,8 +60,9 @@ test('Pinned Collection items distinguish a namesake while preserving unavailabl
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'current-csrf' });
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const lifetime = viewerExposureLifetime(client);
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
+  const lifetime = browserObservation(client);
   const stop = lifetime.subscribe(() => {});
   const current = lifetime.getSnapshot();
   if (current.state !== 'signed-in') throw new Error('Expected owner');

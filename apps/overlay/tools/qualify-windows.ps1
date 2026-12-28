@@ -506,11 +506,11 @@ function Test-StandaloneOverlay([string] $Executable, [string] $FixtureExe, [str
     })
     $LargeFrame = @{ v = 1; type = 'session'; session = $LargeSession } | ConvertTo-Json -Compress -Depth 8
     $Size = [Text.Encoding]::UTF8.GetByteCount($LargeFrame)
-    Assert-Observed ($Size -gt 16384 -and $Size -le $Ready.sessionFrameLimit) 'The fixture did not construct a session frame above the legacy limit.'
+    Assert-Observed ($Size -gt 16384 -and $Size -le $Ready.sessionFrameLimit) 'The fixture did not construct a session frame above the 16 KiB control frame limit.'
     Send-Session $Native $LargeSession
     $null = Get-Control $OverlayWindow 'Qualification panel 8'
     Assert-Observed ([QualificationWindows]::Foreground() -eq $OverlayWindow -and (& $GuideFocus)) 'The update moved focus off the available guide.'
-    Write-Observation 'large-panel-snapshot' 'the same session received all eight panels above the legacy frame limit and kept the focused guide'
+    Write-Observation 'large-panel-snapshot' 'the same session received all eight panels above the 16 KiB control frame limit and kept the focused guide'
 
     $WithoutGuide = $Session.Clone()
     $WithoutGuide.destinations = @()

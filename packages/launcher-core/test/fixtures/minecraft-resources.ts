@@ -1,3 +1,4 @@
+import { preparedFixture } from './minecraft-installation.ts';
 import { spyOn } from 'bun:test';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
@@ -22,7 +23,7 @@ export async function duringPreparation(launcher: Launcher, id: string, check: (
     entered.resolve();
     await release.promise;
     job.signal.throwIfAborted();
-    return { versionId: selection.version };
+    return preparedFixture(selection.version);
   });
   try {
     const job = await launcher.startMinecraftPreparation(id, 'install');

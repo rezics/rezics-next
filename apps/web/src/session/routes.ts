@@ -25,7 +25,8 @@ import {
 } from './cookies.ts';
 import { recoveryHint, recoveryHintPath } from './login-recovery';
 import { recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
-import { accountSwitchReturnTarget, returnTarget, sessionDestination } from './return-target';
+import { returnTarget } from '../reader/lifetime/contract';
+import { accountSwitchReturnTarget, sessionDestination } from './return-target';
 import {
   nativeHandoffCompletePath,
   nativeHandoffPreparation,

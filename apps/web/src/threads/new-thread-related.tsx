@@ -5,10 +5,15 @@ import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { realmDiscussionsHref } from '../community/realm-community/discussion-address';
 import { hasSubjectAccess } from '../community/realm-community/linked-subject-trail';
-import { managedAddress, managedHref, managedQuery, type ManagedFilters } from '../community/realm-community/managed-address';
+import {
+  managedAddress,
+  managedHref,
+  managedQuery,
+  type ManagedFilters,
+} from '../community/realm-community/managed-address';
 import { searchManagedDiscussions } from '../community/realm-community/managed-reply-search';
 import { publicDiscussionOpen, useOperationAdmission, usePublicDiscussionAdmission } from '../kernel/exposure';
-import { viewerExposureLifetime } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
@@ -107,7 +112,7 @@ export function PublicRealmQuestions({
   const visit = useThreadCreationVisit();
   const client = useQueryClient();
   const directory = usePublicDiscussionAdmission(true);
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const reader = readers.getSnapshot();
   const locale = getLocale();
   if (
@@ -152,7 +157,7 @@ export function RelatedDiscussions(props: Comparison & Origin) {
     placeReturn,
     viewerId: visit.lifetime.accountId,
     isCurrent: visit.isEditable,
-    initialText: props.suggestTitle ? managedQuery(props.title) ?? '' : '',
+    initialText: props.suggestTitle ? (managedQuery(props.title) ?? '') : '',
     onResume: props.focusTitle,
   };
   // Retire the comparison independently of the editable opening and its command key.
@@ -209,7 +214,7 @@ function ManagedComparison({
   >;
 }) {
   const client = useQueryClient();
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const operation = 'realm.discussion_search';
   const admission = useOperationAdmission(operation, undefined, true);
   // Choose the route up front. A refusal cannot switch to a broader search or an anonymous sample.

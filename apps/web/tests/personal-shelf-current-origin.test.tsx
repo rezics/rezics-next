@@ -108,7 +108,8 @@ async function mount(initial?: PersonalLibraryCurrentRead) {
   const { createRootRoute, createMemoryHistory, createRouter, RouterContextProvider } =
     await import('@tanstack/react-router');
   const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { PersonalLibraryCurrent } = await import('../src/library/shelf/personal-library-current');
   const server = await import('../src/library/shelf/personal-library-server');
   const actions = await import('../src/library/shelf/entries-actions');
@@ -194,7 +195,7 @@ async function mount(initial?: PersonalLibraryCurrentRead) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], viewer('A'));
   client.setQueryData(['exposure', 'anonymous'], []);
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const releaseExposure = exposure.subscribe(() => {});
   let currentAdmission = groups;
   const admission = (admitted = groups) => {

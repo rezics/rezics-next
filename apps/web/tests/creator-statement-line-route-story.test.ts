@@ -1,5 +1,5 @@
-import { expect, mock, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
+import { expect, mock, spyOn, test } from 'bun:test';
+import * as start from '../.storybook/react-start';
 import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -11,20 +11,49 @@ import {
 } from '../src/kernel/fake/creator-statements';
 import type { KernelRecording } from '../src/kernel/fake';
 
-mock.module('cloudflare:workers', () => ({ env: {} }));
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({ server: (handler: unknown) => ({ client: () => handler }) }),
+}));
+mock.module('cloudflare:workers', () => ({
+  env: {
+    KERNEL_ORIGIN: 'https://kernel.test',
+    AUTH_ISSUER: 'https://auth.test',
+    API_RESOURCE: 'https://kernel.test',
+    WEBSITE_SCOPES: 'openid',
+    WEBSITE_CLIENT_ID: 'web',
+    WEBSITE_CLIENT_KEY: '{}',
+    SESSIONS: {
+      idFromName: (id: string) => id,
+      get: () => ({
+        credential: async () => ({
+          status: 'active',
+          subject: paidCreatorStatementFixture.creatorAccountId,
+          accessToken: 'current-creator',
+          csrfToken: 'private-csrf',
+        }),
+      }),
+    },
+  },
+}));
 mock.module('@tanstack/react-start/server', () => ({
-  getRequest: () => new Request('https://site.test'),
+  getRequest: () =>
+    new Request('https://site.test/en/creator/statements', {
+      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
+    }),
   setResponseHeader: () => {},
 }));
-const { loadCreatorStatement } = await import('../src/checkout/creator-statements');
+const { readCreatorStatementCurrent } = await import('../src/checkout/creator-statements');
 const { CreatorStatementPage } = await import('../src/checkout/creator-statement-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 
 const laterCursor = 'story-lines-next';
 const listFrom = 'story-statements-next';
-const request = () =>
-  new Request('https://site.test/en/creator/statements', { headers: { authorization: 'Bearer exact-current-viewer' } });
+const statement = (cursor?: string) =>
+  readCreatorStatementCurrent({
+    data: { id: paidCreatorStatementFixture.id, locale: 'en', from: listFrom, ...(cursor ? { cursor } : {}) },
+  });
 
 async function answer(path: string): Promise<KernelRecording | undefined> {
   const route = routes[0]!;
@@ -34,18 +63,6 @@ async function answer(path: string): Promise<KernelRecording | undefined> {
   const match = route.path.exec(url.pathname);
   if (!match) return;
   return route.story?.({ request: new Request(url), match, recordings: {} }) ?? undefined;
-}
-
-function client() {
-  return createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      const call = new Request(input, init);
-      const recording = await answer(`${new URL(call.url).pathname}${new URL(call.url).search}`);
-      if (!recording) return new Response(null, { status: 404 });
-      const { status, ...body } = recording;
-      return Response.json(body, { status });
-    }) as typeof fetch,
-  });
 }
 
 async function html(page: ReactElement): Promise<string> {
@@ -60,6 +77,13 @@ async function html(page: ReactElement): Promise<string> {
 }
 
 test('later line stale and empty keep the admitted paid statement while global point refusal stays refused', async () => {
+  const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(new Request(input, init).url);
+    const recording = await answer(url.pathname + url.search);
+    if (!recording) return new Response(null, { status: 404 });
+    const { status, ...body } = recording;
+    return Response.json(body, { status });
+  });
   try {
     selectCreatorStatementStory('stale');
     expect(await answer(`/v1/payoutStatements/${paidCreatorStatementFixture.id}`)).toEqual({
@@ -86,15 +110,7 @@ test('later line stale and empty keep the admitted paid statement while global p
       status: 409,
       code: 'stale_cursor',
     });
-    const stalePage = await loadCreatorStatement(
-      client(),
-      request(),
-      {},
-      {
-        id: paidCreatorStatementFixture.id,
-        cursor: laterCursor,
-      },
-    );
+    const { page: stalePage } = await statement(laterCursor);
     expect(stalePage).toEqual({
       kind: 'ready',
       statement: paidCreatorStatementFixture,
@@ -134,15 +150,7 @@ test('later line stale and empty keep the admitted paid statement while global p
       lines: [],
       next: null,
     });
-    const emptyPage = await loadCreatorStatement(
-      client(),
-      request(),
-      {},
-      {
-        id: paidCreatorStatementFixture.id,
-        cursor: laterCursor,
-      },
-    );
+    const { page: emptyPage } = await statement(laterCursor);
     expect(emptyPage).toEqual({
       kind: 'ready',
       statement: paidCreatorStatementFixture,
@@ -167,12 +175,13 @@ test('later line stale and empty keep the admitted paid statement while global p
     );
 
     selectCreatorStatementStory('lines-unavailable');
-    expect(await loadCreatorStatement(client(), request(), {}, { id: paidCreatorStatementFixture.id })).toEqual({
+    expect((await statement()).page).toEqual({
       kind: 'ready',
       statement: paidCreatorStatementFixture,
       lines: { kind: 'unavailable' },
     });
   } finally {
+    transport.mockRestore();
     selectCreatorStatementStory('creator');
   }
 });

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { restoreDatabaseWithin } from './restore-progress.ts';
 import { copyTransaction } from './erasure-copy.ts';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
-import { NATIVE_PHASE_VERSION, NATIVE_PHASE_END } from './erasure-role-upgrade.ts';
+import { NATIVE_PHASE_VERSION, NATIVE_PHASE_END } from './erasure-phases.ts';
 import { readAuthSdkFence } from './sdk-retirement-fence.ts';
 import { nativeErasurePage } from './erasure-native.ts';
 import type { EmailChangeDelivery } from './email-change-delivery.ts';

@@ -37,7 +37,9 @@ function SessionTransportExample({ scenario }: { scenario: Scenario }) {
     const original = sessions.get;
     let attempts = 0;
     let release = () => {};
-    const pending = new Promise<false>((resolve) => (release = () => resolve(false)));
+    const pending = new Promise<{ signedIn: false; csrfToken: null }>(
+      (resolve) => (release = () => resolve({ signedIn: false, csrfToken: null })),
+    );
     sessions.get = (id) => {
       const existing = original.call(sessions, id);
       return {

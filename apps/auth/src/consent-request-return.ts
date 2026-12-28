@@ -1,8 +1,8 @@
 /** Mounted presentation only. No request operands or browser persistence belong here. */
-export type ConsentOutcome = 'unknown' | 'unattributed' | 'acknowledged' | 'refused' | 'declined';
+export type ConsentOutcome = 'unknown' | 'acknowledged' | 'refused' | 'declined';
 export type ConsentNotice = Readonly<{ outcome: ConsentOutcome }>;
 export type ConsentNotices = Readonly<{ first?: ConsentNotice; latest?: ConsentNotice }>;
-const unresolved = (notice?: ConsentNotice) => notice?.outcome === 'unknown' || notice?.outcome === 'unattributed';
+const unresolved = (notice?: ConsentNotice) => notice?.outcome === 'unknown';
 
 export function createConsentRequestReturn(publish: (notices: ConsentNotices) => void) {
   let notices: ConsentNotices = {};

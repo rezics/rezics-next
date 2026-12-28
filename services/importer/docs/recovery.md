@@ -20,10 +20,10 @@ bun "$tool" destination --source "$ALIAS" --state "$STATE" --api "$API" --json
 - [Inspect bindings](../src/ops/inspection/binding-inspection-cli.ts) addresses the external key.
   Use `--page semantic|candidates|media|metadata` or `--request` with the original key.
   Both commands default to 20 rows, up to 100. Pass opaque cursors back unchanged.
-- [Destination](../src/ops/inspection/source-destination-cli.ts) checks one exact alias locally.
-  A bound source cannot be reassigned. If retained history has no origin, independently verify
-  where it belongs before making an explicit declaration against the reviewed revision. A declaration
-  records local configuration and supplies no proof of the historical server.
+- [Destination](../src/ops/inspection/source-destination-cli.ts) compares the selected origin with the
+  origin recorded on first use. This is a local read. History without its original binding cannot be
+  replayed or reassigned. Restore a verified snapshot with the binding intact. For a new destination,
+  start a separate state file.
 
 ## Resume a sealed generation
 
@@ -95,9 +95,11 @@ A changed head requires a fresh review. An older date needs corrected input, eve
 
 ## Back up and retire local history
 
-[Backup](../src/ops/backup/backup-cli.ts) requires a stopped, verifiable owner. Keep all snapshots
-private. Validate the snapshot before restoring into a new file. A local restore cannot reverse
-native effects or grant authorization.
+[Backup](../src/ops/backup/backup-cli.ts) requires a stopped, verifiable owner. Backup and resume
+require the same run tables and indexes, including destination metadata and the active retention
+index. Opening a journal never repairs a missing binding or index. Keep snapshots private and
+validate before restoring into a new file. A local restore cannot reverse native effects or grant
+authorization.
 
 ```sh
 bun "$tool" backup --state "$STATE" --output "$SNAPSHOT"

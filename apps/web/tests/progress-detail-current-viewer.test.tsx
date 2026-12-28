@@ -255,8 +255,10 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterC
 const { within, userEvent } = await import('storybook/test');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { progressReturnLocationState } = await import('../src/library/activity/progress/progress-start-draft-navigation');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
+const { progressReturnLocationState } =
+  await import('../src/library/activity/progress/progress-start-draft-navigation');
 setLocale('en', { reload: false });
 const settle = async (action: () => void) =>
   act(async () => {
@@ -285,7 +287,7 @@ async function mount(initial = detail(), hydrate = false, observed = viewer(init
   cache.setQueryData(['exposure', 'viewer'], ['reading_progress']);
   cache.setQueryData(['exposure', 'anonymous'], ['reading_progress']);
   let operations = ['reading_progress'];
-  const lifetime = viewerExposureLifetime(cache);
+  const lifetime = browserObservation(cache);
   const expose = () => {
     const state = lifetime.getSnapshot();
     if (state.state === 'signed-in')

@@ -1,5 +1,5 @@
 import { isSyncId, syncDocumentBytes, syncLimits, type SyncChange } from '@rezics/operations/account-sync';
-import { journal, scope } from './journal';
+import { journal, scope, setSyncEnabled } from './journal';
 import {
   ResetRequired,
   SyncCapacityError,
@@ -179,6 +179,6 @@ export async function clearRemote(
   if (!full && (history.cursor !== cursor || history.pending)) throw new SyncRace();
   await transport.write({ operation: 'clear', cursor }, crypto.randomUUID(), signal);
   // A close between forgetting the generation and pausing could refill the account.
-  localStorage.setItem(key, 'paused');
+  setSyncEnabled(key, false);
   await journal(key, signal, { stamp: history.stamp, rows: new Map() });
 }

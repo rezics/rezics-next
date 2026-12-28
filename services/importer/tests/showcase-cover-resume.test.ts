@@ -36,7 +36,6 @@ test('unchanged selected cover recovers its original receipt across a rejected r
     const polls: string[] = [];
     const resolver = createMediaResolver({
       bindings,
-      sleep: async () => {},
       port: {
         readFence: async () => ({ fenced: false, securityRevision: null }),
         async importFromUrl(bytes, mediaKey) {

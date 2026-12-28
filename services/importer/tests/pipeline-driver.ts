@@ -622,7 +622,6 @@ export const createImportPipelineDriver: (
           );
         },
       },
-      sleep: (ms, signal) => scheduler.sleep(ms, signal),
     });
     importerOptions.mediaResolver = {
       async resolve(input): Promise<ImportMediaResolution> {

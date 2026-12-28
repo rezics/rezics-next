@@ -23,12 +23,16 @@ test('saved Zones accept each supported primary name without requiring translati
     expect(pickZoneName(value, 'it')).toEqual({ text: 'My site', lang: language });
     expect(validateZoneStarter(platformRegistry, value, { filters: new Set() }).length).toBeGreaterThan(0);
   }
-  const legacy = { ...configuration(), labels: Object.fromEntries(UI_LOCALES.map((language) => [language, language])) };
-  delete legacy.primaryLanguage;
-  expect(validate(legacy)).toEqual([]);
-  expect(validateZoneStarter(platformRegistry, legacy, { filters: new Set() })).toEqual([]);
-  delete legacy.labels.en;
-  expect(validate(legacy)).toContainEqual({ pointer: '/labels/en', code: 'invalid' });
+  const { pages, scope } = configuration();
+  const labels = Object.fromEntries(UI_LOCALES.map((language) => [language, language]));
+  const starter = { labels, pages, scope };
+  expect(validateZoneStarter(platformRegistry, starter, { filters: new Set() })).toEqual([]);
+  expect(validate(starter)).toContainEqual({ pointer: '/primaryLanguage', code: 'invalid' });
+  delete labels.en;
+  expect(validateZoneStarter(platformRegistry, starter, { filters: new Set() })).toContainEqual({
+    pointer: '/labels/en',
+    code: 'invalid',
+  });
 });
 
 test('optional translations must be authored valid names and the explicit primary must be present', () => {
@@ -65,12 +69,9 @@ test('name fallback is deterministic over disclosed labels without inventing a t
   expect(pickZoneName(value, 'fr')).toEqual({ text: '本棚', lang: 'ja' });
   expect(value).toEqual(before);
   expect(pickZoneName({ primaryLanguage: 'ja', labels: { de: 'Bücher' } }, 'fr')).toEqual({ text: '' });
-  expect(pickZoneName({ labels: { es: 'Libros', ja: '本棚' } }, 'fr')).toEqual({ text: '本棚', lang: 'ja' });
-  expect(pickZoneName({ labels: { ja: '本棚', es: 'Libros' } }, 'fr')).toEqual({ text: '本棚', lang: 'ja' });
-  expect(pickZoneName({ labels: {} }, 'en')).toEqual({ text: '' });
 });
 
-test('withholding an explicit primary language or name never enables legacy fallback', () => {
+test('withholding an explicit primary language or name never selects an unrelated translation', () => {
   const metadataOnly = { primaryLanguage: null, labels: { ja: '本棚', en: 'Books' } };
   const both = { primaryLanguage: null, labels: { en: 'Books' } };
   for (const shell of [metadataOnly, both, { primaryLanguage: 'ja' as const, labels: { en: 'Books' } }]) {
@@ -80,8 +81,4 @@ test('withholding an explicit primary language or name never enables legacy fall
   expect(pickZoneName(metadataOnly, 'ja')).toEqual({ text: '本棚', lang: 'ja' });
   expect(pickZoneName(both, 'ja')).toEqual({ text: '' });
   expect(pickZoneName({ primaryLanguage: null, labels: {} }, 'en')).toEqual({ text: '' });
-
-  const legacy = { labels: Object.fromEntries([...UI_LOCALES].reverse().map((language) => [language, language])) };
-  expect(pickZoneName(legacy, 'it')).toEqual({ text: 'en', lang: 'en' });
-  expect(pickZoneName(legacy, 'de')).toEqual({ text: 'de', lang: 'de' });
 });

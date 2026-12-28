@@ -22,14 +22,6 @@ import { readSecurityIssuerResponse, trustedSecurityResponseConfiguration } from
 export type OpeningInput = ManagementOperationInput & {
   operation: { kind: 'opening'; operatorAccountId: string; subjectAccountId: string };
 };
-type LegacyOpeningIdentity = {
-  id: string;
-  kind: 'actor' | 'organization' | null;
-  handle: string | null;
-  displayName: string | null;
-};
-type LegacyOpeningMetadata = { subject: LegacyOpeningIdentity; operator: LegacyOpeningIdentity };
-type LegacyOpeningRead = { kind: 'ready'; metadata: LegacyOpeningMetadata } | { kind: 'unavailable' };
 export type OpeningIdentity = { id: string; kind: 'actor' | 'organization'; publicLabel: null };
 export type OpeningMetadata = {
   viewer: { accountId: string; publicLabel: null };
@@ -66,16 +58,6 @@ function text(value: unknown): value is string {
 function id(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.exec(value)?.[0] === value;
 }
-function identity(value: unknown): value is LegacyOpeningIdentity {
-  return (
-    record(value) &&
-    fields(value, ['id', 'kind', 'handle', 'displayName']) &&
-    id(value.id) &&
-    (value.kind === 'actor' || value.kind === 'organization') &&
-    (value.handle === null || typeof value.handle === 'string') &&
-    (value.displayName === null || typeof value.displayName === 'string')
-  );
-}
 export function isOpeningInput(value: unknown): value is OpeningInput {
   return (
     record(value) &&
@@ -89,71 +71,6 @@ export function isOpeningInput(value: unknown): value is OpeningInput {
     id(value.operation.operatorAccountId) &&
     id(value.operation.subjectAccountId)
   );
-}
-/** The native management point read already enforces active account, disclosure
- * and current operator management. Its real relation distinguishes an operated
- * actor from a human; URL IDs, self/role names and public profiles do not. */
-export function parseOpeningMetadata(value: unknown, input: OpeningInput): LegacyOpeningRead {
-  if (
-    !record(value) ||
-    !fields(value, ['account', 'self', 'role', 'operator', 'relation', 'members', 'responsibilities']) ||
-    !identity(value.account) ||
-    value.account.kind !== 'actor' ||
-    value.account.id !== input.operation.subjectAccountId ||
-    !identity(value.operator) ||
-    value.operator.id !== input.operation.operatorAccountId ||
-    !record(value.relation) ||
-    !fields(value.relation, ['operatorAccountId', 'reservationId', 'version']) ||
-    value.relation.operatorAccountId !== value.operator.id ||
-    !id(value.relation.reservationId) ||
-    typeof value.relation.version !== 'string' ||
-    !/^(0|[1-9][0-9]*)$/.test(value.relation.version)
-  )
-    return { kind: 'unavailable' };
-  return { kind: 'ready', metadata: { subject: { ...value.account }, operator: { ...value.operator } } };
-}
-/** The delivered private relation source and authorized identity projection must
- * describe the same native tuple. Neither observation supplies opening approval. */
-export function parseOpeningSource(value: unknown, relation: unknown, input: OpeningInput): LegacyOpeningRead {
-  const metadata = parseOpeningMetadata(value, input);
-  if (
-    metadata.kind !== 'ready' ||
-    !record(value) ||
-    !record(value.relation) ||
-    !record(relation) ||
-    !fields(relation, ['previous', 'expectedVersion']) ||
-    !record(relation.previous) ||
-    !fields(relation.previous, ['operatorAccountId', 'subjectAccountId', 'reservationId']) ||
-    relation.previous.subjectAccountId !== input.operation.subjectAccountId ||
-    relation.previous.operatorAccountId !== input.operation.operatorAccountId ||
-    relation.previous.reservationId !== value.relation.reservationId ||
-    relation.expectedVersion !== value.relation.version
-  )
-    return { kind: 'unavailable' };
-  return metadata;
-}
-/** Native source IDs suffice for confirmation. It verifies the operated actor;
- * it does not disclose the operator's kind, handle or display name. */
-export function parseOpeningRelation(value: unknown, input: OpeningInput): LegacyOpeningRead {
-  if (
-    !record(value) ||
-    !fields(value, ['previous', 'expectedVersion']) ||
-    !record(value.previous) ||
-    !fields(value.previous, ['operatorAccountId', 'subjectAccountId', 'reservationId']) ||
-    value.previous.subjectAccountId !== input.operation.subjectAccountId ||
-    value.previous.operatorAccountId !== input.operation.operatorAccountId ||
-    !id(value.previous.reservationId) ||
-    typeof value.expectedVersion !== 'string' ||
-    !/^(0|[1-9][0-9]*)$/.test(value.expectedVersion)
-  )
-    return { kind: 'unavailable' };
-  return {
-    kind: 'ready',
-    metadata: {
-      subject: { id: value.previous.subjectAccountId, kind: 'actor', handle: null, displayName: null },
-      operator: { id: value.previous.operatorAccountId, kind: null, handle: null, displayName: null },
-    },
-  };
 }
 function openingPageIdentity(value: unknown, kind: 'actor' | 'organization'): value is { id: string; kind: string } {
   return record(value) && fields(value, ['id', 'kind']) && isOperatorPageId(value.id) && value.kind === kind;

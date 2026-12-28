@@ -32,7 +32,8 @@ The `rank-boards` adapter reads only that account’s saved boards. Each ID carr
 and validated board including ordinary notes and placements. Local version, owner, previews,
 upload references, Challenge sessions, passes and reasons stay out. Preview access is checked
 again on open. Account changes retire the authoring workspace. Every committed account edit or
-removal signals sync. Incoming writes compare the expected payload under the same write lock,
+removal signals sync for its original owner even if the view retires during the commit.
+Incoming writes compare the expected payload under the same write lock,
 issue a fresh local version and refresh the saved list. A changed open board retains its history
 and offers a separate copy. A pending comparison rechecks the selected version in its own library.
 

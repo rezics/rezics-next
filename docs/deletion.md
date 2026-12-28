@@ -224,10 +224,10 @@ with at most 64 KiB returned and 1 KiB per locator, saves progress atomically wi
 the connection before another partition, service call or wait. Drain children first and prove indexed child absence
 before deleting a parent, so a final cascade has no account-owned children.
 
-A traversal cursor never stores an account id; hashing or encrypting the id is not erasure. Use ordinals independent
-of the id, remove the id-to-ordinal binding on deletion, and retain only ordinal boundaries. Cut over existing
-cursors through a bounded deployment backfill and indexed predecessor translation, including missing ids; reject
-old writer versions. Do not reset a surviving owner's work or rewalk its unrelated accounts during erasure.
+A traversal cursor never stores an account ID, even hashed or encrypted. Assign an independent, immutable
+ordinal when the row is created. Deleting that row removes the binding. Keep only ordinal boundaries and
+[resume the original page](../services/auth/retention.md#erasure-cursors) without resetting a surviving
+owner's work or revisiting unrelated accounts.
 
 Shared history minimizes shared receipts, events and workflow payloads. Access and Auth record exact locators for
 every role atomically with each copy, including child messages/results and their own erasure/acknowledgement copies.
@@ -274,8 +274,8 @@ retention exceptions and backup expiry separately, while retaining incomplete st
 Auth completion and final trusted acknowledgement remain subject to all other requirements above.
 
 Native residue/cursor coverage, actual copy recorders, delayed-consent completion and fixed host plumbing remain
-prerequisites to their respective terminal acknowledgements. A cursor cutover precedes purge of cursor evidence;
-children and committed consumers finish before identity minimization. Shared producer handoff must not wait on a
+prerequisites to their respective terminal acknowledgements. Keep progress evidence until its consumers finish.
+Children and committed consumers finish before identity minimization. Shared producer handoff must not wait on a
 shared-history global ACK. Missing producer, routing or physical custody evidence remains incomplete rather than
 being inferred from a successful local page.
 

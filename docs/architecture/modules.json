@@ -707,8 +707,16 @@
       "id": "kernel-economy-contract",
       "kind": "contract",
       "owner": "economy",
-      "paths": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
-      "publicEntries": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
+      "paths": [
+        "services/kernel/src/economy/asset-sale-contract.ts",
+        "services/kernel/src/economy/contract.ts",
+        "services/kernel/src/economy/promotion-contract.ts"
+      ],
+      "publicEntries": [
+        "services/kernel/src/economy/asset-sale-contract.ts",
+        "services/kernel/src/economy/contract.ts",
+        "services/kernel/src/economy/promotion-contract.ts"
+      ],
       "allowedDependencies": [],
       "capabilities": ["economy-contract"]
     },
@@ -781,6 +789,10 @@
         "services/kernel/src/economy/prediction/store.ts",
         "services/kernel/src/economy/reward-programme/issue.ts",
         "services/kernel/src/economy/storage/**"
+      ],
+      "compositionEntries": [
+        "services/kernel/src/economy/storage/asset-sale.ts",
+        "services/kernel/src/economy/storage/promotion-redemption.ts"
       ]
     },
     {
@@ -823,6 +835,8 @@
       "postgresPaths": ["services/kernel/src/commerce/**"],
       "compositionEntries": [
         "services/kernel/src/commerce/asset-shop-routes.ts",
+        "services/kernel/src/commerce/asset-shop-stock.ts",
+        "services/kernel/src/commerce/asset-shop.ts",
         "services/kernel/src/commerce/buyer-payment-method-routes.ts",
         "services/kernel/src/commerce/money.ts",
         "services/kernel/src/commerce/payout-routes.ts",
@@ -3549,7 +3563,6 @@
         "apps/web/src/subject/candidate-admission.ts",
         "apps/web/src/subject/read-contract.ts",
         "apps/web/src/identity/read-contract.ts",
-        "apps/web/src/reader/lease.ts",
         "apps/web/src/subject/candidate-lifetime.tsx",
         "apps/web/src/subject/language.ts",
         "apps/web/src/features/feed/home-reaction-currentness-recovery.tsx",

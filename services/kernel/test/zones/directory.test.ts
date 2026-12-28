@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { ZoneDirectoryPage as ClientDirectoryPage } from '@rezics/client';
-import { UI_LOCALES, type ZoneLanguage } from '@rezics/composition';
+import type { ZoneLanguage } from '@rezics/composition';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { ZoneDirectoryPage } from '../../src/zones/contract.ts';
 import { createBody, page, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
@@ -147,14 +147,12 @@ test('the public directory follows current native Zone disclosure and resumes in
 }, 120_000);
 
 test('a directory language seek follows the current disclosed primary language', async () => {
-  async function createLanguageRoom(name: string, primaryLanguage?: ZoneLanguage) {
+  async function createLanguageRoom(name: string, primaryLanguage: 'ja' | 'en') {
     const created = await fixture.call('owner', 'POST', '/v1/zones', {
       ...createBody(),
       configuration: {
-        labels: primaryLanguage
-          ? { ja: name, ...(primaryLanguage === 'en' ? { en: name } : {}) }
-          : Object.fromEntries(UI_LOCALES.map((language) => [language, name])),
-        ...(primaryLanguage ? { primaryLanguage } : {}),
+        labels: { ja: name, ...(primaryLanguage === 'en' ? { en: name } : {}) },
+        primaryLanguage,
         scope: [],
         pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page(name) }],
       },
@@ -164,7 +162,6 @@ test('a directory language seek follows the current disclosed primary language',
   }
 
   const translation = await createLanguageRoom('Translation', 'en');
-  const legacy = await createLanguageRoom('Legacy');
   const first = await createLanguageRoom('First Japanese Room', 'ja');
   const second = await createLanguageRoom('Second Japanese Room', 'ja');
   const withheld = await createLanguageRoom('Withheld Language', 'ja');
@@ -178,7 +175,7 @@ test('a directory language seek follows the current disclosed primary language',
   expect(redacted.status, JSON.stringify(redacted.body)).toBe(200);
 
   const unfiltered = await list(24);
-  for (const { id } of [translation, legacy, withheld]) {
+  for (const { id } of [translation, withheld]) {
     expect(unfiltered.zones.some((zone) => zone.id === id)).toBe(true);
   }
   const sorted = [first.id, second.id].sort();

@@ -21870,7 +21870,6 @@
   "zone_name_fallback": "Readers see a name in their language when available; otherwise they see the primary name.",
   "zone_name_invalid": "Enter a name in {language} of 1–80 characters, without markup or control characters.",
   "zone_name_language": "Primary name language",
-  "zone_name_legacy": "Editing a name sets the selected language as primary.",
   "zone_name_primary": "Primary name",
   "zone_name_remove": "Remove {language} translation",
   "zone_name_translations": "Optional translations",

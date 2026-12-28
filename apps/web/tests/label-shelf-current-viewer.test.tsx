@@ -156,7 +156,8 @@ test('The actual named-label Library renders private FULL assignments and remove
   const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const shelfReaders = await import('../src/library/shelf/label-shelf-read');
   const { loadCurrentLabelShelfPage, loadLabelShelfPage } = shelfReaders;
   let receive = (page: CurrentLabelShelfData): CurrentLabelShelfData => page;
@@ -242,7 +243,7 @@ test('The actual named-label Library renders private FULL assignments and remove
   const expose = (groups: string[]) => {
     flushSync(() => {
       client.setQueryData(exposureQuery.queryKey, groups);
-      const snapshot = viewerExposureLifetime(client).getSnapshot();
+      const snapshot = browserObservation(client).getSnapshot();
       if (snapshot.state === 'signed-in')
         client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {
           subject: snapshot.observation.subject,

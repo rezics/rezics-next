@@ -596,7 +596,8 @@ function StudioWorkbenchVisit({
     setHistoryVisited(true);
     setHistoryOpen(true);
     // A request belongs to this deliberate action, never to a render or an effect.
-    if (!state.versions && !state.historical && !state.versionNavigation.staged) void controller.loadVersions();
+    if (!state.versions && !state.historical && !state.versionNavigation.staged)
+      void controller.navigateVersions('first');
     if (keyboard) setFocusHistory(true);
   }
   useLayoutEffect(() => {

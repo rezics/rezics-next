@@ -48,6 +48,7 @@ test('public Zone schema cannot serialize private owner mount or scope descripto
     id,
     revision: '1',
     labels: { en: 'A site' },
+    primaryLanguage: 'en',
     visibility: 'public',
     appearance: { density: 'compact', surface: 'cards' },
     navigation: [{ route: '' }],

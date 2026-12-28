@@ -63,7 +63,9 @@ test('escaped native maxima fit field-derived budgets and projections discard ex
   expect(bytes(page)).toBeLessThanOrEqual(securityFixedResponseByteBudgets.securityPage);
   const projected = securityPasskey(key);
   expect(Object.keys(projected)).toEqual(['id', 'name', 'created_at', 'last_used_at']);
-  expect(bytes({ passkeys: Array(32).fill(projected) })).toBeLessThanOrEqual(securityFixedResponseByteBudgets.passkeys);
+  expect(bytes({ passkeys: Array(32).fill(projected), truncated: false })).toBeLessThanOrEqual(
+    securityFixedResponseByteBudgets.passkeys,
+  );
   for (const value of ['\u0000', '\ud800', '😀', '"', '\\'])
     expect(bytes(value.repeat(128))).toBeLessThanOrEqual(securityJsonStringBytes(value.repeat(128).length));
 });

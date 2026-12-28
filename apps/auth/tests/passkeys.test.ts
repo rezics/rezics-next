@@ -631,6 +631,7 @@ test(
       operationKey: '0123456789abcdef0123456789abcdef',
       operation: { kind: 'delete', accountId },
       returnTo: '/account/delete',
+      submitted: false,
     };
     const { page, authenticator } = await open('/step-up?account_operation=delete&return_to=%2Faccount%2Fdelete', {
       pendingOperation,

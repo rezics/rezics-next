@@ -195,13 +195,13 @@ async function prepare(scenario: Scenario, profile: Profile, locale: Locale) {
     port,
   );
   const disconnect = controller.connect();
-  await controller.loadVersions();
+  await controller.navigateVersions('first');
   if (scenario === 'empty-with-next') {
-    await controller.loadVersions(true);
+    await controller.navigateVersions('next');
   } else if (scenario !== 'large') {
     if (scenario === 'failed-previous' || scenario === 'dirty-copy-review') {
-      await controller.loadVersions(true);
-      await controller.loadVersions(true);
+      await controller.navigateVersions('next');
+      await controller.navigateVersions('next');
     }
     await controller.inspectVersion(versions[scenario === 'comparison' ? 1 : 2]!.exact);
     if (scenario === 'failed-previous') {

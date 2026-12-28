@@ -14,10 +14,11 @@ import { m } from './paraglide/messages.js';
 import {
   issuerSecurityJsonRequest,
   loadSecurityPage,
+  parseSecurityPasskeys,
   type SecurityPageEnvelope,
   type SecurityAdvice,
 } from './security-inventory';
-import { parseSecurityPasskeys, performSecurityAction } from './security-reconciliation';
+import { performSecurityAction } from './security-reconciliation';
 import {
   classifyPasswordChangeReply,
   passwordChangeRequest,
@@ -233,17 +234,10 @@ const registrationReview = createServerFn({ method: 'POST' })
       if (response.status === 401) return { kind: 'signed-out' };
       if (response.status === 403) return { kind: 'denied' };
       if (response.status !== 200) return { kind: 'unavailable' };
-      const passkeys = parseSecurityPasskeys(body);
-      if (!passkeys) return { kind: 'unavailable' };
-      const bodyRecord = body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
-      const hasTruncationFlag = Boolean(bodyRecord && 'truncated' in bodyRecord);
-      const explicitTruncation = bodyRecord?.truncated;
-      if (hasTruncationFlag && typeof explicitTruncation !== 'boolean') return { kind: 'unavailable' };
-      // The legacy list is bounded at 32; without an explicit completeness flag, a full page may be truncated.
-      const truncated =
-        (hasTruncationFlag && explicitTruncation === true) || (!hasTruncationFlag && passkeys.length === 32);
+      const inventory = parseSecurityPasskeys(body);
+      if (!inventory) return { kind: 'unavailable' };
       const after = await authority();
-      return after === 'current' ? { kind: 'ready', passkeys, truncated } : { kind: after };
+      return after === 'current' ? { kind: 'ready', ...inventory } : { kind: after };
     } catch {
       return { kind: 'unavailable' };
     }

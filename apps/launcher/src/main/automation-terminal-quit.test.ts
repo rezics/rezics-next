@@ -75,7 +75,7 @@ import { appendFileSync, existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const log = (value) => appendFileSync(${JSON.stringify(overlayLog)}, value + '\\n');
 const send = (message) => console.log(JSON.stringify({ v: 1, ...message }));
-send({ type: 'ready' });
+send({ type: 'ready', sessionFrameLimit: 32768, shortcut: 'ctrl-shift-space' });
 createInterface({ input: process.stdin }).on('line', (line) => {
   send({ type: 'session-status', sessionId: JSON.parse(line).session.sessionId, attached: true });
 });

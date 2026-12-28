@@ -18,7 +18,7 @@ import { Confirm, Remove } from './confirm';
 import { labels, type Labels } from './copy';
 import { GuideDialog } from './guide';
 import { ImportGuide } from './import-guide';
-import { compareEndings, limits, type Disclosure } from './model';
+import { compareEndings, limits, newCandidate, type Disclosure } from './model';
 import { NextChoice } from './next-choice';
 import { Rules } from './rules';
 import { RankHandoff } from './rank-handoff';
@@ -182,7 +182,7 @@ function Reading({
                 current={current}
                 disabled={paused}
                 exclude={titles.map((item) => item.id)}
-                choose={({ id }) => put({ id, active: 0, editions: [] })}
+                choose={({ id }) => put(newCandidate(id, titles))}
               />
             )}
           </div>

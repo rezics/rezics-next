@@ -145,6 +145,7 @@ for (const adopted of [false, true])
     });
     storePendingOrganizationHandle('replacement-draft');
     storePendingAccountOperationStepUp({
+      submitted: false,
       kind: 'organization',
       operationKey: page.original.operationKey,
       accountId: 'replacement-account',
@@ -167,6 +168,7 @@ test('replacement during final advice cannot consume another descriptor or draft
   await acknowledge(page);
   storePendingOrganizationHandle('replacement-draft');
   storePendingAccountOperationStepUp({
+    submitted: false,
     kind: 'organization',
     operationKey: page.original.operationKey,
     operation: page.original.operation,

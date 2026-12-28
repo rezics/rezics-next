@@ -1,9 +1,5 @@
 import type { PoolClient } from 'pg';
-import {
-  createAssetSaleLedger,
-  type AssetSaleLedgerConfig,
-  type AssetSaleOrder,
-} from '../economy/storage/asset-sale.ts';
+import type { AssetSaleLedger, AssetSaleOrder } from '../economy/asset-sale-contract.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import { periodEnds, periodStatus, type Cadence } from './subscription-period.ts';
@@ -48,9 +44,10 @@ const conflict = (): never => {
   throw new ProblemError('conflict', { detail: 'Review the current subscription and terms.' });
 };
 
-export function walletSubscriptions<T extends Terms>(product: string, config: AssetSaleLedgerConfig) {
-  const { bookId } = config;
-  const ledger = createAssetSaleLedger(config);
+export type SubscriptionLedger = Pick<AssetSaleLedger<PoolClient>, 'bookId' | 'assetId' | 'charge' | 'settle'>;
+
+export function walletSubscriptions<T extends Terms>(product: string, ledger: SubscriptionLedger) {
+  const { bookId } = ledger;
   const query = `SELECT s.*, p.charge_tx FROM commerce.test_subscription s
  JOIN commerce.test_subscription_period p USING(book_id, product, subscription_id, period_id)
  WHERE s.book_id=$1 AND s.product=$2 AND s.buyer_id=$3`;

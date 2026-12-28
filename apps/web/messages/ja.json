@@ -21870,7 +21870,6 @@
   "zone_name_fallback": "読者の言語の名前がある場合はそれを表示し、ない場合は主名称を表示します。",
   "zone_name_invalid": "{language}の名前を1〜80文字で入力してください。マークアップや制御文字は使用できません。",
   "zone_name_language": "主名称の言語",
-  "zone_name_legacy": "名前を編集すると、選択した言語が主言語になります。",
   "zone_name_primary": "主名称",
   "zone_name_remove": "{language}の翻訳を削除",
   "zone_name_translations": "翻訳（任意）",

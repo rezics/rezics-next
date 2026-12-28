@@ -186,6 +186,7 @@ test('Zone pages use closed shared appearance and current viewer access', async 
       revision,
       visibility: 'public',
       labels: body.configuration.labels,
+      primaryLanguage: body.configuration.primaryLanguage,
       appearance: { density: 'comfortable', radius: 'lg', surface: 'cards' },
       navigation: [{ route: '' }, { route: 'about' }],
     });
@@ -202,6 +203,7 @@ test('Zone pages use closed shared appearance and current viewer access', async 
     'id',
     'labels',
     'navigation',
+    'primaryLanguage',
     'revision',
     'visibility',
   ]);

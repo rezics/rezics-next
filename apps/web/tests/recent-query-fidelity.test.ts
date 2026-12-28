@@ -38,13 +38,13 @@ function store(storage: RecentStorage, entries: readonly RecentEntry[], extra: R
   storage.setItem(key, JSON.stringify({ ...JSON.parse(storage.getItem(key) ?? '{}'), ...extra }));
 }
 
-test('local Recent remembers, stores and resumes exact global queries instead of the old 256-unit prefix', () => {
+test('local Recent preserves exact global queries and admits the native text limit', () => {
   const ascii257 = 'a'.repeat(257);
   const ascii512 = 'b'.repeat(512);
   const ascii513 = 'c'.repeat(513);
   const prefix = ascii257.slice(0, NATIVE_RECENT_QUERY_TEXT_LIMIT);
   const astral = `${'d'.repeat(255)}\u{1F642}`;
-  const legacy = '界'.repeat(NATIVE_RECENT_QUERY_TEXT_LIMIT);
+  const nativeLimit = '界'.repeat(NATIVE_RECENT_QUERY_TEXT_LIMIT);
   expect(ascii257.length).toBeGreaterThan(NATIVE_RECENT_QUERY_TEXT_LIMIT);
   expect(isWithinGlobalSearchQueryLimit(ascii512)).toBe(true);
   expect(isWithinGlobalSearchQueryLimit(ascii513)).toBe(false);
@@ -71,10 +71,16 @@ test('local Recent remembers, stores and resumes exact global queries instead of
   expect(nativeRecentEntry(stored[2]!)).toBeUndefined();
   expect(nativeRecentEntry(stored[3]!)?.text).toBe(prefix);
 
-  storage.setItem(recentHistoryKey(bucket), JSON.stringify([{ query: ascii513, visitedAt: 1 }]));
+  storage.setItem(
+    recentHistoryKey(bucket),
+    JSON.stringify({ entries: [{ query: ascii513, visitedAt: 1 }], removed: [] }),
+  );
   expect(readRecentHistory(storage, bucket)).toEqual([]);
-  storage.setItem(recentHistoryKey(bucket), JSON.stringify([{ query: legacy, visitedAt: 1 }]));
-  expect(readRecentHistory(storage, bucket)[0]?.query).toBe(legacy);
+  storage.setItem(
+    recentHistoryKey(bucket),
+    JSON.stringify({ entries: [{ query: nativeLimit, visitedAt: 1 }], removed: [] }),
+  );
+  expect(readRecentHistory(storage, bucket)[0]?.query).toBe(nativeLimit);
 });
 
 test('a long local-only query cannot block native Recent writes, removal or clear', async () => {

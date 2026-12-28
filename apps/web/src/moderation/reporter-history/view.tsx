@@ -15,7 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
@@ -56,7 +56,7 @@ function useReporterHistoryAccess(): Access {
   const cache = useQueryClient();
   const session = useSession();
   const hydrated = useSyncExternalStore(idleSubscribe, browserReady, serverReady);
-  const lifetime = viewerExposureLifetime(cache);
+  const lifetime = browserObservation(cache);
   const admission = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const observation = admission.state === 'signed-in' ? admission.observation : undefined;
   const exposure = useQuery(

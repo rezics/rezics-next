@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import {
   createRenameAttempt,
-  readRenameContinuation,
+  readRenameContinuationState,
   saveRenameContinuation,
   runRenameAttempt,
   RENAME_PROFILE,
@@ -165,22 +165,23 @@ test('a first known refusal is discardable, while refusal after a lost send pres
   );
   const { host, selected } = await savedReview();
   await send(host);
-  expect(readRenameContinuation()).toBeNull();
+  expect(readRenameContinuationState()).toEqual({ kind: 'absent' });
   expect(host.querySelector('[data-rename-history]')).toBeNull();
   await close?.();
   close = undefined;
   response = 503;
   const second = await savedReview();
   await send(second.host);
-  const saved = readRenameContinuation();
+  const saved = readRenameContinuationState();
+  if (saved.kind !== 'valid') throw new Error('Expected the pending rename');
   response = 403;
   await send(second.host);
   expect(second.host.textContent).toContain(m.auth_rename_unknown());
   expect(second.host.textContent).not.toContain('private_');
   expect(second.host.textContent).not.toContain(target.accountId);
   expect(second.host.querySelector('form')).toBeNull();
-  expect(readRenameContinuation()).toEqual(saved);
-  expect(saved?.operationKey).not.toBe(selected.operationKey);
+  expect(readRenameContinuationState()).toEqual(saved);
+  expect(saved.value.operationKey).not.toBe(selected.operationKey);
 });
 
 for (const authority of ['refused', 'signed-out', 'management-auth-required', 'replacement', 'unavailable'] as const)
@@ -214,7 +215,10 @@ for (const authority of ['refused', 'signed-out', 'management-auth-required', 'r
     expect(host.textContent).not.toContain(target.accountId);
     expect(host.querySelector('form')).toBeNull();
     expect(host.contains(document.activeElement)).toBe(true);
-    expect(readRenameContinuation()?.operationKey).toBe(selected.operationKey);
+    expect(readRenameContinuationState()).toMatchObject({
+      kind: 'valid',
+      value: { operationKey: selected.operationKey },
+    });
   });
 
 test('an acknowledged command with unavailable readback is distinct and only explicit current review follows', async () => {
@@ -229,7 +233,7 @@ test('an acknowledged command with unavailable readback is distinct and only exp
   await send(host);
   expect(host.textContent).toContain(m.auth_rename_acknowledged());
   expect(host.textContent).not.toContain(m.auth_rename_unknown());
-  expect(readRenameContinuation()).toBeNull();
+  expect(readRenameContinuationState()).toEqual({ kind: 'absent' });
   await flush(() => host.querySelector('button')!.click());
   expect(writes).toBe(1);
 });
@@ -266,7 +270,10 @@ test('cached return hides private DOM, aborts reads and requires released curren
   });
   expect(host.textContent).toContain(m.auth_rename_unknown());
   expect(host.querySelector('form')).toBeNull();
-  expect(readRenameContinuation()?.operationKey).toBe(selected.operationKey);
+  expect(readRenameContinuationState()).toMatchObject({
+    kind: 'valid',
+    value: { operationKey: selected.operationKey },
+  });
 });
 
 test('same-turn read Retry is single-flight and retirement ignores released pending advice', async () => {
@@ -303,13 +310,16 @@ test('a later conflicting handle preserves unknown work; a replacement draft can
   current = { kind: 'ready', target: { ...target, handle: 'concurrent' } };
   await send(host);
   expect(host.textContent).toContain(m.auth_rename_unknown());
-  expect(readRenameContinuation()?.operationKey).toBe(selected.operationKey);
+  expect(readRenameContinuationState()).toMatchObject({
+    kind: 'valid',
+    value: { operationKey: selected.operationKey },
+  });
   const newer = createRenameAttempt({ ...target, handle: 'concurrent' }, 'newer')!;
   newer.submitted = true;
   window.sessionStorage.setItem('rezics.account-rename.pending', JSON.stringify(newer));
   await flush(() => host.querySelector<HTMLButtonElement>('button[type=button]:last-child')!.click());
   expect(host.querySelector('form')).toBeNull();
-  expect(readRenameContinuation()).toEqual(newer);
+  expect(readRenameContinuationState()).toEqual({ kind: 'valid', value: newer });
   expect(host.textContent).toContain(m.auth_rename_unavailable());
   expect(host.textContent).toContain(m.auth_rename_unknown());
 });
@@ -394,7 +404,7 @@ test('failed submitted-marker persistence keeps the original live unknown throug
   });
   try {
     await send(host);
-    expect(readRenameContinuation()?.submitted).toBe(false);
+    expect(readRenameContinuationState()).toMatchObject({ kind: 'valid', value: { submitted: false } });
     current = { kind: 'unavailable' };
     const reload = () => flush(() => host.querySelector<HTMLButtonElement>('button[type=button]:last-child')!.click());
     await reload();
@@ -405,7 +415,10 @@ test('failed submitted-marker persistence keeps the original live unknown throug
     await flush(() => host.querySelector<HTMLInputElement>('#rename-confirm')!.click());
     await send(host);
     expect(writes).toBe(2);
-    expect(readRenameContinuation()?.operationKey).toBe(selected.operationKey);
+    expect(readRenameContinuationState()).toMatchObject({
+      kind: 'valid',
+      value: { operationKey: selected.operationKey },
+    });
     expect(host.textContent).toContain(m.auth_rename_unknown());
   } finally {
     if (descriptor) Object.defineProperty(window, 'sessionStorage', descriptor);
@@ -420,13 +433,13 @@ test('retirement during post-acknowledgement readback retains acknowledgement an
   const { host } = await savedReview(async () => (++reads === 3 ? observation.promise : ready()));
   await send(host);
   expect(reads).toBe(3);
-  expect(readRenameContinuation()).toBeNull();
+  expect(readRenameContinuationState()).toEqual({ kind: 'absent' });
   const replacement = createRenameAttempt({ ...target, accountId: 'replacement' }, 'other')!;
   saveRenameContinuation(replacement);
   await flush(() => window.dispatchEvent(new dom.Event('pagehide')));
   expect(host.textContent).toContain(m.auth_rename_acknowledged());
   expect(host.textContent).not.toContain('private_');
   await flush(() => observation.resolve(ready()));
-  expect(readRenameContinuation()).toEqual(replacement);
+  expect(readRenameContinuationState()).toEqual({ kind: 'valid', value: replacement });
   expect(host.textContent).toContain(m.auth_rename_acknowledged());
 });

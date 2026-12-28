@@ -457,7 +457,8 @@ the selected version. If it was deleted, **Save a copy** starts a separate one.
 
 The [local store](research/project-store.ts) reads one directory of up to 32 names
 of at most 64 characters per viewer. Each entry includes a stable ID, version, time
-and source count. Sync validates a complete snapshot of the account's named
+and source count. A committed save or removal signals sync for its owner even if
+the project view just closed. Sync validates a complete snapshot of the account's named
 working files (up to 80 KiB each or an empty project). Opening a project
 requests up to four exact readings. Sync excludes fetched text, publication
 titles, session data and public choices.

@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../../src/access/gates/catalogue.ts';
 import { createEconomyLedger } from '../../../src/economy/ledger.ts';
-import type { AssetSaleLedgerConfig } from '../../../src/economy/storage/asset-sale.ts';
+import type { AssetSaleLedgerConfig } from '../../../src/economy/asset-sale-contract.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
 import { bookFixtureDatabase } from './book-reconciliation-native.ts';
 

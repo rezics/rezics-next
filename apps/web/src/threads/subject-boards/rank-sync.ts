@@ -88,10 +88,9 @@ export function rankAdapter(account: BoardAccount): SyncAdapter {
   };
 }
 
-export async function changeBoard(account: BoardAccount | undefined, change: BoardChange) {
-  const result = await savedBoards(account, change);
-  if (account && result.kind === 'ready' && account.current()) syncChanged(account.owner, area);
-  return result;
+export function changeBoard(account: BoardAccount | undefined, change: BoardChange) {
+  // Retirement suppresses stale board results, but a completed write still belongs to its original owner.
+  return savedBoards(account, change, account ? () => syncChanged(account.owner, area) : undefined);
 }
 
 // Only standalone Rank provides an account. The shared Post picker stays browser-only.

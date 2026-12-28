@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FollowControl, followAction } from '../src/library/follow-control';
 import {
-  loadFollowState,
+  loadCurrentFollowState,
   readFollowRecord,
   writeFollowRecord,
   type FollowTargetType,
@@ -153,7 +153,9 @@ test('dependency, concealed target, revocation, key conflict and CSRF failures r
     ok: false,
     reason: 'forbidden',
   });
-  expect(await loadFollowState(client, new Request('https://site.example.test/page'), {}, targetId)).toEqual({
+  expect(
+    (await loadCurrentFollowState(client, new Request('https://site.example.test/page'), {}, targetId)).edge,
+  ).toEqual({
     state: 'signed-out',
   });
   expect(reads).toBe(before);

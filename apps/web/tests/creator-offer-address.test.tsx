@@ -21,21 +21,20 @@ const other = '019a2100-0000-7000-8000-000000000002';
 const render = (props: Parameters<typeof CreatorOfferAddressPage>[0]) =>
   renderToStaticMarkup(createElement(CreatorOfferAddressPage, props));
 
-test('repeated selectors never pick an edition or page, while valid aliases and opaque positions retain exact identity', () => {
-  for (const aliases of [
+test('ambiguous selectors stop navigation while one edition ID or opaque position retains its exact identity', () => {
+  for (const selectors of [
     { editionId: [edition, edition] },
+    { contentEditionId: edition },
+    { editionId: edition, contentEditionId: edition },
     { contentEditionId: [edition, other] },
     { editionId: edition, contentEditionId: [edition] },
   ]) {
-    const search = creatorEditionSearch(aliases);
-    expect(search.contentEditionId).toBeUndefined();
+    const search = creatorEditionSearch(selectors);
+    expect(search.editionId).toBeUndefined();
     expect(search.addressIssue?.requested).toContain(edition);
   }
   expect(creatorEditionSearch({ editionId: edition.toUpperCase() })).toEqual({
-    contentEditionId: edition.toUpperCase(),
-  });
-  expect(creatorEditionSearch({ editionId: edition, contentEditionId: edition })).toEqual({
-    contentEditionId: edition,
+    editionId: edition.toUpperCase(),
   });
   expect(creatorOffersSearch({ cursor: ['signed', 'signed'] }).addressIssue?.requested).toContain(
     '["signed","signed"]',
@@ -71,7 +70,7 @@ test('served malformed addresses skip private loaders and expose deliberate loca
         expect(html).toContain(edition);
         expect(html).toContain(other);
         expect(html).toContain('action="/ja/creator/offers/new" method="get"');
-        expect(html).toContain('name="contentEditionId"');
+        expect(html).toContain('name="editionId"');
         expect(html).toContain('required=""');
         expect(html).not.toContain('value=');
         expect(html).not.toContain('idempotencyKey');
@@ -92,7 +91,8 @@ test('pending selectors are visible and escaped; a valid denied edition remains 
       { readMetadata: async () => ({ state: 'refused' }) } as never,
       {} as never,
       'Bearer current',
-      search.contentEditionId,
+      search.editionId,
+      other,
     ),
   ).toEqual({ kind: 'denied' });
   for (const kind of ['editor', 'list'] as const) {

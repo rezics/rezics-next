@@ -71,17 +71,20 @@ async function digest(file: string): Promise<string | undefined> {
   return checksum(file, 'sha1');
 }
 
-function outputRecordPath(versionRoot: string, sha256?: string) {
-  return join(versionRoot, sha256 === undefined ? 'outputs.json' : `outputs-${sha256}.json`);
+function outputRecordPath(versionRoot: string, sha256: string) {
+  return join(versionRoot, `outputs-${sha256}.json`);
 }
 
-async function readOutputHashes(versionRoot: string, sha256?: string) {
-  if (sha256 !== undefined && (typeof sha256 !== 'string' || !Sha256.test(sha256))) return undefined;
-  const file = outputRecordPath(versionRoot, sha256);
+async function readOutputHashes(versionRoot: string, sha256: string | undefined) {
+  if (typeof sha256 !== 'string' || !Sha256.test(sha256)) return;
+  return readOutputs(outputRecordPath(versionRoot, sha256), sha256);
+}
+
+async function readOutputs(file: string, expected?: string) {
   const info = await fileInfo(file);
   if (!info?.isFile() || info.size > 1_000_000) return undefined;
   const bytes = await readFile(file);
-  if (sha256 !== undefined && createHash('sha256').update(bytes).digest('hex') !== sha256) return undefined;
+  if (expected && createHash('sha256').update(bytes).digest('hex') !== expected) return undefined;
   try {
     const parsed = v.safeParse(OutputHashes, JSON.parse(bytes.toString('utf8')));
     return parsed.success ? parsed.output : undefined;
@@ -152,10 +155,10 @@ async function processLoader(
   java: string,
   downloads: MinecraftDownloads,
   vanilla: ResolvedVersion,
-  record: { versionRoot: string; previousSha256: string | undefined },
+  record: { versionRoot: string; previous: MinecraftInstallation | undefined },
 ) {
   const { signal } = downloads;
-  const { versionRoot, previousSha256 } = record;
+  const { versionRoot } = record;
   const staging = join(folder.root, 'processor-staging');
   const stagingInfo = await fileInfo(staging);
   if (stagingInfo) {
@@ -166,8 +169,11 @@ async function processLoader(
       if (entry.isDirectory() && processorStageId.test(entry.name)) await reclaimLocalTree(join(staging, entry.name));
     }
   }
-  const cache = outputRecordPath(versionRoot);
-  const previous = (await readOutputHashes(versionRoot, previousSha256)) ?? {};
+  // A first preparation can resume its incomplete processors. Only the pinned list can repair an installation.
+  const cache = join(versionRoot, 'processor-progress.json');
+  const previous = record.previous
+    ? await readOutputHashes(versionRoot, record.previous.loaderOutputsSha256)
+    : await readOutputs(cache);
   const verified: Record<string, string> = {};
   for (const processor of resolveProcessors('client', profile, folder)) {
     signal.throwIfAborted();
@@ -195,7 +201,7 @@ async function processLoader(
       const authoritative = mappings?.sha1 || sha1;
       if (authoritative && !Sha1.test(authoritative))
         throw new Error('The loader supplied an invalid output checksum.');
-      const expected = authoritative || verified[name] || previous[name];
+      const expected = authoritative || verified[name] || previous?.[name];
       return {
         path,
         name,
@@ -343,8 +349,8 @@ export async function prepareForgeLoader({
     const batch = libraries.slice(start, start + 16);
     await installMinecraftLibraries(batch, folder, downloads);
   }
-  const previousSha256 = previousInstallation?.versionId === id ? previousInstallation.loaderOutputsSha256 : undefined;
-  const outputs = await processLoader(profile, folder, java, downloads, vanilla, { versionRoot, previousSha256 });
+  const previous = previousInstallation?.versionId === id ? previousInstallation : undefined;
+  const outputs = await processLoader(profile, folder, java, downloads, vanilla, { versionRoot, previous });
   const loaderOutputsSha256 = createHash('sha256').update(JSON.stringify(outputs)).digest('hex');
   if (!(await readOutputHashes(versionRoot, loaderOutputsSha256))) {
     await writeJson(outputRecordPath(versionRoot, loaderOutputsSha256), outputs);

@@ -95,9 +95,6 @@ type ScopedReportPage = {
 export type WorkbenchNativeSource = {
   history?: HistorySource;
   directory?: ModerationDirectorySource;
-  /** Compatibility for older callers; discovery never calls either membership-derived source. */
-  realms?: (cursor?: string) => Promise<{ items: WorkbenchDirectoryItem[]; next: string | null }>;
-  boards?: (realmId: string, cursor?: string) => Promise<{ items: WorkbenchDirectoryItem[]; next: string | null }>;
   boardReports: (
     boardId: string,
     cursor: string | undefined,

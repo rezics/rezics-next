@@ -1,3 +1,4 @@
+import { installedPanel } from './fixtures/installed-panel.ts';
 import type { PackageInstallProgress, Session } from '@rezics/launcher-contract';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
@@ -616,7 +617,6 @@ test.skipIf(process.platform === 'win32')(
     const extensions = join(dataDir, 'extensions');
     await mkdir(extensions);
     const entries = ['fixture.disabled', 'fixture.retained'].map((id) => ({
-      id,
       title: id,
       version: '1.0.0',
       releaseId: 'guide',
@@ -624,7 +624,7 @@ test.skipIf(process.platform === 'win32')(
       enabled: true,
       requires: [],
       conflicts: [],
-      panel: { id, title: id, text: 'Guide', destination: 'guide' as const },
+      ...installedPanel({ id, title: id, text: 'Guide', destination: 'guide' }),
     }));
     await writeFile(join(extensions, 'installed.json'), JSON.stringify({ packages: entries }));
 

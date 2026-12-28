@@ -140,14 +140,12 @@ them. Full Content order-scope and History durable-work composition remain open.
 
 ## Authored names
 
-Saved configurations use `ZoneConfiguration`: a bounded partial language map plus optional
-`primaryLanguage` inside the existing versioned configuration JSON. Explicit primary names admit a
-single authored language and optional translations; legacy eight-name configurations remain valid
-without rewriting. `validateZoneConfiguration` retains all page, scope, text and closed-field checks;
-`validateZoneStarter` and generic Composition label validation are unchanged. Native commands keep
-ordinary authorization, sealed replay, CAS and one-partition writes. No separate rename operation or
-translation service is introduced. Public metadata carries the primary language only through the
-existing withholding filter. Zone readers and owner surfaces share `pickZoneName` over disclosed maps.
+Every create and full replacement requires a supported `primaryLanguage` and its authored name in
+`ZoneConfiguration`. Other translations are optional. `validateZoneConfiguration` checks the complete
+configuration. Definition starters retain their own eight-name format under `validateZoneStarter`.
+Native commands keep ordinary authorization, sealed replay, CAS and one-partition writes.
+Public metadata and directory entries always carry `primaryLanguage`, with `null` when the
+language is withheld. Zone readers and owner surfaces share `pickZoneName` over disclosed maps.
 
 The naming journey is authored in `test/zones/naming.test.ts` using the existing real resource fixture.
 Its native execution, growth evidence, browser interaction and captures remain deferred; workspace typing

@@ -105,7 +105,8 @@ mock.module('../src/library/activity/progress/progress-server', () => ({
     return work.promise;
   },
 }));
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { LibraryApplicationContext } = await import('../src/library/application');
 const { libraryApplication } = await import('../src/session/library-application');
 const { createRoot } = await import('react-dom/client');
@@ -113,7 +114,8 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { within } = await import('@testing-library/dom');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { CurrentViewerProgressIndexPage, ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
+const { CurrentViewerProgressIndexPage, ProgressIndexPage } =
+  await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;
@@ -191,7 +193,7 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
   let loader = initial;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, viewer());
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stop = lifetime.subscribe(() => {});
   const admit = (admitted = ['reading_progress']) => {
     const snapshot = lifetime.getSnapshot();

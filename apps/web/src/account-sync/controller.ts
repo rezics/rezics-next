@@ -10,6 +10,9 @@ import {
   SyncRace,
   type Decision,
   scope,
+  setSyncEnabled,
+  syncAllowed,
+  deliveryHints,
   journal,
   clearRemote,
   reconcile,
@@ -36,17 +39,6 @@ export function registerDispatcher(owner: string, schedule: () => void) {
 
 const disabled = () => false;
 const idle = () => off;
-export function syncAllowed(key: string) {
-  try {
-    if (!key) return false;
-    // An account starts with automatic sync. Pausing must outlive a reload,
-    // a sign-out and any clear observed in another browser.
-    const choice = localStorage.getItem(key);
-    return choice === null || choice === 'enabled';
-  } catch {
-    return false;
-  }
-}
 export function signedIn(owner: string) {
   const { client } = browserSessionOwner.getSnapshot();
   if (!client) return false;
@@ -166,14 +158,17 @@ class Controller {
   enable(value: boolean) {
     this.cancel();
     try {
-      if (value) localStorage.setItem(this.key, 'enabled');
-      else localStorage.setItem(this.key, 'paused');
+      setSyncEnabled(this.key, value);
     } catch {
       this.publish({ ...off, status: 'error' });
       return;
     }
     this.publish(value ? { enabled: true, status: 'working', conflicts: [] } : off);
-    if (value) this.wake();
+    if (value) {
+      this.wake();
+      // Pausing every category stops periodic checks. This tab gets no storage event for its own resume.
+      dispatchers.get(this.owner)?.();
+    }
   }
   check = () => {
     if (!dispatchers.has(this.owner)) this.wake();
@@ -257,7 +252,7 @@ class Controller {
         // Pause before forgetting the previous generation. An interrupted reset must never
         // make an old device appear to be starting its first upload.
         try {
-          localStorage.setItem(this.key, 'paused');
+          setSyncEnabled(this.key, false);
           const history = await journal(this.key, signal);
           await journal(this.key, signal, { stamp: history.stamp, rows: new Map() });
           if (!signal.aborted) this.publish({ ...off, status: 'reset' });
@@ -334,17 +329,30 @@ export async function runSelection(adapter: SyncAdapter) {
 }
 
 export function syncChanged(owner: string, area: SyncArea) {
+  if (!owner) return;
   const key = scope({ owner, area });
-  active.get(key)?.localChange();
-  if (signedIn(owner)) {
-    try {
-      localStorage.setItem(key + ':dirty', crypto.randomUUID());
-      if (!syncAllowed(key)) return;
-      if (!active.has(key)) dispatchers.get(owner)?.();
-      localStorage.setItem(key + ':changed', crypto.randomUUID());
-    } catch {
-      /* Other tabs refresh on focus. */
-    }
+  // The transaction can commit after sign-out. Keep the hint with its original owner.
+  try {
+    localStorage.setItem(key + ':edit', crypto.randomUUID());
+  } catch {
+    // IndexedDB has a separate quota. Keep a committed offline edit discoverable
+    // when the last available Web Storage space went to the product itself.
+    void deliveryHints(owner, { pending: area })
+      .then(() => {
+        if (signedIn(owner) && syncAllowed(key)) dispatchers.get(owner)?.();
+      })
+      .catch(() => {
+        // An open product can still reconcile if neither store can keep the hint.
+      });
+  }
+  if (!signedIn(owner) || !syncAllowed(key)) return;
+  const controller = active.get(key);
+  if (controller) controller.localChange();
+  else dispatchers.get(owner)?.();
+  try {
+    localStorage.setItem(key + ':changed', crypto.randomUUID());
+  } catch {
+    // Other tabs refresh on focus.
   }
 }
 
@@ -404,8 +412,7 @@ export function useDeviceSelection(owner: string) {
         const key = scope({ owner, area });
         const manager = active.get(key);
         if (manager) manager.enable(next.has(area));
-        else if (next.has(area)) localStorage.setItem(key, 'enabled');
-        else localStorage.setItem(key, 'paused');
+        else setSyncEnabled(key, next.has(area));
         if (syncAllowed(key) !== next.has(area)) return false;
       }
       return true;

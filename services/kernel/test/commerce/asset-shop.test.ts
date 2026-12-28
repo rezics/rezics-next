@@ -3,7 +3,7 @@ import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
-import { createAssetShop } from '../../src/commerce/asset-shop.ts';
+import { createAssetShop } from '../../src/composition/asset-shop.ts';
 import { periodEnds } from '../../src/commerce/subscription-period.ts';
 import { readAssetShopConfig } from '../../src/composition/asset-shop.ts';
 import { prepareStock } from '../../scripts/asset-shop-catalogue.ts';

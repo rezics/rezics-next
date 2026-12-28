@@ -134,10 +134,8 @@ primary. If the primary has been withheld, the public shell carries `primaryLang
 A readable requested translation can still win. Otherwise leave the name absent. Never infer
 the hidden language from another translation or the private configuration.
 
-Configurations without a primary require all eight names. For this shape only, use
-`en`, `zh-Hant`, `zh-Hans`, `ja`, `ko`, `de`, `fr`, `es` as fallback order.
-Omitting a previously set primary during replacement preserves that primary. Only an explicit
-choice changes it. Omission in the public shell means the site has no explicit primary.
+Include the primary language on every create and replacement, even when all eight names
+are present. Choose it when copying a definition starter into a saved configuration.
 An empty disclosed name map remains valid. Introductions have [separate limits](../zones.md#public-directory).
 
 Before saving a site rename, show the changed names by language, including removed translations.

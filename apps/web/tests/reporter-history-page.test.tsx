@@ -110,7 +110,8 @@ test('mounted history replaces one page, retries the exact cursor, links exact s
 
   const { ReporterHistoryCurrent, ReporterHistoryPage } = await import('../src/moderation/reporter-history/view');
   const { sessionQuery } = await import('../src/session/query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -119,7 +120,7 @@ test('mounted history replaces one page, retries the exact cursor, links exact s
     subject: 'reporter-account',
     csrfToken: 'credential',
   });
-  const exposureOwner = viewerExposureLifetime(cache);
+  const exposureOwner = browserObservation(cache);
   const releaseExposure = exposureOwner.subscribe(() => {});
   const admission = exposureOwner.getSnapshot();
   if (admission.state !== 'signed-in') throw new Error('The mounted test needs its prepared browser account');

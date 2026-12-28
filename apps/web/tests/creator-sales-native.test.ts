@@ -34,17 +34,23 @@ mock.module('cloudflare:workers', () => ({
     },
   },
 }));
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({ server: (handler: unknown) => ({ client: () => handler }) }),
+}));
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => currentRequest,
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
-const { readCreatorSales, readCreatorSalesCurrent, creatorSalesSearch } = await import('../src/checkout/creator-sales');
+const { readCreatorSalesCurrent, creatorSalesSearch } = await import('../src/checkout/creator-sales');
 const { CreatorSalesPage } = await import('../src/checkout/creator-sales-page');
-const { setLocale } = await import('../src/paraglide/runtime.js');
 const request = (credential = 'creator') =>
   new Request('https://site.test/en/creator/sales', {
     headers: { authorization: `Bearer ${credential}` },
+  });
+const sessionRequest = () =>
+  new Request('https://site.test/en/creator/sales', {
+    headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
   });
 const page = (sales: unknown[] = [creatorSaleFixture]) => ({ sales, next: null, projectionState: 'ready' });
 const render = (data: CreatorSalesData, cursor?: string) =>
@@ -62,28 +68,27 @@ describe("Creator's real private sales history page and statement navigation", (
     // Illustrative wire responses exercise the real default composition, not native authorization proof.
     const fetcher = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const call = new Request(input, init);
+      if (new URL(call.url).pathname === '/v1/platform/exposure')
+        return Response.json({ admitted: ['commerce_sale.list'] });
       calls.push(call);
       return Response.json(
         calls.length === 1 ? { ...page(), next: 'signed+next/=' } : page(creatorSalesPersonas.otherCreator.sales),
       );
     });
     try {
-      const sessionRequest = () =>
-        new Request('https://site.test/en/creator/sales', {
-          headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-        });
       currentRequest = sessionRequest();
       responseHeaders = new Headers();
-      const first = await readCreatorSales({
+      const { page: first } = await readCreatorSalesCurrent({
         data: creatorSalesSearch({ cursor: 'signed+current/=', creatorAccountId: 'foreign', limit: 100 }),
       });
       expect(first).toEqual({ kind: 'ready', ...page(), next: 'signed+next/=' });
       expect(responseHeaders.get('cache-control')).toBe('private, no-store');
       expect(responseHeaders.get('x-robots-tag')).toBe('noindex, nofollow');
       if (first.kind !== 'ready' || first.next === null) throw new Error('Expected signed continuation');
+      sessionSubject = 'other';
       sessionAccessToken = 'other-current-creator';
       currentRequest = sessionRequest();
-      const second = await readCreatorSales({ data: { cursor: first.next } });
+      const { page: second } = await readCreatorSalesCurrent({ data: { cursor: first.next } });
       expect(second).toEqual({ kind: 'ready', ...page(creatorSalesPersonas.otherCreator.sales) });
       expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/v1/commerceSales', '/v1/commerceSales']);
       expect(calls.map((call) => Object.fromEntries(new URL(call.url).searchParams))).toEqual([
@@ -102,6 +107,7 @@ describe("Creator's real private sales history page and statement navigation", (
       }
       expect(JSON.stringify([first, second])).not.toMatch(/Bearer|private-csrf|current-creator/);
     } finally {
+      sessionSubject = 'creator';
       sessionAccessToken = 'current-creator';
       fetcher.mockRestore();
     }
@@ -112,7 +118,10 @@ describe("Creator's real private sales history page and statement navigation", (
     let body: unknown = null;
     const calls: Request[] = [];
     const fetcher = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      calls.push(new Request(input, init));
+      const call = new Request(input, init);
+      if (new URL(call.url).pathname === '/v1/platform/exposure')
+        return Response.json({ admitted: ['commerce_sale.list'] });
+      calls.push(call);
       return Response.json(body, { status, headers: { location: 'https://elsewhere.test/private' } });
     });
     const cases = [
@@ -127,17 +136,17 @@ describe("Creator's real private sales history page and statement navigation", (
       { status: 200, body: { ...page(), next: '' }, expected: { kind: 'unavailable' } },
       { status: 202, body: page([]), expected: { kind: 'unavailable' } },
       {
-        status: 202,
+        status: 200,
         body: { ...page([]), projectionState: 'preparing' },
         expected: { kind: 'ready', ...page([]), projectionState: 'preparing' },
       },
     ];
     try {
-      currentRequest = request();
+      currentRequest = sessionRequest();
       for (const result of cases) {
         status = result.status;
         body = result.body;
-        const data = await readCreatorSales({ data: { cursor: 'signed+retry/=' } });
+        const { page: data } = await readCreatorSalesCurrent({ data: { cursor: 'signed+retry/=' } });
         expect(data).toEqual(result.expected);
         if (data.kind === 'ready') {
           const html = render(data);
@@ -163,12 +172,12 @@ describe("Creator's real private sales history page and statement navigation", (
     });
     try {
       currentRequest = new Request('https://site.test/en/creator/sales');
-      expect(await readCreatorSales({ data: {} })).toEqual({ kind: 'denied' });
+      expect((await readCreatorSalesCurrent({ data: {} })).page).toEqual({ kind: 'denied' });
       sessionActive = false;
       currentRequest = new Request('https://site.test/en/creator/sales', {
         headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
       });
-      expect(await readCreatorSales({ data: {} })).toEqual({ kind: 'denied' });
+      expect((await readCreatorSalesCurrent({ data: {} })).page).toEqual({ kind: 'denied' });
       expect(fetcher).not.toHaveBeenCalled();
     } finally {
       sessionActive = true;
@@ -189,10 +198,6 @@ test('served current sales binds one session preparation, gate, empty page and s
         : { sales: [], next: null, projectionState: 'preparing' },
     );
   });
-  const sessionRequest = () =>
-    new Request('https://site.test/en/creator/sales', {
-      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-    });
   try {
     const before = preparations;
     currentRequest = sessionRequest();

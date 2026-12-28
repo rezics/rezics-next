@@ -1269,11 +1269,12 @@ test('only an explicit original Subject on a matching Realm return supplies a cu
 });
 
 async function mountModelFilter(linked = false) {
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const transport = await import('../src/community/realm-community/managed-transport');
   const { m } = await import('../src/paraglide/messages.js');
   const client = await queryClientWith(ownerA);
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const stop = readers.subscribe(() => {});
   const viewer = readers.getSnapshot();
   if (viewer.state !== 'signed-in') throw new Error('Missing writer');
@@ -1310,11 +1311,12 @@ async function mountModelFilter(linked = false) {
 }
 
 test('a public Realm question keeps the selection for a writer with only public directory access', async () => {
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { publicDiscussionExposureKey } = await import('../src/kernel/exposure');
   const { m } = await import('../src/paraglide/messages.js');
   const client = await queryClientWith(ownerA);
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const stop = readers.subscribe(() => {});
   const viewer = readers.getSnapshot();
   if (viewer.state !== 'signed-in') throw new Error('Missing writer');

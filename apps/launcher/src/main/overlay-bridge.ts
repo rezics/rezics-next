@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { defaultOverlayShortcut, overlayFrameLimit } from '@rezics/launcher-contract';
+import { defaultOverlayShortcut } from '@rezics/launcher-contract';
 import type { DestinationId, OverlayPreferences, OverlayShortcut, Session } from '@rezics/launcher-contract';
 import type { OverlayFailure, OverlayStatus } from '../shared/desktop';
 import { encodeOverlaySession, readOverlayFrames } from './overlay-frames';
@@ -10,7 +10,6 @@ type Sidecar = {
   sessionId: string;
   shortcut: OverlayShortcut;
   phase: 'starting' | 'attaching' | 'ready' | 'retiring';
-  sessionFrameLimit: number;
   writingSnapshot?: boolean;
   refreshPending?: boolean;
   exited?: true;
@@ -158,7 +157,7 @@ export class OverlayBridge {
       this.#publish({ state: 'failed', reason: 'startup', sessionId, shortcut });
       return;
     }
-    const sidecar: Sidecar = { child, sessionId, shortcut, phase: 'starting', sessionFrameLimit: overlayFrameLimit };
+    const sidecar: Sidecar = { child, sessionId, shortcut, phase: 'starting' };
     this.#sidecar = sidecar;
     sidecar.timer = setTimeout(() => this.#fail(sidecar, 'timeout'), 12_000).unref();
     child.stdout.on(
@@ -172,11 +171,10 @@ export class OverlayBridge {
             this.#fail(sidecar, frame.runtimeDetected ? 'webview2-startup' : 'webview2');
         } else if (frame.type === 'ready') {
           if (sidecar.phase !== 'starting' || sidecar.exited) return;
-          if ((frame.shortcut ?? defaultOverlayShortcut) !== shortcut) {
+          if (frame.shortcut !== shortcut) {
             this.#fail(sidecar, 'shortcut-mismatch');
             return;
           }
-          sidecar.sessionFrameLimit = frame.sessionFrameLimit ?? overlayFrameLimit;
           sidecar.phase = 'attaching';
           this.#send(sidecar);
         } else if (frame.type === 'session-status') {
@@ -264,7 +262,7 @@ export class OverlayBridge {
       sidecar.refreshPending = true;
       return;
     }
-    const frame = encodeOverlaySession(this.#session, sidecar.sessionFrameLimit);
+    const frame = encodeOverlaySession(this.#session);
     if (frame === undefined) {
       this.#fail(sidecar, 'session');
       return;

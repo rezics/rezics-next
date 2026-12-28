@@ -1,18 +1,13 @@
-import { QueryClient, queryOptions } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import type { BrowserReader } from '../reader/lifetime/index';
 import type { SessionEnv } from '../session/client';
 import type { ExposureReadState } from './exposure-read';
 
 export type { ExposureReadState } from './exposure-read';
 export type ViewerExposure = { subject: string | null; admitted: readonly string[]; state?: ExposureReadState };
-export type ViewerObservation = { subject: string; id: number };
-export type ViewerExposureSnapshot =
-  | { state: 'unknown' | 'inactive' | 'signed-out' }
-  | { state: 'signed-in'; observation: ViewerObservation };
-
 const closedExposure: ViewerExposure = { subject: null, admitted: [], state: 'unavailable' };
-const closedSnapshot: ViewerExposureSnapshot = { state: 'unknown' };
 
 function expectedSubject(value: unknown): string {
   if (typeof value !== 'string' || !value || value.length > 256) throw new Error('Invalid viewer');
@@ -40,7 +35,7 @@ export const readViewerExposure = createServerFn({ method: 'GET' })
     }
   });
 
-export function viewerExposureQuery(observation: ViewerObservation | undefined) {
+export function viewerExposureQuery(observation: BrowserReader | undefined) {
   return queryOptions({
     queryKey: observation
       ? (['exposure', 'viewer', observation.subject, observation.id] as const)
@@ -54,6 +49,3 @@ export function viewerExposureQuery(observation: ViewerObservation | undefined) 
     refetchOnReconnect: false,
   });
 }
-
-// Compatibility for operation callers; session owns observation and retirement.
-export { browserObservation as viewerExposureLifetime } from '../reader/lifetime/index';

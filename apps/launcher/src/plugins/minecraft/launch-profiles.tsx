@@ -99,10 +99,6 @@ function ProfileControls({ api, instanceId, openInstallation, read }: ProfilePro
       </p>
     );
   }
-  if (status.state === 'unverified')
-    return openInstallation ? null : (
-      <p className="muted">No saved profile checksums. Use Verify and repair online to record them.</p>
-    );
   const target = status.state === 'repairable' ? status : undefined;
   const installation = requiredInstallation(status, online);
   const title =

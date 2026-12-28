@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { testDatabase } from '../scripts/database.ts';
 import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
 import { ERASURE_PAGE_SIZE, nativeErasurePage, startNativeErasure } from '../src/erasure-native.ts';
-import { NATIVE_PHASE_END } from '../src/erasure-role-upgrade.ts';
+import { NATIVE_PHASE_END } from '../src/erasure-phases.ts';
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
 import { consumableGrowth } from './support/consumable-growth.ts';
 import {

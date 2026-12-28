@@ -62,6 +62,7 @@ test('a scoped Subject view returns to its Zone overview through its compact tit
         id: zoneId,
         revision: '1',
         labels: { en: 'Reading Room' },
+        primaryLanguage: 'en',
         visibility: 'public',
         appearance: {},
         navigation: [],

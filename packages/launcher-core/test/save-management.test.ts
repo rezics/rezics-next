@@ -335,16 +335,12 @@ test('checks local restore and export without replacing a world or publishing a 
   expect(await readdir(join(world, 'empty'))).toEqual([]);
 
   const manifest = join(instance, 'snapshots', snapshot.id, 'snapshot.json');
-  const legacy = JSON.parse(await readFile(manifest, 'utf8'));
-  delete legacy.roots[0].sha256;
-  await writeFile(manifest, JSON.stringify(legacy));
+  const incomplete = JSON.parse(await readFile(manifest, 'utf8'));
+  delete incomplete.roots[0].sha256;
+  await writeFile(manifest, JSON.stringify(incomplete));
   await writeFile(join(world, 'level.dat'), 'live world again');
-  await writeFile(join(stored, 'level.dat'), 'short');
-  await expect(saves.restore(snapshot.id, context)).rejects.toThrow('This backup is damaged');
+  await expect(saves.restore(snapshot.id, context)).rejects.toThrow('invalid metadata');
   expect(await readFile(join(world, 'level.dat'), 'utf8')).toBe('live world again');
-  await writeFile(join(stored, 'level.dat'), 'old contents');
-  await saves.restore(snapshot.id, context);
-  expect(await readFile(join(world, 'level.dat'), 'utf8')).toBe('old contents');
 });
 
 test('rejects traversing and linked world folders and linked backup contents', async () => {
@@ -396,8 +392,8 @@ test('requires the current version warning before restoring a newer portable wor
   expect(await readFile(join(world, 'level.dat'), 'utf8')).toBe('live older world');
 });
 
-test('uses the saved world release across named, whole-instance, older and imported backups', async () => {
-  const { directory, instance, game, world, sibling, saves } = await setup();
+test('uses the saved world release across named, whole-instance and imported backups', async () => {
+  const { directory, game, world, sibling, saves } = await setup();
   const newerWorld = levelSavedIn('26.3');
   const newerSibling = levelSavedIn('26.3.1');
   await writeFile(join(world, 'level.dat'), newerWorld);
@@ -416,11 +412,6 @@ test('uses the saved world release across named, whole-instance, older and impor
   });
   expect((await saves.preview(named.id, [root], '26.3')).minecraftVersionRisk).toBeUndefined();
 
-  const metadata = join(instance, 'snapshots', named.id, 'snapshot.json');
-  const record = JSON.parse(await readFile(metadata, 'utf8'));
-  delete record.newestWorldVersion;
-  await writeFile(metadata, JSON.stringify(record));
-  expect((await saves.preview(named.id, [root], context.version)).minecraftVersionRisk).toEqual(worldRisk);
   await expect(saves.restore(named.id, context)).rejects.toThrow('confirm the Minecraft version warning');
 
   const bundle = await saves.exportSnapshot(named.id, directory);

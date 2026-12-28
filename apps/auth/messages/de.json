@@ -200,7 +200,6 @@
   "auth_consent_history_first": "Früheres ungeklärtes Ergebnis",
   "auth_consent_history_latest": "Ergebnis der letzten Prüfung",
   "auth_consent_history_refused": "Die letzte Zustimmung wurde abgelehnt. Diese Ablehnung klärt kein früheres unbekanntes Ergebnis.",
-  "auth_consent_history_unattributed": "Eine frühere Übermittlung ist ungeklärt. Diese Seite kann nicht feststellen, welches Konto sie gesendet hat.",
   "auth_consent_history_unknown": "Das Ergebnis einer früheren Zustimmung ist unbekannt und könnte wirksam geworden sein. Die Prüfung der aktuellen Berechtigungen klärt es nicht.",
   "auth_consent_loading": "Berechtigungen werden geladen…",
   "auth_consent_lookup_limit": "Aus diesem Ergebnis geht nicht hervor, ob eine frühere Zustimmung wirksam wurde oder welches Konto verwendet wurde.",

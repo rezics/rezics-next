@@ -200,7 +200,6 @@
   "auth_consent_history_first": "Resultado anterior sin resolver",
   "auth_consent_history_latest": "Resultado de la última revisión",
   "auth_consent_history_refused": "La última aprobación fue rechazada. Este rechazo no resuelve ningún resultado anterior desconocido.",
-  "auth_consent_history_unattributed": "Un envío anterior sigue sin resolverse. Esta página no puede identificar qué cuenta lo envió.",
   "auth_consent_history_unknown": "El resultado de una aprobación anterior es desconocido y puede haber surtido efecto. Revisar los permisos actuales no lo resuelve.",
   "auth_consent_loading": "Cargando permisos…",
   "auth_consent_lookup_limit": "Este resultado no indica si una aprobación anterior surtió efecto ni qué cuenta se usó.",

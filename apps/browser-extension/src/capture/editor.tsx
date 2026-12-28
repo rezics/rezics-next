@@ -72,7 +72,7 @@ export function Editor({
     ask(undefined);
     setDuplicate(undefined);
     if (fields.note !== undefined && !fields.note.trim()) setInclude({ ...include, note: false });
-    set({ ...value, originalTitle: value.originalTitle ?? value.title, ...fields });
+    set({ ...value, ...fields });
     report('');
   }
   async function run(task: () => Promise<string>) {

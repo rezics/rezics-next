@@ -22,7 +22,6 @@ function entries(raw: string | null) {
   const { rule, titles } = readShelf(raw);
   const preferences = JSON.stringify(rule);
   if (preferences !== defaults) items.set(preference, preferences);
-  // Preserve byte order even when an existing device record first gets an insertion position.
   for (const { id, active, editions, position } of titles) {
     items.set(id, JSON.stringify({ id, active, editions, position }));
   }

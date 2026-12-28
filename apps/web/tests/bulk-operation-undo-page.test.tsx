@@ -69,7 +69,8 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { sessionQuery } = await import('../src/session/query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { BulkOperationUndoPage } = await import('../src/library/bulk-operation-undo-page');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -79,7 +80,7 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
   const session = (csrfToken: string | null) =>
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken });
   session(null);
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stop = lifetime.subscribe(() => {});
   const readsAllowed = ['personal_library', 'library_operation.get', 'library_operation.outcomes'];
   const expose = (admitted: string[]) => {

@@ -156,6 +156,7 @@ function zoneResponse(id: string, target: ZoneTarget): KernelRecording {
     zone: {
       id,
       revision: '1',
+      primaryLanguage: 'en',
       labels: alternate
         ? { en: 'Open Archive', 'zh-Hans': '开放档案库' }
         : { en: 'Field Notes', 'zh-Hans': '田野札记' },

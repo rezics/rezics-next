@@ -16,7 +16,8 @@ afterAll(() => mock.restore());
 const { readEntryPage } = await import('../src/library/shelf/entries-read');
 const { ShelfScoreUnavailable } = await import('../src/library/shelf/shelf-view');
 const { SortControls } = await import('../src/library/shelf/entries-current');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { resolveShelfPresentation, unsupportedShelfSorts, shelfOrderFromLibrary } =
   await import('../src/library/shelf/shelf-preferences');
 
@@ -81,7 +82,7 @@ test('reversing saved score order preserves the exact visit and stale viewer cho
     await import('@tanstack/react-router');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-in', subject: 'A', csrfToken: 'csrf-A' });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const releaseExposure = lifetime.subscribe(() => {});
   const admitViewer = (subject: string) => {
     const snapshot = lifetime.getSnapshot();

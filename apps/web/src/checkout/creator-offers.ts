@@ -18,14 +18,9 @@ import {
   type MoneySchemaApi,
 } from './money-schema';
 import { UUID } from './price';
-import { creatorEditionSearch, creatorOffersSearch, type CreatorOffersSearch } from './creator-offer-address';
-export { creatorEditionSearch, creatorOffersSearch } from './creator-offer-address';
-export type { CreatorOffersSearch } from './creator-offer-address';
+import { creatorOffersSearch, type CreatorOffersSearch } from './creator-offer-address';
 
-type NativeCreatorOffer = NonNullable<Awaited<ReturnType<KernelClient['offers']['get']>>['data']>['offers'][number];
-/** Current native seller DTO, also accepting absence of nullable metadata in historical recordings. */
-export type CreatorOffer = Omit<NativeCreatorOffer, 'moneyUnit' | 'taxBehavior'> &
-  Partial<Pick<NativeCreatorOffer, 'moneyUnit' | 'taxBehavior'>>;
+export type CreatorOffer = NonNullable<Awaited<ReturnType<KernelClient['offers']['get']>>['data']>['offers'][number];
 export const CREATOR_OFFERS_PAGE_SIZE = 20;
 export type CreatorOffersData =
   | { kind: 'ready'; offers: CreatorOffer[]; next: string | null }
@@ -37,28 +32,16 @@ export type CreatorOffersCaller = {
     headers: { authorization: string };
   }): Promise<{ status: number; data: { offers: CreatorOffer[]; next: string | null } | null }>;
 };
-export function createNativeCreatorOffersCaller(client?: Pick<KernelClient, 'offers'>): CreatorOffersCaller {
+export function createNativeCreatorOffersCaller(client: Pick<KernelClient, 'offers'>): CreatorOffersCaller {
   return {
     async get(input) {
-      if (!client) return { status: 503, data: null };
       const result = await client.offers.get({ ...input, fetch: { cache: 'no-store', redirect: 'manual' } });
       return { status: result.status, data: result.error ? null : result.data };
     },
   };
 }
-export const unavailableCreatorOffersCaller = createNativeCreatorOffersCaller();
 
 export type CreatorFailure = { kind: 'denied' | 'closed' | 'unavailable' | 'rejected' };
-export type OwnedOffersData = CreatorOffersData;
-export interface OwnedOffersApi {
-  /** Compatibility port for the single native listing; no alternate catalogue. */
-  list(authorization: string, input: { limit: 20; cursor?: string }): Promise<OwnedOffersData>;
-}
-export const nativeOwnedOffersApi: OwnedOffersApi = {
-  async list() {
-    return { kind: 'unavailable' };
-  },
-};
 export type CreatorEditorData =
   | {
       kind: 'ready';
@@ -75,7 +58,7 @@ export type CreatorEditorPageData = {
   selling: boolean;
 };
 export type CreatorOffersPageData = {
-  page: OwnedOffersData;
+  page: CreatorOffersData;
   schema: CommerceMoneySchema | null;
   csrfToken: string;
   selling: boolean;
@@ -116,10 +99,15 @@ export function creatorOffersInput(value: unknown): CreatorOffersSearch {
   if (search.addressIssue) throw new Error('Invalid creator offer address');
   return search;
 }
-export function creatorEditionInput(value: unknown) {
-  const search = creatorEditionSearch(object(value));
-  if (search.addressIssue) throw new Error('Invalid creator edition address');
-  return search;
+export function creatorEditionInput(value: unknown): { contentEditionId?: string } {
+  const input = object(value);
+  const { contentEditionId } = input;
+  if (
+    Object.hasOwn(input, 'editionId') ||
+    (contentEditionId !== undefined && (typeof contentEditionId !== 'string' || !UUID.test(contentEditionId)))
+  )
+    throw new Error('Invalid creator edition address');
+  return contentEditionId === undefined ? {} : { contentEditionId };
 }
 function validOffer(row: CreatorOffer): boolean {
   return (
@@ -140,33 +128,16 @@ function validOffer(row: CreatorOffer): boolean {
     row.revision >= 1 &&
     (row.state === 'active' || row.state === 'delisted') &&
     row.contentEdition !== undefined &&
+    row.contentPost !== undefined &&
     capturedBenefit(row.contentEdition, row.targetSubjectId, row.contentPost).kind !== 'unavailable'
   );
 }
-/** One bounded private page using this request's current credential, with no owner selector or fanout. */
-export async function loadCreatorOffers(
-  caller: CreatorOffersCaller,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  search: CreatorOffersSearch,
-): Promise<CreatorOffersData> {
-  try {
-    const query = creatorOffersInput(search);
-    if (await prepareSession(request, sessionEnv)) return { kind: 'denied' };
-    const authorization = viewerCredential(request);
-    if (!authorization) return { kind: 'denied' };
-    return await loadPreparedCreatorOffers(caller, authorization, query);
-  } catch {
-    return { kind: 'unavailable' };
-  }
-}
-
-/** Share the composed viewer's preparation instead of refreshing or capturing a second credential. */
+/** Read one owned page using the viewer already prepared for this request. */
 export async function loadPreparedCreatorOffers(
   caller: CreatorOffersCaller,
   authorization: string,
   query: CreatorOffersSearch,
-  subject?: string,
+  subject: string,
 ): Promise<CreatorOffersData> {
   try {
     const result = await caller.get({
@@ -183,12 +154,11 @@ export async function loadPreparedCreatorOffers(
       !Array.isArray(page.offers) ||
       page.offers.length > CREATOR_OFFERS_PAGE_SIZE ||
       !page.offers.every(validOffer) ||
-      (subject !== undefined &&
-        page.offers.some(
-          (offer) =>
-            (offer.contentEdition !== null && offer.contentEdition.creatorAccountId !== subject) ||
-            (offer.contentPost != null && offer.contentPost.creatorAccountId !== subject),
-        )) ||
+      page.offers.some(
+        (offer) =>
+          (offer.contentEdition !== null && offer.contentEdition.creatorAccountId !== subject) ||
+          (offer.contentPost !== null && offer.contentPost.creatorAccountId !== subject),
+      ) ||
       !(page.next === null || (typeof page.next === 'string' && page.next.length > 0 && page.next.length <= 4096))
     )
       return { kind: 'unavailable' };
@@ -218,8 +188,8 @@ export async function loadPreparedCreatorOffers(
         royaltyBasisPoints,
         state,
         revision,
-        ...(moneyUnit === undefined ? {} : { moneyUnit: recordedMoneyUnit({ moneyUnit }) }),
-        ...(taxBehavior === undefined ? {} : { taxBehavior: recordedTaxBehavior({ taxBehavior }) }),
+        moneyUnit: recordedMoneyUnit({ moneyUnit }),
+        taxBehavior: recordedTaxBehavior({ taxBehavior }),
         contentEdition:
           contentEdition === null
             ? null
@@ -242,7 +212,7 @@ export async function loadPreparedCreatorOffers(
                 acquisition: contentEdition.acquisition,
                 quantity: contentEdition.quantity,
               },
-        contentPost: contentPost ?? null,
+        contentPost,
       }),
     );
     return { kind: 'ready', offers, next: page.next };
@@ -330,8 +300,8 @@ export async function loadCreatorEditor(
   editionApi: CreatorEditionMetadataReader,
   moneyApi: MoneySchemaApi,
   authorization: string,
-  contentEditionId?: string,
-  subject?: string,
+  contentEditionId: string | undefined,
+  subject: string,
 ): Promise<CreatorEditorData> {
   if (!contentEditionId) return { kind: 'choose-edition' };
   try {
@@ -340,7 +310,7 @@ export async function loadCreatorEditor(
     if (metadata.state !== 'available') return { kind: 'unavailable' };
     const edition = parseEditionMetadata(metadata.value);
     if (!edition || edition.editionId !== contentEditionId) return { kind: 'unavailable' };
-    if (subject !== undefined && edition.creatorAccountId !== subject) return { kind: 'denied' };
+    if (edition.creatorAccountId !== subject) return { kind: 'denied' };
     if (edition.state !== 'published') return { kind: 'rejected' };
     let money: Awaited<ReturnType<MoneySchemaApi['read']>>;
     try {

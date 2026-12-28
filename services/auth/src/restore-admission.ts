@@ -1,4 +1,4 @@
-import { NATIVE_PHASE_END } from './erasure-role-upgrade.ts';
+import { NATIVE_PHASE_END } from './erasure-phases.ts';
 import type {
   AuthErasureObligation,
   AuthErasureObligationCut,

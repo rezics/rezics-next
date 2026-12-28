@@ -1,7 +1,7 @@
-import { overlayFrameLimit, overlayPanelLimit, parseOverlayOutput } from '@rezics/launcher-contract';
+import { overlayFrameLimit, overlayPanelLimit, overlaySessionFrameLimit, parseOverlayOutput } from '@rezics/launcher-contract';
 import type { OverlayInput, OverlayOutput, Session } from '@rezics/launcher-contract';
 
-export function encodeOverlaySession(session: Session, limit: number): string | undefined {
+export function encodeOverlaySession(session: Session): string | undefined {
   const panels = session.panels?.slice(0, overlayPanelLimit).map((panel) => ({
     ...panel,
     title: panel.title.toWellFormed(),
@@ -15,22 +15,8 @@ export function encodeOverlaySession(session: Session, limit: number): string | 
     title: session.title.toWellFormed(),
     ...(panels && { panels }),
   };
-  const encode = (snapshot: OverlayInput['session']) =>
-    JSON.stringify({ v: 1, type: 'session', session: snapshot } satisfies OverlayInput);
-  let frame = encode(contents);
-  if (Buffer.byteLength(frame) <= limit) return frame;
-
-  const fitting: NonNullable<Session['panels']> = [];
-  frame = encode({ ...contents, panels: fitting });
-  if (Buffer.byteLength(frame) > limit) return;
-  for (const panel of panels ?? []) {
-    const candidate = encode({ ...contents, panels: [...fitting, panel] });
-    if (Buffer.byteLength(candidate) <= limit) {
-      fitting.push(panel);
-      frame = candidate;
-    }
-  }
-  return frame;
+  const frame = JSON.stringify({ v: 1, type: 'session', session: contents } satisfies OverlayInput);
+  return Buffer.byteLength(frame) <= overlaySessionFrameLimit ? frame : undefined;
 }
 
 export function readOverlayFrames(receive: (frame: OverlayOutput) => void) {

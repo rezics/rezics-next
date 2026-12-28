@@ -2,7 +2,8 @@ import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { operationIsAdmitted, useOperationAdmission, type ExposureResult } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../session/query';
 import { normalizeSessionObservation } from '../session/browser-state';
 
@@ -40,7 +41,7 @@ function observe(client: QueryClient, operation: Operation, anonymous: boolean):
         operationIsAdmitted(operation, exposure.data.admitted),
     };
   }
-  const lifetime = viewerExposureLifetime(client).getSnapshot();
+  const lifetime = browserObservation(client).getSnapshot();
   const enrolled = lifetime.state === 'signed-in' ? lifetime.observation : undefined;
   const exposure = enrolled ? client.getQueryState<ViewerExposure>(viewerExposureQuery(enrolled).queryKey) : undefined;
   return {
@@ -130,7 +131,7 @@ export class BuyerCurrentOrigin {
     this.mounted = true;
     if (!this.retired && !this.release && this.client) {
       // Enroll in the installed lifetime, rather than treating its scoped key as a global cache.
-      const lifetime = viewerExposureLifetime(this.client).subscribe(this.observe);
+      const lifetime = browserObservation(this.client).subscribe(this.observe);
       const cache = this.client.getQueryCache().subscribe(({ query }) => {
         if (query.queryKey[0] === 'session' || query.queryKey[0] === 'exposure') this.observe();
       });

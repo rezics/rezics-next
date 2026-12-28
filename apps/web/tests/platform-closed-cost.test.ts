@@ -29,7 +29,7 @@ test('closed page reads keep K/D/R/A fixed as existing page data grows', async (
     const stub = {
       async signedIn() {
         counts.D += 1;
-        return { signedIn: true, subject: 'person', csrfToken: null };
+        return { signedIn: true, subject: 'person', csrfToken: 'csrf' };
       },
     };
     const sessions = {

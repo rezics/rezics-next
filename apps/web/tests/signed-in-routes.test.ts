@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
-import { readSessionState } from '../src/session/state';
+import { readSessionIdentity } from '../src/session/state';
 import type { SessionEnv } from '../src/session/client';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
 import { startDevServer } from './support/dev-server.ts';
@@ -438,7 +438,7 @@ lifetimeTest(
 );
 
 lifetimeTest('a failed session-store read is unavailable rather than signed out', async () => {
-  const session = await readSessionState(
+  const session = await readSessionIdentity(
     new Request('https://site.test/en/settings', {
       headers: { cookie: '__Host-rezics_session=' + 'a'.repeat(43) },
     }),

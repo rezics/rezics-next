@@ -202,7 +202,7 @@ test('published Edition hands off its exact current identity and locale without 
       return (
         <CreatorOfferOriginScope
           token={search.editionOrigin}
-          editionId={search.contentEditionId}
+          editionId={search.editionId}
           review={creatorSaleEditionReview}
         >
           <CreatorOfferOriginAddressPanel />

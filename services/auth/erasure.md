@@ -13,10 +13,10 @@ outside DBOS. The recovered `erase-auth-owner` step joins the same obligation.
 Default maintenance redrives one unfinished native page without a session or a
 fresh approval. No production Auth module imports the kernel.
 
-Every native page requires the deployed ordinal v2 completion marker. A page
-selects at most 48 keys, returns at most 1 KiB per key, and checkpoints with its
-mutations. An owned client is selected and fenced under its existing lock;
-subsequent pages hold only that client lock. Access tokens, attributed protocol
+Each native page checks the current phase inventory, selects at most 48 keys,
+returns at most 1 KiB per key and checkpoints with its mutations. Select and
+fence an owned client under its existing lock. Subsequent pages reacquire that
+client lock. Access tokens, attributed protocol
 rows, refresh tokens/families, sessions, operating openings, recovery proofs and
 establishments, effect receipts, provisioning receipts, credentials, assertions,
 registration stages, coverage, reduction progress and client resources drain
@@ -272,7 +272,7 @@ remains pending, including after native work and the original consent cutoff:
 - Historical opaque protocol rows and historical role fields lack a deployment
   proof when their original typed source custody is unavailable. The [role inventory](parties.md)
   classifies supported sources. Ambiguous or untyped original parties stay unknown.
-  attribution stays unknown. Ordinal v2 completion alone is never role coverage.
+  Finishing an [ordinal page](retention.md#erasure-cursors) does not establish role coverage.
 - [Metadata disposition](src/metadata-privacy-contract.md) removes opaque configuration fields.
   Arbitrary contacts remain closed to new writes. Typed creation and request roles come from
   their original native producers. Fences and source approvals cannot be inferred from personal text.

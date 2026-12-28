@@ -18,8 +18,10 @@ A visible signed-in page checks for changes even when the original editor is
 closed. Returning to the foreground or reconnecting checks again. Open the
 product to see its latest status or save offline where supported. Closing a tab
 can interrupt delivery. Keep the original browser data until the save succeeds.
-An unsaved draft still needs a deliberate save. Access to a book or source is
-checked again before the new device opens it.
+An unsaved draft still needs a deliberate save. If browser storage fills up,
+free space without clearing this site's data. Reopen the product or use
+**Sync now** on the original device and check its status before leaving.
+The new device checks access again before opening a book or source.
 
 ## Use the same account in Browser and Connect
 
@@ -32,7 +34,7 @@ case you can still use the device library.
 
 - [Browser Workspace](../../apps/browser/README.md#account-notes-and-site-sets)
   carries private notes, selected public references and named sets of sites.
-  Review an older device note before copying it. Restore a site set deliberately.
+  Review a device-only note before copying it. Restore a site set deliberately.
   Open tabs, window layouts, history and local files stay on the device.
 - [Connect](../products/applications/connect.md#read-a-clip-on-another-device)
   carries saved text editions, selected highlights, annotations and reading
