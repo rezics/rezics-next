@@ -7,8 +7,7 @@ import { Link2, ChevronDown, ChevronRight, ArrowUp } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
 import { viewTabLabels } from '../pages/route-support';
-import { RelationHistorySelectionView } from '../pages/subject-history-view';
-import type { RelationHistorySelection } from '../pages/subject-history';
+import { RelationHistorySelectionView, type RelationHistorySelection } from '../pages/relation-history-selection';
 import type { CurrentCandidateAddress, CurrentCorrectionAddress } from './subject-changes-navigation';
 import {
   appendChangePage,
@@ -350,8 +349,8 @@ export function SubjectChangesPage({
           locale={locale}
           returned={page?.revisions.length ?? 0}
           {...(page ? { revisions: page.revisions } : {})}
-          next={busy || state.failure ? null : page?.next}
-          onMoreHistory={(_, event) => onMore?.(event)}
+          hasMore={!busy && !state.failure && !!page?.next}
+          onMoreHistory={onMore}
           revisionLabel={(row) => (
             <>
               {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionLabel(row, locale)}

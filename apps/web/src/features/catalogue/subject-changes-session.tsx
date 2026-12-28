@@ -11,7 +11,7 @@ import { browserObservation } from '../../session';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { loadSubjectChange, loadSubjectChanges } from './subject-changes-actions';
 import { SubjectChanges, SubjectChangesPage } from './subject-changes-page';
-import type { RelationHistorySelection } from '../pages/subject-history';
+import type { RelationHistorySelection } from '../pages/relation-history-selection';
 import { subjectRevisionNumber, takeSubjectChangesReturn, type SubjectChangesReturn } from './subject-changes-navigation';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
