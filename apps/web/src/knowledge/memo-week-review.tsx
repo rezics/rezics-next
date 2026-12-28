@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -44,6 +44,8 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
   const [result, setResult] = useState<Result>();
   const [full, setFull] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  const hintId = useId();
+  const hint = useRef<HTMLSpanElement>(null);
   const action = useRef<HTMLButtonElement>(null);
   const selection = useRef<HTMLDetailsElement>(null);
   const generation = useRef(0);
@@ -68,7 +70,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
     if (!result) return;
     if (failure && selection.current) selection.current.open = true;
     action.current?.focus({ preventScroll: true });
-    action.current?.scrollIntoView({ block: 'start' });
+    hint.current?.scrollIntoView({ block: 'start' });
   }, [result, failure]);
 
   function close() {
@@ -109,6 +111,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
         current: () => token === generation.current && operations.current(),
       },
       setReading,
+      { done: m.notes_week_done(), open: m.notes_week_open() },
     );
     if (token !== generation.current || !operations.current()) return;
     setReading(undefined);
@@ -138,7 +141,11 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
           if (!next) close();
         }}
         title={reviewing ? m.notes_week_preview() : title}
-        description={reviewing ? m.notes_week_hint() : m.notes_week_scope()}
+        description={
+          <span ref={hint} id={hintId} className="block scroll-mt-24">
+            {reviewing ? (result.tasks ? m.notes_week_history() : m.notes_week_hint()) : m.notes_week_scope()}
+          </span>
+        }
         finalFocus={() => (transferred.current ? editor() : (opener.current ?? false))}
         closeLabel={m.editor_workbench_close()}
         className="sm:max-w-2xl"
@@ -169,6 +176,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onDraft
                 <Button
                   type="button"
                   ref={action}
+                  aria-describedby={reviewing ? hintId : undefined}
                   className={knowledgeControl + ' aria-disabled:opacity-50'}
                   disabled={(reviewing && busy) || !chosen.length || checking || needsRemoval}
                   focusableWhenDisabled
