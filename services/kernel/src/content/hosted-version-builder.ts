@@ -1,4 +1,4 @@
-import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-model.ts';
+import { HOSTED_DEPTH_LIMIT } from './contract/hosted-chapters-limits.ts';
 import { insertVersionedOutlineSequenceNode } from './versioned-outline-sequence.ts';
 import {
   HostedVersionBuilderError,

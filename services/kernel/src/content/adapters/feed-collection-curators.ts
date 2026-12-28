@@ -1,7 +1,7 @@
 import type { CollectionCurator } from '../../library/contract/index.ts';
 import { routeOf } from '../../route/route.ts';
 import type { AccountDiscoverySummary } from '../../search/index.ts';
-import { FEED_PAGE_LIMIT, type FeedFollowingCuratorPort, type FeedItem } from '../contract/feed.ts';
+import { FEED_PAGE_LIMIT, type FeedFollowingCuratorPort, type FeedItem } from '../contract/index.ts';
 
 type FollowingCollection = Extract<FeedItem, { source: 'following'; destination: { kind: 'collection' } }>;
 type Accounts = ReadonlyMap<string, AccountDiscoverySummary | null>;

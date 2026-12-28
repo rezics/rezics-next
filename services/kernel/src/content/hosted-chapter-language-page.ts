@@ -4,8 +4,8 @@ import { routeOf } from '../route/route.ts';
 import { bindingBody, bodyMetadata, validateChapterSelection } from './hosted-chapter-languages.ts';
 import { pageHostedLanguageBindings } from './hosted-chapter-language-store.ts';
 import { hostedCursorBinding } from './hosted-chapters-cursor.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedChapterTarget,

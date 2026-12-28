@@ -1,8 +1,7 @@
 import { validateHostedTarget } from './hosted-target.ts';
 import { routeOf } from '../route/route.ts';
+import { HOSTED_DEPTH_LIMIT, HOSTED_PLACEMENT_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_DEPTH_LIMIT,
-  HOSTED_PLACEMENT_LIMIT,
   InvalidHostedStructureError,
   type HostedPlacement,
   type OrderedHostedPlacement,

@@ -1,7 +1,7 @@
 import { sameHostedSource, sameHostedTarget } from './hosted-target.ts';
 import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
+import { HOSTED_DEPTH_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_DEPTH_LIMIT,
   InvalidHostedStructureError,
   type HostedChapterTarget,
   type OrderedHostedPlacement,
