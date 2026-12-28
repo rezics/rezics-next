@@ -468,6 +468,7 @@
   "asset_media_record": "Record",
   "asset_media_red": "Red",
   "asset_media_reset": "Select all",
+  "asset_media_row_loop": "Loop this row back and forth",
   "asset_media_rows": "Rows",
   "asset_media_sample_help": "Select a pixel to read its original RGBA values. Use arrow keys to move by one pixel, or drag to pan when zoomed in.",
   "asset_media_save_error": "Could not save this cell. Try again.",

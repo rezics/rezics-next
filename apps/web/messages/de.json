@@ -468,6 +468,7 @@
   "asset_media_record": "Eintrag",
   "asset_media_red": "Rot",
   "asset_media_reset": "Alles auswählen",
+  "asset_media_row_loop": "Diese Zeile vor und zurück abspielen",
   "asset_media_rows": "Zeilen",
   "asset_media_sample_help": "Wähle einen Pixel für die ursprünglichen RGBA-Werte. Mit den Pfeiltasten bewegst du dich pixelweise. Ziehe bei Vergrößerung den Bildausschnitt.",
   "asset_media_save_error": "Die Zelle konnte nicht gespeichert werden. Bitte erneut versuchen.",

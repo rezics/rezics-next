@@ -65,6 +65,7 @@ actual payment is observed.
 | Serial subscriber | [Catch up after a hiatus](research/opportunities/reading.md#follow-a-serial-through-a-hiatus) from the saved edition or [return to a writer's announcements](research/opportunities/reading.md#track-announcements-from-selected-writers) in Author updates. |
 | Collector or language tutor | [Check a second physical copy](research/opportunities/reading.md#distinguish-a-duplicate-from-a-second-copy) by identifier or [pair passages across translations](research/opportunities/reading.md#read-two-translations-in-parallel) when page numbers differ. |
 | Reviewer | In Library, [explain missing yearly totals](research/opportunities/reading.md#explain-missing-books-in-a-yearly-recap) and [keep scores out of group averages](research/opportunities/reading.md#keep-a-private-score-separate-from-a-review). For advance copies, [track deadlines from a permitted spreadsheet](research/opportunities/reading.md#track-advance-review-commitments). |
+| Reader of annotated fiction | In a hosted chapter, [return to the second footnote marker](research/opportunities/reading.md#return-to-the-right-footnote-marker). Check the limits of [different layouts per book](research/opportunities/reading.md#alternate-two-reading-layouts-on-one-device) before changing settings. |
 
 ## Writers and editors
 
@@ -76,6 +77,7 @@ actual payment is observed.
 | Author seeking readers | [Send a public opening before listing](research/opportunities/creation.md#offer-a-sample-before-listing-a-book) or [feature the right reading order](research/opportunities/creation.md#make-a-byline-lead-to-the-right-reading-order) on a pen name's profile. |
 | Gamebook author | In Studio, [replay choices after a rule change](research/opportunities/creation.md#replay-a-route-after-editing-its-choices) and [translate a scene without changing its destination](research/opportunities/creation.md#translate-a-choice-without-changing-its-destination). |
 | Continuity editor or game master | In Worlds, [inspect conflicting sightings](research/opportunities/creation.md#catch-two-incompatible-sightings-in-a-story-world) or [send players to one map and story time](research/opportunities/creation.md#send-a-game-group-back-to-a-place-at-story-time). A shared view cannot keep later events secret. |
+| Novelist or production editor | In Studio, [adjust the drafting font on one phone](research/opportunities/creation.md#change-the-drafting-font-without-restyling-the-book) or [locate a skipped heading level](research/opportunities/creation.md#fix-a-skipped-heading-in-the-next-chapter) in a collapsed section. |
 
 ## Independent publishing
 
@@ -87,6 +89,7 @@ actual payment is observed.
 | Producer or designer | Use short local clips to [compare a narrator's retake](research/opportunities/publishing.md#check-a-narrators-retake-against-the-original-line) or a tiled preview to [spot the seam in patterned endpapers](research/opportunities/publishing.md#find-the-hairline-gap-in-patterned-endpapers). |
 | Print or digital production contractor | From a local inventory, [flag oversized stickers](research/opportunities/publishing.md#catch-oversized-stickers-before-handing-over-a-set) or [find the approved TIFF again](research/opportunities/publishing.md#recover-the-approved-tiff-after-a-drive-move) after moving a project. |
 | Press coordinator | In Notes, [revisit promises of publication copies](research/opportunities/publishing.md#remember-which-museum-still-needs-a-publication-copy) as print and online editions appear. |
+| Text editor or proofreader | In a table, [protect added punctuation after correcting the base text](research/opportunities/publishing.md#keep-editorial-punctuation-when-the-base-text-changes). In Studio, [check a right-hand opening after withholding a chapter](research/opportunities/publishing.md#start-a-proof-on-the-right-after-withholding-a-chapter). |
 
 ## Study and evidence
 
@@ -112,6 +115,8 @@ actual payment is observed.
 | Public reference editor | [Order support replies by problem and solution](research/opportunities/communities.md#build-a-trail-through-support-replies), [organize a citation drive](research/opportunities/communities.md#run-a-citation-drive) or [explain why a release date differs](research/opportunities/communities.md#explain-a-disputed-release-date) in two editorial contexts. |
 | Newsletter or support editor | [Check a weekly shortlist](research/opportunities/communities.md#shortlist-tips-for-the-weekly-roundup) from selected Following pages or [find revised release notes](research/opportunities/communities.md#recheck-revised-release-notes) before a shift. |
 | Specialist reader | [Read a few authors without following](research/opportunities/communities.md#read-specialists-without-following-them) or [reserve an event for one Home tab](research/opportunities/communities.md#separate-a-tournament-from-everyday-recommendations). Neither controls every feed. |
+| Teaching assistant | In a Realm, [triage duplicate errata by printing](research/opportunities/communities.md#triage-textbook-errata-by-printing). Keep marks and credit in the school's own process. |
+| Fan voter or forum reader | In Rank, [recover a song left off last year's ballot](research/opportunities/communities.md#remember-a-song-left-off-the-last-ballot). In a long discussion, [keep a useful reply and a different place to resume](research/opportunities/communities.md#keep-a-useful-reply-and-a-different-place-to-resume). |
 
 ## Organizations and integrations
 
@@ -137,6 +142,7 @@ and [Overlay](products/applications/overlay.md) have separate device requirement
 | Modded game host | [Compare two offline mod lists](research/opportunities/media.md#match-mod-files-before-game-night), [find a disabled Fabric requirement](research/opportunities/media.md#find-the-disabled-fabric-dependency), [switch profiles for another group](research/opportunities/media.md#switch-between-two-groups-of-players) or [copy a world to another computer](research/opportunities/media.md#move-one-minecraft-world-without-replacing-the-source). |
 | Software buyer or game producer | [Compare declarations across releases](research/opportunities/media.md#trace-a-licence-change-between-releases) or [recheck credits on a changed package snapshot](research/opportunities/media.md#recheck-game-credits-after-a-patch). Review permissions separately. |
 | Production artist | [Check model paths across ComfyUI workflows](research/opportunities/media.md#check-a-batch-of-comfyui-workflows) on one workstation. A matching filename elsewhere may need attention. |
+| Art producer | In the local model viewer, [check whether a clip moves the joints](research/opportunities/media.md#check-whether-an-animation-moves-the-joints) or just rotates the parent object. In Image, [preview one direction in a walk cycle](research/opportunities/media.md#inspect-one-direction-in-a-revised-walk-cycle) while the earlier revision stays still. |
 
 ## Everyday records
 

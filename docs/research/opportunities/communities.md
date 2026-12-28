@@ -217,3 +217,47 @@ reserve its name on a [separate Home tab](../../feeds.md#keep-an-interest-separa
 with **Only here**. Check overlap with other tabs and revisit next weekend.
 For a reader who never wants the topic, try [Never show](../../feeds.md#give-a-direction).
 Following and Search stay independent. Avoid selling this as spoiler protection.
+
+## Revisit a decision after an interruption
+
+### Triage textbook errata by printing
+
+**Direct.** [A Chinese statistics course](https://www.biomath.cn/errata.html) has
+students check existing errors before submitting a form. Teachers mark duplicates.
+[Another textbook](https://socratesclub.github.io/ccrbook/) gathers reports before revision.
+[GitHub Issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/marking-issues-or-pull-requests-as-a-duplicate)
+already links duplicates.
+
+In a teaching Realm, [combine an Errata section with the exact Edition](../../products/community/realms.md#combine-a-section-and-a-subject)
+on the opening. Configure [manager-only status](../../products/community/realms.md#keep-track-of-feedback).
+Ask an editor to triage two reports about page 18 of one printing and a similar report
+about page 18 of another. Link the true repeat as a duplicate. Link a different cause
+as related only if useful. Check again for the reprint. Keep credit, grades and identities
+in the school's own process. Stop if available edition records cannot prevent a false merge.
+
+### Remember a song left off the last ballot
+
+**Direct.** [A Taiwanese voter](https://home.gamer.com.tw/artwork.php?sn=6195735)
+describes running out of slots, forgetting a choice and searching older posts.
+In Rank use short personal labels, add a reason and keep a deferred song **Unplaced**.
+[Save an editable copy](../../products/community/boards.md#keep-an-editable-copy).
+A blank challenge loses those notes.
+
+Next year add a new song and [compare the earlier file](../../products/community/boards.md#revisit-a-ranking-after-reading-more).
+Keep the original labels. **On one board** separates a new candidate from last year's
+unplaced one. Save a separate copy. Cast the actual vote elsewhere. Keep the original
+post or two columns in [LibreOffice](https://www.libreoffice.org/) if recovery is as easy.
+One annual visit is weak evidence for a subscription.
+
+### Keep a useful reply and a different place to resume
+
+**Direct.** [A forum reader](https://club.autohome.com.cn/bbs/thread/9da9011f7158aa22/49314798-6.html)
+replied about keeping a link for tomorrow. [An NGA user script](https://greasyfork.org/zh-CN/scripts/558039-nga-%E8%AE%BA%E5%9D%9B%E9%98%85%E8%AF%BB%E8%BF%9B%E5%BA%A6%E8%AE%B0%E5%BF%86-%E8%AE%B0%E4%BD%8F%E7%9C%8B%E5%88%B0%E7%AC%AC%E5%87%A0%E9%A1%B5)
+remembers the furthest page. That can be further than the reader got.
+
+Signed in to a REZICS discussion, [save a useful reply](../../../apps/web/src/threads/actions.md#private-discussion-position)
+under **More → Post details**. Mark an earlier post as
+[the next to read](../../../apps/web/src/threads/actions.md#unread-markers). Jump to the end.
+Tomorrow check both after new replies arrive. One saved position and one marker can
+coexist. If the saved reply disappears, try the opening instead. Compare with two
+browser bookmarks. A small aid for existing members gives a forum little reason to move.

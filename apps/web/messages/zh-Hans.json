@@ -468,6 +468,7 @@
   "asset_media_record": "记录",
   "asset_media_red": "红色",
   "asset_media_reset": "选择整段",
+  "asset_media_row_loop": "往返循环播放当前行",
   "asset_media_rows": "行数",
   "asset_media_sample_help": "选择像素即可查看原始 RGBA 数值。方向键可逐像素移动，放大后可拖动平移。",
   "asset_media_save_error": "无法保存此格，请重试。",

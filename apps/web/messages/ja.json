@@ -468,6 +468,7 @@
   "asset_media_record": "登録情報",
   "asset_media_red": "赤",
   "asset_media_reset": "全範囲を選択",
+  "asset_media_row_loop": "この行を往復再生",
   "asset_media_rows": "行数",
   "asset_media_sample_help": "ピクセルを選択すると元の RGBA 値を確認できます。矢印キーで1ピクセルずつ移動し、拡大時はドラッグで表示範囲を動かせます。",
   "asset_media_save_error": "マスを保存できません。もう一度お試しください。",

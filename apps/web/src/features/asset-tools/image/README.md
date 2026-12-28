@@ -17,6 +17,11 @@ lantern moth sheet. User files stay in the browser. No asset or source record ch
 - **Cells to loop** starts at the full grid. A shorter recorded frame count offers a shortcut
   on the original grid if the cuts are even and neither dimension conflicts. Editing the grid
   resets playback to all cells. A grid click or the slider pauses on any cell, even outside the loop.
+- **Loop this row back and forth** uses the full selected row, including transparent cells.
+  It needs at least two columns. Choosing another cell pauses the preview and takes its row.
+  The return pass skips the two endpoints, so cells 10–12 repeat as 10, 11, 12, 11.
+  Playback tracks the beat separately from the displayed cell to preserve direction across pauses.
+  Clearing the option restores the sheet loop length. Editing the grid clears the option.
 - **Save RGBA cell** requests a local PNG of the selected cell at its full decoded size. Channel
   isolation, grid, zoom, checkerboard and sampled pixel markers never appear in the download. Browser
   decoding can apply colour conversion and alpha premultiplication. Embedded metadata is left out.
@@ -33,6 +38,11 @@ tool cancels animation, releases image resources and discards pending results.
 In [Games · Works](../../../stories/subjects/games/game-showcase.stories.tsx), **Loop six cells and
 inspect the spare artwork** opens a local beacon under a separate moth record. Choose Play to see
 the yellow beam pulse over six cells. The red and green stills remain available on the slider.
+
+In [Local assets](../../../stories/catalogue/files-and-evidence/local-assets.stories.tsx), **Compare
+a walk with a missing pose in row four** starts two independent 3 × 4 grids on cell 10.
+Play B or move its slider to cell 12. The 32 px export shows a transparent cell where the
+48 px original has a raised foot. The tool does not infer direction, match or skip poses.
 
 In [Texture joins](../../../stories/catalogue/files-and-evidence/texture-joins.stories.tsx), the
 left edge of a pond background is transparent. From the selected corner, step left to gold,

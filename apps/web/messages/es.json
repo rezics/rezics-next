@@ -468,6 +468,7 @@
   "asset_media_record": "Ficha",
   "asset_media_red": "Rojo",
   "asset_media_reset": "Seleccionar todo",
+  "asset_media_row_loop": "Repetir esta fila de ida y vuelta",
   "asset_media_rows": "Filas",
   "asset_media_sample_help": "Elige un píxel para ver sus valores RGBA originales. Usa las flechas para mover un píxel o arrastra la imagen al ampliarla.",
   "asset_media_save_error": "No se pudo guardar la celda. Inténtalo de nuevo.",

@@ -233,3 +233,38 @@ stayed separate. An unreadable export and unresolved inputs made the report part
 
 Would a studio pay to prepare each workstation? Time three workflows against manual copying.
 Stop if operators download a duplicate or treat an unlisted model as safe to delete.
+
+## Inspect a revised art delivery
+
+### Check whether an animation moves the joints
+
+**Direct.** [A buyer replacing an animated mascot](https://www.upwork.com/freelance-jobs/apply/Redesign-our-stylised-gorilla-mascot-model-face-rig-and-hand-keyed-animation-GLB_~022135710620292582268/)
+offers a paid trial. [Another brief](https://www.upwork.com/freelance-jobs/apply/Rig-Animate-Stylized-Owl-Character-for-Three-Web-App-glb-Export_~022123466797452588015/)
+offers US$120 for a rig and animations. Neither establishes a price for inspection.
+In the [local viewer](../../products/creation/assets.md#inspect-a-local-file), compare two
+self-contained GLBs of up to 32 MiB each. Choose the requested clip in each pane,
+show both skeletons and scrub. [Direct joint tracks](../../../apps/web/src/features/asset-tools/model/README.md#inspect-a-model)
+distinguish movement of a bound joint from rotation of the whole model.
+Ambiguous bindings can leave the answer unknown.
+
+Ask the producer to catch a parent-only walk on a second delivery. Compare with
+[glTF Viewer](https://github.com/donmccurdy/three-gltf-viewer) or the team's own project.
+Keep the project for weights, facial controls and compatibility with the final rig.
+A track alone cannot establish deformation.
+
+### Inspect one direction in a revised walk cycle
+
+**Direct.** [A Japanese buyer](https://skima.jp/request?id=9027) requested five characters
+with three 48 px poses for each of four directions at a desired total of ¥15,000.
+[An artist describes the rhythm](https://zenn.dev/tonbi/articles/6054d1eff8520f).
+The middle pose needs to appear twice per cycle. The brief prices art production.
+
+Compare two regular sheets at `/catalogue/tools?tool=image`. Set each to three
+columns and four rows. In the [local preview](../../../apps/web/src/features/asset-tools/image/README.md)
+select cell 10 and choose **Loop this row back and forth**. Play one revision while
+holding the other still. Cells 10, 11, 12, 11 stay in the fourth direction. Try a missing
+pose on the second sheet. Check the grid again if the artist adds a margin.
+
+[RPG spriters Studio](https://aceleradox.itch.io/rpg-spriters-studio) already previews this
+rhythm and supports sheets with eight characters. Keep it for packed layouts. Compare
+time to notice a missing pose after a second commission before offering a review service.

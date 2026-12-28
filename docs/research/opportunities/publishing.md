@@ -136,3 +136,34 @@ and format. Record dispatch only after sending separately. Reopen at the web lau
 with the print copy already sent. Would a press avoid paying twice for overseas mail?
 Keep flagged email if it identifies the same outstanding request as quickly. Notes does
 not verify delivery.
+
+## Check a correction in context
+
+### Keep editorial punctuation when the base text changes
+
+**Direct.** [A Chinese Wikisource discussion](https://zh.wikisource.org/wiki/Wikisource:写字间/存档/2024#有多個版本的作品的重命名和稱呼)
+describes the cost of correcting a transcription and a derived punctuated copy separately.
+In a private notebook use your own permitted transcription. Pin the same passage in two
+Research table records. Keep an exact copy in one Finding. Add punctuation in the other.
+
+Correct one character in the source. [Check revisions](../../knowledge/research-table.md#review-sources-across-records)
+on both records. **Also replace finding** requires an exact text match to the old passage.
+Update the annotated version by hand. Try an eleventh citation on the next review page.
+Compare the time and lost edits with [MediaWiki's diff](https://www.mediawiki.org/wiki/Help:Diff/zh).
+Keep a public wiki project there if a private review adds no protection.
+The table neither reads scans nor updates a public edition.
+
+### Start a proof on the right after withholding a chapter
+
+**Combine.** [Emendora](https://www.emendora.com/services-editoriaux) includes right-hand
+chapter starts in a French layout offer from €80. That buys a wider service.
+An author preparing a one-off excerpt in Studio can [print a paper proof](../../../apps/web/src/studio/manuscript-contract.md#print-a-paper-proof).
+Exclude chapter 13 before previewing the selection. For a left-bound book starting
+on a right page, count physical pages. If chapter 14 begins on the left, cancel
+printing and choose **Blank page before chapter** on 14. Preview again.
+
+Check the private PDF for both placement and omissions. Add a paragraph to 12 and
+repeat. Print settings can move the break. For regular production compare
+[novelWriter's odd-page setting](https://novelwriter.saga-soft.io/docs/user_interface/formatting.html)
+in [DOCX](../product-visits/pageproof.md). A press needing guaranteed pagination has
+little reason to pay for manual proof checks.

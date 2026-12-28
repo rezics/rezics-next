@@ -468,6 +468,7 @@
   "asset_media_record": "등록 정보",
   "asset_media_red": "빨강",
   "asset_media_reset": "전체 선택",
+  "asset_media_row_loop": "이 행을 앞뒤로 반복 재생",
   "asset_media_rows": "행 수",
   "asset_media_sample_help": "픽셀을 선택해 원래 RGBA 값을 확인하세요. 화살표 키로 한 픽셀씩 움직이거나 확대 후 드래그해 화면을 이동하세요.",
   "asset_media_save_error": "칸을 저장하지 못했습니다. 다시 시도하세요.",

@@ -152,3 +152,30 @@ on a released atlas. At the next session a player can explore a nested drawing, 
 to the shared view. Try a marker whose source Post becomes unavailable.
 Readers can reveal later events. Put no secret in an accessible release.
 Reject use for required per-player secrecy. Worlds remains in development.
+
+## Write on a small screen
+
+### Change the drafting font without restyling the book
+
+**Direct.** [A Japanese novelist asked for a different drafting font](https://syosetu.com/bbstopic/top/topicid/4366/).
+[A phone author asked about spacing](https://syosetu.com/bbstopic/top/topicid/5277/).
+[Syosetu](https://syosetu.com/helpcenter/helppage/helppageid/46) already remembers text size.
+In a Studio manuscript open **Editor preferences → This device → Writing appearance**.
+Choose an installed face, line spacing and width. These [personal settings](../../editor.md#user-preferences)
+leave the chapter text and authored formatting alone.
+
+Open the next draft on the phone and review the same words on desktop. A serial
+writer might keep the editor for the whole season. Stop if the change reaches the
+published page or if size alone already solves the problem in the writer's own editor.
+
+### Fix a skipped heading in the next chapter
+
+**Direct.** [A reader describes navigating ebooks by heading level](https://www.haveabook.eu/blog/how-blind-individuals-navigate-ebooks).
+[LibreOffice](https://help.libreoffice.org/latest/en-US/text/swriter/01/accessibility_check.html)
+includes a free accessibility check. In Studio try **Outline and statistics → Heading issues**.
+Use the [outline](../../editor.md#complete-authoring) to find a jump from H2 to H4 under a
+collapsed heading. Recheck the second of two identically named sections after the next edit.
+
+A press could compare time spent finding structural mistakes in two chapters.
+An ordinary bold paragraph pretending to be a heading can escape this check.
+The quick outline stops at 256 headings. Keep a separate check of the final publication.

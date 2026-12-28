@@ -468,6 +468,7 @@
   "asset_media_record": "Fiche",
   "asset_media_red": "Rouge",
   "asset_media_reset": "Tout sélectionner",
+  "asset_media_row_loop": "Lire cette ligne en aller-retour",
   "asset_media_rows": "Lignes",
   "asset_media_sample_help": "Sélectionnez un pixel pour lire ses valeurs RGBA d’origine. Utilisez les flèches pour avancer d’un pixel et faites glisser l’image agrandie pour la déplacer.",
   "asset_media_save_error": "Impossible d’enregistrer la case. Réessayez.",

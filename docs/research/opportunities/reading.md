@@ -257,3 +257,36 @@ to one row per review with outlet, publication day, due day and stage. Use a sav
 for missing deadlines. Keep confidential copies and drafts outside the sheet.
 Compare two weeks with the existing approval dashboard. Reject this if the reader needs
 automatic embargo checks, timed release or submission to the publisher.
+
+## Keep a place inside a chapter
+
+### Return to the right footnote marker
+
+**Direct.** [Novel readers](https://www.reddit.com/r/davidfosterwallace/comments/1hdzlwg/)
+describe keeping a finger or a second bookmark in the notes. A
+[reading systems experiment](https://github.com/nvaccess/nvda/issues/18654) reported
+returning to the heading instead of the marker with a particular screen reader and build.
+
+In a [hosted chapter](../../../apps/web/src/books/reader/book-reader-surface.tsx), follow
+the second of two markers to the same footnote. Use **Return to reference** in that
+visit. The [reading controls](../../../packages/document/FOOTNOTES.md#shared-reading-controls-and-messages)
+retain the chosen occurrence. Repeat after changing text size. Check keyboard focus and
+spoken continuation independently with readers, against [Thorium](https://www.edrlab.org/software/thorium-reader/)
+on a comparable ebook. Reject the workflow for a reader who still loses their sentence.
+An exact link alone cannot establish screen reader support.
+
+### Alternate two reading layouts on one device
+
+**Gap.** [A reader alternating three Kindle books](https://www.reddit.com/r/kindle/comments/16bqruq/)
+keeps changing font size. [Syosetu](https://syosetu.com/helpcenter/helppage/helppageid/98)
+also carries display choices across works. REZICS provides
+[Reading appearance](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
+in Tools. Try a dense serial and a dialogue-heavy one. Change the width or spacing.
+An account choice can follow the reader to another device. Pausing sync here gives
+this browser its own layout. Neither keeps a different layout per book.
+
+Alternate the two works twice. If one setting suffices for both in the hosted reader,
+drop the idea. Otherwise compare manual changes with
+[KOReader](https://koreader.rocks/user_guide/#L1-formattingyourbook) on permitted files.
+Before storing a book history for this, find out whether two manually selected layouts
+would do. A reader preferring a narrow phone layout already has a device setting.
