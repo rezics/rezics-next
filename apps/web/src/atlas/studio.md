@@ -104,11 +104,6 @@ Post at a time. The editor loads the active sheet and edits one event at a time.
 drawings and visible markers supply source labels, images and Subject lookups. Losing access
 hides the map. Retry, replace the map or remove the sheet without changing the source Post.
 
-Replacing a map assigns a fresh sheet key. Links to that sheet and its children follow the
-replacement. Marker settings are cleared and event text stays on the sheet without its old
-marker association. Removing a sheet also removes its events and incoming links. Children
-move up a level. Other settings on incoming markers stay intact.
-
 Starting from a drawing carries the selected sheet and visible marker into Studio. The link
 above the title returns to that view on the original revision. Preview and save follow the
 sheet and marker being edited. If a window changed, they use the nearest valid date and the
@@ -133,6 +128,37 @@ An unsuccessful save leaves the working draft in the open editor. Retry an uncha
 to reuse its command key. After a conflict, open the current version separately to compare, or
 save the edits as a new atlas. Unsaved changes live only in this visit. Switching accounts
 clears the editor. [Publication contract](../../../../services/kernel/src/atlas/README.md)
+
+## Change a drawing
+
+In **Sheet settings**, choose **Replace map**, paste the exact Post revision or marker link,
+then **Find maps** and **Review changes**. The same occurrence cannot replace itself.
+Check the numbered sheet, floor and proposed drawing. Search **Events** for a title or note.
+The current event and marker conditions appear beside the proposed result, stacked on a phone.
+Check **Markers** for outgoing links and shared progress, then **Sheets** for incoming links
+and children. Each list searches beyond the eight rows on the current page. Cancel or press
+Escape to return to the picker.
+
+- **Replace map** assigns a fresh sheet key. Children and incoming links follow the new sheet.
+  The drawing starts without marker settings, even if labels or keys match. Events at markers
+  become sheet-wide. They keep their text and take on the stricter chapter, any spoiler warning,
+  compatible choice and branch. An undated event also inherits the marker's date limits. A dated
+  event visits the marker at its own date, so its display period stays independent.
+- **Remove sheet** deletes that sheet's events and incoming links. Other rules on incoming
+  markers stay intact. Direct children move up a level and inherit the removed sheet's conditions.
+  Neither operation edits the Post or a reader's progress.
+- If the two sets of rules require different choices, incompatible branches or impossible dates,
+  the review puts affected rows first and blocks confirmation. Cancel and edit the conditions,
+  or keep the original sheet. Multiple manual reveals can become one prompt. Readers can still
+  inspect released text. Check the result in **Preview** before saving.
+
+**Undo** restores the previous drawing, marker settings, event links and selection in this
+draft. It keeps later title and note edits. A change to the sheet or event list, calendar range,
+branches or affected rules or links can disable Undo. Canceling another review preserves it.
+Only the last confirmed replacement or removal can be undone, until successful save or exit.
+
+See the [station example](../../../../docs/research/product-visits/sheetchange.md) for a
+chapter rule that would otherwise disappear.
 
 ## Check a scene before publication
 
