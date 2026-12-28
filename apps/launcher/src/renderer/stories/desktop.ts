@@ -43,6 +43,25 @@ export function minecraftPlayers(
   };
 }
 
+const namesakes = Array.from({ length: 9 }, (_, i) => ({
+  id: '018943aa-abc' + (i + 1) + '-4abc-9abc-0123456789ab',
+  title: 'Night Train',
+  type: 'wd:Q689445',
+  description:
+    2010 +
+    i +
+    ' · ' +
+    ['East Bay', 'Canal', 'Harbour', 'Riverside', 'Port', 'Valley', 'Orchard', 'Market', 'North Pier'][i],
+}));
+
+function titlePage(term: string, cursor?: string, others: { id: string; title: string }[] = []) {
+  const all = [...namesakes, ...others].filter(
+    ({ title, id }) => title.toLowerCase().includes(term.toLowerCase()) || term.endsWith(id),
+  );
+  const offset = cursor ? 8 : 0;
+  return { matches: all.slice(offset, offset + 8), next: !cursor && all.length > 8 ? 'later' : null };
+}
+
 function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   let library = structuredClone(libraryFor(profile));
   const installed = signal<readonly string[] | undefined>();
@@ -115,8 +134,13 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       catalog.set(id, next);
       return next;
     },
-    searchVisualNovelCatalog: async (query) =>
-      [
+    searchVisualNovelSubjects: async (term, _request, cursor) => {
+      const page = titlePage(term, cursor);
+      return { ...page, matches: page.matches.map((item) => ({ ...item, type: 'wd:Q689445' })) };
+    },
+    cancelVisualNovelSubjectSearch: async () => {},
+    searchVisualNovelCatalog: async (query) => ({
+      matches: [
         {
           title: 'Night Train',
           originalTitle: '夜行列車',
@@ -134,6 +158,8 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
           developerIds: 'p2',
         },
       ].filter((row) => row.vndbId === query || row.title.toLowerCase().includes(query.toLowerCase())),
+      more: false,
+    }),
     cancelVisualNovelCatalogSearch: async () => {},
     ...journalsFor(() => library, false),
     ...presetFixture(),
@@ -143,15 +169,13 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     listCreativeTools: async () => [],
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
-    searchInstallGames: async (term) =>
-      [
+    searchInstallGames: async (term, cursor) =>
+      titlePage(term, cursor, [
         { id: '018943aa-abcd-4abc-9abc-0123456789ab', title: 'Harbor Pilot' },
         { id: '018943aa-abcd-4abc-9abc-0123456789ac', title: 'Harbor Pilot II' },
-      ].filter(({ title, id }) => title.toLowerCase().includes(term.toLowerCase()) || term.endsWith(id)),
-    searchInstallPlatforms: async (term) =>
-      [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }].filter(({ title }) =>
-        title.toLowerCase().includes(term.toLowerCase()),
-      ),
+      ]),
+    searchInstallPlatforms: async (term, cursor) =>
+      titlePage(term, cursor, [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }]),
     readRezicsDevice: async () => ({ connected: false }),
     async editGameLibrary(change) {
       library = editLibrary(library, change);

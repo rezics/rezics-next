@@ -17,8 +17,7 @@ import {
   PortableWritingError,
   type WritingRepairs,
 } from '../threads/portable-writing';
-import { portableErrorText } from '../threads/portable-writing-controls';
-import { WritingRepairNotice, writingActionClass } from '../threads/portable-writing-preview';
+import { portableErrorText, WritingRepairNotice, writingActionClass } from '../threads/portable-writing-feedback';
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
 import type { ManuscriptBinding, ManuscriptEditorVisit } from './manuscript-editor-visit';
 
@@ -35,10 +34,12 @@ type Result =
 export function ManuscriptRecovery({
   visit,
   state,
+  chapterNumber,
   binding,
   onKeep,
 }: {
   visit: ManuscriptEditorVisit;
+  chapterNumber?: number | undefined;
   state: ReturnType<ManuscriptEditorVisit['snapshot']>;
   binding: ManuscriptBinding;
   onKeep: (decision?: ChapterDecision) => void;
@@ -148,6 +149,7 @@ export function ManuscriptRecovery({
             {comparison.changes ? (
               <ChapterChanges
                 changes={comparison.changes}
+                chapterNumber={chapterNumber}
                 placement={visit.selection.kind === 'chapter' ? visit.selection.placement : undefined}
                 base={state.saved}
                 latest={comparison.latest}

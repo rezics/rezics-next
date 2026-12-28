@@ -8,6 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { OwnRatingReviews } from '../../threads/own-rating-reviews';
 import { websiteSignInHref } from '../../session/return-target';
 import { formatCount } from '../count';
+import { AdvancedRatings } from './advanced-ratings';
 import { SubjectRatingContext } from './book-ratings-authoring';
 import { FollowedReviewFilter, reviewFilterNavigation } from './followed-reviews';
 import { OverviewContext } from './overview-context';
@@ -24,7 +25,12 @@ import {
   actionClass,
 } from './subject-community-feed';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
-import { followReviewLink, placedReviewsHref, subjectPublicationHref } from './subject-community-navigation';
+import {
+  ADVANCED_RATINGS,
+  followReviewLink,
+  placedReviewsHref,
+  subjectPublicationHref,
+} from './subject-community-navigation';
 import { useCommunityWindow, type CommunityWindowProps } from './subject-community-window';
 import { SelectedReviewQuestion, useSelectedReviewQuestion } from './subject-review-criteria';
 import { focusFirstReview, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
@@ -32,7 +38,7 @@ import { reviewThemesForWindow } from './subject-review-themes';
 import { StreamHeading } from './view-heading';
 import type { BookReviewStarFilter } from './work-rating-distribution';
 import { WorkRatings } from './work-ratings';
-import { hasRatingComparison, WorkRatingSourcesContext, WorkRatingSourcesProvider } from './work-rating-sources';
+import { WorkRatingSourcesProvider } from './work-rating-sources';
 
 export type ReviewSectionProps = CommunityWindowProps & { placement: 'overview' | 'page' };
 
@@ -218,19 +224,15 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         )}
     </>
   );
-  const header = (
+  const header = (trigger?: ReactNode) => (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2">
         <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
-          {!paged && region.state === 'ready' && region.context.place.kind === 'global' ? (
-            <GlobalReviewTitle subject={subject.id} title={title} href={href} locale={locale} />
-          ) : (
-            <OverviewTitle
-              title={title}
-              href={!paged && region.state === 'ready' ? href : undefined}
-              link={CommunityDirectoryLink}
-            />
-          )}
+          <OverviewTitle
+            title={title}
+            href={!paged && region.state === 'ready' ? href : undefined}
+            link={CommunityDirectoryLink}
+          />
         </StreamHeading>
         {placed && (
           <a
@@ -243,7 +245,14 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         )}
         {!paged && controls}
       </div>
-      {offerByReviews && invitation}
+      {trigger ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {trigger}
+          {invitation}
+        </div>
+      ) : (
+        offerByReviews && invitation
+      )}
     </div>
   );
   // Readers can clear a filter after a list failure. Only a ready response supplies rows or creation advice.
@@ -253,29 +262,62 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
     !updatingReading &&
     publicRegion.request?.threadKind === 'review' &&
     publicRegion.request.id === subject.id;
+  const filters = (compact: boolean) => (
+    <ReviewFilters
+      key={JSON.stringify([locale, region.request?.reviewQuery?.q])}
+      compact={compact}
+      href={href}
+      region={publicRegion}
+      readReviews={rows.length && region.state === 'ready' && !updatingReading ? readReviews : undefined}
+      summary={article}
+      themes={themes}
+      question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
+      locale={locale}
+      listControls={controls}
+      sources={ratingSources}
+    />
+  );
   const list = (
     <CommunityFrame visit={visit}>
-      {paged && header}
       {paged && primary && (publicRegion.state === 'ready' || canRecover) ? (
-        <ReviewFilters
-          key={JSON.stringify([locale, region.request?.reviewQuery?.q])}
-          href={href}
-          region={publicRegion}
-          readReviews={rows.length && region.state === 'ready' && !updatingReading ? readReviews : undefined}
-          summary={article}
-          themes={themes}
-          question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
-          locale={locale}
-          listControls={controls}
-          sources={ratingSources}
-        />
+        personal?.reviews &&
+        reading.available &&
+        !updatingReading &&
+        (personal.session === 'signed-out' || (personal.session === 'signed-in' && reading.viewer)) ? (
+          <AdvancedRatings
+            key={JSON.stringify([reading.key, personal.binding?.key])}
+            linked={(currentHref?.split('#')[1] ?? router?.state.location.hash) === ADVANCED_RATINGS}
+            control={personal}
+            header={header}
+            href={href}
+            title={subject.label}
+            visit={{
+              subjectId: subject.id,
+              locale,
+              domain: personal.reviews.domain,
+              realm:
+                publicRegion.state === 'ready' && publicRegion.context.place.kind === 'realm'
+                  ? publicRegion.context.place.id
+                  : undefined,
+              expectedReader: reading.viewer?.subject ?? null,
+            }}
+          >
+            {filters}
+          </AdvancedRatings>
+        ) : (
+          <>
+            {header()}
+            {filters(false)}
+          </>
+        )
       ) : (
         <>
+          {paged && header()}
           <ReviewIntroduction themes={themes} summary={article} />
           {paged && controls}
         </>
       )}
-      {!paged && header}
+      {!paged && header()}
       {count && (!completeWindow || (paged && region.request?.reviewQuery)) && (
         <p data-slot="book-review-window" role="status" className="text-sm text-muted-foreground tabular-nums">
           {completeWindow
@@ -310,6 +352,7 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
   return (
     <ReviewOverview
       subjectId={subject.id}
+      reviewsHref={href}
       reviewCount={reviewCount}
       linkedReviewPlace={publicRegion.request?.place}
       locale={locale}
@@ -345,6 +388,7 @@ function ReviewOverview({
   invitation,
   sources,
   starFilter,
+  reviewsHref,
   linkedReviewPlace,
   reviewCount,
   children,
@@ -356,6 +400,7 @@ function ReviewOverview({
   starFilter?: BookReviewStarFilter | undefined;
   reviewCount?: string | undefined;
   linkedReviewPlace?: string | undefined;
+  reviewsHref?: string | undefined;
   children?: ReactNode;
 }) {
   const domain = useContext(ReadingDomainContext);
@@ -364,6 +409,9 @@ function ReviewOverview({
   const showHeading = Boolean(useContext(SubjectRatingContext) || invitation);
   const page = useContext(OverviewContext);
   const population = page?.context?.population;
+  // Mixed overviews replace the panel when preferences resolve. A suggestion, draft or disclosure
+  // opened on the retiring panel would be lost, and the replacement could draw a second prompt.
+  const ready = !page?.readerPreferencesPending;
   const realm = population?.kind === 'realm' ? population.id : undefined;
   const body = (
     <div data-slot="subject-ratings-and-reviews" className="min-w-0 space-y-6 empty:hidden sm:space-y-8">
@@ -391,7 +439,7 @@ function ReviewOverview({
           starFilter={starFilter}
         />
       )}
-      {domain && (
+      {domain && ready && (
         <WorkRatings
           overallOnCover
           key={JSON.stringify([subjectId, realm, locale])}
@@ -399,7 +447,7 @@ function ReviewOverview({
           domain={domain}
           locale={locale}
           realm={realm}
-          reviewsHref={page?.reviewsHref}
+          reviewsHref={reviewsHref ?? page?.reviewsHref}
           underReviewHeading={showHeading}
           reviewCount={reviewCount}
           linkedReviewPlace={linkedReviewPlace}
@@ -408,7 +456,7 @@ function ReviewOverview({
       {children}
     </div>
   );
-  return domain ? (
+  return domain && ready ? (
     <WorkRatingSourcesProvider subjectId={subjectId} locale={locale} domain={domain} realm={realm}>
       {body}
     </WorkRatingSourcesProvider>
@@ -464,31 +512,6 @@ function useLiteraryReviews() {
   const fullView = useContext(BookReviewsContext);
   const domain = useContext(ReadingDomainContext);
   return fullView || domain === 'book';
-}
-
-function GlobalReviewTitle({
-  title,
-  href,
-  locale,
-  subject,
-}: {
-  title: string;
-  href: string;
-  locale: string;
-  subject: string;
-}) {
-  const sources = useContext(WorkRatingSourcesContext);
-  return (
-    <OverviewTitle
-      title={
-        sources?.subjectId === subject && hasRatingComparison(sources)
-          ? m.work_global_reviews({}, { locale: locale as never })
-          : title
-      }
-      href={href}
-      link={CommunityDirectoryLink}
-    />
-  );
 }
 
 // The shared Global page reads reviews anonymously, even for signed-in readers.

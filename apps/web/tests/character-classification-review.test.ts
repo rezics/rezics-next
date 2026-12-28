@@ -176,7 +176,7 @@ test('confirm waits for a current review, blocks unread or withdrawn new intent,
   const orphans = retainOrphanedClassificationDiagnostic(invalid, []);
   expect(focusableClassificationHolder(factHolder(invalid), [], orphans)).toBeNull();
   expect(classificationBaselineKind({ source: 'gone', baseline: keywords.baseline }, read, 'schema:keywords')).toBe(
-    'withdrawn',
+    'unread',
   );
   expect(classificationBaselineKind({ source: null, baseline: null }, read, 'schema:keywords')).toBe('absent');
   const uncertain = {

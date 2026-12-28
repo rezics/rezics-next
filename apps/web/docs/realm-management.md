@@ -308,11 +308,11 @@ refresh has rendered, and retain local keyboard focus unless the eligible outer 
 The shelf refresh reuses the existing reader at the selected publication cursor; outer selected-shelf consumption
 stays with the page host. Uncertain commands and retired readers never produce completion receipts.
 
-The existing `RealmShelf` integrates `community/publication-controls-view.tsx`. Its shared `EntityPicker`
-uses `publicationSubjectSearch` to present Search's existing authorized, private, no-store `/api/search/suggestions`
-response. There is no second query endpoint, subject lookup, prefill or permission producer. The shared picker owns
-its 250 ms debounce, cancellation and failure/retry UI; the consumer checks cancellation again after the source
-returns and retains the existing eight-result bound. Search failure stays unavailable, with the draft intact.
+The `RealmShelf` in `community/publication-controls-view.tsx` uses `publicationSubjectSearch`
+with the [shared Subject picker](../src/search/header.md#choosing-a-subject). Publication requires
+the reader's general Search access for names, pages and pasted identities. Keep the same private,
+uncached endpoint. The picker owns its 250 ms debounce, cancellation and retry. A failed read
+leaves the draft intact. A ninth namesake is reachable through **Search all matches** or its site link.
 
 Choosing a disclosed subject shows its real label, type and cover and requires a separate Publish here action.
 Clear selection discards recovery intent and remounts an empty picker. Choosing a subject unmounts the search so a
@@ -341,7 +341,7 @@ through the same source and render `RealmShelf`; only Search failure is construc
 intentional clearing, unavailable versus empty and the frozen surface. They invent no permission or successful
 publication. `tests/publication-subject-picker.test.ts` covers selection,
 retry, conflicts and late responses.
-Cost: one existing Search request per settled query or explicit retry, at most eight summaries; selection and clearing
-make no request. Publication sends one native command per explicit action; conflict alone adds one existing point
-read. There are no new per-row reads, refill walks, semantic writes or shelf query changes. Interface typing and
-constructed story responses do not establish native disclosure or growth proof.
+Each settled name or page requests at most eight summaries. A pasted identity checks Search admission
+and one visible Subject. A retry repeats only the failed read. Publication still requires its own
+current preparation and explicit command. Picker navigation makes no per-row requests or shelf changes.
+Constructed story responses cannot establish native disclosure or growth proof.

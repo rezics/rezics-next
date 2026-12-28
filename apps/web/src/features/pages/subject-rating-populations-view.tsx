@@ -559,13 +559,7 @@ function PopulationVisit({
           retry={pageState.stopped ? undefined : () => retry('directory')}
           owner={{ subject: subjectId, incarnation: lease.key, isCurrent: current }}
         />
-        {pageState.stopped && (
-          <p role="status">
-            {pageState.stopped === 'cycle'
-              ? m.relation_window_cycle({}, options)
-              : m.relation_window_limit({}, options)}
-          </p>
-        )}
+        {pageState.stopped && <p role="status">{m.relation_window_cycle({}, options)}</p>}
         {page && (
           <>
             {pageState.unusableContinuation && <p role="status">{m.rating_population_unavailable({}, options)}</p>}

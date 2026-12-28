@@ -17,7 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { ConversationFormat, ConversationImport } from '@rezics/conversation-export';
-import { identify, recordDetails, type Summary, type RecordItem } from './library-store';
+import { identify, matchesSaved, recordDetails, type Summary, type RecordItem } from './library-store';
 import { useConversations } from './conversation-services';
 import { formats } from './bundle';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -163,8 +163,9 @@ function ImportBox({
   );
 }
 
-export function Library({ initialVisit }: { initialVisit?: Visit }) {
+export function Library({ initialVisit, active = true }: { initialVisit?: Visit; active?: boolean }) {
   const { listSaved, loadSaved, updateSaved, takeSavedId, readFiles, bundleFiles, download } = useConversations();
+  const [loaded, setLoaded] = useState(false);
   const [local, setLocal] = useState<Summary[]>([]);
   const [session, setSession] = useState(new Map<string, RecordItem>());
   const [warnings, warn] = useState<string[]>([]);
@@ -200,7 +201,7 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
   const saved = new Set(local.map((row) => row.id));
   const rows = new Map<string, Summary>([...session, ...local.map((row) => [row.id, row] as const)]);
   const term = query.trim().toLowerCase();
-  const match = (row: Summary) => (row.title + ' ' + row.source).toLowerCase().includes(term);
+  const match = (row: Summary) => matchesSaved(row, term);
   const matches = Array.from(rows.values()).filter(match);
   const picked = [...selected].map((id) => rows.get(id)!);
   const temporary = picked.filter((row) => session.has(row.id));
@@ -217,12 +218,12 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
     if (error) problem.current?.focus();
   }, [error]);
   useLayoutEffect(() => {
-    if (!visit && returnId) {
+    if (loaded && !busy && !visit && returnId) {
       setPosition(start);
       listEntry.current?.focus();
       setReturnId('');
     }
-  }, [visit, returnId, setPosition, start]);
+  }, [loaded, busy, visit, returnId, setPosition, start]);
   async function act(operation: (signal: AbortSignal) => Promise<void>, cancelable = false) {
     if (current.current) return;
     const control = new AbortController();
@@ -244,22 +245,28 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
   async function refresh() {
     const all = await listSaved();
     setLocal(all);
+    setLoaded(true);
     const ids = new Set(all.map((s) => s.id));
     setSession((old) => new Map([...old].filter(([id]) => !ids.has(id))));
     changeSelection(new Set());
   }
+  useEffect(() => () => current.current?.abort(), []);
   useEffect(() => {
+    // Only the full library needs the selection inventory. A saved link opens one record.
+    if (!active || visit || loaded) return;
     void act(async () => {
-      await refresh();
-      const id = takeSavedId();
-      if (id) {
+      const id = await takeSavedId();
+      if (!id) return refresh();
+      try {
         const item = await loadSaved(id);
         setReturnId(id);
         open({ type: 'review', item });
+      } catch (error) {
+        await refresh();
+        throw error;
       }
     });
-    return () => current.current?.abort();
-  }, []);
+  }, [active, loaded, visit]);
   async function save(items: RecordItem[]) {
     const additions = items.map((row) => ({ ...row, savedAt: Date.now() }));
     await updateSaved(additions, []);

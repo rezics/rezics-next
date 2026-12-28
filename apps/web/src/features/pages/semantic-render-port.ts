@@ -56,11 +56,14 @@ export type WorkTagAssessment = {
     statement: import('./shared').Stmt,
     label: string,
     returnTo: string,
+    window?: { related: Related; cursor: string | null },
   ) => { trigger: ReactNode; detail: ReactNode; meaning?: ReactNode; inspectHref?: string } | undefined;
 };
 
 export type WorkTagReadingProps = {
   assessment?: WorkTagAssessment | undefined;
+  viewer?: string | undefined;
+  readWindow?: import('./subject-classification-window').ClassificationWindowReader | undefined;
   previewHref?: string | undefined;
   classification?: boolean | undefined;
   standalone?: boolean | undefined;

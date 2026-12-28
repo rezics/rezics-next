@@ -20,7 +20,19 @@ export function connectionAddress(value: unknown): ConnectionAddress {
   if (
     !isRecord(value) ||
     Object.keys(value).some(
-      (key) => !['id', 'locale', 'realm', 'viewer', 'context', 'release', 'selection', 'graph', 'only'].includes(key),
+      (key) =>
+        ![
+          'id',
+          'locale',
+          'realm',
+          'viewer',
+          'context',
+          'release',
+          'subjectVersion',
+          'selection',
+          'graph',
+          'only',
+        ].includes(key),
     ) ||
     typeof value.id !== 'string' ||
     !uuid.test(value.id) ||
@@ -37,6 +49,21 @@ export function connectionAddress(value: unknown): ConnectionAddress {
     (typeof value.release !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(value.release))
   )
     throw new Error('Invalid connections release');
+  let subjectVersion: ConnectionAddress['subjectVersion'];
+  if (value.subjectVersion !== undefined) {
+    const version = value.subjectVersion;
+    if (
+      !isRecord(version) ||
+      Object.keys(version).some((key) => key !== 'release' && key !== 'revision') ||
+      typeof version.release !== 'string' ||
+      !/^sha256:[a-f0-9]{64}$/.test(version.release) ||
+      typeof version.revision !== 'number' ||
+      !Number.isSafeInteger(version.revision) ||
+      version.revision < 1
+    )
+      throw new Error('Invalid Subject version');
+    subjectVersion = { release: version.release, revision: version.revision };
+  }
   if (value.only !== undefined && !connectionGroups.includes(value.only as ConnectionGroup))
     throw new Error('Invalid connections group');
   let selection: ConnectionAddress['selection'];
@@ -92,6 +119,7 @@ export function connectionAddress(value: unknown): ConnectionAddress {
     viewer: value.viewer as string | undefined,
     context: value.context as string | undefined,
     release: value.release as string | undefined,
+    ...(subjectVersion && { subjectVersion }),
     only: value.only as ConnectionGroup | undefined,
     selection,
     graph,

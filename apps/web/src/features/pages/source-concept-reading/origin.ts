@@ -3,11 +3,13 @@ import { subjectGraphVisitReturn, workTagOriginatingReturn } from '../subject-vi
 
 /** Graph and work-tag returns retain their admitted address; ordinary origins keep the existing allowlist. */
 export function originatingConceptReturn(value: unknown, locale?: string): string | undefined {
-  if (typeof value !== 'string' || new TextEncoder().encode(value).byteLength > 2048) return;
-  const graph = subjectGraphVisitReturn(value, locale);
-  if (graph) return graph;
+  if (typeof value !== 'string') return;
+  // A work return can carry a sealed native relation cursor. Its bounded validator owns the whole locator.
   const work = workTagOriginatingReturn(value, locale);
   if (work) return work;
+  if (new TextEncoder().encode(value).byteLength > 2048) return;
+  const graph = subjectGraphVisitReturn(value, locale);
+  if (graph) return graph;
   const ordinary = originatingReturn(value);
   if (ordinary && (locale === undefined || ordinary.split('/')[1] === locale)) return ordinary;
 }

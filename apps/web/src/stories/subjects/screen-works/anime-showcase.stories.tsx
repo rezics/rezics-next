@@ -105,13 +105,11 @@ function AnimeStory({
     <WorkRatingSourcesContext.Provider
       value={
         entry === 'series' && view === 'overview' && scenario === 'rich'
-          ? animeWorkRatingSources(member)
+          ? animeWorkRatingSources(realm)
           : scenario === 'realm-fallback'
             ? {
                 subjectId: anime.id,
-                press: null,
-                realms: [],
-                places: [{ id: animeRealm, name: 'Observatory night visitors' }],
+                place: { id: animeRealm, name: 'Observatory night visitors' },
               }
             : undefined
       }
@@ -477,21 +475,19 @@ export const RatingSources: Story = {
   tags: ['!dev', 'interaction'],
   render: Series.render,
   async play({ canvasElement }) {
-    const section = await within(canvasElement).findByRole('region', { name: m.subject_ratings() });
+    await within(canvasElement).findByText('A place worth keeping the lights on for', {}, { timeout: 15000 });
+    const section = await within(canvasElement).findByRole('region', { name: m.subject_ratings() }, { timeout: 15000 });
     const ratings = () => within(within(canvasElement).getByRole('region', { name: m.subject_ratings() }));
-    const separate = section.querySelector('[data-slot="work-rating-question"]')!;
-    await expect(separate).toHaveTextContent('How well does the animation convey movement?');
-    await expect(separate).toHaveTextContent('1–5');
-    await expect(separate).toHaveTextContent(m.work_rating_count({ count: '12' }));
-    await userEvent.click(ratings().getByRole('tab', { name: /Observatory night visitors/ }));
-    await waitFor(() =>
-      expect(within(ratings().getByRole('tabpanel')).getByText(m.work_rating_count({ count: '36' }))).toBeVisible(),
-    );
-    await userEvent.click(ratings().getByRole('tab', { name: new RegExp(m.prq_global()) }));
+    const prompt = await ratings().findByText('How well does the animation convey movement?');
+    await expect(prompt).toBeVisible();
+    await expect(section.querySelectorAll('[data-slot="work-rating-question"]')).toHaveLength(1);
+    await userEvent.click(ratings().getByRole('button', { name: m.work_rating_skip() }));
+    await expect(prompt).not.toBeInTheDocument();
+    await expect(ratings().getByText(m.rating_source_details(), { selector: 'summary' })).toHaveFocus();
     const score = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 2 }).format(8.4);
     await waitFor(
       async () => {
-        const panel = () => within(ratings().getByRole('tabpanel'));
+        const panel = () => within(ratings().getByRole('group', { name: m.subject_ratings() }));
         await expect(
           panel().getByRole('img', { name: m.rating_public_mean({ mean: score, maximum: '10' }) }),
         ).toBeVisible();
@@ -499,13 +495,14 @@ export const RatingSources: Story = {
       },
       { timeout: 15000 },
     );
-    await expect(within(canvasElement).getByRole('link', { name: m.work_global_reviews() })).toHaveAttribute(
+    await expect(within(canvasElement).getByRole('link', { name: m.work_reviews_heading() })).toHaveAttribute(
       'href',
       expect.stringContaining('/reviews'),
     );
     const details = () => ratings().getByText(m.rating_source_details(), { selector: 'summary' });
     await userEvent.click(details());
     await expect(await ratings().findByText(m.subject_ratings_provenance())).toBeVisible();
+    await expect(ratings().queryByRole('button', { name: m.work_rating_skip() })).toBeNull();
     await expect(ratings().getByRole('link', { name: m.sources_open_detail() })).toHaveAttribute(
       'href',
       expect.stringContaining('/sources'),
@@ -519,22 +516,21 @@ export const RealmWithoutAdoption: Story = {
 };
 export const RealmReviews: Story = {
   tags: ['!dev', 'interaction'],
-  render: Series.render,
+  render: () => <AnimeStory realm />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const ratings = within(await page.findByRole('region', { name: m.subject_ratings() }));
     const place = 'Observatory night visitors';
-    const club = ratings.getByRole('tab', { name: new RegExp(place) });
-    await expect(club).toHaveTextContent(m.work_rating_count({ count: '36' }));
-    await userEvent.click(club);
-    const visit = await ratings.findByRole('link', { name: m.work_reviews_in({ place }) });
+    await expect(await ratings.findByText(m.work_rating_members({ name: place }))).toBeVisible();
+    await expect(ratings.getByText(m.work_rating_count({ count: '36' }))).toBeVisible();
+    const visit = await page.findByRole('link', { name: m.work_reviews_in({ place }) });
     await expect(visit).toHaveAttribute('href', expect.stringContaining(`/${anime.id}/`));
-    await expect(visit).toHaveAttribute('href', expect.stringContaining(`/reviews?reviewPlace=${animeRealm}`));
+    await expect(visit).toHaveAttribute('href', expect.stringContaining(`/reviews?realm=${animeRealm}`));
     await userEvent.click(visit);
     await expect(await page.findByText('The missing night bus', {}, { timeout: 15000 })).toBeVisible();
     const write = canvasElement.querySelector<HTMLAnchorElement>('#write-review')!;
     await expect(write).toHaveAttribute('href', expect.stringContaining(`/${anime.id}/publish/${animeRealm}/review`));
-    await expect(new URL(write.href).searchParams.get('returnTo')).toContain(`reviewPlace=${animeRealm}`);
+    await expect(new URL(write.href).searchParams.get('returnTo')).toContain(`realm=${animeRealm}`);
     const back = page.getByRole('link', { name: m.work_global_reviews() });
     await expect(back).toHaveAttribute('href', entryPath('series', getLocale(), 'reviews', false));
     await userEvent.click(back);

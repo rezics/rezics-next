@@ -18,7 +18,7 @@ import { requestLanguages } from '../../kernel/languages';
 import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { realmSearchRequest } from '../../search/search-request';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { hasAreaBoundary } from './model';
+import { geoAreaCursorLimit, hasAreaBoundary } from './model';
 import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow, GeoSource } from './model';
 import { readGeoSearchVisit } from './search-handoff';
 import type { GeoClusterReply } from './use-scoped-geo-clusters';
@@ -295,20 +295,27 @@ async function readSubject(read: Read, subjectId: string, zone?: string): Promis
   return stopped ?? ready(exact.data?.subject !== undefined);
 }
 
-async function administrativeAreas(read: Read, location: GeoLocation): Promise<GeoReply<GeoArea[]>> {
+async function administrativeAreas(
+  read: Read,
+  location: GeoLocation,
+  cursor?: string,
+): Promise<GeoReply<Pick<GeoDetails, 'areas' | 'nextAreaCursor'>>> {
   if (!location.subject) return unavailable;
   const layer = displayLayer(location.subject.type);
-  if (layer === 'other') return ready([]);
+  if (layer === 'other') return cursor ? unavailable : ready({ areas: [] });
   const response = await read.client.subjects({ id: location.subjectId }).relations.get({
     query: {
       property: layer === 'events' ? 'schema:location' : 'schema:containedInPlace',
       language: read.locale,
       limit: 20,
+      ...(cursor && { cursor }),
     },
     fetch: read.fetch,
   });
   if (response.status === 404) return denied;
-  if (response.status !== 200 || !response.data) return failed(response.status);
+  if (response.status !== 200 || !response.data) return pageFailure(response.status, cursor);
+  const { next } = response.data;
+  if (next !== null && (!next || next === cursor || next.length > geoAreaCursorLimit)) return unavailable;
   const areas = new Map<string, GeoArea>();
   for (const { target, summary } of response.data.relations) {
     if (!target || summary?.id !== target) continue;
@@ -322,12 +329,12 @@ async function administrativeAreas(read: Read, location: GeoLocation): Promise<G
       ...(description && description !== label ? { description } : {}),
     });
   }
-  return ready([...areas.values()]);
+  return ready({ areas: [...areas.values()], ...(next && { nextAreaCursor: next }) });
 }
 
 async function readDetails(
   read: Read,
-  { subjectId, versionId, zone }: Extract<WebGeoRequest, { kind: 'details' }>,
+  { subjectId, versionId, zone, areaCursor }: Extract<WebGeoRequest, { kind: 'details' }>,
 ): Promise<GeoReply<GeoDetails>> {
   const exact = await readExact(read, subjectId);
   if (exact.state !== 'ready') return exact;
@@ -335,7 +342,7 @@ async function readDetails(
   if (stopped) return stopped;
   if (!exact.data || exact.data.versionId !== versionId) return unavailable;
   const [areas, adopted] = await Promise.all([
-    administrativeAreas(read, exact.data),
+    administrativeAreas(read, exact.data, areaCursor),
     geoPlaceGet(read.client, { subjectId }, { fetch: read.fetch }),
   ]);
   if (adopted.status === 401 || adopted.status === 403) return denied;
@@ -375,7 +382,7 @@ async function readDetails(
     address.push(...record.lines.filter((line) => line.language === language).map(({ value }) => value));
     if (record.postalCode && !address.includes(record.postalCode)) address.push(record.postalCode);
   }
-  return ready({ areas: areas.data, sources, ...(address.length ? { address } : {}) });
+  return ready({ ...areas.data, sources, ...(address.length ? { address } : {}) });
 }
 
 /** Use one prepared Website session for all native admissions in this request. */

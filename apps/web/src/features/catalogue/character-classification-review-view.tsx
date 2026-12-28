@@ -136,7 +136,14 @@ export function ClassificationSelectedValues({
 }) {
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
-  if (!selected.length) return <p className="text-sm text-muted-foreground">{m.classification_absence({}, o)}</p>;
+  if (!selected.length)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {read.public.subject.relationCounts && read.release.properties[property]?.multivalued
+          ? m.changes_adoptions_empty_page({}, o)
+          : m.classification_absence({}, o)}
+      </p>
+    );
   return (
     <ol className="min-w-0 space-y-2" aria-label={m.facts_choose_value({}, o)}>
       {selected.map((statement, index) => {
@@ -262,9 +269,10 @@ export function ClassificationChangedSet({
                   </div>
                 </div>
                 {baseline === 'withdrawn' && <p className="text-sm">{m.classification_baseline_withdrawn({}, o)}</p>}
-                {(revised || baseline === 'withdrawn') && item.baseline && (
+                {baseline === 'unread' && !readFailed && <p role="status">{m.changes_current_missing({}, o)}</p>}
+                {(revised || baseline === 'withdrawn' || (baseline === 'unread' && !readFailed)) && item.baseline && (
                   <div className="space-y-1 text-sm">
-                    <p role="status">{m.rwclassfocus_changed({}, o)}</p>
+                    {baseline !== 'unread' && <p role="status">{m.rwclassfocus_changed({}, o)}</p>}
                     <NativeDisclosure label={m.rwclassfocus_start({}, o)}>
                       <StatementSummary
                         statement={item.baseline}

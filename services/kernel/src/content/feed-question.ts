@@ -1,66 +1,31 @@
 import type { Actor } from '../request/access.ts';
-import { withBoundedReadConnection } from '../database/pool.ts';
+import { jsonParameter } from '../database/json.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { readNativePartitionCoverage } from '../partition/partition.ts';
+import { routeOf } from '../route/route.ts';
 import {
+  REVIEW_CONTEXT_MAX_WITNESSES,
   qualifyReviewContextWitnesses,
   resolveRatingQuestionSelection,
   assertCurrentRatingQuestionSelection,
   type ReviewContextCandidate,
 } from './review-context-eligibility.ts';
+import subjectReviewCandidates from './feed-question-candidates.sql';
+import { withFeedReadConnection } from './feed-read-connection.ts';
 import type { ContentReadDependencies } from './reads.ts';
-import type { FeedItem, FeedLaneCandidate, FeedQuestionAdmission, FeedQuestionSession } from './contract/feed.ts';
+import {
+  FEED_CANDIDATE_LIMIT,
+  type FeedItem,
+  type FeedLaneCandidate,
+  type FeedPosition,
+  type FeedQuestionAdmission,
+  type FeedQuestionSession,
+} from './contract/index.ts';
 
 type FeedQuestionDependencies = ContentReadDependencies;
-type SubjectReviewCandidate = Readonly<{ subjectId: string; threadId: string }>;
-const MAX_FEED_QUESTION_CANDIDATES = 160;
-
-const subjectReviewCandidatesSql = `
-WITH selected(subject_id, ordinal) AS MATERIALIZED (
-  SELECT subject_id, ordinal
-  FROM unnest($1::uuid[]) WITH ORDINALITY AS source(subject_id, ordinal)
-)
-SELECT selected.subject_id::text AS "subjectId",
-       candidates.thread_id::text AS "threadId"
-FROM selected
-CROSS JOIN LATERAL (
-  SELECT dependency.route, dependency.thread_id
-  FROM content.review_discovery_dependency AS dependency
-  WHERE dependency.gate_kind = 'subject'
-    AND dependency.gate_key = selected.subject_id
-  ORDER BY dependency.route, dependency.thread_id
-  LIMIT $2::integer
-) AS candidates
-ORDER BY selected.ordinal, candidates.route, candidates.thread_id`;
 
 function subjectId(item: FeedItem | null): string | undefined {
   return item?.destination.kind === 'subject' ? item.destination.id : undefined;
-}
-
-/** Read an indexed per-Subject prefix and one overflow key; never read citation or vote data here. */
-async function readSubjectReviewCandidates(
-  dependencies: FeedQuestionDependencies,
-  subjectIds: readonly string[],
-  perSubjectLimit: number,
-  deadline: number,
-): Promise<Readonly<{ candidates: ReadonlyMap<string, readonly string[]>; overflow: ReadonlySet<string> }>> {
-  if (subjectIds.length === 0) return { candidates: new Map(), overflow: new Set() };
-  const unique = [...new Set(subjectIds)];
-  const result = await withBoundedReadConnection(dependencies.pool, deadline, (client) =>
-    client.query<SubjectReviewCandidate>(subjectReviewCandidatesSql, [unique, perSubjectLimit + 1]),
-  );
-  const candidates = new Map<string, string[]>();
-  for (const { subjectId, threadId } of result.rows) {
-    const group = candidates.get(subjectId) ?? [];
-    group.push(threadId);
-    candidates.set(subjectId, group);
-  }
-  const overflow = new Set<string>();
-  for (const [id, group] of candidates) {
-    if (group.length > perSubjectLimit) {
-      overflow.add(id);
-      group.length = perSubjectLimit;
-    }
-  }
-  return { candidates, overflow };
 }
 
 /** Resolve the question before lane reads and retain its native selection through final admission. */
@@ -73,9 +38,13 @@ export async function createFeedQuestionSession(
   const context = { actor, deadline };
   const selection = await resolveRatingQuestionSelection(dependencies, ratingQuestionId, context);
   const question = selection.question;
+  let placement: string | undefined;
 
-  async function qualify(candidates: readonly FeedLaneCandidate[]): Promise<readonly FeedQuestionAdmission[]> {
-    if (candidates.length > MAX_FEED_QUESTION_CANDIDATES) throw new RangeError('At most 160 mixed feed candidates');
+  async function qualify(
+    candidates: readonly FeedLaneCandidate[],
+    after: FeedPosition['ratingQuestionAfter'] = {},
+  ): Promise<readonly FeedQuestionAdmission[]> {
+    if (candidates.length > FEED_CANDIDATE_LIMIT) throw new RangeError('At most 160 mixed feed candidates');
     const admissions: FeedQuestionAdmission[] = candidates.map(() => 'absent');
     const subjectPositions = new Map<string, number[]>();
     const directWitnessPositions: number[] = [];
@@ -87,19 +56,42 @@ export async function createFeedQuestionSession(
     }
     const subjectIds = [...subjectPositions.keys()];
     const suppliedBudget = candidates.reduce((total, candidate) => total + (candidate.questionWitness ? 1 : 0), 0);
-    const subjectBudget = MAX_FEED_QUESTION_CANDIDATES - suppliedBudget;
+    const subjectBudget = REVIEW_CONTEXT_MAX_WITNESSES - suppliedBudget;
     const perSubjectLimit = subjectIds.length ? Math.floor(subjectBudget / subjectIds.length) : 0;
     if (subjectIds.length && perSubjectLimit < 1)
       throw new RangeError('Question witness budget must admit one candidate per Subject');
-    const located = await readSubjectReviewCandidates(dependencies, subjectIds, perSubjectLimit, deadline);
+    const keys = jsonParameter(
+      subjectIds.map((id) => ({
+        subject_id: id,
+        after_route: after[id] ? routeOf(after[id]) : -1,
+        after_id: after[id] ?? id,
+      })),
+    );
+    const locate = async () => {
+      if (!subjectIds.length) return;
+      return withFeedReadConnection(dependencies.pool, deadline, async (client) => {
+        // Reviews live on their authors' routes. Even an empty seek needs
+        // complete placement in the same snapshot as the locator.
+        const generation = await readNativePartitionCoverage(client);
+        if (!generation || (placement && generation !== placement)) return;
+        placement = generation;
+        const rows = await nativeSourceQuery(client, subjectReviewCandidates, {
+          keys,
+          question_id: question.id,
+          take: perSubjectLimit + 1,
+        });
+        return Map.groupBy(rows, (row) => row.subject_id);
+      });
+    };
+    const located = await locate();
     const witnesses: ReviewContextCandidate[] = [];
     const subjectWitnessPositions = new Map<string, number[]>();
 
     for (const id of subjectIds) {
       const positions: number[] = [];
-      for (const threadId of located.candidates.get(id) ?? []) {
+      for (const row of (located?.get(id) ?? []).slice(0, perSubjectLimit)) {
         positions.push(witnesses.length);
-        witnesses.push({ kind: 'subject', subjectId: id, threadId });
+        witnesses.push({ kind: 'subject', subjectId: id, threadId: row.thread_id });
       }
       subjectWitnessPositions.set(id, positions);
     }
@@ -176,38 +168,35 @@ export async function createFeedQuestionSession(
       qualified = [];
     }
 
-    const currentLocated = await readSubjectReviewCandidates(dependencies, subjectIds, perSubjectLimit, deadline);
-    for (const [subjectId, candidatePositions] of subjectWitnessPositions) {
-      const results = candidatePositions.map((position) => qualified[position]!);
-      const locatorChanged =
-        located.overflow.has(subjectId) !== currentLocated.overflow.has(subjectId) ||
-        JSON.stringify(located.candidates.get(subjectId) ?? []) !==
-          JSON.stringify(currentLocated.candidates.get(subjectId) ?? []);
-      admissionsForSubject(
-        admissions,
-        subjectPositions.get(subjectId)!,
-        results,
-        located.overflow.has(subjectId) || locatorChanged,
-      );
+    const currentLocated = located && (await locate());
+    for (const [id, positions] of subjectWitnessPositions) {
+      if (!located || !currentLocated) {
+        for (const position of subjectPositions.get(id)!) admissions[position] = 'refused';
+        continue;
+      }
+      const rows = located.get(id) ?? [];
+      const current = currentLocated.get(id) ?? [];
+      const revisions = new Map(current.map((row) => [row.thread_id, row.revision_id]));
+      let result: FeedQuestionAdmission = 'refused';
+      if (
+        positions.some(
+          (position, index) =>
+            qualified[position] === 'current' && revisions.get(rows[index]!.thread_id) === rows[index]!.revision_id,
+        )
+      ) {
+        result = 'current';
+      } else if (JSON.stringify(rows) === JSON.stringify(current)) {
+        // A skipped prefix may contain withheld reviews. Only an empty exact
+        // range from its beginning can prove there is no matching opening.
+        if (!rows.length && !after[id]) result = 'absent';
+        else if (rows.length > perSubjectLimit) result = { after: rows[perSubjectLimit - 1]!.thread_id };
+      }
+      for (const position of subjectPositions.get(id)!) admissions[position] = result;
     }
     for (const [index, position] of directWitnessPositions.entries())
       admissions[position] = qualified[directOffset + index]!;
 
     return admissions;
-  }
-
-  function admissionsForSubject(
-    admissions: FeedQuestionAdmission[],
-    positions: readonly number[],
-    results: readonly ('current' | 'absent' | 'refused')[],
-    overflow: boolean,
-  ) {
-    const result: FeedQuestionAdmission = results.includes('current')
-      ? 'current'
-      : overflow || results.includes('refused')
-        ? 'refused'
-        : 'absent';
-    for (const position of positions) admissions[position] = result;
   }
 
   return {

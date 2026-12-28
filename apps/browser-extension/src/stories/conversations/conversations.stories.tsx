@@ -5,7 +5,7 @@ import type { Library } from '../../library';
 import { studioAccessDeclined } from '../../studio';
 import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
-import { notebook } from './records';
+import { archiveBranches, notebook } from './records';
 import { createConversations } from './runtime';
 
 type Screen =
@@ -13,6 +13,7 @@ type Screen =
   | 'large'
   | 'import'
   | 'branches'
+  | 'alternates'
   | 'takeout'
   | 'anonymize'
   | 'research'
@@ -42,6 +43,8 @@ function visit(
     ],
   };
   switch (screen) {
+    case 'alternates':
+      return { type: 'review', item: archiveBranches() };
     case 'branches':
       return { type: 'review', item: tides };
     case 'anonymize':
@@ -153,6 +156,23 @@ export const SharedDevice: Story = {
 
 /** The last two answers share a parent. Only the clock drift branch has an original image to bundle. */
 export const ChatGptBranches: Story = { name: 'ChatGPT branches', args: { screen: 'branches' } };
+
+// The source marks the first answer current. Only the final sibling mentions voices beyond its short label.
+export const LateBranch: Story = {
+  args: { screen: 'alternates' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Include' }));
+    await userEvent.click(await body.findByRole('option', { name: 'Branch through message' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Message/ }));
+    await userEvent.type(await body.findByRole('searchbox', { name: 'Find a message' }), 'voices');
+    await userEvent.click(body.getByRole('button', { name: /^#10 · ChatGPT/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Preview 2 messages' }));
+    const excerpt = await canvas.findAllByRole('article');
+    await expect(excerpt).toHaveLength(2);
+    await expect(excerpt[1]!).toHaveTextContent(/#10 · ChatGPT · Parent #1.*Mark the voices on the master reel/);
+  },
+};
 
 /** A Google Takeout activity with no chat link or recorded response. */
 export const IncompleteGemini: Story = { args: { screen: 'takeout' } };

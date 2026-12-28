@@ -18,6 +18,7 @@ import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { ConceptMeaningDialog } from '../catalogue/source-concept-explorer/meaning';
 import { ClassificationMeaning, type MeaningRead } from './subject-classification-meaning';
+import { useClassificationBrowser } from './subject-classification-browser';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { valueExplanationHref } from '../catalogue/value-explanation';
 import { bestRank, fieldLabel, pageText, type Stmt } from './shared';
@@ -121,6 +122,7 @@ export function classificationInspectHref(
   identity: ClassificationAssociationIdentity,
   title: string,
   locale: string,
+  relationCursor?: string | null,
 ): string {
   return valueExplanationHref(
     {
@@ -129,6 +131,7 @@ export function classificationInspectHref(
       property: identity.property,
       statement: identity.associationId,
       context: identity.contextId,
+      ...(relationCursor && { relationCursor }),
     },
     locale,
   );
@@ -498,6 +501,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
       props?.spoilerThreshold,
       props?.currentHref,
       props?.previewHref,
+      props?.readWindow,
       props?.realm,
       reader?.reader,
       reader?.session,
@@ -524,7 +528,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
     !props.definitions
   )
     return;
-  const { subject, related, definitions, locale, spoilerThreshold } = props;
+  const { subject, definitions, locale, spoilerThreshold } = props;
   const options = localeOptions(locale);
   const title = pageText(subject.labels, locale).text;
   const active = selection?.scope === scope ? selection : undefined;
@@ -547,7 +551,8 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
     });
   return {
     move,
-    row(statement, label, returnTo) {
+    row(statement, label, returnTo, window) {
+      const related = window?.related ?? props.related;
       const property = statement.property.id;
       if (!classificationProperty(definitions, subject.type, property)) return;
       const bound = bindDisclosedClassificationAssociation({
@@ -560,7 +565,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
       if ('kind' in bound) return;
       const expanded = sameClassificationAssociation(active?.identity, bound);
       const name = m.subject_classification_assessment_action({}, options);
-      const inspectHref = classificationInspectHref(bound, title, locale);
+      const inspectHref = classificationInspectHref(bound, title, locale, window?.cursor);
       const key = classificationAssociationKey(bound);
       const remember = (value: MeaningRead | undefined, expected?: MeaningRead) => {
         setInspected((previous) => {
@@ -649,17 +654,51 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
 
 /** Non-work Subjects have no work tag reader. Keep their assessment entry with the rating evidence. */
 export function ClassificationAssessmentSection({ subject, locale }: { subject: string; locale: string }) {
-  const props = useContext(ClassificationReaderContext)?.fallback;
-  const assessment = useWorkTagAssessment(props);
+  const reader = useContext(ClassificationReaderContext);
+  const props = reader?.fallback;
   if (
-    !assessment ||
     !props?.definitions ||
     subject !== props.subject.id ||
     typeExtends(props.definitions, props.subject.type, 'schema:CreativeWork')
   )
     return null;
-  const definitions = props.definitions;
-  const rows = Object.entries(props.subject.statements).flatMap(([property, items]) => {
+  return <SubjectClassificationRows {...props} locale={locale} definitions={props.definitions} />;
+}
+
+function SubjectClassificationRows(
+  props: WorkTagReadingProps & { definitions: NonNullable<WorkTagReadingProps['definitions']> },
+) {
+  const reader = useContext(ClassificationReaderContext);
+  const assessment = useWorkTagAssessment(props);
+  const { subject, locale, definitions } = props;
+  const source = useMemo(
+    () => ({}),
+    [props.related, definitions, props.spoilerThreshold, reader?.session, reader?.csrfToken],
+  );
+  const browser = useClassificationBrowser({
+    subject,
+    locale,
+    source,
+    address: props.currentHref,
+    viewer: reader?.session === 'signed-in' ? (reader.reader ?? undefined) : undefined,
+    read: props.readWindow,
+  });
+  if (!assessment) return null;
+  const fields = subject.relationCounts
+    ? (definitions.types[subject.type]?.properties ?? []).flatMap((property) => {
+        if (
+          !classificationProperty(definitions, subject.type, property) ||
+          !definitions.properties[property]?.multivalued
+        )
+          return [];
+        const label = fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text;
+        return label ? [{ property, label }] : [];
+      })
+    : [];
+  const { page, result } = browser;
+  const related = result?.related ?? props.related;
+  const supplied = page ? { [page.property]: result?.statements ?? [] } : subject.statements;
+  const rows = Object.entries(supplied).flatMap(([property, items]) => {
     if (!classificationProperty(definitions, props.subject.type, property)) return [];
     const propertyLabel = fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text;
     const statements = (items ?? []) as unknown as Stmt[];
@@ -670,21 +709,21 @@ export function ClassificationAssessmentSection({ subject, locale }: { subject: 
         typeof statement.value.content !== 'string'
       )
         return [];
-      const target = pageText(props.related[statement.value.content]?.labels, locale).text;
+      const target = pageText(related[statement.value.content]?.labels, locale).text;
       if (!propertyLabel.trim() || !target.trim()) return [];
       const label = `${propertyLabel} · ${target}`;
       const binding = bindDisclosedClassificationAssociation({
-        subjectId: subject,
+        subjectId: subject.id,
         contextId: props.subject.context,
         statement,
-        related: props.related,
+        related,
         spoilerThreshold: props.spoilerThreshold,
       });
       if ('kind' in binding) return [];
       return [{ statement, label }];
     });
   });
-  if (!rows.length) return null;
+  if (!rows.length && !fields.length) return null;
   const peers = identityPeers(
     rows,
     (item) => item.statement.id,
@@ -693,6 +732,9 @@ export function ClassificationAssessmentSection({ subject, locale }: { subject: 
   return (
     <section className="min-w-0 space-y-2">
       <h3 className="font-semibold">{m.subject_classification_assessment({}, localeOptions(locale))}</h3>
+      {browser.chooser(fields, assessment.move)}
+      {browser.notice}
+      {result && !rows.length && <p role="status">{m.subject_work_tag_empty_page({}, localeOptions(locale))}</p>}
       <ul className="divide-y">
         {rows.map(({ statement, label }) => {
           const name = peers.has(statement.id)
@@ -702,7 +744,12 @@ export function ClassificationAssessmentSection({ subject, locale }: { subject: 
               ' ' +
               shortenIdentifier(statement.id, peers.get(statement.id))
             : label;
-          const controls = assessment.row(statement, name, props.currentHref ?? '');
+          const controls = assessment.row(
+            statement,
+            name,
+            props.currentHref ?? '',
+            page ? { related, cursor: page.cursor } : undefined,
+          );
           return (
             controls && (
               <li key={statement.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 py-1">
@@ -714,6 +761,7 @@ export function ClassificationAssessmentSection({ subject, locale }: { subject: 
           );
         })}
       </ul>
+      {browser.navigation(assessment.move)}
     </section>
   );
 }

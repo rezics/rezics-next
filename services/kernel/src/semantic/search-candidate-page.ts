@@ -13,8 +13,7 @@ import { readPartitions } from '../partition/partition.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { holdsCurrentStatements } from '../search/current-leaf.ts';
-import type { CurrentRelationRelease } from '../search/disclosure/check.ts';
+import { holdsCurrentStatements, type CurrentRelationRelease } from '../search/current-filter-plan.ts';
 import {
   BookAnchorSelectionPending,
   titleCardFields,

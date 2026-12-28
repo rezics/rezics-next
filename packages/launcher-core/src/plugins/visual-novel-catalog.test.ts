@@ -98,7 +98,7 @@ test('Kana sends only the explicit title or ID with fixed fields, no paths, imag
   const requests: Request[] = [];
   const fetcher = async (url: URL, init: RequestInit) => {
     requests.push(new Request(url, init));
-    return Response.json({ results: [fixture] });
+    return Response.json({ results: [fixture], more: requests.length === 1 });
   };
   const api = createVisualNovelCatalog(profile(), new Locks(), fetcher as unknown as typeof fetch);
   for (const query of ['', installation.executable, 'https://example.invalid/', '/tmp/story', 'a'.repeat(121)]) {
@@ -106,18 +106,21 @@ test('Kana sends only the explicit title or ID with fixed fields, no paths, imag
   }
   await expect(api.searchVisualNovelCatalog('Sky', AbortSignal.abort())).rejects.toThrow();
   expect(requests).toHaveLength(0);
-  expect(await api.searchVisualNovelCatalog(' Blue Sky ')).toEqual([details]);
-  expect(await api.searchVisualNovelCatalog('v17')).toEqual([details]);
-  expect(requests).toHaveLength(2);
+  await expect(api.searchVisualNovelCatalog('v17', undefined, 2)).rejects.toThrow('Restart');
+  expect(await api.searchVisualNovelCatalog(' Blue Sky ')).toEqual({ matches: [details], more: true });
+  expect(await api.searchVisualNovelCatalog('Blue Sky', undefined, 2)).toEqual({ matches: [details], more: false });
+  expect(await api.searchVisualNovelCatalog('v17')).toEqual({ matches: [details], more: false });
+  expect(requests).toHaveLength(3);
   for (const [i, request] of requests.entries()) {
     expect(request.url).toBe('https://api.vndb.org/kana/vn');
     expect(request.method).toBe('POST');
     expect(request.redirect).toBe('error');
     expect(request.headers.has('authorization')).toBe(false);
     expect(await request.json()).toEqual({
-      filters: i ? ['id', '=', 'v17'] : ['search', '=', 'Blue Sky'],
+      filters: i === 2 ? ['id', '=', 'v17'] : ['search', '=', 'Blue Sky'],
       fields: 'title,titles{main,title},developers{id,name},released',
-      sort: i ? 'id' : 'searchrank',
+      page: i === 1 ? 2 : 1,
+      sort: i === 2 ? 'id' : 'searchrank',
       results: 8,
     });
   }
@@ -125,9 +128,9 @@ test('Kana sends only the explicit title or ID with fixed fields, no paths, imag
 
 test('unexpected catalog responses fail closed and a throttled search does not retry', async () => {
   const replies = [
-    Response.json({ results: [{ ...fixture, id: 'v18' }] }),
-    Response.json({ results: [{ ...fixture, titles: [] }] }),
-    Response.json({ results: [{ ...fixture, developers: [{ id: 'p1', name: 'invalid\nname' }] }] }),
+    Response.json({ more: false, results: [{ ...fixture, id: 'v18' }] }),
+    Response.json({ more: false, results: [{ ...fixture, titles: [] }] }),
+    Response.json({ more: false, results: [{ ...fixture, developers: [{ id: 'p1', name: 'invalid\nname' }] }] }),
     new Response(' '.repeat(5_242_881) + '{"results":[]}'),
     new Response(null, { status: 429 }),
   ];
@@ -143,10 +146,10 @@ test('a fixture source can supply normalized results without networking and late
   const source: VisualNovelCatalogSource = {
     async search(query) {
       if (query === 'cancel') controller.abort();
-      return [details];
+      return { matches: [details], more: false };
     },
   };
   const api = createVisualNovelCatalog(profile(), new Locks(), unexpected as unknown as typeof fetch, source);
-  expect(await api.searchVisualNovelCatalog('Sky')).toEqual([details]);
+  expect(await api.searchVisualNovelCatalog('Sky')).toEqual({ matches: [details], more: false });
   await expect(api.searchVisualNovelCatalog('cancel', controller.signal)).rejects.toThrow();
 });

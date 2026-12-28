@@ -7,7 +7,7 @@ import { parseFilter } from '@rezics/filter';
 import type { KernelClient } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
 import { loadDynamicMembers } from './collections/reader/collection-load';
-import { loadMineCollectionsForOwner, MineCollectionsReadError } from './collections/directory/mine-collections';
+import { loadOwnerEverything, MineCollectionsReadError } from './collections/directory/mine-collections';
 import type { LibrarySubject } from './reads';
 
 export type LibraryMatchPage =
@@ -25,14 +25,11 @@ export async function loadLibraryMatches(
   input: LibraryMatchRequest,
 ): Promise<LibraryMatchPage> {
   try {
-    const collections = await loadMineCollectionsForOwner(client, owner, authorization);
-    const everything = collections.collections.find(
-      (c) => c.membershipKind === 'dynamic' && c.builtinKind === 'everything' && c.curatorAccountId === owner,
-    );
-    if (!everything || (input.collectionId && input.collectionId !== everything.id)) return { state: 'unavailable' };
+    const collectionId = await loadOwnerEverything(client, owner, authorization);
+    if (input.collectionId && input.collectionId !== collectionId) return { state: 'unavailable' };
     const page = await loadDynamicMembers(
       client,
-      everything.id,
+      collectionId,
       input.cursor,
       { headers: { authorization } },
       input.filter,
@@ -42,7 +39,7 @@ export async function loadLibraryMatches(
     if (page.unavailable || page.filterStatus || page.access) return { state: 'unavailable' };
     return {
       state: 'ready',
-      collectionId: everything.id,
+      collectionId,
       subjects: page.members.map(({ subject }) => subject),
       next: page.next,
       reset: !!page.cursorRestarted,

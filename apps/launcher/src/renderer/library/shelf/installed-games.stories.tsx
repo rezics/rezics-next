@@ -120,6 +120,30 @@ export const ProtectedPlay: Story = {
   },
 };
 
+export const CatalogueNamesakes: Story = {
+  name: 'Choose a game beyond the first eight matches',
+  beforeEach: () => {
+    const close = withDesktop('empty')();
+    window.localStorage.setItem('rezics.launcher.mode', 'web');
+    return close;
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Import a game' }));
+    const input = await canvas.findByRole('searchbox', { name: 'REZICS game (optional)' });
+    await userEvent.type(input, 'Night Train{Enter}');
+    await canvas.findByRole('button', { name: 'Next page' });
+    await expect(input).toHaveFocus();
+    await userEvent.keyboard('{PageDown}');
+    const last = /Link game Night Train 018943aa-abc9-/;
+    await canvas.findByRole('button', { name: last });
+    await userEvent.keyboard('{PageUp}');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Next page' }));
+    await userEvent.click(await canvas.findByRole('button', { name: last }));
+    await expect(await canvas.findByText('018943aa-abc9-4abc-9abc-0123456789ab')).toBeVisible();
+    await expect(input).toHaveValue('');
+  },
+};
+
 export const FirstImport: Story = {
   name: 'Add a game and find another in the same folder',
   beforeEach: withDesktop('empty'),

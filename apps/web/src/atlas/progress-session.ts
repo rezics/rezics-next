@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
-import { useAtlasSession } from './api';
+import { useAtlasSession } from './reader-session';
 import { cloudGeneration, useExplorationCloud } from './cloud';
 import { ProgressStore } from './progress-store';
 

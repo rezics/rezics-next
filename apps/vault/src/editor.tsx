@@ -1,4 +1,5 @@
 import { vaultChoices, Reference, choiceLabels, folderNames } from './references';
+import { LocalChoice } from './local-choice';
 import { useAttachment } from './attachment-field';
 import { CertificateEditor, certificatePem } from './certificates';
 import { IdleWarning, useEditorActivity } from './editor-activity';
@@ -597,14 +598,15 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
           />
         )}
         {!draft.parents.length && !!folders.size && (
-          <ChoiceField
+          <LocalChoice
             label={scope === 'personal' ? 'Personal folder' : 'Shared folder'}
+            search={items.searchFolders}
+            choices={folders}
             value={location}
             onValueChange={setLocation}
-            items={[
+            fixed={[
               { value: '', label: items.noFolder },
               ...(location && !folders.has(location) ? [{ value: location, label: items.missing }] : []),
-              ...[...folders].map(([value, label]) => ({ value, label })),
             ]}
           />
         )}

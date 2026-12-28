@@ -1,4 +1,4 @@
-import type { OpeningClassification } from '../threads/opening-classification';
+import type { OpeningClassification } from '../threads/publication-scope';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { RichTextEditorProps } from '@rezics/editor';
 import type { ComponentProps } from 'react';

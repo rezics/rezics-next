@@ -687,7 +687,7 @@ function subjectHeader(
           <>
             {headerActions}
             {purchase}
-            <BookPersonalRating showRatings={options.bookLead.showRatings} />
+            <BookPersonalRating />
           </>
         }
       >
@@ -1454,6 +1454,7 @@ export function PageData({
   headerActions,
   bookLead,
   readingView,
+  readerPreferencesPending,
   reviewNode,
   reviewsHref,
   charactersHref,
@@ -1515,6 +1516,7 @@ export function PageData({
   contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
+  readerPreferencesPending?: boolean;
   reviewNode?: string | undefined;
   reviewsHref?: string | undefined;
   charactersHref?: string | undefined;
@@ -1779,6 +1781,7 @@ export function PageData({
     spoilerShow: resolved.spoilerShow,
     details: resolved.details,
     ...(readingView ? { readingView } : {}),
+    readerPreferencesPending,
     reviewNode,
     reviewsHref,
     charactersHref,

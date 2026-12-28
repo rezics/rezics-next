@@ -18,16 +18,18 @@ synthetic manager. A revision or state conflict returns `409` without changing s
 replay is admitted only while its resulting lifecycle revision remains current; a replay after a later transition
 conflicts. Manage revocation denies receipt replay.
 
-Each successful transition writes one lifecycle head, advances one per-Realm lifecycle generation and emits the
+Each successful transition writes one lifecycle head, changes eligibility in the active caption index,
+advances one per-Realm lifecycle generation and emits the
 registered `com.rezics.rating.question.lifecycle-changed.v1` event containing the question, Realm, state, lifecycle
 revision and generation. It does not delete votes, enumerate voters or Subjects, or advance figure generations.
 
 An authorized `GET /v1/rating-questions/{questionId}` may return a retired Realm question with
 `lifecycle: { state: "retired", revision }`; its current Realm readability check still runs, so this historical
 metadata is not admission to cast, rank or select. Unknown and concealed questions remain indistinguishable.
-Explicit Realm directories omit retired questions but consume their raw keys for bounded progress. Their cursors
-carry the lifecycle generation and fail with `400` after any retirement or restoration in that Realm, including an
-empty page. Default Global directory behavior remains unchanged.
+Explicit Realm directories omit retired questions. UUID order consumes their raw keys for bounded progress.
+[Name order](questions.md#find-a-question-in-one-realm) seeks only active heads. Both cursors carry the lifecycle
+generation and fail with `400` after any retirement or restoration in that Realm, including an empty page.
+Default Global directory behavior remains unchanged.
 
 Retirement refuses new vote casts and changes with `409`. A voter with current ordinary vote authority and current
 question disclosure can still read their own stored vote and withdraw it through the existing account-owned
@@ -48,7 +50,8 @@ messaging.
 ### Retire Cost
 
 - **Touches:** One question-home read, current Realm manager preparation, one command receipt, one locked question,
-  one same-value question-tuple update, one lifecycle-head upsert, one Realm-generation upsert and one lifecycle event.
+  one same-value question-tuple update, one lifecycle-head upsert, one caption-head eligibility update,
+  one Realm-generation upsert and one lifecycle event.
 - **Bound:** Constant statements and rows per attempt; no vote or Subject scan. Index and receipt lookup blocks grow
   logarithmically with retained history.
 - **Growth check:** `test/rating/question-lifecycle.test.ts` checks one transition and exact replay/revocation behavior;
@@ -72,16 +75,24 @@ messaging.
 
 ### Selectable directory Cost
 
-- **Touches:** One `(realm_id, id)` keyset query inside one question-home read transaction, joined to at most one
-  current caption head and one lifecycle head per raw question. A Realm selection reads its generation in that same
+- **Touches:** UUID order uses one keyset query with one current caption and lifecycle lookup per question.
+  In a club with 10,000 questions, the first Work match could follow 9,999 releases or unrelated captions.
+  At 20 per page, UUID browsing could take 500 requests. The [caption query](../question-directory-names.sql)
+  instead seeks `(realm_id, grain, name_key, question_id)` on active heads, then reads definitions and lifecycle
+  heads by key. Creation records the immutable Realm and grain on the caption head. A correction moves that
+  single key and updates the Realm's caption counter. Retirement removes the key and restoration reinserts
+  the current caption. A Realm selection reads its generations in that same
   transaction and again after the final native Access check. Every selection performs current caller qualification
   before and after the bounded question snapshot; Access preparation/evaluation and its foreign pools stay outside
   the question-home transaction. The Realm path owns two `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`,
   `SET LOCAL statement_timeout`, `COMMIT` sequences and two partition bindings; Global owns one sequence and binding.
   Native authority SQL, deadline controls and unsuccessful attempts also count toward the complete request cost.
-- **Bound:** At most 21 materialized raw question rows and 21 current caption/lifecycle head joins, 20 returned active definitions,
-  two Realm generation point reads and two caller qualifications. Retired rows consume raw-key progress but never
-  fill a page; empty pages still receive both caller qualifications. Global selection uses generation `0` and the
+- **Bound:** One grain seeks at most 21 caption heads, including one unconsumed lookahead. A prefix across
+  all grains merges at most 4 × 21 heads before hydration. At most 21 definitions and lifecycle rows,
+  20 returned active definitions, two Realm generation point reads and two caller qualifications.
+  Positioning grows logarithmically with indexed heads. Traversing 10,000 equal active matches at 20 per
+  page takes 500 requests, each continuing after the last consumed name and ID. An empty range takes one.
+  Empty pages still receive both caller qualifications. Global selection uses generation `0` and the
   same two caller qualifications. Admitted definitions retain the schema's 2,000-code-point meaning and 200-code-point
   current/canonical caption limits; UTF-8 retention and JSON escaping must be charged separately. Physical rows
   visited by native plans and all foreign work still require observation. Caption history, vote history and catalogue
@@ -92,7 +103,9 @@ messaging.
   block bounds, one-pool observations, database request/response bytes, serialized response bytes and read-only SQL.
   `test/rating/question-directory-currentness.test.ts` exercises current Access revocation, retirement during final
   preparation, mounted client creation/caption commands, sparse empty continuations, explicit restart, same-input
-  operational retry and empty-page Global denial.
+  operational retry and empty-page Global denial. It also crosses tied captions and a page of releases,
+  checks literal and normalized prefixes and restarts after a relabel or retirement. Physical growth for
+  the caption range and competing generation writes remains unmeasured.
 
 ### Own vote read and withdrawal Cost
 

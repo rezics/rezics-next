@@ -5,7 +5,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import {
-  BookRatingQuestions,
   bookRatingText,
   isStarRating,
   CoverRatingContext,
@@ -57,9 +56,7 @@ export function CoverRating({
   const trigger = useRef<HTMLButtonElement>(null);
   const retry = useRef<PersonalRetry | null>(null);
   const cover = useContext(CoverRatingContext);
-  const questions = useContext(BookRatingQuestions);
   const page = useContext(OverviewContext);
-  const hasQuestions = !!(cover && questions?.first && questions.subjectId === page?.subject);
   const book = useContext(ReadingDomainContext) === 'book';
   // Series and volumes share the book layout. Only the bound Book owns this private editor.
   const personalBook =
@@ -87,7 +84,7 @@ export function CoverRating({
     : recovering
       ? m.subject_rating_control_label({}, options)
       : score !== undefined
-        ? bookRatingText(score, locale, hasQuestions)
+        ? bookRatingText(score, locale)
         : label;
   return (
     <div data-slot="rating-control-reserved" aria-busy={pending}>
@@ -116,7 +113,7 @@ export function CoverRating({
         onOpenChangeComplete={(next) => {
           if (!next && document.activeElement === document.body) trigger.current?.focus({ preventScroll: true });
         }}
-        title={hasQuestions ? m.review_rating_overall({}, options) : m.subject_rating_control_label({}, options)}
+        title={m.subject_rating_control_label({}, options)}
         description={page?.subjectLabel ?? question.label}
         closeLabel={m.library_entry_reading_close({}, options)}
         finalFocus={() => trigger.current ?? false}

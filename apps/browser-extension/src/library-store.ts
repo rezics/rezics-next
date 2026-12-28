@@ -47,13 +47,24 @@ export async function identify(item: ConversationImport): Promise<RecordItem> {
 
 function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('rezics-connect', 1);
+    const request = indexedDB.open('rezics-connect', 2);
     request.onupgradeneeded = () => {
       const db = request.result;
-      db.createObjectStore('records');
-      db.createObjectStore('summaries', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('records')) db.createObjectStore('records');
+      const summaries = db.objectStoreNames.contains('summaries')
+        ? request.transaction!.objectStore('summaries')
+        : db.createObjectStore('summaries', { keyPath: 'id' });
+      summaries.createIndex('timeline', ['savedAt', 'id']);
     };
-    request.onsuccess = () => resolve(request.result);
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error('Close other Connect windows and try again.'));
+    };
+    request.onsuccess = () => {
+      if (blocked) request.result.close();
+      else resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
   });
 }
@@ -77,8 +88,47 @@ async function transaction<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction
   }
 }
 
+export type SavedCursor = [number, string];
+export const savedPageSize = 20;
+
 export function newestFirst(a: Summary, b: Summary) {
-  return (b.savedAt ?? 0) - (a.savedAt ?? 0);
+  return (b.savedAt ?? 0) - (a.savedAt ?? 0) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+}
+
+export function matchesSaved(row: Summary, term: string) {
+  return (row.title + ' ' + row.source).toLowerCase().includes(term);
+}
+
+export function savedPage(matches: Summary[]) {
+  const last = matches[savedPageSize - 1];
+  const next: SavedCursor | undefined = last && matches.length > savedPageSize ? [last.savedAt!, last.id] : undefined;
+  return { entries: matches.slice(0, savedPageSize), next };
+}
+
+// Search only saved summaries. A sparse query yields between short transactions.
+export async function searchSaved(query: string, after?: SavedCursor, signal?: AbortSignal) {
+  const term = query.trim().toLowerCase();
+  const matches: Summary[] = [];
+  do {
+    signal?.throwIfAborted();
+    const range = after && IDBKeyRange.upperBound(after, true);
+    after = await transaction('readonly', (tx) => {
+      const cursor = tx.objectStore('summaries').index('timeline').openCursor(range, 'prev');
+      let examined = 0;
+      let resume: SavedCursor | undefined;
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row || signal?.aborted) return;
+        if (matchesSaved(row.value, term)) matches.push(row.value);
+        if (matches.length > savedPageSize) return;
+        if (++examined === 64) resume = row.key as SavedCursor;
+        else row.continue();
+      };
+      return () => resume;
+    });
+  } while (after);
+  signal?.throwIfAborted();
+  return savedPage(matches);
 }
 
 export function recordDetails(row: Summary) {
@@ -116,7 +166,7 @@ export function updateSaved(add: RecordItem[], remove: string[]) {
     const summaries = tx.objectStore('summaries'),
       records = tx.objectStore('records');
     for (const { item, ...row } of add) {
-      summaries.put(row);
+      summaries.put({ ...row, savedAt: row.savedAt ?? Date.now() });
       records.put(item, row.id);
     }
     for (const id of remove) {

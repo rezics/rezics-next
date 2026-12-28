@@ -42,6 +42,8 @@ import {
   bookId,
   bookLong,
   bookRealm,
+  numberedClub,
+  bookGroupIndex,
   bookShowcaseDefinitions,
   bookSparse,
   bookShort,
@@ -130,6 +132,8 @@ export type BookScenario =
   | 'about-withdrawn'
   | 'rating-retry'
   | 'narration'
+  | 'rating-directory'
+  | 'personal-rating-search'
   | 'narration-uncertain'
   | 'limited'
   | 'long'
@@ -211,7 +215,7 @@ function createBookVisit(scenario: BookScenario) {
     isbnReads: 0,
     follows: new Set<string>(),
     votes,
-    personalQuestions: bookPersonalQuestions(),
+    personalQuestions: bookPersonalQuestions(scenario === 'personal-rating-search'),
     clearedRevisions: new Map<string, number>(),
     ratingTrace: null as { pair: string; writes: { key: string | null; revision: number | null | undefined }[] } | null,
     narration: scenario === 'narration' || scenario === 'narration-uncertain',
@@ -398,6 +402,11 @@ const editionReply = {
   body: fromPlainText('I’ll bring the foldout map and a magnifying glass.', 'blocks'),
 };
 
+function numberedClubName(id: string) {
+  const index = bookGroupIndex(id);
+  return index ? numberedClub(index).title : undefined;
+}
+
 function bookReviewEntry(
   kind: 'review' | 'discussion',
   subject: { id: string; label: string },
@@ -405,7 +414,7 @@ function bookReviewEntry(
   member?: boolean,
   limited?: boolean,
 ) {
-  if (kind !== 'review' || (place !== GLOBAL && place !== bookRealm)) return;
+  if (kind !== 'review' || (place !== GLOBAL && !bookGroupIndex(place))) return;
   const item = bookSubjectMap.get(subject.id);
   if (!item || !literaryReaderType(item.type, release.types[item.type]!.bases)) return;
   return communityCurrentEntry(kind, subject, place, !member ? 'sign-in' : limited ? 'denied' : 'allowed');
@@ -834,7 +843,7 @@ export function bookShowcasePage(
             page.next,
             read.place,
             bookReviewEntry(read.threadKind, subject, read.place, options.member, options.limited),
-            read.place === bookRealm ? 'The Tide Archive reading group' : undefined,
+            numberedClubName(read.place),
           ),
           ...bookReviewThemes(matching, read.reviewQuery, !read.cursor),
           ...(read.threadKind === 'review' && !read.cursor && read.place === GLOBAL
@@ -1052,7 +1061,6 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     if (visit.ratingTrace?.pair === pair) visit.ratingTrace.writes.push({ key, revision: expectedRevision });
     if (questionId === narrationQuestion.id) {
       if (
-        !visit.narration ||
         id !== book.id ||
         request.headers.has('x-rating-observation') ||
         !key ||
@@ -1084,7 +1092,7 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   if (request.method === 'DELETE') {
     const observation = request.headers.get('x-rating-observation');
     const expected = new URL(request.url).searchParams.get('expectedRevision');
-    if (questionId === narrationQuestion.id && (expected === null || observation || !visit.narration))
+    if (questionId === narrationQuestion.id && (expected === null || observation))
       return { status: 400, code: 'invalid_request' };
     const revision =
       expected !== null ? Number(expected) : observation ? JSON.parse(observation).ownVoteRevision : undefined;
@@ -1252,8 +1260,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/rating-questions/' + narrationQuestion.id,
-    story: () =>
-      selected.narration ? { status: 200, ...narrationQuestion, scale: selected.narrationScale } : undefined,
+    story: () => ({ status: 200, ...narrationQuestion, scale: selected.narrationScale }),
   },
   {
     method: 'GET',
@@ -1571,20 +1578,6 @@ export const routes: FakeRoute[] = [
       const figure =
         ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'book-showcase-ratings'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
-      if (selected.narration && match?.[1] === book.id && populations.length === 1 && populations[0] === bookRealm) {
-        const question = new URL(request.url).searchParams.get('question');
-        const members = ratingsFixtures['subject-ratings-realms'].aggregate.figures[2]!;
-        return {
-          status: 200,
-          subject: book.id,
-          question,
-          figures: [
-            question === narrationQuestion.id
-              ? { population: bookRealm, count: 0, freshness: { asOf: null, updating: false } }
-              : { ...members, population: bookRealm },
-          ],
-        };
-      }
       return {
         status: 200,
         ...figure,
@@ -1690,7 +1683,7 @@ export const routes: FakeRoute[] = [
           page.next,
           place,
           bookReviewEntry(kind, subject, place, member, selected.scenario === 'limited'),
-          place === bookRealm ? 'The Tide Archive reading group' : undefined,
+          numberedClubName(place),
         ),
         ...(following ? { following: true } : {}),
         ...bookReviewThemes(
@@ -1825,6 +1818,7 @@ export const routes: FakeRoute[] = [
               ...(recordings.realm?.realm as object),
               realmId: bookRealm,
               contextId: bookContext,
+              address: 'tide-archive',
               title: 'The Tide Archive reading group',
             },
           }

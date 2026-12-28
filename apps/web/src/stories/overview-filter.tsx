@@ -25,10 +25,41 @@ export function ComponentChoices() {
   ));
 }
 
-// Use the guide's own wording and anchors so filtering keeps each destination,
-// return focus and the manager's current toolbar settings.
-export function OverviewFilter({ children, journeys = false }: { children: ReactNode; journeys?: boolean }) {
-  const [status, setStatus] = useState('');
+export function CatalogueSearch({
+  label,
+  placeholder,
+  query,
+  count,
+  onInput,
+}: {
+  label: string;
+  placeholder: string;
+  query?: string;
+  count: number | undefined;
+  onInput: (input: HTMLInputElement) => void;
+}) {
+  let status = '';
+  if (count === 0) status = 'No matches in this guide. Try fewer words.';
+  else if (count) status = count === 1 ? '1 match' : `${count} matches`;
+  return (
+    <div className="catalogue-filter">
+      <input
+        type="search"
+        data-catalogue-filter=""
+        autoComplete="off"
+        aria-label={label}
+        defaultValue={query}
+        placeholder={placeholder}
+        onInput={(event) => onInput(event.currentTarget)}
+      />
+      <output>{status}</output>
+    </div>
+  );
+}
+
+// Keep the MDX links in place while filtering so Back can restore the exact occurrence.
+export function OverviewFilter({ children }: { children: ReactNode }) {
+  const [matchesCount, setMatchesCount] = useState<number>();
   const guideRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const guide = guideRef.current;
@@ -42,23 +73,19 @@ export function OverviewFilter({ children, journeys = false }: { children: React
   function filter(input: HTMLInputElement) {
     const terms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const guide = input.closest('section')!;
-    const tasks = new Set(
-      journeys ? findJourneys(terms).map(({ title }) => title) : findDecisions(terms).map(({ task }) => task),
-    );
+    const tasks = new Set(findDecisions(terms).map(({ task }) => task));
+    const hasJourney = findJourneys(terms).length > 0;
     let count = 0;
     for (const nav of guide.querySelectorAll<HTMLElement>('nav[data-catalogue-links]')) {
       const before = count;
       for (const row of nav.querySelectorAll<HTMLElement>(':scope > div:has(h2, h3)')) {
-        if (row.dataset.journey) {
-          row.hidden = !tasks.has(row.dataset.journey);
-          if (!row.hidden) count++;
-          continue;
-        }
         const group = row.querySelector('h2, h3')!.textContent;
         const start = count;
         for (const link of row.querySelectorAll('a')) {
           const label = `${group} ${link.getAttribute('aria-label') || link.textContent} ${link.title}`.toLowerCase();
-          const found = row.dataset.task ? tasks.has(row.dataset.task) : matches(label, terms);
+          const found = row.dataset.task
+            ? tasks.has(row.dataset.task)
+            : matches(label, terms) || (link.hasAttribute('data-journeys') && hasJourney);
           link.hidden = !found;
           if (found) count++;
         }
@@ -66,23 +93,16 @@ export function OverviewFilter({ children, journeys = false }: { children: React
       }
       nav.hidden = count === before;
     }
-    if (!terms.length) setStatus('');
-    else if (!count) setStatus('No matches in this guide. Try fewer words.');
-    else setStatus(count === 1 ? '1 match' : `${count} matches`);
+    setMatchesCount(terms.length ? count : undefined);
   }
   return (
     <section ref={guideRef} data-catalogue-guide="" className="catalogue-examples" aria-label="Storybook examples">
-      <div className="catalogue-filter">
-        <input
-          type="search"
-          data-catalogue-filter=""
-          autoComplete="off"
-          aria-label={journeys ? 'Filter journeys' : 'Filter examples'}
-          placeholder={journeys ? 'Filter by task, topic or story ID' : 'Filter examples by task or topic'}
-          onInput={(event) => filter(event.currentTarget)}
-        />
-        <output>{status}</output>
-      </div>
+      <CatalogueSearch
+        label="Filter examples"
+        placeholder="Filter examples by task or topic"
+        count={matchesCount}
+        onInput={filter}
+      />
       {children}
     </section>
   );

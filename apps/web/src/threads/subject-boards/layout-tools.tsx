@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { boardNames } from './model';
+import { boardNames } from './editor-input';
 import { boardCells, stepItems } from './layout-model';
 import { destinationName, type Update } from './layout-labels';
 

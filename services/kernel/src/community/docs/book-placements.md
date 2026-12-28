@@ -15,13 +15,18 @@ authority epoch in that transaction; rollback retains the prior basis and unrela
 
 ## Book editor same-home placement inventory
 
-The authenticated Book editor may read `/v1/books/:subjectId/realmPlacements/sameHome`. This is a bounded
-current-adoptions view for the Book's native partition, not an all-Realm list. One indexed prefix over the
-authoritative current head admits up to 20 candidates (one overflow lookahead) and checks Book access and
-each placement's current publish and Realm authority. An unavailable, moved or unstable source
-or overflow returns same-home `preparing` without a partial page. An empty ready result is scoped to
-manageable same-home placements; `allRealms` remains `preparing`. No inverse projection, broad scans,
-cross-home dispatch, or global readiness are introduced.
+The authenticated Book editor may read `/v1/books/:subjectId/realmPlacements/sameHome`. Pass the
+ready page's opaque `next` as `cursor` until it is null, including after an empty page. This lists
+manageable current adoptions in the Book's native partition only. `allRealms` remains `preparing`.
+
+Each request seeks `publication_head_subject_home` by Subject and the last examined
+`(route, realm_id)`. It checks at most 20 candidates and one lookahead, then repeats that bounded
+range to confirm stability. The encrypted cursor binds the Book, reader authority, partition,
+generation and epoch. It can pass concealed keys without returning their identities. Each page
+rechecks Book access, current publish and Realm authority, and the admitted observations.
+An unavailable or unstable source returns `preparing` without a partial page. Retry the same step.
+Restart after an invalid or stale cursor. The editor retains one page and opens a selected
+Realm through the ordinary exact publication preparation read.
 
 ## Cross-home Realm publication intent
 

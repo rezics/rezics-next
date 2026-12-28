@@ -33,7 +33,7 @@ async function fixture() {
       expect(headers.has('authorization')).toBe(false);
       return Response.json(
         options?.method === 'POST'
-          ? { subjects: [subject(first), subject(second)] }
+          ? { subjects: [subject(first), subject(second)], next: null }
           : { subject: subject(url.pathname.split('/').at(-1)!) },
       );
     }

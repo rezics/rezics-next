@@ -29,7 +29,7 @@ removed or unsupported destination and links a fresh recipe entry. Contexts with
 destination. The mounted route, review retirement and exact uncertain replay continue to use the existing caller and
 session lifetimes.
 
-The explicit Context changes no native read cap: one anchored Subject read (at most 512 descriptive facts, up to 12
+Opening the editor keeps one anchored Subject read (at most 512 descriptive facts, up to 12
 preview rows per admitted relation property and the existing at-most-256 related-summary plan), one active Definition
 pointer and one immutable bundle. Private action advice adds one existing two-resource viewer-action batch. No new
 method document request, per-ingredient fanout or candidate collection is introduced. Existing authored method bodies
@@ -109,12 +109,30 @@ original amount. The checklist never creates a candidate, saves automatically or
 - Unresolved ingredients, missing, ambiguous or negative quantities, other units, preparation
   wording, durations and methods remain as recorded. With no usable yield or measurement the list
   still works at the original amounts. No substitutions, dietary inferences or safety claims.
-- The first material beyond the twelve-row relation preview is absent from the editor. A larger
-  disclosed count warns that this list is partial. The same capped Subject read supplies everything
-  before and after the change, including at most 512 descriptive facts for text fallback. Projection
-  visits those rows and their qualifiers once per change. Only the material preview needs arithmetic,
-  with at most 127 characters per signed decimal and 126 digits per target. Checks are keyed by
-  statement in this reading. Unrelated recipe and candidate growth adds no work or requests.
+
+### Check for more ingredients
+
+The editor previews up to twelve material occurrences. When the count is missing or differs from the
+preview, choose **Check ingredient list** under **Selected now**. **Read more ingredients** follows
+the next native page even after an empty page. Expand an ingredient to check its quantity, section
+and citations. **First page** starts again. Cancel keeps your current checks and family versions.
+
+Apply the ingredients you have read to cook with them. This replaces the checklist and clears cooking
+checks and family edits. Save any versions you want to keep first. The shopping list stays separate.
+To reopen versions or resume a saved dish, first select the same ingredients from the same reading.
+The editor keeps the original preview available for correction alongside the selected statements.
+
+- Each action reads one page of up to 32 materials between two exact public Global recipe reads.
+  Require the same ID, revision and release. Retry failures where they occurred. Reload the recipe
+  after a change. No automatic continuation, individual ingredient reads or candidate requests.
+- Keep the warning through cooking, comparison, shopping and downloads for an unproved or partial
+  selection. A caught-up last page alone cannot establish a [complete count](../../services/kernel/src/semantic/aggregate-disclosure.md).
+  Require a matching disclosed count from the Subject or a single exact native page, all preview
+  statements, no skipped occurrences and no mixed wording. Missing counts never mean zero.
+- The checklist and saved dish hold at most 512 occurrences. Beyond that, you can keep reading
+  and choose one further page at a time as a partial checklist. Text fallback uses the original
+  descriptive facts. Calculations use at most 127 characters per signed decimal and 126 digits
+  per target. Checks follow the exact statements in this reading.
 
 ### Follow the method
 
@@ -206,8 +224,9 @@ Download before leaving or refreshing. Both files include both versions and fami
   anything. Confirm replacement to clear checks and review both versions. Cancel keeps the draft.
   Files stay with the cook. Neither download includes checkmarks or loads a remote recipe.
 - Each version holds an 80-character name, 2,000 characters of notes and at most one 126-character
-  decimal per eligible occurrence. Opening reads one file of at most 128 KiB. Calculation, export
-  and restore use the existing preview limits above, with no added requests or candidate reads.
+  decimal per eligible occurrence. Opening and saving JSON share the 128 KiB limit. For a larger
+  comparison, save a text copy or shorten the entries. Calculation, export and restore use the
+  current checklist with no added requests or candidate reads.
 
 ### Shop for several dishes
 
@@ -282,6 +301,9 @@ Only named uses visible in the matching reading qualify. Compare recipe ID, revi
 side, version, original yield, servings, partial status and each saved statement at its position.
 Require matching names, details, measured amounts, units, bounds, personal entries and fixed
 wording. If they differ, return to the matching checklist or keep shopping from the saved copy.
+When a checked reading establishes the full list for a previously partial preview, you may add
+the new ingredients after all other checks match. Keep the warning until the saved dish includes
+every occurrence. Comparing two files still requires matching partial status.
 The comparison scans the visible and saved rows once each. Validate the entire result against
 the [shopping limits](#review-a-shopping-total) before replacing anything. A refusal keeps the
 selection available to reduce or cancel. See the [onion example](../research/product-visits/addomitted.md).

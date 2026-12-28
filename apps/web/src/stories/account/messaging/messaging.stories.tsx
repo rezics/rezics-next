@@ -40,6 +40,7 @@ type Scenario =
   | 'populated'
   | 'paged'
   | 'history'
+  | 'long-history'
   | 'speakers'
   | 'speaker-lost'
   | 'empty'
@@ -78,6 +79,32 @@ const requestBody = 'Can we talk about the reading notes?';
 const groupMessage = 'Let’s start with chapter three.';
 const retryBody = 'I have a few more notes.';
 const invitationTitle = 'Tuesday readers — translators and librarians · 冬の読書会';
+const openingNote = 'Welcome to Tuesday readers. Which translation should we compare first?';
+const readingDraft = 'I can bring the bilingual edition.';
+
+// Keep only the newest messages in the fixture. Generate each requested slice of the reading group's notes.
+function readingPage(before: string | null, recent: Message[]) {
+  const count = 253;
+  const offset = Number(before);
+  if (!Number.isInteger(offset) || offset < 0 || offset >= count || offset % 50) return null;
+  const end = Math.min(offset + 50, count);
+  const items = Array.from({ length: end - offset }, (_, i): Message => {
+    const index = offset + i;
+    const message = recent[index];
+    if (message) return message;
+    const page = count - index;
+    return {
+      id: `reading-note-${index}`,
+      senderAccountId: index % 2 ? sonja.accountId : amber.accountId,
+      body:
+        page === 1
+          ? openingNote
+          : `Page ${page} — ${index % 2 ? 'Compare the translation in the paperback.' : 'Read the last paragraph aloud.'}`,
+      createdAt: new Date(Date.parse('2026-11-30T09:10:00Z') - index * 60_000).toISOString(),
+    };
+  });
+  return { items, next: end < count ? String(end) : null };
+}
 
 function meetingHistory(): Message[] {
   const entries: [string, Recipient, string][] = [
@@ -288,13 +315,18 @@ function fixture(scenario: Scenario): MessagingPort {
         {
           id: 'notes',
           senderAccountId: sonja.accountId,
-          body: 'Did anyone else notice the change of narrator? My margin notes say ' + '第十七章'.repeat(22),
+          body: 'Did anyone else notice the change of narrator? I marked 第十七章 in the margin, just where the letter ends. In the paperback the new voice starts on a fresh page. In the bilingual edition there’s only a blank line. Which version should we read aloud?',
           createdAt: '2026-11-30T09:10:00Z',
         },
       ],
     ],
   ]);
   const read = (id: string) => threads.find((thread) => thread.id === id);
+  if (scenario === 'long-history') {
+    const group = read(groupId)!;
+    group.unreadCount = 0;
+    group.readThroughMessageId = 'latest-message';
+  }
   if (meeting) {
     const meetingGroup = read(groupId)!;
     meetingGroup.members = [
@@ -351,6 +383,10 @@ function fixture(scenario: Scenario): MessagingPort {
     async history(id, before) {
       if (read(id)?.membership !== 'active') return { kind: 'denied' };
       const items = [...(history.get(id) ?? [])];
+      if (scenario === 'long-history' && id === groupId) {
+        const data = readingPage(before, items);
+        return data ? { kind: 'ready', data } : { kind: 'invalid' };
+      }
       if (meeting && id === groupId) {
         if (before === null) return { kind: 'ready', data: { items, next: 'earlier-notes' } };
         if (before !== 'earlier-notes') return { kind: 'invalid' };
@@ -399,7 +435,7 @@ function fixture(scenario: Scenario): MessagingPort {
             },
             {
               id: 'reading-plan',
-              senderAccountId: amber.accountId,
+              senderAccountId: sonja.accountId,
               body: 'Chapter one sets the scene. Should we read chapter two together on Tuesday?',
               createdAt: '2026-11-23T18:00:00Z',
             },
@@ -893,6 +929,62 @@ export const FindBySpeaker: Story = {
 
 export const SpeakerNoLongerVisible: Story = {
   render: () => <MessagingExample path={`/messages/${groupId}`} scenario="speaker-lost" />,
+};
+
+async function visitFirstMeeting(canvasElement: HTMLElement) {
+  const reader = within(await within(canvasElement).findByRole('group', { name: 'Tuesday readers' }));
+  const viewport = await reader.findByRole('region', { name: m.messaging_chat_history_label() });
+  const compose = reader.getByRole('textbox', { name: m.messaging_chat_compose_label() });
+  await userEvent.type(compose, readingDraft);
+  const note = (index: number) => viewport.querySelector(`[data-message-id="reading-note-${index}"]`);
+  for (const start of [50, 100, 150, 200, 250]) {
+    await userEvent.click(await reader.findByRole('button', { name: m.messaging_chat_load_older() }));
+    await waitFor(() => expect(note(start)).toBeInTheDocument());
+  }
+  await expect(within(viewport).getByText(openingNote)).toBeInTheDocument();
+  await expect(within(viewport).queryByText(groupMessage)).toBeNull();
+  await expect(note(50)).toBeNull();
+  await expect(note(100)).toBeInTheDocument();
+  await expect(reader.getByRole('button', { name: m.rwdmfind_label() })).toHaveFocus();
+  await expect(compose).toHaveValue(readingDraft);
+  return { reader, viewport, compose, note };
+}
+
+export const LongReadingHistory: Story = {
+  tags: ['interaction'],
+  render: () => <MessagingExample path={`/messages/${groupId}`} scenario="long-history" />,
+  play: async ({ canvasElement }) => {
+    const { reader, viewport } = await visitFirstMeeting(canvasElement);
+    await userEvent.keyboard('{Enter}');
+    const input = reader.getByRole('searchbox', { name: m.rwdmfind_label() });
+    await userEvent.type(input, 'Welcome{Enter}');
+    await waitFor(() => expect(viewport.querySelector('mark')).toHaveTextContent('Welcome'));
+    await expect(input).toHaveFocus();
+    await expect(reader.getByRole('button', { name: m.messaging_newer_page() })).toBeEnabled();
+    await expect(reader.getByRole('button', { name: m.messaging_back_latest() })).toBeEnabled();
+  },
+};
+
+export const ReturnToLatest: Story = {
+  ...LongReadingHistory,
+  play: async ({ canvasElement }) => {
+    const { reader, viewport, compose, note } = await visitFirstMeeting(canvasElement);
+    await userEvent.click(reader.getByRole('button', { name: m.messaging_newer_page() }));
+    await waitFor(() => expect(note(50)).toBeInTheDocument());
+    await expect(note(100)).toBeNull();
+    await expect(within(viewport).queryByText(groupMessage)).toBeNull();
+    await expect(reader.getByRole('button', { name: m.messaging_back_latest() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const latest = await within(viewport).findByText(groupMessage);
+    await waitFor(() => {
+      const bounds = viewport.getBoundingClientRect();
+      const bubble = latest.getBoundingClientRect();
+      expect(bubble.top).toBeLessThan(bounds.bottom);
+      expect(bubble.bottom).toBeGreaterThan(bounds.top);
+    });
+    await expect(reader.getByRole('button', { name: m.messaging_chat_load_older() })).toHaveFocus();
+    await expect(compose).toHaveValue(readingDraft);
+  },
 };
 
 export const FindInLoadedHistory: Story = {

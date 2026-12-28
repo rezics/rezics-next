@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
+import Files from '../../../browser/src/remote/sftp/Files';
+import type { Entry, FilePort } from '../../../browser/src/remote/sftp/session';
 import { FileReminders, type FileReviews } from '../../../browser/src/remote/sftp/reviews';
 import '../../../browser/src/remote/sftp/files.css';
 import { useState, useRef } from 'react';
@@ -79,6 +81,90 @@ export const ChangeProtocolAfterDenial: Story = {
   },
 };
 
+const journal: Entry = { kind: 'file', name: 'Tide notes.txt', size: 4, modified: 1767956100 };
+
+function recordingFolder(): FilePort {
+  let deliver: Parameters<FilePort['start']>[0] | undefined;
+  let more = false;
+  let reading = false;
+  return {
+    start(receive) {
+      const first = !deliver;
+      deliver = receive;
+      if (first) queueMicrotask(() => deliver?.({ type: 'ready' }));
+    },
+    send(request) {
+      if (!deliver) return false;
+      const folder = { type: 'entries' as const, path: '/recordings', skipped: false };
+      if (request.type === 'list' && ['.', folder.path].includes(request.path)) {
+        more = true;
+        deliver({
+          ...folder,
+          page: 1,
+          items: Array.from({ length: 1000 }, (_, i) => ({
+            ...journal,
+            name: 'Ocean recording ' + (i + 1) + '.wav',
+            size: 153600,
+          })),
+          next: 'notes',
+        });
+      } else if (request.type === 'listMore' && request.cursor === 'notes' && more) {
+        more = false;
+        deliver({ ...folder, page: 2, items: [journal], next: null });
+      } else if (request.type === 'download' && request.name === journal.name && request.size === journal.size) {
+        reading = true;
+        deliver({ type: 'chunk', data: btoa('Tide') });
+      } else if (request.type === 'next' && reading) {
+        reading = false;
+        deliver({ type: 'done' });
+      } else {
+        deliver({ type: 'error', message: 'This preview supports browsing and downloading the tide notes.' });
+      }
+      return true;
+    },
+  };
+}
+
+export const LargeFolder: Story = {
+  render: () => (
+    <RemoteView
+      initial={{ name: 'Field recordings', kind: 'sftp', username: 'mira', host: 'audio.example.invalid', port: 2222 }}
+      system="linux"
+      start={() => {
+        const host = recordingFolder();
+        return {
+          close: () => {},
+          pane: (ended, reviews) => <Files host={host} ended={ended} reviews={reviews} />,
+        };
+      }}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The simulated folder has 1,000 recordings followed by a field note. Compare the two pages and prepare the note for download. All records come from memory.',
+      },
+    },
+  },
+};
+
+export const DownloadLaterFile: Story = {
+  ...LargeFolder,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Connect' }));
+    const pages = within(await canvas.findByRole('navigation', { name: 'Folder pages' }));
+    const turn = async (name: string) => userEvent.click(await pages.findByRole('button', { name }));
+    await turn('Next files');
+    await turn('Previous files');
+    await turn('Next files');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Download ' + journal.name }));
+    await expect(await canvas.findByText('Ready to save')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Discard' }));
+  },
+};
+
 type Interruption = 'upload' | 'download' | 'rename';
 
 function InterruptedSession({
@@ -120,7 +206,9 @@ function InterruptedSession({
             : {
                 type: 'entries',
                 path: folder,
-                incomplete: false,
+                page: 1,
+                next: null,
+                skipped: false,
                 items:
                   folder === '/recordings'
                     ? [

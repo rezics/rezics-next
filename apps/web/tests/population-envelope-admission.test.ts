@@ -15,6 +15,18 @@ const comparisonItem = { ...item, figure: { kind: 'failed' } };
 const envelope = (value: unknown) => ({ reader: null, subject, question, result: value });
 const ready = (value: unknown) => ({ kind: 'ready', value });
 
+test('accepts the same optional Realm address in directories and selected edition comparisons', () => {
+  for (const row of [item, comparisonItem]) {
+    const request = row === item ? input : { ...input, selected: [population] };
+    const page = (address: unknown) => envelope(ready({ items: [{ ...row, address }], next: null, incomplete: false }));
+    const addressed = page('tide-archive');
+    expect(admitPopulationEnvelope(addressed, request)).toEqual(addressed);
+    for (const address of ['', 'r/archive', 'a'.repeat(65), 1, null]) {
+      expect(admitPopulationEnvelope(page(address), request)).toBeNull();
+    }
+  }
+});
+
 test('admits bounded sparse pages and only exact selected, concealed identities', () => {
   const sparse = envelope(ready({ items: [item], next: 'opaque.native.cursor', incomplete: true }));
   expect(admitPopulationEnvelope(sparse, input)).toEqual(sparse);

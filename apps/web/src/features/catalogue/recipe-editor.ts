@@ -22,9 +22,17 @@ export type RecipeCommand = { item: RecipeItem; key: string };
 export type RecipeProperty = NonNullable<Release['properties'][string]>;
 export type RecipeRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'unavailable' | 'unsupported-context' }
-  | { ok: true; release: Release; public: SubjectRead | null; fields: string[]; actions?: CandidateViewerActions };
+  | {
+      ok: true;
+      release: Release;
+      public: SubjectRead | null;
+      fields: string[];
+      actions?: CandidateViewerActions;
+      materialSelection?: import('./recipe-materials').MaterialSelection;
+    };
 export type RecipeTransport = {
   readMethod?: import('../pages/recipe-publication/guide').ReadMethod;
+  readMaterials?: import('./recipe-materials').ReadMaterials;
   load: () => Promise<RecipeRead>;
   /** Current parent subject.create observation. Fresh create only; later correction omits it. */
   eligibility?: () => Promise<CreateAuthority>;

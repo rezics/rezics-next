@@ -1,6 +1,7 @@
 import { entityPickerDistinctions, entityPickerDistinction, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { canSearchAll, mapPicker } from '../../search/picker-suggestions';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { creditField } from './role-options';
 export { roleFirst } from './role-options';
@@ -32,11 +33,25 @@ export function AddArtist({ href, locale }: { href: string; locale: string }) {
   );
 }
 
-export type ScopedTargetSearch = (
-  text: string,
-  signal: AbortSignal,
-  targets?: readonly string[],
-) => Promise<readonly EntityPickerSubject[]>;
+export type ScopedTargetSearch = {
+  (text: string, signal: AbortSignal, targets?: readonly string[]): Promise<readonly EntityPickerSubject[]>;
+  page?: (
+    text: string,
+    signal: AbortSignal,
+    cursor?: string,
+    targets?: readonly string[],
+  ) => Promise<{ items: readonly EntityPickerSubject[]; next: string | null }>;
+};
+
+export function scopedChoices(search: ScopedTargetSearch, targets: readonly string[] | undefined) {
+  const load = search.page;
+  const suggest = (text: string, signal: AbortSignal) => search(text, signal, targets);
+  if (!load) return suggest;
+  return Object.assign(suggest, {
+    canSearchAll,
+    page: (text: string, signal: AbortSignal, cursor?: string) => load(text, signal, cursor, targets),
+  });
+}
 
 export function distinguishTargets(items: readonly EntityPickerSubject[]): EntityPickerSubject[] {
   const distinctions = entityPickerDistinctions(items);
@@ -47,12 +62,10 @@ export function distinguishTargets(items: readonly EntityPickerSubject[]): Entit
 }
 
 export function targetChoices(search: ScopedTargetSearch, targets: readonly string[]) {
-  return async (text: string, signal: AbortSignal) => {
-    if (!targets.length) return [];
-    return distinguishTargets(
-      (await search(text, signal, targets)).filter((item) => item.types.some((type) => targets.includes(type))),
-    );
-  };
+  if (!targets.length) return async () => [];
+  return mapPicker(scopedChoices(search, targets), (items) =>
+    distinguishTargets(items.filter((item) => item.types.some((type) => targets.includes(type)))),
+  );
 }
 
 export function creditLabel(property: string, locale: string) {

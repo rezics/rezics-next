@@ -10,6 +10,8 @@ import { m } from '../paraglide/messages.js';
 import { ConversationName, conversationLabel } from './identity';
 import type { ReplyStatus } from './composition';
 import type { Conversation } from './model';
+import type { MessagingReturn } from './window';
+import { MessagingWindowReturn } from './window-return';
 
 export function messagingDirectoryCopy() {
   return {
@@ -44,6 +46,7 @@ export function MessagingDirectory({
   link,
   newChat,
   loadMore,
+  returns,
   loadingMore,
   loadError,
 }: {
@@ -55,6 +58,7 @@ export function MessagingDirectory({
   link: (conversation: Conversation, props: ListRowLinkProps) => ReactNode;
   newChat: ReactNode;
   loadMore?: (() => void) | undefined;
+  returns?: MessagingReturn | undefined;
   loadingMore?: boolean;
   loadError?: boolean;
 }) {
@@ -214,8 +218,13 @@ export function MessagingDirectory({
           {copy.heading}
         </h1>
         {newChat}
+        {returns && (
+          <div className="flex flex-wrap gap-1">
+            <MessagingWindowReturn actions={returns} disabled={loadingMore} />
+          </div>
+        )}
       </header>
-      {conversations.length || loadMore || filtering || query ? (
+      {conversations.length || loadMore || returns || filtering || query ? (
         <div ref={results} className="space-y-3">
           <div className="sticky top-0 z-10 space-y-1.5 border-b bg-background py-1.5">
             <InputGroup>
@@ -277,7 +286,7 @@ export function MessagingDirectory({
           <p
             id={scopeId}
             className={
-              filtering && filter !== 'unfinished' && (loadMore || !matches.length)
+              filtering && filter !== 'unfinished' && (loadMore || returns || !matches.length)
                 ? 'px-2 text-xs text-muted-foreground'
                 : 'sr-only'
             }

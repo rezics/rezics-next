@@ -43,6 +43,12 @@ Only the subscription operation can confirm that the boundary is approved and cu
 area, keep the draft and offer the same radius alternative. A rejected resume identifies the saved row.
 Clear obsolete validation when revising the draft without moving focus away from the changed field.
 
+Area search uses one page for cities and one for administrative areas. Each **Next page** reads only
+the layers with a continuation. A page without a usable point or boundary can still lead to a choice.
+Changing the search restarts both layers. Keep the selected reference through confirmation so that names
+repeated across pages remain distinguishable. An exact link still uses a single placement lookup.
+
 For a fixed radius, the optional map search copies an admitted point into the editable coordinate fields.
+Use the same paging controls to continue past results without points.
 Do not derive a point from an area or a device. Clear the place label on manual coordinate edits. The
 saved condition contains only the fixed center and distance. It does not track the place.

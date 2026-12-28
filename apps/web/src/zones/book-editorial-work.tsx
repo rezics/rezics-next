@@ -5,7 +5,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
-import { resolveConditionEntityLabels, searchConditionEntities } from '../search/condition-entity';
+import { mapPicker } from '../search/picker-suggestions';
+import { resolveConditionEntityLabels, conditionEntityPicker } from '../search/condition-entity';
 import { isZoneSubjectId } from './destinations';
 
 type WorkField = {
@@ -83,11 +84,9 @@ export function BookEditorialWork({ locale, workId, locked, onSelect, disabled }
           label={m.book_curate_search({}, options)}
           src={coverSrc}
           value={[]}
-          search={async (text, signal) =>
-            (
-              await searchConditionEntities(text, workType, { locale, available: true, workContext: true }, signal)
-            ).filter((item) => item.types[0] === workType[0] && isZoneSubjectId(item.id))
-          }
+          search={mapPicker(conditionEntityPicker(workType, { locale, available: true, workContext: true }), (items) =>
+            items.filter((item) => item.types[0] === workType[0] && isZoneSubjectId(item.id)),
+          )}
           onValueChange={([work]) => {
             if (!work) return;
             setChanging(false);

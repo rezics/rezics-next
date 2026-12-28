@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -35,6 +36,12 @@ for (const [key, value] of Object.entries({
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
   Element: window.Element,
+  Document: window.Document,
+  NodeFilter: window.NodeFilter,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  ResizeObserver: window.ResizeObserver,
+  scrollTo: window.scrollTo.bind(window),
   MouseEvent: window.MouseEvent,
   Event: window.Event,
   Node: window.Node,
@@ -142,7 +149,7 @@ function createPort(
       };
     },
     async searchLabels() {
-      return { kind: 'label-options', labels: [{ id: labelId, name: 'café', revision: 3 }] };
+      return { kind: 'label-options', next: null, labels: [{ id: labelId, name: 'café', revision: 3 }] };
     },
     async reviewLabels(command): Promise<BangumiLabelReviewResult> {
       reviewCommands.push(command);
@@ -364,17 +371,47 @@ async function clickDialog(label: string) {
 
 test('pages retained tags, resolves a live-name collision by explicit ID, retries exact custody and reads current assignments', async () => {
   const fixture = createPort({ uncertainApply: true });
+  const searches: [string, string | undefined][] = [];
+  const lastPage = fixture.port.searchLabels;
+  fixture.port.searchLabels = async (query, cursor) => {
+    searches.push([query, cursor]);
+    if (!cursor)
+      return {
+        kind: 'label-options',
+        next: 'after-20',
+        labels: Array.from({ length: 20 }, (_, index) => ({
+          id: 'label-' + index,
+          name: 'café ' + index,
+          revision: 1,
+        })),
+      };
+    if (searches.length === 2) return { kind: 'unavailable' };
+    return lastPage(query, cursor);
+  };
   await mount(fixture.port);
   await click(m.library_bangumi_label_load_tags());
   expect(host.textContent).toContain(m.library_bangumi_label_evidence_known());
   await click(m.library_bangumi_label_next_page());
   expect(fixture.tagCommands.map((command) => command.after)).toEqual([-1, 31]);
-  expect(host.textContent).toContain(m.library_bangumi_label_tag_index({ index: 32 }));
+  expect(host.textContent).toContain(m.library_bangumi_label_tag_index({ index: 33 }));
   await click(m.library_bangumi_label_previous_page());
   const query = host.querySelector<HTMLInputElement>('#bangumi-label-query-0-0')!;
   expect(query.value).toBe('café');
   await click(m.library_bangumi_label_search_owned());
+  expect(document.activeElement).toBe(button(m.library_bangumi_label_use_existing({ name: 'café 0' })));
+  button(m.library_label_more())!.focus();
+  await click(m.library_label_more());
+  expect(document.activeElement).toBe(button(m.library_import_page_retry()));
+  await click(m.library_import_page_retry());
+  expect(searches).toEqual([
+    ['café', undefined],
+    ['café', 'after-20'],
+    ['café', 'after-20'],
+  ]);
+  expect(host.textContent).not.toContain(m.library_bangumi_label_use_existing({ name: 'café 19' }));
+  expect(document.activeElement).toBe(button(m.library_bangumi_label_use_existing({ name: 'café' })));
   await click(m.library_bangumi_label_use_existing({ name: 'café' }));
+  expect(document.activeElement).toBe(button(m.library_bangumi_label_use_existing({ name: 'café' })));
   await click(m.library_bangumi_label_review_mapping());
   expect(fixture.reviewCommands[0]).toMatchObject({
     ordinal: 0,

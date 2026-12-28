@@ -1,6 +1,7 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { pickerSearch } from '../picker-suggestions';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EntityPicker } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../../media/cover-src';
@@ -9,7 +10,7 @@ import { locales } from '../../paraglide/runtime.js';
 import {
   ConditionEntityLookupError,
   resolveConditionEntityLabels,
-  searchConditionEntities,
+  searchConditionEntityWindow,
   type ConditionEntityContext,
   type ConditionEntityLabelResult,
 } from '../condition-entity';
@@ -127,20 +128,21 @@ function Operand({
     };
   }, [key, available, retry]);
 
-  const search = useCallback(
-    async (text: string, signal: AbortSignal) => {
-      if (!reader.current()) throw new DOMException('Reader retired', 'AbortError');
-      setFailure(undefined);
-      try {
-        const candidates = await searchConditionEntities(text, targets, context, signal);
-        signal.throwIfAborted();
+  const search = useMemo(
+    () =>
+      pickerSearch(async (text, signal, page) => {
         if (!reader.current()) throw new DOMException('Reader retired', 'AbortError');
-        return candidates;
-      } catch (error) {
-        if (!signal.aborted && reader.current()) setFailure(error);
-        throw error;
-      }
-    },
+        setFailure(undefined);
+        try {
+          const candidates = await searchConditionEntityWindow(text, targets, context, signal, page);
+          signal.throwIfAborted();
+          if (!reader.current()) throw new DOMException('Reader retired', 'AbortError');
+          return candidates;
+        } catch (error) {
+          if (!signal.aborted && reader.current()) setFailure(error);
+          throw error;
+        }
+      }),
     [key],
   );
 

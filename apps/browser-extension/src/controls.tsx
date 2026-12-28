@@ -34,7 +34,7 @@ export function Pager({
 }) {
   if (count <= step) return null;
   return (
-    <div className="row justify-center">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       <Button
         className="ui-touch-target"
         variant="outline"

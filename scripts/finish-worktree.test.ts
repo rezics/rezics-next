@@ -165,6 +165,51 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
+test('an ordinary edit identifies only new private imports against the published aliases', () => {
+  const f = fixture();
+  const page = 'apps/web/src/page.tsx';
+  const config = 'apps/web/tsconfig.json';
+  const peer = 'apps/web/src/peer';
+  mkdirSync(join(f.work, peer), { recursive: true });
+  mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  f.commit(f.work, config, JSON.stringify({ compilerOptions: { paths: { 'peer/*': ['src/peer/*'] } } }));
+  f.commit(
+    f.work,
+    'docs/architecture/modules.json',
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [{ path: 'apps/web/src', extensions: ['.tsx'] }],
+      modules: [
+        { id: 'web', kind: 'adapter', paths: [page], publicEntries: [], allowedDependencies: ['peer'] },
+        {
+          id: 'peer',
+          kind: 'adapter',
+          paths: [peer + '/**'],
+          publicEntries: [peer + '/read.tsx'],
+          compositionEntries: [peer + '/bind.tsx'],
+          allowedDependencies: [],
+        },
+      ],
+    }),
+  );
+  for (const name of ['old', 'read', 'bind'])
+    writeFileSync(join(f.work, peer, name + '.tsx'), 'export type Item = string;');
+  git(f.work, 'add', peer);
+  const old = "import 'peer/old';";
+  const base = f.commit(f.work, page, old);
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.root, 'merge', '--ff-only', base);
+  writeFileSync(join(f.root, config), '{}');
+  const tip = f.commit(f.work, page, [old, "import 'peer/read';", "import type { Item } from 'peer/bind';"].join('\n'));
+  const result = f.finish(branch, f.work);
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(`Review ${page}:3 — web -> peer via ${peer}/bind.tsx (private entry)`);
+  expect(result.message).not.toContain(peer + '/read.tsx');
+  expect(result.message).not.toContain(peer + '/old.tsx');
+  expect(readFileSync(join(f.root, config), 'utf8')).toBe('{}');
+  expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
+});
+
 test('merges local dev before pushing and preserves disjoint primary edits', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');

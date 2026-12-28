@@ -499,9 +499,6 @@ export function ScreenEpisodeList({
                 })}
               </ul>
             ) : null}
-            {read?.ok && read.next && visit?.stopped === 'limit' ? (
-              <p role="status">{m.screen_episode_reader_limit({}, o)}</p>
-            ) : null}
             {read?.ok && read.next && visit?.stopped === 'cycle' ? (
               <p role="status">{m.screen_episode_reader_cycle({}, o)}</p>
             ) : null}

@@ -4,14 +4,8 @@ import type { DocumentImageRenderer, ImageUploader, RichTextEditorProps, UploadA
 import { NativeDocumentImage, type DocumentImagePresentation } from '../threads/document-media';
 import { DOCUMENT_MEDIA_LIMIT } from '../threads/document-media-limit';
 import { ComposerAttachmentRow } from '../threads/thread-upload-episode/attachment-row';
-import type { AttachmentObservation } from '../threads/thread-upload-episode/attachments';
-import {
-  createMediaReservationIntent,
-  UploadRefusal,
-  resumeManuscriptImageUpload,
-  uploadManuscriptImage,
-  type MediaReservationIntent,
-} from '../threads/upload';
+import { createMediaReservationIntent, resumeManuscriptImageUpload, uploadManuscriptImage } from '../threads/upload';
+import { UploadRefusal, type AttachmentObservation, type MediaReservationIntent } from '../threads/upload-vocabulary';
 import type { ManuscriptView } from './manuscript-contract';
 import { exactTarget, type ManuscriptBinding, type ManuscriptEditorVisit } from './manuscript-editor-visit';
 import { readManuscriptImages } from './manuscript-editor-media-read';

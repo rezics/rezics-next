@@ -20,7 +20,8 @@ import { createCatalogueSubject, readCatalogueCreateEligibility } from '../creat
 import { editorRequest } from '../editor-request';
 import type { CreateAuthority } from '../identity-intake';
 import { CreateAuthorityStatus } from '../identity-intake-view';
-import { relationTargetSearch, useCatalogueTargetSearch } from '../relation-editor-search';
+import { targetChoices } from '../credit-fields';
+import { relationPicker, useCatalogueTargetSearch } from '../relation-editor-search';
 import { blankQuote, createQuoteCommand, type QuoteDraft } from './create';
 
 type Entry = {
@@ -260,7 +261,7 @@ export function QuoteAction(props: Entry & QuoteTransport) {
                     label={m.quotation_work({}, o)}
                     src={coverSrc}
                     disabled={locked}
-                    search={(text, signal) => relationTargetSearch(text, signal, locale, 'work')}
+                    search={relationPicker(locale, 'work')}
                     value={source ? [source] : []}
                     onValueChange={([selected]) => {
                       setSource(selected);
@@ -305,7 +306,7 @@ export function QuoteAction(props: Entry & QuoteTransport) {
                         label={m.quote_link_edition({}, o)}
                         src={coverSrc}
                         disabled={locked}
-                        search={props.editionSearch ?? ((text, signal) => search(text, signal, editions))}
+                        search={props.editionSearch ?? targetChoices(search, editions)}
                         value={edition ? [edition] : []}
                         onValueChange={([selected]) => {
                           setEdition(selected);

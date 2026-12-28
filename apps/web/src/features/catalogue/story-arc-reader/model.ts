@@ -45,12 +45,31 @@ export function validArcAddress(input: ArcAddress): boolean {
   );
 }
 
+/** A missing public total leaves a released work stream discoverable without reading it on every overview. */
+export function arcOverviewMode(
+  subject: Pick<SubjectRead['subject'], 'type' | 'relationCounts' | 'statements'>,
+  definitions: Definitions | undefined,
+  locale: string,
+) {
+  const count = subject.relationCounts?.[storyArcProperty];
+  if (
+    subject.type === storyArcType ||
+    subject.statements[storyArcProperty]?.length ||
+    (count !== undefined && count > 0)
+  )
+    return 'open';
+  if (count === undefined && definitions && arcStreams(definitions, subject.type, locale).length) return 'discover';
+}
+
 /** Distinct released streams; an appearance filter is never a containment or sequence assertion. */
 export function arcStreams(release: Definitions, type: string, locale: string, arc?: string): ArcStream[] {
   const definition = release.types[type];
   if (!definition || !release.types[storyArcType]) return [];
+  const arcField = release.properties[storyArcProperty];
+  const work = type !== storyArcType && !arc;
+  if (work && (!arcField || !definition.properties.includes(storyArcProperty))) return [];
   const types = new Set([type, ...definition.bases]);
-  return Object.entries(release.properties)
+  return Object.entries(work && arcField ? { [storyArcProperty]: arcField } : release.properties)
     .flatMap(([property, field]): ArcStream[] => {
       const relation = field.relation;
       if (!relation || field.datatype !== 'wikibase-item') return [];

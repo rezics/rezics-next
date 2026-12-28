@@ -1,5 +1,5 @@
 import { type PopulationEnvelope, type PopulationInput, type PopulationItem } from './subject-rating-populations';
-import { admitRatingAggregate } from './rating-population-value';
+import { admitRatingAggregate, isPopulationAddress } from './rating-population-value';
 import { GLOBAL, type Figure, type RatingOutcome } from './subject-ratings';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,12 +23,10 @@ function waitMetadata(value: Record<string, unknown>): WaitMetadata | null {
   const wait: WaitMetadata = {};
   if (Object.prototype.hasOwnProperty.call(value, 'retryAfter')) {
     const retryAfter = value.retryAfter;
-    if (
-      !(
-        (typeof retryAfter === 'string' && retryAfter.length > 0) ||
-        (typeof retryAfter === 'number' && Number.isFinite(retryAfter) && retryAfter >= 0)
-      )
-    )
+    if (!(
+      (typeof retryAfter === 'string' && retryAfter.length > 0) ||
+      (typeof retryAfter === 'number' && Number.isFinite(retryAfter) && retryAfter >= 0)
+    ))
       return null;
     wait.retryAfter = retryAfter;
   }
@@ -86,7 +84,7 @@ function admitItem(
 ): PopulationItem | null {
   if (
     !record(value) ||
-    !exactKeys(value, ['id', 'name', 'figure']) ||
+    !exactKeys(value, ['id', 'name', 'figure'], ['address']) ||
     typeof value.id !== 'string' ||
     !uuid.test(value.id) ||
     value.id === GLOBAL ||
@@ -101,7 +99,9 @@ function admitItem(
     population: value.id,
   });
   if (!figure || (expected.selected === undefined ? figure.kind !== 'idle' : figure.kind === 'idle')) return null;
-  return { id: value.id, name: value.name, figure };
+  const item = { id: value.id, name: value.name, figure };
+  if (!Object.hasOwn(value, 'address')) return item;
+  return isPopulationAddress(value.address) ? { ...item, address: value.address } : null;
 }
 
 function admitPopulationResult(value: unknown, input: PopulationInput): PopulationEnvelope['result'] | null {

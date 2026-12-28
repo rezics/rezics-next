@@ -4,7 +4,19 @@ import { m } from '../../paraglide/messages.js';
 import { GLOBAL } from '../../ratings/question-ids';
 import { placedReviewsHref, followReviewLink } from './subject-community-navigation';
 
-export function WorkReviewLink({ href, id, name, locale }: { href: string; id: string; name: string; locale: string }) {
+export function WorkReviewLink({
+  href,
+  id,
+  name,
+  locale,
+  compact,
+}: {
+  href: string;
+  id: string;
+  name: string;
+  locale: string;
+  compact?: boolean;
+}) {
   const router = useRouter({ warn: false });
   return (
     <a
@@ -14,7 +26,9 @@ export function WorkReviewLink({ href, id, name, locale }: { href: string; id: s
     >
       {id === GLOBAL
         ? m.work_global_reviews({}, { locale: locale as never })
-        : m.work_reviews_in({ place: name }, { locale: locale as never })}
+        : compact
+          ? m.work_reviews_heading({}, { locale: locale as never })
+          : m.work_reviews_in({ place: name }, { locale: locale as never })}
       <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
     </a>
   );

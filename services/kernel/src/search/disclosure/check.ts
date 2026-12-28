@@ -7,8 +7,12 @@ import {
   type SpoilerThreshold,
   type FilterRelease,
 } from '@rezics/filter';
-import type { Release } from '@rezics/definitions';
-import { anyCurrentMatch, compileCurrentFilter, currentClauseKey } from '../current-filter-plan.ts';
+import {
+  anyCurrentMatch,
+  compileCurrentFilter,
+  currentClauseKey,
+  type CurrentRelationRelease,
+} from '../current-filter-plan.ts';
 import { bookFilterPredicate } from '../book-filter-predicate.ts';
 import { routeOf } from '../../route/route.ts';
 import {
@@ -55,13 +59,6 @@ export type InverseRelationFacetProbe = {
   property: string;
   qualifiers?: readonly FilterQualifier[];
   spoilerThreshold?: SpoilerThreshold;
-};
-
-export type CurrentRelationRelease = {
-  digest: string;
-  head: number;
-  release: FilterRelease;
-  definitions?: Release;
 };
 
 export type BookKeywordClose = Readonly<{

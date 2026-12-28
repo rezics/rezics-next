@@ -1,7 +1,9 @@
 # Story arc reader
 
 The ordinary Subject overview offers this public reader for `wd:Q2620972` and for works whose current
-composition discloses `rezics:storyArc` slots. It complements the existing narrative Summary and Details;
+composition discloses `rezics:storyArc` slots. With an empty preview and no public total, an admitted work
+offers a closed Story arcs disclosure. Opening it or returning to a statement reads one native window.
+A known zero with an empty preview offers no entry. It complements the existing narrative Summary and Details;
 those components retain document language, partial precision, source association and spoiler controls.
 The [Subject owner](../../../../../../docs/catalogue/book-editing.md#read-a-story-arc) owns composition;
 [native relations](../../../../../../services/kernel/src/semantic/docs/relations.md) own stream meaning,

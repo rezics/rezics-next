@@ -8,7 +8,7 @@ import {
   readCatalogueCreateEligibility,
   readCreatedCatalogueSubject,
 } from '../../features/catalogue/create-subject-actions';
-import { relationTargetSearch } from '../../features/catalogue/relation-editor-search';
+import { relationPicker } from '../../features/catalogue/relation-editor-search';
 import { publicationEditorSearch } from '../../features/catalogue/publication-editor-address';
 import { PublicationIsbnWorkPicker } from '../../features/catalogue/publication-isbn-work-picker';
 import { useSession } from '../../session/query';
@@ -30,8 +30,7 @@ function PublicationRoute() {
   const { state, csrfToken } = useSession();
   const locale = getLocale();
   const navigate = (href: string) => window.location.assign(href);
-  const searchBooks = (text: string, signal: AbortSignal) =>
-    relationTargetSearch(text, signal, locale, 'publicationBook');
+  const searchBooks = relationPicker(locale, 'publicationBook');
   if (isbn && !work)
     return (
       <PublicationIsbnWorkPicker
@@ -51,7 +50,7 @@ function PublicationRoute() {
       session={state}
       onNavigate={navigate}
       searchBooks={searchBooks}
-      search={(text, signal) => relationTargetSearch(text, signal, locale)}
+      search={relationPicker(locale)}
       transport={{
         load: () => loadPublicationEditor({ data: work }),
         eligibility: () => readCatalogueCreateEligibility(),

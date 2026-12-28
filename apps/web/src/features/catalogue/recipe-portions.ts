@@ -1,9 +1,9 @@
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import { quantityPresentation } from '../../subject/quantity-presentation';
-import { defaultReader } from '../../subject/reader';
-import { spoilerLevel, type Snak, type Stmt } from '../pages/shared';
+import type { Snak } from '../pages/shared';
 import type { RecipeRead } from './recipe-editor';
+import { materialPreviewComplete, materialProperty, visibleIngredient } from './recipe-materials';
 
 type Read = Extract<RecipeRead, { ok: true }>;
 type Quantity = { amount: string; unit: string; lowerBound?: string; upperBound?: string };
@@ -16,15 +16,11 @@ function quantity(part: Snak, related: SubjectRead['related'], locale: string) {
   return { unitLabel: presentation.unitLabel, value: value as Quantity };
 }
 
-function visible(row: Stmt) {
-  return row.rank !== 'deprecated' && spoilerLevel(row) <= defaultReader.spoilerLevel;
-}
-
 function baseServings(read: Read, recipe: SubjectRead, locale: string) {
   if (!read.fields.includes('schema:recipeYield')) return;
   const rows = recipe.subject.statements['schema:recipeYield'] ?? [];
   const row = rows[0];
-  if (rows.length !== 1 || !row || !visible(row)) return;
+  if (rows.length !== 1 || !row || !visibleIngredient(row)) return;
   const value = quantity(row, recipe.related, locale)?.value;
   if (value?.unit !== '1' || value.lowerBound || value.upperBound || !/^\+[1-9]\d*$/.test(value.amount)) return;
   return value.amount.slice(1);
@@ -80,16 +76,16 @@ export const proportionalUnits = new Set([
 
 export function cookingList(read: Read, recipe: SubjectRead, locale: string) {
   const { statements, relationCounts } = recipe.subject;
-  const materials = statements['wdt:P186'] ?? [];
-  const total = relationCounts['wdt:P186'] ?? 0;
-  const structured = materials.length > 0 || total > 0;
-  const property = structured ? 'wdt:P186' : 'schema:recipeIngredient';
+  const materials = read.materialSelection?.rows ?? statements[materialProperty] ?? [];
+  const total = relationCounts[materialProperty];
+  const structured = materials.length > 0 || (!read.materialSelection && total !== undefined && total > 0);
+  const property = structured ? materialProperty : 'schema:recipeIngredient';
   if (!read.fields.includes(property)) return;
-  const source = statements[property] ?? [];
+  const source = structured ? materials : (statements[property] ?? []);
   const supportsQuantity =
     read.release.properties[property]?.qualifiers?.includes('wdt:P1114') &&
     read.release.properties['wdt:P1114']?.datatype === 'quantity';
-  const rows = source.filter(visible).map((row) => {
+  const rows = source.filter(visibleIngredient).map((row) => {
     const amounts = row.qualifiers.filter((part) => part.property.id === 'wdt:P1114');
     const amount = amounts.length === 1 ? quantity(amounts[0]!, recipe.related, locale) : undefined;
     const id = row.value.type === 'value' ? row.value.content : undefined;
@@ -113,7 +109,7 @@ export function cookingList(read: Read, recipe: SubjectRead, locale: string) {
   return {
     rows,
     partial:
-      total > materials.length ||
+      !(read.materialSelection?.complete ?? materialPreviewComplete(read, recipe)) ||
       rows.length < source.length ||
       (structured && !!statements['schema:recipeIngredient']?.length),
     base: rows.some(({ scalable }) => scalable) ? baseServings(read, recipe, locale) : undefined,

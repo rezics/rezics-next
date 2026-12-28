@@ -129,6 +129,8 @@ export function RatingQuestionCreateInputSchema() {
 export const RatingQuestionDirectoryQuerySchema = t.Object(
   {
     realm: t.Optional(id),
+    grain: t.Optional(grain),
+    prefix: t.Optional(t.String({ maxLength: 64 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1, default: 20 })),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
   },

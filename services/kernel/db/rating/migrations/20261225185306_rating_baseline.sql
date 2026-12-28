@@ -49,7 +49,8 @@ CREATE FUNCTION rating.initialize_question_label() RETURNS trigger
     AS $$
 BEGIN
   IF NEW.realm_id IS NOT NULL THEN
-    INSERT INTO rating.question_label_head (question_id, revision, label) VALUES (NEW.id, 1, NEW.label);
+    INSERT INTO rating.question_label_head (question_id, revision, label, realm_id, grain)
+      VALUES (NEW.id, 1, NEW.label, NEW.realm_id, NEW.grain);
   END IF;
   RETURN NEW;
 END;
@@ -680,6 +681,10 @@ CREATE TABLE rating.question_label_head (
     question_id uuid NOT NULL,
     revision integer NOT NULL,
     label text NOT NULL,
+    -- Only Realm heads participate in the current-caption directory.
+    realm_id uuid,
+    grain text,
+    selectable boolean DEFAULT true NOT NULL,
     CONSTRAINT question_label_head_label_check CHECK (((char_length(label) BETWEEN 1 AND 200) AND (length(btrim(label)) > 0))),
     CONSTRAINT question_label_head_revision_check CHECK ((revision >= 1)),
     CONSTRAINT question_label_head_pkey PRIMARY KEY (question_id)
@@ -708,7 +713,8 @@ CREATE TABLE rating.question_lifecycle (
 CREATE TABLE rating.question_lifecycle_generation (
     realm_id uuid NOT NULL,
     generation bigint NOT NULL,
-    CONSTRAINT question_lifecycle_generation_generation_check CHECK ((generation > 0)),
+    label_generation bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT question_lifecycle_generation_generation_check CHECK (generation >= 0 AND label_generation >= 0),
     CONSTRAINT question_lifecycle_generation_pkey PRIMARY KEY (realm_id)
 );
 
@@ -1017,6 +1023,9 @@ CREATE INDEX vote_personal_scores_idx ON rating.vote
 CREATE INDEX vote_personal_page_idx ON rating.vote (route, voter_id, question_id, target_id) WHERE personal;
 
 CREATE INDEX question_realm_directory_idx ON rating.question (realm_id, id);
+CREATE INDEX question_realm_name_idx ON rating.question_label_head
+    (realm_id, grain, (left(lower(normalize(label, NFKC)), 64) COLLATE "C"), question_id)
+    WHERE selectable AND realm_id IS NOT NULL;
 
 CREATE INDEX realm_rank_generation_population_idx ON rating.realm_rank_generation (question_id, population_id, partition_no);
 

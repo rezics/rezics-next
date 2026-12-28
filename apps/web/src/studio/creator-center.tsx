@@ -14,7 +14,8 @@ import {
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
 import { ActionBar } from '@rezics/ui/toolbar';
-import { atlasListHref, atlasNewHref, useAtlasSession } from '../atlas/api';
+import { atlasListHref, atlasNewHref } from '../atlas/address';
+import { useAtlasSession } from '../atlas/reader-session';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';

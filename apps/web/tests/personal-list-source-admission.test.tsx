@@ -270,6 +270,7 @@ test('AniList, Bangumi and MAL keep independent identities and honest timestamp 
     role: 'active',
     score: { kind: 'zero', value: 0 },
     progress: {},
+    progressMeasures: [],
     dates: {},
     notes: { kind: 'missing' },
     tags: { kind: 'missing' },
@@ -501,7 +502,7 @@ test('AniList and Bangumi retry captured production source admissions and advanc
       };
     },
     async searchLabels() {
-      return { kind: 'label-options', labels: [] };
+      return { kind: 'label-options', next: null, labels: [] };
     },
     async reviewLabels(command) {
       return {
@@ -566,6 +567,7 @@ test('MAL retries captured production source admissions with the original key an
     role: 'active',
     score: { kind: 'zero', value: 0 },
     progress: {},
+    progressMeasures: [],
     dates: {},
     notes: { kind: 'missing' },
     tags: { kind: 'missing' },
@@ -691,6 +693,7 @@ test('MAL confirmation requires privacy and timestamp checks on keyboard-sized c
     role: 'active',
     score: { kind: 'zero', value: 0 },
     progress: {},
+    progressMeasures: [],
     dates: {},
     notes: { kind: 'missing' },
     tags: { kind: 'missing' },

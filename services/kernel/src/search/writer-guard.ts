@@ -11,7 +11,7 @@ import {
 import { createSubjectAllocationReader, createSubjectBirthWindow } from './subject-birth-window.ts';
 import { retainTypeCollectionRankActions, TypeCollectionRankReadbackRequired } from './type-collection-rank-intake.ts';
 import { createHash } from 'node:crypto';
-import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
+import { SEARCH_IDENTITY_WRITER_CHUNK } from './contract/indexing.ts';
 import type { Pool } from 'pg';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import {
@@ -1069,7 +1069,6 @@ export function createDiscoveryRepairWriter(options: {
   };
 }
 
-export { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
 const unavailable = (detail: string) => new IdentityEpochStoreError('identity_epoch_unavailable', detail);
 
 function keys(partition: number, ids: readonly string[]): string[] {

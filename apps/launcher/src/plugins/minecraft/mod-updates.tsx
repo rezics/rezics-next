@@ -121,8 +121,8 @@ export function ModUpdates({
         )}
       </div>
       <p className="muted">
-        Checks up to {batch} visible provider mods at a time. Suggestions use higher numeric releases on the first page.
-        Open Versions for other builds.
+        Checks up to {batch} visible provider mods at a time. Suggestions use higher numeric versions from stable
+        Modrinth releases and the first REZICS page. Open Versions for other builds.
       </p>
       <Failure error={action.error} />
       {!!updates.length && (

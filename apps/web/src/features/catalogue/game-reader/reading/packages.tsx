@@ -5,6 +5,7 @@ import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
+import { firstCursorPage, nextCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { subjectHref } from '../../../../subject/subject-href';
 import type { GameSlot, PackageEvidence } from '../../game-content-visit';
 import { PackageChoices, Sources } from './package-choice';
@@ -78,8 +79,8 @@ function PackageWindow({
     section.current?.focus({ preventScroll: true });
     section.current?.scrollIntoView({ block: 'start' });
   }
-  const [history, setHistory] = useState<(string | undefined)[]>([slot?.cursor]);
-  const cursor = history.at(-1);
+  const [history, setHistory] = useState(() => firstCursorPage(slot?.cursor));
+  const cursor = history.at(-1)!.cursor;
   const query = useQuery({
     queryKey: ['game-packages', instance, id, context, locale, cursor],
     queryFn: ({ signal }) =>
@@ -105,8 +106,9 @@ function PackageWindow({
     (row) => !choices.some((item) => item.holder === row.holder && item.statement === row.statement),
   );
   const next = page?.next;
-  const restart = next && (history.includes(next) || history.length >= 64);
-  function turn(pages: (string | undefined)[]) {
+  const forward = next ? nextCursorPage(history, next) : undefined;
+  const restart = next && !forward;
+  function turn(pages: CursorPage[]) {
     if (!current()) return;
     setRestoring(false);
     setHistory(pages);
@@ -250,13 +252,13 @@ function PackageWindow({
             {m.album_tracks_previous({}, o)}
           </Button>
         )}
-        {cursor && (history.length === 1 || restart || !page) && (
-          <Button variant="outline" onClick={() => turn([undefined])}>
+        {cursor && (history[0]?.cursor || restart || !page) && (
+          <Button variant="outline" onClick={() => turn(firstCursorPage())}>
             {m.asset_versions_first({}, o)}
           </Button>
         )}
-        {next && !restart && (
-          <Button variant="outline" onClick={() => turn([...history, next])}>
+        {forward && (
+          <Button variant="outline" onClick={() => turn(forward)}>
             {m.work_parts_more({}, o)}
           </Button>
         )}

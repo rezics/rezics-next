@@ -12,6 +12,7 @@ export type VisualNovelCatalogEntry = {
   revision: string;
   details: VisualNovelCatalogDetails | null;
 };
+export type VisualNovelCatalogPage = { matches: VisualNovelCatalogDetails[]; more: boolean };
 
 export interface VisualNovelCatalogApi {
   readVisualNovelCatalog(instanceId: string): Promise<VisualNovelCatalogEntry>;
@@ -20,10 +21,10 @@ export interface VisualNovelCatalogApi {
     details: VisualNovelCatalogDetails | null,
     revision: string,
   ): Promise<VisualNovelCatalogEntry>;
-  searchVisualNovelCatalog(query: string, signal?: AbortSignal): Promise<VisualNovelCatalogDetails[]>;
+  searchVisualNovelCatalog(query: string, signal?: AbortSignal, page?: number): Promise<VisualNovelCatalogPage>;
 }
 
 export interface VisualNovelCatalogDesktopApi extends Omit<VisualNovelCatalogApi, 'searchVisualNovelCatalog'> {
-  searchVisualNovelCatalog(query: string, requestId: string): Promise<VisualNovelCatalogDetails[]>;
+  searchVisualNovelCatalog(query: string, requestId: string, page?: number): Promise<VisualNovelCatalogPage>;
   cancelVisualNovelCatalogSearch(requestId: string): Promise<void>;
 }

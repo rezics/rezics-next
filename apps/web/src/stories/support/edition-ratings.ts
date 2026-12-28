@@ -1,8 +1,7 @@
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
-import { narrationQuestion } from '../../kernel/fake/book-showcase';
 import { bookContext, bookId, bookRealm } from '../../kernel/fixtures/book-showcase';
 import recordedRealm from '../../kernel/recorded/realm.json';
-import { editions, realmName } from './release-ratings';
+import { editions, realmName, releaseQuestionsPage } from './release-ratings';
 import { editionReviewRead } from './edition-reviews';
 import { reviewMembership } from './review-membership';
 
@@ -14,7 +13,6 @@ const realm = {
   address: 'tide-archive',
   summary: realmName,
 };
-const work = { ...narrationQuestion, canonicalLabel: narrationQuestion.label, labelRevision: 1 };
 const wording = { ...editions.question, canonicalLabel: editions.question.label, labelRevision: 1 };
 export const notes = {
   ...wording,
@@ -24,7 +22,7 @@ export const notes = {
 const freshness = { asOf: '2026-11-12T12:01:00.000Z', updating: false };
 const below = { count: 4, remaining: 1, freshness: { ...freshness, asOf: '2026-11-12T13:01:00.000Z' } };
 
-export function editionFigures() {
+export function editionFigures(pagedSources = false) {
   const reads: string[] = [];
   let state: 'ready' | 'interrupted' | 'withdrawn' | 'retired' = 'ready';
   const previous = globalThis.fetch;
@@ -41,16 +39,28 @@ export function editionFigures() {
         return member && (state !== 'retired' || item !== wording)
           ? Response.json(item)
           : Response.json({ code: 'not_found' }, { status: 404 });
+    if (pathname === '/v1/me/realms' && pagedSources) {
+      const page = Number(searchParams.get('cursor') ?? 1);
+      if (!Number.isInteger(page) || page < 1 || page > 500) return new Response(null, { status: 400 });
+      const items = Array.from({ length: 20 }, (_, index) => {
+        const number = (page - 1) * 20 + index + 1;
+        return number === 10_000
+          ? reviewMembership(bookRealm, realmName)
+          : reviewMembership(bookId(30_000 + number), 'Translation circle ' + number);
+      });
+      return Response.json({ items, next: page < 500 ? String(page + 1) : null });
+    }
     if (pathname === '/v1/me/realms')
       return Response.json({ items: [reviewMembership(bookRealm, realmName)], next: null });
+    if (member && pathname === '/v1/realmAddresses/' + realm.address) return Response.json({ realmId: bookRealm });
+    if (member && pathname === '/v1/realms/' + bookRealm + '/members/me')
+      return Response.json({ state: 'member', since: realm.createdAt });
+    if (member && pathname === '/v1/realms/' + bookRealm + '/participation') return new Response(null, { status: 204 });
     if (pathname === '/v1/realms/' + bookRealm) return Response.json({ realm });
     if (pathname === '/v1/rating-questions' && searchParams.get('realm') === bookRealm) {
       // A lifecycle change invalidates the previously issued continuation, even if history remains readable.
       const cursor = state === 'retired' ? 'current+/=' : 'editions+/=';
-      if (!searchParams.has('cursor')) return Response.json({ ratingQuestions: [work], next: cursor });
-      if (searchParams.get('cursor') === cursor)
-        return Response.json({ ratingQuestions: state === 'retired' ? [notes] : [wording, notes], next: null });
-      return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      return releaseQuestionsPage(searchParams, state === 'retired' ? [notes] : [wording, notes], cursor);
     }
     const question = searchParams.get('question');
     const subject = /^\/v1\/subjects\/([^/]+)\/ratings$/.exec(pathname)?.[1];

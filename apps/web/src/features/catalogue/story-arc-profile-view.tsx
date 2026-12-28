@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { profileFieldTarget } from './correction-field-address';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { WorkFactScope, WorkIdentity, workLink } from './work-identity';
@@ -445,9 +446,7 @@ function StoryArcProfileLive({
                 className={callerPickerClass}
                 value={[]}
                 src={coverSrc}
-                search={async (text, signal) =>
-                  (await search(text, signal)).filter((entry) => entry.types.includes(storyArcType))
-                }
+                search={mapPicker(search, (items) => items.filter((entry) => entry.types.includes(storyArcType)))}
                 onValueChange={(items) => {
                   if (canEdit() && items[0]) choose({ id: items[0].id });
                 }}
@@ -598,11 +597,9 @@ function StoryArcProfileLive({
               value={[]}
               src={coverSrc}
               disabled={!editable}
-              search={async (text, signal) =>
-                (await search(text, signal)).filter((entry) =>
-                  entry.types.some((type) => !!current && storyArcWork(current.release, type)),
-                )
-              }
+              search={mapPicker(search, (items) =>
+                items.filter((entry) => entry.types.some((type) => !!current && storyArcWork(current.release, type))),
+              )}
               onValueChange={(items) => {
                 if (canEdit() && items[0]) choose({ work: items[0].id });
               }}

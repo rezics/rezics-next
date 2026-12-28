@@ -5,9 +5,15 @@ import type { Actor } from '../request/access.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
-import { PASSAGE_BOOKMARK_CHANGED_EVENT } from './events.ts';
 import { withHostedReadingOwnerHome, type HostedReadingDependencies } from './hosted-reading.ts';
-import { PASSAGE_BOOKMARK_LIMIT, requireReleasedBlock, samePassage, checkStoredPassage } from './passage-bookmarks.ts';
+import {
+  PASSAGE_BOOKMARK_LIMIT,
+  requireReleasedBlock,
+  samePassage,
+  checkStoredPassage,
+  passageBookmarksChanged,
+  readPassageBookmarkPage,
+} from './passage-bookmarks.ts';
 import {
   PASSAGE_NOTEBOOK_FORMAT,
   PASSAGE_NOTEBOOK_VERSION,
@@ -19,7 +25,7 @@ import {
 
 export const PASSAGE_NOTEBOOK_MAX_SELECTION = 20;
 
-type Dependencies = Pick<HostedReadingDependencies, 'pool' | 'access' | 'clock' | 'content'>;
+type Dependencies = HostedReadingDependencies;
 type Client = Pick<PoolClient, 'query'>;
 type Owner = Extract<Actor, { kind: 'account' }>;
 type Row = PassageNotebook['rows'][number];
@@ -180,44 +186,40 @@ async function storeSet(client: Client, route: number, owner: Owner, sourceAccou
 export function createPassageNotebook(dependencies: Dependencies) {
   const runner = createLibraryCommandRunner(dependencies);
   return {
-    async exportNotebook(actor: Actor, deadline: number, signal?: AbortSignal): Promise<PassageNotebook> {
-      const { owner, route } = receivingOwner(actor, listAction);
-      return withHostedReadingOwnerHome(
+    async exportNotebook(actor: Actor, cursor: string | undefined, deadline: number, signal?: AbortSignal) {
+      const { owner } = receivingOwner(actor, listAction);
+      const { sets, nextCursor } = await readPassageBookmarkPage(
         dependencies,
         owner,
+        'library.passage_notebook.export',
+        cursor,
         deadline,
-        async (client) => {
-          const result = await client.query<{
-            catalogue_id: string;
-            publication_revision_id: string;
-            bookmark: Bookmark;
-          }>(
-            `WITH sets AS MATERIALIZED (
-             SELECT catalogue_id,publication_revision_id,bookmarks FROM library.passage_bookmark_set
-             WHERE route=$1 AND account_id=$2 ORDER BY catalogue_id,publication_revision_id LIMIT $3
-           )
-           SELECT sets.catalogue_id, sets.publication_revision_id, entry.value AS bookmark FROM sets
-           CROSS JOIN LATERAL jsonb_array_elements(sets.bookmarks) WITH ORDINALITY AS entry(value, ordinal)
-           ORDER BY sets.catalogue_id,sets.publication_revision_id,entry.ordinal LIMIT $3`,
-            [route, owner.accountId, PASSAGE_NOTEBOOK_MAX_ROWS + 1],
-          );
-          if (result.rows.length > PASSAGE_NOTEBOOK_MAX_ROWS) throw new ProblemError('content_too_large');
-          for (const { catalogue_id, publication_revision_id, bookmark } of result.rows)
-            checkStoredPassage(bookmark.address, catalogue_id, publication_revision_id);
-          const notebook = {
-            format: PASSAGE_NOTEBOOK_FORMAT,
-            version: PASSAGE_NOTEBOOK_VERSION,
-            sourceAccountId: owner.accountId,
-            rows: result.rows.map(({ bookmark: { id, name, address } }) => ({ sourceBookmarkId: id, name, address })),
-          };
-          if (Buffer.byteLength(JSON.stringify(notebook), 'utf8') > PASSAGE_NOTEBOOK_MAX_BYTES)
-            throw new ProblemError('content_too_large');
-          const validated = parsePassageNotebook(notebook);
-          if (!validated) throw new ProblemError('dependency_unavailable');
-          return validated;
-        },
         signal,
       );
+      const notebook: PassageNotebook = {
+        format: PASSAGE_NOTEBOOK_FORMAT,
+        version: PASSAGE_NOTEBOOK_VERSION,
+        sourceAccountId: owner.accountId,
+        rows: [],
+      };
+      let bytes = Buffer.byteLength(JSON.stringify(notebook));
+      let included = 0;
+      for (const set of sets) {
+        const rows = set.rows.map(({ id, name, address }) => ({ sourceBookmarkId: id, name, address }));
+        // The file already has array brackets. Add a comma only between nonempty sets.
+        const added = Buffer.byteLength(JSON.stringify(rows)) - 2 + (included ? 1 : 0);
+        if (
+          notebook.rows.length + rows.length > PASSAGE_NOTEBOOK_MAX_ROWS ||
+          bytes + added > PASSAGE_NOTEBOOK_MAX_BYTES
+        )
+          break;
+        notebook.rows.push(...rows);
+        bytes += added;
+        included++;
+      }
+      if (sets.length && !included) throw new ProblemError('content_too_large');
+      if (!parsePassageNotebook(notebook)) throw new ProblemError('dependency_unavailable');
+      return { notebook, nextCursor: nextCursor(included) };
     },
 
     async preview(
@@ -285,7 +287,7 @@ export function createPassageNotebook(dependencies: Dependencies) {
             const set = sets.get(key)!;
             if (set.additions.length) await storeSet(tx, route, owner, sourceAccountId, set);
           }
-          return { value, events: [{ type: PASSAGE_BOOKMARK_CHANGED_EVENT, subject: owner.accountId, data: {} }] };
+          return passageBookmarksChanged(tx, owner, value);
         },
       );
     },

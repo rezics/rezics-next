@@ -16,7 +16,7 @@ test('finds localized VN titles through the public Subject client without sendin
     const language = body.languages.find((tag) => Object.hasOwn(labels, tag)) ?? 'en';
     return Response.json({
       subjects: [
-        { id: 'catalogue-vn', type: 'wd:Q689445', labels: { [language]: labels[language] } },
+        { id: '018943aa-abcd-4abc-9abc-0123456789ab', type: 'wd:Q689445', labels: { [language]: labels[language] } },
         { id: 'same-title-book', type: 'schema:Book', labels: { 'zh-Hans': '测试作品' } },
         { id: 'no-title', type: 'wd:Q689445', labels: {} },
       ],
@@ -26,7 +26,10 @@ test('finds localized VN titles through the public Subject client without sendin
   }) as typeof fetch;
   const { search } = createVisualNovelSubjects('https://catalog.example.invalid/v1/', website, 'zh-CN', fetcher);
 
-  expect(await search(' 测试作品 ')).toEqual([{ id: 'catalogue-vn', type: 'wd:Q689445', title: '測試作品' }]);
+  expect(await search(' 测试作品 ')).toEqual({
+    matches: [{ id: '018943aa-abcd-4abc-9abc-0123456789ab', type: 'wd:Q689445', title: '測試作品' }],
+    next: null,
+  });
   expect(requests).toEqual([
     {
       url: 'https://catalog.example.invalid/v1/subjects:search',
@@ -35,6 +38,7 @@ test('finds localized VN titles through the public Subject client without sendin
         text: '测试作品',
         filter: { type: { in: ['wd:Q689445'] } },
         languages: ['zh-CN', 'zh', 'zh-Hans', 'zh-Hant', 'en', 'ja'],
+        descriptions: true,
         limit: 8,
       },
     },
@@ -93,8 +97,16 @@ test('cancels only the abandoned title search and passes cancellation to the Sub
   await expect(first).rejects.toMatchObject({ name: 'AbortError' });
   expect(firstCall.signal.aborted).toBe(true);
   expect(secondCall.signal.aborted).toBe(false);
-  secondCall.reply(Response.json({ subjects: [{ id: 'second', type: 'wd:Q689445', labels: { en: 'Second title' } }] }));
-  expect(await second).toEqual([{ id: 'second', title: 'Second title', type: 'wd:Q689445' }]);
+  secondCall.reply(
+    Response.json({
+      next: null,
+      subjects: [{ id: '018943aa-abcd-4abc-9abc-0123456789ac', type: 'wd:Q689445', labels: { en: 'Second title' } }],
+    }),
+  );
+  expect(await second).toEqual({
+    matches: [{ id: '018943aa-abcd-4abc-9abc-0123456789ac', title: 'Second title', type: 'wd:Q689445' }],
+    next: null,
+  });
   await expect(search('Late title', abandoned.signal)).rejects.toMatchObject({ name: 'AbortError' });
   expect(calls).toHaveLength(2);
 });
@@ -110,12 +122,14 @@ test('resolves a pasted REZICS link or ID through the exact public read', async 
     return Response.json({ subject: reply });
   }) as typeof fetch;
   const { search } = createVisualNovelSubjects('https://catalog.example.invalid', website, 'en', fetcher);
-  const title = [{ id, type: reply.type, title: 'The Question' }];
+  const title = { matches: [{ id, type: reply.type, title: 'The Question' }], next: null };
 
   expect(await search(`${website.origin}/en/subjects/${id}/the-question/details?from=library#summary`)).toEqual(title);
   expect(await search(id.toUpperCase())).toEqual(title);
-  expect(await search(`https://elsewhere.invalid/subjects/${id}`)).toEqual([]);
-  expect(await search(`${website.origin}/books/${id}`)).toEqual([]);
-  expect(await search(`https://user@${website.host}/subjects/${id}`)).toEqual([]);
-  expect(requests).toEqual(Array(2).fill(`https://catalog.example.invalid/v1/subjects/${id}`));
+  expect(await search('/en/subjects/' + id)).toEqual(title);
+  await expect(search(id, undefined, 'later')).rejects.toThrow('exact');
+  expect(await search(`https://elsewhere.invalid/subjects/${id}`)).toEqual({ matches: [], next: null });
+  expect(await search(`${website.origin}/books/${id}`)).toEqual({ matches: [], next: null });
+  expect(await search(`https://user@${website.host}/subjects/${id}`)).toEqual({ matches: [], next: null });
+  expect(requests).toEqual(Array(3).fill(`https://catalog.example.invalid/v1/subjects/${id}`));
 });

@@ -79,12 +79,22 @@ characters. Copy and exact inspection preserve the full original value, includin
 `EntityPicker` chooses subjects by searching. Import it from `@rezics/ui/entity-picker`. The site passes `search(text, signal)`, which resolves `{ id, title, types, typeLabel, year?, cover }[]`, and the `src` builder `Cover` needs.
 
 - It searches as the person types, after a pause (`debounce`, 250 ms by default), and aborts the search a newer keystroke makes stale. Results of an aborted search are never shown.
+- For a compact suggestion list, supply `searchPage` or attach `page` to the search function to offer
+  **Search all matches** even when suggestions are empty. Use `canSearchAll` on the picker or its provider
+  to suppress that action for invalid queries and exact addresses. To start with full search directly,
+  pass `search={{ page: readPage }}`. The page provider receives the trimmed query, abort signal and
+  optional cursor. Return `{ items, next }`. Only `next: null` ends the search. Keep the same scope,
+  locale and disclosure rules on every page. Remount when the scope changes.
+- Page Down and Page Up move between pages. Tab reaches the actions. A failed page can be retried
+  with the same cursor. The picker retains only the current rows and up to sixteen page addresses.
+  From the oldest retained address, **First page** returns to the start.
 - Supply `name` for a form field and `required` when an empty selection must block submission. The form
   receives each chosen subject's full ID. Search text and display titles stay in the picker.
 - Editing a single selection clears the submitted choice immediately, including when a paste replaces
   the whole name. Keep the draft query so that someone can finish searching. Escape closes the list and
   aborts pending work. A cleared field cannot submit a previously chosen subject.
-- Each result shows a small cover, the title, type and year. Only matching rows need a short reference.
+- Each result shows a small cover, the title, type and year. Matching suggestions use a short reference.
+  When matches span pages, show the exact reference so the last row can be distinguished from an earlier namesake.
   The option is one selection target. A single selection keeps the distinguishing facts beside the field,
   where its reference can be copied. Multiple selections compare their visible rows. Keep type labels
   free of identifiers. The cover uses `Cover` at `xs` with one frame ratio for the list.

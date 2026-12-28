@@ -7,7 +7,7 @@ import type { RelationGroupRequest } from '../src/features/pages/relation-stream
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // Exercise the mounted reader through its existing BFF seam, retaining the real query keys and owner guards.
-test('Relation window replaces pages, retries transport, stops cycles and bounds each private traversal', async () => {
+test('Relation window replaces pages, retries transport and stops cycles without limiting traversal', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/' });
   const restoreDomGlobals = installDomGlobals(
@@ -190,15 +190,15 @@ test('Relation window replaces pages, retries transport, stops cycles and bounds
 
     await replace(page(['Bound 1'], 'bound-1'));
     const before = held.length;
-    for (let count = 2; count <= 64; count++) {
+    for (let count = 2; count <= 65; count++) {
       await click();
-      await accept(page([`Bound ${count}`], `bound-${count}`));
+      await accept(page([`Bound ${count}`], count === 65 ? null : `bound-${count}`));
       expect(rows()).toEqual([expect.stringContaining(`Bound ${count}`)]);
     }
-    expect(held.length - before).toBe(63);
+    expect(held.length - before).toBe(64);
+    expect(held.at(-1)!.request.cursor).toBe('bound-64');
     expect(more()).toBeNull();
-    expect(restart()).not.toBeNull();
-    expect(host.querySelector('[data-slot="relation-stream-end"]')?.textContent).toContain('reading limit');
+    expect(status()).toContain(': 1. End of this list.');
     expect(invalidations).toBe(1);
 
     await replace(page(['Authority'], 'authority'));

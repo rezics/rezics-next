@@ -1,6 +1,6 @@
 import type { EditCreateTerm } from './create-terms-review';
 import { useCreationHost } from './creation-host/use-creation-host';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -26,7 +26,7 @@ import type { readIdentityIntake } from './identity-intake';
 import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import type { CreateResult, CreateType, InitialSubject } from './create-subject';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { createCatalogueConcept, loadConceptCreate } from './concept-create-actions';
 import {
   conceptAdmitCreatedReader,
@@ -91,10 +91,7 @@ function ConceptCreateSessionLive({
   };
 }) {
   const { state, csrfToken, subject } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   const [handoff, setHandoff] = useState<ClassificationCreateHandoff>();
   const [restoration, setRestoration] = useState<{ token: string; reader: string; id?: string }>();
   const [disclosure, setDisclosure] = useState<

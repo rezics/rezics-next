@@ -143,10 +143,14 @@ export function bookConditions(condition: FilterDocument | undefined) {
     const tag = bookTag(clause);
     return tag ? [{ ...tag, index, clause }] : [];
   });
-  const matching = (tag: Omit<BookTag, 'excluded'>) =>
-    tags.find(
+  const matches = (tag: Omit<BookTag, 'excluded'>) =>
+    tags.filter(
       (entry) => entry.id === tag.id && entry.scheme === tag.scheme && entry.includeChildren === tag.includeChildren,
     );
+  const matching = (tag: Omit<BookTag, 'excluded'>) => {
+    const entries = matches(tag);
+    return entries.every((entry) => entry.excluded === entries[0]?.excluded) ? entries[0] : undefined;
+  };
   return {
     tags,
     matching,
@@ -164,9 +168,15 @@ export function bookConditions(condition: FilterDocument | undefined) {
         },
       };
       const next = tag.excluded ? { not: leaf } : leaf;
-      const previous = matching(tag);
-      if (previous) return conjunction(clauses.map((clause, index) => (index === previous.index ? next : clause)))!;
-      return conjunction([...clauses, next])!;
+      const previous = matches(tag);
+      if (!previous.length) return conjunction([...clauses, next])!;
+      // One direction per exact meaning. Imported repeats must not leave a contradictory sibling.
+      const positions = new Set(previous.map((entry) => entry.index));
+      return conjunction(
+        clauses.flatMap((clause, index) =>
+          index === previous[0]!.index ? [next] : positions.has(index) ? [] : [clause],
+        ),
+      )!;
     },
   };
 }

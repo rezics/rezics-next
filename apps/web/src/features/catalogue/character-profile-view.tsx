@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { CorrectionEntry } from './correction-entry';
 import { CorrectionContext } from './correction-context';
 import { IdentifierDetail } from '../../resource-identifier';
@@ -550,9 +551,9 @@ function CharacterProfileLive({
                         label={m.character_choose_existing({}, o)}
                         value={[]}
                         src={coverSrc}
-                        search={async (text, signal) =>
-                          (await search(text, signal)).filter((entry) => entry.types.includes(characterType))
-                        }
+                        search={mapPicker(search, (items) =>
+                          items.filter((entry) => entry.types.includes(characterType)),
+                        )}
                         onValueChange={(items) => {
                           const destination = items[0]?.id;
                           if (destination) select(destination);
@@ -864,13 +865,13 @@ function CharacterProfileLive({
                       label={m.character_choose_work({}, o)}
                       value={[]}
                       src={coverSrc}
-                      search={async (text, signal) =>
+                      search={mapPicker(search, (items, signal) =>
                         filterCharacterWorks(
-                          await search(text, signal),
+                          items,
                           transport.workType ?? (async () => ({ ok: false, reason: 'unavailable' })),
                           signal,
-                        )
-                      }
+                        ),
+                      )}
                       onValueChange={(items) => {
                         const destination = items[0]?.id;
                         if (destination) select(destination);

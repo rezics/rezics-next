@@ -180,9 +180,15 @@ Write each option in the chapter language. Open the next step under the option t
 ### Pick a destination
 
 Search by title or chapter number. Check the number and part path if the same chapter appears
-twice. **Load more chapters** reads one page of titles. **Search later chapters** scans up to
-25 more pages and stops on the first matching page. A destination keeps its placement even
-when you edit a caption before loading that page.
+twice. In a paged outline, choose the next page or revisit an earlier one. **Search later chapters**
+scans up to 25 more pages and stops on the first matching page. Repeat to continue. Each lookup
+keeps its own position, so checking a previous choice or translation leaves the destination list
+where you left it. A destination keeps its placement even when you edit a caption before reaching it.
+
+The [title list](title-pages.tsx) keeps one native page, recent cursor addresses and the
+[open parts and chapter count](outline-chapters.ts) at those addresses. A retry resumes at the failed
+page. Only captions and selected occurrences are shared across lookups for the same outline revision.
+A confirmed root addition stays selected and starts a new list on the saved revision.
 
 In an original Book, choose **Create a chapter** to write a title and opening text. To reuse a
 saved manuscript, choose **Use an existing draft** and check its preview. **Add to Book** appends

@@ -6,6 +6,7 @@ import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../../search/search-input/
 import { sessionCsrfToken } from '../../session/query';
 import {
   geographySearchCursorLimit,
+  geoAreaCursorLimit,
   geoSearch,
   parseGeoBox,
   type GeoDetails,
@@ -33,7 +34,7 @@ export type WebGeoRequest = RequestBase &
     | ({ kind: 'zone-clusters' } & ZoneClusterScope)
     | { kind: 'subject'; subjectId: string; zone?: string }
     | { kind: 'placements'; subjectIds: string[] }
-    | { kind: 'details'; subjectId: string; versionId: string; zone?: string }
+    | { kind: 'details'; subjectId: string; versionId: string; zone?: string; areaCursor?: string }
   );
 export type WebGeoResult =
   | { kind: 'query'; reply: GeoReply<GeoPage> }
@@ -80,8 +81,8 @@ function parseWebGeoRequest(input: WebGeoRequest): WebGeoRequest {
         window?.kind !== 'viewport')
     )
       throw new Error('Invalid exact Search visit');
-    const radiusSearch = window?.kind === 'radius' && (search.q || (search.layer && search.layer !== 'all'));
-    const cursorLimit = searchVisit || radiusSearch ? geographySearchCursorLimit : 4096;
+    const nativeSearch = searchVisit || search.q || search.area || (search.layer && search.layer !== 'all');
+    const cursorLimit = nativeSearch ? geographySearchCursorLimit : 4096;
     if (cursor !== undefined && (typeof cursor !== 'string' || cursor.length === 0 || cursor.length > cursorLimit))
       throw new Error('Invalid geography cursor');
     if (
@@ -157,7 +158,21 @@ function parseWebGeoRequest(input: WebGeoRequest): WebGeoRequest {
   if (input.kind !== 'details') throw new Error('Invalid geography operation');
   const versionId = geoSearch({ subject: input.versionId }).subject;
   if (!versionId) throw new Error('Invalid geography revision');
-  return { locale, expectedReader, kind: input.kind, subjectId, versionId, ...scope };
+  const { areaCursor } = input;
+  if (
+    areaCursor !== undefined &&
+    (typeof areaCursor !== 'string' || !areaCursor || areaCursor.length > geoAreaCursorLimit)
+  )
+    throw new Error('Invalid area relation cursor');
+  return {
+    locale,
+    expectedReader,
+    kind: input.kind,
+    subjectId,
+    versionId,
+    ...scope,
+    ...(areaCursor && { areaCursor }),
+  };
 }
 
 const requestGeo = createServerFn({ method: 'POST' })
@@ -217,10 +232,17 @@ export function createGeoReaderPort(reader: ReaderLease, locale: string): GeoRea
       if (!reader.isCurrent()) return { state: 'denied' };
       return result.kind === 'clusters' ? result.reply : { state: 'unavailable' };
     },
-    async details(row, signal, zone) {
+    async details(row, signal, zone, areaCursor) {
       if (!reader.isCurrent()) return { state: 'denied' };
       const result = await runGeo(
-        { ...base, kind: 'details', subjectId: row.subjectId, versionId: row.id, ...(zone ? { zone } : {}) },
+        {
+          ...base,
+          kind: 'details',
+          subjectId: row.subjectId,
+          versionId: row.id,
+          ...(zone && { zone }),
+          ...(areaCursor && { areaCursor }),
+        },
         signal,
       );
       if (!reader.isCurrent()) return { state: 'denied' };

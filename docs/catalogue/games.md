@@ -38,8 +38,9 @@ companion own edition details and correction.
 Game destinations open in the same tab. Return to the originating contents or release entry after
 checking its current disclosure. Retire expired results, cursors, reveals and focus intent.
 
-A failed release continuation retires release destinations while retaining the work reading; native cursor
-refusal, a repeated accepted cursor or 64 accepted windows requires an explicit fresh reading, never an exhaustion claim.
+A failed release continuation retires release destinations while retaining the work reading. Native cursor
+refusal or a forward cycle requires an explicit fresh reading. Previous can return to an earlier address
+and More can follow its successor again, even after the oldest addresses leave memory.
 Refresh retires the whole prior reading. A withheld reading removes both work and release facts. An empty window with
 continuation still offers More; an absent continuation does not establish a catalogue total. Game dates use the shared
 time presentation and release-fidelity TBA interpretation, retain the native absent-calendar Gregorian interpretation,

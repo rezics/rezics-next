@@ -8,6 +8,7 @@ import {
 } from './realm-publication-preparation';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
+import { pickerInput, pickerSearch, readPickerResults } from '../search/picker-suggestions';
 import { hitCalendarDate } from '../search/release-search-date';
 import { coverOf, coverSubject } from '../media/summary';
 import {
@@ -23,9 +24,14 @@ export function publicationSubjectSearch(
   locale: string,
   load: HeaderSuggestionLoader = loadGlobalHeaderSuggestions,
 ): EntityPickerSearch {
-  return async (query, signal) => {
-    const result = await readHeaderSuggestions(load, query, locale, signal);
-    return result.subjects.map((subject) => {
+  return pickerSearch(async (query, signal, page) => {
+    const input = pickerInput(query);
+    if (input.kind === 'invalid') return { items: [], next: null };
+    const result =
+      !page && input.kind === 'name'
+        ? { ...(await readHeaderSuggestions(load, query, locale, signal)), next: null }
+        : await readPickerResults(query, signal, locale, 'global', page);
+    const items = result.subjects.map((subject) => {
       const title = pickText(subject.labels, locale).text;
       return {
         id: subject.id,
@@ -36,7 +42,8 @@ export function publicationSubjectSearch(
         year: hitCalendarDate(subject.facts)?.year ?? null,
       };
     });
-  };
+    return { items, next: result.next };
+  });
 }
 
 export type PublicationTarget = PublishedSubject & { title: string };

@@ -7,7 +7,7 @@ import { PageStory, type PageStoryContext } from '../../page';
 import { productLink } from '../../../product-entry-navigation';
 import { classicBooks } from '../../../kernel/fixtures/classic-books';
 import { createBoard } from '../../../threads/subject-boards/layout';
-import { boardInput } from '../../../threads/subject-boards/model';
+import { boardInput } from '../../../threads/subject-boards/editor-input';
 
 const meta = {
   id: 'pages-rank',

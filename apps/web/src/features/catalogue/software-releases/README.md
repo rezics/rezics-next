@@ -35,6 +35,16 @@ the individual media record for technical details. A platform listing supplies n
 Use the Subject Sources section for the release's references and the ordinary Details and Credits views
 for further inspection.
 
+The overview's relation rows are previews. An omitted count leaves each admitted property open
+to discovery, including a property with no preview rows. A confirmed zero with no rows offers
+no control. **See all** replaces the notes or store preview with its own authorized outgoing
+window using the same read and byte limits as file comparison. Keep native order, each listing’s
+market and its own statement. Next works through a page without readable rows. Keep eight
+addresses, offer a restart at the retained boundary and restart a stream on a repeated cursor.
+[Uncounted destinations](../../../stories/subjects/software/software-showcase.stories.tsx) opens
+both links after empty first pages. Open Find alternatives and repeat the platform visit to
+choose Tidemark Catalogue.
+
 ## Comparing files
 
 Keep one row per disclosed file identity on the exact release. Distinct market listings can share
@@ -51,6 +61,8 @@ An ordinary Global page can omit its top-level Context selection. In that case r
 Context ID on the release Subject, the relation read and the selected file Subject independently.
 Never infer a selection for a requested Realm. Keep the existing reader and released Definitions
 checks even if the preview already lists the file.
+Offer the file window on the release, in a release pair and in the shortlist when the count
+is missing. Use the single-file action only when the complete preview has one readable identity.
 
 Technical facts reads one selected file overview per explicit opening. Keep the same reader,
 Context, Realm, Board and Definitions. A withdrawn or redirected target loses its link and data
@@ -110,6 +122,10 @@ and optionally require one distribution platform disclosed by this release. OS a
 stay in the dialog for review. They never silently remove incomplete candidates. The same application
 can have several relevant releases. The [directory study](../../../../../../docs/research/product-visits/alternatives.md)
 explains the trade-off.
+
+The platform picker can request the same bounded listing window as the overview. Retain only the
+current window and one selected platform ID and name across movements and edits. Only the ID
+becomes a search predicate and neither value enters the saved shortlist.
 
 A ninth hit used to fall outside a name suggestion. Each search or page movement now requests
 [one native page](../../../search/software-releases.ts) of eight with the original predicates, retains

@@ -1,4 +1,5 @@
 import type { ConnectionReturnWindow } from './subject-visit-navigation';
+import { advanceCheckpoint, type CursorCheckpoint } from '../../search/visited-pages';
 import type {
   ConnectionAddress,
   ConnectionGroup,
@@ -117,6 +118,7 @@ export function createConnectionWindow(
   const requests = new Map<string, AbortController>();
   const selections: NonNullable<ConnectionAddress['selection']> = { ...address.selection };
   const pages: Partial<Record<ConnectionGroup, ConnectionPageState>> = {};
+  const checkpoints = new Map<ConnectionGroup, CursorCheckpoint>();
   const moves = new Map<string, PageMove>();
   const resumed = resume && validHistory(resume, address.selection?.[resume.group]) ? resume : undefined;
   if (resumed) {
@@ -137,6 +139,7 @@ export function createConnectionWindow(
     for (const controller of requests.values()) controller.abort();
     requests.clear();
     moves.clear();
+    checkpoints.clear();
     for (const group of Object.keys(selections) as ConnectionGroup[]) delete selections[group];
     for (const group of Object.keys(pages) as ConnectionGroup[]) delete pages[group];
   }
@@ -167,6 +170,9 @@ export function createConnectionWindow(
   ) {
     if (!current.section.ok || !current.reading) return;
     const selection = selections[group] ?? { stream: current.stream.key };
+    // Back, refresh and switching stream begin a new forward walk. No cursor checkpoint is persisted.
+    if (move.kind !== 'next') checkpoints.delete(group);
+    if (selection.cursor) checkpoints.set(group, advanceCheckpoint(checkpoints.get(group), selection.cursor));
     const prior = pages[group];
     const point = (page: number | undefined): ConnectionPageAddress => ({
       ...(current.section.ok && 'cursor' in current.section.read && current.section.read.cursor
@@ -342,7 +348,17 @@ export function createConnectionWindow(
       const current = snapshot.visit?.sections[group];
       const state = pages[group];
       const cursor = current?.section.ok ? current.section.body.next : undefined;
-      if (!current || !current.section.ok || !state || typeof cursor !== 'string' || !cursor) return Promise.resolve();
+      if (!snapshot.visit || !current?.section.ok || !state || cursor == null) return Promise.resolve();
+      if (
+        !validCursor(cursor) ||
+        checkpoints.get(group)?.anchor === cursor ||
+        state.history.slice(0, state.index + 1).some((entry) => entry.cursor === cursor)
+      ) {
+        const sections = { ...snapshot.visit.sections };
+        sections[group] = { stream: current.stream, section: { ok: false, status: 409 } };
+        publish({ visit: { ...snapshot.visit, sections }, pending: snapshot.pending });
+        return Promise.resolve();
+      }
       const targetIndex = state.index + 1;
       const candidate = state.history[targetIndex];
       const retained = candidate?.cursor === cursor ? candidate : undefined;

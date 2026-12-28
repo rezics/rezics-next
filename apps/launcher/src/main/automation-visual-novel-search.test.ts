@@ -66,11 +66,16 @@ test('an agent can look up 100 local entries, review ambiguous results and apply
       }
       await Bun.sleep(2);
       if (title === 'Unavailable') return new Response(null, { status: 503 });
-      if (title === 'Unknown') return Response.json({ subjects: [] });
-      if (title === 'Ambiguous') return Response.json({ subjects: [subject(101), subject(2)] });
+      if (title === 'Unknown') return Response.json({ subjects: [], next: null });
+      if (title === 'Ambiguous')
+        return Response.json(
+          query.cursor === 'more'
+            ? { subjects: [subject(102)], next: null }
+            : { subjects: [subject(101), subject(2)], next: 'more' },
+        );
       const index = Number(title.match(/^Local title (\d+)$/)?.[1]);
       if (!Number.isInteger(index)) throw new Error(`Unexpected search title ${title}`);
-      return Response.json({ subjects: [subject(index)] });
+      return Response.json({ subjects: [subject(index)], next: null });
     } finally {
       active--;
     }
@@ -111,16 +116,24 @@ test('an agent can look up 100 local entries, review ambiguous results and apply
       id(7),
       ...installed.slice(8).map(({ instance }) => instance.name),
     ];
-    const results: { index: number; status: string; query?: string; matches?: VisualNovelSubjectMatch[] }[] = await cli(
-      'search-vn-batch',
-      queries,
-      2,
-    );
+    const results: {
+      index: number;
+      status: string;
+      query?: string;
+      next?: string | null;
+      matches?: VisualNovelSubjectMatch[];
+    }[] = await cli('search-vn-batch', queries, 2);
     expect(results.map(({ index }) => index)).toEqual(imports.map((_, index) => index));
     expect(results[0]).toMatchObject({ status: 'ready', matches: [{ id: id(0) }] });
     expect(results[1]).toEqual({ ...results[0]!, index: 1 });
     expect(requests.filter((request) => request === 'Local title 0')).toHaveLength(1);
     expect(results[2]?.matches?.map((match) => match.id)).toEqual([id(101), id(2)]);
+    const continuation = { query: 'Ambiguous', cursor: results[2]?.next };
+    const pages = await cli('search-vn-batch', ['Ambiguous', continuation, continuation]);
+    expect(pages[0]).toMatchObject({ next: 'more' });
+    expect(pages[1]).toMatchObject({ matches: [{ id: id(102) }], next: null });
+    expect(pages[2]).toEqual({ ...pages[1], index: 2 });
+    expect(requests.filter((request) => request === 'Ambiguous')).toHaveLength(3);
     expect(results[3]).toMatchObject({ status: 'ready', matches: [] });
     expect(results[4]).toMatchObject({
       status: 'error',

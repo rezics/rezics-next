@@ -8,6 +8,7 @@ export const hostedId = v.pipe(
   v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
 );
 const nullableId = v.nullable(hostedId);
+export const hostedDepthLimit = 16;
 const title = v.pipe(
   v.string(),
   v.minLength(1),
@@ -391,6 +392,7 @@ export const hostedDraftLanguageMetadata = v.strictObject({
     availability: v.literal('available'),
     title,
     target: hostedTarget,
+    chapterRole,
     selectedLanguage: v.exactOptional(v.nullable(language)),
   }),
 });

@@ -1,6 +1,3 @@
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { coverSrc } from '../media/cover-src';
-import { searchContentSubjects } from '../threads/content-subject-search';
 import { useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
@@ -8,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgePrivateOperations } from './private-page';
 import type { KnowledgePrivateAddress } from './private-knowledge';
-import type { KnowledgeNavigationRequest } from './navigation-read';
+import type { KnowledgeNavigationReader } from './navigation-model';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from './navigation-page';
 import { knowledgeControl, knowledgeLink } from './workspace';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
@@ -39,25 +36,20 @@ export function KnowledgeWorkspaceNavigation({
 }) {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
-  const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
-  const appliedSubjectId = subjects[0]?.id;
   const regionId = useId();
   const titleId = `${regionId}-title`;
   const options = { locale: locale as never };
   const currentVisit = useRef(current);
   currentVisit.current = current;
-  const navigation = useMemo<KnowledgeNavigationOperations>(
-    () => ({
-      canCreateChild,
-      current: () => currentVisit.current(),
-      async read(request) {
-        // This embedded reader always starts and stays in this notebook's outline.
-        const outline = request as Extract<KnowledgeNavigationRequest, { kind: 'outline' }>;
+  const navigation = useMemo<KnowledgeNavigationOperations>(() => {
+    function bySubject(appliedSubjectId?: string): KnowledgeNavigationReader {
+      return async (request) => {
+        if (request.kind !== 'outline' || request.notebookId !== address.notebookId) return { state: 'changed' };
         const result = await operations.readOutline(
           {
-            notebookId: outline.notebookId,
-            parentPlacementId: outline.parentPlacementId,
-            cursor: outline.cursor ?? null,
+            notebookId: request.notebookId,
+            parentPlacementId: request.parentPlacementId,
+            cursor: request.cursor ?? null,
             ...(appliedSubjectId ? { appliedSubjectId } : {}),
           },
           binding,
@@ -65,11 +57,17 @@ export function KnowledgeWorkspaceNavigation({
         if (result.state === 'ready') return { state: 'ready', page: { kind: 'outline', ...result.page } };
         if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied')
           return { state: result.state };
+        if (request.cursor && result.state === 'unavailable' && result.status === 400) return { state: 'changed' };
         return { state: result.state === 'stale' || result.state === 'not-found' ? 'changed' : 'unavailable' };
-      },
-    }),
-    [operations, binding, appliedSubjectId, canCreateChild],
-  );
+      };
+    }
+    return {
+      canCreateChild,
+      current: () => currentVisit.current(),
+      read: bySubject(),
+      ...(allowSubjectFilter && { bySubject }),
+    };
+  }, [operations, binding, address.notebookId, allowSubjectFilter, canCreateChild]);
   const lifetime = useMemo(() => ({}), [binding.viewer, binding.csrfToken, address.documentId, operations]);
   const selectNavigation = useShellContextNavigationSelection(lifetime);
   if (admission !== 'available') return null;
@@ -114,19 +112,8 @@ export function KnowledgeWorkspaceNavigation({
           <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
         </Button>
         <div id={regionId} hidden={!open} className="min-w-0 space-y-3">
-          {open && allowSubjectFilter ? (
-            <EntityPicker
-              label={m.collection_application_filter({}, options)}
-              placeholder={m.collection_application_filter({}, options)}
-              search={searchContentSubjects}
-              value={subjects}
-              onValueChange={setSubjects}
-              src={coverSrc}
-            />
-          ) : null}
           {opened && (
             <KnowledgeNavigationEntry
-              key={appliedSubjectId ?? 'unfiltered'}
               address={{ kind: 'outline', notebookId: address.notebookId, parentPlacementId: null }}
               locale={locale}
               binding={JSON.stringify(binding)}

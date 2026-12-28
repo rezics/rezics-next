@@ -1,8 +1,10 @@
 import { relatedWorkDirectory, pickText, type SubjectStreams } from '@rezics/composition';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLocation } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
+import { relationDefinitions } from '../../subject/relations';
 import type { PageDocument } from './render';
 
 export type { SubjectStreams } from '@rezics/composition';
@@ -55,6 +57,34 @@ type SubjectStreamDirectoryProps = {
   locale: string;
   relations?: Record<string, StreamRelation> | undefined;
 };
+
+/** Role links describe configured choices, including properties with no visible preview. */
+export function CreditRoleDirectory({
+  definitions,
+  ...props
+}: SubjectStreamDirectoryProps & { definitions?: { properties: Record<string, unknown> } | undefined }) {
+  const { streams, document, locale } = props;
+  if (!streams?.entries.length) return null;
+  const displayed = new Set(document.content.map(({ props }) => props.id));
+  if (
+    !document.content.every((node) => node.type === 'Credits' && node.props.paged === true) ||
+    !streams.entries.some(({ node }) => !displayed.has(node))
+  )
+    return streams.selected ? <SubjectStreamDirectory {...props} /> : null;
+
+  const roles = definitions
+    ? relationDefinitions(
+        definitions,
+        streams.entries.map(({ property }) => property),
+        locale,
+      )
+    : {};
+  return (
+    <NativeDisclosure label={m.subject_credit_role({}, { locale: locale as never })}>
+      <SubjectStreamNav {...props} streams={streams} relations={{ ...roles, ...props.relations }} />
+    </NativeDisclosure>
+  );
+}
 
 /** Views with fewer than two streams render nothing here, so they never need the router. */
 export function SubjectStreamDirectory(props: SubjectStreamDirectoryProps) {

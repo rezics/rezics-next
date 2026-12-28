@@ -47,7 +47,9 @@ mock.module('../src/features/catalogue/music-context-create-actions', () => ({
     };
   },
 }));
-mock.module('../src/features/catalogue/relation-editor-search', () => ({ relationTargetSearch: async () => [] }));
+mock.module('../src/features/catalogue/relation-editor-search', () => ({
+  useCatalogueTargetSearch: () => async () => [],
+}));
 
 test('music-context creation exposes only real released grains and emitted fields', async () => {
   const { musicContextCreateDraft, musicContextCreateFields, musicContextCreateTypes } =

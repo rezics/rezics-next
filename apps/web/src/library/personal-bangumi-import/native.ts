@@ -17,7 +17,6 @@ import {
   quotedIdempotencyKey,
   type BangumiApplyCallResult,
   type BangumiApplyResult,
-  type BangumiChoice,
   type BangumiCommand,
   type BangumiCurrent,
   type BangumiEntryReadback,
@@ -440,8 +439,13 @@ function isLabelApply(value: unknown): value is BangumiLabelApplyData {
   );
 }
 
-function isLabelOptions(value: unknown): value is { labels: BangumiLabelOption[] } {
-  if (!record(value) || !Array.isArray(value.labels) || value.labels.length > 20) return false;
+function isLabelOptions(value: unknown): value is { labels: BangumiLabelOption[]; next: string | null } {
+  if (
+    !record(value) ||
+    (value.next !== null && (typeof value.next !== 'string' || !value.next || value.next.length > 4096))
+  )
+    return false;
+  if (!Array.isArray(value.labels) || value.labels.length > 20) return false;
   return value.labels.every(
     (label) =>
       record(label) &&
@@ -451,12 +455,6 @@ function isLabelOptions(value: unknown): value is { labels: BangumiLabelOption[]
       safeInteger(label.revision) &&
       label.revision > 0,
   );
-}
-
-function isChoice(value: unknown): value is BangumiChoice {
-  if (!record(value) || typeof value.ordinal !== 'number' || typeof value.reviewToken !== 'string') return false;
-  if (!SUBJECT_ID.test(value.reviewToken) || typeof value.skip !== 'boolean') return false;
-  return value.state === 'preserve' || value.state === 'replace' || value.state === 'omit';
 }
 
 async function withSession(
@@ -710,17 +708,17 @@ export function kernelBangumiPort(
             : undefined,
       );
     },
-    async searchLabels(query) {
+    async searchLabels(query, cursor) {
       const session = await withSession(request, sessionEnv, originConfigured);
       if ('kind' in session) return session;
       try {
         const result = await client.libraryLabels.get({
-          query: { q: query, limit: 20 },
+          query: { q: query, limit: 20, ...(cursor ? { cursor } : {}) },
           headers: { authorization: session.authorization },
         });
         if (result.error) return failure(result.status, result.error.value);
         if (!isLabelOptions(result.data)) return { kind: 'unavailable' };
-        return { kind: 'label-options', labels: result.data.labels };
+        return { kind: 'label-options', labels: result.data.labels, next: result.data.next };
       } catch (error) {
         if (isPlatformClosedError(error)) return { kind: 'unavailable' };
         if (error instanceof TypeError) return { kind: 'unavailable' };

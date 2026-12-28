@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { IdentifierDetail } from '../../resource-identifier';
 import { WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
@@ -358,9 +359,7 @@ function AddonProfileLive({
                   value={[]}
                   src={coverSrc}
                   disabled={session !== 'signed-in'}
-                  search={async (text, signal) =>
-                    (await search(text, signal)).filter((entry) => entry.types.includes(addonType))
-                  }
+                  search={mapPicker(search, (items) => items.filter((entry) => entry.types.includes(addonType)))}
                   onValueChange={(items) => {
                     if (items[0]) setId(items[0].id);
                     if (!lifetime.active()) return;

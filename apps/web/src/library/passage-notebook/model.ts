@@ -4,6 +4,7 @@ import { hostedId } from '../../books/reader/native-api';
 
 export const passageNotebookBytes = 512 * 1024;
 export const passageNotebookSelectionLimit = 20;
+export const passageNotebookCursorLimit = 4096;
 const passageNotebookRowLimit = 128;
 
 const passageNotebookSchema = v.strictObject({
@@ -63,6 +64,26 @@ export function parsePassageNotebook(value: unknown): PassageNotebook {
   const notebook = v.parse(passageNotebookSchema, value);
   passageNotebookText(notebook);
   return notebook;
+}
+
+const cursorSchema = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(passageNotebookCursorLimit)));
+const pageSchema = v.strictObject({ notebook: passageNotebookSchema, nextCursor: cursorSchema });
+
+export function parsePassageNotebookCursor(value: unknown) {
+  return v.parse(cursorSchema, value);
+}
+
+/** Only the inner notebook is a recoverable file. Never serialize the transport cursor into it. */
+export function parsePassageNotebookPage(value: unknown, reader: string, cursor: string | null) {
+  const { notebook, nextCursor } = v.parse(pageSchema, value);
+  if (
+    notebook.sourceAccountId !== reader ||
+    (nextCursor !== null && nextCursor === cursor) ||
+    (!notebook.rows.length && (cursor !== null || nextCursor !== null))
+  )
+    throw new Error('Invalid Passage Notebook page');
+  passageNotebookText(notebook);
+  return { notebook, nextCursor };
 }
 
 export function readPassageNotebook(bytes: Uint8Array): PassageNotebook {

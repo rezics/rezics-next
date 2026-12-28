@@ -76,7 +76,9 @@ afterAll(async () => {
   await pool?.end();
   await admin?.end();
 });
+const tokens = { current: 1, keys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]) };
 const deps = () => ({
+  tokens,
   clock: () => new Date(),
   pool,
   access: f.access,
@@ -554,11 +556,14 @@ test('two remote Realm placements keep independent current decisions and leave a
     ).rows;
   const placement = (realmId: string) => observePublicationPlacement(deps(), realmId, subjectId, readContext(f.actor));
   const inventory = () => readPublicationBookHome(deps(), subjectId, readContext(f.actor));
-  const sameHome = { state: 'ready' as const, scope: 'same-home' as const, allRealms: 'preparing' as const, items: [] };
-  const privateDeps = {
-    ...deps(),
-    tokens: { current: 1, keys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]) },
+  const sameHome = {
+    state: 'ready' as const,
+    scope: 'same-home' as const,
+    allRealms: 'preparing' as const,
+    items: [],
+    next: null,
   };
+  const privateDeps = deps();
   const coverage = { generation: randomUUID(), current: async () => true };
 
   const cut = await beginPublicationSubjectRepair(pool, left.home, deadline);
@@ -1041,12 +1046,60 @@ test("a Realm's publication list is a keyset page whose every item passes final 
   expect(await publication.readPublication(deps(), realmId, subjects[2]!, owner)).toBeNull();
 });
 
+test('the only manageable same-home shelf follows twenty concealed adoptions', async () => {
+  const { realmId, route } = await createRealm();
+  const subjectId = await insertSubject(route);
+  await publication.publish(deps(), f.actor, { realmId, subjectId }, context());
+  // Place older protected Realms on the same route before the real, manageable Realm.
+  const hidden = Array.from({ length: 20 }, () => '00000000' + newId(route).slice(8));
+  await admin.query(
+    `WITH homes AS (
+       INSERT INTO community.realm (route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+       SELECT $1, id, 'active','protected',$2,revision,now(),$3
+       FROM unnest($4::uuid[],$5::uuid[]) AS keys(id,revision)
+       RETURNING *
+     ), revisions AS (
+       INSERT INTO community.realm_revision (route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)
+       SELECT route,realm_id,head_revision_id,'Protected shelf','',visibility,context_id,created_at,creator FROM homes
+       RETURNING route,realm_id,revision_id
+     ), decisions AS (
+       INSERT INTO community.publication (route,publication_id,realm_id,subject_id,verdict,actor,created_at)
+       SELECT route,revision_id,realm_id,$6,'adopt',$3,now() FROM revisions
+       RETURNING *
+     )
+     INSERT INTO community.publication_head (route,realm_id,subject_id,publication_id,verdict,published_at)
+     SELECT route,realm_id,subject_id,publication_id,verdict,created_at FROM decisions`,
+    [route, GLOBAL_CONTEXT, f.other.accountId, hidden, hidden.map(() => newId(route)), subjectId],
+  );
+  const inventory = (cursor?: string, actor = f.actor) =>
+    readPublicationBookHome(deps(), subjectId, readContext(actor), cursor);
+  const first = await inventory();
+  if (first?.state !== 'ready' || !first.next) throw new Error('Missing same-home continuation');
+  expect(first.items).toEqual([]);
+  expect(JSON.stringify(first)).not.toContain(hidden.sort().at(-1)!);
+  expect(await inventory(first.next)).toEqual({
+    scope: 'same-home',
+    allRealms: 'preparing',
+    state: 'ready',
+    items: [{ realmId, title: input.title }],
+    next: null,
+  });
+  await f.grant(f.other.accountId, { route, id: subjectId }, 'subject:read');
+  await expect(inventory(first.next, f.other)).rejects.toBeInstanceOf(publication.PublicationCursorError);
+}, 120_000);
+
 test('Book editor inventory lists manageable same-home adoptions without implying global coverage', async () => {
   const { realmId, route } = await createRealm();
   const local = await insertSubject(route);
   const remote = await insertSubject(route >> 4 === 0x432 ? 0x4331 : 0x4321);
   const inventory = (id: string) => readPublicationBookHome(deps(), id, readContext(f.actor));
-  const empty = { state: 'ready' as const, scope: 'same-home' as const, allRealms: 'preparing' as const, items: [] };
+  const empty = {
+    state: 'ready' as const,
+    scope: 'same-home' as const,
+    allRealms: 'preparing' as const,
+    items: [],
+    next: null,
+  };
   expect(await inventory(local)).toEqual(empty);
   const adopted = await publication.publish(deps(), f.actor, { realmId, subjectId: local }, context());
   await publication.publish(deps(), f.actor, { realmId, subjectId: remote }, context());

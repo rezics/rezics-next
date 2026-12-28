@@ -4,8 +4,10 @@ import type { Release } from '@rezics/definitions';
 import type { Related, Subject } from '../src/subject/types';
 import type { Stmt } from '../src/features/pages/shared';
 import { subjectHref } from '../src/subject/subject-href';
+import type { ClassificationWindowReader } from '../src/features/pages/subject-classification-window';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const { workTagReturnFragment } = await import('../src/features/pages/subject-visit-navigation');
 const { SubjectConceptTags } = await import('../src/features/pages/subject-slots');
 
 const property = 'schema:genre';
@@ -208,6 +210,38 @@ test('mounted work tags paginate, retain source assertions, exclude hidden membe
     expect(host.textContent).not.toContain('Theme 2');
     expect(host.textContent).not.toContain('Secret plot tag');
     expect(more()).toBeUndefined();
+
+    // A native return is a locator for one window. The summary lacks both the assertion and its label.
+    const supplied = { ...work(uuid(3), 'release-b', []), relationCounts: {} };
+    const current = definitions();
+    current.properties[property]!.relation = { group: 'classification' };
+    const cursor = ' opaque +/=% 13 ';
+    const selection = { property, statement: uuid(1040), spoiler: 0 as const, window: cursor };
+    const href =
+      subjectHref({ id: supplied.id, label: 'Work B' }, 'en').href + '/details' + workTagReturnFragment(selection);
+    const requests: (string | null)[] = [];
+    const readWindow: ClassificationWindowReader = async (request) => {
+      requests.push(request.cursor);
+      return {
+        statements: work(uuid(3), 'release-b', [statement(40, nextId), statement(41, uuid(201), undefined, 2)])
+          .statements[property]!,
+        related: tags([
+          { id: nextId, label: 'Later meaning' },
+          { id: uuid(201), label: 'Secret ending' },
+        ]),
+        next: 'do not prefetch',
+      };
+    };
+    const resumed = { ...props, subject: supplied, related: {}, definitions: current, currentHref: href, readWindow };
+    await act(async () => root.render(<SubjectConceptTags {...resumed} />));
+    expect(requests).toEqual([cursor]);
+    const later = host.querySelector<HTMLAnchorElement>('[data-tag-action="browse"]')!;
+    expect(later.textContent).toBe('Later meaning');
+    expect(new URL(later.href).searchParams.get('returnTo')).toBe(href);
+    expect(host.textContent).not.toContain('Secret ending');
+    await act(async () => root.render(<SubjectConceptTags {...resumed} spoilerThreshold={2} />));
+    expect(requests).toEqual([cursor]);
+    expect(host.textContent).not.toContain('Later meaning');
   } finally {
     await act(async () => root.unmount());
     host.remove();

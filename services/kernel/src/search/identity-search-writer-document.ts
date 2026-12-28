@@ -7,6 +7,7 @@ import { readNativeSearchPublicRating } from '../rating/public-rating-source.ts'
 import { routeOf } from '../route/route.ts';
 import { identityErasureRoles } from '../semantic/erasure-producer.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
+import type { CanonicalStatementInput } from '../semantic/contract/identity-epoch-ports.ts';
 import type { WorkHeader } from '../semantic/credit-search-cut.ts';
 import { creditSearchProperties } from '../semantic/credit-search-selection.ts';
 import { activeRelease, readRelease } from '../semantic/definition-release-read.ts';
@@ -14,7 +15,6 @@ import {
   readCanonicalIndexStatements,
   readCanonicalStatementCount,
   readCanonicalStatementPresenceSql,
-  type CanonicalStatementInput,
 } from '../semantic/identity-search-index-statements.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import readSubjects from '../semantic/search-source-subjects.sql';

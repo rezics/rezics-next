@@ -9,7 +9,8 @@ import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-navigation';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
-import { searchConditionEntities } from '../search/condition-entity';
+import { mapPicker } from '../search/picker-suggestions';
+import { conditionEntityPicker } from '../search/condition-entity';
 import type { CommunityVisitApplication } from './contract/visit';
 import {
   isRealmReadingScheduleHash,
@@ -156,7 +157,10 @@ export function ReadingScheduleView({
                         aria-describedby={anchor + '-assignment'}
                         onCheckedChange={(value) => {
                           if (!current()) return;
-                          setSelection({ owner, ids: value ? [...included, id] : included.filter((key) => key !== id) });
+                          setSelection({
+                            owner,
+                            ids: value ? [...included, id] : included.filter((key) => key !== id),
+                          });
                         }}
                       />
                       <span>
@@ -207,7 +211,8 @@ export function ReadingScheduleView({
                     >
                       {m.gapmeeting_discuss()}
                       <span className="sr-only">
-                        {' '}{day} · {title}
+                        {' '}
+                        {day} · {title}
                       </span>
                     </Link>
                   )}
@@ -308,9 +313,9 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
   const [readback, setReadback] = useState<'idle' | 'loading' | 'failed'>('idle');
   const pending = useRef<ReadingScheduleCommand | null>(null);
   const search = useMemo<EntityPickerSearch>(
-    () => async (text, signal) =>
-      (await searchConditionEntities(text, ['bf:Instance'], { locale, available: true }, signal)).filter(
-        (item) => item.types[0] === 'bf:Instance',
+    () =>
+      mapPicker(conditionEntityPicker(['bf:Instance'], { locale, available: true }), (items) =>
+        items.filter((item) => item.types[0] === 'bf:Instance'),
       ),
     [locale],
   );
@@ -486,8 +491,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         removed.includes(id) ? (
           <div key={id} className="flex flex-wrap items-center gap-2 border-t py-3 text-sm">
             <span id={`${heading}-removed-${id}`} className="min-w-0 wrap-anywhere">
-              {m.rm_edit_removed()}{' '}
-              {date && <time dateTime={date}>{format.format(new Date(date))}</time>}{' '}
+              {m.rm_edit_removed()} {date && <time dateTime={date}>{format.format(new Date(date))}</time>}{' '}
               {edition?.title || m.realm_reading_schedule_meeting()}
               {reading && <span className="block whitespace-pre-wrap">{reading}</span>}
             </span>
@@ -510,7 +514,9 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
             className="grid min-w-0 gap-3 border-t border-border py-3 sm:grid-cols-2"
             disabled={locked}
           >
-            <legend className="max-w-full pe-2 text-sm font-medium wrap-anywhere">{edition?.title || m.realm_reading_schedule_meeting()}</legend>
+            <legend className="max-w-full pe-2 text-sm font-medium wrap-anywhere">
+              {edition?.title || m.realm_reading_schedule_meeting()}
+            </legend>
             {!edition && schedule.some((entry) => entry.id === id && !entry.edition) && (
               <p className="text-sm sm:col-span-2">{m.realm_reading_schedule_edition_unavailable()}</p>
             )}
@@ -575,18 +581,18 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
       ) : null}
       <div className="flex flex-wrap gap-2">
         {result === 'conflict' || result === 'saved' ? (
-          <Button className="ui-control" type="button" variant="outline" disabled={readback === 'loading'} onClick={() => void refresh()}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={readback === 'loading'}
+            onClick={() => void refresh()}
+          >
             {result === 'conflict' ? m.rm_calendar_discard_reload() : m.realm_reading_schedule_reload()}
           </Button>
         ) : (
           <>
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              disabled={locked || full}
-              onClick={add}
-            >
+            <Button type="button" variant="outline" className="ui-control" disabled={locked || full} onClick={add}>
               {m.realm_reading_schedule_add()}
             </Button>
             <Button

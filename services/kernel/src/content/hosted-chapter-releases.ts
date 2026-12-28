@@ -16,8 +16,8 @@ import {
   hostedSerialStart,
   type ChapterReleasePosition,
 } from './hosted-chapter-release-store.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,

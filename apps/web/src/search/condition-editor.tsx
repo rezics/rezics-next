@@ -69,7 +69,7 @@ import {
   ConditionEntityLookupError,
   isConditionEntityIdentifier,
   resolveConditionEntityLabels,
-  searchConditionEntities,
+  conditionEntityPicker,
   type ConditionEntityContext,
   type ConditionEntityFailure,
   type ConditionEntityValueFailure,
@@ -1800,16 +1800,11 @@ function ConditionEntityValues({
     };
   }, [context.disabled, identifiers.join('|'), requestContext, retry, resolveFailure, resolved, targetTypes]);
 
-  const search = useCallback(
-    async (query: string, signal: AbortSignal) => {
-      setSuggestionFailure(undefined);
-      try {
-        return await searchConditionEntities(query, targetTypes, requestContext, signal);
-      } catch (error) {
-        if (!signal.aborted) setSuggestionFailure(conditionEntityFailure(error));
-        throw error;
-      }
-    },
+  const search = useMemo(
+    () =>
+      conditionEntityPicker(targetTypes, requestContext, (error) =>
+        setSuggestionFailure(error === undefined ? undefined : conditionEntityFailure(error)),
+      ),
     [requestContext, targetTypes],
   );
 
@@ -1941,7 +1936,7 @@ function ConditionEntityValues({
         <Field className="min-w-0" data-condition-pointer={chooserPointer} data-condition-node={nodeKey} tabIndex={-1}>
           <FieldLabel>{m.condition_value({ number: pickerNumber }, options)}</FieldLabel>
           <EntityPicker
-            key={`${occurrence}:${valuesKey}`}
+            key={`${requestIdentity}:${valuesKey}`}
             search={search}
             src={coverSrc}
             label={m.condition_value({ number: pickerNumber }, options)}

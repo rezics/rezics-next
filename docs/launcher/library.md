@@ -24,9 +24,12 @@ on this device, separate from public distribution facts and private Library copi
 never adds an owned copy. To browse games you own without requiring an installation, use
 [Games I own](library-sources.md#games-i-own).
 
-To name another source, choose **Installed from → Other platform** while online. Enter a platform name,
+While online, use **Find game** to link a local installation to a public game by title, REZICS link or ID.
+To name another source, choose **Installed from → Other platform**. Enter a platform name, link or ID,
 choose **Find platform**, then select the matching public REZICS Platform and save. The lookup needs no
-sign-in. Only the search text you enter goes to the catalogue along with the language and Platform type.
+sign-in. Each search returns up to eight entries. Use **Next page** or Page Down to continue and
+**Previous page** or Page Up to compare entries. Enter restarts the search. Namesakes on different
+pages have exact references. Search sends the query or ID with the locale, type filter and any cursor.
 Launcher stores the selected Platform ID and display name locally. You can leave **Other platform**
 unnamed, or use **Clear platform** to remove a selection.
 

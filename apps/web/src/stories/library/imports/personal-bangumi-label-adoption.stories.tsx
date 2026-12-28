@@ -82,8 +82,12 @@ function port(): BangumiImportPort {
         },
       };
     },
-    async searchLabels() {
-      return { kind: 'label-options' as const, labels: [] };
+    async searchLabels(_query, cursor) {
+      return {
+        kind: 'label-options' as const,
+        labels: [{ id: labelId, name: cursor ? 'Read 21' : 'Read 01', revision: 4 }],
+        next: cursor ? null : 'next',
+      };
     },
     async reviewLabels() {
       return { kind: 'unavailable' as const };
@@ -107,6 +111,7 @@ function port(): BangumiImportPort {
 
 function Example({ initial }: { initial: BangumiLabelPanelState }) {
   const [panel, setPanel] = useState(initial);
+  const [reader] = useState(visit);
   return (
     <div className="mx-auto max-w-3xl p-6">
       <BangumiLabelAdoption
@@ -114,7 +119,7 @@ function Example({ initial }: { initial: BangumiLabelPanelState }) {
         ordinal={0}
         rowRevision={rowRevision}
         port={port()}
-        visit={visit()}
+        visit={reader}
         panel={panel}
         onChange={(update) => setPanel((current) => update(current))}
         disabled={false}
@@ -173,3 +178,21 @@ uncertain.command = { kind: 'apply-labels', uploadId, ordinal: 0, reviewToken, c
 export const InvalidMixedEvidence = { args: { initial: invalid } } satisfies Story;
 export const PartialCreationAndAssignment = { args: { initial: partial } } satisfies Story;
 export const UncertainCommand = { args: { initial: uncertain } } satisfies Story;
+
+const later = emptyBangumiLabelPanel(rowRevision);
+later.custody = custody;
+later.pages = [
+  {
+    ordinal: 0,
+    rowRevision,
+    evidence: 'known',
+    tags: [{ index: 0, value: 'Read', proposedName: 'Read', status: 'supported' }],
+    next: null,
+    labels: null,
+  },
+];
+later.queries[0] = 'Read';
+later.options[0] = { labels: [{ id: subjectId, name: 'Read 20', revision: 2 }], next: 'next' };
+later.searchState[0] = 'loaded';
+
+export const LaterOwnedLabel = { args: { initial: later } } satisfies Story;

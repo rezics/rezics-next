@@ -66,8 +66,22 @@ but must include every applied field.
 
 [Pickers](picker-suggestions.ts) in Studio, discussions, Library and Catalogue use the
 [viewer’s suggestion scope](../../../../services/kernel/src/search/scoped-suggestion.md).
-Keep Type and resource constraints even when general Search is closed. A quotation chooses a
-released `schema:about` target and can select an Edition. ISBN intake selects a Book.
+A name can be one character. Show up to eight quick suggestions. Nine Subjects named 猫
+can share every searchable word. **Search all matches** starts a separate native Subject search
+at page one. Request eight per action. Keep the reader, language order, released field targets
+and complete predicate. Preserve the cursor through local filtering, including an empty page.
+Field adapters should use `mapPicker` or pass both reads through the same field checks.
+Keep only the current results and a bounded trail of visited addresses. A new query or owner
+retires pending reads. Retry the same page after a temporary failure.
+
+A recognized site link or UUID sends only its identity to the [point reader](picker-reads.ts).
+Check Search access and read the exact Subject with the original credential. Withhold redirected,
+hidden or ineligible identities. A revision can predate today's definitions. Check the primary
+Type against the active release, independently of cover metadata. A quotation chooses a released
+`schema:about` target and can select an Edition. ISBN intake selects a Book. Only unfiltered
+Subject and work pickers can narrow to public bibliographic Types when Search is closed.
+Explicit field and resource predicates stay intact. [Scoped operands](criteria.md#preserve-unfinished-operands)
+also need evidence of scope membership. A missed suggestion cannot establish absence or authorize creation.
 
 [Encyclopedia](../features/catalogue/README.md#encyclopedia) and
 [Save to REZICS](../../save-to-rezics.md) opt into [public title lookup](header-search/subject-lookup.ts)

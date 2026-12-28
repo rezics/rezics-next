@@ -17,6 +17,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../reader/lifetime/index';
 import { subjectViewHref } from '../subject/subject-href';
+import { pickerSearch } from '../search/picker-suggestions';
 import { ContentSubjectSearchError, searchContentSubjects } from './content-subject-search';
 import { publicationReturnForPlace } from './publication-return';
 import { isPublicationScopeId } from './publication-scope';
@@ -31,9 +32,7 @@ function QuestionDialog(props: QuestionEntryProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={<Button type="button" variant="outline" className="ui-control" />}
-      >
+      <DialogTrigger render={<Button type="button" variant="outline" className="ui-control" />}>
         {m.thread_discussion_question_entry()}
       </DialogTrigger>
       {open && <QuestionLookup {...props} setOpen={setOpen} />}
@@ -41,11 +40,7 @@ function QuestionDialog(props: QuestionEntryProps) {
   );
 }
 
-function QuestionLookup({
-  placeId,
-  returnTo,
-  setOpen,
-}: QuestionEntryProps & { setOpen: (open: boolean) => void }) {
+function QuestionLookup({ placeId, returnTo, setOpen }: QuestionEntryProps & { setOpen: (open: boolean) => void }) {
   const locale = getLocale();
   const visit = useReaderVisit(placeId, locale, getLocale);
   const session = readerSessionSource(useContext(QueryClientContext));
@@ -103,18 +98,21 @@ function QuestionLookup({
             onValueChange={(items) => {
               if (current()) setSelection(items);
             }}
-            search={async (text, signal) => {
-              if (!current() || signal.aborted) return [];
+            search={pickerSearch(async (text, signal, page) => {
+              const empty = { items: [], next: null };
+              if (!current() || signal.aborted) return empty;
               try {
-                const items = await searchContentSubjects(text, signal);
-                return current() && !signal.aborted ? items : [];
+                const result = page
+                  ? await searchContentSubjects.page(text, signal, page.cursor)
+                  : { items: await searchContentSubjects(text, signal), next: null };
+                return current() && !signal.aborted ? result : empty;
               } catch (error) {
-                if (!current() || signal.aborted) return [];
+                if (!current() || signal.aborted) return empty;
                 if (error instanceof ContentSubjectSearchError && error.reason !== 'unavailable') setSelection([]);
                 // The picker owns retry and retires superseded searches.
                 throw error;
               }
-            }}
+            })}
           />
           {subject && href && (
             <div className="flex flex-wrap items-center justify-end gap-2">

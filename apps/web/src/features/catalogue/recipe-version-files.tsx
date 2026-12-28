@@ -12,7 +12,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../shell/local-download';
-import { cookingSheet, openVersions, saveVersions, type VersionInput } from './recipe-versions';
+import { cookingSheet, openVersions, saveVersions, versionFileLimit, type VersionInput } from './recipe-versions';
 
 type Opened = NonNullable<Awaited<ReturnType<typeof openVersions>>>;
 
@@ -52,6 +52,7 @@ export function RecipeVersionFiles({
       const blob = new Blob([sheet ? cookingSheet(input) : saveVersions(input)], {
         type: sheet ? 'text/plain;charset=utf-8' : 'application/json',
       });
+      if (!sheet && blob.size > versionFileLimit) return setNotice(m.recipe_adapt_save_limit({}, o));
       downloadLocalBlob(blob, sheet ? 'recipe.txt' : 'recipe-versions.json');
     } catch {
       setNotice(m.recipe_adapt_download_error({}, o));

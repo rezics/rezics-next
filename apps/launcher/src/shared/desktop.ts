@@ -1,7 +1,7 @@
 import type { SteamShortcutDesktopApi } from './steam-shortcuts';
 import type { ManualModApi, PortableModApi } from './manual-mods';
 import type { ProtectedGameDesktopApi } from './protected-game';
-import type { PlatformChoice } from './library-cloud';
+import type { CataloguePage } from './library-cloud';
 import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
@@ -38,7 +38,7 @@ import type {
   Snapshot,
   VisualNovelDiscovery,
   VisualNovelInspection,
-  VisualNovelSubjectMatch,
+  VisualNovelSubjectPage,
   WorkbenchDesktopApi,
 } from '@rezics/launcher-contract';
 
@@ -196,9 +196,9 @@ export type DesktopApi = CreativeToolsApi &
     scanVisualNovelFolder(requestId: string): Promise<DesktopVisualNovelScan | null>;
     discardVisualNovelScan(requestId: string): Promise<void>;
     importScannedVisualNovels(token: string, candidateIds: number[]): Promise<VisualNovelBatchResult[]>;
-    searchInstallGames(text: string): Promise<PlatformChoice[]>;
-    searchInstallPlatforms(text: string): Promise<PlatformChoice[]>;
-    searchVisualNovelSubjects(query: string, requestId?: string): Promise<VisualNovelSubjectMatch[]>;
+    searchInstallGames(text: string, cursor?: string): Promise<CataloguePage>;
+    searchInstallPlatforms(text: string, cursor?: string): Promise<CataloguePage>;
+    searchVisualNovelSubjects(query: string, requestId?: string, cursor?: string): Promise<VisualNovelSubjectPage>;
     cancelVisualNovelSubjectSearch(requestId: string): Promise<void>;
     previewModInstall(instanceId: string, versionId: string): ReturnType<LauncherApi['previewModInstall']>;
     installMod(instanceId: string, versionId: string, revision: string, attemptId: string): Promise<boolean>;

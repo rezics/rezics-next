@@ -66,7 +66,12 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
       const facets = JSON.parse(url.searchParams.get('facets')!);
       expect(facets).toContainEqual(['categories:fabric']);
       expect(facets).toContainEqual(['versions:1.21.1']);
-      return Response.json({ hits: [{ project_id: 'feature', title: 'Feature', description: 'Fixture feature' }] });
+      const offset = Number(url.searchParams.get('offset'));
+      return Response.json({
+        offset,
+        total_hits: 2,
+        hits: [{ project_id: offset ? 'feature' : 'other', title: 'Feature', description: 'Fixture feature' }],
+      });
     }
     if (name === 'version') {
       expect(url.searchParams.get('loaders')).toEqual('["fabric"]');
@@ -91,7 +96,14 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
       automation: { onModFolderChanged: (id) => changed.push(id) },
     });
     const { id: instanceId } = await host.core.createMinecraft({ name: 'Mod CLI fixture', loader: 'fabric' });
-    expect(await cli('search-minecraft-mods', { instanceId, query: 'feature' })).toMatchObject([{ id: 'feature' }]);
+    const first = await cli('search-minecraft-mods', { instanceId, query: 'feature' });
+    expect(first).toMatchObject({ items: [{ id: 'other' }], nextCursor: '1' });
+    expect(
+      await cli('search-minecraft-mods', { instanceId, query: 'feature', cursor: first.nextCursor }),
+    ).toMatchObject({
+      items: [{ id: 'feature' }],
+      nextCursor: null,
+    });
     expect(await cli('minecraft-mod-versions', { instanceId, projectId: 'feature' })).toMatchObject([
       { id: 'root-release' },
     ]);

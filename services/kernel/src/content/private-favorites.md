@@ -15,7 +15,8 @@ its pressed state once known. Only confirmed absence enables **Save link** on a 
 **Add to collection** places the target in a separate [curated list](../../../../docs/library/collections.md#one-collection-abstraction).
 For example, an editor can introduce a reply near the beginning of the list and return to it with a different
 caption at the end. Review the selected title and audience before confirming, and repeat both in the
-receipt. Distinguish same-named destinations. For Subjects, reuse up to three disclosed previews per
+receipt. Browse one owner page at a time or search by title prefix. Changing the page or prefix clears the choice.
+A page with only ineligible rows still offers the returned continuation. Distinguish same-named destinations. For Subjects, reuse up to three disclosed previews per
 collection to mark an exact match. Keep only the positive hint. A missing preview proves nothing about
 other entries. Separately identify a successful addition on this visit for the same reader and target.
 Either hint can offer another entry. Return focus to the original trigger after confirmation or dismissal.
@@ -32,7 +33,8 @@ Post links open the same thread with the exact post selected.
 ## Returning to saved content
 
 The Web address retains the sort and opaque continuation so Back can reopen the same page after a source
-visit. The server rechecks the reader, order and each source on return. An expired continuation offers a
+visit. Next and Previous replace the active page of 20 saves in place. A miss leaves the reader in
+control of the next read. Back reopens only the addressed page, even after a long visit. The server rechecks the reader, order and each source on return. An expired continuation offers a
 fresh first page. A saved discussion and a post in it remain separate destinations. Following the compact
 topic rows in the [December 12 directory review](../../../../ref/web/reference-structure.md#outside-references),
 lead with the destination and keep the private note underneath. Show the save date for a page or

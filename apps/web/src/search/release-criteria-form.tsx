@@ -10,6 +10,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
+import { PickerNavigation, type PickerPosition } from './picker-navigation';
+import { canSearchAll, readPickerResults } from './picker-suggestions';
 import { addressOrId } from '../subject/pasted-reference';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { quantityUnitLabel } from '../subject/quantity-presentation';
@@ -33,9 +35,15 @@ import {
 } from './release-search';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 
-type ReleaseChoices = Pick<SuggestionResult, 'subjects' | 'types'>;
+type ReleaseChoices = Pick<SuggestionResult, 'subjects' | 'types'> & { next?: string | null };
 
-async function readReleaseChoices(text: string, locale: string, signal: AbortSignal): Promise<ReleaseChoices> {
+async function readReleaseChoices(
+  text: string,
+  locale: string,
+  signal: AbortSignal,
+  page?: PickerPosition,
+): Promise<ReleaseChoices> {
+  if (page) return readPickerResults(text, signal, locale, 'global', page);
   if (!addressOrId(text)) return readHeaderSuggestions(loadGlobalHeaderSuggestions, text, locale, signal);
   const [match] = await searchSubjectChoices(text, signal);
   const type = match?.types[0];
@@ -179,11 +187,13 @@ function ReleaseSearchSubjectPicker({
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<ReleaseChoices>();
   const [suggestionQuery, setSuggestionQuery] = useState<string>();
+  const [position, setPosition] = useState<PickerPosition>();
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'empty' | 'unavailable'>('idle');
   const [activeIndex, setActiveIndex] = useState(-1);
   const currentSuggestions = suggestionQuery === query.trim() ? suggestions : undefined;
   const active = currentSuggestions?.subjects[activeIndex];
   const cancel = () => {
+    setPosition(undefined);
     request.current?.abort();
     request.current = undefined;
     setSuggestions(undefined);
@@ -192,13 +202,19 @@ function ReleaseSearchSubjectPicker({
     setActiveIndex(-1);
   };
 
+  const move = (page?: PickerPosition) => {
+    cancel();
+    setPosition(page);
+    inputRef.current?.focus({ preventScroll: true });
+  };
+
   useEffect(() => {
     const text = query.trim();
     if (composing) {
       setStatus((currentStatus) => (currentStatus === 'loading' ? 'idle' : currentStatus));
       return;
     }
-    if (text.length < 2) {
+    if (!text) {
       setSuggestions(undefined);
       setSuggestionQuery(undefined);
       setStatus('idle');
@@ -208,7 +224,7 @@ function ReleaseSearchSubjectPicker({
     const controller = new AbortController();
     request.current = controller;
     setStatus('loading');
-    void readReleaseChoices(text, locale, controller.signal)
+    void readReleaseChoices(text, locale, controller.signal, position)
       .then((page) => {
         if (controller.signal.aborted) return;
         setSuggestions(page);
@@ -226,7 +242,7 @@ function ReleaseSearchSubjectPicker({
       controller.abort();
       if (request.current === controller) request.current = undefined;
     };
-  }, [query, locale, composing, suggestionQuery]);
+  }, [query, locale, composing, suggestionQuery, position]);
 
   const choose = (subject: SuggestionResult['subjects'][number]) => {
     if (composition.isComposing() || suggestionQuery !== query.trim()) return;
@@ -241,7 +257,11 @@ function ReleaseSearchSubjectPicker({
     status === 'loading'
       ? m.header_search_loading({}, options)
       : status === 'empty'
-        ? m.search_no_suggestions({}, options)
+        ? currentSuggestions?.next
+          ? m.search_recovery_sparse({}, options)
+          : position
+            ? m.search_no_results({}, options)
+            : m.search_no_suggestions({}, options)
         : status === 'unavailable'
           ? m.search_suggestions_unavailable({}, options)
           : undefined;
@@ -264,7 +284,7 @@ function ReleaseSearchSubjectPicker({
           }}
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={query.trim().length >= 2 && status !== 'idle'}
+          aria-expanded={status === 'ready'}
           aria-controls={listId}
           aria-activedescendant={active ? `${listId}-${activeIndex}` : undefined}
           aria-invalid={invalid || undefined}
@@ -330,6 +350,21 @@ function ReleaseSearchSubjectPicker({
       <p id={`${inputId}-status`} role="status" aria-live="polite" className="text-muted-foreground empty:hidden">
         {statusText}
       </p>
+      {status === 'unavailable' && (
+        <Button type="button" size="sm" variant="outline" onClick={() => move(position)}>
+          {m.subject_view_retry({}, options)}
+        </Button>
+      )}
+      {!composing && canSearchAll(query) && (currentSuggestions || position) && (
+        <PickerNavigation
+          position={position}
+          next={currentSuggestions?.next}
+          locale={locale}
+          section={label}
+          busy={status === 'loading'}
+          onChange={move}
+        />
+      )}
       {status === 'ready' && currentSuggestions && (
         <ul
           id={listId}
@@ -360,7 +395,7 @@ function ReleaseSearchSubjectPicker({
                     · {typeLabel.text}
                   </span>
                 )}
-                {(!subjectLabel.text || peers.length > 1) && (
+                {(position || !subjectLabel.text || peers.length > 1) && (
                   <code className="mx-1 text-xs text-muted-foreground">
                     {shortenIdentifier(
                       subject.id,

@@ -180,9 +180,9 @@ review witness for that exact Subject, review, thread or post. Kind, Realm and q
 membership are conjunctive on the same primary candidate. The encrypted cursor binds the
 question's current revision, the complete selection and current viewer authority; a revised
 or unreadable selection cannot resume the old page. Qualification consumes no votes or
-aggregates and never widens a lane's candidate or frontier budget. Failed source lanes
-remain omitted. A ready lane with a native frontier enables continuation. Retry may
-retry a failed lane. The default sources are Subject introductions, recent Following and Continue.
+aggregates and never widens a lane's candidate or frontier budget. A [pending review search](reviews-contract.md#review-backed-question-witnesses)
+keeps the lane ready at its original position with a progressing `next`, even on its last source page.
+Failed lanes remain omitted and can be retried. The default sources are Subject introductions, recent Following and Continue.
 Public Collection, review and Realm discovery use the native producers above.
 
 Home Realm choice reads retain the resolved Realm identity on point-read failure so a failed

@@ -4,13 +4,13 @@ import { candidateContext } from '../pages/visit-host-port';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
-import { useCallback } from 'react';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { RecipeEditor } from './recipe-editor-view';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import {
   loadRecipeEditor,
+  loadRecipeMaterials,
   createCatalogueRecipe,
   submitRecipeCorrection,
   loadRecipeReview,
@@ -33,10 +33,7 @@ function RecipeEditorSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   if (intent && !intent.valid) return <RecipeVisitNotice locale={locale} invalid />;
   const visit = intent?.valid ? intent.visit : { context };
   return (
@@ -49,6 +46,7 @@ function RecipeEditorSessionLive({
       session={state}
       search={search}
       transport={{
+        readMaterials: (data, signal) => loadRecipeMaterials({ data, signal }),
         load: () =>
           loadRecipeEditor({
             data: id

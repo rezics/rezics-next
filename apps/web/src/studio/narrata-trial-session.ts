@@ -61,6 +61,7 @@ export class TrialBook {
   skipped = 0;
   private readonly cursors = new Set<string>();
   private cursor: string | null | undefined;
+  private position?: import('./outline-chapters').OutlinePosition;
 
   constructor(readonly binding: TrialBinding) {
     this.source = createDraftSource(binding);
@@ -73,10 +74,11 @@ export class TrialBook {
 
   async next(signal: AbortSignal) {
     if (!this.more) return [];
-    const page = await this.source.page(this.cursor ?? null, signal);
+    const page = await this.source.page(this.cursor ?? null, signal, this.position);
     if (page.nextCursor && this.cursors.has(page.nextCursor)) throw new DraftIssue('invalid');
     if (page.nextCursor) this.cursors.add(page.nextCursor);
     this.cursor = page.nextCursor;
+    this.position = page.position;
     this.skipped += page.skipped;
     for (const item of page.items) this.directory.set(item.occurrenceId, item);
     return page.items;
@@ -116,6 +118,8 @@ export class TrialBook {
     let row: DraftChapter;
     try {
       row = await this.source.chapter(occurrenceId, this.local.language, signal);
+      const location = this.directory.get(occurrenceId);
+      if (location) row = { ...row, number: location.number, path: location.path };
     } catch (error) {
       if ((local || previous) && error instanceof DraftIssue && error.kind === 'missing')
         throw new DraftIssue('retired');
