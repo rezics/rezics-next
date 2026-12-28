@@ -155,7 +155,9 @@ export function AuthorUpdates() {
     move({ offset: position.offset, scans: {} });
     void directory.refetch();
   }
+  const [archiveRevision, reloadArchive] = useState(0);
   const places = usePlaceChanges(() => {
+    reloadArchive((value) => value + 1);
     refresh();
     if (handle) void preview.refetch();
   });
@@ -360,6 +362,7 @@ export function AuthorUpdates() {
         <Issues
           key={JSON.stringify([owner, author.id])}
           accountId={author.id}
+          archiveRevision={archiveRevision}
           saved={saved}
           owner={owner}
           resume={resume && 'order' in resume ? resume : undefined}
@@ -371,12 +374,14 @@ export function AuthorUpdates() {
 }
 
 function Issues({
+  archiveRevision,
   accountId,
   owner,
   saved,
   resume,
   places,
 }: {
+  archiveRevision: number;
   accountId: string;
   owner: string;
   saved: Subscription | undefined;
@@ -392,7 +397,7 @@ function Issues({
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef<HTMLButtonElement | null>(null);
   const selection = { order, cursor: position.cursor ?? null };
-  const page = useUpdateRead([accountId, selection], true, async (options) => {
+  const page = useUpdateRead([accountId, selection, archiveRevision], true, async (options) => {
     const { loadAuthorUpdates } = await import('./actions');
     return loadAuthorUpdates({ ...options, data: { ...options.data, accountId, selection } });
   });
