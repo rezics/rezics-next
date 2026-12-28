@@ -10,7 +10,7 @@ import type { Reader } from '../../subject/reader';
 import { dividedSheet } from '../catalogue/divided-sheet';
 import { assetCodeLabel } from '../catalogue/asset-codes';
 import { assetGalleryPreview } from '../catalogue/subject-gallery/reading';
-import { suggestedTool } from '../asset-tools/catalogue';
+import { suggestedTool } from '../asset-tools/selection';
 import { AssetToolEntry } from '../asset-tools/entry';
 import { CatalogueFileSources } from '../catalogue/catalogue-file-sources';
 import { AssetVersionComparison } from './asset-version-comparison';

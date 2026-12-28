@@ -4,7 +4,8 @@ import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { tightCellSize } from '../../catalogue/asset-grid';
-import type { Grid, Size, SpriteReference, sheetComparison } from './sheet';
+import type { SpriteReference } from '../selection';
+import type { Grid, Size, sheetComparison } from './sheet';
 
 type Props = {
   locale: string;

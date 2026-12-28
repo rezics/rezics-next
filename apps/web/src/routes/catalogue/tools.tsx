@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { selectedTool, tools, toolNames, toolHref } from '../../features/asset-tools/catalogue';
-import { ToolWorkspace } from '../../features/asset-tools/workspace';
+import { selectedTool } from '../../features/asset-tools/selection';
+import { ToolNavigation, ToolWorkspace } from '../../features/asset-tools/workspace';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { pageHead } from '../../shell/head';
@@ -20,22 +19,7 @@ function ToolsPage() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 py-6">
       <PageHeading>{m.asset_tool_all()}</PageHeading>
-      <nav className="flex flex-wrap gap-2" aria-label={m.asset_tool_all()}>
-        {toolNames.map((key) => {
-          const { icon: Icon, label } = tools[key];
-          return (
-            <a
-              key={key}
-              className={buttonVariants({ variant: key === tool ? 'default' : 'outline' })}
-              href={toolHref(locale, key)}
-              aria-current={key === tool ? 'page' : undefined}
-            >
-              <Icon aria-hidden />
-              {label()}
-            </a>
-          );
-        })}
-      </nav>
+      <ToolNavigation tool={tool} locale={locale} />
       <ToolWorkspace key={tool} tool={tool} locale={locale} />
     </div>
   );

@@ -4360,6 +4360,8 @@
         "apps/web/src/conversations/discovery.tsx",
         "apps/web/src/conversations/draft-finder.tsx",
         "apps/web/src/conversations/import-form.tsx",
+        "apps/web/src/features/asset-tools/entry.tsx",
+        "apps/web/src/features/asset-tools/selection.ts",
         "apps/web/src/features/import-review/batch-list.tsx",
         "apps/web/src/features/import-review/comparison.tsx",
         "apps/web/src/features/import-review/controls.tsx",

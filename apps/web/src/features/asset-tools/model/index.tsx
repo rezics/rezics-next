@@ -4,7 +4,7 @@ import { Slider } from '@rezics/ui/shadcn/slider';
 import { Bone, Camera, Focus, Grid2X2, Pause, Play, Rotate3D, SunMoon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import type { PreviewReference } from '../catalogue';
+import type { PreviewReference } from '../selection';
 import { ModelIssue, type ModelError } from './admission';
 import { lantern } from './lantern';
 import { disposeModel, inspectModel, readModel, type Model } from './read';

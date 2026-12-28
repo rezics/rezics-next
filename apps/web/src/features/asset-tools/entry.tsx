@@ -2,7 +2,8 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ArrowUpRight, X } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { tools, toolHref, type PreviewReference, type Settings, type Tool } from './catalogue';
+import { tools, toolHref, type Settings, type Tool } from './catalogue';
+import type { PreviewReference } from './selection';
 import { ToolWorkspace } from './workspace';
 
 /** The canvas needs the full phone width and its own drag gestures, including vertical orbit. */

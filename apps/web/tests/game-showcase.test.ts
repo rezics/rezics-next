@@ -45,7 +45,8 @@ import { sheetComparison, previewSettings as imageGrid } from '../src/features/a
 import { modelReference, spriteReference } from '../src/features/pages/asset-inspection';
 import { assetFields } from '../src/features/pages/asset-publication';
 import { defaultReader } from '../src/subject/reader';
-import { acceptsFile, selectedTool, suggestedTool } from '../src/features/asset-tools/catalogue';
+import { acceptsFile } from '../src/features/asset-tools/catalogue';
+import { selectedTool, suggestedTool } from '../src/features/asset-tools/selection';
 import { orderAssetFilters } from '../src/features/catalogue/asset-specifications';
 import { refinementProperties } from '../src/search/refinement/model';
 
