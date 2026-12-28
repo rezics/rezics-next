@@ -4,7 +4,7 @@ import { useCurrentCommunityRoutePage } from '../../community/current-route-page
 import { managementSearch } from '../../community/realm-management/address';
 import { readRealmById } from '../../community/realm-management/route-read';
 import { RealmManagement } from '../../community/realm-management/workspace';
-import { RealmPageLifetimeHost } from '../../community/realm-page-lifetime';
+import { RealmPageLifetimeHost } from '../../community';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useCommunityApplication } from '../../session/community-application';

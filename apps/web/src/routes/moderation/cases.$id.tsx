@@ -2,8 +2,8 @@ import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { useContext, useMemo } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { localizeHref } from '../../paraglide/runtime.js';
-import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
-import { loadModerationReports, prepareModerationReportRead } from '../../moderation/reports-read';
+import { bindPrivateReaderRoute } from '../../moderation/private-reader-navigation';
+import { loadWorkbenchCaseRoute } from '../../moderation/workbench-case/route-loader';
 import type { PrivateReaderNavigation } from '../../moderation/private-reader-lifetime';
 import { WorkbenchCasePage, WorkbenchCaseStatus } from '../../moderation/workbench-case';
 import {
@@ -35,17 +35,7 @@ export const Route = createFileRoute('/moderation/cases/$id')({
   staleTime: 0,
   gcTime: 0,
   loaderDeps: ({ search }) => requireCaseSearch(search),
-  loader: async ({ params, deps, context, abortController, location }) => {
-    if (!params.id || params.id.length > 128) throw notFound();
-    const input = workbenchCaseInput(deps, params.id);
-    const page = await prepareModerationReportRead(
-      context.queryClient,
-      input,
-      (data) => loadModerationReports({ data }),
-      abortController.signal,
-    );
-    return { ...page, readNavigation: privateReaderRouteCoordinates(location) };
-  },
+  loader: loadWorkbenchCaseRoute,
   head: ({ match }) =>
     pageHead({ title: m.moderation_reports_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   pendingComponent: WorkbenchCasePending,

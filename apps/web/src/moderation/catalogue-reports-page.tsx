@@ -1076,4 +1076,4 @@ export function CatalogueReportsVisit({
   );
 }
 
-export { CATALOGUE_REPORTS_LIMIT };
+export { CATALOGUE_REPORTS_LIMIT, type CatalogueReportKind, catalogueReportsReadKey };

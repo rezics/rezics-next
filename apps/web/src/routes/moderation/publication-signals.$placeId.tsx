@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
+import { bindPrivateReaderRoute } from '../../moderation/private-reader-navigation';
 import { createPrivateReaderLifetime } from '../../moderation/private-reader-lifetime';
 import { markPublicationSignalReviewed } from '../../moderation/publication-signals/action';
 import {
@@ -9,7 +9,7 @@ import {
   publicationSignalsSearch,
   type SendPublicationSignalReview,
 } from '../../moderation/publication-signals/model';
-import { preparePublicationSignalsRead } from '../../moderation/publication-signals/read';
+import { loadPublicationSignalsRoute } from '../../moderation/publication-signals/route-loader';
 import { PublicationSignalsView } from '../../moderation/publication-signals/view';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -26,11 +26,7 @@ export const Route = createFileRoute('/moderation/publication-signals/$placeId')
   gcTime: 0,
   validateSearch: publicationSignalsSearch,
   loaderDeps: ({ search }) => search,
-  loader: async ({ params, deps, context, location, abortController }) => {
-    const input = { placeId: params.placeId, ...deps };
-    const read = await preparePublicationSignalsRead(context.queryClient, input, abortController.signal);
-    return { ...read, input, locale: getLocale(), readNavigation: privateReaderRouteCoordinates(location) };
-  },
+  loader: loadPublicationSignalsRoute,
   head: ({ match }) =>
     pageHead({ title: m.moderation_signals_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   pendingComponent: LoadingSignals,

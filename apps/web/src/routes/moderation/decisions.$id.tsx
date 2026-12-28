@@ -4,22 +4,13 @@ import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { m } from '../../paraglide/messages.js';
-import { readDecisionPage } from '../../moderation/decision-read';
-import { DecisionPageView, DecisionReadStatus } from '../../moderation/decision-page';
-import { decisionReadFailure, prepareDecisionRead } from '../../moderation/decision-read-model';
-import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
+import { loadDecisionRoute } from '../../moderation/decision-route-loader';
+import { DecisionPageView, decisionReadFailure, DecisionReadStatus } from '../../moderation/decision-page';
+import { bindPrivateReaderRoute } from '../../moderation/private-reader-navigation';
 
 export const Route = createFileRoute('/moderation/decisions/$id')({
   beforeLoad: requireSignedIn,
-  loader: async ({ params, context, abortController, location }) => {
-    const page = await prepareDecisionRead(
-      context.queryClient,
-      params.id,
-      (id) => readDecisionPage({ data: { id } }),
-      abortController.signal,
-    );
-    return { ...page, readNavigation: privateReaderRouteCoordinates(location) };
-  },
+  loader: loadDecisionRoute,
   staleTime: 0,
   gcTime: 0,
   pendingMs: 0,

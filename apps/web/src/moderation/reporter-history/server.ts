@@ -9,7 +9,7 @@ import type { ReporterHistoryRead } from './journey';
 import { reporterHistoryQuery } from './model';
 import { loadReporterHistory } from './read';
 
-export type { ReporterHistoryRead } from './journey';
+export { prepareReporterHistoryVisit, type ReporterHistoryRead } from './journey';
 /** Preparation is session scoped; the browser supplies only cursor and exact report operands. */
 export const readReporterHistory = createServerFn({ method: 'GET' })
   .validator(reporterHistoryQuery)

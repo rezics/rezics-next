@@ -6,45 +6,25 @@ import { loadPrivatePage } from '../../session/private-page';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { myRealmsQuery } from '../../community/realm-membership-queries';
-import { captureMyRealmsCaller, useMyRealmsInventoryVisit } from '../../community/my-realms-lifetime';
+import { loadMyRealmsVisit, useMyRealmsInventoryVisit } from '../../community/my-realms-route';
 import { MyRealmsCallerHost } from '../../community/my-realms-caller';
-import { retireMyRealmsNavigation } from '../../community/my-realms-navigation';
+import { leaveMyRealms, myRealmsSearch } from '../../community/my-realms-route-navigation';
 import { ClosedErrorPage } from '../../shell/closed';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
-import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/realms/')({
   // A cursor change keeps the inventory visit mounted while the next private caller takes ownership.
   staticData: { publicCache: false, readingWindowSearch: /^cursor$/ },
   beforeLoad: async (context) => ({ sessionAccess: await requirePrivatePageAccess(context) }),
-  validateSearch: (search: Record<string, unknown>) =>
-    typeof search.cursor === 'string' && search.cursor ? { cursor: search.cursor } : {},
+  validateSearch: myRealmsSearch,
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
-  onLeave: ({ context }) => retireMyRealmsNavigation(context.queryClient),
+  onLeave: leaveMyRealms,
   loader: async ({ context, deps, abortController }): Promise<{ page: MyRealmsPage; visit: MyRealmsVisit }> =>
-    loadPrivatePage(context.sessionAccess, async () => {
-      const caller = await captureMyRealmsCaller(context.queryClient, {
-        cursor: deps.cursor,
-        locale: getLocale(),
-        credentialMode: 'session',
-      });
-      const stopOnAbort = () => caller.retire();
-      abortController.signal.addEventListener('abort', stopOnAbort, { once: true });
-      try {
-        abortController.signal.throwIfAborted();
-        const page = await context.queryClient.fetchQuery(myRealmsQuery(deps.cursor, caller));
-        abortController.signal.throwIfAborted();
-        return { page, visit: caller.acceptLoaderResult(page) };
-      } catch (error) {
-        caller.retire();
-        throw error;
-      } finally {
-        abortController.signal.removeEventListener('abort', stopOnAbort);
-      }
-    }),
+    loadPrivatePage(context.sessionAccess, () =>
+      loadMyRealmsVisit(context.queryClient, deps.cursor, abortController.signal),
+    ),
   head: ({ match }) =>
     pageHead({ title: m.realms_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   errorComponent: MyRealmsErrorPage,
