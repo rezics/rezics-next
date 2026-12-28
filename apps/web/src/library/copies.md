@@ -63,11 +63,16 @@ returns to Delete. A confirmed deletion offers Undo only with native deletion ev
 blocks deletion and a new disposal date. Pending or uncertain loan commands also lock the editor's departure.
 The native writer remains responsible for concurrent changes and active-loan refusal.
 
-Shell close, Escape, backdrop, drawer dismissal and browser navigation use `CopyDraftNavigation`. Dirty drafts need
-a deliberate discard; pending or uncertain commands keep the editor open. A completed shell close can return focus
-only to the current connected inventory launcher. Replacement native reads and retired private lifetimes remove the
-old form; stable presentation grants no read or dispatch authority. Shell completion from an older editor cannot
-close a newer editor.
+Shell close, Escape, backdrop, drawer dismissal and browser navigation use
+[CopyDraftNavigation](copy-draft-navigation.tsx). Only unsaved edits offer a draft discard.
+Pending or uncertain individual commands keep the editor open. The [move review](../../../../docs/library/copies.md#leaving-a-copy-review)
+has a separate choice about losing retry details after a request settles.
+A blocked exit during a request cannot become permission to leave later.
+Stay comes first and returns to the connected opener or the review’s recheck control.
+
+A completed shell close can return focus only to the current connected inventory launcher.
+Replacement native reads and retired private lifetimes remove the old form. Stable presentation
+grants no read or dispatch authority. Shell completion from an older editor cannot close a newer editor.
 
 Use the shared `@rezics/ui/responsive-dialog` for presentation.
 Copy owns admission, draft preservation and the effect of a dismissal.
