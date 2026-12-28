@@ -1,7 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { collectionStoryPaths } from '../../../kernel/fake/collection-stories';
-import { conflictingSourcesFixture, paper, researchReports } from '../../../kernel/fake/knowledge-public-document';
+import {
+  conflictingSourcesFixture,
+  correctedPaper,
+  paper,
+  researchReports,
+} from '../../../kernel/fake/knowledge-public-document';
+import { knowledgeExactHref } from '../../../knowledge/public-address';
+import {
+  knowledgeDocumentId,
+  knowledgePublicationId,
+  knowledgeRevisionId,
+  knowledgeSourceSha256,
+} from '../../content/knowledge/knowledge-document-fixtures';
 import { seriesHref } from '../../../knowledge/series/address';
 import { getLocale } from '../../../paraglide/runtime.js';
 import recording from '../../../kernel/recorded/thread.json';
@@ -25,10 +37,37 @@ const choices = [
   home,
 ];
 
-function showcase(mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty' | 'notebook' | 'gap') {
+type PublicationVisit = 'publication' | 'versions' | 'lost' | 'retry';
+
+function publicationLinks(mode: PublicationVisit) {
+  const note = (label: string, source: typeof paper) => ({
+    label,
+    url:
+      'https://rezics.com' +
+      knowledgeExactHref(getLocale(), source.documentId, source.revisionId, {
+        publicationId: source.publicationId,
+        sha256: source.sha256,
+      }),
+  });
+  if (mode === 'versions') return [note('Flood study', paper), note('Flood study', correctedPaper), home];
+  const choice = note('My field notes', {
+    documentId: knowledgeDocumentId,
+    revisionId: knowledgeRevisionId,
+    publicationId: knowledgePublicationId,
+    sha256: knowledgeSourceSha256,
+  });
+  return [choice, home];
+}
+
+function showcase(
+  mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty' | 'notebook' | 'gap' | PublicationVisit,
+) {
   const release = conflictingSourcesFixture(mode === 'gap' ? 'withdrawn' : 'steady').prepare();
   let links = mode === 'empty' ? [] : mode === 'edit' ? [{ label: 'Website', url: 'https://example.test' }] : choices;
   const editing = mode === 'edit';
+  if (mode === 'publication' || mode === 'versions' || mode === 'lost' || mode === 'retry')
+    links = publicationLinks(mode);
+  let reads = 0;
   if (mode === 'notebook' || mode === 'gap') {
     const locale = getLocale();
     const requests = [researchReports[0]!, paper, researchReports[1]!].map(
@@ -47,6 +86,11 @@ function showcase(mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty'
     const request = new Request(input, init);
     const { origin, pathname } = new URL(request.url);
     if (origin !== storyKernelOrigin) return original(input, init);
+    if (request.method === 'GET' && pathname === '/v1/knowledge/documents/' + knowledgeDocumentId) {
+      reads++;
+      if (mode === 'lost' && reads > 2) return Response.json({ code: 'not_found' }, { status: 404 });
+      if (mode === 'retry' && reads === 1) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+    }
     if (request.method === 'POST' && pathname === '/v1/pages:read') {
       const { target } = await request.clone().json();
       if (target?.account === 'reader' && !target.view) {
@@ -114,3 +158,21 @@ export const Notebook: Story = {
 export const NotebookGap: Story = {
   render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('gap')} />,
 };
+
+function publicationVisit(mode: PublicationVisit): Story {
+  return {
+    render: () => (
+      <PageStory
+        visitor="Signed Out"
+        credentialMode="anonymous"
+        path="/@reader"
+        prepareFixture={() => showcase(mode)}
+      />
+    ),
+  };
+}
+
+export const OnePublication = publicationVisit('publication');
+export const SameTitle = publicationVisit('versions');
+export const WithdrawOnReturn = publicationVisit('lost');
+export const RetryPublication = publicationVisit('retry');

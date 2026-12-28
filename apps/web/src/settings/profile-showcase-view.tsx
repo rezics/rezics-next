@@ -7,9 +7,16 @@ import type { SettingsOperationAdmission } from './ports/shell';
 import type { ProfileLink } from './profile-model';
 import { SeriesCheck, seriesCount } from './profile-series';
 import { readProfileShowcase } from './profile-showcase-read';
-import { showcaseTarget, targetPath, type ShowcaseResult, type ShowcaseTarget } from './profile-showcase';
+import {
+  showcaseIdentifier,
+  showcaseTarget,
+  targetPath,
+  type ShowcaseResult,
+  type ShowcaseTarget,
+} from './profile-showcase';
 
 export function kindName(target: ShowcaseTarget) {
+  if (target.kind === 'note') return m.profile_showcase_note();
   if (target.kind === 'series') return m.knowledge_series_title();
   return target.kind === 'collections' ? m.library_collection_identity() : m.own_drafts_thread();
 }
@@ -32,7 +39,7 @@ export function useProfileShowcase(
     if (mode === 'visitor' && target.kind === 'series') continue;
     unique.set(targetPath(target), target);
   }
-  const checkingSeries = [...unique.values()].some(({ kind }) => kind === 'series');
+  const checkingPublications = [...unique.values()].some(({ kind }) => kind === 'series' || kind === 'note');
   const paths = [...unique.keys()].sort();
   const [attempt, retry] = useState(0);
   const [reading, setReading] = useState<Reading>();
@@ -59,7 +66,7 @@ export function useProfileShowcase(
       if (document.visibilityState === 'hidden') retire();
       else refresh();
     };
-    if (checkingSeries) document.addEventListener('visibilitychange', visibility);
+    if (checkingPublications) document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', retire);
     window.addEventListener('pageshow', restore);
     void readProfileShowcase({ data, signal })
@@ -75,7 +82,7 @@ export function useProfileShowcase(
       window.removeEventListener('pagehide', retire);
       window.removeEventListener('pageshow', restore);
     };
-  }, [key, selections, checkingSeries]);
+  }, [key, selections, checkingPublications]);
 
   const rows = targets.map((target): Row => {
     if (!target || target === 'invalid') return target;
@@ -118,10 +125,27 @@ export function LinkCheck({
           <span>
             {kindName(row.target)} · <bdi>{row.result.title}</bdi>
           </span>
-          <ResourceIdentifier value={row.target.id} label={row.result.title} />
+          <ResourceIdentifier
+            value={showcaseIdentifier(row.target)}
+            label={row.target.kind === 'note' ? m.knowledge_publication_identity() : row.result.title}
+          />
+          {edit && row.target.kind === 'note' && (
+            <a
+              href={row.target.id}
+              target="_blank"
+              rel="noreferrer"
+              className="ui-control inline-flex items-center underline underline-offset-4"
+            >
+              {m.knowledge_publication_exact()}
+            </a>
+          )}
         </>
       ) : row.result.state === 'hidden' ? (
-        m.profile_showcase_hidden()
+        row.target.kind === 'note' ? (
+          m.profile_showcase_note_hidden()
+        ) : (
+          m.profile_showcase_hidden()
+        )
       ) : (
         <>
           <span>{m.profile_showcase_failed()}</span>

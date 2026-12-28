@@ -4,6 +4,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { ProfileLink } from './profile-model';
+import { showcaseIdentifier } from './profile-showcase';
 import { ProfileAddress, seriesCount } from './profile-series';
 import { availableLink, kindName, LinkCheck, type useProfileShowcase } from './profile-showcase-view';
 
@@ -97,8 +98,8 @@ export function GuestLinks({
                   <bdi className="block text-xs text-muted-foreground">
                     {target
                       ? shortenIdentifier(
-                          target.id,
-                          visible.flatMap(({ target }) => (target ? [target.id] : [])),
+                          showcaseIdentifier(target),
+                          visible.flatMap(({ target }) => (target ? [showcaseIdentifier(target)] : [])),
                         )
                       : link.url}
                   </bdi>

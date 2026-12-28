@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { reviewedSeries, seriesHref } from '../knowledge/series/address';
 import { m } from '../paraglide/messages.js';
 import { pageHeadContext } from '../shell/head-context';
-import { showcaseTarget, type ShowcaseResult } from './profile-showcase';
+import { showcaseIdentifier, showcaseTarget, type ShowcaseResult } from './profile-showcase';
 
 export function seriesCount(id: string) {
   return m.profile_series_count({ count: reviewedSeries(id)!.requests.length });
@@ -19,7 +19,17 @@ export function ProfileAddress({ url }: { url: string }) {
       {url || m.settings_profile_https_link()}
     </bdi>
   );
-  if (!target || target === 'invalid' || target.kind !== 'series') return address;
+  if (!target || target === 'invalid') return address;
+  if (target.kind === 'note')
+    return (
+      <details>
+        <summary className="ui-control cursor-pointer py-2 text-muted-foreground">
+          {m.profile_showcase_note()} · <bdi dir="ltr">{shortenIdentifier(showcaseIdentifier(target))}</bdi>
+        </summary>
+        {address}
+      </details>
+    );
+  if (target.kind !== 'series') return address;
   const series = reviewedSeries(target.id)!;
   const versions = series.requests.map(({ citation }) => citation!.publicationId!);
   return (
