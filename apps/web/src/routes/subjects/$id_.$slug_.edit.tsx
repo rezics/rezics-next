@@ -24,7 +24,7 @@ import {
 import { OpeningCountReview } from '../../books/opening-count-review';
 import { SubjectFacts, type CountSuggestion } from '../../features/catalogue/subject-facts-view';
 import { submitFactCorrection } from '../../features/catalogue/subject-facts-actions';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
