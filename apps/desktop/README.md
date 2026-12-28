@@ -163,7 +163,9 @@ use only their producer’s filename, media type and page. Web decides which rec
 
 - [Film import progress](../web/src/library/activity/private-diary/film-transfer/resume.tsx)
   on History, [episodes](../web/src/library/episode-checklist/file-export.tsx) in one
-  progress session, [reading pairs](../web/src/library/continue/comparison-transfer.tsx),
+  progress session and [Bangumi pairing progress](../web/src/library/episode-checklist/bangumi-review.tsx)
+  in that same session. Save [shelf observations](../web/src/library/shelf-walk/files.tsx)
+  on Copies, [reading pairs](../web/src/library/continue/comparison-transfer.tsx),
   [single-passage notes](../web/src/library/continue/passage-note-transfer.tsx) and one
   [saved study set](../web/src/library/continue/study-transfer.tsx) at Account bookmarks.
   Lists [preparation](../web/src/library/collections/reader/collection-public-reading/session-file-review.tsx)
@@ -184,6 +186,16 @@ use only their producer’s filename, media type and page. Web decides which rec
   including the direct Account bookmarks entry.
 - [Export ratings and reviews](../web/src/ratings/own-votes/review-copy-dialog.tsx) on My ratings,
   including a filtered or paginated list.
+
+For [a file you will reopen](../../docs/research/product-visits/filehost.md), check its size
+before offering Save. Zero means empty or unknown. The shelf file allows 256 KiB, Bangumi
+pairing progress 32 KiB and the shopping list JSON 1 MiB. The same shopping file can be
+requested while [leaving the recipe](../web/src/features/catalogue/recipe-shopping-departure.tsx).
+On a scene or recording overview, the [cue sheet](../web/src/features/catalogue/music-sheet-view.tsx)
+admits 64 KiB of text. On **Reports → Decision sheet**, the
+[editable selection](../web/src/benchmarks/sheet-file.tsx) allows 16 KiB of JSON.
+Desktop caps the [readable record](../web/src/benchmarks/decision-record.tsx) at 128 KiB.
+For a longer record copy the preview.
 
 If an access check outlasts the gesture, keep the review open. Request a fresh copy,
 or use the offered text selection for ratings and reading reports. A dispatched click

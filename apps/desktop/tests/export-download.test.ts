@@ -10,6 +10,7 @@ const collection = {
   urlChain: [blob],
   mediaType: 'application/ld+json',
   filename: 'collection-A_19-20.jsonld',
+  totalBytes: 200,
 };
 const library = {
   ...collection,
@@ -132,6 +133,29 @@ test('offers each plain text file only from a foreground request on its own page
   expect(
     admittedExportFilename(webOrigin, { ...library, filename: bibliography }, webOrigin + '/cite'),
   ).toBeUndefined();
+});
+
+test('limits reviewed files to their issuing page, format and known byte budget', () => {
+  const model = '/benchmarks?view=reports&sheet=1';
+  const episode = '/library/progress/' + exportId;
+  const subject = '/subjects/' + exportId + '/the-crossing';
+  for (const [filename, page, limit, other] of [
+    ['rezics-shelf.json', '/library/copies?location=North+bookcase', 256, '/library/copies/' + exportId],
+    ['rezics-bangumi-progress.json', episode + '?units=next', 32, '/library/progress'],
+    ['rezics-cue-sheet.txt', subject + '#work-parts?stream=in%3Arezics%3AusesMusic', 64, subject + '/recipe'],
+    ['rezics-decision-sheet.json', model, 16, '/benchmarks?view=reports'],
+    ['rezics-decision.txt', model, 128, model + '&sheet=1'],
+    ['shopping.json', subject + '/recipe', 1024, subject],
+  ] as const) {
+    const mediaType = filename.endsWith('.txt') ? 'text/plain' : 'application/json';
+    const file = { ...library, filename, mediaType, totalBytes: limit * 1024 };
+    const url = webOrigin + '/en' + page;
+    expect(admittedExportFilename(webOrigin, file, url)).toBe(filename);
+    expect(admittedExportFilename(webOrigin, file, webOrigin + '/en' + other)).toBeUndefined();
+    expect(admittedExportFilename(webOrigin, file)).toBeUndefined();
+    for (const totalBytes of [0, file.totalBytes + 1])
+      expect(admittedExportFilename(webOrigin, { ...file, totalBytes }, url)).toBeUndefined();
+  }
 });
 
 test('keeps private progress, split memos and review copies on their issuing pages', () => {
