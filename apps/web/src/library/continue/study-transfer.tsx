@@ -10,7 +10,6 @@ import { downloadLocalBlob } from '../../shell/local-download';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
 import { cardLimit, retryMinutes, studyDeck, type Deck, type StudyCard, type StudySet } from './study-deck';
 import { compareCards, mergeCards, readStudyFile, studyFile, type Difference } from './study-file';
-
 import { compareSet, readSet, studySetFile } from './study-set-file';
 import { StudySetTransfer } from './study-set-transfer';
 
@@ -47,10 +46,8 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
   const { cards } = deck;
 
   useLayoutEffect(() => {
-    if (preview || copy || pending.current) {
-      heading.current?.focus({ preventScroll: true });
-      heading.current?.scrollIntoView({ block: 'start' });
-    }
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'start' });
     return () => pending.current?.abort();
   }, [preview, copy, incomingSet]);
 

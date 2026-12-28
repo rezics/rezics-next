@@ -56,7 +56,16 @@ export function studySetFile(reader: string, set: StudySet, cards: StudyCard[]) 
 export async function readSet(file: File, reader: string) {
   if (!file.size || file.size > 1024 * 1024) throw new Error('Invalid set file size');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-  const parsed = v.parse(schema, JSON.parse(text) as unknown, { abortEarly: true });
+  const input: unknown = JSON.parse(text);
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('members' in input) ||
+    !Array.isArray(input.members) ||
+    input.members.length > cardLimit
+  )
+    throw new Error('Invalid member count');
+  const parsed = v.parse(schema, input, { abortEarly: true });
   return parsed.sourceAccountId === reader ? parsed : undefined;
 }
 
@@ -68,7 +77,9 @@ export function compareSet(file: v.InferOutput<typeof schema>, deck: Deck) {
     return { target, prompt, key, here, match: here === prompt };
   });
   const matches = rows.filter((row) => row.match).map((row) => row.key);
-  const missing = rows.filter((row) => row.here === undefined).length;
+  const absent = rows.filter((row) => row.here === undefined);
+  // Distinguish a missing bookmark even when its only peer exists outside the file.
+  const peers = [...deck.cards, ...absent].map(({ target }) => ({ target }));
   // Put exceptions on the first page even when only the final member differs.
   rows.sort((a, b) => Number(a.match) - Number(b.match));
   return {
@@ -76,7 +87,8 @@ export function compareSet(file: v.InferOutput<typeof schema>, deck: Deck) {
     retired: file.retired,
     rows,
     matches,
-    missing,
-    different: rows.length - missing - matches.length,
+    peers,
+    missing: absent.length,
+    different: rows.length - absent.length - matches.length,
   };
 }
