@@ -213,8 +213,13 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
         : { kind: 'create' as const, subjectId: knowledgeSubjectId },
     [scenario],
   );
-  const access: KnowledgePrivatePageAccess = useMemo(
-    () => (scenario === 'signed-out' ? { state: 'signed-out' } : session),
+  const access = useMemo<KnowledgePrivatePageAccess>(
+    () =>
+      scenario === 'signed-out'
+        ? { state: 'signed-out' }
+        : scenario === 'extract'
+          ? { ...session, history: 'available', backlinks: 'available', compare: 'available' }
+          : session,
     [scenario],
   );
   const router = useMemo(() => {

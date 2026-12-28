@@ -5,12 +5,14 @@ import { referenceRoles, type KnowledgeReference } from './reference-model';
 
 export const KNOWLEDGE_BACKLINKS_LIMIT = 20;
 
-export type KnowledgeBacklinksRequest = Readonly<{
-  revisionId: string;
-  sha256: string;
-  sourceNotebookId: string;
-  cursor: string | null;
-}>;
+export type LiveHead = Readonly<{ revisionId: string; sha256: string }>;
+
+export type KnowledgeBacklinksRequest = Readonly<
+  {
+    sourceNotebookId: string;
+    cursor: string | null;
+  } & ({ scope?: never; revisionId: string; sha256: string } | { scope: 'live'; revisionId?: never; sha256?: never })
+>;
 
 type BacklinkReference = Readonly<{ referenceId: string; role: KnowledgeReference['role']; sourceBlockId?: string }>;
 type Backlink = Readonly<{
@@ -23,7 +25,7 @@ type Backlink = Readonly<{
 }>;
 
 export type KnowledgeBacklinksRead =
-  | { state: 'ready'; page: Readonly<{ items: readonly Backlink[]; next: string | null }> }
+  | { state: 'ready'; page: Readonly<{ items: readonly Backlink[]; next: string | null; liveHead?: LiveHead }> }
   | { state: 'denied'; status: 401 | 403 }
   | { state: 'not-found'; status: 404 }
   | { state: 'stale'; status: 400 | 409 }
@@ -37,15 +39,14 @@ const text = (value: unknown, limit: number): value is string =>
 const digest = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 
 export function parseKnowledgeBacklinksRequest(value: unknown): KnowledgeBacklinksRequest | null {
-  if (
-    !record(value) ||
-    !isKnowledgeId(value.revisionId) ||
-    !digest(value.sha256) ||
-    !isKnowledgeId(value.sourceNotebookId)
-  )
-    return null;
+  if (!record(value) || !isKnowledgeId(value.sourceNotebookId)) return null;
   const cursor = parseKnowledgeHistoryCursor(value.cursor);
   if (cursor === undefined) return null;
+  if (value.scope === 'live')
+    return value.revisionId === undefined && value.sha256 === undefined
+      ? { scope: 'live', sourceNotebookId: value.sourceNotebookId, cursor }
+      : null;
+  if (value.scope !== undefined || !isKnowledgeId(value.revisionId) || !digest(value.sha256)) return null;
   return { revisionId: value.revisionId, sha256: value.sha256, sourceNotebookId: value.sourceNotebookId, cursor };
 }
 
@@ -107,8 +108,11 @@ export function admitKnowledgeBacklinks(
     !record(value) ||
     !record(value.target) ||
     value.target.documentId !== address.documentId ||
-    value.target.revisionId !== request.revisionId ||
-    value.target.sha256 !== request.sha256 ||
+    value.target.scope !== request.scope ||
+    !isKnowledgeId(value.target.revisionId) ||
+    !digest(value.target.sha256) ||
+    (request.scope !== 'live' &&
+      (value.target.revisionId !== request.revisionId || value.target.sha256 !== request.sha256)) ||
     value.sourceNotebookId !== request.sourceNotebookId ||
     !Array.isArray(value.items) ||
     value.items.length > KNOWLEDGE_BACKLINKS_LIMIT ||
@@ -120,11 +124,18 @@ export function admitKnowledgeBacklinks(
   const seen = new Set<string>();
   for (const input of value.items) {
     const item = admitItem(input);
-    if (!item || seen.has(item.documentId)) return failure(502, request.cursor);
+    if (!item || seen.has(item.documentId) || (request.scope === 'live' && item.copiedFromTarget))
+      return failure(502, request.cursor);
     seen.add(item.documentId);
     items.push(item);
   }
-  return { state: 'ready', page: { items, next: value.next } };
+  const page = { items, next: value.next };
+  return request.scope === 'live'
+    ? {
+        state: 'ready',
+        page: { ...page, liveHead: { revisionId: value.target.revisionId, sha256: value.target.sha256 } },
+      }
+    : { state: 'ready', page };
 }
 
 /** Read one native page of metadata using the prepared viewer's own account address. */
@@ -139,7 +150,7 @@ export async function readKnowledgeBacklinks(
     .documents({ documentId: input.documentId })
     .backlinks.get({
       query: {
-        revisionId: request.revisionId,
+        ...(request.scope === 'live' ? { scope: 'live' as const } : { revisionId: request.revisionId }),
         sourceNotebookId: request.sourceNotebookId,
         limit: KNOWLEDGE_BACKLINKS_LIMIT,
         ...(request.cursor === null ? {} : { cursor: request.cursor }),

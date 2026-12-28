@@ -199,18 +199,51 @@ windows. Stop at an unmarked entry, uncertainty, an empty page, a changed revisi
 a failed read or the end. Keep ordinary Next and Previous available under their
 existing rules. An all-marked page makes no claim about earlier or hidden episodes.
 
+## Save several episode pages
+
+In an active Web episode checklist, open **Compare episode marks**.
+**Save this page as JSON** still saves the current page immediately.
+When there is a continuation, **Review this page and the next** opens
+a [private file preview](../../apps/web/src/library/episode-checklist/file-export.tsx)
+without moving the checklist. Expand each page to see its episodes and
+marks. Use **Include next page** for each additional page you need.
+Check the page range and the counts of included and marked episodes.
+Return to the checklist to cancel or start on a different page.
+
+**Save one JSON file** reads the range again before requesting a download.
+A changed disclosure, order, mark or continuation boundary requires
+another review. If a read fails, retry to rebuild the preview. A stale
+session or expired cursor requires restarting the checklist. Losing
+access discards the preview. The second pass can detect differences
+between reads but cannot guarantee a simultaneous catalogue snapshot.
+
+Only direct members with a known mark qualify. Repeated IDs with the
+same facts appear once. The preview counts skipped duplicates and
+ineligible inspected entries. Conflicting facts for one ID stop the
+export. Earlier pages, undisclosed catalogue records and pages beyond
+the chosen range are outside the file. Keep the private file safe.
+The [export comparison](../research/product-visits/episodefile.md)
+explains why the range is independent of the current checklist page
+and why equal titles on separate pages can need distinct references.
+
+The [range reader](../../apps/web/src/library/episode-checklist/file-pages.ts)
+follows up to 25 consecutive pages per file. An empty page can have a
+successor. A repeated cursor stops the read. Start a new file at the
+next page if needed. No episode mutation, generic history change,
+remote file upload or automatic browser storage is involved.
+
 ## Compare episode marks
 
 In Web, open an active episode session and expand **Episode checklist**.
-Choose **Compare episode marks** after saving or undoing any edits. Save
-this page to a private JSON file or choose a file on this device.
+Choose **Compare episode marks** after saving or undoing any edits.
+Choose a file on this device.
 The [comparison](../../apps/web/src/library/episode-checklist/file-review.tsx)
 uses the current inspected catalogue page. It never looks up an ID supplied
 by a file. Keep the file private. It identifies the parent and episodes
 and can reveal personal viewing choices.
 
 - **REZICS** matches the same parent and exact Episode IDs. The download
-  contains only direct members with known marks on this page. Edit
+  contains only direct members with known marks in the selected range. Edit
   `marked` to `true` to propose a mark or `false` to propose clearing one.
   The comparison counts matching IDs and shows differences in current
   catalogue order. Select the changes to make. A missing episode makes
@@ -243,8 +276,9 @@ accepts up to 1 MiB of UTF-8 JSON. Duplicate keys or repeated episode IDs
 reject the file. REZICS files have `format: "rezics-episode-marks"`,
 `version: 1`, the current `parent` UUID and 1–500 `episodes`. Each row
 has a canonical `id`, boolean `marked` and nullable strings `ordinal`,
-`title` and `language`. A single download covers at most 20 rows. A
-viewer may combine unique rows from several pages of the same parent.
+`title` and `language`. A single page holds at most 20 rows. The combined
+file uses the same format and size limits. Importing it still requires
+reviewing and confirming changes on each current page separately.
 
 A Bangumi page has `offset`, `limit`, `total` and up to 100 entries in
 `data`. Read the collection `type` and nested `episode` fields `id`,
@@ -256,6 +290,15 @@ makes no extra service requests. Each additional catalogue page and
 confirmed change has the same bounds as a manual edit.
 
 ## Cost
+
+For a file of P pages, preparation takes P ordinary page reads, two to
+start and one per extension while a continuation exists. Saving repeats
+up to P reads. With P ≤ 25, the two passes use at most 50 sequential page
+reads and inspect at most 1,000 candidate slots in total. Retry rebuilds
+the requested range. The temporary preview and verification each retain
+at most 500 known rows and 25 page addresses plus the next continuation.
+Each pass checks the file size before use. As with a single page, the
+serialized file limit does not bound the size of upstream responses.
 
 The first gap beyond twenty marked rows previously required manual paging and a
 visual comparison. A deliberate search uses up to four successive page reads as

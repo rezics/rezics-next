@@ -188,8 +188,8 @@ Changing a date also moves that side's timeline limit unless **Full timeline** i
   delay its text alone, or adjust the marker or sheet to affect dependent entries.
   Preview again to check the correction before saving.
 
-Comparison settings last only while the dialog is open. They neither read a playthrough
-nor enter a shared address. A reader may still reveal an item manually or inspect the
+Closing the dialog drops any settings you have not explicitly kept. Comparisons neither
+read a playthrough nor enter a shared address. A reader may still reveal an item manually or inspect the
 released text. Keep confidential material outside the release.
 [Worked example and alternatives](../../../../docs/research/product-visits/worldcompare.md)
 
@@ -198,6 +198,32 @@ validated draft, with the same event and binding bounds as Author review. A per-
 marker comparison reuses the active drawing or requests one other source on demand.
 It checks each marker against at most 200 bindings per side and renders eight results
 per page. It does not enumerate other source drawings or require an audience lookup.
+
+## Recheck a repair
+
+Set both views, choose the list, search and set **Only visibility changes**. Choose
+**Keep for recheck** before opening **Edit**. After editing, choose **Preview** and
+**Recheck views**. Check the new results against the same two dates, timeline limits,
+branches and chapters. **Compare reader views** still starts from the current scene.
+
+The editor keeps one set of inputs in memory. Changing a filter or a chapter while
+rechecking leaves the original inputs intact until you choose **Replace kept views**.
+**Forget views** clears the inputs without touching the draft. Leaving this editor,
+including **Save & continue** into another version, also clears them.
+
+- When you edit from the kept comparison, the recheck starts on the page containing
+  that item. Look for **Opened for editing**. This marks where you went, even if you
+  left it unchanged. If a renamed item falls outside the search, **Clear filters**
+  reveals it. If the item is gone, check the notice before acting on a namesake.
+- A date or cutoff outside the new calendar, a missing branch or a replaced marker
+  drawing prevents a recheck. Compare new views and replace the old ones. Moving a
+  sheet in the list preserves its identity.
+- Use ordinary layers and turn off replay of manual reveals and simulated Post
+  restrictions before keeping views. Rechecking uses the reader rules with no manual
+  overrides. The selected drawing still needs a successful read. No result rows,
+  source content or reader history are stored with the settings.
+
+[Why the comparison follows an entry across edits](../../../../docs/research/product-visits/rehearse.md)
 
 ## Acceptance
 
@@ -222,8 +248,10 @@ unchanged transfer at the same time. Dismiss and confirm the call is still selec
 
 In **Reveal comparison**, compare the two **Old Town** markers on the city and station
 drawings at −5 with a blank chapter and chapter five. Clear the changes filter and search
-Events for **The spare key**. Add chapter five to the city event. Reopen the same comparison
-and verify that both announcements now change, one through the event and one through its marker.
+Events for **The spare key**. Keep the comparison. Edit the city event and add chapter five.
+In Preview choose **Recheck views**. Check that both announcements now change, one through
+the event and one through its marker. Rename or remove the city event and repeat. The station
+event must never take its place.
 
 In **Subject timeline**, open **A five-minute transfer**, then **Subject timeline**.
 Compare the ledger with both reports, clear the filter and find the undated ticket.

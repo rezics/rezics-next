@@ -175,6 +175,23 @@ const editionQuestions = {
 export const EditionQuestions: Story = {
   render: render(editionQuestions, 'edition', participationAccountId, 'empty'),
 };
+const glossary = { ...editionQuestions, query: 'glossary' };
+export const GuestEditionQuestions: Story = {
+  parameters: publicDirectory,
+  render: render(editionQuestions, 'edition', null),
+};
+export const ReadOnlyGlossary: Story = {
+  render: render(glossary, 'edition', participationAccountId, 'empty', 'read-only'),
+};
+export const GlossaryAccessChanged: Story = {
+  render: render(glossary, 'edition', participationAccountId, 'empty', 'denied'),
+};
+export const GlossarySectionRetired: Story = {
+  render: render(glossary, 'edition', participationAccountId, 'empty', 'retired-section'),
+};
+export const IncompleteSubject: Story = {
+  render: render({ subjectId: linkedModel.id }, 'incomplete', participationAccountId, 'empty'),
+};
 const missingMap = { ...editionQuestions, query: 'missing map 9861' };
 export const MissingMap: Story = { render: render(missingMap, 'edition', participationAccountId, 'empty') };
 export const GuestMissingMap: Story = { parameters: publicDirectory, render: render(missingMap, 'edition', null) };

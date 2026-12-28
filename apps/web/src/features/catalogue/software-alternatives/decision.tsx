@@ -12,7 +12,7 @@ import { Evidence } from '../software-releases/files';
 import { SubjectLink } from '../software-releases/links';
 import { FileChoice } from '../software-releases/release-pair';
 import { readCandidate } from './candidate';
-import { resume, type List, type Shortlist, type Build } from './shortlist';
+import { applyRequirements, resume, type List, type Shortlist, type Build } from './shortlist';
 
 type Props = {
   list: List;
@@ -43,6 +43,7 @@ function Files({
   const [file, select] = useState<Build | undefined>(() => prior && resume(prior));
   const selected = useRef<HTMLParagraphElement>(null);
   const confirming = useRef(false);
+  const summary = useId();
   useLayoutEffect(() => {
     if (confirming.current) selected.current?.focus();
     confirming.current = false;
@@ -60,7 +61,7 @@ function Files({
         returnTo={subjectHref({ id, label: candidate.title }, locale).href + '#subject-heading'}
         select={select}
         restore={false}
-        decision={(target, ambiguous, peers) => {
+        decision={(target, details, peers) => {
           const position = file?.resume.history[file.resume.index];
           const exact = prior?.id === target.id && prior.statement === file?.statement;
           if (
@@ -69,7 +70,7 @@ function Files({
             !application ||
             !version ||
             !eligible ||
-            ambiguous ||
+            details.ambiguous ||
             (exact && (prior.membership !== application.membership || prior.version !== version.row.id))
           )
             return (
@@ -77,27 +78,51 @@ function Files({
                 {m.software_choice_blocked({}, o)}
               </p>
             );
+          const updated =
+            exact &&
+            prior.revisions &&
+            (prior.revisions.release !== scope.revision || prior.revisions.file !== details.revision);
+          const confirmed = exact && prior.revisions && !updated && !prior.requirementsChanged;
           const line = [target.label, target.description?.text].join(' ');
           const clues = [list.needs.system, list.needs.cpu].filter(Boolean);
           return (
             <div className="space-y-2 py-3">
-              {clues.map((term, i) => (
-                <p key={i}>
-                  <bdi>{term}</bdi> ·{' '}
-                  {contains(line, term) ? m.software_choice_mention({}, o) : m.software_alt_absent({}, o)}
-                </p>
-              ))}
-              <p className={muted}>{m.software_choice_limits({}, o)}</p>
-              <div className="font-medium">
-                <bdi>{candidate.title}</bdi> · <bdi>{version.text}</bdi>
-                {need && (
-                  <>
-                    {' '}
-                    · <bdi>{need}</bdi>
-                  </>
+              <div id={summary} className="space-y-2">
+                {exact && !confirmed && (
+                  <div className="space-y-1 border-s-2 border-primary ps-3">
+                    <p role="status" className="font-semibold">
+                      {updated ? m.software_choice_updated({}, o) : m.software_choice_saved({}, o)}
+                    </p>
+                    <p>
+                      <bdi>{target.label}</bdi>{' '}
+                      <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
+                    </p>
+                    {target.description && <p lang={target.description.lang ?? undefined}>{target.description.text}</p>}
+                    {list.needs.text && (
+                      <p>
+                        {m.software_alt_task({}, o)} · <bdi>{list.needs.text}</bdi>
+                      </p>
+                    )}
+                  </div>
                 )}
+                {clues.map((term, i) => (
+                  <p key={i}>
+                    <bdi>{term}</bdi> ·{' '}
+                    {contains(line, term) ? m.software_choice_mention({}, o) : m.software_alt_absent({}, o)}
+                  </p>
+                ))}
+                <p className={muted}>{m.software_choice_limits({}, o)}</p>
+                <div className="font-medium">
+                  <bdi>{candidate.title}</bdi> · <bdi>{version.text}</bdi>
+                  {need && (
+                    <>
+                      {' '}
+                      · <bdi>{need}</bdi>
+                    </>
+                  )}
+                </div>
               </div>
-              {exact ? (
+              {confirmed ? (
                 <p
                   role="status"
                   tabIndex={-1}
@@ -112,6 +137,7 @@ function Files({
                 <Button
                   type="button"
                   className={action}
+                  aria-describedby={exact ? summary : undefined}
                   onClick={() => {
                     confirming.current = true;
                     save({
@@ -122,6 +148,7 @@ function Files({
                         version: version.row.id,
                         id: file.id,
                         statement: file.statement,
+                        revisions: { release: scope.revision, file: details.revision },
                         cursor: position.cursor,
                         reading: position.reading,
                         page: position.page ?? 1,
@@ -129,7 +156,11 @@ function Files({
                     });
                   }}
                 >
-                  {prior || list.chosen ? m.software_choice_replace({}, o) : m.software_choice_pick({}, o)}
+                  {exact
+                    ? m.software_choice_confirm({}, o)
+                    : list.chosen
+                      ? m.software_choice_replace({}, o)
+                      : m.software_choice_pick({}, o)}
                 </Button>
               )}
             </div>
@@ -144,6 +175,7 @@ function Candidate(props: Row) {
   const { id, locale, list, active, toggle, remove, save } = props;
   const o = { locale: locale as never };
   const name = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const options = subjectPageQuery(id, locale);
   const query = useQuery({
     ...options,
@@ -156,14 +188,14 @@ function Candidate(props: Row) {
   });
   const busy = query.isPending || query.isFetching;
   const item = !busy && query.isSuccess && query.data.kind === 'page' && readCandidate(query.data.page, id, locale);
-  const chosen = list.chosen?.release === id;
+  const chosen = list.chosen?.release === id ? list.chosen : undefined;
   const suffix = shortenIdentifier(id, list.ids);
   const { license, text, system } = list.needs;
   const unknown = m.subject_compare_need_unknown({}, o);
   return (
     <li className="min-w-0 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 font-semibold">
+        <h3 ref={heading} tabIndex={-1} className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 font-semibold">
           {item && (
             <>
               <SubjectLink destination={{ id, label: item.title }} locale={locale} />
@@ -183,9 +215,25 @@ function Candidate(props: Row) {
         </Button>
       </div>
       {chosen && (
-        <Button type="button" variant="outline" className={action} onClick={() => save({ ...list, chosen: undefined })}>
-          {m.software_choice_clear({}, o)}
-        </Button>
+        <div className="my-2 flex flex-wrap items-center gap-2">
+          <p data-saved-file="" tabIndex={-1} className="flex-1 basis-44">
+            {chosen.requirementsChanged && (
+              <span className="block font-semibold">{m.software_choice_requirements({}, o)}</span>
+            )}
+            {m.software_choice_saved({}, o)} · <bdi className="font-mono text-xs">{shortenIdentifier(chosen.id)}</bdi>
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className={action}
+            onClick={() => {
+              heading.current?.focus();
+              save({ ...list, chosen: undefined });
+            }}
+          >
+            {m.software_choice_clear({}, o)}
+          </Button>
+        </div>
       )}
       {busy ? (
         <p role="status">{m.candidate_loading({}, o)}</p>
@@ -281,7 +329,9 @@ export function Decision(props: Props) {
         : previous.current
           ? head.current
               ?.closest('[role=dialog]')
-              ?.querySelector<HTMLElement>('[data-files="' + previous.current + '"]')
+              ?.querySelector<HTMLElement>(
+                previous.current === 'review' ? '[data-saved-file]' : '[data-files="' + previous.current + '"]',
+              )
           : undefined;
     previous.current = undefined;
     (control ?? head.current)?.focus();
@@ -299,15 +349,11 @@ export function Decision(props: Props) {
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          save({
-            ...list,
-            needs: {
-              text: draft.text.trim(),
-              system: draft.system.trim(),
-              cpu: draft.cpu.trim(),
-              license: draft.license.trim(),
-            },
-          });
+          const next = applyRequirements(list, draft);
+          if (next !== list) {
+            if (next.chosen && (!active || active === next.chosen.release)) previous.current = 'review';
+            save(next);
+          }
           edit(undefined);
         }}
       >

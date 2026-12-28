@@ -36,7 +36,7 @@ import {
   type KnowledgeReference,
   type ReferenceDraft,
 } from './reference-model';
-import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
+import { LocalReferencePicker, type CheckedNote, type LocalReferenceSource } from './reference-local';
 import { pastedChapter } from '../books/reader/address';
 import { appendChapter, containsChapter } from './chapter-source';
 import { inspectPastedReference, publicPasteOrigin, referenceAddressLimit } from './reference-paste';
@@ -108,7 +108,7 @@ export function KnowledgeReferenceAuthoring({
   const checkedReview = useRef<HTMLDivElement>(null);
   const pasteField = useRef<HTMLTextAreaElement>(null);
   const [selectedSubject, setSelectedSubject] = useState<EntityPickerSubject[]>([]);
-  const [checked, setChecked] = useState<{ title: string; excerpt?: string } | null>(null);
+  const [checked, setChecked] = useState<CheckedNote | null>(null);
   const entryKindRef = useRef<HTMLButtonElement>(null);
   const sourceBlockRef = useRef<HTMLButtonElement>(null);
   const entryLegendRef = useRef<HTMLLegendElement>(null);
@@ -621,15 +621,16 @@ export function KnowledgeReferenceAuthoring({
                   source={localSource}
                   locale={locale}
                   inspect={inspect}
-                  onChoose={(target, title, excerpt) => {
-                    setChecked({ title, excerpt });
+                  destination={editing}
+                  onChoose={(target, note) => {
+                    setChecked(note);
                     setPasteState('ready');
                     setInvalid(false);
                     setEditing((current) =>
                       current?.id === editing.id && current.kind === editing.kind
                         ? live
                           ? { ...current, documentId: target.documentId, revisionId: '', sha256: '', blockId: '' }
-                          : { ...current, ...target, blockId: '' }
+                          : { ...current, ...target, blockId: target.blockId ?? '' }
                         : current,
                     );
                   }}
@@ -649,7 +650,22 @@ export function KnowledgeReferenceAuthoring({
                     </p>
                     <p className="font-medium [overflow-wrap:anywhere]">
                       <bdi>{checked.title}</bdi>
+                      {editing.kind === 'revision' && (
+                        <span className="text-sm font-normal text-muted-foreground">
+                          {' · '}
+                          {checked.position
+                            ? m.knowledge_series_passage({ position: checked.position }, options)
+                            : editing.blockId
+                              ? copy.passage
+                              : copy.whole}
+                        </span>
+                      )}
                     </p>
+                    {checked.preceding && (
+                      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                        <bdi>{m.knowledge_reference_after({ text: checked.preceding }, options)}</bdi>
+                      </p>
+                    )}
                     <PassagePreview text={checked.excerpt} />
                     <Button
                       type="button"
@@ -781,13 +797,19 @@ export function KnowledgeReferenceAuthoring({
                       />
                     </details>
                   )}
-                  {select('sourceBlockId', copy.sourceBlock, [
-                    { value: '', label: copy.whole },
-                    ...(editing.sourceBlockId && !blocks.some((block) => block.value === editing.sourceBlockId)
-                      ? [{ value: editing.sourceBlockId, label: shortenIdentifier(editing.sourceBlockId) }]
-                      : []),
-                    ...blocks,
-                  ])}
+                  {select(
+                    'sourceBlockId',
+                    editing.kind === 'revision' && localSource
+                      ? m.knowledge_reference_attachHere({}, options)
+                      : copy.sourceBlock,
+                    [
+                      { value: '', label: copy.whole },
+                      ...(editing.sourceBlockId && !blocks.some((block) => block.value === editing.sourceBlockId)
+                        ? [{ value: editing.sourceBlockId, label: shortenIdentifier(editing.sourceBlockId) }]
+                        : []),
+                      ...blocks,
+                    ],
+                  )}
                   <PassagePreview text={blocks.find((block) => block.value === editing.sourceBlockId)?.text} />
                   {!editing.fact && field('label', copy.label, 512)}
                   <p className="text-sm text-muted-foreground">

@@ -16,6 +16,10 @@ const link = t.Union([
   t.Object({ add: id }, closed),
   t.Object({ remove: t.Integer({ minimum: 0, maximum: 15 }) }, closed),
 ]);
+const relation = t.Union([
+  t.Object({ add: id, expectedTargetVersionId: id }, closed),
+  t.Object({ remove: id }, closed),
+]);
 
 export function memoTools(context: AgentContext) {
   const memos = () => context.kernel().accounts({ accountId: context.account() }).knowledge.memos;
@@ -29,9 +33,13 @@ export function memoTools(context: AgentContext) {
     ),
     tool(
       'knowledge_memo_search',
-      'Search current private memos. Match q literally ignoring case and repeated whitespace. Combine exact tag, pin, tasks and capture dates. For checklists use open for unfinished, done for fully checked or any for either. Summaries with tasks include checklist.open and checklist.total. Dates use originalCapturedAt when present, otherwise createdAt. Supply UTC instants with milliseconds, from inclusive and until exclusive. Continue with next and unchanged filters even after an empty page. Only a null next ends coverage.',
+      'Search current private memos. Match q literally ignoring case and repeated whitespace. Combine exact tag, pin, tasks and capture dates. For checklists use open for unfinished, done for fully checked or any for either. Summaries with tasks include checklist.open and checklist.total. Dates use originalCapturedAt when present, otherwise createdAt. Supply UTC instants with milliseconds, from inclusive and until exclusive. ' +
+        'For private references send relations with memoId and direction, plus only limit and cursor. Read outgoing targets or incoming sources in relations.items and the selected version in relations.versionId. Continue with next as cursor and the same selection and limit even after an empty page. Only a null next ends coverage.',
       t.Object(
         {
+          relations: t.Optional(
+            t.Object({ memoId: id, direction: t.Union([t.Literal('outgoing'), t.Literal('incoming')]) }, closed),
+          ),
           q: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
           tag: t.Optional(topic),
           pinned: t.Optional(t.Boolean()),
@@ -44,7 +52,14 @@ export function memoTools(context: AgentContext) {
         },
         closed,
       ),
-      async (input) => result(await memos().$search.post(input)),
+      async (input) => {
+        if (input.relations && Object.keys(input).some((key) => !['relations', 'limit', 'cursor'].includes(key)))
+          throw new AgentError('Search memo references separately from other filters and ordering.');
+        const page = result(await memos().$search.post(input));
+        if (input.relations && (!('relations' in page) || !page.relations))
+          throw new AgentError('Expected a private memo reference page.');
+        return page;
+      },
       'private',
     ),
     tool(
@@ -85,7 +100,8 @@ export function memoTools(context: AgentContext) {
     ),
     tool(
       'knowledge_memo_revise',
-      'Use the reviewed current versionId. Replace the entire text only with confirmation. Link one original Subject ID or remove one zero-based slot including unavailable slots. Set pinned independently or replace all tags. Send [] to clear tags. Omitted fields are retained. Organization alone keeps the writing revision. Retry uncertain changes with identical input.',
+      'Use the reviewed current versionId. Replace the entire text only with confirmation. Use link to add an original Subject ID or remove a zero-based slot including unavailable slots. Set pinned independently or replace all tags. Send [] to clear tags. Omitted fields are retained. ' +
+        'For one private memo reference, send only relation, relationConfirmed set to true after review, key, source memoId and expectedVersionId. Add the target memo ID with expectedTargetVersionId or remove the exact relationId. Organization and references keep the writing revision. Retry uncertain changes with identical input.',
       t.Object(
         {
           ...basis,
@@ -93,26 +109,44 @@ export function memoTools(context: AgentContext) {
           markdown: t.Optional(markdown),
           replaceConfirmed: t.Optional(t.Literal(true)),
           link: t.Optional(link),
+          relation: t.Optional(relation),
+          relationConfirmed: t.Optional(t.Literal(true)),
         },
         closed,
       ),
       async (input) => {
         if (input.markdown !== undefined && !input.replaceConfirmed)
           throw new AgentError('Confirm replacing the entire memo text.');
-        if (!input.markdown && !input.link && input.pinned === undefined && input.tags === undefined)
-          throw new AgentError('Specify text, a Subject link change, pin status or tags.');
-        return result(
+        const editing =
+          input.markdown !== undefined ||
+          input.link !== undefined ||
+          input.pinned !== undefined ||
+          input.tags !== undefined;
+        if (input.relation || input.relationConfirmed) {
+          if (!input.relation || !input.relationConfirmed)
+            throw new AgentError('Specify and confirm one private memo reference change.');
+          if (editing || input.replaceConfirmed)
+            throw new AgentError('Change a private memo reference separately from other edits.');
+          if ('add' in input.relation && input.relation.add === input.memoId)
+            throw new AgentError('Choose a different memo as the target.');
+        } else if (!editing)
+          throw new AgentError('Specify text, a Subject link, pin status, tags or a memo reference.');
+        const receipt = result(
           await memos()({ memoId: input.memoId }).put(
             {
               expectedVersionId: input.expectedVersionId,
               ...(input.markdown ? { body: memoText(input.markdown) } : {}),
               ...(input.link ? { link: input.link } : {}),
+              ...(input.relation ? { relation: input.relation } : {}),
               ...(input.pinned === undefined ? {} : { pinned: input.pinned }),
               ...(input.tags === undefined ? {} : { tags: input.tags }),
             },
             command(input.key),
           ),
         );
+        if (receipt.memoId !== input.memoId || !receipt.versionId || receipt.versionId === input.expectedVersionId)
+          throw new AgentError('Memo change uncertain. Review the source before retrying with the same key and input.');
+        return receipt;
       },
       'draft',
       'replace',

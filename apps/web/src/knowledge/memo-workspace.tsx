@@ -39,12 +39,14 @@ import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { MemoCaptureTimes, memoDate, MemoHistory, MemoLinks, MemoRows } from './memo-list';
+import { RelatedMemos, type LinkVisit } from './memo-relations';
 import type {
   MemoChange,
   MemoDetail,
   MemoIntent,
   MemoOutcome,
   MemoQuery,
+  MemoRelationChange,
   MemoReceipt,
   MemoResult,
   MemoState,
@@ -63,6 +65,7 @@ export type MemoOperations = {
 
 type Review = {
   memoId: string;
+  links?: LinkVisit;
   continuing?: MemoReceipt;
   hit?: MemoHit;
   receipt?: MemoReceipt;
@@ -222,6 +225,7 @@ export function MemoWorkspace({
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
+  const [linked, setLinked] = useState<LinkVisit>();
   const [hit, setHit] = useState<MemoHit>();
   const [draft, setDraft] = useState(() => fromPlainText(''));
   const body = useRef(draft);
@@ -382,6 +386,7 @@ export function MemoWorkspace({
 
   function reset(copy?: DocumentSnapshot) {
     setBlank(undefined);
+    setLinked(undefined);
     retire();
     locked.current = false;
     setLifecycle(false);
@@ -474,6 +479,7 @@ export function MemoWorkspace({
       } else {
         // Keep the resumed snapshot and any subsequent typing. Only refresh resolved links.
         setHead(fresh);
+        setLinked(review.links);
         setProgress({ state: 'idle' });
       }
       return;
@@ -504,6 +510,7 @@ export function MemoWorkspace({
     setResume(fresh.memoId);
     setOrganization(organize(fresh));
     setHead(fresh);
+    setLinked(review.links);
     setHit(review.hit);
     setCopied(false);
     setRecovered(false);
@@ -547,6 +554,19 @@ export function MemoWorkspace({
     }
     setLifecycle(false);
     if (result.state === 'retired') return;
+    // A peer can change while the source is untouched. Recheck the source before offering another choice.
+    if (
+      change.kind === 'relation' &&
+      head &&
+      (result.state === 'conflict' || result.state === 'rejected' || result.state === 'missing')
+    ) {
+      await read({
+        memoId: change.memoId,
+        continuing: { memoId: head.memoId, versionId: head.versionId, revisionId: head.revisionId },
+        links: result.state === 'conflict' ? 'changed' : 'refused',
+      });
+      return;
+    }
     if (result.state === 'conflict' && change.kind !== 'create') {
       setRefresh((n) => n + 1);
       if (change.kind === 'restore') setProgress({ state: 'missing' });
@@ -583,7 +603,14 @@ export function MemoWorkspace({
       setProgress({ state: 'saved' });
       return;
     }
-    await read({ memoId: result.receipt.memoId, receipt: result.receipt, created });
+    await read({
+      memoId: result.receipt.memoId,
+      receipt: result.receipt,
+      created,
+      ...(change.kind === 'relation' && {
+        links: 'add' in change.relation ? ('added' as const) : ('removed' as const),
+      }),
+    });
   }
 
   function save() {
@@ -609,6 +636,12 @@ export function MemoWorkspace({
   function link(link: { add: string } | { remove: number }) {
     if (!head || dirty || pending.current || !operations.can('revise')) return;
     void submit({ kind: 'link', memoId: head.memoId, expectedVersionId: head.versionId, link });
+  }
+  function connectMemo(relation: MemoRelationChange) {
+    if (!head || dirty || pending.current || locked.current || !operations.current() || !operations.can('revise'))
+      return;
+    setLinked(undefined);
+    void submit({ kind: 'relation', memoId: head.memoId, expectedVersionId: head.versionId, relation });
   }
   function open(row: MemoSummary, hit?: MemoHit) {
     requestNavigation(() => {
@@ -981,7 +1014,11 @@ export function MemoWorkspace({
           {progress.state === 'uncertain' && (
             <div className="space-y-2">
               <p role="alert">
-                {lifecycle ? m.knowledge_lifecycle_uncertain() : m.knowledge_private_save_unconfirmed()}
+                {lifecycle
+                  ? m.knowledge_lifecycle_uncertain()
+                  : progress.intent.change.kind === 'relation'
+                    ? m.notes_links_uncertain()
+                    : m.knowledge_private_save_unconfirmed()}
               </p>
               <Button className={knowledgeControl} onClick={() => void submit(progress.intent.change, progress.intent)}>
                 {m.knowledge_private_retry_exact()}
@@ -1090,6 +1127,27 @@ export function MemoWorkspace({
                 remove={actions && writable ? (remove) => link({ remove }) : undefined}
               />
               <div className="flex flex-wrap items-start gap-1">
+                {operations.can('read') && operations.can('search') && (
+                  <RelatedMemos
+                    operations={operations}
+                    head={head}
+                    locale={locale}
+                    visit={linked}
+                    show={setLinked}
+                    dirty={dirty}
+                    change={connectMemo}
+                    follow={(row) => {
+                      setLinked(undefined);
+                      open(row);
+                    }}
+                    reload={() => {
+                      if (!dirty && !pending.current && !locked.current) {
+                        setLinked(undefined);
+                        void read({ memoId: head.memoId, links: 'browse' });
+                      }
+                    }}
+                  />
+                )}
                 {writable && head.links.length < 16 && <LinkSubject add={(add) => link({ add })} disabled={dirty} />}
                 {operations.can('history') && (
                   <Button

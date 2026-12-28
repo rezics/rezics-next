@@ -1,13 +1,14 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check, ListPlus } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ConnectionRead } from '../pages/subject-connections-window';
 import { recordingType } from './recording-reader/model';
 import {
   cueKey,
   reviewCues,
+  sameCue,
   sheetLimit,
   type Credit,
   type CuePoint,
@@ -23,34 +24,152 @@ type Props = {
   render: (credit: Credit, point: CuePoint) => ReactNode;
 };
 
-export function KeepCue({
-  sheet,
-  point,
-  locale,
-  description,
-}: {
+type Mark = {
   sheet: Sheet;
   point: CuePoint;
   locale: string;
   description: string;
-}) {
+  read: ConnectionRead;
+};
+
+export function KeepCue({ sheet, point, locale, description, read }: Mark) {
   const o = { locale: locale as never };
   const saved = sheet.points.find((p) => cueKey(p) === cueKey(point));
-  const kept = saved?.target === point.target;
+  const kept = saved && sameCue(saved, point);
+  const number = saved ? sheet.points.indexOf(saved) + 1 : 0;
+  const changed =
+    kept && (saved.inbound !== point.inbound || saved.cursor !== point.cursor || saved.reading !== point.reading);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useId();
+  const open = changed && sheet.choosing === panel;
+  const cancel = () => {
+    sheet.choose(undefined);
+    trigger.current?.focus();
+  };
   return (
-    <Button
-      type="button"
-      size="sm"
-      className="ui-control-sm"
-      variant={kept ? 'secondary' : 'ghost'}
-      aria-describedby={description}
-      aria-pressed={kept}
-      disabled={!kept && (!!saved || sheet.points.length >= sheetLimit)}
-      onClick={() => (saved ? sheet.remove(saved) : sheet.keep(point))}
+    <>
+      <Button
+        type="button"
+        ref={trigger}
+        size="sm"
+        className="ui-control-sm"
+        variant={changed ? 'outline' : kept ? 'secondary' : 'ghost'}
+        aria-describedby={description}
+        aria-pressed={changed ? undefined : !!kept}
+        aria-expanded={changed ? !!open : undefined}
+        aria-controls={open ? panel : undefined}
+        disabled={!kept && (!!saved || sheet.points.length >= sheetLimit)}
+        onClick={() => {
+          if (changed) sheet.choose(open ? undefined : panel);
+          else if (saved) sheet.remove(saved);
+          else sheet.keep(point);
+        }}
+      >
+        {changed ? (
+          m.music_sheet_relocate({ number }, o)
+        ) : kept ? (
+          <>
+            <Check aria-hidden />
+            {m.music_sheet_kept({}, o)}
+          </>
+        ) : (
+          <>
+            <ListPlus aria-hidden />
+            {m.music_sheet_keep({}, o)}
+          </>
+        )}
+      </Button>
+      {kept && !changed && sheet.notice === number && (
+        <p className="basis-full text-sm sm:ms-32" role="status">
+          {m.music_sheet_moved({ number }, o)}
+        </p>
+      )}
+      {open && saved && (
+        <Relocation
+          id={panel}
+          sheet={sheet}
+          point={point}
+          saved={saved}
+          read={read}
+          locale={locale}
+          description={description}
+          cancel={cancel}
+        />
+      )}
+    </>
+  );
+}
+
+function Relocation({
+  id,
+  sheet,
+  point,
+  saved,
+  read,
+  locale,
+  description,
+  cancel,
+}: Mark & {
+  id: string;
+  saved: CuePoint;
+  cancel: () => void;
+}) {
+  const o = { locale: locale as never };
+  const pending = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
+  const first = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    first.current?.focus({ preventScroll: true });
+    first.current?.scrollIntoView({ block: 'center' });
+    return () => {
+      pending.current?.abort();
+    };
+  }, [saved]);
+  const place = (cue: CuePoint) =>
+    saved.inbound === point.inbound
+      ? m.library_window_number({ page: cue.page }, o)
+      : cue.inbound
+        ? m.music_sheet_recording_page({ page: cue.page }, o)
+        : m.music_sheet_work_page({ page: cue.page }, o);
+  return (
+    <div
+      id={id}
+      className="min-w-0 basis-full space-y-2 py-2 text-sm wrap-anywhere sm:ms-32"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          cancel();
+        }
+      }}
     >
-      {kept ? <Check aria-hidden /> : <ListPlus aria-hidden />}
-      {kept ? m.music_sheet_kept({}, o) : m.music_sheet_keep({}, o)}
-    </Button>
+      <p id={id + '-prompt'}>
+        {saved.inbound === point.inbound && saved.page === point.page
+          ? m.music_sheet_refresh({}, o)
+          : m.music_sheet_move_prompt({ from: place(saved), to: place(point) }, o)}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          ref={first}
+          className="ui-control"
+          aria-describedby={description + ' ' + id + '-prompt'}
+          aria-disabled={busy || undefined}
+          onClick={async () => {
+            if (pending.current) return;
+            const check = new AbortController();
+            pending.current = check;
+            setBusy(true);
+            await sheet.relocate(saved, point, read, check.signal);
+            if (!check.signal.aborted) cancel();
+          }}
+        >
+          {busy ? m.subject_relation_loading({}, o) : m.music_sheet_use_page({}, o)}
+        </Button>
+        <Button type="button" className="ui-control" variant="outline" onClick={cancel}>
+          {m.action_cancel({}, o)}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -82,6 +201,7 @@ function Review({ scope, sheet, read, render }: Props) {
             : sheet.points.length === sheetLimit
               ? m.music_sheet_full({}, o)
               : null}
+        {missing && <p>{m.music_sheet_find({}, o)}</p>}
       </div>
       {missing && (
         <Button
@@ -180,13 +300,21 @@ export function CueSheet(props: Props) {
         variant="outline"
         className="ui-control"
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          sheet.choose(undefined);
+          setOpen(true);
+        }}
       >
         {title}{' '}
         <span className="tabular-nums">
           {sheet.points.length}/{sheetLimit}
         </span>
       </Button>
+      {sheet.notice === 'failed' && (
+        <p className="basis-full text-sm" role="alert">
+          {m.music_sheet_move_failed({}, o)}
+        </p>
+      )}
       {sheet.blocked && (
         <p role="alert" className="text-sm">
           {m.music_sheet_blocked({}, o)}

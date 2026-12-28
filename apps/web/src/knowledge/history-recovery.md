@@ -121,6 +121,21 @@ last line, then choose the older page and the second bell instruction. Confirm t
 reference and publication choice remain. **Changed head** changes only the title in another save.
 Even the same body digest must fail that check. **Interrupted recovery** fails the first fresh read.
 
+### Live document backlinks
+
+From **Saved revisions**, [live links](../../../../docs/knowledge/references.md#live-links-to-this-page)
+can be read without loading the revision list. Switching between that panel and a revision’s backlinks
+starts a new search. Both reuse notebook selection, the twenty-source page, local filters and the
+occurrence reader. Live results require the explicit live discriminator and an observed head. Reject
+a copy result in that mode. Compare the saved source identity, reference ID, role, attachment and
+document locator again on open. A changed source retires the context and closing it refreshes the list.
+
+**Check current page** uses the private inspector on demand. Verify the returned authoring selection,
+document, revision and digest before showing a short opening outside spoiler text. Distinguish a later
+save from the observed search head. The [live preview](live-backlink-target.tsx) offers no repair
+handoff. The [timetable study](../../../../docs/research/product-visits/liveuses.md) explains why
+choosing the newest revision would answer a different question.
+
 ### Exact revision backlinks
 
 A saved history row lets the owner find current saved documents that cite or copy that exact revision. Start with

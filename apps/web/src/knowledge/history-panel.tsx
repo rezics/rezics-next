@@ -407,6 +407,22 @@ export function KnowledgeHistoryPanel({
             {m.knowledge_history_open({}, options)}
           </Button>
         )}
+        {!comparisonOnly && canRead && !showComparison && backlinks?.admission === 'available' && (
+          <Button
+            type="button"
+            variant="outline"
+            className={control}
+            disabled={pending}
+            aria-expanded={backlinksRevisionId === 'live'}
+            aria-controls={backlinksRevisionId === 'live' ? `${id}-live` : undefined}
+            onClick={() => {
+              if (!live.current || !isCurrent() || busy.current) return;
+              setBacklinksRevisionId((previous) => (previous === 'live' ? null : 'live'));
+            }}
+          >
+            {m.knowledge_backlinks_live({}, options)}
+          </Button>
+        )}
         {conflictPair ? (
           <Button
             ref={conflictTrigger}
@@ -421,6 +437,31 @@ export function KnowledgeHistoryPanel({
           </Button>
         ) : null}
       </div>
+      {!comparisonOnly &&
+        canRead &&
+        !showComparison &&
+        backlinks?.admission === 'available' &&
+        backlinksRevisionId === 'live' && (
+          <KnowledgeBacklinksPanel
+            key={JSON.stringify([
+              address,
+              binding.viewer,
+              binding.csrfToken,
+              locale,
+              backlinks.ownedAdmission,
+              workingRevisionId,
+            ])}
+            address={address}
+            target={null}
+            workingRevisionId={workingRevisionId}
+            binding={binding}
+            operations={backlinks}
+            locale={locale}
+            isCurrent={isCurrent}
+            onRetire={onRetire}
+            region={`${id}-live`}
+          />
+        )}
       {compareAdmission !== 'available' && (open || conflictPair) ? (
         <p id={compareStatusId} role="status">
           {failureText(compareAdmission, 'compare')}

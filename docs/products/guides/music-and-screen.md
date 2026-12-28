@@ -43,7 +43,10 @@ to compare more uses. A matching track title alone cannot identify the take.
 Choose **Keep in tab** beside a scene. Open **Cue sheet** from either music list
 to check up to six credits. The first and last uses of a recording can have different
 sources. Check the cut and time before opening the title you want. If a credit is
-missing, retry or remove it from the sheet. Removing it leaves the catalogue alone.
+missing, **Retry** checks its saved page. If you find it on a different page,
+choose **Update cue** beside that credit. Check the time and cut, then choose
+**Use this page** to keep its place in the sheet. **Cancel** keeps the old location.
+Removing a cue leaves the catalogue alone.
 
 ## Keep or share the connection
 

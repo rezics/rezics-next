@@ -28,7 +28,7 @@ import { notebookAccessExample } from './notebook-access-example';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
 import { KnowledgeDocumentCaller, type KnowledgeDocumentVisit } from '../../../knowledge/route';
-import { writeReference } from '../../../knowledge/reference-model';
+import { referenceBlock, writeReference } from '../../../knowledge/reference-model';
 import { quotationSha256 } from '../../../knowledge/quotation-location';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
 import type { KnowledgeHistoryRevision } from '../../../knowledge/history';
@@ -97,6 +97,7 @@ type Scenario =
   | 'recovery'
   | 'closedHistory'
   | 'deniedHistory'
+  | 'choosePassage'
   | 'backlinks'
   | 'linked'
   | 'branches'
@@ -167,6 +168,28 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     ],
     [longDocumentId, { ...base, documentId: longDocumentId, title: longTitle, body: knowledgeLongStudyBody }],
   ]);
+  if (scenario === 'choosePassage') {
+    for (const [index, documentId] of [secondDocumentId, longDocumentId].entries()) {
+      const pier = index === 0 ? 'South' : 'North';
+      heads.set(documentId, {
+        ...base,
+        documentId,
+        revisionId: index === 0 ? '0192f3a0-6c1e-7b2a-9d4e-000000000081' : '0192f3a0-6c1e-7b2a-9d4e-000000000082',
+        title: 'Shift report',
+        body: knowledgeBody([
+          pier + ' pier · Evening watch',
+          '18:00 · The pilot signals from the breakwater.',
+          'The gate was still open.',
+          'The crew lowered the ramp.',
+          'A loose rope caught in the chain.',
+          'The last bus departed without Mara.',
+          '23:10 · The last ferry left the harbour.',
+          'The gate was still open.',
+          'Her sister brought back the key.',
+        ].join('\n')),
+      });
+    }
+  }
   if (manual) {
     heads.clear();
     for (const [index, station] of ['South pier', 'North pier'].entries()) {
@@ -325,7 +348,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
         next: null,
       },
     }),
-    ...(linked
+    ...(linked || scenario === 'choosePassage'
       ? ({
           inspectReference: async ({ target, notebookId: requested }, binding) => {
             if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
@@ -333,6 +356,10 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
             const head = heads.get(target.documentId);
             if (!head) return { state: 'not-found' };
             const { documentId, revisionId, title, body } = head;
+            if (scenario === 'choosePassage' && target.kind === 'revision' && target.blockId) {
+              if (documentId === secondDocumentId) return { state: 'denied' };
+              if (!referenceBlock(body, target.blockId)) return { state: 'not-found' };
+            }
             const sha256 = await quotationSha256(serializeDocument(body));
             if (target.kind === 'revision' && (revisionId !== target.revisionId || sha256 !== target.sha256))
               return { state: 'not-found' };
@@ -728,6 +755,8 @@ export const PageTextMoved: Story = { args: { scenario: 'pageTextMoved' } };
 export const FindPage: Story = { args: { scenario: 'interrupted' } };
 export const FindPageAfterRename: Story = { args: { scenario: 'renamed' } };
 export const FindPageAccessEnded: Story = { args: { scenario: 'revoked' } };
+// South pier loses passage access on confirmation. In North pier compare both gate entries.
+export const ChoosePassage: Story = { args: { scenario: 'choosePassage' } };
 export const BacklinkVisit: Story = { args: { scenario: 'backlinks' } };
 export const LinkedNotes: Story = { args: { scenario: 'linked' } };
 export const Notebook: Story = { args: { scenario: 'notebook' } };

@@ -12,6 +12,7 @@ import { type EpisodeName, EpisodeTitle, EpisodeLink } from './episode-return';
 
 export type FileReview = {
   file: EpisodeFile | null;
+  prepare?: (() => void) | undefined;
   facts: ReadonlyMap<string, EpisodeName>;
   change: (file: EpisodeFile | null) => void;
 };
@@ -19,10 +20,12 @@ export type FileReview = {
 export function EpisodeFiles({
   rows,
   parent,
+  prepare,
   change,
 }: {
   rows: ChecklistRow[];
   parent: string;
+  prepare?: FileReview['prepare'];
   change: FileReview['change'];
 }) {
   const [error, setError] = useState('');
@@ -52,21 +55,28 @@ export function EpisodeFiles({
         {m.library_episode_file_heading()}
       </LibraryDisclosureSummary>
       <p>{m.library_episode_file_private()}</p>
-      <Button
-        type="button"
-        className="ui-control"
-        variant="outline"
-        onClick={() => {
-          try {
-            downloadLocalBlob(episodeFileBlob(rows, parent), 'rezics-episodes.json');
-            setStatus(m.library_export_check_downloads());
-          } catch {
-            setStatus(m.library_export_save_failed());
-          }
-        }}
-      >
-        {m.library_episode_file_save()}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className="ui-control"
+          variant="outline"
+          onClick={() => {
+            try {
+              downloadLocalBlob(episodeFileBlob(rows, parent), 'rezics-episodes.json');
+              setStatus(m.library_export_check_downloads());
+            } catch {
+              setStatus(m.library_export_save_failed());
+            }
+          }}
+        >
+          {m.library_episode_file_save()}
+        </Button>
+        {prepare && (
+          <Button type="button" className="ui-control" variant="outline" onClick={prepare}>
+            {m.library_episode_pages_open()}
+          </Button>
+        )}
+      </div>
       {status && <p role="status">{status}</p>}
       <ImportFileField
         label={m.library_episode_file_open()}
@@ -88,6 +98,12 @@ export function FileEvidence({ mark }: { mark?: FileMark | undefined }) {
     mark && (
       <span className="block text-muted-foreground wrap-anywhere">
         {m.library_episode_file_source()} · <bdi>{mark.label || mark.id}</bdi>
+        {mark.label && mark.reference && (
+          <>
+            {' '}
+            · <bdi className="inline-block max-w-full wrap-anywhere">{mark.reference}</bdi>
+          </>
+        )}
       </span>
     )
   );

@@ -6,6 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { blockCitationOptions } from '../block-citation-options';
 import { focusPassage } from '../scroll-to-passage';
+import { stillMatches, type Lookup } from './find';
 import { PassageNavigation } from './passages';
 import { KnowledgeCitation } from '../page';
 import type { KnowledgeReadRequest } from '../public-address';
@@ -54,12 +55,14 @@ export function SeriesReading({
   count,
   block,
   order,
+  lookup,
   navigate,
 }: {
   request: KnowledgeReadRequest;
   index: number;
   count: number;
   block: string | undefined;
+  lookup: Lookup | null;
   order: readonly { request: KnowledgeReadRequest }[] | null;
   navigate: (index: number | null, block?: string) => void;
 }) {
@@ -71,6 +74,8 @@ export function SeriesReading({
   const note = read?.document;
   const bar = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  const phrase = lookup?.selected?.index === index && lookup.selected.block === block ? lookup.phrase : null;
+  const returnLabel = lookup ? m.knowledge_find_return() : m.knowledge_series_contents();
   const last = index === count - 1;
 
   const retry = useCallback(() => {
@@ -141,7 +146,9 @@ export function SeriesReading({
     resume.current = null;
     // Locators belong to the rendered public body, never to an inspected source or the private outline.
     const index =
-      target && note && block ? blockCitationOptions(target, note).findIndex((item) => item.id === block) : -1;
+      target && note && block && (!phrase || stillMatches(note.body, block, phrase))
+        ? blockCitationOptions(target, note).findIndex((item) => item.id === block)
+        : -1;
     setSelected(note && block ? index : null);
     const marker =
       index >= 0 && block ? target?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block)}"]`) : null;
@@ -174,7 +181,7 @@ export function SeriesReading({
     target?.scrollIntoView({ block: 'start' });
     heading?.focus({ preventScroll: true });
     return clear;
-  }, [read, note, block]);
+  }, [read, note, block, phrase]);
 
   return (
     <article
@@ -186,11 +193,23 @@ export function SeriesReading({
         className="sticky top-(--shell-header-height) z-10 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border bg-background py-1"
       >
         <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => navigate(null)}>
-          <ListOrdered aria-hidden />
-          {m.knowledge_series_contents()}
+          <ListOrdered aria-hidden className={lookup ? 'hidden sm:block' : undefined} />
+          {lookup && (
+            <span aria-hidden className="sm:hidden">
+              {m.search_results()}
+            </span>
+          )}
+          <span className={lookup ? 'sr-only sm:not-sr-only' : undefined}>{returnLabel}</span>
         </Button>
         <span className="me-auto text-sm tabular-nums text-muted-foreground">
-          {m.knowledge_series_position({ current: index + 1, count })}
+          {lookup && (
+            <span aria-hidden className="sm:hidden">
+              {index + 1} / {count}
+            </span>
+          )}
+          <span className={lookup ? 'sr-only sm:not-sr-only' : undefined}>
+            {m.knowledge_series_position({ current: index + 1, count })}
+          </span>
         </span>
         {note && (
           <PassageNavigation
@@ -211,7 +230,9 @@ export function SeriesReading({
         )}
       </div>
       <header className="space-y-3">
-        {note && block && selected === -1 && <p role="status">{m.knowledge_backlinks_missing()}</p>}
+        {note && block && selected === -1 && (
+          <p role="status">{phrase ? m.guide_stale_results() : m.knowledge_backlinks_missing()}</p>
+        )}
         <PageHeading
           tabIndex={-1}
           className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
@@ -263,7 +284,7 @@ export function SeriesReading({
           className={knowledgeControl + ' ms-auto'}
           onClick={() => navigate(last ? null : index + 1)}
         >
-          {last ? m.knowledge_series_contents() : m.knowledge_series_next()}
+          {last ? returnLabel : m.knowledge_series_next()}
           {last ? <ListOrdered aria-hidden /> : <ArrowRight aria-hidden />}
         </Button>
       </nav>

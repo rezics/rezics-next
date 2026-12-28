@@ -6,6 +6,7 @@ import {
   type Comparison,
   type Matches,
 } from './memo-import-overlap';
+import { taskLayout } from './memo-import-tasks';
 import { documentText } from '@rezics/document';
 import type { RecordedCopy, RecordProposal } from './memo-import-record';
 import type { MemoIntent, MemoOrganization, MemoOutcome, MemoReceipt } from './memo';
@@ -47,7 +48,7 @@ type State = {
   working?: 'reading' | 'comparing' | 'checking' | 'saving' | 'stopping' | undefined;
   comparison?: Comparison;
   compareFailed?: boolean;
-  saved: ReadonlyMap<number, { copy: Copy; receipt: MemoReceipt; verified?: 'same' | 'changed' | 'unavailable' }>;
+  saved: ReadonlyMap<number, RecordedCopy & { copy: Copy }>;
   edits: ReadonlyMap<number, Edit>;
   selected: ReadonlySet<number>;
   results: ReadonlyMap<number, Result>;
@@ -250,7 +251,9 @@ export class MemoImportVisit {
           const variants = copyTexts(row, documentText(row.preview!.body));
           const match = variants.indexOf(documentText(detail.body));
           if (match < 0) verified = 'changed';
-          addedLine = match === 1;
+          else if (match >= 2) verified = taskLayout(detail.body) ? 'changed' : 'markers';
+          else if (taskLayout(detail.body) !== taskLayout(row.preview!.body)) verified = 'changed';
+          addedLine = match === 1 || match === 3;
         }
       }
       this.job = undefined;
@@ -284,6 +287,7 @@ export class MemoImportVisit {
           !row.reply &&
           !row.attachment &&
           !row.literal &&
+          !row.orderedMarkers &&
           !row.invalidDate &&
           !row.invalidPin &&
           !row.omittedTags,

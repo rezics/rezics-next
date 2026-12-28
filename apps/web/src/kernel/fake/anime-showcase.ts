@@ -20,6 +20,7 @@ import {
   animeContext,
   animeDigest,
   animeEpisodes,
+  animeFileExtras,
   animeGlobal,
   animeId,
   animePageSubjectRead,
@@ -75,6 +76,9 @@ export type AnimeScenario =
   | 'rich'
   | 'mixed-episode-positions'
   | 'checklist-pages'
+  | 'episode-file'
+  | 'episode-file-loss'
+  | 'episode-file-retry'
   | 'episode-return'
   | 'episode-search'
   | 'realm-fallback'
@@ -95,11 +99,13 @@ type ProgressState = {
   completedAt: string | null;
 };
 const progress = new Map<string, ProgressState>();
-const seasonEpisodes = animeEpisodes.filter((episode) =>
+const regularSeason = animeEpisodes.filter((episode) =>
   episode.statements['schema:isPartOf']?.some(
     ({ value }) => value.type === 'value' && value.content === animeSeasons[0]!.id,
   ),
 );
+let seasonEpisodes = regularSeason;
+let fileContinuationReads = 0;
 const marks = new Set<string>();
 const markReceipts = new Map<string, { revision: number; body: string }>();
 const progressReplays = new Map<string, ReturnType<typeof animeProgressSession>>();
@@ -140,6 +146,9 @@ function activeState(id: string) {
 }
 export function selectAnimeShowcase(next?: AnimeScenario) {
   scenario = next;
+  fileContinuationReads = 0;
+  seasonEpisodes =
+    next === 'episode-file' || next === 'episode-file-loss' ? [...regularSeason, ...animeFileExtras] : regularSeason;
   failureShown = false;
   checklistFailure = undefined;
   filmReaction = null;
@@ -151,6 +160,10 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   // Exact marks leave a gap and remain independent of the three-episode scalar.
   marks.add(seasonEpisodes[0]!.id);
   marks.add(seasonEpisodes[2]!.id);
+  if (seasonEpisodes !== regularSeason) {
+    marks.add(seasonEpisodes[15]!.id);
+    marks.add(seasonEpisodes[23]!.id);
+  }
   if (scenario === 'episode-return') marks.add(seasonEpisodes[15]!.id);
   if (scenario === 'episode-search') {
     for (const episode of seasonEpisodes.slice(0, 20)) marks.add(episode.id);
@@ -294,7 +307,11 @@ const mixedEpisodePositions = new Map<string, string[]>([
 
 /** Membership assertions supply both directions. Array order is the fixture's native order. */
 export function animeRelationRows(id: string, property: string, inverse: boolean, locale = 'en') {
-  const owners = inverse ? animeSubjects : [animeSubjectMap.get(id)!];
+  const owners = inverse
+    ? seasonEpisodes !== regularSeason
+      ? [...animeSubjects, ...animeFileExtras]
+      : animeSubjects
+    : [animeSubjectMap.get(id)!];
   return owners.flatMap((owner) =>
     (owner.statements[property] ?? []).flatMap((statement) => {
       if (statement.value.type !== 'value' || typeof statement.value.content !== 'string') return [];
@@ -302,7 +319,11 @@ export function animeRelationRows(id: string, property: string, inverse: boolean
       const target = inverse ? owner.id : statement.value.content;
       if (!animeSubjectMap.has(target)) return [];
       const summary = animeSummary(target, locale);
-      if (scenario === 'episode-return' && inverse && property === 'schema:isPartOf') {
+      if (
+        (scenario === 'episode-return' || seasonEpisodes !== regularSeason) &&
+        inverse &&
+        property === 'schema:isPartOf'
+      ) {
         // Identical catalogue labels and positions can lead to separate episode records.
         if (target === seasonEpisodes[4]!.id) summary.label = animeSummary(seasonEpisodes[3]!.id, locale).label;
         if (target === seasonEpisodes[5]!.id) summary.label = { value: '夜の帰り道', language: 'ja' };
@@ -536,7 +557,7 @@ export function animeProgressSession(id = anime.id, locale = 'en') {
     versionSubjectId: null,
     mode: 'scalar_amount',
     unit: 'episode',
-    total: id === anime.id ? '28' : '22',
+    total: id === anime.id ? '28' : String(seasonEpisodes.length),
     locator: null,
     position: null,
     completedUnitCount: 0,
@@ -763,6 +784,13 @@ export const routes: FakeRoute[] = [
       }
       const cursor = query.get('cursor') ?? undefined;
       const seasonMembership = inverse && property === 'schema:isPartOf' && id === animeSeasons[0]!.id;
+      if (seasonMembership && scenario === 'episode-file-loss' && cursor && ++fileContinuationReads > 1) {
+        return { status: 403, code: 'forbidden' };
+      }
+      // The first continuation fails. Its replacement later changes during file verification.
+      if (seasonMembership && scenario === 'episode-file-retry' && cursor && ++fileContinuationReads === 1) {
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       // A failed continuation can recover to a sparse result with a later visible episode.
       if (seasonMembership && scenario === 'episode-page-recovery' && cursor === 'anime:schema:isPartOf:20') {
         if (failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
@@ -776,6 +804,11 @@ export const routes: FakeRoute[] = [
       }
       // Four short windows let readers retrace this season while another page is still ahead.
       const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));
+      if (seasonMembership && scenario === 'episode-file-retry') {
+        rows.push(rows[0]!);
+        if (fileContinuationReads >= 3)
+          rows[20]!.summary.label = { value: 'Before the Observatory Closes', language: 'en' };
+      }
       const limit = Number(query.get('limit') ?? 12);
       const page = windowOf(rows, checklist ? Math.min(limit, 6) : limit, property, cursor);
       const withheld = seriesMembership && scenario === 'withheld-episodes';
@@ -990,9 +1023,11 @@ export const routes: FakeRoute[] = [
           completed: marks.has(episodeSubjectId),
           membership: 'member',
           ordinal:
-            scenario === 'episode-return' && episodeSubjectId === seasonEpisodes[15]!.id
+            (scenario === 'episode-return' || seasonEpisodes !== regularSeason) &&
+            episodeSubjectId === seasonEpisodes[15]!.id
               ? 'SP 1'
-              : scenario === 'episode-return' && episodeSubjectId === seasonEpisodes[4]!.id
+              : (scenario === 'episode-return' || seasonEpisodes !== regularSeason) &&
+                  (episodeSubjectId === seasonEpisodes[4]!.id || episodeSubjectId === animeFileExtras[2]!.id)
                 ? '4'
                 : String(seasonEpisodes.findIndex(({ id }) => id === episodeSubjectId) + 1),
         })),

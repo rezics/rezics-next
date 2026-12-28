@@ -1,3 +1,4 @@
+import type { LiveHead } from './backlinks-read';
 import type { QueryClient } from '@tanstack/react-query';
 import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
 import type { AuthoringLocation } from '../threads/authoring-departure';
@@ -16,6 +17,12 @@ export type ReferenceRepairSelection = Readonly<{
   sourceBlockId?: string;
   target: Omit<ExactTarget, 'blockId'>;
 }>;
+
+export type BacklinkSelection =
+  | ReferenceRepairSelection
+  | (Omit<ReferenceRepairSelection, 'target'> & {
+      target: { kind: 'document'; documentId: string; observed: LiveHead };
+    });
 
 type Expected = { viewer: string; csrfToken: string };
 type Handoff = {
@@ -94,7 +101,7 @@ export function referenceRepairNavigationContext({ pathname, search }: Authoring
 
 /** The admitted source head owns the locator, including the old target block. */
 export function selectedSourceReference(
-  selection: ReferenceRepairSelection,
+  selection: BacklinkSelection,
   viewer: string,
   head: KnowledgePrivateHead,
 ): KnowledgeReference | null {
@@ -108,10 +115,11 @@ export function selectedSourceReference(
     return null;
   const reference = head.references?.find((candidate) => candidate.id === selection.referenceId);
   const target = reference?.target;
-  return reference &&
-    reference.role === selection.role &&
-    reference.sourceBlockId === selection.sourceBlockId &&
-    target?.kind === 'revision' &&
+  if (!reference || reference.role !== selection.role || reference.sourceBlockId !== selection.sourceBlockId)
+    return null;
+  if (selection.target.kind === 'document')
+    return target?.kind === 'document' && target.documentId === selection.target.documentId ? reference : null;
+  return target?.kind === 'revision' &&
     target.documentId === selection.target.documentId &&
     target.revisionId === selection.target.revisionId &&
     target.sha256 === selection.target.sha256

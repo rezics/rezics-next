@@ -10,7 +10,8 @@ import { collectionViewerActionHref } from '../../../../subject/collection-retur
 import { subjectViewHref } from '../../../../subject/subject-href';
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { useCollectionDraftNavigation } from '../../editor/collection-draft-navigation';
-import { memberTarget, memberTitle } from '../../collection-resource';
+import { readingSession } from './session-file';
+import { PreparationDownload } from './session-file-review';
 import { readingDate, type ReadingTarget } from '../../reading-schedule';
 import type { SharedCollectionMember } from './guide-start-query';
 import {
@@ -33,19 +34,9 @@ export function SessionPreparation({
 }) {
   const [open, setOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const { collection, member } = page;
-  const source = memberTarget(member);
-  if (!member.id || !source) return null;
-  const session: Session = {
-    id: member.id,
-    collectionId: collection.id,
-    guide: collection.title,
-    title: memberTitle(member),
-    chapter: target.chapter,
-    day: target.day,
-    target: source.family + '/' + source.id,
-  };
-  const { subject } = member;
+  const session = readingSession(page, target);
+  if (!session) return null;
+  const { subject } = page.member;
   const contents =
     subject &&
     literaryReaderType(subject.type, subject.types) &&
@@ -233,6 +224,10 @@ function Preparation({
           {result === 'full' ? m.collection_session_full() : m.collection_session_error()}
         </p>
       )}
+      <PreparationDownload
+        row={retargeted && previous ? previous : { ...session, finished, question }}
+        earlier={!retargeted && (dirty || moved) ? previous : undefined}
+      />
     </div>
   );
 }

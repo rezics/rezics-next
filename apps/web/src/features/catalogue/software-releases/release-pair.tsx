@@ -138,7 +138,7 @@ export function FileChoice({
             }}
           />
           <Button
-            className={action}
+            className={decision ? 'ui-control-sm' : action}
             variant="outline"
             type="button"
             onClick={() => {

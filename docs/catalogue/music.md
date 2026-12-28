@@ -87,6 +87,21 @@ Context, Realm, language and definitions. The sheet keeps identifiers, direction
 reading, page number and optional cursor. It stores no labels, evidence or
 spoiler reveals. If tab storage is blocked the list still works without saving changes.
 
+### Update a saved location
+
+**Retry** checks the saved pages. If a credit has moved, close the sheet and
+browse the current list. Choose **Start again** if the list changed. At the
+exact credit, open **Update cue** with its sheet number. Check the time, cut,
+citation and proposed page. **Cancel** keeps the old location. **Use this page**
+changes where that cue opens and keeps its place in the sheet, even at six entries.
+Reopen the sheet to follow the credit. [Why the slot matters](../research/product-visits/creditmove.md)
+
+Confirmation reads only the proposed page once under the current reader and
+catalogue scope. Require the same visible holder, statement and target, a unique
+match, the displayed reading and an unchanged tab selection. A hidden, ambiguous,
+changed or unavailable result leaves the selection alone. A new statement needs
+its own choice. No search by time or title and no automatic page walk.
+
 ## Imported albums and their editions
 
 Use the [imported profile rules](imports.md#imported-music-and-screen-profiles) to distinguish

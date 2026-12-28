@@ -1,5 +1,9 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
+import { searchSessionOwner } from '../../search/search-session-owner';
+import { useSession } from '../../session/query';
+import { useSavedDishes } from './recipe-guide';
+import { SavedDishList } from './recipe-saved-dishes';
 import { RecipeCookMode } from './recipe-cook-mode';
 import { recipeMethod, type ReadMethod } from '../pages/recipe-publication/guide';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -29,17 +33,20 @@ function IngredientName({ children, lang }: LinkProps) {
   return <span lang={lang}>{children}</span>;
 }
 
-export function RecipeCookingList({
-  read,
-  locale,
-  showOriginal,
-  readMethod,
-}: {
+type CookingProps = {
   read: Extract<RecipeRead, { ok: true }>;
   locale: string;
   showOriginal: (id: string) => void;
   readMethod?: ReadMethod | undefined;
-}) {
+};
+
+export function RecipeCookingList(props: CookingProps) {
+  const owner = searchSessionOwner(useSession());
+  return <CookingVisit key={owner ?? 'unknown'} {...props} owner={owner} />;
+}
+
+function CookingVisit({ read, locale, showOriginal, readMethod, owner }: CookingProps & { owner: string | null }) {
+  const saved = useSavedDishes(owner);
   const o = { locale: locale as never };
   const help = useId();
   const [open, setOpen] = useState(false);
@@ -61,6 +68,7 @@ export function RecipeCookingList({
   );
   const list = recipe && cookingList(read, recipe, locale);
   if (!recipe || !list) return null;
+  const title = pickText(recipe.subject.labels, locale).text;
   const { rows, partial, base } = list;
   const servings = target ?? base;
   const invalid = servings !== undefined && !validServings(servings);
@@ -262,7 +270,31 @@ export function RecipeCookingList({
               position={position}
               move={move}
               invalid={invalid}
-              title={pickText(recipe.subject.labels, locale).text}
+              title={title}
+              cooking={{ input, active, checked }}
+              saved={saved}
+              fresh={
+                position === undefined &&
+                !active &&
+                target === undefined &&
+                !checked.size &&
+                sides.every(
+                  (side) =>
+                    !versions[side].name && !versions[side].notes && !Object.keys(versions[side].amounts).length,
+                )
+              }
+              restore={(dish) => {
+                setTarget(dish.servings ?? undefined);
+                setChecked(new Set(dish.rows.filter((row) => row.checked).map((row) => row.id)));
+                if (dish.side) {
+                  const amounts = Object.fromEntries(
+                    dish.rows.flatMap((row) => (row.amount ? [[row.id, row.amount]] : [])),
+                  );
+                  edit(dish.side, { amounts });
+                }
+                setActive(dish.side ?? undefined);
+                move(dish.locator);
+              }}
             >
               {() => (
                 <>
@@ -289,6 +321,12 @@ export function RecipeCookingList({
                 </>
               )}
             </RecipeCookMode>
+          )}
+          {!comparing && <SavedDishList saved={saved} recipe={recipe.subject.id} title={title} locale={locale} />}
+          {saved.failed && (
+            <p role="status" className="text-sm">
+              {m.recipe_guide_failed({}, o)}
+            </p>
           )}
           <p id={help} className={comparing && base && !invalid ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {invalid ? (

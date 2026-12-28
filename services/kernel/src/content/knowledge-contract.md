@@ -15,10 +15,10 @@ organization cannot open a memo. Responses use private, no-store caching and the
 | --- | --- |
 | POST collection | Save one nonblank text-profile snapshot, up to 2 MiB of canonical bytes. The owner route receives a memo, version and first revision. |
 | GET collection | Page through active memos by capture time or request `state=trashed` for restorable memos by deletion time. |
-| POST collection:search | Read an active page by capture range, pin, tag and literal text. Keep private filters in the JSON body. |
+| POST collection:search | Read an active page by capture range, pin, tag, tasks and literal text, or request a label page, day counts or one direction of private references. Keep private criteria in the JSON body. |
 | GET entry | Read the active head or an exact `revisionId` with its digest, current memo version and currently readable link slots. |
 | GET entry/history | Page through immutable save summaries by save time. |
-| PUT entry | Send `expectedVersionId` and one or more of body, link, pinned and tags. Preserve omitted fields. |
+| PUT entry | Send `expectedVersionId` with body, Subject link, pinned or tags in any combination, or with a single private memo relation. Preserve omitted fields. |
 | POST entry:trash or entry:restore | Send `expectedVersionId`. Change the version while keeping the same revision. |
 
 [Commands](memos/commands.ts) lock the owner and, for an existing memo, its current head before replay.
@@ -57,6 +57,31 @@ one prior body and writes one complete revision. Storage grows with all saved by
 [Lifecycle](erasure-contract.md) drains the revisions in bounded steps. The
 [native cases](../../test/content/knowledge-memo.test.ts) exercise retries, time ties, withdrawn targets
 and restore conflicts.
+
+### Follow private memo references
+
+To link a saved correction to a survey, send the correction's current `expectedVersionId` and
+`relation: { add: targetMemoId, expectedTargetVersionId }`. To remove that one link send the
+source version and `relation: { remove: relationId }`. A relation occupies the whole change.
+Adding [locks both heads](memos/commands.ts) in ID order within one owner and route. Replay
+the authorized receipt before checking a fresh addition against both active versions. A
+changed version requires another review (412). A missing endpoint or absent removal gives 404.
+A self-link or [duplicate pair](memos/add-relation.sql) gives 400. A successful change advances
+the source version and keeps its body revision. A new addition after removal has its own ID,
+so an old [removal](memos/remove-relation.sql) cannot remove the replacement.
+
+Use `relations: { memoId, direction }` in the search body with only optional `cursor` and `limit`.
+`outgoing` lists targets. `incoming` lists sources. The result has empty top-level `items`,
+`examined`, `next` and `relations: { versionId, items: [{ relationId, memo }] }`. The active
+focal version and current peer summaries come from one authorized snapshot. The cursor binds
+the private reader, operation, focal memo, direction, limit and partition epoch.
+
+Each [direction](memos/relation-page.sql) seeks by relation time and ID descending, takes 20
+raw rows by default (maximum 50) plus one lookahead, and reads at most one summary per row.
+An unavailable target leaves its removable relation ID with `memo: null`. A missing source is
+omitted. Twenty trashed sources can fill the first page. Continue with `next` even on an empty
+page. Only null ends the walk. Restart to pick up additions and restorations above the cursor.
+Incoming references and endpoint visibility can change without advancing the focal version.
 
 ### Organize and find a private memo
 
@@ -173,6 +198,27 @@ Hidden rows consume the same scan budget. An extra eligible child resumes the pa
 placement. Exhausting the scan with more candidates resumes after the last examined placement, even on an
 empty page. These bounds describe returned rows and ancestry queries. Physical join work depends on the plan.
 The [lifecycle case](../../test/content/knowledge-lifecycle.test.ts) covers the parent query count across a cursor.
+
+### Private document backlinks
+
+[Backlinks](knowledge-backlinks.ts) uses the existing account read on
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents/{documentId}/backlinks`.
+Require exactly one selector. With `revisionId`, match saved revision references by document, revision,
+digest and valid optional target block. Include verified copy provenance. With `scope=live`, match only
+`document` references by document ID. The [target lookup](knowledge-backlink-target.sql) returns the
+current saved revision and digest for comparison in this mode. Only this response carries
+`target.scope=live`. A later save moves the observed head without changing the link.
+
+Require the current owner of both notebooks and an eligible target. Scan only the chosen
+`sourceNotebookId` (defaults to the target notebook). Materialize at most 128 document keys and one
+lookahead in ID order. Read eligible current source heads and return at most 50 matching documents,
+each with its own revision, digest and up to 64 reference occurrences. No bodies or excerpts travel
+in the list. Resume after the last returned match on result overflow or the last examined key on scan
+overflow, even with no matches. Bind the cursor to the selector, address, source notebook and limit.
+Reject a changed source structure, anchor epoch or live target head as stale. Each request takes its
+own snapshot. Source edits can change matches between reads, including behind the cursor.
+[Live links in Notes](../../../../docs/knowledge/references.md#live-links-to-this-page) describes the
+separate source and target checks before a writer relies on an occurrence.
 
 ### Trash and restore lifecycle
 

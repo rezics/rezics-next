@@ -189,7 +189,14 @@ Filter by source information or decision. Skip, revisit a skip, keep a draft and
 or review a single viewing. The next row follows that filter and wraps around. After a save,
 drafts take priority. Reusing the last selected film requires an explicit choice on another
 row with the same title and known year. Choose the version and date independently on each row.
-Drafts and skips stay here until you clear the file or leave. They never run as a batch.
+Drafts and skips stay here when you close the dialog. They never run as a batch.
+
+[Leaving a film review](../research/product-visits/screenexit.md) counts kept and restored drafts
+and skips across the whole CSV, even when a filter hides them. Clear, Open session and voluntary
+History departure offer to keep working, download private progress or explicitly discard local
+choices. Download leaves the decision open so you can check the file. Skipping a kept draft
+asks before replacing that row alone. A verified session by itself needs no warning. Discarding
+a review never removes journal records. Use Keep draft before leaving a matching form.
 
 One confirmation starts a private minute session with no amount or total, checks its initial
 active revision, completes it and optionally sets the finish at journal revision zero. This can

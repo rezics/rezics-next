@@ -1,94 +1,146 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { findSnapshotPassages, type EditorPassage } from '@rezics/editor';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import type { EditorPassage } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
-import type { MemoDetail, MemoSummary } from './memo';
-import { savedMemoText } from './memo-selection';
+import type { MemoSummary } from './memo';
+import { firstMatch, preview, step, type Destination, type Preview } from './memo-passages';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl } from './workspace';
 
 export type MemoHit = { versionId: string; revisionId: string; passage: EditorPassage };
-type Context = Pick<EditorPassage, 'before' | 'text' | 'after'>;
-type Preview = { context: Context; passage?: EditorPassage } | 'retry' | 'changed' | 'unsupported';
-
-// Match the private projection in Kernel memos/organization.ts. Only exact editor runs can take a selection.
-function preview(row: MemoSummary, detail: MemoDetail, query: string): Preview {
-  const saved = savedMemoText(row, detail);
-  if (saved.state !== 'ready') return saved.state === 'stale' ? 'changed' : 'unsupported';
-  const phrase = query.trim().replace(/\s+/gu, ' ');
-  const term = phrase.toLowerCase();
-  const visible = saved.text.trim().replace(/\s+/gu, ' ');
-  const folded = visible.toLowerCase();
-  const index = folded.indexOf(term);
-  if (index < 0) return 'changed';
-  const [passage] = findSnapshotPassages(detail.body, phrase, 0, 1).passages;
-  if (passage?.text.toLowerCase() === term) return { context: passage, passage };
-
-  // A phrase can bridge paragraphs, repeated whitespace or a case expansion.
-  const line = folded.length === visible.length ? visible : folded;
-  const end = index + term.length;
-  return {
-    context: {
-      before: index > 48 ? '…' + line.slice(index - 48, index).replace(/^[\uDC00-\uDFFF]/, '') : line.slice(0, index),
-      text: line.slice(index, end),
-      after: end + 60 < line.length ? line.slice(end, end + 60).replace(/[\uD800-\uDBFF]$/, '') + '…' : line.slice(end),
-    },
-  };
-}
-
-export function MemoMatch({
-  row,
-  query,
-  operations,
-  open,
-  disabled,
-  refresh,
-}: {
+type Props = {
   row: MemoSummary;
   query: string;
   operations: Pick<MemoOperations, 'read' | 'can' | 'current'>;
   open: (passage?: EditorPassage) => void;
   disabled: boolean;
   refresh: () => void;
-}) {
-  const [result, setResult] = useState<Preview | 'reading'>();
+};
+
+export function MemoMatch(props: Props) {
+  const { row, query, operations } = props;
+  if (!operations.current() || !operations.can('read')) return null;
+  return <Inspection key={JSON.stringify([row.memoId, row.versionId, row.revisionId, query])} {...props} />;
+}
+
+function Inspection({ row, query, operations, open, disabled, refresh }: Props) {
+  const [result, setResult] = useState<Preview>();
+  const [request, setRequest] = useState<{ target: Destination; retry: boolean }>();
   const visit = useRef<AbortController | null>(null);
   useEffect(() => () => visit.current?.abort(), []);
-  async function inspect() {
-    if (!operations.current() || !operations.can('read')) return;
+  const allowed = () => operations.current() && operations.can('read');
+  const expanded = !!result || !!request;
+  const page = typeof result === 'object' && 'passages' in result ? result : undefined;
+  const passage = page?.passages[page.index];
+  const context = typeof result === 'object' && 'text' in result ? result : passage;
+
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (result && !request) panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [result, request]);
+
+  async function inspect(target: Destination) {
+    if (!allowed()) return;
+    if (page && page.cursor === target.cursor) return setResult({ ...page, index: target.index });
     visit.current?.abort();
-    if (result && result !== 'retry') return setResult(undefined);
     const controller = new AbortController();
     visit.current = controller;
-    setResult('reading');
+    setRequest({ target, retry: false });
     const response = await readWithin(
       (signal) => operations.read({ kind: 'read', memoId: row.memoId, resolveLinks: false }, signal),
       controller.signal,
       20_000,
     ).catch(() => ({ state: 'unavailable' as const }));
-    if (!operations.current() || controller.signal.aborted) return;
-    if (response.state !== 'detail')
-      return setResult(response.state === 'missing' || response.state === 'stale' ? 'changed' : 'retry');
-    setResult(preview(row, response.detail, query));
+    if (controller.signal.aborted || !allowed()) return;
+    if (response.state === 'detail') setResult(preview(row, response.detail, query, target));
+    else if (response.state === 'missing' || response.state === 'stale') setResult('changed');
+    else return setRequest({ target, retry: true });
+    setRequest(undefined);
   }
+
+  function toggle() {
+    if (!expanded) return void inspect(firstMatch);
+    visit.current?.abort();
+    setRequest(undefined);
+    setResult(undefined);
+  }
+
+  const previous = page && step(page, -1);
+  const next = page && step(page, 1);
+  const count = page && {
+    current: String(page.cursor.offset + page.index + 1),
+    total: page.count.complete ? String(page.count.seen) : page.count.seen + '+',
+  };
+  const excerpt = context && (
+    <bdi className="min-w-0 flex-1 whitespace-pre-line wrap-anywhere">
+      {context.before}
+      <mark className="rounded-sm bg-primary px-0.5 text-primary-foreground">{context.text}</mark>
+      {context.after}
+    </bdi>
+  );
+
   return (
-    <div className="pb-2 text-sm">
-      <Button type="button" variant="ghost" className={knowledgeControl} aria-expanded={!!result} onClick={inspect}>
-        <ChevronDown aria-hidden className={result ? 'rotate-180' : ''} />
-        {result === 'retry' ? m.knowledge_retry() : m.notes_find_match()}
-      </Button>
-      {result === 'reading' && (
-        <p className="px-2" role="status">
-          {m.knowledge_navigation_preparing()}
-        </p>
-      )}
-      {result === 'retry' && (
-        <p className="px-2" role="alert">
-          {m.knowledge_private_unavailable()}
-        </p>
-      )}
+    <div ref={panel} className="pb-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between">
+        <Button type="button" variant="ghost" className={knowledgeControl} aria-expanded={expanded} onClick={toggle}>
+          <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
+          {m.notes_find_match()}
+        </Button>
+        {count && (previous || next) && (
+          <div className="flex items-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
+              aria-label={m.editor_workbench_previous_match()}
+              disabled={!previous || !!request}
+              focusableWhenDisabled
+              onClick={() => previous && void inspect(previous)}
+            >
+              <ChevronLeft aria-hidden className="rtl:rotate-180" />
+            </Button>
+            <span role="status" className="tabular-nums">
+              <span className="sr-only">{m.editor_workbench_match_count(count)}</span>
+              <bdi aria-hidden dir="ltr">
+                {count.current} / {count.total}
+              </bdi>
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
+              aria-label={m.editor_workbench_next_match()}
+              disabled={!next || !!request}
+              focusableWhenDisabled
+              onClick={() => next && void inspect(next)}
+            >
+              <ChevronRight aria-hidden className="rtl:rotate-180" />
+            </Button>
+          </div>
+        )}
+      </div>
+      {request &&
+        (request.retry ? (
+          <div className="px-2">
+            <p role="alert">{m.knowledge_private_unavailable()}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className={knowledgeControl}
+              onClick={() => inspect(request.target)}
+            >
+              {m.knowledge_retry()}
+            </Button>
+          </div>
+        ) : (
+          <p className="px-2" role="status">
+            {m.knowledge_navigation_preparing()}
+          </p>
+        ))}
       {result === 'unsupported' && (
         <p className="px-2" role="status">
           {m.notes_find_inspect()}
@@ -102,21 +154,21 @@ export function MemoMatch({
           </Button>
         </div>
       )}
-      {typeof result === 'object' && (
-        <button
-          type="button"
-          className="flex w-full items-center gap-2 rounded-lg bg-muted p-3 text-start leading-relaxed hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          disabled={disabled}
-          onClick={() => open(operations.can('revise') ? result.passage : undefined)}
-        >
-          <bdi className="min-w-0 flex-1">
-            {result.context.before}
-            <mark className="rounded-sm bg-primary px-0.5 text-primary-foreground">{result.context.text}</mark>
-            {result.context.after}
-          </bdi>
-          <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-        </button>
-      )}
+      {!request &&
+        excerpt &&
+        (passage && operations.can('revise') ? (
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-lg bg-muted p-3 text-start leading-relaxed hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+            disabled={disabled}
+            onClick={() => allowed() && operations.can('revise') && open(passage)}
+          >
+            {excerpt}
+            <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+          </button>
+        ) : (
+          <p className="rounded-lg bg-muted p-3 leading-relaxed">{excerpt}</p>
+        ))}
     </div>
   );
 }

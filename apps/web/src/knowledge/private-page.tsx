@@ -2134,13 +2134,51 @@ function PrivateKnowledgeEditor({
       setDocumentDraft({ ...documentDraft, body, title });
       setEditorGeneration((value) => value + 1);
     }
+    // A first append changes the first-save audience of an otherwise ordinary draft.
+    // Check the reviewed owner destination again. Only the guarded create can settle a concurrent grant.
+    const canAppendMemo =
+      canUseSource &&
+      !canStartFromSource &&
+      documentDraft.body.profile === 'blocks' &&
+      (!!lastMemoId || (access.metadata === 'available' && !!operations.readNotebook));
+    async function checkMemoDestination() {
+      if (!saveLocation || !currentWriting() || !operations.readNotebook || access.metadata !== 'available')
+        return 'failed' as const;
+      const { notebookId, notebookTitle, subjectId, parentPlacementId, structureRevisionId } = saveLocation;
+      const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
+      const info = await operations.readNotebook(notebookId, expected);
+      if (info.state !== 'ready') return 'failed' as const;
+      if (
+        info.metadata.notebookId !== notebookId ||
+        info.metadata.subjectId !== subjectId ||
+        info.metadata.title !== notebookTitle
+      )
+        return 'location' as const;
+      if (info.metadata.unshared !== true) return 'shared' as const;
+      if (access.readOutline === 'available') {
+        if (!currentWriting() || !access.memoReader?.current()) return 'failed' as const;
+        const result = await operations.readOutline({ notebookId, parentPlacementId, cursor: null }, expected);
+        if (result.state !== 'ready') return 'failed' as const;
+        if (
+          result.page.notebookId !== notebookId ||
+          result.page.parentPlacementId !== parentPlacementId ||
+          result.page.structureRevisionId !== structureRevisionId
+        )
+          return 'location' as const;
+      }
+      return undefined;
+    }
+
     function appendMemo(passage: DocumentSnapshot, { memoId }: { memoId: string }) {
       // Keep the mounted editor and its history. Only the exact draft seen at confirmation can accept the passage.
-      if (!canUseSource || !requireUnshared || !lastMemoId || !currentWriting() || !access.memoReader?.current())
+      if (!canAppendMemo || !saveLocation || !currentWriting() || !access.memoReader?.current())
         return 'draft' as const;
       const reviewed = documentDraft.body;
       if (!fitsMemoAppend(reviewed, passage)) return 'large' as const;
       if (!appendMemoBlocks.current?.(reviewed, passage.doc.content ?? [])) return 'draft' as const;
+      // This stays protected even after undo. Redo can restore the copied text.
+      setReviewedLocation(saveLocation);
+      setRequireUnshared(true);
       setLastMemoId(memoId);
     }
     const changeable = canChooseExisting || access.createNotebook === 'available';
@@ -2219,9 +2257,9 @@ function PrivateKnowledgeEditor({
         <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-1">
           {canUseTemplate && !requireUnshared && !documentFrozen && !documentReceipt ? (
             <KnowledgeTemplatePicker locale={locale} disabled={editorPending} onSelect={applyTemplate} />
-          ) : canUseSource && requireUnshared && lastMemoId && saveLocation && access.memoReader ? (
+          ) : canAppendMemo && saveLocation && access.memoReader ? (
             <InsertSavedMemo
-              key={access.memoReader.key}
+              key={JSON.stringify([access.memoReader.key, saveLocation])}
               locale={locale}
               reader={access.memoReader}
               destination={saveLocation}
@@ -2229,6 +2267,8 @@ function PrivateKnowledgeEditor({
               subjectIds={subjectIds}
               retire={retire}
               lastMemoId={lastMemoId}
+              passage={lastMemoId ? undefined : memoPassage}
+              checkDestination={lastMemoId ? undefined : checkMemoDestination}
               draft={documentDraft.body}
               disabled={editorPending}
               insert={appendMemo}

@@ -294,9 +294,15 @@ const films = [
     ),
   ]),
 );
-let review: { firstPages: number } | undefined;
+let review: { firstPages: number; persistent: boolean } | undefined;
 export function narrowSceneReview() {
-  const current = { firstPages: 0 };
+  return scenePages(false);
+}
+export function relocateSceneReview() {
+  return scenePages(true);
+}
+function scenePages(persistent: boolean) {
+  const current = { firstPages: 0, persistent };
   review = current;
   return () => {
     if (review === current) review = undefined;
@@ -397,13 +403,13 @@ export const musicPlaylists = {
 export const routes = catalogueRoutes({
   items,
   listing: (subject, query) => {
-    // The second use moves outside the saved window for one review.
+    // The second use moves outside the saved window for one review or the rest of the visit.
     if (
       review &&
       subject === musicSubjects.recording &&
       query.get('property') === 'rezics:usesMusic' &&
       !query.has('cursor') &&
-      ++review.firstPages === 2
+      (++review.firstPages === 2 || (review.persistent && review.firstPages > 2))
     )
       return { limit: 1 };
     if (

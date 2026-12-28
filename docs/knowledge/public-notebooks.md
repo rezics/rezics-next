@@ -53,6 +53,32 @@ Formatting, spoilers, media and footnotes are outside the text comparison.
   the newly reviewed link. An earlier link still requests the earlier publications.
   See [when to keep a maintained site](../research/product-visits/republish.md).
 
+## Find text across the selection
+
+Open **Contents** in a shared public notebook. Enter a phrase from one passage
+and press Enter or **Search**. This checks the selected publications in order.
+For example, *Ana Bell* can appear in the correction under the third note even
+when its title also belongs to the first and neither excerpt mentions her.
+Use the position, revision code and excerpt to choose a passage. Each note
+has its own result pages. [Why keep the order?](../research/product-visits/seriesfind.md)
+
+The [search](../../apps/web/src/knowledge/series/find.ts) matches one continuous
+run of visible text within a heading, paragraph or code block. It normalizes
+Unicode and whitespace and ignores case. Each matching block contributes one
+result. Spoilers and inline objects interrupt a phrase. Publication titles,
+footnotes, hidden text and referenced sources are outside the search.
+An unavailable note keeps its place without a title or results. **Read again**
+rechecks the selection. A missing publication cannot be replaced by a newer one.
+
+Opening a result checks the exact publication again and locates the block by
+ID. If the passage no longer matches, the reader warns you and leaves it
+unselected. **Return to results** (**Results** on the phone toolbar)
+checks the order again and restores the selected result when available,
+even after a trip to the next note. Browser Back from the opened result
+also returns to the search. **Clear search** or Escape in the field
+restores Contents. The phrase and result pages stay in this visit only.
+Sharing a passage still requires the [usual choice](#read-and-cite-one-note).
+
 ## Read and cite one note
 
 Open a shared [notebook](../../apps/web/src/routes/knowledge/series.tsx) at
@@ -154,6 +180,20 @@ changing position or returning to the reading tab costs one anonymous read of
 the selected citation. Only that body is retained. The reader uses the public
 reference manifest and public media selection. Subject browsing keeps its own
 page and continuation.
+
+The first phrase outside a Contents excerpt used to require opening each
+candidate note. Submitting one line of up to 256 UTF-16 units now makes one
+fresh Contents pass. Typing adds no reads. For each selected citation,
+[readNote](../../apps/web/src/knowledge/series/publications.ts) takes the
+optional phrase and one-based result page. It retains at most five block
+IDs, excerpts and short context labels for that note. The [result list](../../apps/web/src/knowledge/series/results.tsx)
+shows how many blocks matched, or how much of the selection was readable.
+Turning one note's page reads just that publication. Returning uses the same
+Contents pass to rebuild the requested windows. No index, cross-note body
+cache or additional return pass is needed. With a bounded phrase, work is
+linear in the text checked. Temporary space is bounded by one public body.
+The existing four-note limit matters here. A large published library would
+need its own permission-aware search operation.
 
 Previously a guest had to open a separate reader to locate a passage. Opening
 the [passage list](../../apps/web/src/knowledge/series/passages.tsx), resolving

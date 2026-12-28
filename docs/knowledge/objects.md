@@ -9,7 +9,7 @@ A notebook gives its author a way to collect and arrange documents. A reference 
 | Object                | Meaning and authority                                                                             | Important boundary                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Subject               | Semantic identity for a public or otherwise authorized topic, work, character or knowledge object | A subject is not owned by a notebook; attaching notes confers no editorial or publication authority over it |
-| Memo                  | Private text owned by a personal account, with dated revisions and optional links to Subjects       | A memo has no notebook, collaborator, public projection or publication action                                |
+| Memo                  | Private text with dated revisions, Subject links and references to the same person's saved memos | A memo has no notebook, collaborator, public projection or publication action                                |
 | Notebook              | Content-owned routed authoring aggregate, initially owned by one account                          | A product workspace, not another Community Space, Realm, permission engine or private Semantic catalogue    |
 | Document              | Stable authored resource in one notebook; private working head and explicit publication selection | Two documents about the same subject remain different documents                                             |
 | Document revision     | Immutable canonical body, title, language, references, authorship and licence metadata            | Revision identity fixes content, not permanent permission to read it                                        |
@@ -32,7 +32,14 @@ routing and membership contract before creation is offered.
 
 A signed-in person can save one line from Notes without choosing a title, notebook or Subject. The time list
 shows the original capture date and an excerpt of the current text. Editing or linking keeps that date.
-Opening an older save shows the text and links from that save under current permissions.
+Opening an older save shows the text and Subject links from that save under current permissions.
+
+[Link two saved memos](../research/product-visits/memolinks.md) to follow one from the other.
+A correction points to the current survey. The survey shows which corrections refer to it.
+Both belong to the same personal account. The choice stays with the source across edits.
+Changing the link leaves the writing history intact. Copying or exporting the text leaves
+these links behind. Trash hides a target's identity and excerpt and hides incoming links from
+trashed sources. Restoring both ends makes a retained link usable again.
 
 When importing a private copy, you can keep the original date after review. Use that date to find the
 memo in the timeline or a date range. Open it to see both the original date and when you imported it.

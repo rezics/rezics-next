@@ -235,6 +235,19 @@ all document features. `parseStoredDocument` is only for application-owned
 serialized draft storage; authored JSON text must not be inferred as a document
 at an API boundary.
 
+For editable bullet checklists, opt in with `fromMarkdownWithTasks(source, profile)`.
+It returns `{ body, total, checked, orderedMarkers }`. The first two counts cover
+converted tasks at all depths. The last counts recognized markers left as text
+in numbered items. A numbered list admits only ordinary list items and needs a
+positive start. The parser can reject an unrepresentable document. Keep the
+original source for recovery.
+
+Only a list item's first paragraph can qualify. The parser checks the original
+inline spelling and the leading unmarked text before consuming the brackets and
+one separator. Contiguous bullet runs become sibling task and ordinary lists.
+Nested blocks stay with their parent. `fromMarkdown` keeps its usual CommonMark
+behavior. Callers own file limits, link policy, review and save decisions.
+
 Renderers treat documents as untrusted data: use text/attribute APIs, admit safe
 link and media URL schemes, and never execute extension payloads. Content
 validation does not grant authority to a resource reference.

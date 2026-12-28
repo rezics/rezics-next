@@ -38,7 +38,7 @@ when this account created the copy. **Saved** identifies the revision going into
 and date filters use the original date in your local time zone. A memo without a reviewed date uses
 its creation date. Plain text carries no import metadata.
 
-Both formats omit Subject associations, inline link destinations and mention targets. Link text
+Both formats omit Subject associations, connections between memos, inline link destinations and mention targets. Link text
 and typed URLs remain. Mentions become `@`. Reveal spoilers explicitly to include a memo with
 concealed text. Check the filename, size and contents before downloading. The browser can
 accept a request without saving the file. If it does, try again or copy the complete contents
