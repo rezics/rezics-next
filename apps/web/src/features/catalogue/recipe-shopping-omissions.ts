@@ -1,5 +1,7 @@
 import { combineShopping, dishKey, type Dish, type ShoppingLine } from './recipe-shopping';
 
+type Mismatch = 'changed' | 'servings';
+
 function sameMeasure(a: ShoppingLine['measure'], b: ShoppingLine['measure']) {
   if (a.kind === 'fixed' && b.kind === 'fixed') {
     return (
@@ -19,7 +21,7 @@ function sameMeasure(a: ShoppingLine['measure'], b: ShoppingLine['measure']) {
 
 // The v2 file only describes retained uses. A matching slot alone does not establish
 // that those uses still describe the same recipe, quantities or family choices.
-export function omittedIngredients(current: Dish, saved: Dish) {
+export function omittedIngredients(current: Dish, saved: Dish): ShoppingLine[] | Mismatch {
   if (
     dishKey(current) !== dishKey(saved) ||
     current.version !== saved.version ||
@@ -51,7 +53,11 @@ export function omittedIngredients(current: Dish, saved: Dish) {
   return current.lines.filter((row) => row.name && seen.has(row.statement));
 }
 
-export function includeOmitted(dishes: Dish[], current: Dish, selected: Set<string>) {
+export function includeOmitted(
+  dishes: Dish[],
+  current: Dish,
+  selected: ReadonlySet<string>,
+): ReturnType<typeof combineShopping> | Mismatch {
   const saved = dishes.find((item) => dishKey(item) === dishKey(current));
   if (!saved || !selected.size) return 'changed';
   const available = omittedIngredients(current, saved);
