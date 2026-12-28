@@ -14,7 +14,7 @@ import {
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
 import { booksPilotAuthorScopes } from './books-pilot.ts';
 import { migrate } from './database.ts';
-import { mountedWebsiteConfiguration } from './website-composition.ts';
+import { mountedWebsiteConfiguration, registerInferenceReviewer } from './website-composition.ts';
 import { catalogueWebOutputEnv } from '../../../apps/web/scripts/bundled-web-startup.ts';
 import { catalogueLocaleModules } from '../../../apps/web/scripts/paraglide-vite.ts';
 import { websiteWorkerScopes } from '../../../apps/web/scripts/website-configuration.ts';
@@ -946,6 +946,7 @@ export async function assemble(options?: {
       'auth-registration',
       (async () => {
         if (registrationOnly) return;
+        await registerInferenceReviewer(service, actions);
         await service.internal.registerWebsiteClient({
           publicJwks: { keys: [publicKey(keys.website)] } as import('../src/index.ts').PublicJwks,
           redirectUris: [`${origins.web}/auth/callback`],

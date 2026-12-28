@@ -33,6 +33,11 @@ export * from './platform-admin.ts';
 /** The confidential first-party Website registration. */
 export const WEBSITE_CLIENT_ID = 'rezics-website';
 
+/** Publisher workers and inference reviewers use separate native registrations. */
+export function allowedWebsiteScope(scope: string): boolean {
+  return scope !== 'publishing_grant:claim' && scope !== 'inference:reconcile';
+}
+
 /** Nonsecret first-party identity for the two Auth-page self-operation profiles. */
 export const AUTH_PAGE_OPERATION_CLIENT_ID = 'rezics-auth-account-operations';
 export const AUTH_PAGE_OPERATION_SCOPES = Object.freeze({

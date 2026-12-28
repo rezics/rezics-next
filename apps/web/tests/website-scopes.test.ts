@@ -13,6 +13,7 @@ test('configured requests preserve exact action names and deduplicate OpenID sco
   );
   expect(websiteRequestedScopes('openid media:read')).not.toContain('commerce_sale:list');
   const publishing = ['publishing_grant:read', 'publishing_grant:manage', 'publishing_grant:claim'];
+  expect(websiteRequestedScopes('inference:run inference:reconcile')).toBe('openid offline_access inference:run');
   expect(websiteRegistrationScopes(publishing)).toEqual([
     'openid',
     'offline_access',

@@ -7,6 +7,11 @@ Use a disposable test book and synthetic provider evidence for development.
 
 ## Enable the owner
 
+Match the Kernel installation with the [Account deployment](../../services/auth/production.md#optional-hosted-inference).
+The Website registration for hosted use includes quote and run. The staff client
+`rezics-inference-reviewer` carries only the reconciliation scope. The personal [Reading
+tools](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) need no spending or reconciliation scope.
+
 Keep `KERNEL_ECONOMY_INFERENCE` unset to omit the meter, history and staff routes. Set it to
 `recovery` to keep history and staff resolution available while new spending is closed. Both recovery
 and full metering require the installed `KERNEL_ECONOMY_BOOK_ID`, `KERNEL_ECONOMY_NODE` and

@@ -15,7 +15,7 @@ import { issuerOrigin } from '../src/issuer.ts';
 import { hostedWebsiteEndpoints } from '../src/website-origins.ts';
 import { withAuthTransport } from '../src/rate-limit.ts';
 import { sanitizedClientIp } from '../src/turnstile.ts';
-import { mountedWebsiteConfiguration } from './website-composition.ts';
+import { mountedWebsiteConfiguration, registerInferenceReviewer } from './website-composition.ts';
 import { accessActionCatalogue, declaredAccountActions } from '../../kernel/src/access/action-declarations.ts';
 import { vaultGrantorRegistration } from '../../kernel/scripts/vault-grantor.ts';
 
@@ -247,7 +247,10 @@ async function run() {
     return;
   }
 
-  const catalogue = declaredAccountActions();
+  const inference = process.env.AUTH_ECONOMY_INFERENCE;
+  if (inference !== undefined && inference !== 'hosted' && inference !== 'recovery')
+    throw new ConfigurationError('AUTH_ECONOMY_INFERENCE');
+  const catalogue = declaredAccountActions(inference);
   const actions = accessActionCatalogue(catalogue);
   const privateActions = [
     ...Object.values(AUTH_MANAGEMENT_SCOPES).flat(),
@@ -344,6 +347,7 @@ async function run() {
     });
     stopAuth = host.stop;
     service = host.service;
+    await registerInferenceReviewer(service, catalogue);
     if (production.vault) {
       await service.internal.registerVaultClient(production.vault);
       await service.internal.registerClient(vaultGrantorRegistration);

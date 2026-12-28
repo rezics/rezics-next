@@ -12,6 +12,19 @@ export function mountedWebsiteConfiguration(actions: ActionCatalogue) {
   return { scopes, WEBSITE_SCOPES: scopes.join(' ') };
 }
 
+export async function registerInferenceReviewer(auth: AuthService, actions: ActionCatalogue) {
+  const scope = 'inference:reconcile';
+  if (!actions.has(scope)) return;
+  if (actions.get(scope)?.anonymous !== false) throw new Error('Invalid inference reviewer authority');
+  await auth.internal.registerClient({
+    clientId: 'rezics-inference-reviewer',
+    displayName: 'REZICS inference review',
+    scopes: [scope],
+    firstParty: true,
+    mode: 'create-or-match',
+  });
+}
+
 /** Publish only after Auth accepts the exact registration, never before a failed registration. */
 export async function registerWebsiteDeployment(
   auth: AuthService,

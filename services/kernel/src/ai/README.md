@@ -12,7 +12,8 @@ task schemas without mounting these operations.
 Hosted model use is closed by default. Keep it off first-public stacks. An authorized
 installation needs a single [Economy configuration](../../../../docs/economy/inference.md)
 with `KERNEL_ECONOMY_INFERENCE`, a private `KERNEL_INFERENCE_OPENAI_API_KEY` on the Kernel
-listener, and the applicable account permissions. Never put a key in Web, an MCP tool, an
+listener, the [matching Account profile](../../../auth/production.md#optional-hosted-inference)
+and the applicable account permissions. Never put a key in Web, an MCP tool, an
 example, a recorded fixture or the task. The adapter admits a dated model snapshot supporting
 JSON output and between 16 and 32,768 output tokens. The operator chooses and verifies the
 model, region, upstream spend ceiling and rates before enabling the account gate. An account
