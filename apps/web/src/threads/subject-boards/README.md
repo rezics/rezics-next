@@ -156,6 +156,31 @@ disputes. Choose the large print copy of Hollow. Cancel an attempt, move it
 to fifth, inspect the new pairs and undo. Compare an independent answer with
 the same names and confirm ambiguous entries remain excluded.
 
+### Comparing saved copies
+
+[Choosing a copy](../../../../../docs/research/product-visits/savedmatch.md) starts at
+**Saved boards** in standalone Rank or **Compare saved copy** inside Challenge.
+The title in the ordinary picker still opens a replacement. Compare starts with
+the board on screen, including unsaved edits. The Challenge picker offers only
+selection for comparison. Neither path writes a save or changes the editor's
+save target. Both stay inside the same subject-bound workspace. Browser saves
+remain device-wide.
+
+Use the existing bounded picker and its 16-save limit. The short version reference
+helps distinguish rows. On confirmation [read one key](rank-storage.ts) and require
+the reviewed ID and full version. Ignore completion after dismissal, reselection
+or workspace retirement. A missing, changed or unreadable save needs another
+selection. Compare the reviewed snapshot in memory until the reader leaves it.
+Updates after admission never silently rebase a correction.
+
+Use the version rules above, including the two-entry minimum for the working
+board and the 200-entry limit per side. The preview reads saved placements locally.
+Only current entries supply notes and request previews. Reject other formats and
+copies without a shared occurrence. In `pages-rank-snapshot--reading-list`, save two
+copies, change one in another tab during review and check the refusal. Compare
+again, correct the revised edition and undo. Confirm that cancelling retains the
+working title and that adoption leaves both saves alone.
+
 ### Group comparison
 
 [Club comparisons](../../../../../docs/research/product-visits/rankcircle.md) use the

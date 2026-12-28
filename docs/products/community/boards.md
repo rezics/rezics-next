@@ -58,14 +58,25 @@ Challenge files change the entry keys. Keep the editable copy for your own revis
 
 ### Revisit a ranking after reading more
 
-Before changing the board, choose **Review board** → **Download editable board**.
+If you saved a copy in this browser, open **Saved boards** and choose **Compare**
+beside its title. Selecting the title itself opens that board instead. Inside
+**Challenge**, use **Compare saved copy** to keep working on your current answer.
+
+Check the date, short reference and saved placements, then choose **Compare**.
+Your unsaved changes stay under **Yours**. If another tab changed the copy
+before you confirmed, choose it again and review the new version. Once the
+comparison opens, later saves leave it unchanged. Use **Choose another**
+to switch copies. To keep this month’s baseline, give your next version a new
+title and use **Save a copy**. Updating your only save replaces it.
+
+For a file backup, choose **Review board** → **Download editable board**.
 Keep this file private. It includes notes. After editing, open **Challenge** →
 **Compare earlier version** and choose that file. Two editions with the same name
 can trade places because the editable file keeps their individual keys. Renaming
 an entry breaks the match. Use **Compare with a friend’s file** for independently
 downloaded answers, which have fresh keys.
 
-Read from the file to **Yours**. Choose **Moved** to find changes in rank or
+Read from the saved copy or file to **Yours**. Choose **Moved** to find changes in rank or
 in a matching tier scale. Inserting a new favorite can push everything down.
 **Disputed** finds actual reversals and ties on just one side. **On one board**
 shows entries missing from the other board. An **Unplaced** entry still belongs
