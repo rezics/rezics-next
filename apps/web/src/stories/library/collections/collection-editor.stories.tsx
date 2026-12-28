@@ -254,6 +254,14 @@ export const ReadingReplies: Story = {
   render: () => renderEditor('reading-replies'),
 };
 
+export const ShiftDates: Story = {
+  render: () => renderEditor('shift-dates', 'winter'),
+};
+
+export const ShiftConflict: Story = {
+  render: () => renderEditor('shift-conflict', 'winter'),
+};
+
 export const CurateRepeats: Story = {
   name: 'Revisit a work later in the same reading list',
   render: () => renderEditor('notes-duplicates'),

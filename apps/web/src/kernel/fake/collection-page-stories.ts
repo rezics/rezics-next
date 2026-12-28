@@ -1,6 +1,7 @@
 import { isCollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
 import recordedThread from '../recorded/thread.json';
 import recordedPosts from '../recorded/thread-posts.json';
+import { readingShiftMembers, readingShiftPage } from './reading-shift';
 import { storyFollowPoint } from './follow-point';
 import { createSubjectCollectionFixture } from './collection-subject-choice';
 import { documentText, fromPlainText } from '@rezics/document';
@@ -34,6 +35,8 @@ export type CollectionStoryMode =
   | 'one-page'
   | 'distance'
   | 'many-pages'
+  | 'shift-dates'
+  | 'shift-conflict'
   | 'notes-duplicates'
   | 'reading-replies'
   | 'transfer-review'
@@ -135,6 +138,7 @@ const itemIds = members.map((member) => member.id);
 let editorNavigation = false;
 let createdGuide = false;
 let interruptNote = false;
+let shiftWrites = 0;
 
 export function interruptNextGuideNote() {
   interruptNote = true;
@@ -165,6 +169,13 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   destinationMembersUnavailable = false;
   editedCollection = clone(baseCollection);
   editedMembers = clone(members);
+  if (next === 'shift-dates' || next === 'shift-conflict') {
+    shiftWrites = 0;
+    editedMembers = readingShiftMembers();
+    editedCollection.title = 'Winter reading club';
+    editedCollection.description = 'A close reading of Snow Country.';
+    editedCollection.memberCount = editedMembers.length;
+  }
   if (next === 'settings') {
     editedCollection.visibility = 'private';
     editedMembers[0]!.note = 'Return to the train scene before our next meeting.';
@@ -315,6 +326,7 @@ function listResponse(request: Request) {
   const url = new URL(request.url);
   const cursor = url.searchParams.get('cursor');
   const members = editedMembers;
+  if (mode === 'shift-dates' || mode === 'shift-conflict') return readingShiftPage(members, url.searchParams);
   // The last work is available only to the owner. An editor read must never supply the visitor list.
   if (mode === 'settings' && !request.headers.has('authorization'))
     return { status: 200, members: members.filter((member) => member.id !== itemIds[3]), next: null };
@@ -745,6 +757,8 @@ async function writeStory(request: Request) {
   } else {
     const member = editedMembers.find((value) => value.id === match[1]);
     if (!member) return { status: 404, code: 'not_found' };
+    // A structural change elsewhere invalidates the third conditional note write.
+    if (mode === 'shift-conflict' && request.method === 'PATCH' && ++shiftWrites === 3) editedCollection.revision++;
     if (request.method === 'DELETE') {
       if (Number(new URL(request.url).searchParams.get('revision')) !== editedCollection.revision)
         return { status: 409, code: 'conflict' };
