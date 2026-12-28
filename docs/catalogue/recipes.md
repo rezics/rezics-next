@@ -133,7 +133,8 @@ Check off ingredients here or in the ordinary checklist. They share one set of c
   instruction with the current servings, version and checks. Closing the disclosure and
   visiting the shopping list keep the place in this reading. **Start over** starts at the
   first instruction for this visit. **Finish** closes the guide and clears this recipe's
-  place. It leaves ingredient checks alone.
+  place. It leaves ingredient checks alone. If the tab cannot remove the save,
+  the guide stays on the last instruction. Retry **Finish** or **Pause**.
 - **Save dish in tab** keeps this step, the serving count, checked occurrences and the
   active version's letter and numeric adjustments. **Update saved dish** replaces just
   this recipe's saved choices. Use it after changes before switching dishes. To keep
@@ -160,6 +161,23 @@ Check off ingredients here or in the ordinary checklist. They share one set of c
   ingredient statements with their scaling eligibility. A change requires a fresh choice.
   Discard the mounted guide with its checklist on a new reading. No polling, automatic
   saves, background timers or catalogue writes.
+
+#### Recover a saved dish
+
+If the tab cannot read saved dishes or this dish has changed, choose **Reload saved
+dishes**. You can still follow the steps, tick ingredients and pause. Reload checks the
+saved list again. It keeps the open servings, checks and step in place. Review the
+refreshed summary before choosing to update, forget or finish. On an untouched
+reading, **Resume saved dish** can apply the refreshed choices. If you already made
+edits, reopen the recipe in this tab to resume the save. A failed write leaves the
+original save alone. Try the action again.
+
+Read the current reader's tab list before resuming or changing a dish. Treat a missing
+key as an empty list. An unreadable list, malformed entry, duplicate recipe
+or oversized value blocks changes. Compare the selected recipe's entire record with
+the one last shown, including whether a save exists. Keep the latest records for the
+other recipes. Never replay an action on reload. See the
+[interrupted save example](../research/product-visits/dishsave.md).
 
 ### Compare family versions
 
