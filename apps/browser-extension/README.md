@@ -257,6 +257,34 @@ clip removes them from the profile. Other copies and downloads remain.
 No new site access, background fetch or synchronization is involved.
 [Comparison and replacement limits](../../docs/research/product-visits/clipdesk.md)
 
+### Reading note
+
+In [Reading note](http://127.0.0.1:6011/?path=/story/connect-web-clipper--reading-note),
+open **Highlights**, check **Channel log**, choose **Next** and check
+**Listening to the breakwater** at Part 2, Character 446. Open the row
+to verify the evening observation. Cancel either line picker to keep
+the current viewport. Return to **Highlights → Reading note**, move the
+second source up and inspect **Preview** in a narrow panel.
+[Instructions](../../docs/products/applications/connect.md#make-a-reading-note-from-several-articles)
+and [comparison](../../docs/research/product-visits/highlightset.md).
+
+The [selection](src/capture/reading-note.ts) holds at most 32 highlights
+in memory, independent of checked clips. Group by device clip ID in
+first-selection order. Preserve check order within each copy. Review
+reads just these IDs in one transaction. Check revision, both offsets
+and exact text on entry and again before copy, download or share.
+A mismatch blocks the whole action until corrected. Retry a failed
+read with the remaining IDs. No set, clip or draft is written.
+
+Pass only the chosen ranges to the shared Markdown writer. Its numbered
+source headings and access dates let [Notes](../web/src/knowledge/connect-clips.ts)
+read a batch without a page title or URL. Each source citation is optional.
+Offer the full saved address only with its citation and only if the address
+still passes capture rules unchanged. Each private annotation needs its
+own choice. Keep the Subject, clip note, other marks and drafts out of
+both the export and the Notes launch. Review choices expire on return.
+Anyone can still copy visible text or keep a file after the original changes.
+
 ### Storage and return
 
 The [reader](src/capture/reader.tsx) uses half-open UTF-16 ranges in the

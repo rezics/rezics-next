@@ -130,6 +130,10 @@ labels. Changing tags or pins leaves the text history and capture time intact.
 - Open **Pinned** for just those memos. Choose **Newest first** to switch to
   the oldest captures. Use **Filters** for a range of local capture dates,
   including both dates.
+- Choose **Tasks** → **With unfinished tasks** to find a checklist with
+  something left to do. The count includes items under a checked parent.
+  Combine this with a tag, date, pin or phrase. **Any status** clears
+  just the task filter. **With any checklist** shows open and finished lists.
 - Choose a tag below a memo to see other matches without opening that memo
   or replacing your draft. A plus sign and a number reveal more tags.
   Choosing a different tag replaces the first one.
@@ -162,6 +166,18 @@ Open a saved memo and choose **Link a subject**. Search by name or paste a
 catalogue link. Check the selected Subject before confirming. If a linked
 Subject becomes unavailable, you can still edit the memo or remove the link.
 Changing a link leaves your Library alone.
+
+### Finish a checklist
+
+On a new line type `/task` and choose **Checklist**. Write the first item
+and press Enter for the next. Save the memo. A plain example of Markdown
+such as `- [ ] send a count` can also appear in your writing without
+becoming a checkbox.
+
+Open the memo, check an item and **Save**. On a phone choose **Back to list**.
+After the last check, look in **Tasks** → **All tasks done**. If the
+unfinished results are empty, **View completed checklists** keeps the other
+filters for you. To put an item back on your list, clear its check and save.
 
 ## Tag several memos
 

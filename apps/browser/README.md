@@ -152,3 +152,17 @@ Use `checkSavedTabs` with the receipt to inspect only created tab IDs still in s
 assignment counts as a creation. Call `remainingSavedTabs` on a fresh index to exclude changed,
 removed or now-open choices from a second review. Reopening the finder starts a new visit.
 See the [research comparison](../../docs/research/product-visits/tabsresume.md).
+
+### Distinguish note references
+
+Use [noteReferences](src/workspace/note-references.ts) for the note's workspace before filtering,
+including when a different workspace is active. The map reuses the saved folder trail and the
+public link description. The [picker and attached rows](src/workspace/NoteReferences.tsx) share
+that label with the open and detach commands. Only records with identical displayed facts need
+a distinguishing code. Never compare by row number or use private address fields to break a tie.
+
+The picker keeps a checked record through filtering. Before adding, opening or detaching, compare
+the record and displayed location with the latest library. Replacing a file gives it a new key.
+Keep the old key unavailable until the user detaches it. Ordinary note saves still store the IDs
+alone. See [Collect references](../../browser/docs/notes.md#collect-references) and the
+[comparison of two local indexes](../../docs/research/product-visits/referencefolder.md).

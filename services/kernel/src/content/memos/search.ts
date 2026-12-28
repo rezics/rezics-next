@@ -17,10 +17,12 @@ import dayCounts from './day-counts.sql';
 import searchPage from './search-page.sql';
 
 export type MemoSearch = KnowledgePageInput & {
+  relations?: { memoId: string; direction: 'outgoing' | 'incoming' };
   tagLookup?: { prefix: string; after?: string };
   dayBounds?: string[];
   q?: string;
   tag?: string;
+  tasks?: 'open' | 'done' | 'any';
   pinned?: boolean;
   from?: string;
   until?: string;
@@ -64,6 +66,8 @@ export async function countMemoDays(client: AccessClient, route: number, owner: 
 }
 
 export function memoFilters(input: MemoSearch) {
+  const tasks = input.tasks ?? null;
+  if (tasks !== null && tasks !== 'open' && tasks !== 'done' && tasks !== 'any') throw new KnowledgeInvalidInputError();
   const from = input.from === undefined ? null : memoInstant(input.from);
   const until = input.until === undefined ? null : memoInstant(input.until);
   if (from && until && from >= until) throw new KnowledgeInvalidInputError();
@@ -79,6 +83,7 @@ export function memoFilters(input: MemoSearch) {
     order: input.order ?? 'newest',
     pinned: input.pinned ?? null,
     term,
+    tasks,
     tag: input.tag === undefined ? null : memoTagKey(input.tag),
   };
 }
@@ -87,7 +92,7 @@ type Filters = ReturnType<typeof memoFilters>;
 type Window = { route: number; before_at: string; before_id: string; size: number };
 type Candidate = { memo_id: string; time_key: string; bytes: number };
 
-/** Choose one seekable population. Pin intersection with an exact tag stays after the tag key bound.
+/** Seek one population in priority order: tag, checklist, pin, all. Intersect the rest on bounded heads.
  * The range and direction must be inside the candidate limit for both forward and reverse index scans. */
 function candidates(owner: string, filters: Filters, page: Window, budget: number) {
   const ascending = filters.order === 'oldest';
@@ -95,10 +100,14 @@ function candidates(owner: string, filters: Filters, page: Window, budget: numbe
   const comparison = ascending ? pg`>` : pg`<`;
   const tagged = filters.tag !== null;
   const source = tagged ? pg`content.knowledge_memo_tag` : pg`content.knowledge_memo`;
-  const pin = filters.pinned === null ? pg`` : pg`AND s.pinned=${filters.pinned}::boolean`;
-  const active = tagged
-    ? pg`s.tag_key=${filters.tag}::text`
-    : pg`s.deleted_at IS NULL AND s.purge_started_at IS NULL ${pin}`;
+  const activeHead = pg`s.deleted_at IS NULL AND s.purge_started_at IS NULL`;
+  let active = activeHead;
+  if (tagged) active = pg`s.tag_key=${filters.tag}::text`;
+  else if (filters.tasks !== null) {
+    active = pg`${activeHead} AND s.task_total > 0`;
+    if (filters.tasks !== 'any')
+      active = pg`${active} AND (CASE WHEN s.task_open > 0 THEN 'open' ELSE 'done' END)=${filters.tasks}::text`;
+  } else if (filters.pinned !== null) active = pg`${activeHead} AND s.pinned=${filters.pinned}::boolean`;
 
   const route = pg`${page.route}::integer`;
   const account = pg`${owner}::uuid`;
@@ -127,8 +136,8 @@ function candidates(owner: string, filters: Filters, page: Window, budget: numbe
 }
 
 export async function searchMemoWindow(client: AccessClient, owner: string, filters: Filters, page: Window) {
-  const budget =
-    filters.term !== null || (filters.tag !== null && filters.pinned !== null) ? MEMO_SEARCH_WINDOW : page.size - 1;
+  const populations = [filters.tag, filters.tasks, filters.pinned].filter((value) => value !== null);
+  const budget = filters.term !== null || populations.length > 1 ? MEMO_SEARCH_WINDOW : page.size - 1;
   const query = candidates(owner, filters, page, budget);
   const keys = (await client.query<Candidate>(query.text, query.values)).rows;
   const ids: string[] = [];
@@ -148,6 +157,7 @@ export async function searchMemoWindow(client: AccessClient, owner: string, filt
             owner,
             ids,
             pin: filters.pinned,
+            tasks: filters.tasks,
             term: filters.term,
             size: page.size,
           }),

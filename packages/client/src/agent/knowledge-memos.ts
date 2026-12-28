@@ -29,12 +29,13 @@ export function memoTools(context: AgentContext) {
     ),
     tool(
       'knowledge_memo_search',
-      'Search only current private memos. Match q literally across the plain text, ignoring case and repeated whitespace. Combine one exact tag, pinned status and capture dates. Dates use originalCapturedAt when present, otherwise createdAt. Use UTC instants with milliseconds, from inclusive and until exclusive. Continue with next and unchanged filters even after an empty page. Only a null next ends coverage.',
+      'Search current private memos. Match q literally ignoring case and repeated whitespace. Combine exact tag, pin, tasks and capture dates. For checklists use open for unfinished, done for fully checked or any for either. Summaries with tasks include checklist.open and checklist.total. Dates use originalCapturedAt when present, otherwise createdAt. Supply UTC instants with milliseconds, from inclusive and until exclusive. Continue with next and unchanged filters even after an empty page. Only a null next ends coverage.',
       t.Object(
         {
           q: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
           tag: t.Optional(topic),
           pinned: t.Optional(t.Boolean()),
+          tasks: t.Optional(t.Union([t.Literal('open'), t.Literal('done'), t.Literal('any')])),
           from: t.Optional(instant),
           until: t.Optional(instant),
           order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),

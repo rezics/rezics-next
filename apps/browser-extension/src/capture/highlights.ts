@@ -61,3 +61,16 @@ export function readingParts(text: string) {
   parts.push(text.slice(start));
   return parts;
 }
+
+// An indented Markdown code block keeps both captured syntax and typed notes literal.
+function block(text: string) {
+  return text
+    .split(/\r\n?|\n/)
+    .map((line) => '    ' + line)
+    .join('\n');
+}
+
+export function highlightMarkdown(label: string, words: string, note: string) {
+  const annotation = note ? '\n\nMy annotation\n\n' + block(note) : '';
+  return '## ' + label + '\n\n' + block(words) + annotation;
+}

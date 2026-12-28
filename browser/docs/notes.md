@@ -40,9 +40,22 @@ Import accepts a complete UTF-8 Browser notes backup (`rezics-browser-notes-v1`)
 
 ## Collect references
 
-Choose **Add links** in a note. Search the saved sites, files, folders and servers in that workspace. Select the ones you need, choose **Add**, then save the note. The note stores a list of workspace link identifiers. It never reads a file, fetches a page or starts a connection when you add a reference.
+Choose **Add links** in a note. Search by name, folder or displayed destination in the note’s workspace.
+For example, enter `West / Index.md` to tell the west index from the one in East. The folders belong
+to the workspace. When the name, location and description all match, compare the short codes.
 
-Choose a reference to open its current destination in another tab. File access and [server connection](remote.md) prompts still apply. A renamed link shows its new name. A removed link or replaced file shows **Removed link**. Detach it with the × and add a replacement yourself. Detaching a reference or deleting a note leaves the original link and its destination intact.
+1. Select a link or press Down to reach the first result. Move with the arrow keys and use Space to
+   check a link. Changing the search keeps your choices. **Show selected** lets you review them together.
+2. Choose **Add**, then **Save** in the note. Links already attached stay out of the picker. If a
+   selection changed or disappeared, uncheck it to keep the other choices. Search again to pick a replacement.
+3. Choose an attached reference to open its current destination in another tab. A renamed or moved link
+   shows its current name and folder. A removed link or replaced file shows **Removed link**.
+4. To remove one reference, choose its ×, check the label and choose **Detach**. Escape cancels.
+   Save the draft to keep the change. Detaching a reference or deleting a note leaves the original
+   workspace link and its destination intact.
+
+The note stores ordered workspace link identifiers. Adding a reference never reads a file, fetches a page
+or starts a connection. Opening a reference still follows the usual file access and [server connection](remote.md) prompts.
 
 ## Recover an edit
 

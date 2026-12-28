@@ -21,6 +21,15 @@ the game's Atlas. The destination checks access using your browser session.
 If an update removes the selected link, focus returns to the title. Press
 **Tab** to choose again.
 
+If the panel closes and the link fails to open, check the active game in
+Launcher. If the sidebar is hidden, choose **Show active game**. Choose **Find guides**
+or another available link. Check the revision before opening the Atlas again.
+In offline mode, switch online to see the links in Launcher. You can also
+return to the game and use your shortcut to reopen the panel.
+
+If the browser opened but asks you to sign in, continue in that tab.
+Restarting Overlay won't change your browser access.
+
 Press **Escape**, use the shortcut again or choose **Return to game** to close
 the panel and return to the window you opened it from. Switching to another
 window closes the panel and leaves that window in front.

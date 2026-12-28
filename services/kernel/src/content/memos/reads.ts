@@ -23,6 +23,7 @@ import { countMemoDays, findMemoTags, memoFilters, searchMemoWindow, type MemoSe
 import active from './active.sql';
 import current from './current.sql';
 import history from './history.sql';
+import relationPage from './relation-page.sql';
 import trash from './trash.sql';
 
 async function reader(deps: KnowledgeDependencies, owner: string, context: KnowledgeReadContext) {
@@ -92,7 +93,8 @@ export async function readMemo(
 
 type HistoryRow = { revision_id: string; saved_at: Date; excerpt: string; time_key: string };
 type ListRow = MemoSummaryRow & { time_key: string };
-type SearchScope = ReturnType<typeof memoFilters>;
+type SearchScope = ReturnType<typeof memoFilters> | { relationMemoId: string; direction: string };
+type RelationRow = { relation_id: string; time_key: string } & (MemoSummaryRow | { memo_id: null });
 
 function pageWindow(
   deps: KnowledgeDependencies,
@@ -105,7 +107,7 @@ function pageWindow(
   if (!Number.isInteger(limit) || limit < 1 || limit > KNOWLEDGE_PAGE_LIMIT) throw new KnowledgeInvalidInputError();
   const binding: CursorBinding = {
     operation:
-      'memoId' in scope ? 'knowledge_memo.history' : 'order' in scope ? 'knowledge_memo.search' : 'knowledge_memo.list',
+      'memoId' in scope ? 'knowledge_memo.history' : 'state' in scope ? 'knowledge_memo.list' : 'knowledge_memo.search',
     parameters: {
       owner,
       clientId: actor.clientId,
@@ -141,10 +143,10 @@ function pageWindow(
     before_at = at;
     before_id = id;
   }
-  function resume(epoch: number, last?: { time_key: string; memo_id: string } | HistoryRow) {
+  function resume(epoch: number, last?: { time_key: string; memo_id: string } | HistoryRow | RelationRow) {
     if (token?.ok && token.epoch !== epoch) throw new KnowledgeStaleCursorError();
     if (!last) return null;
-    const id = 'memo_id' in last ? last.memo_id : last.revision_id;
+    const id = 'relation_id' in last ? last.relation_id : 'memo_id' in last ? last.memo_id : last.revision_id;
     return encodeCursor(deps.tokens, binding, { epoch, after: [last.time_key, id] }, now);
   }
   return {
@@ -169,6 +171,7 @@ function summary(row: MemoSummaryRow) {
     originalCapturedAt: row.original_captured_at?.toISOString() ?? null,
     pinned: row.pinned,
     tags: row.tags,
+    ...(row.task_total > 0 ? { checklist: { total: row.task_total, open: row.task_open } } : {}),
     ...saved(row),
     deletedAt: row.deleted_at?.toISOString() ?? null,
     restoreUntil: row.deleted_at
@@ -184,6 +187,35 @@ export async function searchMemos(
   context: KnowledgeReadContext,
 ) {
   const viewer = await reader(deps, owner, context);
+  if (input.relations !== undefined) {
+    if (Object.keys(input).some((key) => key !== 'relations' && key !== 'cursor' && key !== 'limit'))
+      throw new KnowledgeInvalidInputError();
+    const { memoId, direction } = input.relations;
+    if (direction !== 'incoming' && direction !== 'outgoing') throw new KnowledgeInvalidInputError();
+    if (routeOf(memoId) !== viewer.route) throw new KnowledgeNotFoundError();
+    const page = pageWindow(deps, viewer, { relationMemoId: memoId, direction }, input);
+    const incoming = direction === 'incoming';
+    const { anchor, value } = await viewer.read(async (client) => {
+      const versionId = await currentVersion(client, viewer.route, owner, memoId);
+      const params = nativeQueryValues(relationPage, { ...page.params, owner, memo: memoId, incoming });
+      const { rows } = await client.query<RelationRow>(relationPage.sql, params);
+      return { versionId, rows };
+    });
+    const { rows, versionId } = value;
+    const items = rows.slice(0, page.limit).flatMap((row) => {
+      if (incoming && row.memo_id === null) return [];
+      return [{ relationId: row.relation_id, memo: row.memo_id === null ? null : summary(row) }];
+    });
+    return {
+      anchor,
+      value: {
+        relations: { versionId, items },
+        items: [],
+        examined: Math.min(rows.length, page.limit),
+        next: page.resume(anchor.epoch, rows.length > page.limit ? rows[page.limit - 1] : undefined),
+      },
+    };
+  }
   if (input.tagLookup !== undefined) {
     const { anchor, value } = await viewer.read((client) => findMemoTags(client, viewer.route, owner, input));
     return { anchor, value: { tagPage: value, items: [], examined: 0, next: null } };

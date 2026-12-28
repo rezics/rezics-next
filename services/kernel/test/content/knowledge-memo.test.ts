@@ -346,8 +346,8 @@ test('a sparse search continues past a full window, preserves time ties and bind
   const tied = ids().sort();
   await pool.query(
     `WITH added AS (
-       INSERT INTO content.knowledge_memo(route,memo_id,owner_account_id,version_id,head_revision_id,created_at,folded_text)
-       SELECT m.route,s.id,m.owner_account_id,s.version,s.revision,'2001-01-02T00:00:00.123456Z',m.folded_text
+       INSERT INTO content.knowledge_memo(route,memo_id,owner_account_id,version_id,head_revision_id,created_at,folded_text,task_total,task_open)
+       SELECT m.route,s.id,m.owner_account_id,s.version,s.revision,'2001-01-02T00:00:00.123456Z',m.folded_text,m.task_total,m.task_open
        FROM content.knowledge_memo m CROSS JOIN unnest($3::uuid[],$4::uuid[],$5::uuid[]) s(id,version,revision)
        WHERE m.route=$1 AND m.memo_id=$2 RETURNING route,memo_id,head_revision_id,created_at
      )

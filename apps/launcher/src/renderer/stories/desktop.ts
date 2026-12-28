@@ -4,7 +4,7 @@ import { modProfiles } from './thunderstore';
 import { firstGame } from './first-game';
 import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
 import type { MinecraftDownloadSource, OverlayPreferences, Session } from '@rezics/launcher-contract';
-import type { DesktopApi, OverlayStatus } from '../../shared/desktop';
+import type { DesktopApi, DesktopOverlayStatus } from '../../shared/desktop';
 import { editLibrary, journalsFor, libraryFor, type Profile } from './library';
 
 function signal<T>() {
@@ -56,7 +56,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   const sessions = signal<Session | null>();
   const sourceChanged = signal<void>();
   let source: MinecraftDownloadSource = 'official';
-  const overlays = signal<OverlayStatus>();
+  const overlays = signal<DesktopOverlayStatus>();
   const preferences = signal<OverlayPreferences>();
   let overlay: OverlayPreferences = { enabled: true, shortcut: 'ctrl-shift-space' };
   let shortcutBusy = profile === 'playing';
@@ -78,10 +78,20 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     };
   }
 
-  let session = profile === 'playing' ? playing('game-harbor') : null;
-  function overlayStatus(): OverlayStatus {
+  let session = profile === 'playing' || profile === 'game-links' ? playing('game-harbor') : null;
+  let failedLink: DesktopOverlayStatus['failedLink'];
+  if (session && profile === 'game-links') {
+    session.destinations = [
+      { id: 'info', label: 'Game info' },
+      { id: 'guide', label: 'Find guides' },
+      { id: 'community', label: 'Community' },
+      { id: 'atlas', label: 'Open Atlas · r8' },
+    ];
+    failedLink = { sessionId: session.sessionId, destination: 'atlas' };
+  }
+  function overlayStatus(): DesktopOverlayStatus {
     if (!session) return { state: 'inactive' };
-    const active = { sessionId: session.sessionId, shortcut: overlay.shortcut };
+    const active = { sessionId: session.sessionId, shortcut: overlay.shortcut, ...(failedLink && { failedLink }) };
     if (!overlay.enabled) return { ...active, state: 'disabled' };
     return shortcutBusy ? { ...active, state: 'failed', reason: 'hotkey' } : { ...active, state: 'ready' };
   }
@@ -218,6 +228,20 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     listWorkbenchExtensions: async () => ({ extensions: [], favorites: [], issues: [], safeMode: false }),
     listOverlayExtensions: async () => [],
     listPackages: async () => ({ items: [], nextCursor: null }),
+    async openDestination(sessionId, destination) {
+      if (session?.sessionId !== sessionId || !session.destinations.some((link) => link.id === destination)) {
+        throw new Error('Could not open this game link.');
+      }
+      if (destination === 'atlas') {
+        session = { ...session, destinations: session.destinations.filter(({ id }) => id !== destination) };
+        sessions.publish(session);
+        failedLink = { sessionId, destination };
+      } else {
+        failedLink = undefined;
+      }
+      overlays.publish(overlayStatus());
+      if (failedLink) throw new Error('Could not open this game link.');
+    },
     currentSession: async () => session,
     onSession: sessions.subscribe,
     async reviewProtectedGame(id) {
@@ -285,7 +309,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
 export function withDesktop(profile: Profile, setup?: () => Partial<DesktopApi>) {
   return () => {
     const values = new Map<string, string>();
-    if (profile !== 'welcome') values.set('rezics.launcher.mode', 'offline');
+    if (profile !== 'welcome') values.set('rezics.launcher.mode', profile === 'game-links' ? 'web' : 'offline');
     const storage: Storage = {
       get length() {
         return values.size;

@@ -43,3 +43,7 @@ export const Withdrawn: Story = { name: 'Next chapter no longer available', rend
 export const Interrupted: Story = { name: 'Retry an interrupted chapter check', render: () => visit('interrupted') };
 
 export const Backlog: Story = { name: 'Read out of order across serials', render: () => visit('backlog') };
+export const Correction: Story = {
+  name: 'Chapter seven changes before marking it read',
+  render: () => visit('correction'),
+};

@@ -200,6 +200,7 @@ After changing a source or passage, choose **Check versions and review**. Select
 choose **Copy source link** to keep the whole comparison. If you leave with changes outside that
 link, choose **Stay** to return to them. Copying part of the list leaves the rest on this page.
 Private writing still needs its own save, even after copying every source.
+Use a [private working file](#resume-an-unfinished-comparison) to return before finishing the review.
 
 In **Public citation list**, choose what to take away without changing the comparison. An explicit
 selection follows the exact addresses through edits. A different passage requires its own selection.
@@ -244,8 +245,9 @@ These cues come from the note and its reference list. Inspecting the target stil
 Only the researcher’s writing, the selected judgments and the managed citations enter the draft.
 Public text previews, resolved titles and the comparison link stay out of it. Choose an unshared
 notebook and confirm its location before saving. The first save checks the notebook again under
-the same lock as access changes. Its normal review, command and readback rules apply. Unsaved writing stays in this
-visit. Use **Your notebooks** to reopen the notebook, revise an interpretation or review publication.
+the same lock as access changes. Its normal review, command and readback rules apply. Without a working
+file, unsaved writing stays in this visit. Use **Your notebooks** to reopen the notebook,
+revise an interpretation or review publication.
 
 [Installed examples](../stories/content/knowledge/research.stories.tsx) cover direct entry, a signed-in
 comparison, a corrected paper, a removed passage and failed current and exact reads. Before version
@@ -278,6 +280,44 @@ the next list. Each step or return to a paper costs one exact read. Four steps k
 and list positions including the local filter. At the limit continue in the exact reader.
 Returning to the combined list or comparison costs up to four exact checks. An explicit addition
 also pays the normal add cost. No target prefetch or reverse lookup.
+
+### Resume an unfinished comparison
+
+With private note writing access, open **Private working file** from comparison or review.
+**Download .json** keeps the whole comparison, including unavailable exact links and sources
+unchecked in the public list. Keep a claim on its own, or stop with separate reasons for the
+[original and corrected results](../../../../docs/research/product-visits/researchresume.md)
+and no conclusion. If a link still lacks an exact publication, retry or remove it first.
+Only the active rows travel. Undo a removal before making the file to include that source.
+
+Anyone with the file or clipboard contents can read the addresses and everything you wrote.
+Keep the copy private. Check the download before leaving. If the file is missing, choose
+**View full file** and copy the entire text into a UTF-8 JSON file. Download from a web
+browser. [Desktop](../../../desktop/src/export-download.ts) has no download rule for
+this format. A download request neither saves a notebook note nor dismisses the departure
+warning. Make another copy to keep later edits.
+
+1. **Choose a working file** reads a local preview. Inspect the writing and expand **Exact
+   revision** to see each address. No publication is requested by this step.
+2. **Check exact sources** reads each address anonymously. A matching title, a different
+   publication or the latest version cannot stand in for a missing reading. An unavailable
+   row keeps its address and your writing. It has no excerpt or public citation.
+3. **Cancel** keeps the current comparison. **Replace comparison** discards it and its undo
+   history. **Resume comparison** opens into an empty workspace. The comparison starts in
+   edit mode with no public selection. No access, notebook location or save travels with it.
+4. Read each passage and choose an assessment again. **Previous assessment** preserves the
+   old judgment for comparison. It cannot substitute for a new assessment in the note or
+   supply a report observation. Retry an unavailable pin or remove it explicitly.
+   **Check versions and review** still checks for changes before continuing in a note.
+
+The [working file reader](research/working-file.ts) accepts up to 80 KiB of UTF-8 JSON.
+It reads back the same format before offering a copy. Each of up to four distinct citations
+has its own canonical relative address. The claim, reasons and conclusion use the
+[editor limits](research/draft.ts). Duplicate keys, extra fields and incomplete addresses
+reject the file as a unit. No titles, bodies, credentials, review outcomes or selected
+exports are captured. Before replacement, checking costs at most four exact reads alongside
+the original comparison, up to eight admitted 2 MiB bodies in all. Closing the preview
+retires pending results. No automatic storage or background refresh follows.
 
 ### Prepare a private research draft from a trusted host
 

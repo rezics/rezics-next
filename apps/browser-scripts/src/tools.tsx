@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type Ref, useState } from 'react';
 import { ArrowUpRight, Download } from 'lucide-react';
 import { destination, grants, type Request } from '@rezics/browser-sdk';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
@@ -7,16 +7,23 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { starter } from './release';
+import { DraftName, type Draft } from './draft';
 import { useManagerServices } from './services';
 
 export function Editor({
+  field,
   draft,
+  dirty,
   change,
+  reset,
   save,
   busy,
 }: {
-  draft: string;
+  field: Ref<HTMLTextAreaElement>;
+  draft: Draft;
+  dirty: boolean;
   change: (text: string) => void;
+  reset: (action: 'clear' | 'discard' | 'starter') => void;
   save: () => void;
   busy: boolean;
 }) {
@@ -24,36 +31,55 @@ export function Editor({
     <FormSection
       title="Script editor"
       headingLevel={1}
-      description="Save a version in your local catalogue to review or share it. Saving never runs the script."
+      description={
+        <>
+          {draft.origin && (
+            <div>
+              Based on <DraftName origin={draft.origin} />
+            </div>
+          )}
+          Saving adds a local release without running it.
+        </>
+      }
     >
       <Field>
-        <FieldLabel htmlFor="script">JavaScript · .user.js</FieldLabel>
+        <div className="line">
+          <FieldLabel htmlFor="script">JavaScript · .user.js</FieldLabel>
+          {dirty && <span className="text-sm font-medium">Unsaved changes</span>}
+        </div>
         <Textarea
+          ref={field}
           id="script"
           className="editor"
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          value={draft}
+          value={draft.text}
           disabled={busy}
           onChange={(event) => change(event.target.value)}
         />
       </Field>
       <FormActions>
-        <Button className="ui-control" disabled={busy || !draft} onClick={save}>
+        <Button className="ui-control" disabled={busy || !draft.text} onClick={save}>
           Save and review
         </Button>
-        <Button variant="outline" className="ui-control" disabled={busy} onClick={() => change('')}>
-          Clear editor
-        </Button>
-        {!draft && (
-          <Button variant="outline" className="ui-control" onClick={() => change(starter)}>
-            Use starter
-          </Button>
-        )}
         <a className="link ui-touch-target" href="#sdk">
           SDK reference <ArrowUpRight size={15} />
         </a>
+        <div className="tools basis-full sm:ms-auto sm:basis-auto">
+          {draft.text ? (
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={() => reset('clear')}>
+              Clear editor
+            </Button>
+          ) : (
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={() => reset('starter')}>
+              Use starter
+            </Button>
+          )}
+          <Button variant="ghost" className="ui-control" disabled={busy} onClick={() => reset('discard')}>
+            Discard draft
+          </Button>
+        </div>
       </FormActions>
     </FormSection>
   );

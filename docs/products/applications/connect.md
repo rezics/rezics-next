@@ -37,7 +37,8 @@ Reopen the copy to resume at the underlined word. **Text size** applies
 to other copies in this profile too. Turning a page moves your place to
 the new part. Visiting a highlight keeps it. Choose **Saved place** to
 return. **Mark read** keeps your place and **Mark unread & restart**
-clears it.
+clears it. If you opened the line picker for **Save place** or **Highlight**,
+**Cancel** or Escape returns to the same view of the article.
 
 If interrupted while writing a highlight note, choose **Keep draft** or
 wait for the save message before closing. Open the reader and choose
@@ -135,15 +136,42 @@ to the copy.
 - **New private memo** opens [Notes](../personal/knowledge.md) at
   `/knowledge/new`. Paste the reviewed text there and save.
 
+### Make a reading note from several articles
+
+1. In **Saved → Highlights**, check up to 32 passages across searches and
+   pages. Open a result to compare repeated words in context. Return to
+   **Highlights** and check the part and character. The list starts with
+   the newest saved copies, even if you just marked an older article.
+2. Choose **Reading note** to see every selection. Each saved copy gets
+   its own number. Move sources up or down. Within a source the words
+   follow the order you checked them. Removing an excerpt here keeps
+   the original highlight.
+3. The Markdown starts with source numbers, access dates, positions and
+   the selected words. For each source, **Include citation** adds the title
+   and available publication details. **Include full URL** adds the whole
+   displayed address, including any query or fragment. Choose **Include
+   private note** separately for each excerpt. Check the words themselves
+   for sensitive details. On a narrow screen use **Preview** to jump to
+   the output.
+4. **Copy Markdown** for Notes or **Save .md** before closing this view.
+   Returning to **Highlights** keeps the selection and resets what you
+   chose to share. **Clear** releases the selection. Closing the panel
+   or reloading loses it.
+
+If a copy changed or disappeared, choose **Show affected highlight**.
+Remove it from the note and return to **Highlights** to choose a
+replacement. Review again before copying. You can paste a second batch
+in Notes with **Paste more**.
+
 ### Start a notebook note
 
-1. For marked passages, open the saved copy and choose **Copy highlights**.
-   Check the part and character for repeated words. Choose each annotation
-   and the full source address separately. **Copy Markdown** also works
-   from the review of one clip or a set.
-2. Choose **New notebook note**. When every clip links to the same Subject,
-   the link carries only that Subject ID. **Choose another Subject** opens
-   the same picker you get for unlinked clips. Neither link sends the text.
+1. Choose **Copy Markdown** in a reading note, clip or set review. For one
+   article you can also use **Copy highlights** in its reader. That option
+   includes the citation. Check each annotation and address separately.
+2. Choose **New notebook note**. Reading notes open the Subject picker.
+   For clips or sets linked to one Subject, the link carries only that
+   Subject ID. **Choose another Subject** opens the same picker you get
+   for unlinked clips. Neither link sends the text.
    Sign in if asked. Select a notebook and location or create a notebook.
 3. In the blank note choose **Paste from Connect**. Paste the full Markdown,
    then **Choose passages**. Check the words you want. The citation travels

@@ -1,5 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, CalendarDays, Check, ChevronRight, PenLine, Pin, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  ListTodo,
+  PenLine,
+  Pin,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
@@ -202,8 +213,9 @@ export function MemoRows({
   };
   const kind = list.kind;
   const historyId = list.kind === 'history' ? list.memoId : undefined;
-  const { q, tag, pinned } = address.filters;
-  const scan = (timeline || !!picker) && !journal && filtering && !!(q || (tag && pinned));
+  const { q, tag, pinned, tasks } = address.filters;
+  const combined = [tag, tasks, pinned].filter((criterion) => criterion !== undefined).length > 1;
+  const scan = (timeline || !!picker) && !journal && filtering && (!!q || combined);
   // Journal pages advance one at a time. A reader can still inspect an individual match.
   const matchQuery = timeline && searchable && canRead && !picker && !hideExcerpts ? q : undefined;
   const { active, pause } = useMemoWindow(address, revision, operations, filtering ? 'search' : kind, historyId, scan);
@@ -214,6 +226,7 @@ export function MemoRows({
     if ((page || result === 'paused') && operations.current()) remember?.(position);
   }, [position, page, result, operations, remember]);
   const failure = result === 'retry' || result === 'stale' ? result : undefined;
+  const noOpenTasks = filtering && tasks === 'open' && !address.cursor && !page?.next;
   useLayoutEffect(() => {
     // A short loading state can collapse the phone timeline. Leave the editor alone if focus moved on.
     const target = heading.current;
@@ -242,6 +255,7 @@ export function MemoRows({
         !previous.filters.tag &&
         previous.filters.q === filters.q &&
         previous.filters.pinned === filters.pinned &&
+        previous.filters.tasks === filters.tasks &&
         previous.filters.order === filters.order &&
         previous.filters.from === filters.from &&
         previous.filters.until === filters.until
@@ -268,6 +282,7 @@ export function MemoRows({
     if (kind === 'trashed') return m.knowledge_memo_trash_empty();
     if (journal && !address.filters.q && !page.next)
       return address.cursor ? m.knowledge_memo_page_empty() : m.notes_daily_empty();
+    if (noOpenTasks) return m.notes_tasks_empty();
     if (filtering) return page.next ? m.notes_workspace_sparse() : m.notes_workspace_no_matches();
     return address.cursor ? m.knowledge_memo_page_empty() : m.knowledge_memo_empty();
   }
@@ -426,9 +441,22 @@ export function MemoRows({
             </p>
           )}
           {!page.items.length && (
-            <p className="py-4 text-sm text-muted-foreground" role="status">
-              {emptyMessage(page)}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 py-4 text-sm">
+              <p role="status" className="text-muted-foreground">
+                {emptyMessage(page)}
+              </p>
+              {noOpenTasks && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={knowledgeControl}
+                  onClick={() => applyFilters({ ...address.filters, tasks: 'done' })}
+                >
+                  <CircleCheck aria-hidden />
+                  {m.notes_tasks_review()}
+                </Button>
+              )}
+            </div>
           )}
           {picker?.controls(page.items.filter((row): row is MemoSummary => 'memoId' in row))}
           <ul className="divide-y divide-border/80 border-y border-border">
@@ -446,15 +474,32 @@ export function MemoRows({
                 !hideExcerpts &&
                 !picker &&
                 saved.tags.length > 0;
+              const counts = saved?.checklist;
               const stamp = !hideExcerpts && (
-                <time dateTime={date}>
-                  {saved?.originalCapturedAt ? m.notes_original_date({ date: formatted(date) }) : formatted(date)}
-                </time>
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {counts && (
+                    <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                      {counts.open ? (
+                        <ListTodo className="size-3.5" aria-hidden />
+                      ) : (
+                        <CircleCheck className="size-3.5" aria-hidden />
+                      )}
+                      {counts.open
+                        ? m.notes_tasks_left({ open: counts.open, total: counts.total })
+                        : m.notes_tasks_complete({ total: counts.total })}
+                    </span>
+                  )}
+                  <time dateTime={date}>
+                    {saved?.originalCapturedAt ? m.notes_original_date({ date: formatted(date) }) : formatted(date)}
+                  </time>
+                </span>
               );
               const content = (
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="min-w-0">
-                    <bdi className="line-clamp-2 leading-snug">
+                    <bdi
+                      className={counts ? 'line-clamp-2 leading-snug whitespace-pre-line' : 'line-clamp-2 leading-snug'}
+                    >
                       {saved?.pinned && (
                         <Pin
                           className="me-1.5 inline size-3.5 fill-current align-baseline text-primary"

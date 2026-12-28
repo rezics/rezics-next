@@ -4789,6 +4789,8 @@ CREATE TABLE content.knowledge_memo (
     head_revision_id uuid,
     pinned boolean DEFAULT false NOT NULL,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
+    task_total integer NOT NULL,
+    task_open integer NOT NULL,
     folded_text text NOT NULL COLLATE pg_catalog."C",
     created_at timestamp with time zone NOT NULL,
     original_captured_at timestamp with time zone,
@@ -4807,7 +4809,25 @@ CREATE TABLE content.knowledge_memo (
     CONSTRAINT knowledge_memo_folded_text_check CHECK (((octet_length(folded_text) >= 1) AND (octet_length(folded_text) <= 4194304))),
     CONSTRAINT knowledge_memo_purge_started_at_check CHECK (isfinite(purge_started_at)),
     CONSTRAINT knowledge_memo_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT knowledge_memo_tags_check CHECK (((cardinality(tags) <= 12) AND (array_position(tags, NULL::text) IS NULL)))
+    CONSTRAINT knowledge_memo_tags_check CHECK (((cardinality(tags) <= 12) AND (array_position(tags, NULL::text) IS NULL))),
+    CONSTRAINT knowledge_memo_task_counts CHECK (((task_open >= 0) AND (task_open <= task_total)))
+);
+
+
+--
+-- Name: knowledge_memo_relation; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.knowledge_memo_relation (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    relation_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT knowledge_memo_relation_check CHECK ((source_id <> target_id)),
+    CONSTRAINT knowledge_memo_relation_check1 CHECK ((route = ((get_byte(uuid_send(relation_id), 10) * 256) + get_byte(uuid_send(relation_id), 11)))),
+    CONSTRAINT knowledge_memo_relation_created_at_check CHECK (isfinite(created_at))
 );
 
 
@@ -8184,6 +8204,22 @@ ALTER TABLE ONLY content.knowledge_memo
 
 
 --
+-- Name: knowledge_memo_relation knowledge_memo_relation_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_relation
+    ADD CONSTRAINT knowledge_memo_relation_pkey PRIMARY KEY (route, relation_id);
+
+
+--
+-- Name: knowledge_memo_relation knowledge_memo_relation_route_owner_account_id_source_id_ta_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_relation
+    ADD CONSTRAINT knowledge_memo_relation_route_owner_account_id_source_id_ta_key UNIQUE (route, owner_account_id, source_id, target_id);
+
+
+--
 -- Name: knowledge_memo_revision knowledge_memo_revision_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9869,10 +9905,24 @@ CREATE INDEX knowledge_memo_history ON content.knowledge_memo_revision USING btr
 
 
 --
+-- Name: knowledge_memo_incoming; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_incoming ON content.knowledge_memo_relation USING btree (route, owner_account_id, target_id, created_at DESC, relation_id DESC);
+
+
+--
+-- Name: knowledge_memo_outgoing; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_outgoing ON content.knowledge_memo_relation USING btree (route, owner_account_id, source_id, created_at DESC, relation_id DESC);
+
+
+--
 -- Name: knowledge_memo_owner; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX knowledge_memo_owner ON content.knowledge_memo USING btree (route, owner_account_id, memo_id);
+CREATE UNIQUE INDEX knowledge_memo_owner ON content.knowledge_memo USING btree (route, owner_account_id, memo_id);
 
 
 --
@@ -9887,6 +9937,24 @@ CREATE INDEX knowledge_memo_pin ON content.knowledge_memo USING btree (route, ow
 --
 
 CREATE UNIQUE INDEX knowledge_memo_tag_capture ON content.knowledge_memo_tag USING btree (route, owner_account_id, tag_key, captured_at DESC, memo_id DESC);
+
+
+--
+-- Name: knowledge_memo_task_status; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_task_status ON content.knowledge_memo USING btree (route, owner_account_id, (
+CASE
+    WHEN (task_open > 0) THEN 'open'::text
+    ELSE 'done'::text
+END), captured_at DESC, memo_id DESC) WHERE ((deleted_at IS NULL) AND (purge_started_at IS NULL) AND (task_total > 0));
+
+
+--
+-- Name: knowledge_memo_tasks; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_tasks ON content.knowledge_memo USING btree (route, owner_account_id, captured_at DESC, memo_id DESC) WHERE ((deleted_at IS NULL) AND (purge_started_at IS NULL) AND (task_total > 0));
 
 
 --
@@ -12347,6 +12415,22 @@ ALTER TABLE ONLY content.knowledge_lifecycle_restore
 
 ALTER TABLE ONLY content.knowledge_memo
     ADD CONSTRAINT knowledge_memo_head_fk FOREIGN KEY (route, memo_id, head_revision_id) REFERENCES content.knowledge_memo_revision(route, memo_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: knowledge_memo_relation knowledge_memo_relation_route_owner_account_id_source_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_relation
+    ADD CONSTRAINT knowledge_memo_relation_route_owner_account_id_source_id_fkey FOREIGN KEY (route, owner_account_id, source_id) REFERENCES content.knowledge_memo(route, owner_account_id, memo_id);
+
+
+--
+-- Name: knowledge_memo_relation knowledge_memo_relation_route_owner_account_id_target_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_relation
+    ADD CONSTRAINT knowledge_memo_relation_route_owner_account_id_target_id_fkey FOREIGN KEY (route, owner_account_id, target_id) REFERENCES content.knowledge_memo(route, owner_account_id, memo_id);
 
 
 --
