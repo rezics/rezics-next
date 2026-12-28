@@ -4,8 +4,8 @@
 
 You left a note open, checked a second translation or edited a file elsewhere.
 Start with [a Browser tab](#find-the-tab-with-the-new-count), [a download](#return-to-a-downloaded-chapter),
-[a Desktop window](#keep-typing-in-compare), [a checklist](#continue-a-checklist-in-source)
-or [a manuscript](#keep-your-place-in-a-manuscript).
+[a Desktop window](#keep-typing-in-compare), [a shelf check](#save-a-shelf-check-before-lunch),
+[a checklist](#continue-a-checklist-in-source) or [a manuscript](#keep-your-place-in-a-manuscript).
 These comparisons use public manuals, source and local examples.
 Check [release scope](../../scope.md) before relying on a particular host.
 
@@ -74,6 +74,18 @@ space and `wind` without clicking either window. Which field has the new word?
 Try again with Cite open. Close Compare before cancelling. Does Cite take
 the next word? The example uses real Desktop windows and local sample pages.
 Following a valid link opens it in the main window.
+
+## Save a shelf check before lunch
+
+In Desktop, choose **Copies → Check shelf → Review and pause**.
+Under **Save observations to a file**, choose **Download observations**.
+Cancel the system dialog. Stay on the page and [request the file again](../product-visits/filehost.md).
+Choose a private folder and check for `rezics-shelf.json` there before leaving.
+
+The Linux example used a local page with sample data and the real Desktop
+save dialog. The reader marked four books here and two away. When you
+[open the file after lunch](shelf-check.md#resume-a-shelf-check), which observations
+still help? What happens if you switch accounts?
 
 ## Continue a checklist in Source
 
