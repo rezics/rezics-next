@@ -10,16 +10,25 @@ import { ShellPathLink } from '../shell/path-link';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { manuscriptBookLink, manuscriptDraftLink } from './book-toc';
 import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
+import { chapterGroupLimit } from './hosted-adapter';
 import { hostedBookDocument } from './hosted-contract';
 import { ReaderChapter } from './hosted-release-reader-link-action';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
-import { availablePlaces, openArrangement, type Arrangement, type ArrangementEditor } from './manuscript-arrangement';
+import {
+  availablePlaces,
+  canReviseOutline,
+  openArrangement,
+  type Arrangement,
+  type ArrangementEditor,
+} from './manuscript-arrangement';
 import { arrangementCopy } from './manuscript-arrangement-copy';
 import { ArrangeChapters } from './manuscript-arrangement-view';
 import type { ManuscriptItem } from './manuscript-contract';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { overviewCopy } from './manuscript-overview-copy';
+import { ReadVersions, ReviewUpdates, reviewedUpdate, type ReviewedUpdate } from './manuscript-overview-updates';
+import { updateCopy } from './manuscript-overview-updates-copy';
 import { chapter, type ComparisonRow, type ReleaseComparison } from './release-comparison';
 import { comparisonCopy } from './release-comparison-copy';
 import { workbenchCopy } from './workbench-copy';
@@ -140,9 +149,20 @@ export function ManuscriptOverview({
   const [organizer, organize] = useState<ArrangementEditor>();
   const capacity = useMemo(() => (complete ? availablePlaces(audit) : 0), [audit, complete]);
   const other = list.some((entry) => !entry.row);
-  const choosing = Boolean(choice && !organizer && !blocked);
+  const updates = updateCopy(locale);
+  const [accepted, setAccepted] = useState<Map<string, ReviewedUpdate>>();
+  const pending = list.filter((entry) => includes(entry, 'different')).length;
+  const eligible = pending > 0 && canReviseOutline(audit);
+  const choosing = Boolean((choice || accepted) && !organizer && !blocked);
+  function toggle(id: string) {
+    const next = new Map(accepted);
+    if (next.has(id)) next.delete(id);
+    else if (next.size < chapterGroupLimit && inspection?.id === id && inspection.source)
+      next.set(id, reviewedUpdate(audit, id, inspection.source, inspection.head));
+    setAccepted(next);
+  }
   useAuthoringDeparture(
-    choosing && !!choice?.chapters.length,
+    choosing && !!(choice?.chapters.length || accepted?.size),
     false,
     'pick-' + state.owner.catalogueId,
     undefined,
@@ -154,9 +174,22 @@ export function ManuscriptOverview({
   function returnToList(clear: boolean) {
     organize(undefined);
     inspect(undefined);
-    if (clear) pick(undefined);
+    if (clear) {
+      pick(undefined);
+      setAccepted(undefined);
+    }
     requestAnimationFrame(() => heading.current?.focus());
   }
+  if (accepted && organizer && !blocked)
+    return (
+      <ReviewUpdates
+        audit={audit}
+        organizer={organizer}
+        selection={accepted}
+        back={() => returnToList(false)}
+        cancel={() => returnToList(true)}
+      />
+    );
   if (choice && organizer && !blocked)
     return (
       <ArrangeChapters
@@ -175,10 +208,16 @@ export function ManuscriptOverview({
       if (!signal.aborted && visit.isCurrent()) organize(editor);
     });
   }
-  const advance = choice && (
-    <Button type="button" className={control} disabled={busy || !choice.chapters.length} onClick={arrange}>
-      {add.arrange} · {count(choice.chapters.length)} / {count(capacity)}
+  const advance = accepted ? (
+    <Button type="button" className={control} disabled={busy || !accepted.size} onClick={arrange}>
+      {updates.review} · {count(accepted.size)} / {count(chapterGroupLimit)}
     </Button>
+  ) : (
+    choice && (
+      <Button type="button" className={control} disabled={busy || !choice.chapters.length} onClick={arrange}>
+        {add.arrange} · {count(choice.chapters.length)} / {count(capacity)}
+      </Button>
+    )
   );
   function change(next: Partial<Position>) {
     inspect(undefined);
@@ -189,7 +228,7 @@ export function ManuscriptOverview({
     <section className="studio-stack" aria-label={desk.title}>
       <div className="studio-section-heading">
         <h2 tabIndex={-1} ref={heading} id="manuscript">
-          {choosing ? add.add : desk.title}
+          {accepted ? updates.start : choosing ? add.add : desk.title}
         </h2>
         <Button
           type="button"
@@ -206,9 +245,23 @@ export function ManuscriptOverview({
       ) : (
         <>
           {choosing ? (
-            <p>{add.choose}</p>
+            <p>{accepted ? updates.help : add.choose}</p>
           ) : (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              {eligible && (
+                <Button
+                  type="button"
+                  className={control}
+                  disabled={busy}
+                  onClick={() => {
+                    setAccepted(new Map());
+                    change({ filter: 'different', query: filter === 'different' ? query : '' });
+                    requestAnimationFrame(() => heading.current?.focus());
+                  }}
+                >
+                  {updates.start} · {count(pending)}
+                </Button>
+              )}
               {other && capacity > 0 && (
                 <Button
                   type="button"
@@ -239,7 +292,8 @@ export function ManuscriptOverview({
               )}
             </div>
           )}
-          {other && !capacity && <p className="studio-help">{add.unavailable}</p>}
+          {!choosing && pending > 0 && !eligible && <p className="studio-help">{updates.limited}</p>}
+          {!choosing && other && !capacity && <p className="studio-help">{add.unavailable}</p>}
           {!state.publication && !choosing && <p>{desk.noRelease}</p>}
           {!choosing && (
             <p className="studio-help flex flex-wrap gap-x-4 tabular-nums">
@@ -296,8 +350,8 @@ export function ManuscriptOverview({
                 <input
                   type="search"
                   className={field}
-                  placeholder={choosing ? add.find : desk.find}
-                  aria-label={choosing ? add.find : desk.find}
+                  placeholder={choice ? add.find : desk.find}
+                  aria-label={choice ? add.find : desk.find}
                   value={query}
                   disabled={busy}
                   onChange={(e) => change({ query: e.target.value })}
@@ -335,6 +389,7 @@ export function ManuscriptOverview({
                   const key = row?.id ?? 'other-' + saved!.documentId;
                   const inspecting = inspection?.id === key ? inspection : undefined;
                   const different = row?.differences.includes('privateEdit');
+                  const included = accepted?.has(key);
                   const chosen = choice?.chapters.some((item) => item.saved.documentId === saved?.documentId);
                   return (
                     <li className="grid min-w-0 gap-2 py-4 wrap-anywhere sm:grid-cols-[1fr_auto]" key={key}>
@@ -408,6 +463,13 @@ export function ManuscriptOverview({
                         </NativeDisclosure>
                       </div>
                       <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1 sm:max-w-xs sm:flex-col sm:items-end">
+                        {accepted && included && !inspecting && (
+                          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
+                            <Checkbox checked disabled={busy} onCheckedChange={() => toggle(key)} />
+                            {updates.use}
+                            {suffix}
+                          </label>
+                        )}
                         {saved && choice && !row && (
                           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
                             <Checkbox
@@ -465,7 +527,7 @@ export function ManuscriptOverview({
                             {suffix}
                           </Button>
                         )}
-                        {operation && row && (
+                        {!choosing && operation && row && (
                           <Button
                             type="button"
                             variant="outline"
@@ -478,7 +540,7 @@ export function ManuscriptOverview({
                             {suffix}
                           </Button>
                         )}
-                        {reader && right && row && (
+                        {!choosing && reader && right && row && (
                           <ReaderChapter
                             address={reader}
                             locale={locale}
@@ -496,13 +558,30 @@ export function ManuscriptOverview({
                       {inspecting && (
                         <div className="sm:col-span-2">
                           {inspecting.source ? (
-                            <ManuscriptComparison
-                              source={inspecting.source}
-                              head={inspecting.head}
-                              locale={locale}
-                              current={visit.isCurrent}
-                              initiallyOpen
-                            />
+                            <>
+                              <ManuscriptComparison
+                                key={key}
+                                source={inspecting.source}
+                                head={inspecting.head}
+                                locale={locale}
+                                current={visit.isCurrent}
+                                initiallyOpen
+                              />
+                              {accepted && (
+                                <>
+                                  <ReadVersions source={inspecting.source} head={inspecting.head} audit={audit} />
+                                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+                                    <Checkbox
+                                      checked={!!included}
+                                      disabled={busy || (!included && accepted.size >= chapterGroupLimit)}
+                                      onCheckedChange={() => toggle(key)}
+                                    />
+                                    {updates.use}
+                                    {suffix}
+                                  </label>
+                                </>
+                              )}
+                            </>
                           ) : (
                             <StudioDraftPreview
                               heading="h3"

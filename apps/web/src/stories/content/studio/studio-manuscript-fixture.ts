@@ -112,6 +112,7 @@ type Scenario =
   | 'serial'
   | 'serial-desk'
   | 'arrange'
+  | 'draft-updates'
   | 'release-audit'
   | 'release-partial'
   | 'release'
@@ -155,7 +156,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const desk = scenario === 'serial-desk';
   const comparing = scenario === 'release-audit' || partial || desk;
   const serial = scenario === 'serial' || comparing;
-  const arranging = scenario === 'arrange';
+  const updating = scenario === 'draft-updates';
+  const arranging = scenario === 'arrange' || updating;
   const released = scenario === 'release' || serial || renamed || arranging;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
@@ -686,7 +688,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
   }
 
-  if (scenario === 'many' || scenario === 'returning-author' || arranging) {
+  if (scenario === 'many' || scenario === 'returning-author' || (arranging && !updating)) {
     for (let day = 1; day <= 22; day++) {
       await save(id(300 + day), {
         title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
@@ -710,7 +712,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
   }
 
-  if (scenario === 'returning-author' || arranging) {
+  if (scenario === 'returning-author' || (arranging && !updating)) {
     for (const [index, text] of [
       'Mara waited for the last bus up the hill. Behind her, someone was taking down the timetable.',
       [
@@ -832,6 +834,26 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       { ...part, position: 1, occurrenceId: id(91) },
       { ...chapter, parentId: id(91), occurrenceId: id(75) },
     );
+    if (updating) {
+      const title = 'The lighthouse log';
+      const log = (hour: string) =>
+        save(id(76), {
+          title,
+          body: exportText('The last ferry docked at ' + hour + '.'),
+          licence: 'LicenseRef-rezics-terms',
+          subjectIds: [],
+        });
+      await log('midnight');
+      items.push({
+        ...chapter,
+        title: 'From the keeper’s notebook',
+        parentId: id(91),
+        position: 1,
+        occurrenceId: id(77),
+        target: target(versions.get(id(76))![0]!),
+      });
+      await log('dawn');
+    }
     freeze([...items]);
     await save(id(73), {
       title: chapter.title,
