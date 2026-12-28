@@ -14,6 +14,9 @@ Check the account and browser before relying on a saved position.
 
 ## Choose a printing
 
+Two editions show the same chapter title. In [Reading now](../product-visits/readinghome.md),
+which has a bonus chapter? Try it and return to the saved passage.
+
 Keep the 2023 hardback before [filtering Editions](../product-visits/editionfind.md) to Japanese.
 **Apply filters to next page** and [compare three printings](../product-visits/editionreturn.md).
 Lin’s Web serial opens. Chen’s 2014 hardback lacks a confirmed chapter.
@@ -96,7 +99,8 @@ Import again with the translations reversed. Check which passage is on each side
 
 In a [reading report](../product-visits/shelfnotes.md), put the pair between two uses of one passage with different
 comments. Remove the unchecked entry, move the pair and [restore the entry](../product-visits/reportdraft.md) during
-this visit. Include both comments. Import as one memo.
+this visit. Include both comments. [Save one private memo](../product-visits/readingnote.md).
+Follow a chapter link. Find the numbered passage and return to your previous line.
 If Save fails, [select the text](../product-visits/reviewdelay.md) in review. A report carries references and
 chosen comments. Reading the chapter still needs access. Reloading loses
 the report draft.

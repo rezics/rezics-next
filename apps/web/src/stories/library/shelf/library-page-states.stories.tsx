@@ -1,5 +1,11 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
+import {
+  knowledgeCreateAccount,
+  knowledgeCreateAdmission,
+  knowledgeCreateSubject,
+  prepareKnowledgeCreateFixture,
+} from '../../../kernel/fake/knowledge-create-entry';
+import { prepareNotebookDirectory } from '../../../kernel/fake/knowledge-notebook-directory';
 import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
@@ -231,6 +237,9 @@ export const ReadingMemo: Story = {
   parameters: {
     admitted: [
       ...meta.parameters.admitted,
+      ...knowledgeCreateAdmission,
+      'knowledge_notebook.metadata',
+      'knowledge_memo.search',
       'knowledge_memo.create',
       'knowledge_memo.list',
       'knowledge_memo.read',
@@ -239,7 +248,7 @@ export const ReadingMemo: Story = {
     docs: {
       description: {
         story:
-          'Choose a bookmark and add a comment to a reading report. Preview, save a private memo and open it to keep writing in Notes.',
+          'Choose two bookmarks and include just one comment. Save a private memo, open it in Notes and use Write in a notebook to build a page with both chapter links.',
       },
     },
   },
@@ -250,7 +259,11 @@ export const ReadingMemo: Story = {
         const requests = prepareStoryServerRequests();
         const directory = preparePassageDirectory(knowledgeCreateAccount);
         const memos = prepareMemos('recent');
+        const notebooks = prepareNotebookDirectory();
+        const writing = prepareKnowledgeCreateFixture(true, knowledgeCreateSubject.id);
         return () => {
+          writing();
+          notebooks();
           memos();
           directory();
           requests();
