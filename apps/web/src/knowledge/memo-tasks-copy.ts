@@ -16,7 +16,7 @@ const en = {
 const copy: Record<Locale, typeof en> = {
   en,
   'zh-Hant': {
-    open: '待辦',
+    open: '未完成',
     all: '全部',
     input: '新增任務，每行一項',
     add: '新增',
@@ -29,7 +29,7 @@ const copy: Record<Locale, typeof en> = {
     search: '搜尋有任務的隨記',
   },
   'zh-Hans': {
-    open: '待办',
+    open: '未完成',
     all: '全部',
     input: '添加任务，每行一项',
     add: '添加',

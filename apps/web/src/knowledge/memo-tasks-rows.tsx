@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -64,6 +64,8 @@ type SourceProps = TaskReader & {
   save: TaskSave;
   includeDone: boolean;
   peers: string[];
+  selected: string | undefined;
+  remember: (unit: string) => void;
   update: (next: Group) => void;
 };
 
@@ -76,6 +78,8 @@ function Source({
   protectedIds,
   blocked,
   peers,
+  selected,
+  remember,
   open,
   update,
 }: SourceProps) {
@@ -85,6 +89,8 @@ function Source({
   const id = row.memoId;
   const protectedMemo = protectedIds.includes(id);
   const status = save.notice?.memoId === id;
+  const progress = status && (save.notice?.state === 'saving' || save.notice?.state === 'saved');
+  const selectedLine = page?.items.find((task) => task.id === selected);
   const latest = page ? { ...row, versionId: page.versionId, revisionId: page.revisionId } : row;
   const move = (offset: number) => {
     save.clear();
@@ -95,26 +101,30 @@ function Source({
   const end = page ? page.offset + page.items.length : 0;
   const title = page && !page.startsWithTasks && page.title ? page.title : m.editor_task_list();
   const label = memoDate(date, locale);
+  const code = peers.length > 1 ? shortenIdentifier(id, peers) : '';
   const enabled = !blocked && !save.busy && operations.current() && operations.can('read');
 
   return (
     <li className="min-w-0 py-2">
-      <h3>
+      <h3 tabIndex={-1} aria-current={selected !== undefined && !selectedLine ? 'true' : undefined}>
         <button
           type="button"
           className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md text-start hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
           disabled={!enabled || result === 'missing'}
-          onClick={() => open(latest)}
+          onClick={() => {
+            remember('');
+            open(latest);
+          }}
         >
           <span className="min-w-0">
             <span className="sr-only">{m.notes_links_follow()} · </span>
             <bdi className="block text-base font-medium">{title}</bdi>
             <span className="block text-sm text-muted-foreground">
               <time dateTime={date}>{label}</time>
-              {peers.length > 1 && (
+              {code && (
                 <>
                   {' '}
-                  · <bdi className="font-mono text-xs">{shortenIdentifier(id, peers)}</bdi>
+                  · <bdi className="font-mono text-xs">{code}</bdi>
                 </>
               )}
               {page && page.total > 0 && (
@@ -128,10 +138,22 @@ function Source({
               )}
             </span>
           </span>
-          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+          {progress ? (
+            save.notice?.state === 'saving' ? (
+              <LoaderCircle aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />
+            ) : (
+              <Check aria-hidden className="size-4 shrink-0" />
+            )
+          ) : (
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+          )}
         </button>
       </h3>
-      {status && <SaveStatus save={save} />}
+      {status && (
+        <div className={progress ? 'sr-only' : undefined}>
+          <SaveStatus save={save} />
+        </div>
+      )}
       {protectedMemo && <p className="text-muted-foreground">{taskCopy().protected}</p>}
       {!result && <p role="status">{m.knowledge_navigation_preparing()}</p>}
       {result === 'retry' && (
@@ -153,13 +175,18 @@ function Source({
               const { id: unit, checked, passage, number, parent } = task;
               const text = passage ? passage.text + passage.after : m.notes_find_inspect();
               return (
-                <li key={unit} className="flex items-center gap-1">
+                <li
+                  key={unit}
+                  tabIndex={-1}
+                  aria-current={selectedLine === task ? 'true' : undefined}
+                  className="flex items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring aria-current:bg-muted"
+                >
                   <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
                     <Checkbox
                       checked={checked}
                       aria-disabled={save.busy || undefined}
                       disabled={!operations.can('revise') || protectedMemo || !passage}
-                      aria-label={`${title} · #${number} · ${parent ? parent + ' · ' : ''}${text}`}
+                      aria-label={`${title} · ${label} ${code} · #${number} · ${parent ? parent + ' · ' : ''}${text}`}
                       onCheckedChange={() =>
                         save.toggle({
                           row: latest,
@@ -185,11 +212,14 @@ function Source({
                     type="button"
                     disabled={!enabled}
                     className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pe-1 text-start hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
-                    onClick={() =>
-                      open(latest, passage && { versionId: page.versionId, revisionId: page.revisionId, passage })
-                    }
+                    onClick={() => {
+                      remember(unit);
+                      open(latest, passage && { versionId: page.versionId, revisionId: page.revisionId, passage });
+                    }}
                   >
-                    <span className="sr-only">{m.notes_links_follow()} · </span>
+                    <span className="sr-only">
+                      {m.notes_links_follow()} · {title} · {label} {code} ·{' '}
+                    </span>
                     <span className="min-w-0 flex-1">
                       {parent && (
                         <span className="block text-xs text-muted-foreground">
@@ -257,6 +287,7 @@ export function TaskRows({
     page.items.flatMap((row) => ('memoId' in row ? [{ row, offset: 0 }] : [])),
   );
   const [shown, setShown] = useState(chunk);
+  const [selected, setSelected] = useState<{ memoId: string; unit: string }>();
   const visible = groups.slice(0, shown);
   const pending = visible.find((group) => !group.result);
   function update(previous: Group, next: Group) {
@@ -291,6 +322,8 @@ export function TaskRows({
             group={group}
             includeDone={includeDone}
             save={save}
+            selected={selected?.memoId === group.row.memoId ? selected.unit : undefined}
+            remember={(unit) => setSelected({ memoId: group.row.memoId, unit })}
             peers={groups.flatMap(({ row }, j) => (dates[j] === dates[i] ? [row.memoId] : []))}
             update={(next) => update(group, next)}
           />
@@ -298,7 +331,10 @@ export function TaskRows({
       </ol>
       {shown < groups.length && (
         <Button type="button" variant="outline" className={knowledgeControl} onClick={() => setShown(shown + chunk)}>
-          {taskCopy().more}
+          {taskCopy().more}{' '}
+          <bdi dir="ltr">
+            {shown} / {groups.length}
+          </bdi>
         </Button>
       )}
     </>

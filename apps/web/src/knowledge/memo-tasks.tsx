@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
+import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
@@ -92,6 +93,7 @@ function Inbox({ revision, onSaved, onGuard, ...reader }: Props) {
           value={[includeDone ? 'any' : 'open']}
           aria-label={title}
           spacing={0}
+          className={choiceGroupClass}
           disabled={busy}
           variant="outline"
           onValueChange={([tasks]) => {
@@ -100,10 +102,10 @@ function Inbox({ revision, onSaved, onGuard, ...reader }: Props) {
             setRequest(firstMemos({ ...filters, tasks }));
           }}
         >
-          <ToggleGroupItem value="open" className="ui-control data-pressed:bg-foreground data-pressed:text-background">
+          <ToggleGroupItem value="open" className={choiceItemClass}>
             {copy.open}
           </ToggleGroupItem>
-          <ToggleGroupItem value="any" className="ui-control data-pressed:bg-foreground data-pressed:text-background">
+          <ToggleGroupItem value="any" className={choiceItemClass}>
             {copy.all}
           </ToggleGroupItem>
         </ToggleGroup>
