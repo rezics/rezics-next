@@ -806,3 +806,23 @@ Next time, is B cut or just hidden? A–C–D can be a partial export or a
 complete show. [Rundown Studio can hide a cue](https://rundownstudio.app/docs/sharing/csv/#hide-cues-from-exports). Never infer the
 previous cue from a filtered list. Stop without confirmation of scope or
 if preparing both columns takes longer than checking the book.
+
+## Substitute for another organizer
+
+### Check a substitute before announcing the players
+
+**Direct.** A [buyer](https://www.etsy.com/listing/4470243182/12-player-pickleball-round-robin) described running a pickleball round robin
+from a purchased schedule. [Another organizer](https://www.reddit.com/r/Pickleball/comments/1qia6ay/comment/o1582gy/) reported paying
+$14.99 monthly to manage several large groups. A small club might
+only need its paper list.
+
+Use [two Sundays](../../../examples/opportunities/follow-up/README.md#a-substitute-on-sunday)
+in a temporary table. Compare a change by date and slot. A player who
+covered S3 last week volunteers again. On a disposable copy apply
+the change and check [repeated pairs](../../knowledge/research-table.md#find-repeated-text)
+across **all** records. Date with slot is clear. Date with player catches
+P09 at both S3 and S8. Undo the change.
+
+Next Sunday have a substitute captain check a different offer against
+the printed list. Stop if crossing off players works as well.
+Leave invitations, court rotation and scoring with the club.

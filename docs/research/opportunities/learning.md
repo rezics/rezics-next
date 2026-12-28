@@ -29,7 +29,9 @@ and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
 the course form.
 [Try two identical prompts](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
 and one omitted question. Check a [revised writing block](transfers.md#find-an-answer-left-behind-on-a-different-branch)
-against the student’s own saved copy. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
+against the student’s own saved copy. In the [kite parade](../../../examples/opportunities/follow-up/README.md#a-percentage-missing-its-evidence)
+a revised caption and a rejected reply are absent for different reasons.
+[Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
 gives an example of disclosing prompts, outputs and where they were used.
 For [a Tsinghua programming project](https://edu.cs.tsinghua.edu.cn/ai-prog/course/project/)
 that needs complete AI interactions and Git history, a selected TXT cannot meet the requirement.

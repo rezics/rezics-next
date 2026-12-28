@@ -160,6 +160,7 @@ could serve one group, [compare reasons to switch](switching.md).
 | Bandleader | [Prepare a substitute’s cues](../opportunities/communities.md#give-a-substitute-the-right-key-and-ending) from the right show. |
 | Show promoter | [Find the stale date](../opportunities/communities.md#check-which-outlet-still-advertises-the-old-date) after moving one of two shows at the same venue. |
 | Program coordinator | With individual access to Messages, [check which speaker confirmed the time](../opportunities/communities.md#check-who-confirmed-a-reading-slot). |
+| Sports club captain | [Check a substitution](../opportunities/communities.md#check-a-substitute-before-announcing-the-players) against everyone already playing that Sunday. |
 
 ## Organizations and integrations
 
@@ -195,6 +196,7 @@ and [Overlay](../../products/applications/overlay.md) have separate device requi
 | Zine collector or fan trader | Use a Research table to [check an unlisted zine](../opportunities/media.md#check-an-unlisted-zine-before-buying-again), [find missing inserts](../opportunities/media.md#find-the-copy-still-missing-its-inserts) or [locate the badge still available to trade](../opportunities/media.md#locate-the-badge-that-is-still-available-to-trade). |
 | Convention visitor | In visitor Notes, [trace an illustrator](../opportunities/media.md#find-the-artist-behind-an-unmarked-print) from a detail on the print. |
 | Listening club or teacher | [Share recording order without files](../opportunities/media.md#share-a-playlist-without-audio) or [mark the same phrase in two performances](../opportunities/media.md#teach-two-interpretations-of-a-passage). Listeners supply audio. |
+| Listener rebuilding a queue | [Separate undecided tracks from rejected recordings](../opportunities/media.md#distinguish-a-rejected-recording-from-one-still-waiting) under the same title. |
 | Instrumentalist | In Audio player, [trade two bars](../opportunities/media.md#trade-two-bars-with-a-recording) with a local recording. |
 | Choir singer | [Switch from your guide to the other parts](../opportunities/media.md#sing-the-same-entrance-with-and-without-the-guide) during the same passage. |
 | Music producer | In the local tools, [exclude loops used on a previous release](../opportunities/media.md#leave-a-released-vocal-loop-out-of-the-next-search). |
@@ -254,6 +256,7 @@ and [Overlay](../../products/applications/overlay.md) have separate device requi
 | Photographer meeting a second critic | [Match an old position to a reordered print](../opportunities/everyday.md#find-the-photograph-that-the-last-critic-called-07). |
 | Wedding photographer | [Send a revised call list](../opportunities/everyday.md#call-the-right-portrait-groups-after-a-cancellation) after a cancellation. |
 | Neighbours sharing a stall | [Correct one seller](../opportunities/everyday.md#credit-the-right-household-when-the-total-still-balances) without moving the overall receipts. |
+| Shopper following two returns | [Find one unsettled item](../opportunities/everyday.md#find-the-one-refund-still-open-after-two-parcels-arrived) after both parcels arrive. |
 | Shift planner | In Notes, [carry unfinished work into next week](../opportunities/everyday.md#carry-unfinished-work-into-a-new-week) or close the original task. |
 
 ## Transfer and recovery

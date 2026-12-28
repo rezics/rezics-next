@@ -1,0 +1,248 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 17,
+  "rows": [
+    {
+      "id": 1,
+      "title": "4 April · S1",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S1",
+        "p3": "P01"
+      }
+    },
+    {
+      "id": 2,
+      "title": "4 April · S2",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S2",
+        "p3": "P02"
+      }
+    },
+    {
+      "id": 3,
+      "title": "4 April · S3",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S3",
+        "p3": "P09"
+      }
+    },
+    {
+      "id": 4,
+      "title": "4 April · S4",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S4",
+        "p3": "P04"
+      }
+    },
+    {
+      "id": 5,
+      "title": "4 April · S5",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S5",
+        "p3": "P05"
+      }
+    },
+    {
+      "id": 6,
+      "title": "4 April · S6",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S6",
+        "p3": "P06"
+      }
+    },
+    {
+      "id": 7,
+      "title": "4 April · S7",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S7",
+        "p3": "P07"
+      }
+    },
+    {
+      "id": 8,
+      "title": "4 April · S8",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "4 April",
+        "p2": "S8",
+        "p3": "P08"
+      }
+    },
+    {
+      "id": 9,
+      "title": "11 April · S1",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S1",
+        "p3": "P04"
+      }
+    },
+    {
+      "id": 10,
+      "title": "11 April · S2",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S2",
+        "p3": "P08"
+      }
+    },
+    {
+      "id": 11,
+      "title": "11 April · S3",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S3",
+        "p3": "P03"
+      }
+    },
+    {
+      "id": 12,
+      "title": "11 April · S4",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S4",
+        "p3": "P06"
+      }
+    },
+    {
+      "id": 13,
+      "title": "11 April · S5",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S5",
+        "p3": "P05"
+      }
+    },
+    {
+      "id": 14,
+      "title": "11 April · S6",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S6",
+        "p3": "P01"
+      }
+    },
+    {
+      "id": 15,
+      "title": "11 April · S7",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S7",
+        "p3": "P07"
+      }
+    },
+    {
+      "id": 16,
+      "title": "11 April · S8",
+      "source": "",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "11 April",
+        "p2": "S8",
+        "p3": "P09"
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Sunday",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Slot",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Player",
+      "type": "text"
+    }
+  ],
+  "views": [
+    {
+      "name": "Slot S3",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p2": "S3"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

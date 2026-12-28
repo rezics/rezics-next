@@ -414,7 +414,9 @@ and find “Dan feared I had read the letter.” Choose **Go to draft**.
 Could Mara know that? An editor can decide to describe a visible action
 instead. **Back** restores the previous place. No automated viewpoint
 judgment is made. Try another scene against [VS Code](https://code.visualstudio.com/docs/editing/codebasics#compare-files).
-Stop if either slip survives or if the dialogue gets changed by mistake.
+Try a [new narrator](../../../examples/opportunities/follow-up/README.md#a-narrator-who-knows-too-much)
+without naming the changed sentence. Stop if either slip survives or if
+the dialogue gets changed by mistake.
 
 ## Prepare an annotated reading lesson
 

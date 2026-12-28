@@ -1,0 +1,62 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 4,
+  "rows": [
+    {
+      "id": 1,
+      "title": "Dew cup",
+      "source": "W-12",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Cup-2",
+        "p2": "Mist-1",
+        "p3": 2
+      }
+    },
+    {
+      "id": 2,
+      "title": "Hail bell",
+      "source": "W-37",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Bell-1",
+        "p2": "Ice-3",
+        "p3": 1
+      }
+    },
+    {
+      "id": 3,
+      "title": "Sundial",
+      "source": "W-84",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Dial-3",
+        "p2": "Noon-1",
+        "p3": 1
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "type": "text",
+      "name": "Front"
+    },
+    {
+      "key": "p2",
+      "type": "text",
+      "name": "Back"
+    },
+    {
+      "key": "p3",
+      "type": "count",
+      "name": "Copies"
+    }
+  ]
+}

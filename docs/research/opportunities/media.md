@@ -819,7 +819,8 @@ Next time change the back of `007` and increase `7` to two. Compare by
 Source. Two changes mean **three** double-sided prints. Check the unchanged
 quantity of `007` in **Edit record**. Verify sleeves before applying. Applying
 early hides a missed replacement on the next import. Keep layout and proofing
-in the design tool. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
+in the design tool. In the [practice deck](../../../examples/opportunities/follow-up/README.md#a-deck-with-a-changed-back),
+a later blank back needs confirmation. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
 
 ### Reset one game box for a second campaign
 
@@ -903,3 +904,21 @@ can hide a conflict. Review the evidence and both proposals separately.
 Next batch, [compare the two releases](../../catalogue/music.md#compare-two-track-lists).
 Check the shorter download still omits the song. Keep the band's notice
 alone if it answers the question.
+
+## Recover a listening queue
+
+### Distinguish a rejected recording from one still waiting
+
+**Direct.** After a service move [one listener](https://www.reddit.com/r/YoutubeMusic/comments/ky9qf8/a_script_i_commissioned/) commissioned
+a way to remove both liked and disliked recordings from the listening
+queue. [The transfer](https://blog.youtube/news-and-events/youtube-music-transfer-google-play-music-library/?hl=en_GB) included ratings. The listener had lost a
+convenient way to act on them.
+
+Open [two takes](../../../examples/opportunities/follow-up/README.md#a-listening-queue-without-favourites)
+in a [Research table](../../knowledge/research-table.md#compare-and-return).
+Use the exact recording code and one explicit decision each. Neither is
+a favourite. Only R71 is undecided. After the listener rejects that take,
+confirm both decisions before closing the queue. A blank can also remove
+a take from a filtered list. Keep the original playlist if it already
+handles the next batch, or if the listener needs automatic synchronization.
+The file makes no change in a music service.
