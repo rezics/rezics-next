@@ -25,6 +25,7 @@ const documentPath = `${notebookPath}/${notebookId}/documents`;
 const exactHeadPath = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebooks/${notebookId}/documents/${documentId}`;
 
 type Fixture = {
+  research?: boolean;
   admitted: boolean;
   loseFirstResponse: boolean;
   shareBeforeSave: boolean;
@@ -63,10 +64,15 @@ export function prepareKnowledgeCreateFixture(
   };
 }
 
-type RevisionMode = 'write' | 'grant' | 'shared' | 'lost' | 'changed';
+type RevisionMode = 'write' | 'grant' | 'shared' | 'lost' | 'changed' | 'revised';
 export const savedMemoPath = `/knowledge/notebooks/${notebookId}/documents/${documentId}`;
-export function prepareSavedMemoPage(mode: RevisionMode, initial?: ReferenceDraft & { title: string }) {
+export function prepareSavedMemoPage(
+  mode: RevisionMode,
+  initial?: ReferenceDraft & { title: string },
+  research = false,
+) {
   const visit: Fixture = {
+    research,
     admitted: true,
     subjectId: knowledgeCreateSubject.id,
     loseFirstResponse: false,
@@ -80,11 +86,12 @@ export function prepareSavedMemoPage(mode: RevisionMode, initial?: ReferenceDraf
       licence: 'MIT',
       references: initial?.references ?? [],
       canonical: serializeDocument(
-        initial?.body ?? fromPlainText(
-          'The pilot draws a box instead of a sheep.',
-          'blocks',
-          () => '0192f3a0-6c1e-7b2a-9d4e-000000000188',
-        ),
+        initial?.body ??
+          fromPlainText(
+            'The pilot draws a box instead of a sheep.',
+            'blocks',
+            () => '0192f3a0-6c1e-7b2a-9d4e-000000000188',
+          ),
       ),
       requireUnshared: true,
     },
@@ -123,7 +130,61 @@ function idempotencyKey(request: Request) {
   return value && /^"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"$/.test(value) ? value : null;
 }
 
+const owned = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebooks`;
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: owned,
+    story: ({ request }) => {
+      if (!active?.research || !active.notebook) return;
+      if (!currentWriter(request)) return denied;
+      return {
+        status: 200,
+        headers: privateHeaders,
+        next: null,
+        notebooks: [
+          {
+            notebookId,
+            structureRevisionId: createdStructure,
+            subjectId: active.subjectId,
+            title: active.notebook.title,
+            createdAt: '2026-11-01T12:00:00Z',
+          },
+        ],
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: owned + '/' + notebookId + '/outline',
+    story: ({ request }) => {
+      if (!active?.research || !active.document) return;
+      if (!currentWriter(request)) return denied;
+      const query = new URL(request.url).searchParams;
+      const parentPlacementId = query.get('parentPlacementId');
+      const next = query.get('cursor') === 'last';
+      const placements = parentPlacementId
+        ? []
+        : next
+          ? [{ documentId, placementId, title: active.document.title, parentPlacementId, position: '21' }]
+          : Array.from({ length: 20 }, (_, i) => ({
+              documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000' + (400 + i),
+              placementId: '0192f3a0-6c1e-7b2a-9d4e-000000000' + (500 + i),
+              parentPlacementId,
+              position: String(i + 1),
+              title: 'Station survey ' + (i + 1),
+            }));
+      return {
+        status: 200,
+        headers: privateHeaders,
+        notebookId,
+        structureRevisionId: createdStructure,
+        parentPlacementId,
+        placements,
+        next: next || parentPlacementId ? null : 'last',
+      };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebooks/${notebookId}`,
@@ -302,6 +363,13 @@ export const routes: FakeRoute[] = [
       if (!currentWriter(request)) return denied;
       fixture.calls.push('read-exact-head');
       if (!fixture.admitted) return denied;
+      if (
+        fixture.revision?.mode === 'revised' &&
+        fixture.calls.filter((call) => call === 'read-exact-head').length === 2
+      ) {
+        fixture.revision.head = crypto.randomUUID();
+        fixture.revision.mode = 'write';
+      }
       const { document, notebook } = fixture;
       if (!document || !notebook) return notFound;
 

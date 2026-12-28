@@ -1,3 +1,5 @@
+import { sameSectionDestination, type SectionArrival } from './research/section-access';
+import { sectionLabels as researchSectionLabels } from './research/section-labels';
 import { revisionAudience } from './revision-audience';
 import { verifyWritingBase } from './draft-file';
 import { DraftRecovery } from './draft-recovery';
@@ -766,6 +768,7 @@ function admitVisitRead(
 function PrivateKnowledgeEditor({
   address,
   initialDraft,
+  initialSection,
   locale,
   returnPath,
   access,
@@ -774,6 +777,7 @@ function PrivateKnowledgeEditor({
 }: {
   address: KnowledgePrivatePageAddress;
   initialDraft?: KnowledgeInitialDraft | undefined;
+  initialSection?: SectionArrival | undefined;
   locale: string;
   returnPath: string;
   access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }>;
@@ -904,8 +908,11 @@ function PrivateKnowledgeEditor({
   const [draft, renderDraft] = useState<DocumentDraft | null>(null);
   const [previousWriting, setPreviousWriting] = useState<{ base: KnowledgePrivateHead; draft: DocumentDraft } | null>(null);
   const [parallelChanged, setParallelChanged] = useState(false);
+  const incomingSection = useRef(initialSection);
+  const [undoSection, setUndoSection] = useState(false);
   const draftRef = useRef(draft);
   const setDraft = (next: DocumentDraft | null) => {
+    setUndoSection(false);
     setPreviousWriting(null);
     draftRef.current = next;
     renderDraft(next);
@@ -1421,6 +1428,16 @@ function PrivateKnowledgeEditor({
       const read = await operations.read(currentAddress, { viewer: access.viewer, csrfToken: access.csrfToken });
       if (!active.current || readSequence.current !== sequence) return;
       const result = admitVisitRead(read, access, currentAddress);
+      const arrival = purpose === 'initial' ? incomingSection.current : undefined;
+      if (arrival) {
+        incomingSection.current = undefined;
+        if (result.state !== 'ready' || address.kind !== 'resume' || access.collaborationRole ||
+          access.revise !== 'available' || access.metadata !== 'available' ||
+          !sameSectionDestination(arrival, result.head)) {
+          arrival.finish(false);
+          return;
+        }
+      }
       if (result.state === 'ready') {
         setBinding(result.binding);
         // A concealed editor remounts with the retained draft and no pending field operations.
@@ -1429,7 +1446,12 @@ function PrivateKnowledgeEditor({
         if (purpose === 'initial' || !head) {
           setHead(result.head);
           setHeadLifecycleRevision(lifecycle.revision);
-          setDraft(copyDraft(result.head));
+          if (arrival) {
+            setDraft({ ...copyDraft(result.head), ...arrival.writing });
+            setPrivateRevision(true);
+            setUndoSection(true);
+            arrival.finish(true);
+          } else setDraft(copyDraft(result.head));
         } else if (purpose === 'conflict') {
           setReviewHead(result.head);
           setRequiresHeadReview(true);
@@ -1902,6 +1924,7 @@ function PrivateKnowledgeEditor({
       binding,
     });
     revisionIntentRef.current = next;
+    setUndoSection(false);
     setPreviousWriting(null);
     setRevisionIntent(next);
     return next;
@@ -3589,6 +3612,20 @@ function PrivateKnowledgeEditor({
               </a>
             </div>
           )}
+          {undoSection && !requiresHeadReview && (
+            <div className="flex flex-wrap items-center gap-x-3 text-sm">
+              <p role="status">{researchSectionLabels[locale as Locale].applied}</p>
+              <Button type="button" variant="outline" className={controlClass} autoFocus
+                disabled={!canSave || !!saveReview}
+                onClick={() => {
+                  if (!canSave || saveReview || !currentPassage()) return;
+                  setDraft(copyDraft(head));
+                  setEditorGeneration(version => version + 1);
+                }}>
+                {researchSectionLabels[locale as Locale].undo}
+              </Button>
+            </div>
+          )}
           {privateRevision && dirty && (
             <p className="text-sm text-muted-foreground">
               {target ? revisionAudience(locale).guard : m.knowledge_private_unavailable({}, options)}
@@ -4359,11 +4396,13 @@ function ReviewMetadata({
 export function KnowledgePrivatePage({
   address,
   initialDraft,
+  initialSection,
   locale = getLocale(),
   operations = nativeOperations,
 }: {
   address: KnowledgePrivatePageAddress;
   initialDraft?: KnowledgeInitialDraft | undefined;
+  initialSection?: SectionArrival | undefined;
   locale?: string;
   operations?: KnowledgePrivateOperations;
 }) {
@@ -4490,6 +4529,7 @@ export function KnowledgePrivatePage({
       {access.state === 'ready' ? (
         <PrivateKnowledgeEditorOwner
           initialDraft={initialized.current ? undefined : initialDraft}
+          initialSection={initialized.current ? undefined : initialSection}
           owner={owner}
           address={address}
           locale={locale}
@@ -4593,6 +4633,7 @@ function PrivateKnowledgeEditorOwner({
   owner,
   address,
   initialDraft,
+  initialSection,
   locale,
   returnPath,
   access,
@@ -4602,6 +4643,7 @@ function PrivateKnowledgeEditorOwner({
   owner: string;
   address: KnowledgePrivatePageAddress;
   initialDraft?: KnowledgeInitialDraft | undefined;
+  initialSection?: SectionArrival | undefined;
   locale: string;
   returnPath: string;
   access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }>;
@@ -4612,6 +4654,7 @@ function PrivateKnowledgeEditorOwner({
     <PrivateKnowledgeEditor
       key={owner}
       initialDraft={initialDraft}
+      initialSection={initialSection}
       address={address}
       locale={locale}
       returnPath={returnPath}

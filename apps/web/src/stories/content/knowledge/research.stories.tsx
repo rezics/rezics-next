@@ -1,3 +1,5 @@
+import { fromPlainText, type DocumentNode } from '@rezics/document';
+import { writeReference } from '../../../knowledge/reference-model';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -5,6 +7,7 @@ import {
   knowledgeCreateAccount,
   knowledgeCreateAdmission,
   prepareKnowledgeCreateFixture,
+  prepareSavedMemoPage,
 } from '../../../kernel/fake/knowledge-create-entry';
 import {
   basinReview,
@@ -145,6 +148,80 @@ export const ChangedCorrection: Story = {
   parameters: { admitted: knowledgeCreateAdmission },
   render: reviewBasin('changedCorrection'),
 };
+
+function existingPaper(mode: Parameters<typeof prepareSavedMemoPage>[0], withdraw = false): Story {
+  const reports = conflictingSourcesFixture(withdraw ? 'lostAtAppend' : 'basin');
+  function prepare() {
+    const blocks: DocumentNode[] = [
+      {
+        type: 'heading',
+        attrs: { level: 2, id: 'question' },
+        content: [{ type: 'text', text: 'What counts as a flood?' }],
+      },
+      {
+        type: 'paragraph',
+        attrs: { id: 'method' },
+        content: [
+          { type: 'text', text: 'Keep the original ' },
+          {
+            type: 'text',
+            text: 'survey protocol',
+            marks: [{ type: 'link', attrs: { href: 'https://example.invalid/protocol' } }],
+          },
+          { type: 'text', text: ' and compare peak flow separately from total runoff.' },
+        ],
+      },
+    ];
+    const earlier = writeReference(
+      { body: { ...fromPlainText('', 'blocks'), doc: { type: 'doc', content: blocks } }, references: [] },
+      {
+        id: 'protocol',
+        sourceBlockId: 'method',
+        role: 'about',
+        target: { kind: 'subject', subjectId: knowledgeSubjectId },
+      },
+      'Field protocol',
+    );
+    const releaseRequests = prepareStoryServerRequests();
+    const releaseNotebook = prepareSavedMemoPage(
+      mode,
+      { ...earlier, title: 'Wetland restoration and flood risk' },
+      true,
+    );
+    const releaseReports = reports.prepare();
+    return () => {
+      releaseReports();
+      releaseNotebook();
+      releaseRequests();
+    };
+  }
+  return {
+    parameters: {
+      admitted: [
+        ...knowledgeCreateAdmission,
+        'knowledge_notebook.owned_list',
+        'knowledge_notebook.outline',
+        'knowledge_notebook.metadata',
+        'knowledge_document.revise',
+      ],
+    },
+    render: () => (
+      <PageStory
+        visitor="Signed In"
+        accountId={knowledgeCreateAccount}
+        prepareSessionOnEntry
+        credentialMode="session"
+        path={paperSelection('result', withdraw ? [paper] : basinReview)}
+        prepareFixture={prepare}
+      />
+    ),
+  };
+}
+export const ReviewSection = existingPaper('write');
+export const RevisedDestination = existingPaper('revised');
+export const SharedDestination = existingPaper('shared');
+export const SharedDuringSave = existingPaper('grant');
+export const WithdrawnDuringAppend = existingPaper('write', true);
 
 export const SharedPaperVersions: Story = {
   render: () => (
