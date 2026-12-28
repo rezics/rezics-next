@@ -135,7 +135,10 @@ Search never changes the file. Replacements still match case. If a name survives
 different spelling, review it before adding a separate replacement. Other identifying
 details can remain even when a search finds nothing.
 
-The text file leaves out spoilers, link destinations, model details and attachments.
+The excerpt leaves out spoilers, link destinations, model details and attachments.
+The separate **TXT → Download** format choice takes the entire open conversation
+as `conversation.txt`. In a draft it can include other branches, names and spoilers.
+Check the [saved file](../applications/desktop.md#save-a-text-file) before sharing.
 Use the reviewed JSON to reopen an editable copy. JSON can include concealed text and
 identifying details. Check that copy separately.
 

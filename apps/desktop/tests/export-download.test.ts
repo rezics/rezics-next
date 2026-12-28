@@ -143,7 +143,17 @@ test('limits reviewed files to their issuing page, format and known byte budget'
   const subject = '/subjects/' + exportId + '/the-crossing';
   const pair = `/catalogue/compare?left=${exportId}&right=${blobId}`;
   const holding = '/library/copies/' + exportId;
+  const book = '/studio?catalogueId=' + exportId;
+  const drafts = book + '&ownerAccount=' + exportId + '&ownerEpoch=2&chapter=drafts';
+  const dialogue = '/studio/conversations';
+  const publication = '/conversations/' + blobId;
+  const message = publication + '?revisionId=' + exportId + '#message-m1';
   for (const [filename, page, limit, other] of [
+    ['Studio-manuscript-selection-00000072.txt', drafts, 32768, '/studio?books=1'],
+    ['Studio-manuscript-2-4-00000072.txt', book, 32768, book + '&ownerEpoch=2'],
+    ['transcript.txt', dialogue, 4096, publication],
+    ['conversation.txt', dialogue + '?draftId=' + exportId, 8192, dialogue],
+    ['conversation.txt', message, 8192, publication + '?draftId=' + exportId],
     ['rezics-shelf.json', '/library/copies?location=North+bookcase', 256, '/library/copies/' + exportId],
     ['rezics-shelf.csv', '/library?layout=table&page=20', 1024, '/library?assets=1'],
     [`copy-${exportId}.txt`, holding + '?loanFilter=history&loanDirection=lent', 8, '/library/copies/' + blobId],
@@ -194,6 +204,10 @@ test('keeps private progress, split memos and review copies on their issuing pag
   const chapter = 'chapter-2026-12-28T03-15-45-323Z.json';
   expect(admit(chapter, studio)).toBe(chapter);
   expect(admit(chapter, '/studio?books=1')).toBeUndefined();
+  const book = '/studio?catalogueId=' + exportId;
+  expect(admit('Studio-The Last Ferry-selection-00000072.txt', book, 'text/plain')).toBeUndefined();
+  expect(admit('Studio-manuscript-4-2-00000072.txt', book, 'text/plain')).toBeUndefined();
+  expect(admit('conversation-A.txt', '/studio/conversations?create=1', 'text/plain')).toBeUndefined();
   expect(admit('shopping.txt', '/subjects/' + exportId + '/noodles/recipe', 'text/plain')).toBe('shopping.txt');
   expect(admit('shopping.txt', '/subjects/' + exportId + '/recipe', 'text/plain')).toBeUndefined();
 });

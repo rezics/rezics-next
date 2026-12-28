@@ -217,7 +217,9 @@ Only placed chapters are included. The export never saves an editor buffer, chan
    not affect inclusion. **Preview .txt** defaults to reading order with the opening, original
    numbers and enclosing parts. [Selection & order](#reuse-a-selection) can give just this copy a different order.
    **Change selection** keeps the review. **File settings** restarts preparation and clears chapter choices.
-5. Choose **Download .txt** and check the browser’s downloads. The UTF-8 file ends with the outline revision
+5. Choose **Download .txt** and check the saved file before closing. The browser suggests the Book title.
+   [Desktop](../../../../docs/products/applications/desktop.md#save-a-text-file) suggests a title-free name.
+   Two translations can have the same suggested name. The UTF-8 file ends with the outline revision
    and a source note for each section. Spoilers are visible. Formatting, link destinations, Subject references
    and media files are omitted. Mentions become `@` and media positions are marked. Keep the file private.
 

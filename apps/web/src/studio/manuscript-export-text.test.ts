@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { manuscriptFile, selectManuscript, type ExportSection, type ReviewRow } from './manuscript-export-text';
+import {
+  englishManuscriptFormat,
+  manuscriptFile,
+  selectManuscript,
+  type ExportSection,
+  type ReviewRow,
+} from './manuscript-export-text';
 
 const options = { byline: 'River', range: null, language: null };
 function section(number: number, text: string): ExportSection {
@@ -32,8 +38,9 @@ test('a selection prunes empty nested parts and their notes while preserving rep
     { number: 8, title: '', issue: 'missing' },
     section(9, 'Back on the mainland'),
   ];
-  const write = (numbers: number[]) =>
-    manuscriptFile(selectManuscript(rows, new Set(numbers)), 'Ferry', 'outline', options);
+  const outline = '0192f3a0-6c1e-7b2a-9d4e-000000000072';
+  const write = (numbers: number[], format = englishManuscriptFormat) =>
+    manuscriptFile(selectManuscript(rows, new Set(numbers)), 'Ferry', outline, options, format);
   expect(() => write([6])).toThrow('missing');
   expect(() => write([5, 6, 7, 8, 9])).toThrow('range');
   const file = write([6, 8]);
@@ -42,6 +49,10 @@ test('a selection prunes empty nested parts and their notes while preserving rep
   expect(text).toMatch(/Opening.*Winter.*West.*5\. Watch.*East.*7\. Watch.*revision-0.*revision-5.*revision-5/s);
   expect(text).not.toMatch(/Full draft|Shipyard|Unfinished|revision-6|Summer/);
   expect(await write([5, 6, 8]).blob.text()).not.toMatch(/5\. Watch|West/);
+  expect(file.filename).toBe('Studio-Ferry-selection-00000072.txt');
+  const desktop = write([6, 8], { ...englishManuscriptFormat, titleInFilename: false });
+  expect(desktop.filename).toBe('Studio-manuscript-selection-00000072.txt');
+  expect(await desktop.blob.text()).toBe(text);
 });
 
 test('a preview boundary inside a long paragraph preserves the exact UTF-8 file, including the source notes', async () => {

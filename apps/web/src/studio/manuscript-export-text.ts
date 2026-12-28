@@ -5,6 +5,7 @@ import type { ManuscriptView } from './manuscript-document';
 // The file format has an English default. Studio supplies its active translations at the edge.
 export const englishManuscriptFormat = {
   locale: 'en',
+  titleInFilename: true,
   opening: 'Book opening',
   whole: 'Full draft outline',
   selected: 'Selected chapters',
@@ -278,6 +279,10 @@ export function manuscriptFile(
   return Object.freeze({
     blob,
     pages: Object.freeze(pages),
-    filename: 'Studio-' + name + chapters + language + '-' + outline.slice(-8) + '.txt',
+    filename:
+      (labels.titleInFilename ? 'Studio-' + name + chapters + language : 'Studio-manuscript' + chapters) +
+      '-' +
+      outline.slice(-8) +
+      '.txt',
   });
 }
