@@ -1,3 +1,4 @@
+import { sameReadingStop } from '@rezics/operations/resource';
 import { AccountSync } from '../../../../account-sync';
 import { refreshShelf } from './reading-shelf';
 import { shelfLabels } from './reading-shelf-labels';
@@ -12,10 +13,9 @@ import { collectionSharedMemberAddress } from '../../../../subject/collection-re
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { readingDate } from '../../reading-schedule';
 import { currentSession } from './session-file';
-import type { Deadline } from './reading-plan';
 import { PreparationIntake, PreparationDownload, PreparationReview } from './session-file-review';
 import { ForgetSession } from './session-preparation';
-import { savedSessions, sessionKey, type SessionNote } from './session-notes';
+import { savedSessions, sessionKey, type Session, type SessionNote } from './session-notes';
 
 export function SavedReadings({ collectionId }: { collectionId?: string }) {
   const { owner, adapter } = useReadingShelf();
@@ -139,7 +139,7 @@ function ReadingCheck({
   const trigger = useRef<HTMLButtonElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
   const moveFocus = useRef(false);
-  const [result, setResult] = useState<Deadline | null | 'error'>();
+  const [result, setResult] = useState<Session | null | 'error'>();
   const [retry, setRetry] = useState(0);
   const { collectionId, id } = row;
   useEffect(() => {
@@ -168,6 +168,9 @@ function ReadingCheck({
         <>
           {row.question && <p className="border-s-2 ps-3 whitespace-pre-wrap">{row.question}</p>}
           {result === null && <p role="status">{m.collection_session_missing()}</p>}
+          {result && result !== 'error' && !sameReadingStop(result, row) && (
+            <p role="status">{m.collection_session_reassigned()}</p>
+          )}
           {result === 'error' && <p role="alert">{m.collection_lists_agenda_error()}</p>}
           {pending && <p role="status">{m.collection_lists_agenda_loading()}</p>}
           <div className="flex flex-wrap items-center gap-2">

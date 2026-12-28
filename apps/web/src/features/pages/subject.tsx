@@ -109,6 +109,7 @@ import { RelationDiscovery } from './relation-discovery';
 import { WorkAudienceStatus } from './work-audience';
 import { readingBylineProperty } from '@rezics/operations/reading-signals';
 import { ReadingSignalsPanel } from '../../library/reading-signals/panel';
+import { ReadingMatches } from './reading-matches';
 import { libraryProfile } from '../../library/profiles';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookRelatedWorks } from './book-related-works';
@@ -1962,7 +1963,14 @@ export function SubjectPage({
         reviewCount,
         destinations: chooseEdition ? null : factLinks,
         workPublication,
-        audience,
+        audience: (
+          <>
+            {audience}
+            {read?.subject.type === 'schema:Book' && page.context?.population.kind !== 'realm' && (
+              <ReadingMatches subjectId={read.subject.id} locale={locale} title={subjectPageTitle(page, locale)} />
+            )}
+          </>
+        ),
         edition: bookEdition,
         parentWork: mangaSubject ? (
           <MangaSeriesNavigation

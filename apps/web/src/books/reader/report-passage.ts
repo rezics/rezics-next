@@ -10,6 +10,7 @@ export type ReportPosition = { index: number; total: number };
 type Chapter = NonNullable<ReturnType<typeof parseCanonicalChapterHref>>;
 type Visit = {
   viewer: string;
+  from: 'memo' | 'schedule';
   active: () => boolean;
   stop: () => void;
   go: () => void;
@@ -30,7 +31,8 @@ export async function openReportPassage(
   locale: Locale,
   { input, release, selection }: Chapter,
   { index, total }: ReportPosition,
-  leaving: (entry: string) => void,
+  leaving?: (entry: string) => void,
+  from: Visit['from'] = 'memo',
 ) {
   const history = router.history;
   const start = history.location.state;
@@ -76,6 +78,7 @@ export async function openReportPassage(
 
   visits.set(router, {
     viewer,
+    from,
     active,
     stop,
     go() {

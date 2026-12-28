@@ -1,10 +1,24 @@
-export function summaryLine(title: string) {
-  const escaped = title
+function calendarText(value: string) {
+  return value
     .replaceAll('\\', '\\\\')
-    .replace(/\r\n?|\n/g, '\\n')
+    .replace(/\r\n?|[\n\u0085\u2028\u2029]/gu, '\\n')
     .replace(/\p{Cc}/gu, '')
     .replace(/[,;]/g, '\\$&');
-  return foldContentLine(`SUMMARY:${escaped}`);
+}
+
+export function summaryLine(title: string) {
+  return foldContentLine(`SUMMARY:${calendarText(title)}`);
+}
+
+/** A calendar app may display the alarm while the device is locked. Pass only a generic label. */
+export function dayBeforeAlarm(description: string): string[] {
+  return [
+    'BEGIN:VALARM',
+    'TRIGGER:-P1D',
+    'ACTION:DISPLAY',
+    foldContentLine(`DESCRIPTION:${calendarText(description)}`),
+    'END:VALARM',
+  ];
 }
 
 export function foldContentLine(content: string) {

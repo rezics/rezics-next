@@ -1,3 +1,5 @@
+import { ChapterDiscussion } from './chapter-discussion';
+import { ChallengeOffer, MyChallenges } from './reading-challenges';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
@@ -94,6 +96,7 @@ export function CollectionGuideStart({
         members={members}
         {...(layout ? { layout } : {})}
         exactOccurrence={members.length === 1}
+        clubEntry={!!point && !!currentHref}
         currentHref={currentHref}
         {...(anchorId
           ? {
@@ -106,17 +109,32 @@ export function CollectionGuideStart({
         onCopy={copyCollectionMemberReference}
       />
       {point && target && currentHref && (
-        <div key={currentHref} className="space-y-3 border-t pt-3">
-          {'member' in page && <SessionPreparation page={page} target={target} href={currentHref} />}
-          <ReadingDownload
-            collectionId={page.collection.id}
-            memberId={point.id}
-            href={currentHref}
-            title={memberTitle(point)}
-            day={target.day}
-            chapter={target.chapter}
-          />
-          <ReadingCalendar collectionId={page.collection.id} pageHref={collectionAddress} />
+        <div
+          key={currentHref}
+          className="grid min-w-0 gap-4 border-t pt-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-8"
+        >
+          <div className="min-w-0 space-y-3">
+            {'member' in page && <SessionPreparation page={page} target={target} href={currentHref} />}
+            {'member' in page && target.discussion && (
+              <ChapterDiscussion page={page} target={target} href={currentHref} />
+            )}
+          </div>
+          <div className="min-w-0 space-y-2 md:border-s md:ps-6">
+            {target.challenge ? (
+              <ChallengeOffer selection={{ ...target.challenge, collectionId: page.collection.id, anchor: point.id }} />
+            ) : (
+              <MyChallenges collectionId={page.collection.id} />
+            )}
+            <ReadingDownload
+              collectionId={page.collection.id}
+              memberId={point.id}
+              href={currentHref}
+              title={memberTitle(point)}
+              day={target.day}
+              chapter={target.chapter}
+            />
+            <ReadingCalendar collectionId={page.collection.id} pageHref={collectionAddress} />
+          </div>
         </div>
       )}
     </div>

@@ -116,9 +116,10 @@ function validateNewThreadPageInput(input: unknown): NewThreadPageInput {
 }
 
 export const readDiscussionPublicationPage = createServerFn({ method: 'GET' })
-  .validator((input: { placeId: string; expectedReaderSubject: string; meetingId?: string }) => {
+  .validator((input: { placeId: string; expectedReaderSubject: string; meetingId?: string; bookPoll?: 'next' }) => {
     if (!input || !isPublicationScopeId(input.placeId)) throw notFound();
     if (input.meetingId !== undefined && !isReadingMeetingId(input.meetingId)) throw notFound();
+    if (input.bookPoll !== undefined && (input.bookPoll !== 'next' || input.meetingId !== undefined)) throw notFound();
     const reader = validateNewThreadPageInput({
       id: input.placeId,
       expectedReaderSubject: input.expectedReaderSubject,
@@ -127,6 +128,7 @@ export const readDiscussionPublicationPage = createServerFn({ method: 'GET' })
       placeId: input.placeId,
       expectedReaderSubject: reader.expectedReaderSubject,
       ...(input.meetingId ? { meetingId: input.meetingId } : {}),
+      ...(input.bookPoll ? { bookPoll: input.bookPoll } : {}),
     };
   })
   .handler(({ data }) => {

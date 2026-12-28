@@ -108,6 +108,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   order = 'original',
   pageReady = true,
   exactOccurrence = false,
+  clubEntry = false,
   find,
   presentationLabel,
   pageKey: suppliedPageKey,
@@ -134,6 +135,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   order?: CollectionPageOrder;
   pageReady?: boolean;
   exactOccurrence?: boolean;
+  clubEntry?: boolean;
   presentationLabel?: string | undefined;
   find?:
     | {
@@ -363,6 +365,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     const occurrenceLabel = exactOccurrence ? title : m.library_member_occurrence({ title, position: index + 1 });
     const presentation = subject && listPresentations?.[subject.type];
     const sharedNote = exactOccurrence && (subject || member.resource) && member.note?.trim() ? member.note : null;
+    const entry =
+      shareMembers && member.id ? collectionSharedMemberAddress(shareMembers.pageHref, member.id) : undefined;
     const inspection =
       selected && selectionCurrent && selection.key === key ? (
         <MemberReadingDetail
@@ -432,7 +436,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         evidence={
           <>
             <ReadingStep member={member} />
-            {target && !exactOccurrence && <ReadingAssignment key={pageKey} target={target} />}
+            {target && !exactOccurrence && <ReadingAssignment key={pageKey} target={target} entry={entry} />}
             {member.id && <PlayRecording occurrence={member.id} />}
             {savedItem && savedItem.id === member.id ? (
               <div className="flex flex-wrap items-center gap-x-3 text-sm font-medium">
@@ -461,7 +465,14 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             ) : null}
           </>
         }
-        note={sharedNote && <CollectionMemberNote note={sharedNote} heading="h3" />}
+        note={
+          sharedNote &&
+          (target ? (
+            <ReadingAssignment key={pageKey} target={target} entry={clubEntry ? null : entry} />
+          ) : (
+            <CollectionMemberNote note={sharedNote} heading="h3" />
+          ))
+        }
         detail={inspection}
         detailId={detailId}
         expanded={Boolean(selected && selection?.key === key)}

@@ -788,6 +788,46 @@ test('work audience counts only public, visible statuses and keeps Follow select
   expect(await guest()).toEqual(empty);
 });
 
+test('reading partners require both choices, honor profile privacy and reject stale opt-ins after withdrawal', async () => {
+  const subjectId = await subject('Reading partner');
+  const path = '/v1/readingMatches';
+  const read = async (as: Persona) => {
+    const response = await request('GET', path + '?subjectId=' + subjectId, undefined, as);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    return json(response);
+  };
+  const seek = { subjectId, seeking: true, expectedRevision: '0' };
+  const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
+  await json(await request('PUT', '/v1/libraryEntries/' + subjectId, { state: 'planned', audience: 'public' }), 201);
+  await json(await request('PUT', path, seek, 'other'));
+  expect((await read('other')).records).toEqual([]);
+  expect((await read('owner')).records).toEqual([]);
+  const started = await json(await request('PUT', path, seek, 'owner', headers));
+  expect((await read('other')).records).toEqual([
+    { accountId: account.id, handle: account.handle, displayName: account.displayName },
+  ]);
+  await db.admin.query(
+    `UPDATE access.account SET public_views=public_views || '{"collections":false}'::jsonb WHERE account_id=$1`,
+    [accounts.owner],
+  );
+  try {
+    expect((await read('other')).records).toEqual([]);
+    expect(await read('owner')).toMatchObject({ seeking: true, eligible: false, records: [] });
+    const { choices } = await json(await request('GET', '/v1/readingMatchChoices'));
+    expect(choices).toContainEqual({ subjectId, revision: started.revision, title: 'Reading partner' });
+    await json(await request('PUT', path, { subjectId, seeking: false, expectedRevision: started.revision }));
+  } finally {
+    await db.admin.query(
+      `UPDATE access.account SET public_views=public_views || '{"collections":true}'::jsonb WHERE account_id=$1`,
+      [accounts.owner],
+    );
+  }
+  expect(await json(await request('PUT', path, seek, 'owner', headers))).toEqual(started);
+  expect((await request('PUT', path, seek)).status).toBe(409);
+  expect(await read('owner')).toMatchObject({ seeking: false, records: [] });
+  expect((await read('other')).records).toEqual([]);
+});
+
 test('a private record cannot create another audience page and a public cursor cannot change roles', async () => {
   const book = await subject('A full page');
   const path = '/v1/workAudience?role=planned&subjectId=' + book;

@@ -85,4 +85,36 @@ export function sameResource(a: Resource | null | undefined, b: Resource): boole
   return !!a && a.family === b.family && a.id === b.id;
 }
 
+export {
+  readingPassage,
+  readingPassageKey,
+  validPassageCoordinates,
+  passageCoordinates,
+  type ReadingPassage,
+} from './reading-passage.ts';
 export { readingDay, readingTarget, readingNote, type ReadingTarget } from './reading-schedule.ts';
+export {
+  spoilerReadiness,
+  type ReadingReadiness,
+  finishedReadingStop,
+  readingPlacement,
+  readingStop,
+  sameReadingLocation,
+  sameReadingStop,
+  type ReadingStop,
+} from './reading-stop.ts';
+export {
+  checkReadingChallenge,
+  readingChallengeLimit,
+  sameReadingChallenge,
+  validReadingChallenge,
+  type ChallengePoint,
+  type ChallengeSelection,
+  type ReadingChallenge,
+} from './reading-challenge.ts';
+export {
+  canCompareReadingEditions,
+  checkReadingCorrespondence,
+  type EditionReading,
+  type ReadingCorrespondence,
+} from './reading-correspondence.ts';

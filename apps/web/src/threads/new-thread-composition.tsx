@@ -13,7 +13,9 @@ import { usePublicationSlowMode } from '../community/realm-community/publication
 import { SlowModePortProvider } from './slow-mode';
 import { admittedPublicationReturn } from './publication-return';
 import { realmReadingReturn } from '../community/realm-reading-return';
-import type { DiscussionMeeting } from '../community/reading-schedule';
+import type { DiscussionMeeting, ScheduledEdition } from '../community/reading-schedule';
+import { realmClubLabels } from '../community/realm-club-labels';
+import { nextBookPoll } from '../community/realm-club-poll';
 import { ReadingMeetingPreview } from '../community/reading-schedule-copy-preview';
 import type { QueryClient } from '@tanstack/react-query';
 import { notFound, useRouter } from '@tanstack/react-router';
@@ -86,6 +88,7 @@ type NewThreadCompositionProps = {
   readerAdmission: ThreadCreationReaderAdmission;
   returnTo?: string;
   meeting?: DiscussionMeeting & { readId: string };
+  bookChoices?: ScheduledEdition[];
   presetSubject?: string;
   presetSubjectTitle?: string;
   presetSubjectType?: string | undefined;
@@ -106,6 +109,7 @@ export function NewThreadComposition(props: NewThreadCompositionProps) {
     props.meeting?.id,
     stepAt(props.returnTo),
     classificationReturn(props.returnTo),
+    !!props.bookChoices,
   );
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
@@ -128,6 +132,7 @@ function NewThreadEditor({
   readerAdmission,
   returnTo,
   meeting,
+  bookChoices,
   presetSubject,
   presetSubjectTitle,
   presetSubjectType,
@@ -209,7 +214,9 @@ function NewThreadEditor({
   const subjectsInputId = useId();
   const draftOptionId = useId();
   // Even an incomplete poll and a private save are mutually exclusive.
-  const [mode, setMode] = useState<CommunityPollDraft | 'draft' | null>(null);
+  const [mode, setMode] = useState<CommunityPollDraft | 'draft' | null>(() =>
+    bookChoices ? nextBookPoll(bookChoices) : null,
+  );
   const accountDraft = mode === 'draft';
   const pollDraft = accountDraft ? null : mode;
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
@@ -487,6 +494,9 @@ function NewThreadEditor({
         disabled={!editable}
         searchScope={searchScope}
       />
+      {bookChoices?.length && pollDraft ? (
+        <p className="text-sm text-muted-foreground">{realmClubLabels().choices}</p>
+      ) : null}
       {!accountDraft ? (
         <CommunityPollFields
           key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
@@ -546,7 +556,13 @@ function NewThreadEditor({
                       <CompositionReturn
                         href={origin.returnTo}
                         meeting={!!meeting}
-                        label={subjectReturn ? subjectTitle : realmReturn?.name}
+                        label={
+                          bookChoices
+                            ? m.realm_reading_schedule_heading()
+                            : subjectReturn
+                              ? subjectTitle
+                              : realmReturn?.name
+                        }
                       />
                     ) : null}
                     {!review && admitted ? (
