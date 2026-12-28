@@ -1,5 +1,6 @@
 import { pageText } from '../features/pages/shared';
 import type { ZonePublic } from './appearance';
+import { guidePage } from './guide-page';
 import type { ReceivedZonePage } from './receive';
 import { validZoneFocus, zoneRouteHref } from './visit';
 import { continueZonePageRequest } from './zone-read';
@@ -13,18 +14,6 @@ export type Passage = {
   heading?: Text;
   paragraphs: Text[];
 };
-
-export function guidePage(page: ReceivedZonePage) {
-  return (
-    !Object.keys(page.reads).length &&
-    page.document.content.every(
-      ({ type, props }) =>
-        type === 'Heading' ||
-        type === 'Text' ||
-        (type === 'Section' && Array.isArray(props.children) && !props.children.length),
-    )
-  );
-}
 
 // Keep only the displayed translation. Only nodes in the reader's section index can start a deep link.
 function passages(page: ReceivedZonePage, locale: string, route: string) {

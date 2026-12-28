@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import { reviewedSeries } from '../knowledge/series/address';
-import { profileGuideChecks } from './profile-guide-read';
+import { parseGuideAddress } from '../paths/guide-address';
 import { checkProfilePublications } from './profile-series-read';
 import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
@@ -10,7 +10,6 @@ import { operationIsAdmitted, readAdmittedResult } from '../kernel/exposure';
 import { pageHeadContext } from '../shell/head-context';
 import {
   newProfileLinks,
-  profileGuide,
   profileNote,
   showcaseId,
   showcaseTarget,
@@ -24,7 +23,7 @@ import type { ProfileLink } from './profile-model';
 async function resolveTargets(targets: ShowcaseTarget[], caller?: AbortSignal): Promise<ShowcaseResult[]> {
   const distinct = [...new Map(targets.map((target) => [targetPath(target), target])).values()];
   const client = kernelClient();
-  const checkGuide = profileGuideChecks(client, caller);
+  let checkGuide: ((address: string) => Promise<ShowcaseResult>) | undefined;
   const publications = checkProfilePublications(
     client,
     distinct.flatMap(({ kind, id }) => (kind === 'series' || kind === 'note' ? [id] : [])),
@@ -33,9 +32,13 @@ async function resolveTargets(targets: ShowcaseTarget[], caller?: AbortSignal): 
   const exposure = targets.some((target) => target.kind === 'collections') ? readAdmittedResult() : null;
   const results = await Promise.all(
     distinct.map(async ({ kind, id }): Promise<ShowcaseResult> => {
-      if (kind === 'guide') return checkGuide(id);
       if (kind === 'series' || kind === 'note') return (await publications).get(id) ?? { state: 'failed' };
       try {
+        if (kind === 'guide') {
+          const { guideDestinationLookup } = await import('../paths/guide-destination.server');
+          checkGuide ??= guideDestinationLookup(client, caller);
+          return await checkGuide(id);
+        }
         return await readWithin<ShowcaseResult>(
           async (signal) => {
             const fetch = { signal, cache: 'no-store', redirect: 'manual', credentials: 'omit' } as const;
@@ -88,7 +91,7 @@ const targets = v.pipe(
         id: v.pipe(
           v.string(),
           v.maxLength(2048),
-          v.check((id) => !!profileGuide(id)),
+          v.check((id) => !!parseGuideAddress(id)),
         ),
       }),
       v.strictObject({

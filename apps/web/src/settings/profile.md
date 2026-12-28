@@ -72,12 +72,13 @@ Check **Guide page** or **Guide section**, the title and the branch path. Open
 the destination in a new tab to verify it. Choose **Save profile** and confirm
 the personal profile review. Each link occupies one of the five places.
 
-The [guide check](profile-guide-read.ts) uses the localized Main address, a Zone ID,
-a primary path and at most one section ID. It rejects aliases, list selections,
-cursors, fragments, duplicate parameters and links to another host’s Zone.
-A public navigation entry and a readable prose page are both required. Only a
-nonempty level-two heading or childless Section in the reader’s index can supply
-the requested section. An unlisted Zone can be readable by link and still be
+Paste a localized HTTPS link from Main. The [address parser](../paths/guide-address.ts)
+accepts a Zone ID, a page path and at most one section ID. It rejects list
+selections, cursors, fragments and duplicate parameters. The anonymous
+[destination check](../paths/guide-destination.server.ts) requires a primary path
+in public navigation and a readable prose page. Aliases are ineligible.
+Only a nonempty level-two heading or childless Section in the reader’s index
+can supply the requested section. An unlisted Zone can be readable by link and still be
 ineligible for a public recommendation.
 
 If the choice disappears, paste a fresh link or remove the row. An unchanged saved
