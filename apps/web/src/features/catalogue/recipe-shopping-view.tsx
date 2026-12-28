@@ -14,6 +14,7 @@ import {
   type ShoppingLine,
   type Dish,
 } from './recipe-shopping';
+import { includeOmitted, omittedIngredients } from './recipe-shopping-omissions';
 import { shoppingGroups, shoppingText, splitGroups } from './recipe-shopping-totals';
 import { CombineReview, DishName, LineInfo, ServingReview, ShoppingTotal } from './recipe-shopping-review';
 import type { Side, VersionInput } from './recipe-versions';
@@ -24,12 +25,14 @@ function Ingredients({
   selected,
   toggle,
   remaining = false,
+  focusRow,
 }: {
   item: Dish;
   locale: string;
   selected?: (id: string) => boolean;
   toggle: (row: ShoppingLine) => void;
   remaining?: boolean;
+  focusRow?: ((row: ShoppingLine, node: HTMLSpanElement | null) => void) | undefined;
 }) {
   return (
     <ul className="divide-y border-y">
@@ -41,6 +44,7 @@ function Ingredients({
             <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
               <Checkbox
                 className="mt-1 size-5"
+                ref={(node) => focusRow?.(row, node)}
                 checked={checked}
                 disabled={!row.name}
                 onCheckedChange={() => toggle(row)}
@@ -74,7 +78,14 @@ export function RecipeShopping({
   const heading = useRef<HTMLHeadingElement>(null);
   const [current] = useState(() => shoppingDish(input, active));
   const [picking, setPicking] = useState(!dishes.length);
-  const [omit, setOmit] = useState(() => new Set<string>());
+  const saved = dishes.find((item) => dishKey(item) === dishKey(current));
+  const omissions = saved && omittedIngredients(current, saved);
+  const choices = Array.isArray(omissions) ? omissions : current.lines;
+  const [chosen, setChosen] = useState(
+    () => new Set(current.lines.filter((row) => row.name).map((row) => row.statement)),
+  );
+  const addButton = useRef<HTMLButtonElement>(null);
+  const added = useRef<string | null>(null);
   const [editing, setEditing] = useState<Dish | 'combine'>();
   const [remaining, setRemaining] = useState(false);
   const [remove, setRemove] = useState<string>();
@@ -93,7 +104,39 @@ export function RecipeShopping({
     seen.add(unit);
   }
   const done = lines.filter((row) => row.bought).length;
-  const selected = current.lines.filter((row) => row.name && !omit.has(row.statement));
+  const selected = choices.filter((row) => row.name && chosen.has(row.statement));
+
+  function beginSelection() {
+    setChosen(new Set(saved ? [] : choices.filter((row) => row.name).map((row) => row.statement)));
+    edit();
+    setPicking(true);
+  }
+  function cancelSelection() {
+    setNotice('');
+    setPicking(false);
+    requestAnimationFrame(() => addButton.current?.focus());
+  }
+  function addSelection() {
+    if (!saved) {
+      accept(combineShopping(dishes, [{ ...current, lines: selected }]));
+      return;
+    }
+    const result = includeOmitted(dishes, current, chosen);
+    if (result === 'changed' || result === 'servings') fail(m.recipe_shop_changed({}, o));
+    else if (Array.isArray(result)) {
+      added.current = selected[0]!.statement;
+      change(result);
+      setNotice('');
+      setPicking(false);
+    } else accept(result);
+  }
+  function focusAdded(row: ShoppingLine, node: HTMLSpanElement | null) {
+    if (node && row.statement === added.current) {
+      added.current = null;
+      node.focus({ preventScroll: true });
+      node.scrollIntoView({ block: 'center' });
+    }
+  }
 
   function focusHeading() {
     heading.current?.focus();
@@ -109,6 +152,7 @@ export function RecipeShopping({
     edit();
     change(items);
     setPicking(!items.length);
+    if (!items.length) setChosen(new Set(current.lines.filter((row) => row.name).map((row) => row.statement)));
     setRemaining(false);
   }
   function togglePurchase(target: ShoppingLine) {
@@ -227,33 +271,61 @@ export function RecipeShopping({
         )
       ) : (
         <>
-          {!picking && !dishes.some((item) => dishKey(item) === dishKey(current)) && (
-            <Button
-              type="button"
-              className="ui-control h-auto max-w-full whitespace-normal"
-              variant="outline"
-              disabled={opening}
-              onClick={() => {
-                setPicking(true);
-                setNotice('');
-                setRemove(undefined);
-              }}
-            >
-              {m.recipe_shop_choose({ title: current.side ? dishLabel(current, locale) : current.title }, o)}
-            </Button>
-          )}
+          {!picking &&
+            (!saved ? (
+              <div>
+                <Button
+                  ref={addButton}
+                  type="button"
+                  className="ui-control h-auto max-w-full whitespace-normal"
+                  variant="outline"
+                  disabled={opening}
+                  onClick={beginSelection}
+                >
+                  {m.recipe_shop_choose({ title: current.side ? dishLabel(current, locale) : current.title }, o)}
+                </Button>
+                {dishes.some((item) => item.recipe === current.recipe) && (
+                  <p className="text-sm text-muted-foreground">{m.recipe_shop_side({}, o)}</p>
+                )}
+              </div>
+            ) : typeof omissions === 'string' ? (
+              <p className="text-sm" role="status">
+                <bdi className="font-medium">{dishLabel(saved, locale)}</bdi>
+                {' · '}
+                {omissions === 'servings'
+                  ? m.recipe_shop_match_servings({ count: saved.servings! }, o)
+                  : m.recipe_shop_changed({}, o)}
+              </p>
+            ) : (
+              !!omissions?.length && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Button
+                    ref={addButton}
+                    type="button"
+                    className="ui-control h-auto max-w-full whitespace-normal"
+                    variant="outline"
+                    disabled={opening}
+                    onClick={beginSelection}
+                  >
+                    {m.recipe_shop_omitted({}, o)}
+                  </Button>
+                  <bdi className="text-sm">{dishLabel(saved, locale)}</bdi>
+                </div>
+              )
+            ))}
           {picking ? (
             <div className="space-y-2">
               <DishName item={current} dishes={dishes} locale={locale} />
-              <p className="text-sm">{m.recipe_shop_pick({}, o)}</p>
+              <p className="text-sm">{saved ? m.recipe_shop_keep({}, o) : m.recipe_shop_pick({}, o)}</p>
               <Ingredients
-                item={current}
+                item={{ ...current, lines: choices }}
                 locale={locale}
-                selected={(id) => !omit.has(id)}
+                selected={(id) => chosen.has(id)}
                 toggle={({ statement: id }) => {
-                  const next = new Set(omit);
+                  const next = new Set(chosen);
                   if (!next.delete(id)) next.add(id);
-                  setOmit(next);
+                  setChosen(next);
+                  setNotice('');
                 }}
               />
               <div className="flex flex-wrap items-center gap-2">
@@ -261,12 +333,12 @@ export function RecipeShopping({
                   type="button"
                   className="ui-control"
                   disabled={opening || !selected.length}
-                  onClick={() => accept(combineShopping(dishes, [{ ...current, lines: selected }]))}
+                  onClick={addSelection}
                 >
                   {m.recipe_shop_add({ count: selected.length }, o)}
                 </Button>
                 {!!dishes.length && (
-                  <Button type="button" className="ui-control" variant="ghost" onClick={() => showList(dishes)}>
+                  <Button type="button" className="ui-control" variant="ghost" onClick={cancelSelection}>
                     {m.action_cancel({}, o)}
                   </Button>
                 )}
@@ -379,6 +451,7 @@ export function RecipeShopping({
                         item={{ ...item, lines: ungrouped }}
                         locale={locale}
                         remaining={remaining}
+                        focusRow={item === saved ? focusAdded : undefined}
                         toggle={togglePurchase}
                       />
                     )}
