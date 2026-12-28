@@ -1494,6 +1494,7 @@
         "kernel-rating",
         "kernel-route-contract",
         "kernel-search",
+        "kernel-search-contract",
         "kernel-semantic-application",
         "kernel-semantic-contract",
         "kernel-semantic-core",
@@ -2507,7 +2508,16 @@
       "id": "web-search",
       "kind": "UI/transport library",
       "owner": "search",
-      "paths": ["apps/web/src/search/**", "apps/web/src/features/pages/**"],
+      "paths": [
+        "apps/web/src/search/**",
+        "apps/web/src/features/pages/**",
+        "apps/web/src/features/catalogue/concept-works/actions.ts",
+        "apps/web/src/features/catalogue/concept-works/conditions.tsx",
+        "apps/web/src/features/catalogue/concept-works/index.ts",
+        "apps/web/src/features/catalogue/concept-works/view.tsx",
+        "apps/web/src/features/catalogue/literary-reader/edition-ratings.tsx",
+        "apps/web/src/features/catalogue/source-concept-explorer/meaning.tsx"
+      ],
       "excludes": [
         "apps/web/src/search/operator-preference.ts",
         "apps/web/src/search/personal-recovery/**",
@@ -2533,7 +2543,8 @@
         "apps/web/src/features/pages/source-concept-reading/navigation.ts",
         "apps/web/src/features/pages/source-concept-reading/origin.ts",
         "apps/web/src/features/pages/source-concept-reading/visit.ts",
-        "apps/web/src/features/pages/source-concept-view.tsx"
+        "apps/web/src/features/pages/source-concept-view.tsx",
+        "apps/web/src/features/pages/catalogue-detail-view.tsx"
       ],
       "publicEntries": [
         "apps/web/src/features/pages/connect-choices.server.ts",
@@ -2649,7 +2660,9 @@
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/release-search-date.ts",
         "apps/web/src/search/result-empty-state.tsx",
-        "apps/web/src/features/pages/showcase-work/model.ts"
+        "apps/web/src/features/pages/showcase-work/model.ts",
+        "apps/web/src/features/catalogue/concept-works/view.tsx",
+        "apps/web/src/features/catalogue/literary-reader/edition-ratings.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -2935,7 +2948,9 @@
         "apps/web/src/community/**",
         "apps/web/src/ratings/**",
         "apps/web/src/moderation/**",
-        "apps/web/src/media/**"
+        "apps/web/src/media/**",
+        "apps/web/src/about-post.tsx",
+        "apps/web/src/features/feed/content-preview.tsx"
       ],
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
@@ -3024,7 +3039,22 @@
         "apps/web/src/media/type-presentation.ts",
         "apps/web/src/threads/subject-boards/rank-sync.ts",
         "apps/web/src/community/realm-home-native.ts",
-        "apps/web/src/threads/subjects.ts"
+        "apps/web/src/threads/subjects.ts",
+        "apps/web/src/about-post.tsx",
+        "apps/web/src/features/feed/content-preview.tsx",
+        "apps/web/src/moderation/workbench-queue/initial-directory.ts",
+        "apps/web/src/threads/activity.ts",
+        "apps/web/src/threads/copy-discussion-link.tsx",
+        "apps/web/src/threads/portable-writing-feedback.tsx",
+        "apps/web/src/threads/post-image-gallery.tsx",
+        "apps/web/src/threads/recorded-vote.tsx",
+        "apps/web/src/threads/review-attribution.tsx",
+        "apps/web/src/threads/subject-boards/editor-input.ts",
+        "apps/web/src/threads/subject-boards/pick-subject.tsx",
+        "apps/web/src/threads/subject-boards/preview.tsx",
+        "apps/web/src/threads/thread-reactions.tsx",
+        "apps/web/src/threads/thread-upload-episode/attachment-row.tsx",
+        "apps/web/src/threads/thread-watch.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-recovery-page.tsx",
@@ -3127,7 +3157,8 @@
         "apps/web/src/features/pages/source-concept-reading/navigation.ts",
         "apps/web/src/features/pages/source-concept-reading/origin.ts",
         "apps/web/src/features/pages/source-concept-reading/visit.ts",
-        "apps/web/src/features/pages/source-concept-view.tsx"
+        "apps/web/src/features/pages/source-concept-view.tsx",
+        "apps/web/src/features/pages/catalogue-detail-view.tsx"
       ],
       "publicEntries": [
         "apps/web/src/features/catalogue/type-directory.ts",
@@ -3247,7 +3278,8 @@
         "apps/web/src/features/catalogue/subject-comparison/endings/sync.ts",
         "apps/web/src/features/catalogue/fic-link.tsx",
         "apps/web/src/features/pages/source-concept-reading/navigation.ts",
-        "apps/web/src/features/pages/source-concept-reading/origin.ts"
+        "apps/web/src/features/pages/source-concept-reading/origin.ts",
+        "apps/web/src/features/pages/catalogue-detail-view.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -3332,7 +3364,15 @@
         "distribution-solver",
         "web-search-contract"
       ],
-      "capabilities": ["semantic-pages"]
+      "capabilities": ["semantic-pages"],
+      "excludes": [
+        "apps/web/src/features/catalogue/concept-works/actions.ts",
+        "apps/web/src/features/catalogue/concept-works/conditions.tsx",
+        "apps/web/src/features/catalogue/concept-works/index.ts",
+        "apps/web/src/features/catalogue/concept-works/view.tsx",
+        "apps/web/src/features/catalogue/literary-reader/edition-ratings.tsx",
+        "apps/web/src/features/catalogue/source-concept-explorer/meaning.tsx"
+      ]
     },
     {
       "id": "web-openings",
@@ -3416,7 +3456,9 @@
         "apps/web/src/zones/**",
         "apps/web/src/subject/display-definition-cache/**",
         "apps/web/src/routes/**",
-        "apps/web/src/reader/lifetime/**"
+        "apps/web/src/reader/lifetime/**",
+        "apps/web/src/about-post.tsx",
+        "apps/web/src/features/feed/content-preview.tsx"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -3631,7 +3673,18 @@
         "apps/web/src/templates/insert-launch.tsx",
         "apps/web/src/staff/address.ts",
         "apps/web/src/staff/workspace.tsx",
-        "apps/web/src/platform/exposure/groups.ts"
+        "apps/web/src/platform/exposure/groups.ts",
+        "apps/web/src/atlas/embed-editor.tsx",
+        "apps/web/src/atlas/embed.tsx",
+        "apps/web/src/atlas/progress.tsx",
+        "apps/web/src/atlas/reader-session.ts",
+        "apps/web/src/editor/preview-images.ts",
+        "apps/web/src/favorites/entry.tsx",
+        "apps/web/src/features/feed/action-bar.tsx",
+        "apps/web/src/features/feed/community-feed-layout.tsx",
+        "apps/web/src/features/feed/page-sort.tsx",
+        "apps/web/src/features/feed/thread-card-menu.tsx",
+        "apps/web/src/subject/about-selection.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4739,7 +4792,10 @@
       "kind": "contract",
       "owner": "search",
       "paths": ["services/kernel/src/search/contract/**"],
-      "publicEntries": ["services/kernel/src/search/contract/index.ts"],
+      "publicEntries": [
+        "services/kernel/src/search/contract/index.ts",
+        "services/kernel/src/search/contract/indexing.ts"
+      ],
       "allowedDependencies": [],
       "capabilities": ["search-execution-values", "search-preparation-vocabulary"]
     }
