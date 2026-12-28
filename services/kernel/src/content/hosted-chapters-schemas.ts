@@ -1,5 +1,5 @@
 import { t } from 'elysia';
-import { MAX_LANGUAGE_KEY_LENGTH, MAX_LANGUAGE_PREFERENCES_LENGTH } from '@rezics/definitions/language';
+import { type MAX_LANGUAGE_KEY_LENGTH, MAX_LANGUAGE_PREFERENCES_LENGTH } from '@rezics/definitions/language';
 import { memoizedValue } from '../memoized.ts';
 import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 import { HOSTED_DEPTH_LIMIT, HOSTED_PLACEMENT_LIMIT, HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
@@ -11,7 +11,10 @@ export const HostedIdSchema = t.String({
 const nullableId = t.Union([HostedIdSchema, t.Null()]);
 const digest = t.String({ pattern: '^[0-9a-f]{64}$' });
 const title = t.String({ minLength: 1, maxLength: 256 });
-export const HostedLanguageKeySchema = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
+export const HostedLanguageKeySchema = t.String({
+  minLength: 1,
+  maxLength: 63 satisfies typeof MAX_LANGUAGE_KEY_LENGTH,
+});
 const selectedLanguage = t.Optional(t.Union([HostedLanguageKeySchema, t.Null()]));
 export const HostedPostTargetSchema = t.Object(
   {

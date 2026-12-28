@@ -7,7 +7,7 @@ import {
   REVIEW_TAG_LIMIT,
   REVIEW_THEME_LIMIT,
   SUBJECT_REVIEW_TITLE_LIMIT,
-  ZONE_IMAGE_PURPOSES,
+  type ZONE_IMAGE_PURPOSES,
 } from '@rezics/composition';
 import {
   MediaImportRequestSchema,
@@ -18,7 +18,7 @@ import {
   checkMediaImportStatus,
 } from '@rezics/definitions/media-import';
 import { translationLimit } from './post-languages.ts';
-import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
+import type { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { DocumentSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { Static, TSchema, TProperties } from 'typebox';
@@ -205,6 +205,8 @@ const reportCreationTarget = t.Object(
   },
   closed,
 );
+// Directly consumed schemas keep their value identity. The package literal types fix their wire constraints.
+const languageKeyLength: typeof MAX_LANGUAGE_KEY_LENGTH = 63;
 const reportInput = {
   target: reportTarget,
   ruleRef,
@@ -216,7 +218,7 @@ const reportInput = {
         sha256: t.String({ pattern: '^[a-f0-9]{64}$' }),
         publicationId: t.Optional(ContentIdSchema),
         occurrenceId: t.Optional(ContentIdSchema),
-        language: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH })),
+        language: t.Optional(t.String({ minLength: 1, maxLength: languageKeyLength })),
       },
       closed,
     ),
@@ -500,21 +502,12 @@ function item() {
   }));
 }
 
-function postTranslationFields() {
-  return memoizedValue(postTranslationFields, buildPostTranslationFields);
-}
-
-function buildPostTranslationFields() {
-  const postLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
-  const translationPin = { language: postLanguage, revisionId: ContentIdSchema, sourceRevisionId: ContentIdSchema };
-  return { postLanguage, translationPin };
-}
-
+const postLanguage = t.String({ minLength: 1, maxLength: languageKeyLength });
+const translationPin = { language: postLanguage, revisionId: ContentIdSchema, sourceRevisionId: ContentIdSchema };
 const translationTitle = t.Optional(t.String({ minLength: 1, maxLength: 1024 }));
 
 /** The erased variant cannot carry authored bytes, even to an authorized reader. */
 function itemVariants<P extends TProperties>(fields: P) {
-  const { postLanguage, translationPin } = postTranslationFields();
   return t.Union([
     t.Object(
       {
@@ -699,7 +692,6 @@ export function PostInputSchema() {
   );
 }
 export function RevisionInputSchema() {
-  const { postLanguage } = postTranslationFields();
   return memoizedValue(RevisionInputSchema, () =>
     t.Object(
       {
@@ -2025,7 +2017,7 @@ const manuscriptTarget = {
   revisionId: ContentIdSchema,
   sha256: mediaDigest,
 };
-const manuscriptLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
+const manuscriptLanguage = t.String({ minLength: 1, maxLength: languageKeyLength });
 const manuscriptMediaSelection = t.Union([
   t.Object(manuscriptTarget, closed),
   t.Object(
@@ -2122,7 +2114,8 @@ const mediaReservationFields = {
   byteCount: mediaLength,
   sha256: t.Optional(mediaDigest),
 };
-const zoneImagePurposes = [t.Literal(ZONE_IMAGE_PURPOSES[0]), t.Literal(ZONE_IMAGE_PURPOSES[1])] as const;
+const zonePurposes: typeof ZONE_IMAGE_PURPOSES = ['zone-avatar', 'zone-header-artwork'];
+const zoneImagePurposes = [t.Literal(zonePurposes[0]), t.Literal(zonePurposes[1])] as const;
 export const MediaReservationInputSchema = t.Union([
   t.Object(
     {
