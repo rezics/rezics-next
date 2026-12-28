@@ -13241,7 +13241,7 @@
   "notes_import_record_pending": "Guardado anterior sin confirmar. Compara antes de crear otra copia.",
   "notes_import_record_private": "Guarda este archivo en privado. Contiene identificadores y decisiones, sin textos ni datos de reintento. Abre el original y carga el último progreso.",
   "notes_import_record_requested": "Descarga solicitada. Comprueba el archivo antes de salir.",
-  "notes_import_record_review": "Verifica las copias y compara las notas activas antes de guardar. Vuelve a elegir fechas y etiquetas.",
+  "notes_import_record_review": "Verifica las copias registradas y compara las notas activas antes de guardar. Revisa de nuevo las opciones de importación.",
   "notes_import_record_save": "Guardar archivo de progreso",
   "notes_import_record_summary": "Copias registradas {copies} · Omitidos {skips} · Sin confirmar {pending}. No se enviará nada.",
   "notes_import_recorded": "Registrados ({count})",

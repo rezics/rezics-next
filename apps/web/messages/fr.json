@@ -13241,7 +13241,7 @@
   "notes_import_record_pending": "Enregistrement incertain. Comparez avant toute nouvelle copie.",
   "notes_import_record_private": "Gardez ce fichier privé. Il contient des identifiants et des décisions, sans texte ni données de relance. Rouvrez l’original puis chargez le dernier suivi.",
   "notes_import_record_requested": "Téléchargement demandé. Vérifiez le fichier avant de quitter.",
-  "notes_import_record_review": "Vérifiez les copies et comparez les mémos actifs avant d’enregistrer. Choisissez à nouveau dates et étiquettes.",
+  "notes_import_record_review": "Vérifiez les copies indiquées et comparez les notes actives avant d’enregistrer. Revoyez les options d’importation.",
   "notes_import_record_save": "Enregistrer le suivi",
   "notes_import_record_summary": "Copies signalées {copies} · Ignorés {skips} · Incertains {pending}. Aucun envoi.",
   "notes_import_recorded": "Signalés ({count})",

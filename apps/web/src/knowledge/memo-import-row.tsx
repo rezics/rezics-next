@@ -60,7 +60,9 @@ export function ReviewedRow({
   const prior = state.recorded.get(row.number);
   const verified = (prior ?? saved)?.verified;
   const skipped = state.skipped.has(row.number);
-  const copy = prior ? { source: false } : visit.copy(row);
+  const copy = prior
+    ? { source: !row.browser && !!prior.addedLine, titles: !!row.browser && !!prior.addedLine }
+    : visit.copy(row);
   const edit = state.edits.get(row.number);
   const labels = saved
     ? copy.organization

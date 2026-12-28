@@ -13241,7 +13241,7 @@
   "notes_import_record_pending": "前回の保存結果は不明です。追加のコピーを作る前に比較してください。",
   "notes_import_record_private": "非公開で保管してください。ID と判断のみを含み、本文と再試行情報は含みません。元のファイルを開き、最新の進捗を読み込みます。",
   "notes_import_record_requested": "ダウンロードを要求しました。閉じる前にファイルを確認してください。",
-  "notes_import_record_review": "記録済みのコピーを確認し、有効なメモと比較してから保存してください。日付とタグは再度選びます。",
+  "notes_import_record_review": "保存前に記録済みのコピーを確認し、現在のメモと比較してください。取り込み設定も再確認してください。",
   "notes_import_record_save": "進捗ファイルを保存",
   "notes_import_record_summary": "記録済みのコピー {copies} · スキップ {skips} · 保存未確認 {pending}。送信は行いません。",
   "notes_import_recorded": "記録済み ({count})",
