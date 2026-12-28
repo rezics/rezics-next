@@ -182,33 +182,47 @@ function prepare(
   inbox = false,
   queue = false,
   long = false,
-  search: boolean | 'headlines' | 'passages' | 'correction' | 'morning' | 'moved' = false,
+  search: boolean | 'headlines' | 'passages' | 'correction' | 'morning' | 'moved' | 'gazette' = false,
 ) {
   const harbour = search ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row)) : logs;
-  const reports = Array.from({ length: search === 'passages' ? 4 : search ? 18 : long ? 200 : 0 }, (_, i) => {
-    const threadId = id(100 + i);
-    const createdAt = new Date(Date.UTC(2027, 5, 20 - i)).toISOString();
-    const row = dispatches[0]!;
-    return {
-      ...row,
-      id: threadId,
-      createdAt,
-      title: 'River notes · Crossing ' + (200 - i),
-      firstPost: {
-        ...row.firstPost,
-        threadId,
+  const gazette = search === 'gazette';
+  const total = gazette ? 300 : 200;
+  const reports = Array.from(
+    { length: gazette ? total : search === 'passages' ? 4 : search ? 18 : long ? total : 0 },
+    (_, i) => {
+      const threadId = id(100 + i);
+      const createdAt = new Date(Date.UTC(2027, 5, 20 - i + (total - 200))).toISOString();
+      const row = dispatches[0]!;
+      return {
+        ...row,
+        id: threadId,
         createdAt,
-        id: id(400 + i),
-        revisionId: id(700 + i),
-        body: fromPlainText(
-          search && i === 0
-            ? 'We counted the nests along both banks before dawn. A pair of herons circled the island twice and landed in the old willow. I thought we were the only ones on the water until I heard the ferry at the old landing.'
-            : 'Upstream trip ' + (200 - i) + '. We counted the nests along the bank before dawn.',
-          'blocks',
-        ),
-      },
-    };
-  });
+        title: 'River notes · Crossing ' + (total - i),
+        firstPost: {
+          ...row.firstPost,
+          threadId,
+          createdAt,
+          id: id(400 + i),
+          revisionId: id(700 + i),
+          body: fromPlainText(
+            search && i === 0
+              ? 'We counted the nests along both banks before dawn. A pair of herons circled the island twice and landed in the old willow. I thought we were the only ones on the water until I heard the ferry at the old landing.'
+              : 'Upstream trip ' + (total - i) + '. We counted the nests along the bank before dawn.',
+            'blocks',
+          ),
+        },
+      };
+    },
+  );
+  // Three older dispatches put Crossing 274 on queue page 19 for @river.
+  if (gazette) {
+    const letter = reports[26]!;
+    letter.title = 'River notes · The old Moerbank landing';
+    letter.firstPost.body = fromPlainText(
+      'On the old ferry timetable, Moorbank was still printed as Moerbank. The landing closed that winter.',
+      'blocks',
+    );
+  }
   // Visit the two stories in the same browser. Only the opening revision changes.
   if (search === 'morning' || search === 'moved') {
     const ferry = reports[0]!;
@@ -450,6 +464,17 @@ export const MovedFerry: StoryObj<typeof meta> = {
       accountId={owner}
       path="/feeds"
       prepareFixture={() => prepare(false, false, true, false, 'moved')}
+    />
+  ),
+};
+
+export const RiverGazette: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, false, 'gazette')}
     />
   ),
 };
