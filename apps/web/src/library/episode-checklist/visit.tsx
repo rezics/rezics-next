@@ -732,6 +732,7 @@ export function EpisodeChecklistVisit({
           }
           transfer={{
             file,
+            current: () => current() && !activityRef.current && visitRef.current === visit,
             facts: admittedFacts.current,
             resume: load ? resumePairs : undefined,
             prepare:

@@ -15,6 +15,7 @@ export type FileReview = {
   file: EpisodeFile | null;
   resume?: ResumeBangumi | undefined;
   prepare?: (() => void) | undefined;
+  current: () => boolean;
   facts: ReadonlyMap<string, EpisodeName>;
   change: (file: EpisodeFile | null) => void;
 };
@@ -46,6 +47,7 @@ export function EpisodeFiles({
     const result = await readEpisodeFile(file, binding).catch(() => null);
     if (reading.current !== file) return;
     if (!result) setError(m.library_episode_file_invalid());
+    else if (result === 'progress') setError(m.library_episode_pairs_first());
     else if (result === 'parent') setError(m.library_episode_file_wrong());
     else change(result);
   }
@@ -116,6 +118,7 @@ export function CompareEpisodes({
   names,
   file,
   facts,
+  current,
   resume,
   change,
   busy,
@@ -185,7 +188,9 @@ export function CompareEpisodes({
           <p role="status">
             {m.library_episode_file_count({ left: options.length, watched: file.entries.size, ignored: file.ignored })}
           </p>
-          {!facts.size && file.pairs.size > 0 && <PairedEpisodes file={file} rows={rows} names={names} busy={busy} />}
+          {!facts.size && file.pairs.size > 0 && (
+            <PairedEpisodes current={current} file={file} rows={rows} names={names} busy={busy} />
+          )}
           {!facts.size &&
             !file.pairs.size &&
             !!options.length &&

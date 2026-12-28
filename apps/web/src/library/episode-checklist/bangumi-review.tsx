@@ -44,11 +44,13 @@ export function ResumePairs({ resume, busy, cancel }: { resume: ResumeBangumi; b
 }
 
 export function PairedEpisodes({
+  current,
   file,
   rows,
   names,
   busy,
 }: {
+  current: () => boolean;
   file: BangumiFile;
   rows: ChecklistRow[];
   names: ReadonlyMap<string, EpisodeName>;
@@ -112,6 +114,7 @@ export function PairedEpisodes({
             disabled={busy}
             onClick={() => {
               try {
+                if (!current()) return;
                 downloadLocalBlob(progressBlob(file), 'rezics-bangumi-progress.json');
                 setStatus(m.library_export_check_downloads());
               } catch {

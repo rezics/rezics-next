@@ -10218,6 +10218,7 @@
   "library_episode_pages_summary": "Seiten {from}–{to} · {episodes} · {marked} markiert",
   "library_episode_pairs_check": "Wähle die neueste JSON-Fortschrittsdatei (bis 32 KB) für dieses Konto, diese Sitzung und die Originaldatei. Die Seite wird ohne Änderungen geprüft.",
   "library_episode_pairs_cleared": "Offen · Unmarkiert",
+  "library_episode_pairs_first": "Öffne zuerst die Bangumi-Originaldatei und wähle „Mit Fortschrittsdatei fortfahren“.",
   "library_episode_pairs_held": "Nur Markierungen auf dieser Seite werden geprüft. Unmarkierte oder fehlende Paare bleiben reserviert. Prüfe sie auf den anderen Seiten.",
   "library_episode_pairs_invalid": "Prüfe die Fortschrittsdatei. Verwende dasselbe Konto, dieselbe Sitzung und die unveränderte Bangumi-Datei. Jede Zuordnung muss eindeutig sein.",
   "library_episode_pairs_open": "Private Bangumi-Fortschrittsdatei",

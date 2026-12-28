@@ -1,8 +1,7 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { parseCatalogueJson } from '@rezics/definitions/catalogue';
 import { CANONICAL_ID, type ChecklistRow, type ChecklistViewerBinding } from './contract';
-
-import { bangumiIdentity, bangumiRowLimit } from './bangumi-progress';
+import { bangumiIdentity, bangumiProgressFormat, bangumiRowLimit } from './bangumi-progress';
 
 export const episodeFileLimit = 500;
 const format = 'rezics-episode-marks';
@@ -126,6 +125,7 @@ export async function readEpisodeFile(file: File, binding: ChecklistViewerBindin
   const bytes = await file.arrayBuffer();
   const input = parseCatalogueJson(new Uint8Array(bytes), maxBytes);
   if (!record(input)) return null;
+  if (input.format === bangumiProgressFormat) return 'progress' as const;
   if (!('format' in input || 'episodes' in input)) {
     const page = bangumi(input);
     if (page) page.identity = await bangumiIdentity(binding, bytes).catch(() => null);

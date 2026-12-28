@@ -10218,6 +10218,7 @@
   "library_episode_pages_summary": "第 {from}–{to} 页 · 共 {episodes} · 已标记 {marked} 集",
   "library_episode_pairs_check": "选择同一账号、会话和原始文件的最新进度 JSON（最多 32 KB）。仅核对此页，不更改标记。",
   "library_episode_pairs_cleared": "暂留 · 未标记",
+  "library_episode_pairs_first": "请先打开原始 Bangumi 文件，然后选择“从进度文件继续”。",
   "library_episode_pairs_held": "仅核对此页的标记。未标记或不可见的配对会保留，请前往其他页面核对。",
   "library_episode_pairs_invalid": "请核对进度文件。需使用相同的账号、会话和未经修改的 Bangumi 文件。配对不可重复。",
   "library_episode_pairs_open": "私人 Bangumi 进度文件",

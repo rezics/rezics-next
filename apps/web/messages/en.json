@@ -10218,6 +10218,7 @@
   "library_episode_pages_summary": "Pages {from}–{to} · {episodes} · {marked} marked",
   "library_episode_pairs_check": "Choose the latest progress JSON (up to 32 KB) for this reader, session and original file. This checks the current page without changing marks.",
   "library_episode_pairs_cleared": "On hold · Unmarked",
+  "library_episode_pairs_first": "Open the original Bangumi file first, then choose Resume from progress.",
   "library_episode_pairs_held": "Only marks on this page can be checked. Unmarked or unseen pairs stay reserved. Visit other pages to check them.",
   "library_episode_pairs_invalid": "Check the progress file. Use the same account, session and unchanged Bangumi file. Each pair must be unique.",
   "library_episode_pairs_open": "Private Bangumi progress file",

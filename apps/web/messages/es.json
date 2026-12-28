@@ -10218,6 +10218,7 @@
   "library_episode_pages_summary": "Páginas {from}–{to} · {episodes} · {marked} marcados",
   "library_episode_pairs_check": "Elige el último JSON de progreso (hasta 32 kB) de esta cuenta, sesión y archivo original. Se comprueba la página sin cambiar marcas.",
   "library_episode_pairs_cleared": "En espera · Sin marcar",
+  "library_episode_pairs_first": "Abre primero el archivo original de Bangumi y elige Reanudar desde el progreso.",
   "library_episode_pairs_held": "Solo se comprueban las marcas de esta página. Los pares sin marca o no visibles quedan reservados. Comprueba las otras páginas.",
   "library_episode_pairs_invalid": "Revisa el progreso. Usa la misma cuenta, sesión y archivo de Bangumi sin modificar. Cada par debe ser único.",
   "library_episode_pairs_open": "Archivo privado de progreso de Bangumi",

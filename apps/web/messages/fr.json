@@ -10218,6 +10218,7 @@
   "library_episode_pages_summary": "Pages {from} à {to} · {episodes} · {marked} cochés",
   "library_episode_pairs_check": "Choisissez le dernier fichier JSON de suivi (32 Ko maximum) pour ce compte, cette session et le fichier original. La page est vérifiée sans modifier les marques.",
   "library_episode_pairs_cleared": "En attente · Non marqué",
+  "library_episode_pairs_first": "Ouvrez le fichier Bangumi original puis choisissez « Reprendre à partir du suivi ».",
   "library_episode_pairs_held": "Seules les marques de cette page sont vérifiées. Les paires non marquées ou absentes restent réservées. Consultez les autres pages pour les vérifier.",
   "library_episode_pairs_invalid": "Vérifiez le fichier de suivi. Utilisez le même compte, la même session et le fichier Bangumi intact. Chaque paire doit être unique.",
   "library_episode_pairs_open": "Fichier privé de suivi Bangumi",

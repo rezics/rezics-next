@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { CANONICAL_ID, type ChecklistViewerBinding } from './contract';
 import type { BangumiFile } from './episode-file';
 
-const format = 'rezics-bangumi-progress-v1';
+export const bangumiProgressFormat = 'rezics-bangumi-progress-v1';
 const limit = 32 * 1024;
 export const bangumiRowLimit = 100;
 
@@ -12,14 +12,14 @@ export async function bangumiIdentity(binding: ChecklistViewerBinding, bytes: Ar
     const result = await crypto.subtle.digest('SHA-256', input);
     return Array.from(new Uint8Array(result), (byte) => byte.toString(16).padStart(2, '0')).join('');
   };
-  const owner = JSON.stringify([format, binding.viewer, binding.subjectId, binding.sessionId]);
+  const owner = JSON.stringify([bangumiProgressFormat, binding.viewer, binding.subjectId, binding.sessionId]);
   return { owner: await digest(new TextEncoder().encode(owner).buffer), source: await digest(bytes) };
 }
 
 const hash = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/));
 const pair = v.strictObject({ entry: v.string(), target: v.pipe(v.string(), v.regex(CANONICAL_ID)) });
 const envelope = v.strictObject({
-  format: v.literal(format),
+  format: v.literal(bangumiProgressFormat),
   owner: hash,
   source: hash,
   pairs: v.pipe(v.array(pair), v.minLength(1), v.maxLength(bangumiRowLimit)),
@@ -28,7 +28,7 @@ const envelope = v.strictObject({
 export function progressBlob(file: BangumiFile) {
   if (!file.identity) throw new Error('Missing source identity');
   const pairs = Array.from(file.pairs, ([entry, target]) => ({ entry, target }));
-  const data = v.parse(envelope, { format, ...file.identity, pairs });
+  const data = v.parse(envelope, { format: bangumiProgressFormat, ...file.identity, pairs });
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   if (blob.size > limit) throw new Error('Progress too large');
   return blob;

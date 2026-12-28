@@ -10218,6 +10218,7 @@
   "library_episode_pages_summary": "{from}～{to} ページ · 全 {episodes} · チェック済み {marked} 話",
   "library_episode_pairs_check": "同じアカウント、セッション、元ファイルの最新の進捗 JSON（32 KB 以下）を選択します。記録を変更せず、このページを確認します。",
   "library_episode_pairs_cleared": "保留 · 未記録",
+  "library_episode_pairs_first": "元の Bangumi ファイルを開いてから「進捗ファイルから再開」を選択してください。",
   "library_episode_pairs_held": "このページの記録のみ確認できます。未記録または非表示の対応は保留されます。他のページも開いて確認してください。",
   "library_episode_pairs_invalid": "進捗ファイルを確認してください。同じアカウント、セッションと未変更の Bangumi ファイルが必要です。対応の重複は認められません。",
   "library_episode_pairs_open": "非公開の Bangumi 進捗ファイル",
