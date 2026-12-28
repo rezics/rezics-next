@@ -643,7 +643,11 @@
         "services/kernel/src/access/adapters/library.ts",
         "services/kernel/src/access/live-copy.ts",
         "services/kernel/src/access/resource-roles.ts",
-        "services/kernel/src/access/adapters/permission-statement-work.ts"
+        "services/kernel/src/access/adapters/permission-statement-work.ts",
+        "services/kernel/src/access/evidence-deadline.ts",
+        "services/kernel/src/access/private-subject-reader.ts",
+        "services/kernel/src/access/subject-detail-read.ts",
+        "services/kernel/src/access/subject-read-observation.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -1057,7 +1061,12 @@
         "services/kernel/src/community/realm.ts",
         "services/kernel/src/community/subject-community-realms.ts",
         "services/kernel/src/community/active-realm-head.ts",
-        "services/kernel/src/community/realm-head-bounds.ts"
+        "services/kernel/src/community/realm-head-bounds.ts",
+        "services/kernel/src/community/participation.ts",
+        "services/kernel/src/community/realm-categories.ts",
+        "services/kernel/src/community/realm-category-identity.ts",
+        "services/kernel/src/community/realm-governance.ts",
+        "services/kernel/src/community/realm-read.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2750,7 +2759,9 @@
         "apps/web/src/search/picker-navigation.tsx",
         "apps/web/src/search/picker-suggestions.ts",
         "apps/web/src/search/header-search/suggestion-page.ts",
-        "apps/web/src/search/picker-admission.ts"
+        "apps/web/src/search/picker-admission.ts",
+        "apps/web/src/features/pages/recorded-book-length.tsx",
+        "apps/web/src/features/pages/relation-item-identity.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3415,7 +3426,18 @@
         "apps/web/src/features/catalogue/fic-link.tsx",
         "apps/web/src/features/pages/source-concept-reading/navigation.ts",
         "apps/web/src/features/pages/source-concept-reading/origin.ts",
-        "apps/web/src/features/pages/catalogue-detail-view.tsx"
+        "apps/web/src/features/pages/catalogue-detail-view.tsx",
+        "apps/web/src/features/catalogue/edition-filters.tsx",
+        "apps/web/src/features/catalogue/literary-profile-entry.tsx",
+        "apps/web/src/features/catalogue/literary-reader/navigation.ts",
+        "apps/web/src/features/catalogue/literary-reader/series-preview.tsx",
+        "apps/web/src/features/catalogue/people-profile-entry.tsx",
+        "apps/web/src/features/catalogue/person-reader/credit-origin.ts",
+        "apps/web/src/features/catalogue/person-reader/reader.tsx",
+        "apps/web/src/features/catalogue/subject-comparison/entry.tsx",
+        "apps/web/src/features/catalogue/subject-notes.tsx",
+        "apps/web/src/features/catalogue/subject-resource-links.tsx",
+        "apps/web/src/features/catalogue/work-names/entry.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
