@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -8,8 +8,18 @@ import { PassagePreview } from '../passage-preview';
 import { knowledgePublicDisclosure, sameKnowledgeRequest } from '../public-read';
 import { KnowledgeDetails, knowledgeActionLink, knowledgeControl } from '../workspace';
 import { researchTarget } from './draft';
-import { checkSource, duplicate, passages, priorReading, sourceHref, type PriorReading, type Source } from './evidence';
-import { findingLabels } from './source';
+import {
+  checkSource,
+  duplicate,
+  exactSource,
+  passages,
+  priorReading,
+  sourceHref,
+  type PriorReading,
+  type Source,
+} from './evidence';
+import { projectReviewLabels } from './project-review-labels';
+import { findingLabels, SourcePassage } from './source';
 import { replacementLabels } from './replacement-labels';
 import { workingLabels } from './working-labels';
 
@@ -17,6 +27,7 @@ export type Replacement = {
   index: number;
   target: PriorReading;
   restore: boolean;
+  choosePassage?: boolean;
   trigger: HTMLButtonElement;
 };
 
@@ -24,17 +35,24 @@ export type Replacement = {
 // needs that exact publication. Neither path may adopt a different disclosure.
 export async function confirmReplacement(choice: Replacement, preview: Source, sources: Source[]) {
   const original = sources[choice.index]!;
-  const { request } = choice.target;
+  const { request } = preview;
+  const choosing = choice.choosePassage && !choice.restore;
+  // A new locator is allowed only within the offered publication. Never carry the
+  // displaced assessment or notes into that request.
+  const target = choosing ? { request, comment: '' } : choice.target;
   if (
     !preview.document ||
-    !sameKnowledgeRequest(preview.request, request) ||
+    !sameKnowledgeRequest(request, target.request) ||
+    !researchTarget(choice.target.request, preview.document) ||
+    !researchTarget(request, preview.document) ||
+    (choosing && original.request.citation?.blockId && !request.citation?.blockId) ||
     request.documentId !== original.request.documentId ||
     request.revisionId === original.request.revisionId ||
     duplicate(sources, request)
   )
     return null;
   const [fresh, live] = await Promise.all([
-    checkSource(choice.target),
+    checkSource(target),
     choice.restore
       ? null
       : checkSource({
@@ -52,7 +70,7 @@ export async function confirmReplacement(choice: Replacement, preview: Source, s
   return { ...fresh, prior: priorReading(original) };
 }
 
-function Reading({
+export function Reading({
   row,
   heading,
   peers,
@@ -65,7 +83,7 @@ function Reading({
 }) {
   const { document, request, comment } = row;
   const block = request.citation?.blockId;
-  const choices = document ? passages(document) : [];
+  const choices = useMemo(() => (document ? passages(document) : []), [document]);
   const text = block
     ? choices.find((entry) => entry.id === block)?.text
     : choices
@@ -133,11 +151,13 @@ export function ReplacementReview({
   close: (result: Source | 'refused' | null) => void;
 }) {
   const labels = replacementLabels[getLocale()];
+  const [passage, setPassage] = useState<string>();
   const [checked, setChecked] = useState<{ choice: Replacement; source: Source }>();
   const trigger = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     if (!choice) {
       setChecked(undefined);
+      setPassage(undefined);
       return;
     }
     trigger.current = choice.trigger;
@@ -151,8 +171,19 @@ export function ReplacementReview({
       active = false;
     };
   }, [choice]);
-  const preview = checked && checked.choice === choice ? checked.source : null;
+  const checkedSource = checked && checked.choice === choice ? checked.source : null;
   const original = choice && sources[choice.index];
+  const choosing = choice?.choosePassage && !choice.restore ? checkedSource?.document : undefined;
+  const options = useMemo(() => (choosing ? passages(choosing) : []), [choosing]);
+  const preview: Source | null =
+    choosing && choice && passage !== undefined
+      ? {
+          document: choosing,
+          request: exactSource(choosing, choice.target.request.locale, passage),
+          comment: '',
+        }
+      : checkedSource;
+  const needsPassage = choosing && original?.request.citation?.blockId && !preview?.request.citation?.blockId;
   const peers = original && choice ? [original.request.revisionId!, choice.target.request.revisionId!] : [];
   const repeated = preview && duplicate(sources, preview.request);
   const whole =
@@ -192,14 +223,18 @@ export function ReplacementReview({
               <p role="status">{m.knowledge_reference_loading()}</p>
             )}
           </div>
+          {choosing && (
+            <SourcePassage choices={options} blockId={preview?.request.citation?.blockId} onSelect={setPassage} />
+          )}
+          {needsPassage && <p className="text-sm">{projectReviewLabels[getLocale()].select}</p>}
           {repeated && <p role="alert">{m.research_duplicate()}</p>}
-          {whole && <p className="text-sm">{m.research_version_missing()}</p>}
+          {whole && !choosing && <p className="text-sm">{m.research_version_missing()}</p>}
           {writable && preview?.document && !repeated && <p className="text-sm">{labels.reassess}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button className={knowledgeControl} variant="outline" onClick={cancel}>
               {m.editor_cancel()}
             </Button>
-            {preview?.document && !repeated && (
+            {preview?.document && !repeated && !needsPassage && (
               <Button
                 className={knowledgeControl}
                 onClick={() => {
@@ -207,7 +242,7 @@ export function ReplacementReview({
                   close(preview);
                 }}
               >
-                {choice.restore ? labels.restore : whole ? labels.whole : labels.replace}
+                {choice.restore ? labels.restore : whole && !choosing ? labels.whole : labels.replace}
               </Button>
             )}
           </div>
