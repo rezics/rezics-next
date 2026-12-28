@@ -4,12 +4,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
-import {
-  ContinuationDeniedError,
-  continuationEntryDigest,
-  createCommittedContinuations,
-  type ContinuationView,
-} from '../../src/access/committed-continuations.ts';
+import { createCommittedContinuations, type ContinuationView } from '../../src/access/committed-continuations.ts';
+import { ContinuationDeniedError, continuationEntryDigest } from '../../src/access/continuation-binding.ts';
 import { createLifecycleCommands, createLifecycleInternals, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createOperatorCommands } from '../../src/access/operator.ts';
 import { createAccess as createAuthenticatedAccess } from '../../src/access/index.ts';

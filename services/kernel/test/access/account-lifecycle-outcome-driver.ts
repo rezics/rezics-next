@@ -28,7 +28,8 @@ import { accountOperationTransport } from '../../../auth/src/account-operations-
 import { readAccount } from '../../src/access/account-data.ts';
 import { readPublicAccount } from '../../src/access/public-identity.ts';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { COMMITTED_CONTINUATION_ACTIONS, ContinuationDeniedError } from '../../src/access/committed-continuations.ts';
+import { COMMITTED_CONTINUATION_ACTIONS } from '../../src/access/committed-continuations.ts';
+import { ContinuationDeniedError } from '../../src/access/continuation-binding.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import {
   createWorkflowApprovals,

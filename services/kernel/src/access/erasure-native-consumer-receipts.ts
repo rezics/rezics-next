@@ -3,7 +3,7 @@ import canonicalize from 'canonicalize';
 import type { PoolClient } from 'pg';
 import { nativeReceiptKeyCandidates } from '../command/receipt-key.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { continuationEntryDigest, type ContinuationEntry } from './committed-continuations.ts';
+import { continuationEntryDigest, type ContinuationEntry } from './continuation-binding.ts';
 
 const SERVICE_ID = '00000000-0000-8000-8000-000000000001';
 const BASIS = { actorAccountId: SERVICE_ID, clientId: 'internal-access', requestedBy: null };

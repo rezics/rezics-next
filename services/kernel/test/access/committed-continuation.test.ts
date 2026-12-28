@@ -7,7 +7,7 @@ import {
   CONTINUATION_NAMESPACE,
   ContinuationDeniedError,
   deletionAllowlist,
-} from '../../src/access/committed-continuations.ts';
+} from '../../src/access/continuation-binding.ts';
 import { WorkflowApprovalDeniedError } from '../../src/access/workflow-approvals.ts';
 import { derivedId, newId, routeOf } from '../../src/route/route.ts';
 import { continuationFixture, required } from './support/continuation-fixture.ts';

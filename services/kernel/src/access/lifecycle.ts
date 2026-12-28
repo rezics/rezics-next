@@ -54,7 +54,7 @@ import organizationClose from './organization-close-create.sql';
 import membershipTime from './lifecycle-membership-time.sql';
 import fenceStatement from './lifecycle-fence.sql';
 import erasureInsert from './lifecycle-erasure.sql';
-import { ERASURE_PARTICIPANT_VERSION } from './erasure.ts';
+import { ERASURE_PARTICIPANT_VERSION } from './contract/erasure.ts';
 import authBarrier from './auth-barriers-advance.sql';
 import openingRead from './auth-barriers-opening-read.sql';
 import fenceRead from './lifecycle-fence-read.sql';
@@ -78,7 +78,7 @@ import {
   insertDeletionContinuation,
   validateContinuationBinding,
   type ContinuationBinding,
-} from './committed-continuations.ts';
+} from './continuation-binding.ts';
 
 /** Authoritative application-clock policy: registration lasts 30 minutes and
  * former handles forward for 30 days but retain their allocation forever.

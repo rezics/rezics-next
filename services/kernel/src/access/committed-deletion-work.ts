@@ -6,7 +6,7 @@ import {
   continuationEntryDigest,
   type ContinuationEntry,
   type ContinuationSnapshot,
-} from './committed-continuations.ts';
+} from './continuation-binding.ts';
 import { createLifecycleInternals } from './lifecycle.ts';
 import { createOperatorCommands, type OperatorResponsibility } from './operator.ts';
 import { createAccess } from './permission.ts';
