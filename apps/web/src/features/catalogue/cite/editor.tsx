@@ -11,7 +11,7 @@ import { entryFeedback, type EntryChoice, type EntryFeedback } from '../entry-lo
 import { AuthorFields } from './author-fields';
 import { prepareAuthors, type Author } from './authors';
 import type { Filter, Finder } from './find';
-import { formatCitation, line, needsAuthors, validLocation } from './format';
+import { editionLength, formatCitation, line, needsAuthors, validLocation } from './format';
 import { CitationPreview, LocationField } from './preview';
 import type { Row } from './project';
 import type { Source } from './source';
@@ -211,7 +211,7 @@ export function Editor({
     <section className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
         <span className="text-muted-foreground">
-          {source?.type} {source && ' · '}
+          {source && [source.type, editionLength(source, locale)].filter(Boolean).join(' · ') + ' · '}
           <bdi className="font-mono">
             {shortenIdentifier(
               draft.id,

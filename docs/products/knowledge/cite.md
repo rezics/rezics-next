@@ -8,6 +8,27 @@ you already have the record open, choose **Subject views and actions** → **Cit
 entry**. Copy a single citation there or open that record in Cite. Only the public entry
 ID travels with the link. Enter your location in the tool where you will use it.
 
+## Cite two or three editions together
+
+On a public Global Work as a guest, choose **Choose an edition**. Keep two or
+three printings and select **Compare editions**. In **Details**, choose **Cite
+these editions**. This action needs a current public reading of every selected
+edition and its link to this Work.
+
+1. Check the printings in the same order in Cite. Even two copies with one ISBN
+   can have different dates and page counts. Cite reads each public record again.
+2. Choose **Use edition** on the one you want to cite first. Enter the page or
+   chapter for that copy and choose **Add citation**. **Cancel** inside an
+   edition clears that draft and brings back the choices.
+3. Add another edition or choose **Bibliography** to keep just the entries you
+   added. The list follows the order you added them. Use **Cite again** in the
+   list for a second passage from the same edition.
+
+If a printing becomes unavailable, retry its row or continue with another.
+Only confirmed citations enter the project. Choose **Save project** before
+leaving. The selection belongs to this visit. A copied Cite address does not
+contain the selected books, page numbers or authors.
+
 ## Pick the source you used
 
 Choose **Edition** to narrow a book title or **Recording** for a performance.

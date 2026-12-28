@@ -9,7 +9,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { FileDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { authorNames, needsAuthors, formatBibliography, formatCsl } from './format';
+import { editionLength, authorNames, needsAuthors, formatBibliography, formatCsl } from './format';
 import { formatBiblatex } from './biblatex';
 import { Chicago } from './book-note';
 import type { ExportReturn } from './editor';
@@ -90,6 +90,7 @@ export function Bibliography({
                   <p className="line-clamp-2 text-sm text-muted-foreground">
                     {[
                       source.type,
+                      editionLength(source, locale),
                       source.isbn ? `ISBN ${source.isbn}` : source.details?.split('\n')[0],
                       rows.some((other) => other.id !== row.id && other.source?.title === source.title) &&
                         shortenIdentifier(row.id, ids),

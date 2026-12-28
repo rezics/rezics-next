@@ -6,7 +6,9 @@ import { EditionChapters, type EditionVisit } from './edition-chapters';
 import { EditionRatings } from './edition-ratings';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
-import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { citeComparedEditions } from '../cite/edition-visit';
+import { publicCitationReading } from '../cite/source';
 import { browserSessionOwner } from '../../../session/browser-state';
 import { useQueries } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -55,7 +57,7 @@ type EditionChoiceProps = {
   searchEditions: boolean;
   picks: EditionPick[];
   setPicks(picks: EditionPick[]): void;
-  remember(event: MouseEvent, returnTo?: string): void;
+  remember(event?: MouseEvent, returnTo?: string): void;
   work: string;
   rows: readonly LiteraryRow[];
   notes: (row: LiteraryRow) => string[];
@@ -253,7 +255,8 @@ function editionColumn(
     rateable && page && subjectTabs(page).some((tab) => tab.view === 'reviews')
       ? subjectViewHref({ id: row.id, label: title }, locale, 'reviews')
       : undefined;
-  return { id: row.id, heading, title, description, status, book, details, rateable, reviewsHref };
+  const citable = current && row.type === 'bf:Instance' && publicCitationReading(page, body);
+  return { id: row.id, heading, title, description, status, book, details, rateable, reviewsHref, citable };
 }
 
 function useColumns(
@@ -343,6 +346,7 @@ function ComparisonReading({ edition, locale, row }: { edition: Candidate; local
 
 function EditionComparison({
   rows,
+  cite,
   notes,
   scope,
   instance,
@@ -352,6 +356,7 @@ function EditionComparison({
   remember,
 }: {
   rows: Candidate[];
+  cite: (() => void) | undefined;
   notes: EditionChoiceProps['notes'];
   scope: EditionScope;
   instance: string;
@@ -375,10 +380,17 @@ function EditionComparison({
       }}
       className="min-w-0 gap-3"
     >
-      <TabsList aria-label={m.literary_reader_editions({}, o)}>
-        <TabsTrigger value="details">{m.subject_details({}, o)}</TabsTrigger>
-        <TabsTrigger value="chapters">{m.book_contents_chapters({}, o)}</TabsTrigger>
-      </TabsList>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <TabsList aria-label={m.literary_reader_editions({}, o)}>
+          <TabsTrigger value="details">{m.subject_details({}, o)}</TabsTrigger>
+          <TabsTrigger value="chapters">{m.book_contents_chapters({}, o)}</TabsTrigger>
+        </TabsList>
+        {view === 'details' && cite && columns.every((column) => column.citable) && (
+          <Button type="button" variant="outline" className="ui-control max-w-full whitespace-normal" onClick={cite}>
+            {m.cite_editions_open({}, o)}
+          </Button>
+        )}
+      </div>
       <TabsContent value="details" className="min-w-0">
         {view === 'details' && columns.length === 2 && columns.every((column) => column.rateable) && (
           <EditionRatings
@@ -520,7 +532,7 @@ export function EditionChoice({
     if (!element || !router) return;
     restoreHistoryReturnFocus(router, 'book-directory', element, owner, (key) => {
       // The in-memory opener belongs to this history entry and exactly these memberships.
-      const previous = JSON.parse(key) as EditionVisit;
+      const previous = JSON.parse(key) as EditionVisit | { cite: true; editions: string[] };
       element.open = true;
       setPicks(
         previous.editions.flatMap((id) => {
@@ -530,7 +542,8 @@ export function EditionChoice({
         }),
       );
       setCompared(previous.editions);
-      setVisit(previous);
+      if ('cite' in previous) focus.current = 'results';
+      else setVisit(previous);
       return undefined;
     });
   }, [router, owner]);
@@ -697,6 +710,21 @@ export function EditionChoice({
         >
           <EditionComparison
             rows={chosen}
+            cite={
+              router && searchEditions && scope.viewer === null
+                ? () => {
+                    const editions = chosen.map(({ id }) => id);
+                    rememberHistoryReturnTarget(
+                      router,
+                      'book-directory',
+                      JSON.stringify({ cite: true, editions }),
+                      owner,
+                    );
+                    remember();
+                    citeComparedEditions(router, locale as Locale, editions);
+                  }
+                : undefined
+            }
             notes={notes}
             scope={scope}
             instance={id}
