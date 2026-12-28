@@ -73,6 +73,7 @@ function PrivateDrafts({ accountId, position, remember }: DraftProps) {
   const [first, keep] = useState<DraftPick>();
   const label = m.conversation_workspace_find();
   function filter(query: string) {
+    if (first && position.query === query && !position.cursor) return;
     const next = newPosition(query);
     if (first) next.lookup = { ids: [], phrase: position.lookup?.phrase ?? '' };
     remember(next);
@@ -87,7 +88,7 @@ function PrivateDrafts({ accountId, position, remember }: DraftProps) {
         onSubmit: (query: string) => filter(query.trim()),
       },
     }),
-    [position.query, position.lookup?.phrase, first, label, remember],
+    [position.query, position.cursor, position.lookup?.phrase, first, label, remember],
   );
   const inHeader = useRegisterHeaderSearchPreset(preset);
   return (

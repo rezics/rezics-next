@@ -203,8 +203,11 @@ function DraftResults({
   const status = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!returned && !missing) return;
-    status.current?.focus({ preventScroll: true });
-    status.current?.scrollIntoView({ block: 'center' });
+    const frame = requestAnimationFrame(() => {
+      status.current?.focus({ preventScroll: true });
+      status.current?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [returned, missing]);
   const [failed, setFailed] = useState(new Map<string, Failure>());
   const [positions, setPositions] = useState(new Map<string, Cursor>());
@@ -219,6 +222,7 @@ function DraftResults({
   }
   function remove(pick: DraftPick) {
     restore(undefined);
+    alertMissing(undefined);
     setPicks((current) => current.filter((item) => item.draftId !== pick.draftId));
   }
   function choose(pick: DraftPick) {
