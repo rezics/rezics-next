@@ -7,10 +7,15 @@ import type { GameProfileTransport } from '../../features/catalogue/game-profile
 import { readCreatedSubject } from '../../features/catalogue/create-subject-request';
 import { readStatementEditor, type StatementInput } from '../../features/catalogue/statement-editor';
 import { proposeFact } from '../../features/catalogue/subject-facts';
-import { candidateContext, readCandidates, selectCandidate, type Candidate } from '../../subject/candidates';
+import {
+  candidateContext,
+  readCandidates,
+  selectCandidate,
+  type Candidate,
+  type CandidateTransport,
+} from '../../subject/candidates';
 import { readRelationEditor, proposeRelation, confirmRelation } from '../../subject/relation-candidates';
 import { relationDescriptorReader } from './relation-descriptor';
-import type { CandidateTransport } from '../../subject/candidate-review';
 import definitions from '../recorded/definitions-release.json';
 
 export const gameId = '00000000-0000-4000-8000-00000000f101';

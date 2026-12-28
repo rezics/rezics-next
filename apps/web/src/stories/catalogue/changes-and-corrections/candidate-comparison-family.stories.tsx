@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
-import { CandidateReview, type CandidateTransport } from '../../../subject/candidate-review';
+import { CandidateReview } from '../../../subject/candidate-review';
+import type { CandidateTransport } from '../../../subject/candidates';
 import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CandidateStory } from './candidate-story';

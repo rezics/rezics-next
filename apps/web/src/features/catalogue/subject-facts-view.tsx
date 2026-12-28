@@ -46,7 +46,7 @@ import {
 } from './editor-lifetime';
 import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { MouseEvent, ReactNode, RefObject, Ref } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode, RefObject, Ref } from 'react';
 import {
   AuthoringDepartureBoundary,
   useAuthoringDeparture,
@@ -61,13 +61,13 @@ import { m } from '../../paraglide/messages.js';
 import { FactRow, FactRows, FactValue } from '../pages/fact-rows';
 import { pageText } from '../pages/shared';
 import { subjectHref } from '../../subject/subject-href';
+import { CandidateReview } from '../../subject/candidate-review';
 import {
-  CandidateReview,
-  type CandidateLifecycle,
-  type CandidateRepair,
+  candidateContext,
+  type CandidateFailure,
+  type NativeOperationAvailability,
   type CandidateTransport,
-} from '../../subject/candidate-review';
-import { candidateContext, type CandidateFailure, type NativeOperationAvailability } from '../../subject/candidates';
+} from '../../subject/candidates';
 import {
   currentEditionDateDraft,
   editionDateComparison,
@@ -158,7 +158,7 @@ function ExactReview({
   locale: string;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
   onClose?: () => void;
-  onRepair?: CandidateRepair | undefined;
+  onRepair?: ComponentProps<typeof CandidateReview>['onRepair'];
 }) {
   const transport = useMemo(
     () => review(address.property, address.session, address.context),
@@ -1203,7 +1203,7 @@ function SubjectFactsLive({
   countSuggestion?: CountSuggestion | undefined;
   /** A Changes handoff names a property, never a historical assertion to copy. */
   onlyProperty?: string | undefined;
-  readRepairAuthority?: CandidateLifecycle['read'];
+  readRepairAuthority?: NonNullable<ComponentProps<typeof CandidateReview>['lifecycle']>['read'];
   profile?: FactsProfile | undefined;
   profileHeadingRef?: Ref<HTMLHeadingElement> | undefined;
   profileIntro?: ReactNode;
@@ -1526,7 +1526,12 @@ function SubjectFactsLive({
       />
     );
   }
-  const repair: CandidateRepair = async (original, work, session, trigger) => {
+  const repair: NonNullable<ComponentProps<typeof CandidateReview>['onRepair']> = async (
+    original,
+    work,
+    session,
+    trigger,
+  ) => {
     const property = original.statement.property.id;
     if (
       !editable() ||

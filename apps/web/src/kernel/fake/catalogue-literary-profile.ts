@@ -12,7 +12,7 @@ import { allowedCreateAuthority } from '../../features/catalogue/identity-intake
 import { proposeFact, type FactsTransport } from '../../features/catalogue/subject-facts';
 import { readStatementEditor, type SnakInput, type StatementInput } from '../../features/catalogue/statement-editor';
 import type { LiteraryTransport } from '../../features/catalogue/literary-profile-view';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { catalogueContributor } from './catalogue-actions';
 import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';

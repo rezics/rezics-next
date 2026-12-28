@@ -3,7 +3,7 @@ import { chooseSelect, selectOptions, selectTrigger, selectValue } from './suppo
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, useState, type ReactNode } from 'react';
 import type { FactCommand, FactsCurrent } from '../src/features/catalogue/subject-facts';
-import type { CandidateTransport } from '../src/subject/candidate-review';
+import type { CandidateTransport } from '../src/subject/candidates';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 

@@ -21,7 +21,7 @@ import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { relationFields, type RelationTransport } from '../../subject/relation-candidates';
 import { ViewHeading } from '../pages/view-heading';
 import { CreateSubjectForm } from './create-subject-form';

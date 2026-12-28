@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { defaultReader } from '../../../subject/reader';
-import { CandidateReview, type CandidateTransport } from '../../../subject/candidate-review';
+import { CandidateReview } from '../../../subject/candidate-review';
+import type { CandidateTransport } from '../../../subject/candidates';
 import { candidateSlotForStatement } from '../../../subject/relation-candidates';
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerBlur } from '../../pages/values';

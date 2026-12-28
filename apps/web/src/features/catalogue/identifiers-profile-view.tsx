@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { m } from '../../paraglide/messages.js';
 import { ViewHeading } from '../pages/view-heading';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { EditorFailure } from './statement-editor-view';
 import type { EditorRead } from './statement-editor';
 import type { FactsTransport } from './subject-facts';

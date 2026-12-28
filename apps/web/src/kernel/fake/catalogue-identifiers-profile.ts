@@ -7,8 +7,13 @@ import emitted from '../../../../../packages/definitions/release/rezics.json';
 import { readStatementEditor, validateStatement, type StatementInput } from '../../features/catalogue/statement-editor';
 import { proposeFact, type FactsTransport } from '../../features/catalogue/subject-facts';
 import { identifierProperties } from '../../features/catalogue/identifiers-profile';
-import { candidateContext, readCandidates, selectCandidate, type Candidate } from '../../subject/candidates';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import {
+  candidateContext,
+  readCandidates,
+  selectCandidate,
+  type Candidate,
+  type CandidateTransport,
+} from '../../subject/candidates';
 
 export const identifiersSubject = '00000000-0000-4000-8000-00000000d101';
 export const identifiersCandidate = '00000000-0000-4000-8000-00000000d102';

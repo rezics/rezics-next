@@ -17,7 +17,7 @@ import { useClassificationBrowser } from '../pages/subject-classification-browse
 import type { ClassificationWindow, ClassificationWindowReader } from '../pages/subject-classification-window';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
-import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
+import { CandidateReview } from '../../subject/candidate-review';
 import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import {
@@ -49,7 +49,7 @@ import {
   snapshotClassificationDrafts,
   type CreatedClassificationIdentity,
 } from './classification-create-return';
-import { candidateContext } from '../../subject/candidates';
+import { candidateContext, type CandidateTransport } from '../../subject/candidates';
 import { EditorFailure, StatementFields } from './statement-editor-view';
 import {
   catalogueEditor,

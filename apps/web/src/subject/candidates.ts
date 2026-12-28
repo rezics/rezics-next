@@ -1,7 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { candidateContext, candidateFailure } from '../features/pages/visit-host-port';
-import type { CandidateFailure } from '../features/pages/visit-host-port';
+import type { CandidateFailure, CandidateWork } from '../features/pages/visit-host-port';
 
 export { candidateContext, candidateFailure };
 export type { CandidateFailure };
@@ -77,6 +77,19 @@ export type CandidateResult =
       contextReview?: ContextComparison;
       contextRefreshFailed?: boolean;
     };
+
+export type CandidateTransport = {
+  /** Explicit fixture observation; production inherits the prepared session boundary. */
+  reader?: string;
+  read: (
+    property?: string,
+    cursor?: string,
+    session?: string,
+    work?: CandidateWork,
+    slot?: CandidateSlot,
+  ) => Promise<CandidateRead>;
+  confirm: (command: CandidateCommand, work?: CandidateWork) => Promise<CandidateResult>;
+};
 
 export type CandidateActions = { state: 'available'; context: string; operations: string[] } | { state: 'unavailable' };
 export type CandidateAuthority = {

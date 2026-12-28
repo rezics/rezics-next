@@ -9,7 +9,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader } from '../../../subject/reader';
 import { personBiographyReturn, type PersonBiographyReturn } from '../../pages/subject-visit-navigation';
 import { spoilerLevel } from '../../pages/shared';
-import type { CandidateTransport } from '../../../subject/candidate-review';
+import type { CandidateTransport } from '../../../subject/candidates';
 import type { FactsCurrent, FactsTransport } from '../subject-facts';
 import { PeopleBiographyDocuments } from './biography';
 import { PeopleSelectedItems } from './items';
