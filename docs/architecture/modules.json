@@ -2674,7 +2674,10 @@
         "apps/web/src/library/follow-action.tsx",
         "apps/web/src/library/mine-following-intent.ts",
         "apps/web/src/library/navigation.ts",
-        "apps/web/src/library/record-visit.ts"
+        "apps/web/src/library/record-visit.ts",
+        "apps/web/src/library/save-destination-page.ts",
+        "apps/web/src/library/subject-slot-contract.ts",
+        "apps/web/src/library/subject-slot-read.ts"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
