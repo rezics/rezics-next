@@ -5,7 +5,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ficCopy } from './copy';
 import { editCopy } from './edit-copy';
@@ -58,6 +58,8 @@ export function FicEditor({
   const { save, failure, busy, issue } = useFicEdit();
   const initial: Partial<FicDraft> = item ? ficDraft(item) : (seed ?? {});
   const [link, setLink] = useState(initial.source ?? '');
+  const linkInput = useRef<HTMLInputElement>(null);
+  const linkChange = useId();
   const [completion, publish] = useState<NonNullable<FicDraft['completion']> | 'unspecified'>(
     initial.completion ?? 'unspecified',
   );
@@ -72,6 +74,8 @@ export function FicEditor({
   const source = ficSourceLink(link.trim());
   const badLink = !!link.trim() && !source;
   const locked = busy || failure === 'unknown';
+  const canCompare = !locked && (!failure || failure === 'invalid' || failure === 'storage');
+  const savedLink = canCompare && item?.readings?.length && item.source !== source ? item.source : undefined;
   const saveLabel = shelf.kind === 'device' ? copy.saveHere : text.save;
   const personal = !!(initial.note || initial.rating);
   const catalogue = !!(initial.subjectId || initial.fandomId || initial.characterIds?.length);
@@ -117,6 +121,7 @@ export function FicEditor({
           <label className="grid gap-1 font-medium">
             {text.source} · {edit.optional}
             <Input
+              ref={linkInput}
               name="source"
               type="url"
               inputMode="url"
@@ -126,6 +131,7 @@ export function FicEditor({
               maxLength={2048}
               value={link}
               aria-invalid={badLink}
+              aria-describedby={savedLink ? linkChange : undefined}
               placeholder="https://"
               onChange={(event) => setLink(event.target.value)}
             />
@@ -135,13 +141,45 @@ export function FicEditor({
               {sourceCopy[locale].bad}
             </p>
           ) : (
-            source && (
-              <div className="text-sm text-muted-foreground">
-                <p>{edit.reviewLink}</p>
-                <bdi dir="ltr" className="wrap-anywhere">
-                  {source}
-                </bdi>
+            source && <p className="text-muted-foreground">{edit.reviewLink}</p>
+          )}
+          {savedLink ? (
+            <>
+              <div id={linkChange} className="space-y-1">
+                <dl className="grid grid-cols-[fit-content(35%)_minmax(0,1fr)] gap-x-3 gap-y-1 [&>dt]:font-medium">
+                  {source && (
+                    <>
+                      <dt>{edit.newLink}</dt>
+                      <dd dir="ltr" className="wrap-anywhere">
+                        {source}
+                      </dd>
+                    </>
+                  )}
+                  <dt>{edit.savedLink}</dt>
+                  <dd dir="ltr" className="wrap-anywhere">
+                    {savedLink}
+                  </dd>
+                </dl>
+                <p>{edit.keepReadings}</p>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                className={control}
+                aria-describedby={linkChange}
+                onClick={() => {
+                  setLink(savedLink);
+                  linkInput.current?.focus();
+                }}
+              >
+                {edit.restoreLink}
+              </Button>
+            </>
+          ) : (
+            source && (
+              <bdi dir="ltr" className="text-muted-foreground wrap-anywhere">
+                {source}
+              </bdi>
             )
           )}
         </div>
