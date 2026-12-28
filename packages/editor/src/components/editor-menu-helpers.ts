@@ -31,7 +31,12 @@ export interface MenuPlacement {
   maxWidth: number;
 }
 
-export function menuPlacement(rect: DOMRect, menu: HTMLElement | null, minimumHeight: number): MenuPlacement {
+export function menuPlacement(
+  rect: DOMRect,
+  menu: HTMLElement | null,
+  minimumHeight: number,
+  preferredWidth = 256,
+): MenuPlacement {
   const viewport = window.visualViewport;
   const viewportLeft = viewport?.offsetLeft ?? 0;
   const viewportTop = viewport?.offsetTop ?? 0;
@@ -43,7 +48,7 @@ export function menuPlacement(rect: DOMRect, menu: HTMLElement | null, minimumHe
   const horizontalInset = Math.min(8, viewportWidth / 2);
   const verticalInset = Math.min(8, viewportHeight / 2);
   const maxWidth = Math.max(0, viewportWidth - horizontalInset * 2);
-  const width = Math.min(256, maxWidth);
+  const width = Math.min(preferredWidth, maxWidth);
   const anchor = menu && getComputedStyle(menu).direction === 'rtl' ? rect.right - width : rect.left;
   const left = Math.min(
     viewportLeft + viewportWidth - horizontalInset - width,

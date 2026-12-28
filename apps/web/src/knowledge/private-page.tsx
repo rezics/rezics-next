@@ -45,6 +45,7 @@ import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import type { ReferenceSearch } from './reference-finder';
 import type { LocalReferenceSource } from './reference-local';
+import { useQuickReferences } from './reference-quick';
 import { KnowledgeReferenceAuthoring } from './reference-authoring';
 import { PrivateSourceComparison } from './public-comparison';
 import { KnowledgeReferenceBody } from './reference-view';
@@ -4236,7 +4237,7 @@ function DocumentDraftFields({
   const [openedMetadata, setOpenedMetadata] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [imageBusy, setImageBusy] = useState(false);
-  const pending = useRef({ snapshot: false, reference: false, image: false });
+  const pending = useRef({ snapshot: false, reference: false, image: false, quick: false });
   const lastEdit = useRef<EditorEditPosition | null>(null);
   const revealEdit = useRef<EditorEditPositionRestorer | null>(null);
   const wasPreviewing = useRef(preview);
@@ -4262,9 +4263,10 @@ function DocumentDraftFields({
   }, [preview, previewArticle, disabled]);
   function updatePending(kind: keyof typeof pending.current, busy: boolean) {
     pending.current[kind] = busy;
-    const { snapshot, reference, image } = pending.current;
-    onPendingChange(snapshot || reference || image, reference);
+    const { snapshot, reference, image, quick } = pending.current;
+    onPendingChange(snapshot || reference || image || quick, reference || quick);
   }
+  const quick = useQuickReferences(draft, locale, localSource, inspect, (open) => updatePending('quick', open));
   const media = useKnowledgeImageUploader(draft.body, uploadBinding);
   const { renderImage, sources } = useKnowledgeImageRenderer(draft.body, mediaSelection, locale, media.ownedOriginal);
   const title = (
@@ -4321,7 +4323,7 @@ function DocumentDraftFields({
           {...(appendBlocks ? { appendBlocksRef: appendBlocks } : {})}
           {...(passage ? {passageRef: passage} : {})}
           {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
-          value={draft.body}
+          {...quick.editor}
           {...(preview === undefined
             ? {}
             : {
@@ -4342,7 +4344,7 @@ function DocumentDraftFields({
           onChange={(body) => {
             setSnapshotError(false);
             setPendingSnapshot(false);
-            onChange({ ...draft, body });
+            onChange({ ...draft, ...quick.snapshot(body) });
             updatePending('snapshot', false);
           }}
           label={m.knowledge_private_body({}, options)}
@@ -4446,7 +4448,11 @@ function DocumentDraftFields({
         draft={draft}
         locale={locale}
         disabled={disabled || pendingSnapshot || imageBusy}
-        onChange={(next) => onChange({ ...draft, ...next })}
+        followInline={quick.follow}
+        onChange={(next) => {
+          quick.edited(next);
+          onChange({ ...draft, ...next });
+        }}
         inspect={inspect}
         localSource={localSource}
       />
