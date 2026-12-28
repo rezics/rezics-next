@@ -1,11 +1,8 @@
 import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import type { Release } from '@rezics/definitions';
-import {
-  anonymousSubjectObservationSql,
-  type AnonymousSubjectRead,
-  type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
+import type { AnonymousSubjectRead, AnonymousSubjectReadObservation } from '../access/subject-read-observation.ts';
+import { anonymousSubjectObservationSql } from './anonymous-subject-observation.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { chooseLabel } from './language.ts';
 import { withBookDetailObservation } from './read.ts';

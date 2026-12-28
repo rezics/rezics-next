@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Slider } from '@rezics/ui/shadcn/slider';
@@ -38,12 +39,15 @@ export default function AudioTool({ file, locale }: Props) {
   return <Player track={track} locale={locale} demo={!file} />;
 }
 
-function usePlayback(samples: AudioBuffer, region: Region, loop: boolean, rate: number) {
+type Loop = 'off' | 'continuous' | 'gap';
+
+function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: number) {
   const [state, setState] = useState<'idle' | 'starting' | 'playing' | 'error'>('idle');
   const [position, setPosition] = useState(0);
   const [volume, setVolume] = useState(65);
   const output = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
   const mark = useRef(0);
+  const remaining = useRef(0);
   const ticket = useRef(0);
 
   useEffect(
@@ -57,6 +61,7 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: boolean, rate: 
   function seek(value: number) {
     ticket.current++;
     mark.current = value;
+    remaining.current = 0;
     setPosition(value);
     setState('idle');
   }
@@ -90,27 +95,42 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: boolean, rate: 
     if (state !== 'playing' || !output.current) return;
     const { context, gain } = output.current;
     const { start, end } = region;
-    const offset = mark.current >= start && mark.current < end ? mark.current : start;
-    const source = context.createBufferSource();
-    source.buffer = samples;
-    source.loop = loop;
-    source.loopStart = start;
-    source.loopEnd = end;
-    source.playbackRate.value = rate;
-    source.connect(gain);
-    const origin = context.currentTime;
+    const span = end - start;
+    let offset = mark.current >= start && mark.current < end ? mark.current : start;
+    let origin = context.currentTime + (loop === 'gap' ? remaining.current / rate : 0);
     const token = ticket.current;
+    let source: AudioBufferSourceNode;
+    function play() {
+      source = context.createBufferSource();
+      source.buffer = samples;
+      source.loop = loop === 'continuous';
+      source.loopStart = start;
+      source.loopEnd = end;
+      source.playbackRate.value = rate;
+      source.connect(gain);
+      const finish = origin + (end - offset) / rate;
+      source.onended = () => {
+        if (ticket.current !== token) return;
+        if (loop !== 'gap') return seek(end);
+        // Schedule one more pass against the audio clock. Never replay missed passes in a burst.
+        source.disconnect();
+        origin = Math.max(context.currentTime, finish + span / rate);
+        offset = start;
+        play();
+        update();
+      };
+      source.start(origin, offset);
+      if (loop !== 'continuous') source.stop(finish);
+    }
     const update = () => {
       if (ticket.current !== token) return;
-      const cursor = offset + (context.currentTime - origin) * rate;
-      mark.current = loop ? start + ((cursor - start) % (end - start)) : Math.min(cursor, end);
+      const elapsed = (context.currentTime - origin) * rate;
+      remaining.current = Math.max(0, -elapsed);
+      const cursor = elapsed < 0 ? end : offset + elapsed;
+      mark.current = loop === 'continuous' ? start + ((cursor - start) % span) : Math.min(cursor, end);
       setPosition(mark.current);
     };
-    source.onended = () => {
-      if (ticket.current === token) seek(end);
-    };
-    source.start(origin, offset);
-    if (!loop) source.stop(origin + (end - offset) / rate);
+    play();
     update();
     const timer = window.setInterval(update, 32);
     return () => {
@@ -220,10 +240,14 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
     );
   }, [locale, peak, samples.length, track.differentPairs]);
   const { duration } = samples;
-  const [loop, setLoop] = useState(false);
+  const [loop, setLoop] = useState<Loop>('off');
+  const gapId = useId();
   const [rate, setRate] = useState(1);
   const [region, setRegion] = useState<Region>({ start: 0, end: duration });
   const player = usePlayback(samples, region, loop, rate);
+  const gap = (region.end - region.start) / rate;
+  const seconds = gap < 0.001 ? '<0.001' : gap.toLocaleString(locale, { maximumFractionDigits: 3 });
+  const responding = loop === 'gap' && player.state === 'playing' && player.position === region.end;
   const drag = useRef<{ id: number; time: number } | null>(null);
   const [pending, setPending] = useState<Region>();
   const visible = pending ?? region;
@@ -318,7 +342,7 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
         min={region.start}
         max={region.end}
         step={0.001}
-        text={player.position.toFixed(3) + ' / ' + duration.toFixed(3) + ' s'}
+        text={responding ? m.asset_media_reply({}, o) : player.position.toFixed(3) + ' / ' + duration.toFixed(3) + ' s'}
         change={player.seek}
       />
       <div className="flex flex-wrap items-center gap-2">
@@ -328,9 +352,12 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
         </Button>
         <Button
           type="button"
-          variant={loop ? 'secondary' : 'outline'}
-          aria-pressed={loop}
-          onClick={() => setLoop(!loop)}
+          variant={loop !== 'off' ? 'secondary' : 'outline'}
+          aria-pressed={loop !== 'off'}
+          onClick={() => {
+            if (responding) player.seek(region.start);
+            setLoop(loop === 'off' ? 'continuous' : 'off');
+          }}
         >
           <Repeat aria-hidden />
           {m.asset_media_loop({}, o)}
@@ -339,6 +366,18 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
           <RotateCcw aria-hidden />
           {m.asset_media_reset({}, o)}
         </Button>
+        {loop !== 'off' && (
+          <Field orientation="horizontal" className="w-auto gap-2">
+            <Checkbox
+              id={gapId}
+              checked={loop === 'gap'}
+              onCheckedChange={(gap) => setLoop(gap ? 'gap' : 'continuous')}
+            />
+            <FieldLabel htmlFor={gapId} className="min-h-11 cursor-pointer">
+              {m.asset_media_gap({ seconds }, o)}
+            </FieldLabel>
+          </Field>
+        )}
       </div>
       {player.state === 'error' && <p role="alert">{m.asset_media_audio_error({}, o)}</p>}
       <div className="grid items-center gap-5 @2xl:grid-cols-2">
@@ -359,16 +398,21 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
           />
         </div>
         <div className="grid gap-4 @sm:grid-cols-2">
-          <Control
-            label={m.asset_media_speed({}, o)}
-            locale={locale}
-            value={rate}
-            min={0.25}
-            max={2}
-            step={0.05}
-            change={setRate}
-            text={rate.toFixed(2) + '×'}
-          />
+          <div className="min-w-0 space-y-2">
+            <Control
+              label={m.asset_media_speed({}, o)}
+              locale={locale}
+              value={rate}
+              min={0.25}
+              max={2}
+              step={0.05}
+              change={setRate}
+              text={rate.toFixed(2) + '×'}
+            />
+            {(rate !== 1 || loop === 'gap') && (
+              <p className="text-xs text-muted-foreground">{m.asset_media_pitch({}, o)}</p>
+            )}
+          </div>
           <Control
             label={m.asset_media_volume({}, o)}
             locale={locale}

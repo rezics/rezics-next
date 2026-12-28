@@ -1,6 +1,6 @@
 import { pickText } from '@rezics/composition';
 import { pickerInput, type PickerWindow } from './picker-suggestions';
-import { validSuggestionText } from './typeahead';
+import { validSuggestionText } from './contracts/suggestion-prefix';
 import { parsePickerPage, parseSuggestionPage } from './header-search/suggestion-page';
 import {
   conditionConceptReferenceFor,

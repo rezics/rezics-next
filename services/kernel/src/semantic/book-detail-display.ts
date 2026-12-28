@@ -2,11 +2,8 @@ import { memoizedValue } from '../memoized.ts';
 import { capturePublicStampSql, type PublicStamp } from './book-presentation-inputs.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
-import {
-  anonymousSubjectObservationSql,
-  type AnonymousSubjectRead,
-  type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
+import type { AnonymousSubjectRead, AnonymousSubjectReadObservation } from '../access/subject-read-observation.ts';
+import { anonymousSubjectObservationSql } from './anonymous-subject-observation.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { hasQueryAccounting } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';

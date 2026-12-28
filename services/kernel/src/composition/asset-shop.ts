@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path';
 import type { Pool } from 'pg';
 import { createAssetShopApplication } from '../commerce/asset-shop.ts';
 import { loadStock, type Stock } from '../commerce/asset-shop-stock.ts';
+import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts';
 import { ConfigError } from '../database/config-error.ts';
 import type { AssetSaleLedgerConfig } from '../economy/asset-sale-contract.ts';
 import { isEconomyBookId } from '../economy/contract.ts';
@@ -21,7 +22,7 @@ export function readAssetShopConfig(env: NodeJS.ProcessEnv) {
 }
 
 export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock: Stock) {
-  const ledger = createAssetSaleLedger(config);
+  const ledger = createAssetSaleLedger(config, lockNativeEconomyAdmission);
   return createAssetShopApplication(pool, ledger, stock, promotionContext);
 }
 

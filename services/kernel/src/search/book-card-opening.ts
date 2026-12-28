@@ -14,6 +14,7 @@ import type { BookPageSummaries, SubjectSummary } from '../semantic/summaries.ts
 import { createSemanticCopyWorkEvidencePort } from './composition.ts';
 import type { DiscoveryPage, DiscoveryUnionHit } from './discovery.ts';
 import { openPublishedBookCards, prepareBookCardMembership } from './native-bindings.ts';
+import type { BookCardPublicationReader } from './native-ports.ts';
 import {
   BookCardPresentationStale,
   type BookPageDisclosureCheck,
@@ -21,15 +22,6 @@ import {
 } from './public-filter-coverage-page.ts';
 import type { SubjectSnapshot } from './source.ts';
 import { boundWorkContexts } from './work-context.ts';
-
-export type BookCardPublicationReader = ((
-  client: AccessClient,
-  originals: readonly string[],
-  languages: readonly string[],
-) => Promise<ReadonlyMap<string, BookCardPublication>>) & {
-  discard?(client: AccessClient, publications: ReadonlyMap<string, BookCardPublication>): Promise<void>;
-  supportsLanguages?(languages: readonly string[]): boolean;
-};
 
 type StagedCardPage = Readonly<{
   summaries: ReadonlyMap<string, SubjectSummary | null>;

@@ -548,7 +548,7 @@ export const StationDays: Story = {
     docs: {
       description: {
         story:
-          'Match Station with Survey day, in the reverse order from the CSV. Review the Marsh count, Weir photo and new day. Compare duplicate Marsh rows across pages, the hidden Pier record and two similar inlet codes.',
+          'Match Station with Survey day, in the reverse order from the CSV. Review the Marsh count, Weir photo and new day. Discard the import and summarize Station with Survey day in Totals. Clear filters to reveal the Pier pair across statuses. The two inlet codes stay separate.',
       },
     },
   },

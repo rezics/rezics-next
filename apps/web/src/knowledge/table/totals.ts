@@ -1,7 +1,10 @@
+import { cell } from './csv-output';
 import { stages, type Property, type Study } from './records';
+import { indexKeys, type TextKey } from './text-keys';
 
 export type Choice = Extract<Property, { type: 'choice' }>;
 export type Measure = Property | { type: 'text'; key: 'title' | 'source'; name: string };
+export type TextMeasure = Extract<Measure, { type: 'text' }>;
 
 export type SummaryCell = {
   kind: 'records' | 'sum' | 'known' | 'missing' | 'low' | 'high' | 'option' | 'repeated';
@@ -14,27 +17,24 @@ export function groupValue(row: Study, group: Choice | undefined) {
   return group ? (row.answers?.[group.key] ?? '') : row.status;
 }
 
-function cells(rows: Study[], measure: Measure | undefined): SummaryCell[] {
+function cells(rows: Study[], measure: Measure | undefined, second?: TextMeasure): SummaryCell[] {
   const result: SummaryCell[] = [{ kind: 'records', value: rows.length, rows }];
   if (!measure) return result;
   if (measure.type === 'text') {
-    // A repeat includes the first occurrence. Keep exact spellings and group in first-seen order.
-    const byText = new Map<string, Study[]>();
+    const keys = rows.map<TextKey>((row) =>
+      second ? [cell(row, measure.key), cell(row, second.key)] : [cell(row, measure.key)],
+    );
+    const lookup = indexKeys(keys);
+    const repeated: Study[] = [];
     const missing: Study[] = [];
-    const key = measure.key;
-    for (const row of rows) {
-      const value = key === 'title' || key === 'source' ? row[key] : row.answers?.[key];
-      if (typeof value !== 'string' || !value.trim()) {
-        missing.push(row);
-        continue;
+    // Emit each complete set once in first-seen order, even if every row has the same key.
+    keys.forEach((key, index) => {
+      const peers = lookup(key);
+      if (!peers) missing.push(rows[index]!);
+      else if (peers.length > 1 && peers[0] === index) {
+        for (const position of peers) repeated.push(rows[position]!);
       }
-      const peers = byText.get(value);
-      if (peers) peers.push(row);
-      else byText.set(value, [row]);
-    }
-    const repeated = Array.from(byText.values())
-      .filter((peers) => peers.length > 1)
-      .flat();
+    });
     result.push(
       { kind: 'repeated', value: repeated.length, rows: repeated },
       { kind: 'missing', value: missing.length, rows: missing },
@@ -68,15 +68,23 @@ function cells(rows: Study[], measure: Measure | undefined): SummaryCell[] {
 }
 
 // Supply the entire ordered result of matchingRows. null means all groups and '' means an unanswered choice.
-export function summarizeResults(matches: Study[], measure: Measure | undefined, group: Choice | undefined) {
+export function summarizeResults(
+  matches: Study[],
+  measure: Measure | undefined,
+  group: Choice | undefined,
+  second?: TextMeasure,
+) {
+  if (second && (measure?.type !== 'text' || measure.key === second.key))
+    throw new Error('Choose two different text fields.');
   const groups = group ? [...group.options, ''] : stages;
   return [
-    { value: null, cells: cells(matches, measure) },
+    { value: null, cells: cells(matches, measure, second) },
     ...groups.map((value) => ({
       value,
       cells: cells(
         matches.filter((row) => groupValue(row, group) === value),
         measure,
+        second,
       ),
     })),
   ];

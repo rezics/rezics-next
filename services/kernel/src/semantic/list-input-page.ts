@@ -1,8 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
-import {
-  anonymousSubjectObservationSql,
-  type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
+import type { AnonymousSubjectReadObservation } from '../access/subject-read-observation.ts';
+import { anonymousSubjectObservationSql } from './anonymous-subject-observation.ts';
 import type { AccessClient } from '../request/access.ts';
 import {
   readGuardedListHomes,

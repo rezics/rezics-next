@@ -2,7 +2,7 @@ import { resourceKey } from '@rezics/operations/resource';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { communityReportTargetFacts, communityReportReadCheck } from '../community/report-targets.ts';
-import { readRealm } from '../community/realm.ts';
+import { readRealm } from '../community/realm-read.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { discloseThreads, readNoticePostContexts, readPostThreadIds, snapshot } from './reads.ts';
 import { readPublicAccountReportSource } from './access-port.ts';

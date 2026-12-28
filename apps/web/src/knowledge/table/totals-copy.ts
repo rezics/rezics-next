@@ -4,6 +4,7 @@ export const totalsCopy = {
   en: {
     title: 'Totals',
     measure: 'Summarize',
+    pair: 'Both fields must match exactly within a group. Every matching row counts, including the first. A blank in either field counts as blank.',
     sum: 'Sum',
     known: 'Known',
     missing: 'Blank',
@@ -15,6 +16,7 @@ export const totalsCopy = {
   'zh-Hans': {
     title: '汇总',
     measure: '汇总字段',
+    pair: '同组内两列都完全相同才算重复，第一行也计入。任何一列为空都算空白。',
     sum: '总和',
     known: '已填',
     missing: '空白',
@@ -26,6 +28,7 @@ export const totalsCopy = {
   'zh-Hant': {
     title: '彙總',
     measure: '彙總欄位',
+    pair: '同組內兩欄都完全相同才算重複，第一筆也計入。任一欄空白就算空白。',
     sum: '總和',
     known: '已填',
     missing: '空白',
@@ -37,6 +40,7 @@ export const totalsCopy = {
   de: {
     title: 'Summen',
     measure: 'Auswertung',
+    pair: 'Beide Felder müssen in der Gruppe genau übereinstimmen. Auch die erste Zeile zählt. Ein leeres Feld zählt als Leerwert.',
     sum: 'Summe',
     known: 'Ausgefüllt',
     missing: 'Leer',
@@ -48,6 +52,7 @@ export const totalsCopy = {
   fr: {
     title: 'Totaux',
     measure: 'Champ à résumer',
+    pair: 'Les deux champs doivent être identiques dans le groupe. La première ligne compte aussi. Une seule valeur absente suffit pour compter la ligne comme vide.',
     sum: 'Somme',
     known: 'Renseignés',
     missing: 'Vides',
@@ -59,6 +64,7 @@ export const totalsCopy = {
   es: {
     title: 'Totales',
     measure: 'Resumir',
+    pair: 'Ambos campos deben coincidir exactamente en el grupo. Se incluye la primera fila. Si falta algún valor, la fila cuenta como vacía.',
     sum: 'Suma',
     known: 'Con datos',
     missing: 'Vacíos',
@@ -70,6 +76,7 @@ export const totalsCopy = {
   ja: {
     title: '集計',
     measure: '集計項目',
+    pair: 'グループ内で両方の項目が完全に一致する行を、最初の行も含めて数えます。片方でも空欄なら空欄として数えます。',
     sum: '合計',
     known: '入力済み',
     missing: '空欄',
@@ -81,6 +88,7 @@ export const totalsCopy = {
   ko: {
     title: '집계',
     measure: '집계 항목',
+    pair: '그룹 안에서 두 필드가 모두 정확히 일치하는 행을 첫 행부터 셉니다. 한 필드라도 비어 있으면 빈칸으로 셉니다.',
     sum: '합계',
     known: '입력됨',
     missing: '빈칸',

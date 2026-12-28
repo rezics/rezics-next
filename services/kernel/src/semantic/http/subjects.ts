@@ -72,11 +72,11 @@ import { termContext } from '@rezics/definitions/extension';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import type { Access, AccessCheck, AccountActor, Actor, Resource } from '../../request/access.ts';
 import { accessCheck, AuthenticationError, prepareReadDecisions } from '../../request/access.ts';
-import { anonymousSubjectRead } from '../../access/anonymous-subject-read.ts';
+import { anonymousSubjectRead } from '../../access/subject-read-observation.ts';
 import {
   createSubjectDetailPermissionClock,
   withSubjectDetailPermissionClock,
-} from '../../access/subject-detail-permission-clock.ts';
+} from '../../access/subject-detail-read.ts';
 import { readRevisionDetail } from '../revision-detail.ts';
 import { createApp } from '../../http/app.ts';
 import { customMethod, defineRateLimit } from '../../http/route-metadata.ts';

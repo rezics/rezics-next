@@ -62,7 +62,11 @@ import type { Access } from './request/access.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { setupPresentation } from './presentation/setup.ts';
 import { createRatedSubjectSource } from './search/rated-source.ts';
-import { createInstalledSearchService } from './search/installed-service.ts';
+import {
+  createInstalledBookRank,
+  createInstalledSearchService,
+  type InstalledBookRankConfig,
+} from './search/installed-service.ts';
 import { setupSemantic } from './semantic/setup.ts';
 import { readRelease } from './semantic/definitions.ts';
 import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
@@ -72,8 +76,6 @@ import { createOpenSearch } from './search/opensearch.ts';
 import { observeSearchIdentityEpoch } from './search/canonical-keyset.ts';
 import { readSearchConfig, type SearchConfig } from './search/work.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
-import { createBookRankReceiver, type BookRankReceiverKeys } from './search/book-rank-receiver.ts';
-import { createBookRankWindowReader } from './search/book-rank-window-reader.ts';
 import type { AuthenticationConfig } from './access/authenticate.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntime } from './search/public-runtime.ts';
 import { createPublicPreparationStore } from './search/public-preparation-store.ts';
@@ -97,7 +99,7 @@ import {
 } from './http/listeners.ts';
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
-import type { BookCardPublicationReader } from './search/book-card-opening.ts';
+import type { BookCardPublicationReader } from './search/native-ports.ts';
 import { readPublishedBookCards } from './semantic/book-card-publication-store.ts';
 import type { KernelRuntimeDefaults } from './composition/runtime-defaults.ts';
 
@@ -150,7 +152,7 @@ export type ServerConfig = {
   firstPostTrial?: FirstPostTrialConfig;
   content: ContentRuntime & { shelfTitleInputs?: ReturnType<typeof composeNativeContentShelfTitleInputs> };
   search?: SearchConfig;
-  bookRank?: { keys: BookRankReceiverKeys; lifetime: string };
+  bookRank?: InstalledBookRankConfig;
   writeRate?: WriteRateLimiter;
   rateAttribution?: WriteRateStageOptions;
   auth?: AuthenticationConfig;
@@ -319,10 +321,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           boundBookPit: true,
           ...((searchConfig.primaryShards ?? 1) === 1 && { discoveryReaderLease: true as const }),
         });
-  const rankReceiver = openSearch && config.bookRank && createBookRankReceiver(openSearch, config.bookRank.keys);
-  const bookRankWindowReader =
-    openSearch &&
-    createBookRankWindowReader(pool, config.routeKey, rankReceiver, openSearch, config.bookRank?.lifetime);
+  const bookRank = openSearch && createInstalledBookRank(pool, config, openSearch);
   let app: Pick<Kernel, 'fetch'> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
@@ -524,7 +523,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             prefix: searchConfig.prefix,
             clock: defaults.clock,
             facetAccess: defaults.facetAccess,
-            ...(rankReceiver && { subjectLiteralStep: rankReceiver.subjectLiteralStep }),
+            ...(bookRank?.subjectLiteralStep && { subjectLiteralStep: bookRank.subjectLiteralStep }),
             ...(searchConfig.subjectSubscriptionProtocol === 1 ? { subjectSubscriptionProtocol: 1 } : {}),
             ...(creditSearch === undefined ? {} : { creditSearch }),
           });
@@ -542,7 +541,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               realmEntryActions: viewerActions,
               bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
               ...(searchConfig.homeOrderedView && { homeOrderedView: true }),
-              ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),
+              ...(bookRank && { readBookRankWindow: bookRank.readBookRankWindow }),
               ...(config.bookRank && { signedBookRank: true }),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,

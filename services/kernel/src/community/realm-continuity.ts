@@ -1,7 +1,5 @@
-import { realmContinuityView } from './realm-governance.ts';
+import { realmContinuityView } from './realm-record.ts';
 import type { RealmContinuity } from './contract/index.ts';
-export { realmContinuityView, realmGovernanceAuthorization, RealmReadOnlyError } from './realm-governance.ts';
-export type { RealmContinuity } from './contract/index.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import {

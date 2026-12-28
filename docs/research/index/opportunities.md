@@ -6,7 +6,8 @@ Find the person making the next decision. Each link opens the evidence, the step
 to try, the access required and a reason to stop. Check [release scope](../../scope.md)
 before inviting anyone. [Search by fit or reference](../../../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
 for direct actions, manual handoffs, gaps and restricted systems. For a first trial,
-[start with a comparison](../../opportunities.md#what-to-try-first).
+[start with a comparison](../../opportunities.md#what-to-try-first). To see which jobs
+could serve one group, [compare reasons to switch](switching.md).
 
 [Readers](#readers-and-clubs) · [Writers](#writers-and-editors) · [Publishing](#independent-publishing) ·
 [Study](#study-and-evidence) · [Communities](#communities-and-events) ·
@@ -63,6 +64,7 @@ for direct actions, manual handoffs, gaps and restricted systems. For a first tr
 | Press coordinator | In Notes, [revisit promises of publication copies](../opportunities/publishing.md#remember-which-museum-still-needs-a-publication-copy) as print and online editions appear. |
 | Text editor or proofreader | In a table, [protect added punctuation after correcting the base text](../opportunities/publishing.md#keep-editorial-punctuation-when-the-base-text-changes). In Studio, [check a right-hand opening after withholding a chapter](../opportunities/publishing.md#start-a-proof-on-the-right-after-withholding-a-chapter). |
 | Anthology editor | Save two Studio export selections to [compare reading orders](../opportunities/publishing.md#compare-two-reading-orders-without-changing-the-manuscript) after a middle chapter changes. |
+| Artist at a convention | [Reconcile two sizes of the same print](../opportunities/publishing.md#decide-which-print-size-to-bring-back) before restocking. |
 
 ## Study and evidence
 
@@ -78,7 +80,9 @@ for direct actions, manual handoffs, gaps and restricted systems. For a first tr
 | Technical writer | Use passage backlinks to [find bulletins affected by a change](../opportunities/learning.md#find-the-bulletins-affected-by-one-correction). A pasted copy has no link. |
 | Research assistant | In Connect, [recover a page and its discussion](../opportunities/learning.md#recover-a-saved-article-and-the-conversation-about-it) before citing a number. |
 | Coauthor or librarian | In Cite, [keep passage keys consistent](../opportunities/learning.md#keep-one-publication-key-across-two-papers) or [distinguish a chapter from the whole book](../opportunities/learning.md#decide-whether-an-imported-citation-names-a-whole-book) when checking a catalogue file. |
+| Journal indexer | [Check a recurring title by issue](../opportunities/learning.md#keep-recurring-article-titles-in-different-issues) before merging two entries. |
 | Actor or language learner | From Library bookmarks, [rehearse the reply to a cue](../opportunities/learning.md#rehearse-an-entrance-from-a-cue) or [recall a word before revealing its sentence](../opportunities/learning.md#recall-a-word-before-seeing-its-sentence). |
+| Tutor or language learner | In Audio player, [leave a pause to repeat a phrase](../opportunities/learning.md#leave-room-to-repeat-one-sentence) from a short recording. |
 
 ## Communities and events
 
@@ -86,6 +90,7 @@ for direct actions, manual handoffs, gaps and restricted systems. For a first tr
 | --- | --- |
 | Selection committee or game night host | Send a Rank challenge to [find talks that split reviewers](../opportunities/communities.md#find-the-talks-that-split-a-panel) or [choose a board game before arrival](../opportunities/communities.md#choose-a-game-before-everyone-arrives). Exclude a withdrawn option. |
 | Exhibition or volunteer coordinator | Use static Zones to [keep printed links after a rename](../opportunities/communities.md#keep-printed-exhibit-links-working) or [reuse a field day guide](../opportunities/communities.md#reuse-a-volunteer-field-day-guide). For a room change, [check both languages of a Realm notice](../opportunities/communities.md#correct-a-bilingual-notice). |
+| Convention visitor | [Check the cost of a fair list by priority](../opportunities/communities.md#choose-what-to-skip-before-the-doors-open) before crossing out a friend's request. |
 | Event guide editor | [Separate internal shift notes](../opportunities/communities.md#keep-the-shift-handover-out-of-the-public-guide), [keep the new return route](../opportunities/communities.md#save-a-late-correction-without-deleting-the-new-route) and [send a visitor to the right queue](../opportunities/communities.md#send-a-visitor-to-the-right-queue). |
 | Support team | [Delegate a discussion byline](../opportunities/communities.md#hand-the-byline-to-the-next-shift) for a shift. [Carry one solution out of Telegram](../opportunities/communities.md#rescue-one-solution-from-telegram) with permission or [transfer a REZICS bot](../opportunities/communities.md#transfer-a-working-bot) when the maintainer leaves. |
 | Volunteer answering members | [Catch up on watched replies](../opportunities/communities.md#catch-up-on-watched-threads-after-a-shift) without clearing unrelated notices. |
@@ -125,7 +130,9 @@ and [Overlay](../../products/applications/overlay.md) have separate device requi
 | Who comes back | Where to start and what survives |
 | --- | --- |
 | Viewing club or localization editor | [Put a special between episodes](../opportunities/media.md#put-the-special-between-two-episodes) in Lists. Use the catalogue to [trace a franchise across formats](../opportunities/media.md#trace-a-franchise-across-formats) or [identify the right dub actor](../opportunities/media.md#check-a-dub-credit). |
+| Zine collector or fan trader | Use a Research table to [check an unlisted zine](../opportunities/media.md#check-an-unlisted-zine-before-buying-again), [find missing inserts](../opportunities/media.md#find-the-copy-still-missing-its-inserts) or [locate the badge still available to trade](../opportunities/media.md#locate-the-badge-that-is-still-available-to-trade). |
 | Listening club or teacher | [Share recording order without files](../opportunities/media.md#share-a-playlist-without-audio) or [mark the same phrase in two performances](../opportunities/media.md#teach-two-interpretations-of-a-passage). Listeners supply audio. |
+| Instrumentalist | In Audio player, [trade two bars](../opportunities/media.md#trade-two-bars-with-a-recording) with a local recording. |
 | Music collector or archivist | [Compare duplicate records](../opportunities/media.md#decide-which-duplicate-record-to-keep) by disc and sleeve on a physical release. Check [one night's guest musician](../opportunities/media.md#credit-a-guest-musician-for-one-night) on the actual event. |
 | Game support or walkthrough author | [Trace an add-on to the right edition](../opportunities/media.md#check-what-the-deluxe-edition-includes). In Compare, [distinguish one matching ending from all endings](../opportunities/media.md#check-one-ending-against-every-ending) and [reveal just the next choice](../opportunities/media.md#show-only-the-next-choice). |
 | Translation tester or returning player | Use Launcher to [recognize a backup's original setup](../opportunities/media.md#recover-the-save-from-a-translation-test) or [open the map pinned to this installation](../opportunities/media.md#open-the-map-for-this-installation). |

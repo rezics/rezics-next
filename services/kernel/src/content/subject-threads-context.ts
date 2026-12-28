@@ -1,5 +1,6 @@
 import { requireAccessDeadline } from '../access/unavailable.ts';
-import { readRealm, type RealmView } from '../community/realm.ts';
+import { readRealm } from '../community/realm-read.ts';
+import type { RealmView } from '../community/realm.ts';
 import type { AccessClient } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';

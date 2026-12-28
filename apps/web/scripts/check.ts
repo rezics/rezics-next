@@ -38,7 +38,7 @@ import { compilePreparedWebPrograms } from './typecheck.ts';
 import { ensureMessagesReady } from './messages-ready.ts';
 import { prebuiltSitemapFixtureEnv, releaseWebOutputEnv } from './bundled-web-startup.ts';
 import { publicationFixtureSelection } from '../tests/native/publication-fixture-selection.ts';
-import { nativeViteEnvironment } from '../tests/native/vite-environment.ts';
+import { nativeWebBuildEnvironment } from '../tests/native/vite-environment.ts';
 import {
   admitWebHostTestCommand,
   isBrowserTest,
@@ -811,7 +811,7 @@ async function withPrebuiltWebBundle(
           'production Worker build',
           'bun',
           ['run', 'dev', '--build-bundled'],
-          nativeViteEnvironment({ ...releaseEnv, REZICS_TEST_RUNTIME: '1' }),
+          nativeWebBuildEnvironment({ ...releaseEnv, REZICS_TEST_RUNTIME: '1' }),
           directory,
         ),
       env,

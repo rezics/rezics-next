@@ -19,7 +19,9 @@ property for your own decision. The example files are in English in every locale
 | --- | --- | --- |
 | [Fic log](fic-log.research-table.json) | Compare this standalone sheet with [Fic](../../docs/products/personal/fic.md). Give one reading of one version your own title. Use Source or page for a clean work link if appropriate. Note who recommended it in your own words. Set **Reading** and the last chapter you actually finished. | In **Waiting for updates**, move one reading from Caught up to Finished. Use Year only for a known finish. For a reread, add a new row. **Finishes by year** lists readings, including rereads. The two tools use separate files. |
 | [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
+| [Review dates](review-dates.research-table.json) | Give one event a row. Use a book code in Title, an outlet code in Source or page and a day in `YYYY-MM-DD` when known. | [Compare two outlets](#check-a-review-promise). A file can expire before a requested review window. Confirm instructions before changing any agreement. |
 | [Bingo](bingo.research-table.json) | Start with A1–E5. Add a short prompt, a book and edition in Source or page and consistent work and author codes. Use Finding for exceptions. Give a second candidate the same square title and set Pick to Spare. | Choose **On the card**. Under [Totals](../../docs/knowledge/research-table.md#find-repeated-text), check **Rows with repeats** separately for Title, Work code and Author code. Check blanks too. A repeated author can be allowed. Verify the rules before replacing a pick. |
+| [Small press fair](fair.research-table.json) | Enter one copy at home or one item to check. Put the shelf or stand in Source or page and the printing or reason in Finding. Keep one spelling per circle. | [Try the 16-row example](#before-a-small-press-fair) or bring a few of your own rows. Compare a planned purchase and an existing copy. Keep requests for a friend separate. |
 | [AI use](ai-use.research-table.json) | Give one reviewed answer a task title. Give the [local excerpt](../../docs/products/personal/conversations.md#take-a-text-excerpt) a unique filename. Record it with the answer number from that file in Source or page. Each excerpt starts at #1. Record what changed and how you checked it in Finding. | **Review missing details** catches blank fields. **By use** separates considered and discarded answers from revisions. Follow the actual assignment rules. A log cannot prove authorship. |
 | [Beta notes](beta-notes.research-table.json) | Use the scene as Title and one paragraph as locator. Record one response in Finding. Use reader codes, an exact version and a decision. | **Compare readers** groups repeated titles. **After editing** finds Recheck rows. Return to the draft before closing a concern. Keep feedback private. |
 | [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |
@@ -32,6 +34,52 @@ A temporary table can disappear on reload. Anyone with the file or access to the
 may see your entries. A view hides rows on screen only. A full backup keeps all of them.
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
+
+## Check a review promise
+
+Open [Review dates](review-dates.research-table.json). Choose **Import rows → Choose CSV file**
+and [nine invented dates and requests](review-dates.csv). Check the seven columns,
+then choose **Preview → Add records** once. Keep confidential material out of this exercise.
+
+1. **Next actions** shows five planned items in date order. The first is a private response
+   to Panel B on 3 March. **Feedback promised** shows that response under Planned and
+   the other under Done. The built-in reading status has no effect on either.
+2. **Confirm a date** finds the blank for Club A. Ask when a public review should appear.
+   Leave Day blank until confirmed. Check the [original instructions](../../docs/research/opportunities/reading.md#track-advance-review-commitments)
+   for the meaning of a date from each service.
+3. In **By title**, move the publication of *Driftwood* from 4 March to 6 April 2027.
+   Keep the other dates. The ebook still expires on 11 March and Club A archives it on
+   16 March. Panel B's request for the print copy stays on 3 March. Reopen **Next actions**
+   and check it still leads the list.
+
+This is a private checklist. It sends no reminders or reviews. The views use the values
+you enter. They cannot check file access, commitments or posting permissions.
+
+## Before a small press fair
+
+Use the blank [fair table](fair.research-table.json) with [16 invented rows](fair.csv).
+Keep the old shelf and the new list in the same table. These steps read no event catalogue.
+
+1. Open the blank table. Choose **Import rows → Choose CSV file**. Open the CSV once.
+   Check seven column assignments in **Map columns**, then **Preview → Add records**.
+   Verify the first title, *Last Train*, is in Box 2. Keep a private file.
+2. Choose **Whole shelf → Totals**. Summarize Title. Nine rows have repeated titles.
+   Under **Also match by**, choose Circle. Group by **At the fair**. The overall
+   [Rows with repeats](../../docs/knowledge/research-table.md#find-repeated-text) now has
+   four records. The Own and Look for groups each have zero. Open the four.
+3. Compare 1 with 13 and 3 with 14. Record 2 shares the first title but comes from another
+   circle. Open 13 to check the printing. Record 14 is a request from a friend.
+   Keep both decisions open until verified. Under **Blank**, check 6 and 15 for the missing
+   imprint. Two blanks do not establish a match.
+4. Return to the table. Choose **On the list → Totals**. Ten of eleven offers have a price.
+   The known total is ¥4,200. One handout costs zero. **Missing price** finds *The Old Mill*,
+   which could still put the plan over budget. Mark a purchase as Bought with the actual
+   price and reopen **Spent today**. Sold out items stay in **Try again later**.
+
+At the next fair, use a fresh plan. Change retained purchases to Own before adding the next
+offers. Use one currency per file. Keep a separate copy before leaving. A table holds at most
+200 records, including both lists. It cannot coordinate two buyers in real time or guarantee
+that the page will reload without a connection.
 
 ## Rehearse a year in Fic
 
@@ -123,6 +171,7 @@ bun examples/opportunities/catalogue.ts --trials > .temp/first.research-table.js
 bun examples/opportunities/catalogue.ts --topic reading --fit Gap > .temp/reader-gaps.research-table.json
 bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
+bun examples/opportunities/catalogue.ts --updates-since HEAD~1 > .temp/changes.research-table.json
 bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
 bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
 ```
@@ -137,7 +186,14 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
 - **A public offer changes.** A domain matches any inline web citation, including
   subdomains and later citations. The table still identifies the first source.
   Check the linked pages yourself. The command makes no web requests.
-- **A new revision arrives.** Replace `HEAD~1` with the local commit you last reviewed.
+- **Catch up on the catalogue.** Give `--updates-since` the local commit you last reviewed.
+  **By change** groups current jobs by Added and Revised. It compares each heading and
+  its body by file and anchor, including links. A move to a different anchor counts as an
+  addition. A first-page notice counts missing old links across the whole catalogue.
+  Introductory text, ordering and priority alone do not count. In this view Change takes
+  the place of the first domain. Domain filtering still reads all citations. Use this
+  comparison only with opportunities.
+- **A linked file changes.** Give `--since` the local commit you last reviewed.
   The command compares the linked files against your working tree, including tracked
   changes. Stage new files before using their changes as a signal.
   Standard error lists the changed paths or matching URLs on the selected page.

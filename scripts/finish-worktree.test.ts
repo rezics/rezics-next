@@ -165,7 +165,7 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
-test('an ordinary edit identifies only new private imports against the published aliases', () => {
+test('an ordinary edit reports new private imports and code outside production roots using the published aliases', () => {
   const f = fixture();
   const page = 'apps/web/src/page.tsx';
   const config = 'apps/web/tsconfig.json';
@@ -195,18 +195,64 @@ test('an ordinary edit identifies only new private imports against the published
   for (const name of ['old', 'read', 'bind'])
     writeFileSync(join(f.work, peer, name + '.tsx'), 'export type Item = string;');
   git(f.work, 'add', peer);
+  mkdirSync(join(f.work, 'apps/web/scripts'), { recursive: true });
+  f.commit(f.work, 'apps/web/scripts/shared.ts', 'export const name = "shared";');
+  f.commit(f.work, 'apps/web/scripts/names.json', '[]');
   const old = "import 'peer/old';";
   const base = f.commit(f.work, page, old);
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.root, 'merge', '--ff-only', base);
   writeFileSync(join(f.root, config), '{}');
-  const tip = f.commit(f.work, page, [old, "import 'peer/read';", "import type { Item } from 'peer/bind';"].join('\n'));
+  const tip = f.commit(
+    f.work,
+    page,
+    [
+      old,
+      "import 'peer/read';",
+      "import type { Item } from 'peer/bind';",
+      "import '../scripts/shared';",
+      "import '../scripts/names.json';",
+    ].join('\n'),
+  );
   const result = f.finish(branch, f.work);
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain(`Review ${page}:3 — web -> peer via ${peer}/bind.tsx (private entry)`);
   expect(result.message).not.toContain(peer + '/read.tsx');
   expect(result.message).not.toContain(peer + '/old.tsx');
+  expect(result.message).toContain(page + ':4 — apps/web/scripts/shared.ts is outside production roots');
+  expect(result.message).not.toContain('names.json');
   expect(readFileSync(join(f.root, config), 'utf8')).toBe('{}');
+  expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
+});
+
+test('moving an existing Kernel import into an initializer is visible even with a dirty local dependency', () => {
+  const f = fixture();
+  const dir = 'services/kernel/src';
+  mkdirSync(join(f.work, dir), { recursive: true });
+  mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  f.commit(
+    f.work,
+    'docs/architecture/modules.json',
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [{ path: dir, extensions: ['.ts'] }],
+      modules: [{ id: 'kernel', kind: 'adapter', paths: [dir + '/**'], publicEntries: [], allowedDependencies: [] }],
+    }),
+  );
+  const provider = dir + '/provider.ts';
+  const caller = dir + '/consumer.ts';
+  f.commit(f.work, provider, 'export const count = Number("2");');
+  f.commit(f.work, dir + '/limits.ts', 'export const limit = 1;');
+  const imports = "import { count } from './provider';\nimport { limit } from './limits';\n";
+  const base = f.commit(f.work, caller, imports + 'export function size() { return count + limit; }');
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.root, 'merge', '--ff-only', base);
+  writeFileSync(join(f.root, provider), 'export const count = 1;');
+  const tip = f.commit(f.work, caller, imports + 'export const size = count + limit;');
+  const result = f.finish(branch, f.work);
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain('size reads count from ./provider at load time');
+  expect(result.message).not.toContain('reads limit');
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 

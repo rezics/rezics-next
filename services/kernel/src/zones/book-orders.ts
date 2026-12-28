@@ -1,7 +1,6 @@
 import type { BookFeedRead } from '@rezics/composition';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
 import { requireAccessDeadline } from '../access/unavailable.ts';
-import { listHostedChapterReleases, readHostedBookSerialStarts } from '../content/index.ts';
 import { HOSTED_PAGE_LIMIT } from '../content/contract/hosted-chapters-limits.ts';
 import { withQueryAccounting } from '../database/pool.ts';
 import { taggedDataBytes } from '../database/statement-bytes.ts';
@@ -20,6 +19,7 @@ import {
   type ZoneSourceDependencies,
   type ZoneWork,
 } from './membership.ts';
+import type { ZoneBookContentPort } from './book-content-port.ts';
 import type { ZonePagePosition } from './page-work.ts';
 import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion } from './union.ts';
 
@@ -105,7 +105,7 @@ export async function prepareZoneBookPopulation(
   return next.exhausted ? next : null;
 }
 
-export async function readZoneBookOrder(deps: Dependencies, input: Input) {
+export async function readZoneBookOrder(deps: Dependencies, input: Input, content: ZoneBookContentPort) {
   const { work, descriptor, actor, at, deadline, sources, position } = input;
   const { order, limit } = descriptor;
   const filter = parseFilter(input.filter);
@@ -134,7 +134,7 @@ export async function readZoneBookOrder(deps: Dependencies, input: Input) {
     listing: (id) => readFirstBookListing(native, id),
     lifecycle: (id) => (scheme ? readBookLifecycle(native, id, scheme) : zoneUnavailable()),
     ratings: (ids) => readBookOrderRatings(deps.pool, ids, deadline),
-    starts: (ids) => readHostedBookSerialStarts(deps, canonicalStreams(ids), { actor, deadline }),
+    starts: (ids) => content.starts(deps, canonicalStreams(ids), { actor, deadline }),
     async releases(ids, order, cursor) {
       const works = canonicalStreams(ids);
       work.take({
@@ -142,7 +142,7 @@ export async function readZoneBookOrder(deps: Dependencies, input: Input) {
         used: { ...zeroScopeWork(), candidateKeys: HOSTED_PAGE_LIMIT },
       });
       const source = zoneDigest([sources, descriptor, filter]);
-      const { value } = await listHostedChapterReleases(
+      const { value } = await content.releases(
         deps,
         { source, works, order, limit: HOSTED_PAGE_LIMIT, ...(cursor ? { cursor } : {}) },
         { actor, deadline },

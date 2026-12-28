@@ -1,5 +1,5 @@
 import { REACTION_KINDS } from '../content/events.ts';
-import { realmContinuityView } from './realm-governance.ts';
+import type { RealmContinuity } from './contract/index.ts';
 import { realmPresentation } from './presentation.ts';
 import { realmAppIds } from './realm-apps.ts';
 import type { RealmView } from './realm.ts';
@@ -21,6 +21,22 @@ export function voteMap(value: unknown, invalid: new () => Error): RealmVotes {
   if (Object.keys(votes).length !== present.length) throw new invalid();
   return Object.freeze(votes);
 }
+
+export function realmContinuityView(row: {
+  ownership_state: string;
+  orphaned_at: string | null;
+  claim_eligible_at: string | null;
+}): RealmContinuity {
+  if (row.ownership_state !== 'owned' && row.ownership_state !== 'orphaned')
+    throw new Error('Invalid native Realm ownership decision');
+  return {
+    ownershipState: row.ownership_state,
+    orphanedAt: row.orphaned_at === null ? null : new Date(row.orphaned_at).toISOString(),
+    claimEligibleAt: row.claim_eligible_at === null ? null : new Date(row.claim_eligible_at).toISOString(),
+    governanceReadOnly: row.ownership_state === 'orphaned',
+  };
+}
+
 export function realmRecord(row: ActiveRealmHead): RealmView {
   return {
     ...realmContinuityView(row),

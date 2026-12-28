@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import type { RecentReviewCandidate, RecentReviewSource } from '../../src/content/review-discovery.ts';
+import {
+  REVIEW_DISCOVERY_BOUNDS as bounds,
+  type RecentReviewCandidate,
+  type RecentReviewSource,
+} from '../../src/content/review-discovery.ts';
 import { CollectionSourceLedger } from '../../src/library/collection-native-work.ts';
 import { scopeAllowance } from '../../src/search/scope-work.ts';
 import { readBookReviews } from '../../src/zones/book-reviews.ts';
@@ -25,6 +29,7 @@ test('a visitor sees eligible reviews in scope with separate thread and book des
     },
   };
   const result = await readBookReviews({
+    bounds,
     source,
     works: (keys) => labels(keys.filter((id) => Number(id.slice(5)) >= 9)),
     authors: (keys) => labels(keys.filter((id) => id !== 'author-book-9')),
@@ -51,6 +56,7 @@ test('sparse scopes resume after the bounded prefix without skipping the first u
     hydrateRecent: hydrated,
   };
   const input = {
+    bounds,
     source,
     works: (keys: readonly string[]) => labels(keys.filter((id) => id === 'book-100')),
     authors: labels,
@@ -77,6 +83,7 @@ for (const revoked of ['work', 'author', 'excerpt']) {
     };
     await expect(
       readBookReviews({
+        bounds,
         source,
         works: revoked === 'work' ? recheck : labels,
         authors: revoked === 'author' ? recheck : labels,
@@ -92,6 +99,7 @@ test('sparse review preparation rechecks retained keys, drops revoked rows and f
     limit: 5,
     authors: labels,
     works: (keys: readonly string[]) => labels(keys.filter((id) => Number(id.slice(5)) < 4)),
+    bounds,
     source: {
       async recentCandidates() {
         return candidates.slice(0, 101);
@@ -110,6 +118,7 @@ test('sparse review preparation rechecks retained keys, drops revoked rows and f
     after: first.next,
     works: async (keys) => new Map(keys.filter((id) => id !== 'book-1').map((id) => [id, 'Current title'])),
     authors: async (keys) => new Map(keys.filter((id) => id !== 'author-book-2').map((id) => [id, 'Current author'])),
+    bounds,
     source: {
       async recentCandidates(after) {
         expect(after).toEqual(first.next);
@@ -137,6 +146,7 @@ test('sparse review preparation rechecks retained keys, drops revoked rows and f
 
 test('a complete retained review selection is reauthorized without a new seek and malformed prefixes are refused', async () => {
   const input = {
+    bounds,
     source: {
       async recentCandidates(): Promise<never> {
         throw new Error('A full selection should not seek');
@@ -165,6 +175,7 @@ test('short and empty review tails keep the dispatched native row charge', async
     const work = new CollectionSourceLedger(scopeAllowance(256, crypto.randomUUID()), Date.now() + 10_000);
     const result = await readBookReviews({
       work,
+      bounds,
       source: {
         async recentCandidates(after, size) {
           expect(after).toEqual(candidates[103]!);
@@ -193,6 +204,7 @@ test('a small review reservation keeps lookahead for the next seek and refuses a
   let seeks = 0;
   const input = {
     work,
+    bounds,
     source: {
       async recentCandidates(_after: unknown, size: number) {
         seeks++;

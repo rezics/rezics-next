@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { correlateSql } from '../database/pg-parameters.ts';
 import type { Pool, PoolClient } from 'pg';
-import { takeBookDetailCheck } from '../access/subject-detail-permission-clock.ts';
+import { takeBookDetailCheck } from '../access/subject-detail-read.ts';
 import { hasQueryAccounting } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { authorizeObservedSubjectIdentity, type SubjectDetailIdentity } from './eligibility.ts';

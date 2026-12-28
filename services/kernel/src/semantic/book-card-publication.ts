@@ -1,11 +1,11 @@
 import { memoizedValue } from '../memoized.ts';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  anonymousSubjectObservationSql,
   anonymousSubjectRead,
   type AnonymousSubjectDecision,
   type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
+} from '../access/subject-read-observation.ts';
+import { anonymousSubjectObservationSql } from './anonymous-subject-observation.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import type { AccessClient } from '../request/access.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';

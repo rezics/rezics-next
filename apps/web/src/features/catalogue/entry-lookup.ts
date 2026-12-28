@@ -4,7 +4,7 @@ import { catalogueIsbn, lookUpBookIsbn, type ReadBookIsbn } from '../../books/ca
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import { searchReadTimeout } from '../../search/search-read-timeout';
-import { validSuggestionText } from '../../search/typeahead';
+import { validSuggestionText } from '../../search/contracts/suggestion-prefix';
 import { browserPublicOrigin } from '../../shell/origin';
 import { classifySubjectInput, referenceId } from '../../subject/pasted-reference';
 import { siteLink } from '../../paths/site-link';

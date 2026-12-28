@@ -487,3 +487,24 @@ Next shift stop watching and check an earlier delivery in **All**.
 can retain it even when the topic leaves the watch list. Check older pages before
 calling the queue empty. The badge covers the whole Inbox. Keep a team help desk
 for assignment, shared ownership or an agreed response deadline.
+
+## Take a short list to an event
+
+### Choose what to skip before the doors open
+
+**Direct.** An [attendee preparing for COMIC1 with friends](https://note.com/akurusan/n/nb3de4e1822f8)
+made a Notion list. Two independent buyers sometimes needed separate rows so one check
+would not close both requests. A [¥150 spreadsheet](https://booth.pm/ja/items/9035814)
+totals priorities and includes a printable list. A [¥780 offer](https://booth.pm/ja/items/9242796)
+also handles quantities. Neither price measures sales.
+
+In the [small press fair table](../../../examples/opportunities/README.md#before-a-small-press-fair),
+keep one copy per request. **On the list → Totals** shows ¥1,500 known for priority A,
+¥1,400 for B and ¥1,300 for C. A still has one missing price. With ¥3,000 available,
+dropping C would leave only ¥100 for the unpriced book. Ask first.
+A zero-price handout belongs in the known count.
+
+Try one Sold out and one Bought entry for two people seeking the same title.
+Check [the remaining list](../../knowledge/research-table.md#reconcile-totals) and
+Spent today separately. Let one person keep the record. There is no live shared
+reservation or automatic budget decision. Use paper when reception is unreliable.

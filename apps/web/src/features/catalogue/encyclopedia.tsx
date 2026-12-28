@@ -17,7 +17,8 @@ import {
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { locales } from '../../paraglide/runtime.js';
-import { SubjectMeta, hitYear, localizedLabel } from '../../search/results';
+import { SubjectMeta, localizedLabel } from '../../search/results';
+import { hitCalendarDate } from '../../search/release-search-date';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import type { HeaderSearchPreset, ListSearch } from '../../search/header-search/types';
 import {
@@ -117,7 +118,7 @@ function EntryLookup({
                   id: hit.id,
                   label: localizedLabel(hit.labels, locale).text,
                   type: localizedLabel(types[hit.type] ?? {}, locale).text,
-                  year: hitYear(hit.facts) ?? undefined,
+                  year: hitCalendarDate(hit.facts)?.year ?? undefined,
                 };
                 if (!signedIn) {
                   const href = subjectHref(next, locale).href;

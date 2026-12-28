@@ -9,7 +9,7 @@ import {
   type DocumentSnapshot,
 } from '@rezics/document';
 import { portableWritingLimits } from './portable-writing';
-import { replyImageLimit } from './upload';
+import { replyImageLimit } from './upload-vocabulary';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 
 /** Inspection inherits the delivered editor's ceiling, not an HTTP request budget. */

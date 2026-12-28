@@ -1,5 +1,5 @@
 import { relationItemRows } from '../pages/relation-item-identity';
-import { isRecord, type Stmt } from '../pages/shared';
+import { isRecord, type Stmt } from '../pages/reading-values';
 import type { ConnectionSection } from '../pages/subject-connections';
 
 export type WorkOccurrence = {

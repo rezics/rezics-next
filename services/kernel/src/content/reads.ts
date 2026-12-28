@@ -47,8 +47,7 @@ import {
   withDiscussionReadSnapshot,
 } from './access-port.ts';
 import { authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
-import { realmReadEligibility } from '../community/realm.ts';
-import { allowRealmRead } from '../community/realm-read.ts';
+import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
 import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
 import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';

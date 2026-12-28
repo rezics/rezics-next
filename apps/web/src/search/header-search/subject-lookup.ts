@@ -2,7 +2,7 @@ import { loadGlobalHeaderSuggestions, type HeaderSuggestionLoader } from './sugg
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import { localizedLabel } from '../results';
 import { searchPageHref } from '../search-address';
-import { validSuggestionText } from '../typeahead';
+import { validSuggestionText } from '../contracts/suggestion-prefix';
 
 /** Only an explicit handoff sends the literal text to the Search page. */
 export function subjectSearchHref(locale: string, query: string) {

@@ -7,6 +7,9 @@ which assertions need a published page, a direct Subject or an independently aut
 Zone resource create, configure, publish, current-owner reads, mutation and platform hold/purge/takedown go through
 `resource-access-port.ts` and the constructed `resource-application.ts`. `composeZoneResource`, `createKernel` and
 `zoneRoutes` bind Access's public producer (`access/zone-resource-adapter.ts`) via `adapters/resource-access.ts`.
+The same constructor supplies Content's image reads and claims. A resource runtime needs the complete
+application. Binding Access alone does not install Content. Hosted releases use the current viewer and
+reviews use the anonymous context through the Book port provided to the route.
 HTTP maps admission (`requireAccount`, `If-Match`) and outcomes (status, Location, ETag, cache) onto that instance.
 Parent locks, CAS, compiled page authorization, current owner fences, History enrollment and native participant
 cleanup stay in `resource-head.ts` and the owner command bodies. Collection remains the separate Library port.

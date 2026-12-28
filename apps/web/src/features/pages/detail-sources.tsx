@@ -1,16 +1,12 @@
 import { createContext, useContext } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { bibliographyIndex } from '../catalogue/subject-bibliography';
-import { noteLetter, subjectNotes } from '../catalogue/subject-notes';
+import { subjectNotePreview } from '../catalogue/subject-notes';
 import type { SourceFact, SourceField } from '../catalogue/source-fields';
 
 /** Number only entries that have a target in this reading's shared footer. */
 export function detailSources(id: string, fields: SourceField[], footnotes: boolean) {
-  const notes = subjectNotes(fields).slice(0, 5);
-  const letters = new Map<SourceFact, string[]>();
-  notes.forEach(({ fact, standalone }, index) => {
-    if (!standalone) letters.set(fact, [...(letters.get(fact) ?? []), noteLetter(index)]);
-  });
+  const { notes, letters } = subjectNotePreview(fields);
   return {
     id,
     bibliography: bibliographyIndex(fields, true),

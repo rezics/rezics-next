@@ -1,11 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import {
-  anonymousSubjectObservationSql,
   anonymousSubjectRead,
   preparePublicSubjectObservation,
   type AnonymousSubjectReadObservation,
-} from '../../src/access/anonymous-subject-read.ts';
+} from '../../src/access/subject-read-observation.ts';
+import { anonymousSubjectObservationSql } from '../../src/semantic/anonymous-subject-observation.ts';
 import { collectionBatchProfile, readCollectionReaderCut } from '../../src/access/collection-reader-cut.ts';
 import { withCompiledPermissionChecks } from '../../src/access/permission.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';

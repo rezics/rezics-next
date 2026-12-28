@@ -18,7 +18,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PickerNavigation, type PickerPosition } from '../search/picker-navigation';
-import { validSuggestionText } from '../search/typeahead';
+import { validSuggestionText } from '../search/contracts/suggestion-prefix';
 import { ContentSubjectSearchError, searchContentSubjects } from '../threads/content-subject-search';
 
 type Phase = 'idle' | 'loading' | 'ready' | 'invalid' | 'unavailable' | 'forbidden' | 'closed';

@@ -3,7 +3,7 @@ import { orderedDiscussions } from './discussion-order.ts';
 import { discussionActivity, visibleReplies, type ReplyResume } from './discussion-activity.ts';
 import type { DiscussionActivity } from './discussion-activity-schema.ts';
 import { CommandUnavailableError } from '../command/command.ts';
-import { readRealm } from '../community/realm.ts';
+import { readRealm } from '../community/realm-read.ts';
 import { readSubjectCommunityRealmSources } from '../community/subject-community-realms.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
