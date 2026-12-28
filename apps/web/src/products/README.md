@@ -37,7 +37,8 @@ why two links to one tool can still describe different tasks.
 
 ## Open an export
 
-Choose **Imports** and type the source or format. **Escape** clears the filter.
+Choose **Imports** and type the source, format or original filename.
+**Escape** clears the filter.
 Open the matching tool and use the action named under the source. Several
 JSON exports lead to Notes. Choose **Open table file** for a table backup.
 For completed templates, choose **Import rows → Choose memo JSON** to
@@ -46,8 +47,14 @@ review answers as records. To recover the memos as notes, use
 folder, choose your notebook first. The destination handles sign-in, access,
 file review and any save. Back from a tool returns focus to its source link.
 
-[Import choices](imports.tsx) share [Library formats](../library/personal-list-import/formats.ts)
-with the list picker. Keep the text filter on the page. Link only to a fixed
+Match the file to the task. For a memo progress record, open the original
+file first. A Bangumi collection and a file of episode marks go to different
+pages. For a saved study set, follow **Study cards → Transfer cards →
+Transfer a saved set**. A card file stops at **Transfer cards**.
+
+[Import choices](import-choices.ts) share [Library formats](../library/personal-list-import/formats.ts)
+with the list picker. [Use the filename](../../../../docs/research/product-visits/filemap.md)
+only as a hint. Keep the text filter on the page. Link only to a fixed
 entry or section. A private action inside a public product, such as importing
 memos, needs its own sign-in decision. See the [source comparison](../../../../docs/research/product-visits/openfile.md).
 

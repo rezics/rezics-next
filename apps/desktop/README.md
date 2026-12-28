@@ -158,8 +158,10 @@ use only their producer’s filename, media type and page. Web decides which rec
 
 - [Film import progress](../web/src/library/activity/private-diary/film-transfer/resume.tsx)
   on History, [episodes](../web/src/library/episode-checklist/file-export.tsx) in one
-  progress session and [reading pairs](../web/src/library/continue/comparison-transfer.tsx)
-  at Account bookmarks. Lists [preparation](../web/src/library/collections/reader/collection-public-reading/session-file-review.tsx)
+  progress session, [reading pairs](../web/src/library/continue/comparison-transfer.tsx),
+  [single-passage notes](../web/src/library/continue/passage-note-transfer.tsx) and one
+  [saved study set](../web/src/library/continue/study-transfer.tsx) at Account bookmarks.
+  Lists [preparation](../web/src/library/collections/reader/collection-public-reading/session-file-review.tsx)
   includes the question only on request.
 - Notes [import progress](../web/src/knowledge/memo-import-progress.tsx), text copies and
   [numbered parts](../web/src/knowledge/memo-export-panel.tsx), a [private writing draft](../web/src/knowledge/draft-recovery.tsx)

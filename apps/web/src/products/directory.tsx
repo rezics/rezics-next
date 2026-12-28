@@ -18,7 +18,8 @@ import { directoryCopy } from './copy';
 import { DirectoryFind, directoryMatcher, matchingProducts, useDirectoryFilters } from './find';
 import { m } from '../paraglide/messages.js';
 import { TaskLinks, taskAddresses, taskSections } from './tasks';
-import { ImportLinks, importChoices } from './imports';
+import { importChoices } from './import-choices';
+import { ImportLinks } from './imports';
 import { TopicGuides } from './guides';
 import type { ProductSites } from './sites';
 
@@ -195,7 +196,8 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
   const matches = directoryMatcher(query);
   const products = matchingProducts(locale, matches, !!query);
   const sections = taskSections(locale, matches);
-  const imports = importChoices(locale, query ? matches : directoryMatcher(source));
+  const guest = session.state === 'signed-out';
+  const imports = importChoices(locale, query || source, guest);
   const guides = matches(copy.guides, copy.shortGuides, copy.example, m.zones_owner_create(), 'Zone');
   const groups = [
     ...sections.map((section) => section.group),
@@ -205,7 +207,6 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
   const found = !!(products.length || groups.length);
   const choices = products.length + imports.length + sections.reduce((count, { rows }) => count + rows.length, 0);
   const showJumps = !query || (groups.length > 1 && choices > 8);
-  const guest = session.state === 'signed-out';
   useLayoutEffect(() => {
     const page = root.current;
     if (!page) return;
