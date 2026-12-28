@@ -1,6 +1,7 @@
 import type { FavoriteTarget } from '../favorites/contract';
 import { presentSavedTargets } from '../favorites/subject';
 import { contentFavorites } from '@rezics/client';
+import { collectionTargetIdentity, libraryCollectionTarget } from '@rezics/operations/resource';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -78,17 +79,21 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
       let target: SavedTarget | null = null;
       const item = row.target;
       if (item && 'family' in item) {
-        const { family, id, title } = item;
         const threadId = 'threadId' in item ? item.threadId : undefined;
         const post = 'post' in item ? item.post : undefined;
-        target = { family, id, title, ...(threadId ? { threadId } : {}), ...(!publicView && post ? { post } : {}) };
+        target = {
+          ...collectionTargetIdentity(item),
+          title: item.title,
+          ...(threadId ? { threadId } : {}),
+          ...(!publicView && post ? { post } : {}),
+        };
       } else if (item) {
         const { resourceKind, resourceId, title } = item;
         if (resourceKind === 'realm_category' && 'realmId' in item && item.realmId && item.category)
           target = { resourceKind, resourceId, title, realmId: item.realmId, category: item.category };
+        else if (resourceKind === 'collection') target = { ...libraryCollectionTarget(resourceId), title };
         else if (
           resourceKind === 'subject' ||
-          resourceKind === 'collection' ||
           resourceKind === 'zone' ||
           resourceKind === 'realm' ||
           resourceKind === 'conversation'

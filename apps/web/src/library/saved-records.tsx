@@ -5,7 +5,6 @@ import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigg
 import { useFavoritesReader } from '../favorites/current';
 import { SavedItem, savedIdentities, SavedItemVisual } from '../favorites/saved-item';
 import { RecordNavigation, useRecordPages } from './record-pages';
-import { resourceHref } from '../shell/resource-href';
 import { type OperationAdmission, useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -21,8 +20,8 @@ import { changeSavedAudience, readSavedRecords, type SavedTarget } from './saved
 type Selection = { kind: 'following' | 'favorites'; accountId?: string; audience: 'all' | RecordAudience };
 
 function savedLink(target: SavedTarget) {
-  const locale = getLocale();
   if ('resourceKind' in target) {
+    const locale = getLocale();
     return {
       href: `/${locale}/realms/${encodeURIComponent(target.realmId)}?node=${target.category}#realm-${target.category}-heading`,
       title: m.rwcatfollow_name({
@@ -39,10 +38,7 @@ function savedLink(target: SavedTarget) {
   const title =
     target.title ||
     (target.family === 'thread' || target.family === 'post' ? m.threads_untitled() : m.subject_value_unlabelled());
-  return {
-    href: resourceHref(locale, target) ?? undefined,
-    title: target.family === 'post' ? m.favorites_post_in({ title }) : title,
-  };
+  return { title: target.family === 'post' ? m.favorites_post_in({ title }) : title };
 }
 
 function followRestriction(value: RecordAudience, transactionId: string | undefined, access: OperationAdmission) {
