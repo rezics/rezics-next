@@ -1,5 +1,5 @@
 import { useLocaleDeparture } from '../router-departure';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import {
   AlertDialog,
@@ -15,12 +15,13 @@ import { m } from '../paraglide/messages.js';
 
 export type CopyDraftNavigationHandle = { requestClose: () => void };
 
-type Prompt = 'close' | 'navigation';
+type Protection = 'draft' | 'move' | 'request' | 'uncertain' | 'loan' | 'reviewing' | null;
+type Prompt = 'close' | 'navigation' | 'blocked';
 type State = {
   authorized: boolean;
   dirty: boolean;
   locked: boolean;
-  requestNavigation: () => boolean | Promise<boolean>;
+  requestNavigation: (opener?: HTMLElement | null) => boolean | Promise<boolean>;
 };
 
 function RouterBlocker({ state }: { state: State }) {
@@ -29,15 +30,16 @@ function RouterBlocker({ state }: { state: State }) {
   const leavingForLocale = useLocaleDeparture();
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
+      const locale = leavingForLocale();
       if (
-        !leavingForLocale() &&
+        !locale &&
         current.pathname === next.pathname &&
         JSON.stringify(current.search) === JSON.stringify(next.search)
       )
         return false;
       const currentState = latest.current;
       if (!currentState.authorized || (!currentState.dirty && !currentState.locked)) return false;
-      return currentState.requestNavigation();
+      return currentState.requestNavigation(locale?.opener);
     },
     withResolver: false,
     enableBeforeUnload: () => {
@@ -52,13 +54,16 @@ export const CopyDraftNavigation = forwardRef<
   CopyDraftNavigationHandle,
   {
     authorized: boolean;
-    dirty: boolean;
-    locked: boolean;
+    protection: Protection;
+    resume?: RefObject<HTMLButtonElement | null>;
     routeProtection: boolean;
-    discardDescription?: string | undefined;
+    loanScope?: string | undefined;
     onDiscard: () => void;
   }
->(function CopyDraftNavigation({ authorized, dirty, locked, routeProtection, discardDescription, onDiscard }, ref) {
+>(function CopyDraftNavigation({ authorized, protection, resume, routeProtection, loanScope, onDiscard }, ref) {
+  const dirty = protection === 'draft' || protection === 'move';
+  const locked = protection !== null && !dirty;
+  const opener = useRef<HTMLElement | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const activePrompt = useRef<Prompt | null>(null);
   const resolveNavigation = useRef<((stay: boolean) => void) | null>(null);
@@ -70,16 +75,28 @@ export const CopyDraftNavigation = forwardRef<
     resolveNavigation.current = null;
     resolve?.(stay);
   }, []);
-  const requestNavigation = useCallback(() => {
-    const current = latest.current;
-    if (!current.authorized || (!current.dirty && !current.locked)) return false;
-    if (activePrompt.current) return true;
-    return new Promise<boolean>((resolve) => {
-      resolveNavigation.current = resolve;
-      activePrompt.current = 'navigation';
-      setPrompt('navigation');
-    });
+  const show = useCallback((next: Prompt, trigger?: HTMLElement | null) => {
+    opener.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    activePrompt.current = next;
+    setPrompt(next);
   }, []);
+  const requestNavigation = useCallback(
+    (trigger?: HTMLElement | null) => {
+      const current = latest.current;
+      if (!current.authorized || (!current.dirty && !current.locked)) return false;
+      if (activePrompt.current) return true;
+      // An attempted departure during a request cannot become consent to leave on completion.
+      if (current.locked) {
+        show('blocked', trigger);
+        return true;
+      }
+      return new Promise<boolean>((resolve) => {
+        resolveNavigation.current = resolve;
+        show('navigation', trigger);
+      });
+    },
+    [show],
+  );
   const requestClose = useCallback(() => {
     const current = latest.current;
     if (!current.authorized) return;
@@ -88,9 +105,8 @@ export const CopyDraftNavigation = forwardRef<
       return;
     }
     if (activePrompt.current) return;
-    activePrompt.current = 'close';
-    setPrompt('close');
-  }, []);
+    show(current.locked ? 'blocked' : 'close');
+  }, [show]);
   useImperativeHandle(ref, () => ({ requestClose }), [requestClose]);
 
   const stay = () => {
@@ -108,7 +124,8 @@ export const CopyDraftNavigation = forwardRef<
       settleNavigation(false);
       return;
     }
-    if (current.locked) return;
+    if (current.locked || !current.dirty || !activePrompt.current || activePrompt.current === 'blocked') return;
+    opener.current = null;
     activePrompt.current = null;
     setPrompt(null);
     if (wasNavigation) settleNavigation(false);
@@ -124,6 +141,11 @@ export const CopyDraftNavigation = forwardRef<
       settleNavigation(false);
       return;
     }
+    if (currentPrompt === 'blocked' && !locked) {
+      activePrompt.current = null;
+      setPrompt(null);
+      return;
+    }
     if (currentPrompt === 'navigation' && !dirty && !locked) {
       activePrompt.current = null;
       setPrompt(null);
@@ -134,6 +156,28 @@ export const CopyDraftNavigation = forwardRef<
 
   const state: State = { authorized, dirty, locked, requestNavigation };
   const stayButton = useRef<HTMLButtonElement>(null);
+  const title = {
+    draft: m.library_copy_draft_navigation_title,
+    move: m.library_move_leave_title,
+    request: m.library_copy_draft_navigation_sending,
+    uncertain: m.library_copy_draft_navigation_uncertain,
+    loan: m.library_copy_draft_navigation_loan,
+    reviewing: m.library_move_leave_wait,
+  };
+  const description =
+    protection === 'move'
+      ? m.library_move_leave()
+      : protection === 'reviewing'
+        ? m.library_move_leave_busy()
+        : locked
+          ? m.library_copy_draft_navigation_pending()
+          : (loanScope ?? m.library_copy_draft_navigation_description());
+  function restoreFocus() {
+    if (!latest.current.authorized || !opener.current) return false;
+    const review = resume?.current;
+    if (review?.isConnected && !review.disabled) return review;
+    return opener.current.isConnected && opener.current !== document.body ? opener.current : false;
+  }
   return (
     <>
       {routeProtection ? <RouterBlocker state={state} /> : null}
@@ -143,22 +187,26 @@ export const CopyDraftNavigation = forwardRef<
           if (!open) stay();
         }}
       >
-        <AlertDialogContent initialFocus={stayButton} className="min-w-0 max-w-lg">
+        <AlertDialogContent
+          initialFocus={stayButton}
+          finalFocus={restoreFocus}
+          className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto wrap-anywhere"
+        >
           <AlertDialogHeader>
-            <AlertDialogTitle>{m.library_copy_draft_navigation_title()}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {locked
-                ? m.library_copy_draft_navigation_pending()
-                : (discardDescription ?? m.library_copy_draft_navigation_description())}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{protection && title[protection]()}</AlertDialogTitle>
+            <AlertDialogDescription>{description}</AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="min-w-0 flex-col-reverse sm:flex-row sm:flex-wrap">
-            <AlertDialogCancel ref={stayButton} className="ui-control" onClick={stay}>
+          <AlertDialogFooter className="min-w-0 flex-col sm:flex-wrap">
+            <AlertDialogCancel ref={stayButton} variant="default" className="ui-control" onClick={stay}>
               {m.library_copy_draft_navigation_stay()}
             </AlertDialogCancel>
-            {dirty && !locked ? (
-              <AlertDialogAction className="ui-control" onClick={discard}>
-                {m.library_copy_draft_navigation_discard()}
+            {dirty && prompt !== 'blocked' ? (
+              <AlertDialogAction
+                variant="destructive"
+                className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
+                onClick={discard}
+              >
+                {protection === 'move' ? m.library_move_leave_action() : m.library_copy_draft_navigation_discard()}
               </AlertDialogAction>
             ) : null}
           </AlertDialogFooter>

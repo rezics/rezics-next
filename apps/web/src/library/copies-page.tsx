@@ -1036,9 +1036,10 @@ export function CopyForm({
     <CopyDraftNavigation
       ref={departure}
       authorized={current()}
-      dirty={meaningfulChanges}
-      discardDescription={loanScope}
-      locked={pending || intent.current !== null || loanLocked}
+      loanScope={loanScope}
+      protection={
+        pending ? 'request' : intent.current ? 'uncertain' : loanLocked ? 'loan' : meaningfulChanges ? 'draft' : null
+      }
       routeProtection={Boolean(originating)}
       onDiscard={close}
     />
