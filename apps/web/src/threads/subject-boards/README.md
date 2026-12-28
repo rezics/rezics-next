@@ -30,6 +30,22 @@ guest sign-in, it opens the picker without reading device boards. Only the admit
 accept Apply. Publication stays a separate action.
 See the [Rank guide](../../../../../docs/products/community/boards.md) and `pages-rank--` stories.
 
+### Editable board files
+
+[Review board](rank-page.tsx) downloads the current board in memory, including unsaved edits.
+The [shared writer](rank-file.ts) gives Web and selected SDK exports the same neutral filename,
+`editable.rezics-board.json`. The title remains in the file. [Desktop](../../../../desktop/README.md#save-a-web-export)
+accepts that exact JSON producer. A requested download proves neither delivery nor cancellation.
+Keep the board open and editable. [Open board file](rank-files.tsx) checks the contents even if
+the user renamed the file.
+
+The [download action](model.ts) selects the name. Never infer the action from the title or
+placements. Even a board called Challenge with every entry unplaced may have private notes.
+Keep keys, positions, layout, styling and notes on an editable round trip. Strip Post upload
+references. Image bytes, undo steps and a browser save's version stay outside the envelope.
+For a blank template, reset placements and notes. Challenge and answer exports use their own
+localized names and fresh keys. See the [file comparison](../../../../../docs/research/product-visits/boardreturn.md).
+
 ### Export a selected board
 
 A trusted host can request one local board through the [Rank SDK](rank-export.ts).

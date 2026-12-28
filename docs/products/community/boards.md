@@ -19,8 +19,23 @@ as one edit. Undo returns to the previous order.
 The board stays temporary until you save it. **Save in this browser** keeps it on this device
 where anyone using the browser can open it. **Saved boards** lets you reopen or remove a board.
 You can update a saved board or save a separately named copy. Browser data can be cleared.
-For a backup, choose **Review board** and **Download editable board**. Open the file in Rank
-to continue with its notes and placements. A PNG is for viewing. None of these choices rates a Subject.
+None of these choices rates a Subject.
+
+### Keep an editable copy
+
+1. In Web or [Desktop](../applications/desktop.md#save-a-project-or-resume-an-import),
+   choose **Review board**. Check the title, notes and unplaced entries. Choose
+   **Download editable board**. The suggested name is `editable.rezics-board.json`.
+2. Keep the file private. Its contents include your title, notes, Subject IDs and placements.
+   Choose a different name to keep two versions. Check the file arrived before leaving.
+   If you cancelled the save, choose **Download editable board** again.
+3. In another visit, choose **Open board file** in Rank. For repeated entries, check each
+   copy by its note and position. You can edit immediately. Undo starts fresh.
+
+Keep the original images separately. Uploaded pictures do not travel with the file.
+Catalogue pictures depend on what you can currently see. For a picture of the board,
+choose **Download PNG** in a browser. Blank templates reset placements and notes.
+Challenge files change the entry keys. Keep the editable copy for your own revisions.
 
 ### Rank independently with a friend
 
