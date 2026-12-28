@@ -11,7 +11,6 @@ import { csvCopy } from './csv-copy';
 import { matchCopy } from './csv-match-copy';
 import { memoSheetCopy } from './memo-sheet-copy';
 import { MemoSheetPicker } from './memo-sheet-picker';
-import { memoPortableLimit } from '../memo-portable-format';
 import type { MemoFile, Survey } from './memo-sheet';
 import { CsvReconcile } from './csv-reconcile';
 import { CsvReview } from './csv-review';
@@ -73,7 +72,7 @@ export function CsvImport(props: Props) {
           header: [m.notes_form_stamp(), ...chosen[0]!.labels],
           rows: chosen.map((row) => [row.heading, ...row.values]),
         }}
-        append={(next, count) => props.reconcile(next, `${m.notes_month_count({ count })}`)}
+        append={(next, count) => props.reconcile(next, m.notes_month_count({ count }))}
         cancel={() => setChosen(undefined)}
       />
     );
@@ -126,9 +125,7 @@ export function CsvImport(props: Props) {
             {memo.choose}
           </Button>
           <p>{memo.hint}</p>
-          <p className="text-muted-foreground">
-            {available(table) ? m.notes_export_limit({ limit: memoPortableLimit }) : copy.full}
-          </p>
+          <p className="text-muted-foreground">{available(table) ? memo.limits : copy.full}</p>
         </div>
       </div>
       {failed && (

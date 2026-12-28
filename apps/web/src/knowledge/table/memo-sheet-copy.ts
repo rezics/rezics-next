@@ -4,6 +4,7 @@ export const memoSheetCopy = {
   en: {
     choose: 'Choose memo JSON',
     hint: 'Use a Notes JSON export of completed templates. Review one local file at a time. The memos stay unchanged.',
+    limits: '1–10 memos · 8 MiB',
     bad: 'Choose a REZICS memo export (.json, up to 10 memos and 8 MiB).',
     guide:
       'Choose memos with the same prompts in the same order. The heading is the written observation time. Only mapped values enter the table.',
@@ -23,6 +24,7 @@ export const memoSheetCopy = {
   'zh-Hans': {
     choose: '选择随记 JSON',
     hint: '使用笔记导出的已填模板 JSON。每次在本地检查一个文件。原随记保持不变。',
+    limits: '1–10 条随记 · 8 MiB',
     bad: '请选择 REZICS 随记导出文件（.json，最多 10 条，8 MiB）。',
     guide: '选择问题及顺序相同的随记。标题为写下的观察时间。只有匹配的值会加入表中。',
     map: '至少匹配一个答案。要汇总非负整数，请使用计数属性。空白仍表示未知。',
@@ -41,6 +43,7 @@ export const memoSheetCopy = {
   'zh-Hant': {
     choose: '選擇隨記 JSON',
     hint: '使用筆記匯出的已填範本 JSON。每次在本機檢查一個檔案。原隨記保持不變。',
+    limits: '1–10 則隨記 · 8 MiB',
     bad: '請選擇 REZICS 隨記匯出檔案（.json，最多 10 筆，8 MiB）。',
     guide: '選擇問題與順序相同的隨記。標題為寫下的觀察時間。只有對應的值會加入表中。',
     map: '至少對應一個答案。要加總非負整數，請使用計數屬性。空白仍表示未知。',
@@ -59,6 +62,7 @@ export const memoSheetCopy = {
   ja: {
     choose: 'メモの JSON を選択',
     hint: 'テンプレートに記入したメモをノートから JSON で書き出してください。端末上で 1 ファイルずつ確認します。元のメモは変わりません。',
+    limits: 'メモ 1～10 件 · 8 MiB',
     bad: 'REZICS のメモの書き出し（.json、10 件、8 MiB まで）を選んでください。',
     guide: '質問と順序が同じメモを選びます。見出しは記入した観察時刻です。割り当てた値だけが表に入ります。',
     map: '回答を 1 つ以上割り当ててください。整数を合計するには個数の列を使います。空欄は不明のままです。',
@@ -77,6 +81,7 @@ export const memoSheetCopy = {
   ko: {
     choose: '메모 JSON 선택',
     hint: '노트에서 작성한 템플릿을 JSON으로 내보내세요. 기기에서 파일을 하나씩 검토합니다. 기존 메모는 그대로 유지됩니다.',
+    limits: '메모 1~10개 · 8 MiB',
     bad: 'REZICS 메모 내보내기 파일(.json, 최대 10개, 8 MiB)을 선택하세요.',
     guide: '질문과 순서가 같은 메모를 선택하세요. 제목은 작성한 관찰 시각입니다. 연결한 값만 표에 들어갑니다.',
     map: '답변을 하나 이상 연결하세요. 정수를 합산하려면 수량 속성을 사용하세요. 빈칸은 미상으로 남습니다.',
@@ -95,6 +100,7 @@ export const memoSheetCopy = {
   de: {
     choose: 'Notiz-JSON auswählen',
     hint: 'Ausgefüllte Vorlagen als JSON aus Notizen exportieren. Je eine Datei lokal prüfen. Die Notizen bleiben unverändert.',
+    limits: '1–10 Notizen · 8 MiB',
     bad: 'Einen Notiz-Export von REZICS wählen (.json, bis 10 Notizen und 8 MiB).',
     guide:
       'Notizen mit denselben Fragen in derselben Reihenfolge wählen. Die Überschrift ist die eingetragene Beobachtungszeit. Nur zugeordnete Werte gelangen in die Tabelle.',
@@ -114,6 +120,7 @@ export const memoSheetCopy = {
   fr: {
     choose: 'Choisir un JSON de mémos',
     hint: 'Exportez les modèles remplis au format JSON depuis Notes. Vérifiez un fichier local à la fois. Les mémos restent intacts.',
+    limits: '1 à 10 mémos · 8 Mio',
     bad: 'Choisissez un export de mémos REZICS (.json, 10 mémos et 8 Mio maximum).',
     guide:
       'Choisissez des mémos avec les mêmes questions dans le même ordre. Le titre indique l’heure d’observation saisie. Seules les valeurs associées iront dans le tableau.',
@@ -133,6 +140,7 @@ export const memoSheetCopy = {
   es: {
     choose: 'Elegir JSON de notas',
     hint: 'Exporta las plantillas completadas como JSON desde Notas. Revisa un archivo local cada vez. Las notas no cambian.',
+    limits: '1–10 notas · 8 MiB',
     bad: 'Elige una exportación de notas de REZICS (.json, hasta 10 notas y 8 MiB).',
     guide:
       'Elige notas con las mismas preguntas en el mismo orden. El encabezado indica la hora de observación escrita. Solo se añaden los valores asignados.',
