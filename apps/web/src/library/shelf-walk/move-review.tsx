@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { CheckIcon, CircleAlertIcon, RotateCcwIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
@@ -160,6 +161,14 @@ export function MoveReview({
       <ul className="divide-y border-y">
         {picks.map((copy, i) => {
           const row = rows[i];
+          const Icon =
+            !row || row.result === 'ready'
+              ? null
+              : row.result === 'moved' || row.result === 'found'
+                ? CheckIcon
+                : row.result === 'retry'
+                  ? RotateCcwIcon
+                  : CircleAlertIcon;
           return (
             <li key={copy.id} className="grid gap-2 py-3 text-sm sm:grid-cols-2 sm:items-center">
               <div className="min-w-0 space-y-1">
@@ -180,7 +189,12 @@ export function MoveReview({
                 <p className="whitespace-pre-wrap">
                   <bdi>{source}</bdi> → <bdi className="font-semibold">{target || '…'}</bdi>
                 </p>
-                {row && <p className="font-medium">{labels[row.result]}</p>}
+                {row && (
+                  <p className="flex items-start gap-1.5 font-medium">
+                    {Icon && <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+                    {labels[row.result]}
+                  </p>
+                )}
                 {row?.current !== undefined && (
                   <p>
                     {m.library_copy_location()} · <bdi>{row.current ?? m.library_walk_unassigned()}</bdi>
