@@ -333,7 +333,6 @@ export {
   parseKnowledgeDiscoveryReturnPath,
 } from './discovery-visit';
 
-export { isKnowledgeId } from './private-knowledge';
 export { KnowledgeNavigationEntry } from './navigation-page';
 export type { KnowledgeNavigationOperations } from './navigation-page';
 export type { OrganizationOperations, OrganizationRequest } from './organization-read';
