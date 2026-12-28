@@ -372,6 +372,10 @@ led there.
   language, then **Play draft** → **Open playtest report**. Choose the file and review it
   before **Replay**. A changed draft can stop at an earlier decision. Follow **Go to source**
   and use **Replay after edits** after applying a repair.
+- For several paths, choose up to four files together or add them one by one. **Check reports**
+  compares them with the same working draft. **Replay** one result and use **Back to reports**
+  to compare another. After **Go to source** and an edit, reopen **Open playtest report**
+  and **Check again**. **Clear list** removes the selection. Leaving the chapter also clears it.
 - **Try this choice** starts a simulation at that decision. Set **Assumed values** to try a condition
   such as a lamp already in hand. Simulations leave the paused trial and its coverage alone.
 
