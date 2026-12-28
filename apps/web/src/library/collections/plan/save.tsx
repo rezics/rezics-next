@@ -5,23 +5,13 @@ import { BookMarked, Download, LockKeyhole } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { downloadLocalBlob } from '../../../shell/local-download';
 import { useSession } from '../../../session/query';
 import { useCollectionCurrentAdmission, type CollectionAdmission } from '../reader/collection-current-admission';
 import type { CollectionWriteResult } from '../collection-records';
 import { savePlan } from './commands';
 import { entries, planLimit, type PlanEntry, type ReadingStop } from './contract';
 import { planCopy } from './copy';
-
-function download(plan: PlanEntry[]) {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ format: 'rezics.reading-plan/1', plan })], { type: 'application/json' }),
-  );
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'rezics-reading-plan.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-}
 
 type Props = { plan: PlanEntry[]; viewer: string | null; title?: string | undefined };
 export function PlanActions(props: Props) {
@@ -41,11 +31,24 @@ function Actions({ plan, viewer, admission, title: initial }: Props & { admissio
       .join(''),
   );
   const [result, setResult] = useState<CollectionWriteResult>();
+  const [fileError, setFileError] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const intent = useRef<{ title: string; idempotencyKey: string } | null>(null);
   const canSave =
     viewer && session.state === 'signed-in' && session.subject === viewer && admission.current('collection.create');
+  function download() {
+    try {
+      downloadLocalBlob(
+        new Blob([JSON.stringify({ format: 'rezics.reading-plan/1', plan })], { type: 'application/json' }),
+        'rezics-reading-plan.json',
+      );
+      setFileError(false);
+    } catch {
+      setFileError(true);
+    }
+  }
+
   async function save() {
     const csrf = admission.csrf('collection.create');
     if (!csrf || !viewer || !canSave || pending.current || !!collectionTextIssue('title', title.trim()) || result?.ok)
@@ -103,11 +106,12 @@ function Actions({ plan, viewer, admission, title: initial }: Props & { admissio
               {copy.save}
             </Button>
           ))}
-        <Button type="button" variant="outline" className="ui-control" onClick={() => download(plan)}>
+        <Button type="button" variant="outline" className="ui-control" onClick={download}>
           <Download aria-hidden />
           {copy.file}
         </Button>
       </div>
+      {fileError && <p role="alert">{copy.downloadFailed}</p>}
       <div role="status">
         {result &&
           (result.ok

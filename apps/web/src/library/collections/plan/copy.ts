@@ -8,6 +8,7 @@ export const planCopy = {
     save: 'Save as private list',
     open: 'Open saved list',
     file: 'Download plan',
+    downloadFailed: 'Couldn’t start the download. Try again.',
     importPlan: 'Open a reading plan',
     guest: 'Download the chapter locations and open the file in Lists. Sign in to save a private copy.',
     intro:
@@ -35,6 +36,7 @@ export const planCopy = {
     save: '存為私人清單',
     open: '開啟已存清單',
     file: '下載計畫',
+    downloadFailed: '無法開始下載，請重試。',
     importPlan: '開啟閱讀計畫',
     guest: '下載章節位置，之後可在「清單」開啟檔案。登入後可儲存私人副本。',
     intro: '可在目錄或看完一集後選取最多 13 章。在此開啟 JSON 檔檢視順序，按下「檢視計畫」才會送出驗證。',
@@ -61,6 +63,7 @@ export const planCopy = {
     save: '存为私人清单',
     open: '打开已存清单',
     file: '下载计划',
+    downloadFailed: '无法开始下载，请重试。',
     importPlan: '打开阅读计划',
     guest: '下载章节位置，之后可在“清单”打开文件。登录后可保存私人副本。',
     intro: '可在目录或看完一集后选择最多 13 章。在这里打开 JSON 文件查看顺序，点击“查看计划”才会提交验证。',
@@ -87,6 +90,7 @@ export const planCopy = {
     save: '非公開リストに保存',
     open: '保存したリストを開く',
     file: 'プランをダウンロード',
+    downloadFailed: 'ダウンロードを開始できません。再試行してください。',
     importPlan: '読書プランを開く',
     guest: '章の位置を保存して「リスト」でファイルを開けます。非公開で保存するにはログインしてください。',
     intro:
@@ -114,6 +118,7 @@ export const planCopy = {
     save: '비공개 목록으로 저장',
     open: '저장한 목록 열기',
     file: '계획 다운로드',
+    downloadFailed: '다운로드를 시작할 수 없습니다. 다시 시도하세요.',
     importPlan: '독서 계획 열기',
     guest: '챕터 위치를 내려받아 목록에서 열 수 있습니다. 비공개로 저장하려면 로그인하세요.',
     intro:
@@ -142,6 +147,7 @@ export const planCopy = {
     save: 'Enregistrer en liste privée',
     open: 'Ouvrir la liste enregistrée',
     file: 'Télécharger le parcours',
+    downloadFailed: 'Impossible de lancer le téléchargement. Réessayez.',
     importPlan: 'Ouvrir un parcours',
     guest:
       'Téléchargez les emplacements et ouvrez le fichier dans Listes. Connectez-vous pour enregistrer une copie privée.',
@@ -170,6 +176,7 @@ export const planCopy = {
     save: 'Als private Liste speichern',
     open: 'Gespeicherte Liste öffnen',
     file: 'Leseplan herunterladen',
+    downloadFailed: 'Der Download konnte nicht gestartet werden. Versuche es erneut.',
     importPlan: 'Leseplan öffnen',
     guest: 'Lade die Kapitelpositionen herunter und öffne die Datei in Listen. Melde dich für eine private Kopie an.',
     intro:
@@ -197,6 +204,7 @@ export const planCopy = {
     save: 'Guardar como lista privada',
     open: 'Abrir lista guardada',
     file: 'Descargar plan',
+    downloadFailed: 'No se pudo iniciar la descarga. Vuelve a intentarlo.',
     importPlan: 'Abrir un plan de lectura',
     guest: 'Descarga las ubicaciones y abre el archivo en Listas. Inicia sesión para guardar una copia privada.',
     intro:
