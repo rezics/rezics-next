@@ -1,9 +1,12 @@
 import { isAbsolute } from 'node:path';
 import type { Pool } from 'pg';
-import { ConfigError } from '../commerce/config.ts';
-import { createAssetShop } from '../commerce/asset-shop.ts';
-import { loadStock } from '../commerce/asset-shop-stock.ts';
+import { createAssetShopApplication } from '../commerce/asset-shop.ts';
+import { loadStock, type Stock } from '../commerce/asset-shop-stock.ts';
+import { ConfigError } from '../database/config-error.ts';
+import type { AssetSaleLedgerConfig } from '../economy/asset-sale-contract.ts';
 import { isEconomyBookId } from '../economy/contract.ts';
+import { createAssetSaleLedger } from '../economy/storage/asset-sale.ts';
+import { promotionContext } from '../economy/storage/promotion-redemption.ts';
 
 export function readAssetShopConfig(env: NodeJS.ProcessEnv) {
   if (env.NODE_ENV !== 'development') return;
@@ -15,6 +18,11 @@ export function readAssetShopConfig(env: NodeJS.ProcessEnv) {
   if (!bookId?.startsWith('test:') || !isEconomyBookId(bookId)) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   if (!node?.trim() || node.length > 255) throw new ConfigError('KERNEL_ECONOMY_NODE');
   return { directory, bookId, node };
+}
+
+export function createAssetShop(pool: Pool, config: AssetSaleLedgerConfig, stock: Stock) {
+  const ledger = createAssetSaleLedger(config);
+  return createAssetShopApplication(pool, ledger, stock, promotionContext);
 }
 
 export function bindAssetShop(

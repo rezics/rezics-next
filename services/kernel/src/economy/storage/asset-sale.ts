@@ -2,33 +2,16 @@ import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { lockNativeEconomyAdmission } from '../../access/gates/economy-admission.ts';
 import { routeOf, uuidBytes } from '../../route/contract.ts';
-import { isEconomyBookId, type EconomyFailure, type WalletTransferReceipt } from '../contract.ts';
+import {
+  AssetSaleLedgerError,
+  type AssetSaleLedger,
+  type AssetSaleLedgerConfig,
+  type AssetSaleOrder,
+} from '../asset-sale-contract.ts';
+import { isEconomyBookId, type WalletTransferReceipt } from '../contract.ts';
 import { createEconomyLedger } from '../ledger.ts';
 
 type Query = Pick<PoolClient, 'query'>;
-export type AssetSaleLedgerConfig = Readonly<{
-  mode: 'test';
-  node: string;
-  bookId: string;
-  assetId: string;
-  escrowAccountId: string;
-  feeAccountId: string;
-}>;
-
-export type AssetSaleOrder = Readonly<{
-  orderId: string;
-  buyerId: string;
-  grossUnits: string;
-  refundedUnits: string;
-  feeBps: number;
-  creators: readonly Readonly<{ accountId: string; shareBps: number }>[];
-}>;
-
-export class AssetSaleLedgerError extends Error {
-  constructor(readonly kind: 'denied' | EconomyFailure) {
-    super(kind);
-  }
-}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const serviceId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -95,7 +78,7 @@ function escrowId(namespace: string, orderId: string) {
 }
 
 /** The order owner locks and validates the immutable order, and rolls back the transaction on any exception. */
-export function createAssetSaleLedger(config: AssetSaleLedgerConfig) {
+export function createAssetSaleLedger(config: AssetSaleLedgerConfig): AssetSaleLedger<Query> {
   const { mode, node, bookId, assetId, escrowAccountId, feeAccountId } = config;
   if (
     (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') ||
@@ -128,7 +111,14 @@ export function createAssetSaleLedger(config: AssetSaleLedgerConfig) {
     };
   }
 
-  return {
+  const sales = {
+    bookId,
+    assetId,
+    node,
+    escrowAccountId,
+    feeAccountId,
+    calculateAssetSettlement,
+
     async charge(tx: Query, order: AssetSaleOrder) {
       remaining(order);
       if (order.refundedUnits !== '0') throw new AssetSaleLedgerError('invalid_operation');
@@ -165,4 +155,5 @@ export function createAssetSaleLedger(config: AssetSaleLedgerConfig) {
       };
     },
   };
+  return Object.freeze(sales);
 }
