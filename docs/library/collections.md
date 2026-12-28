@@ -118,6 +118,51 @@ original result before submitting a different intent. A discarded draft cannot b
 
 ## Curate exact occurrences
 
+### Save and reopen a chapter plan
+
+A Chapter can occur at entry 1 in a volume and entry 7 in a bilingual edition. A list can also
+visit one placement twice. Each stop is an ordinary curated member targeting the Chapter. Its
+optional [destination](../../packages/operations/src/resource.ts) names the Context, holder and
+exact chapter statement. Preserve a chosen series with its membership statement and a language
+with its publication statement when known. The label language alone says nothing about the
+language of the text. A retained screen comparison names the Episode or Movie and its exact
+cited adaptation statement. Keep the curator's reason in the member note.
+
+Review one to thirteen ordered picks with `POST /v1/collections/plan-preview`. Supply
+`plan` entries with `subjectId` and `destination`. Each result echoes the proposed Chapter ID,
+even for a withheld or invalid placement. An unavailable destination has only its state.
+After confirmation, send the reviewed array, optional notes, title and private visibility to
+`POST /v1/collections`. Creation rechecks every pick and saves all occurrences together.
+Retry an uncertain write with the same inputs and idempotency key. Use the returned Collection
+ID to read back its members and their new IDs. Retry an interrupted read separately.
+
+The [Catalogue reader](../../services/kernel/src/semantic/chapter-destinations.ts) resolves
+the current location and localized holder title for the current audience at spoiler level zero.
+An unsupported comparison loses its origin and sets `originUnavailable` on a still-readable
+placement. A missing placement stays unavailable. Show the affected step and offer reselect
+or skip. A hosted Read action needs its own current Reader check. Never infer a translation,
+substitute a neighboring chapter or use an earlier title as proof of access.
+
+Adding a member can include a destination. On a member note update, omit `destination` to keep
+the location, send `null` to remove it or provide a new locator for the same Chapter. Include
+the observed Collection revision in `If-Match` for either location change. Read the new
+revision from `Library-Collection-Revision` or reload the Collection. The member ID and
+destination survive reordering and transfer to another list. A new occurrence starts without
+the previous occurrence's decisions. Publishing a guide shares its approved notes and currently
+disclosed destinations. Review its audience and wording first.
+
+A direct owner with Collection read and update access can see `collection.reading` on the
+private curated detail. A direct plan starts at its first member. Resolve `currentMemberId`
+through `GET /v1/collections/{collectionId}/members/{memberId}?ownerManagement=true` even
+when it lies beyond the first page. A missing member requires a new selection. To change
+one step, PATCH that member with the observed Collection revision in `If-Match`, the
+`readingRevision` from the detail and a `choice` of `current`, `done`, `skip` or `clear`.
+Choosing current replaces the pointer and clears that step's previous mark. The other choices
+clear the pointer only when it addressed that step. A conflict calls for another read.
+Only reading state advances. No list revision, hosted bookmark, completion history or
+another reader's progress changes. Public reads, delegated reads and new copies omit these
+private decisions. Transfer clears the source step's private mark.
+
 ### Reading club schedules
 
 The [schedule editor](../../apps/web/src/library/collections/editor/reading-schedule-editor.tsx)
@@ -236,8 +281,10 @@ Preview again before creating.
 
 **[Review guide changes](../research/product-visits/guideupdate.md)** opens on a saved private
 adaptation. Each new copy records its source revision and up to ten ordered pairs of original
-and destination occurrence IDs. An internal digest detects a changed source note without saving
-its text. Plans with only guide attribution keep their link. Never infer a pairing from a book,
+and destination occurrence IDs. Separate internal digests detect changes to a source note
+and its disclosed destination without saving the wording. Review reports `destinationChanged`
+even when the resource and note still match. A renumbered display or translated label alone
+leaves the locator unchanged. Plans with only guide attribution keep their link. Never infer a pairing from a book,
 question, title or position.
 
 Show surviving readings in current guide order with their original selection numbers. Compare
@@ -255,7 +302,10 @@ writes to either side. Reopening the new list starts a comparison against its ow
 
 Preview and fresh confirmation use the current anonymous and reader disclosure for the exact source revision and
 selected rows. Confirmation verifies the preview against a fresh bounded source observation before entering the
-destination transaction. Withdrawal before that observation refuses the copy. The ordinary creation transaction writes
+destination transaction. A copy retains the admitted destination with each new occurrence.
+An unavailable placement requires a new selection. An independently readable location can
+survive lost adaptation evidence without carrying the old rationale. Withdrawal before
+that observation refuses the copy. The ordinary creation transaction writes
 the private Collection, new occurrences and their correspondence together. A replay under current creation authority recovers
 the original result from the same credentials, operands and key.
 

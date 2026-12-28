@@ -27,7 +27,7 @@ two occurrences of one target already defeat a target-keyed note map. Source pre
 each recheck at most ten selected IDs. Creation already inserts one member per selected occurrence
 and one source attribution. Binding original notes by occurrence adds at most ten map entries and
 10,000 Unicode code points to validate, digest and write in those same inserts. The existing attribution write also records
-the source revision and up to ten ordered pairs of occurrence IDs and source note digests (4 KiB cap).
+the source revision and up to ten ordered pairs of occurrence IDs and separate source note and destination digests (4 KiB cap).
 No prompt text or previous personal note enters this record. The eleventh selection is rejected before lookup.
 
 An owner [review](collection-copy-review.ts) after a reorder cannot use the destination order or
@@ -37,6 +37,29 @@ disclosure. Each capture uses one indexed batch per side and one ordered range, 
 distance between occurrences. Work is O(k log N) for k ≤ 31 plus the ordinary disclosure of at most
 ten personal and twenty source rows. A sealed continuation binds both revisions. One request can
 return zero additional choices and still advance. It never scans ahead for visible results.
+
+### Exact chapter plans and reading decisions
+
+[Direct plans](../../../../docs/library/collections.md#save-and-reopen-a-chapter-plan) can repeat a
+Chapter and even the same statement. One start and up to twelve detours create at most thirteen
+member and ordinal keys in input order, thirteen bounded notes and thirteen locators of at most
+1 KiB each. The first key gets one owner-local current marker. Refuse the fourteenth pick
+before any Catalogue read. Preview and fresh confirmation each resolve the exact input window.
+
+For k occurrences on an ordinary page (k ≤ 100), the [resolver](../semantic/chapter-destinations.ts)
+deduplicates up to 4k Subject IDs and up to 4k exact statement keys grouped by Context. Probes use
+batches of at most 100, checking up to k Contexts and their current releases. One holder with
+100,000 chapters takes the same number of keyed probes as one with 100 for the same input.
+Check both public and reader disclosure for a public copy. The ten-selection limit and selection
+proof cover every retained placement. No holder walk, text load or recursive guide expansion
+is needed.
+
+A resume point takes one parent lookup and one partial unique index probe by owner and Collection, followed by one live member check.
+An exact occurrence read joins one owner choice. A member window uses at most one such point per
+row including lookahead. Marking a step compares the parent and reading revisions and confirms
+one live occurrence. Up to two indexed choice deletes and one insert replace the pointer or one
+mark. Work is O(log N) and changes no public listing or Collection order. Transfer or physical
+purge forgets at most one mark per addressed occurrence.
 
 ## Collection metadata history
 

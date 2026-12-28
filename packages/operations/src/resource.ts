@@ -20,12 +20,38 @@ export type ResourceSummary = CollectionTarget &
     post?: Readonly<{ authorId: string; createdAt: string; isReply: boolean }>;
   }>;
 
+/** Stable Catalogue locators only. The Chapter stays the occurrence's ordinary Subject. */
+export type ReadingDestination = {
+  context: string;
+  holderId: string;
+  statement: string;
+  series?: { id: string; statement: string };
+  language?: string;
+  languageStatement?: string;
+  origin?: { id: string; statement: string };
+};
+
+export type PresentedReadingDestination =
+  | { state: 'unavailable' }
+  | (ReadingDestination & {
+      state: 'available';
+      holderTitle: string | null;
+      position: string | null;
+      originUnavailable?: true;
+    });
+
+export type CollectionReading = { revision: number; currentMemberId: string | null };
+export type ReadingChoice = 'skip' | 'done';
+export const COLLECTION_PLAN_LIMIT = 13;
+
 /** Withheld occurrences keep their own identity for private management. */
 export type CollectionMembership = {
   id: string;
   target: CollectionTarget | null;
   subjectId: string | null;
   resource?: ResourceSummary | null;
+  destination?: PresentedReadingDestination;
+  readingChoice?: ReadingChoice;
   addedAt: string;
   note: string | null;
 };

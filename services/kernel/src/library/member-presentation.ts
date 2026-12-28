@@ -1,4 +1,5 @@
 import type { CollectionMembership, CollectionTarget } from '@rezics/operations/resource';
+import { discloseDestinations } from './collection-destinations.ts';
 import type { Actor } from '../request/access.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
 import type { Fact } from '../search/hits.ts';
@@ -9,9 +10,11 @@ type Occurrence = {
   id: string;
   addedAt: string | null;
   note: string | null;
+  destination?: unknown;
+  readingChoice?: string | null;
 } & ({ targetFamily: string; targetId: string } | { target: CollectionTarget });
 
-function occurrence(row: Occurrence) {
+function occurrence(row: Occurrence): CollectionMembership & { target: CollectionTarget } {
   if (row.addedAt === null) throw new Error('A live Collection member must retain its added time');
   const target = 'target' in row ? row.target : memberTarget(row);
   return {
@@ -19,6 +22,7 @@ function occurrence(row: Occurrence) {
     target,
     subjectId: target.family === 'subject' ? target.id : null,
     note: row.note,
+    ...(row.readingChoice === 'skip' || row.readingChoice === 'done' ? { readingChoice: row.readingChoice } : {}),
     addedAt: new Date(row.addedAt).toISOString(),
   };
 }
@@ -37,18 +41,32 @@ export function canManageUnavailable(viewer: Actor, curatorAccountId: string | n
 
 /** The raw prefix determines the cursor. Missing targets never shift an adjacent note to another occurrence. */
 export async function discloseOccurrences(
-  deps: MemberDependencies,
+  deps: MemberDependencies & { routeKey?: Uint8Array },
   viewer: Actor,
   rows: readonly Occurrence[],
   deadline: number,
   manage = false,
   full?: Pick<CollectionListFactsDependencies, 'routeKey'> & {
     languages?: readonly string[];
+    destinationReader?: Actor;
     revalidate: () => Promise<void>;
   },
+  languages = full?.languages,
 ): Promise<PresentedMember[]> {
   if (rows.length > 100) throw new RangeError('Collection disclosure accepts at most 100 occurrences');
   const members = rows.map(occurrence);
+  const destinations = await discloseDestinations(
+    deps,
+    viewer,
+    rows.map((row, index) => ({ id: row.id, subjectId: members[index]!.subjectId, destination: row.destination })),
+    deadline,
+    languages,
+    full?.destinationReader,
+  );
+  for (const member of members) {
+    const location = destinations.get(member.id);
+    if (location) member.destination = location;
+  }
   const subjects = members.flatMap((member) =>
     member.subjectId === null ? [] : [{ ...member, subjectId: member.subjectId }],
   );
@@ -90,6 +108,16 @@ export async function discloseOccurrences(
   return members.flatMap<PresentedMember>((member) => {
     const visible = shown.get(member.id);
     if (visible) return [visible];
-    return manage ? [{ ...member, target: null, subjectId: null, resource: null }] : [];
+    if (!manage) return [];
+    const { destination, ...privateMember } = member;
+    return [
+      {
+        ...privateMember,
+        target: null,
+        subjectId: null,
+        resource: null,
+        ...(destination ? { destination: { state: 'unavailable' as const } } : {}),
+      },
+    ];
   });
 }
