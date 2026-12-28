@@ -36,7 +36,8 @@ import {
 } from './decisions';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SaveProgress, SavedRows } from './resume';
-import { compareProgress, suggestion, type Comparison } from './progress-file';
+import { ReadDate } from './read-date';
+import { dateSource, compareProgress, suggestion, type Comparison } from './progress-file';
 import { TransferProgress } from './progress';
 
 type ApplyCommand = Extract<GoodreadsRequest, { kind: 'apply' }>['body'];
@@ -116,6 +117,8 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const port = useGoodreadsPort();
   const router = useRouter({ warn: false });
   const source = useRef<string | null>(null);
+  const [dates, setDates] = useState<ReturnType<typeof dateSource> | null>(null);
+  const [savingDate, lockDate] = useState(false);
   const reading = useRef(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<Stage>('upload');
@@ -186,6 +189,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
 
   function closeSource() {
     source.current = null;
+    setDates(null);
     positions.retire();
     setComparison(null);
     setSavedFile(null);
@@ -246,6 +250,12 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           }
         }
         source.current = csv;
+        try {
+          setDates(dateSource(csv, result.value.total));
+        } catch {
+          // The optional local reading aid must never prevent a native shelf import.
+          setDates(null);
+        }
         setFile(null);
         observe(result.value);
       } else {
@@ -444,6 +454,12 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     setStage('review');
   }
 
+  function dateReview(ordinal: number) {
+    const item = decisions.get(ordinal);
+    if (!dates || !dates.days.has(ordinal) || !item || (item.kind !== 'retained' && item.kind !== 'applied'))
+      return null;
+    return <ReadDate item={item} source={dates} visit={visit} disabled={busy} lock={lockDate} />;
+  }
   if (notice === 'denied') return <GoodreadsUnavailable />;
   const fileError =
     notice === 'file'
@@ -636,6 +652,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                 saved={suggestion(row, comparison)}
                 full={reviews.length >= GOODREADS_PAGE_SIZE}
                 onLocate={locate}
+                dateReview={stage === 'review' ? dateReview(row.ordinal) : null}
                 feedback={
                   noticeRow === row.ordinal && (notice === 'review' || notice === 'target') ? (
                     <div className="space-y-2">
@@ -716,7 +733,14 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               total: confirmation.items.length,
             })}
           </p>
-          <TransferBatch items={confirmation.items} outcomes={outcomes} busy={busy} onLocate={null} onReopen={locate} />
+          <TransferBatch
+            items={confirmation.items}
+            outcomes={outcomes}
+            dateReview={dateReview}
+            busy={busy}
+            onLocate={null}
+            onReopen={locate}
+          />
           {retryPage}
           <div className="flex flex-wrap gap-2">
             {progress.remaining > 0 && (
@@ -733,9 +757,17 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       {router ? (
         <ImportDeparture
           title={m.rw_portability_leave_goodreads()}
-          active={busy || stage === 'review' || stage === 'confirm' || (stage === 'results' && progress.remaining > 0)}
-          locked={busy || uncertain}
-          description={busy || uncertain ? m.library_anilist_leave_pending() : m.library_anilist_leave_help()}
+          active={
+            savingDate ||
+            busy ||
+            stage === 'review' ||
+            stage === 'confirm' ||
+            (stage === 'results' && progress.remaining > 0)
+          }
+          locked={savingDate || busy || uncertain}
+          description={
+            savingDate || busy || uncertain ? m.library_anilist_leave_pending() : m.library_anilist_leave_help()
+          }
           stayLabel={m.library_anilist_stay()}
           leaveLabel={m.library_anilist_leave()}
           onDiscard={closeSource}

@@ -1,10 +1,11 @@
+import type { DateHistory } from './reading-session';
 import { createContext, useContext } from 'react';
 import { archiveTransportLost } from '../archive-entry-recovery/native';
 import type { VndbVisit } from '../personal-list-import/visit';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsReview } from './native';
 
 type Result = { preview: GoodreadsPreview; review: GoodreadsReview; apply: { rows: GoodreadsOutcome[] } };
-export type GoodreadsPort = {
+export type GoodreadsPort = { history?: DateHistory } & {
   [K in keyof Result]: (
     body: Extract<GoodreadsRequest, { kind: K }>['body'],
     visit: VndbVisit,

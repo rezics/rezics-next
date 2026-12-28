@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import type { Correction, DateHistory } from '../../../library/personal-goodreads-import/reading-session';
+import type { ProgressSessionCore } from '../../../library/activity/progress/progress-reads';
 import { GoodreadsImportPage } from '../../../library/personal-goodreads-import/page';
 import { GoodreadsPortContext, type GoodreadsPort } from '../../../library/personal-goodreads-import/port';
 import { AdmittedImportSources } from '../../../library/personal-list-import/admitted-sources';
@@ -43,7 +45,89 @@ const states = [
   { id: 'reading', label: 'Reading' },
 ];
 
-function fixture(uncertain: boolean, matchingEditions: boolean): GoodreadsPort {
+const datedSample = sample
+  .split('\r\n')
+  .map((line, index) => (line ? line + ',' + ['Date Read', '2024/02/29', '2023/04', ''][index] : line))
+  .join('\r\n');
+
+function dateHistory(): DateHistory {
+  const id = '0192f3a0-6c1e-7b2a-9d4e-00000000cccc';
+  let original: Correction | undefined;
+  let saved = false;
+  let interrupted = false;
+  return {
+    async list(subjectId, visit) {
+      const session: ProgressSessionCore = {
+        id,
+        subjectId,
+        versionSubjectId: null,
+        mode: 'scalar_amount',
+        unit: 'page',
+        meaning: 'known',
+        recordingState: 'supported',
+        total: null,
+        amount: null,
+        locator: null,
+        position: null,
+        completedUnitCount: 0,
+        state: 'completed',
+        revision: 6,
+        startedAt: '2024-02-21T10:00:00Z',
+        completedAt: '2024-03-01T02:12:00Z',
+        subject: null,
+        versionSubject: null,
+      };
+      return {
+        viewer: visit.subject,
+        requested: { subjectId, state: 'completed', cursor: null },
+        locale: 'en',
+        page: {
+          signedIn: true,
+          viewerState: 'signed_in',
+          subjectId,
+          state: 'completed',
+          selectedSubject: null,
+          next: null,
+          idempotencyKey: 'fixture',
+          sessions:
+            subjectId === reprint ? [session] : [session, { ...session, id: '0192f3a0-6c1e-7b2a-9d4e-00000000dddd' }],
+        },
+      };
+    },
+    async journal(sessionId, visit) {
+      if (interrupted) {
+        interrupted = false;
+        return { kind: 'unavailable' };
+      }
+      return {
+        kind: 'ready',
+        viewer: visit.subject,
+        csrfToken: visit.csrfToken,
+        journal: {
+          sessionId,
+          revision: saved ? 3 : 2,
+          startDate: { year: 2024, month: 2, day: 21 },
+          finishDate: saved ? original!.body.finishDate : null,
+          assessment: { meaningRevision: 1, units: null },
+          reflection: null,
+        },
+      };
+    },
+    async correct(command) {
+      if (command.sessionId !== id || command.body.revision !== 2 || saved) return { kind: 'conflict' };
+      if (!original) {
+        original = command;
+        return { kind: 'uncertain' };
+      }
+      if (command !== original) throw new Error('Expected the original correction');
+      saved = true;
+      interrupted = true;
+      return { kind: 'acknowledged', revision: 3 };
+    },
+  };
+}
+
+function fixture(uncertain: boolean, matchingEditions: boolean, dates: boolean): GoodreadsPort {
   const second = matchingEditions
     ? { id: reprint, label: paperback }
     : { id: illustrated.id, label: illustrated.labels.en! };
@@ -52,8 +136,9 @@ function fixture(uncertain: boolean, matchingEditions: boolean): GoodreadsPort {
   const choices = new Map<string, Choice>();
   let added: Choice | undefined;
   return {
+    ...(dates && { history: dateHistory() }),
     preview: async ({ csv }) =>
-      csv !== sample
+      csv !== (dates ? datedSample : sample)
         ? { kind: 'refused', status: 422 }
         : {
             kind: 'ok',
@@ -145,14 +230,16 @@ function GoodreadsStory({
   matchingEditions = false,
   transfer = false,
   resume = false,
+  dates = false,
 }: {
   uncertain?: boolean;
   catalogue?: boolean;
   matchingEditions?: boolean;
   transfer?: boolean;
   resume?: boolean;
+  dates?: boolean;
 }) {
-  const [port] = useState(() => (transfer ? transferFixture(uncertain) : fixture(uncertain, matchingEditions)));
+  const [port] = useState(() => (transfer ? transferFixture(uncertain) : fixture(uncertain, matchingEditions, dates)));
   const [visit] = useState<VndbVisit>(() => {
     const controller = new AbortController();
     return {
@@ -172,6 +259,13 @@ function GoodreadsStory({
           prepareSessionOnEntry
           prepareFixture={prepareCatalogue}
         />
+        {dates && (
+          <aside className="mx-auto max-w-4xl px-4 pb-24 text-sm">
+            <a className="underline" download="dates.csv" href={`data:text/csv,${encodeURIComponent(datedSample)}`}>
+              Download sample CSV
+            </a>
+          </aside>
+        )}
         {resume && (
           <aside className="mx-auto flex max-w-4xl flex-wrap justify-center gap-4 px-4 pb-24 text-sm">
             <a className="underline" download="original.csv" href={`data:text/csv,${encodeURIComponent(transferCsv)}`}>
@@ -331,4 +425,21 @@ export const InterruptedTransfer: Story = {
 export const ResumeTransfer: Story = {
   args: { catalogue: true, transfer: true, resume: true },
   play: async ({ canvasElement }) => upload(canvasElement, transferCsv),
+};
+
+export const ReadingDate: Story = {
+  args: { catalogue: true, matchingEditions: true, dates: true },
+  parameters: {
+    admitted: [
+      'personal_library',
+      'library_portability',
+      'library_import_goodreads.preview',
+      'reading_progress',
+      'progress_session.list',
+      'progress_session.read',
+      'progress_session_journal.read',
+      'progress_session_journal.update',
+    ],
+  },
+  play: async ({ canvasElement }) => upload(canvasElement, datedSample),
 };

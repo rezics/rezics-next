@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportAction as Button } from '../../features/import-review/controls';
 import { m } from '../../paraglide/messages.js';
@@ -11,10 +12,12 @@ export function TransferBatch({
   busy,
   onLocate,
   onReopen,
+  dateReview,
 }: {
   items: Reviewed[];
   outcomes?: GoodreadsOutcome[];
   busy: boolean;
+  dateReview?: (ordinal: number) => ReactNode;
   onReopen?: (ordinal: number) => void;
   onLocate: ((ordinal: number) => void) | null;
 }) {
@@ -48,6 +51,7 @@ export function TransferBatch({
                 {outcome && (
                   <p>{outcome.outcome === 'applied' ? m.library_goodreads_applied() : m.library_goodreads_stale()}</p>
                 )}
+                {outcome?.outcome === 'applied' && dateReview?.(item.ordinal)}
               </div>
             </div>
           </ImportBatchItem>
