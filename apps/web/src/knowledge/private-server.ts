@@ -77,9 +77,9 @@ import {
   readKnowledgePrivateHead,
   reviseKnowledgePrivateDocument,
 } from './private-document';
+import { parseKnowledgePrivateAddress } from './notebook-address';
 import {
   isKnowledgeId,
-  parseKnowledgePrivateAddress,
   type KnowledgeDocumentCommand,
   type KnowledgePrivateAddress,
   type KnowledgePrivateHead,

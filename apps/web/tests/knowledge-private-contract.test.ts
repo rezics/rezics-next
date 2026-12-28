@@ -10,9 +10,9 @@ import {
   readKnowledgePrivateHead,
   reviseKnowledgePrivateDocument,
 } from '../src/knowledge/private-document';
+import { parseKnowledgePrivateAddress } from '../src/knowledge/notebook-address';
 import {
   isKnowledgeId,
-  parseKnowledgePrivateAddress,
   parseKnowledgePrivateSubjectSearch,
   type KnowledgePrivateAddress,
 } from '../src/knowledge/private-knowledge';

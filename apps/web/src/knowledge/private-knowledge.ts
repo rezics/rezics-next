@@ -124,11 +124,6 @@ export function parseKnowledgePrivateSubjectSearch(value: unknown): { subjectId:
   return isRecord(value) && isKnowledgeId(value.subjectId) ? { subjectId: value.subjectId } : null;
 }
 
-export function parseKnowledgePrivateAddress(value: unknown): KnowledgePrivateAddress | null {
-  if (!isRecord(value) || !isKnowledgeId(value.notebookId) || !isKnowledgeId(value.documentId)) return null;
-  return { notebookId: value.notebookId, documentId: value.documentId };
-}
-
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
