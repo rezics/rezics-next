@@ -36,6 +36,7 @@ import {
   SUBJECT_PAGE_DEPENDENCIES_CHANGED,
   SUBJECT_PAGE_WORK_COMMITTED,
 } from '../semantic/events.ts';
+import { TEMPLATE_CHANGED } from '../templates/events.ts';
 import { DISCOVERY_CREDIT_POSITION_ADVANCED } from './query-events.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
@@ -388,7 +389,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 if (invalidation?.target.kind === 'realm' && subjectPartition(invalidation.target.id) === partition)
                   realms.add(invalidation.target.id);
               }
-              if (event.type === 'com.rezics.template.changed.v1') {
+              if (event.type === TEMPLATE_CHANGED) {
                 if (
                   !event.subject ||
                   routeOf(event.subject) === null ||
