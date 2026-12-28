@@ -2881,7 +2881,9 @@
         "distribution-artifacts",
         "web-account-reference",
         "web-localization",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-asset-labels",
+        "web-settings-navigation"
       ],
       "capabilities": ["search-pages"]
     },
@@ -3041,6 +3043,27 @@
       "capabilities": ["settings-verification-use-cases"]
     },
     {
+      "id": "web-settings-navigation",
+      "kind": "UI/transport library",
+      "owner": "performance",
+      "paths": ["apps/web/src/settings/account-safety-links.ts", "apps/web/src/settings/notification-target.ts"],
+      "publicEntries": [
+        "apps/web/src/settings/account-safety-links.ts",
+        "apps/web/src/settings/notification-target.ts"
+      ],
+      "allowedDependencies": ["client", "web-localization"],
+      "capabilities": []
+    },
+    {
+      "id": "web-settings-session",
+      "kind": "UI/transport library",
+      "owner": "performance",
+      "paths": ["apps/web/src/settings/ports/session.ts", "apps/web/src/settings/settings-session-owner.ts"],
+      "publicEntries": ["apps/web/src/settings/ports/session.ts", "apps/web/src/settings/settings-session-owner.ts"],
+      "allowedDependencies": ["browser-reader-lifetime"],
+      "capabilities": []
+    },
+    {
       "id": "web-performance",
       "kind": "UI/transport library",
       "owner": "performance",
@@ -3048,7 +3071,11 @@
       "excludes": [
         "apps/web/src/settings/contract/**",
         "apps/web/src/settings/core/**",
-        "apps/web/src/settings/application/**"
+        "apps/web/src/settings/application/**",
+        "apps/web/src/settings/account-safety-links.ts",
+        "apps/web/src/settings/notification-target.ts",
+        "apps/web/src/settings/ports/session.ts",
+        "apps/web/src/settings/settings-session-owner.ts"
       ],
       "publicEntries": [
         "apps/web/src/inbox/index.ts",
@@ -3106,7 +3133,9 @@
         "web-account-confirmation",
         "web-publishing-references",
         "web-account-reference",
-        "web-localization"
+        "web-localization",
+        "web-settings-navigation",
+        "web-settings-session"
       ],
       "capabilities": ["account-settings"]
     },
@@ -3342,7 +3371,9 @@
         "web-publishing-references",
         "web-localization",
         "web-search-contract",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-asset-labels",
+        "web-settings-navigation"
       ],
       "capabilities": ["content-pages"]
     },
@@ -3366,6 +3397,15 @@
         "web-semantic"
       ],
       "capabilities": ["import-pages"]
+    },
+    {
+      "id": "web-asset-labels",
+      "kind": "UI/transport library",
+      "owner": "semantic",
+      "paths": ["apps/web/src/features/catalogue/asset-codes.ts"],
+      "publicEntries": ["apps/web/src/features/catalogue/asset-codes.ts"],
+      "allowedDependencies": ["web-localization"],
+      "capabilities": []
     },
     {
       "id": "web-semantic",
@@ -3612,10 +3652,13 @@
         "web-localization",
         "account-sync",
         "operations-resource",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-asset-labels",
+        "web-settings-session"
       ],
       "capabilities": ["semantic-pages"],
       "excludes": [
+        "apps/web/src/features/catalogue/asset-codes.ts",
         "apps/web/src/features/catalogue/concept-works/actions.ts",
         "apps/web/src/features/catalogue/concept-works/conditions.tsx",
         "apps/web/src/features/catalogue/concept-works/index.ts",
@@ -4115,7 +4158,9 @@
         "web-publishing-references",
         "web-account-reads",
         "web-opening-scenario",
-        "web-localization"
+        "web-localization",
+        "web-asset-labels",
+        "web-settings-navigation"
       ],
       "capabilities": ["web-interface"]
     },

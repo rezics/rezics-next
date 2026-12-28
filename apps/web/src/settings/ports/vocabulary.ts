@@ -1,6 +1,3 @@
-/** Installed website session query. Settings and Inbox observe this key; they do not mint another. */
-export const SESSION_QUERY_KEY = ['session'] as const;
-
 /** Personal reads must start in the browser and are immediately stale. */
 export const personalRead = { staleTime: 0, enabled: typeof window !== 'undefined' } as const;
 
@@ -9,10 +6,6 @@ export type ReadCredentialMode = 'anonymous' | 'session';
 /** Cache keys include the mode so anonymous page data cannot hide signed-in state after hydration. */
 export function readQueryKey(key: readonly unknown[], mode: ReadCredentialMode) {
   return [...key, mode] as const;
-}
-
-export function isSessionQueryKey(key: readonly unknown[]) {
-  return key.length === 1 && key[0] === SESSION_QUERY_KEY[0];
 }
 
 type RecordValue = Record<string, unknown>;
