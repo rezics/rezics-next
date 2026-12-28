@@ -10,7 +10,8 @@ import type { HostedOwnerBinding } from '../studio/hosted-contract';
 import { authorCopy } from '../studio/narrata-author-copy';
 import { OptionPicker, PageActions, TitleRow, useTitlePages, type PickedOption } from '../studio/narrata-book-picker';
 import { createDraftSource, type DraftSource } from '../studio/narrata-draft';
-import { currentAtlasSession, useAtlasSession } from './api';
+import { useAtlasSession } from './reader-session';
+import { currentAtlasSession } from './session-snapshot';
 
 type Book = { id: string; title: string; source: DraftSource };
 

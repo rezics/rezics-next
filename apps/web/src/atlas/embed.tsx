@@ -2,7 +2,7 @@ import type { AtlasDetail, AtlasReference } from '@rezics/document/atlas';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { Pin, RefreshCw } from 'lucide-react';
-import { atlasHref } from './api';
+import { atlasHref } from './address';
 import { useAtlasRelease } from './release';
 export { AtlasReleasePreview } from './release';
 import { AtlasReader } from './reader';

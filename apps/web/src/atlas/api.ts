@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   isAtlasDefinition,
   isAtlasReference,
@@ -10,13 +10,11 @@ import {
   type AtlasResult,
   type AtlasSelection,
 } from '@rezics/document/atlas';
-import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { browserSessionOwner, cachedBrowserSession } from '../reader/lifetime/index';
 import { gallerySearch } from './address';
-export { atlasListHref, atlasNewHref, atlasHref } from './address';
+import { useAtlasSession } from './reader-session';
+import { currentAtlasSession, type AtlasReaderIdentity } from './session-snapshot';
 
-export type AtlasReaderIdentity = { locale: string; expectedReader: string | null };
 type Detail = AtlasSelection & { before?: number; published?: boolean };
 type Lookup = { request: 'list'; query: AtlasQuery } | { request: 'detail'; selection: Detail };
 type Change = { command: AtlasCommand; key: string };
@@ -80,35 +78,6 @@ const change = createServerFn({ method: 'POST', strict: false })
       }),
     );
   });
-
-function atlasSession(owner: ReturnType<typeof browserSessionOwner.getSnapshot>, mounted: boolean) {
-  const session = owner.client ? cachedBrowserSession(owner.client) : null;
-  const signed = session?.state === 'signed-in' ? session : null;
-  const reader = signed?.subject ?? null;
-  const locale = getLocale();
-  return {
-    reader,
-    identity: JSON.stringify([owner.revision, reader, locale]),
-    csrf: signed?.csrfToken,
-    who: { locale, expectedReader: reader },
-    ready: mounted && session?.state !== 'unknown',
-  };
-}
-export function currentAtlasSession() {
-  return atlasSession(browserSessionOwner.getSnapshot(), typeof window !== 'undefined');
-}
-const mounted = () => true;
-const hydrating = () => false;
-export function useAtlasSession() {
-  const owner = useSyncExternalStore(
-    browserSessionOwner.subscribe,
-    browserSessionOwner.getSnapshot,
-    browserSessionOwner.getServerSnapshot,
-  );
-  const active = useSyncExternalStore(browserSessionOwner.subscribe, mounted, hydrating);
-  const { reader, identity, csrf, ready } = atlasSession(owner, active);
-  return { reader, identity, writable: !!reader && !!csrf, ready };
-}
 
 /** A new viewer or resource retires the old result in render, before a new read can start. */
 export function useAtlasRemote<T, Q>(

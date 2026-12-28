@@ -23,16 +23,10 @@ import { SubjectSelection } from '../templates/fields';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { SignInPrompt } from '../threads/write-prompts';
-import {
-  atlasHref,
-  atlasListHref,
-  atlasNewHref,
-  currentAtlasSession,
-  useAtlasCommand,
-  useAtlasDetail,
-  useAtlasList,
-  useAtlasSession,
-} from './api';
+import { atlasHref, atlasListHref, atlasNewHref } from './address';
+import { useAtlasSession } from './reader-session';
+import { currentAtlasSession } from './session-snapshot';
+import { useAtlasCommand, useAtlasDetail, useAtlasList } from './api';
 import { AtlasFailure, AtlasPending, usePageWindow } from './gallery-parts';
 import { SubjectChronology } from './studio-timeline';
 import type { AtlasRecheck } from './studio-compare-model';
