@@ -1,5 +1,5 @@
+import { Menu } from '@rezics/ui/menu';
 import type { AtlasDefinition, AtlasEvent, AtlasSheet, AtlasWindow } from '@rezics/document/atlas';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -277,7 +277,6 @@ export function AtlasCalendar({
   restoreShared: (() => void) | undefined;
 }) {
   const id = useId();
-  const [showTimeline, setShowTimeline] = useState(false);
   const { start, calendar, branches } = definition;
   const { visit, index, openEvent } = navigation;
   const end = index.through ?? definition.end;
@@ -314,117 +313,143 @@ export function AtlasCalendar({
   );
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <NativeDisclosure
-        className="open:w-full"
+      <Menu
         title={m.atlas_reader_timeline()}
-        label={
-          <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 text-start">
-            <Clock3 aria-hidden className="size-4" />
-            <span>{m.footprint_timeline()}</span>
-            <span className="text-muted-foreground tabular-nums">
-              <bdi>{calendar}</bdi> {at}
-              {branch && (
-                <>
-                  {' '}
-                  · <bdi>{branch}</bdi>
-                </>
-              )}
+        trigger={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ui-control-sm h-auto min-w-0 max-w-full px-1 whitespace-normal"
+            title={m.atlas_reader_timeline()}
+          >
+            <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 text-start">
+              <Clock3 aria-hidden className="size-4" />
+              <span>{m.footprint_timeline()}</span>
+              <span className="text-muted-foreground tabular-nums">
+                <bdi>{calendar}</bdi> {at}
+                {branch && (
+                  <>
+                    {' '}
+                    · <bdi>{branch}</bdi>
+                  </>
+                )}
+              </span>
             </span>
-          </span>
+          </Button>
         }
-        onToggle={(e) => setShowTimeline(e.currentTarget.open)}
-      >
-        <div className="min-w-0 space-y-2">
-          {showTimeline ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{controls}</div> : null}
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {branches.length ? (
-              <Picker
-                label={m.atlas_reader_branch()}
-                items={branches.map((value) => ({ value, label: value }))}
-                value={branch}
-                change={(value) => setTime(at, value)}
-              />
-            ) : null}
-            <span id={id} className="min-w-0 font-medium wrap-anywhere">
-              {calendar}
-            </span>
-            {start === end ? (
-              <span className="tabular-nums">{at}</span>
-            ) : (
-              <>
-                <Input
-                  key={at}
-                  type="number"
-                  step={1}
-                  min={start}
-                  max={end}
-                  defaultValue={at}
-                  className="w-28 max-w-full tabular-nums"
-                  aria-labelledby={id}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  onBlur={(e) => {
-                    const input = e.currentTarget;
-                    change(input.valueAsNumber);
-                    input.value = String(at);
-                  }}
+        content={(close) => (
+          <div className="min-w-0 space-y-2 text-sm">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {branches.length ? (
+                <Picker
+                  label={m.atlas_reader_branch()}
+                  items={branches.map((value) => ({ value, label: value }))}
+                  value={branch}
+                  change={(value) => setTime(at, value)}
                 />
-                <div className="flex min-w-0 basis-36 grow items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                  {start}
-                  <Slider
-                    className="min-w-12 flex-1 py-3"
+              ) : null}
+              <span id={id} className="min-w-0 font-medium wrap-anywhere">
+                {calendar}
+              </span>
+              {start === end ? (
+                <span className="tabular-nums">{at}</span>
+              ) : (
+                <>
+                  <Input
+                    key={at}
+                    type="number"
+                    step={1}
                     min={start}
                     max={end}
-                    step={1}
-                    value={[at]}
-                    thumbProps={{ 'aria-labelledby': id }}
-                    onValueChange={(v) => change(Array.isArray(v) ? v[0]! : v)}
+                    defaultValue={at}
+                    className="w-28 max-w-full tabular-nums"
+                    aria-labelledby={id}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const input = e.currentTarget;
+                      change(input.valueAsNumber);
+                      input.value = String(at);
+                    }}
                   />
-                  {end}
+                  <div className="flex min-w-0 basis-36 grow items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                    {start}
+                    <Slider
+                      className="min-w-12 flex-1 py-3"
+                      min={start}
+                      max={end}
+                      step={1}
+                      value={[at]}
+                      thumbProps={{ 'aria-labelledby': id }}
+                      onValueChange={(v) => change(Array.isArray(v) ? v[0]! : v)}
+                    />
+                    {end}
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
+              {index.events.length ? (
+                <div className="flex gap-1">
+                  <Button
+                    className="ui-touch-target"
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={m.atlas_reader_previous()}
+                    title={m.atlas_reader_previous()}
+                    disabled={!previous}
+                    onClick={() => {
+                      if (previous) {
+                        close();
+                        openEvent(previous);
+                      }
+                    }}
+                  >
+                    <SkipBack aria-hidden />
+                  </Button>
+                  <Button
+                    className="ui-touch-target"
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={m.atlas_reader_next()}
+                    title={m.atlas_reader_next()}
+                    disabled={!next}
+                    onClick={() => {
+                      if (next) {
+                        close();
+                        openEvent(next);
+                      }
+                    }}
+                  >
+                    <SkipForward aria-hidden />
+                  </Button>
                 </div>
-              </>
-            )}
+              ) : null}
+              {definition.events.length > 0 || definition.sheets.length > 1 ? (
+                <Timeline
+                  {...navigation}
+                  openSheet={(key) => {
+                    close();
+                    navigation.openSheet(key);
+                  }}
+                  openEvent={(event) => {
+                    close();
+                    openEvent(event);
+                  }}
+                />
+              ) : null}
+            </div>
           </div>
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
-            {index.events.length ? (
-              <div className="flex gap-1">
-                <Button
-                  className="ui-touch-target"
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={m.atlas_reader_previous()}
-                  title={m.atlas_reader_previous()}
-                  disabled={!previous}
-                  onClick={() => previous && openEvent(previous)}
-                >
-                  <SkipBack aria-hidden />
-                </Button>
-                <Button
-                  className="ui-touch-target"
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={m.atlas_reader_next()}
-                  title={m.atlas_reader_next()}
-                  disabled={!next}
-                  onClick={() => next && openEvent(next)}
-                >
-                  <SkipForward aria-hidden />
-                </Button>
-              </div>
-            ) : null}
-            {showTimeline && (definition.events.length > 0 || definition.sheets.length > 1) ? (
-              <Timeline {...navigation} />
-            ) : null}
-          </div>
-        </div>
-      </NativeDisclosure>
-      {!showTimeline ? controls : null}
+        )}
+      />
+      {controls}
     </div>
   );
 }

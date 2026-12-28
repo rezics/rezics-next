@@ -1,8 +1,9 @@
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChevronDown } from 'lucide-react';
-import { useId, useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { valueLink } from '../../features/catalogue/value-link';
 import { PlanOrder, SaveReadingPlan, planCopy, planLimit, type ReadingStop } from '../../library/reading-plan';
 import { m } from '../../paraglide/messages.js';
@@ -45,14 +46,7 @@ export function StoppingPoint({
   const multiple = page.rows.length > 1 || page.more;
   return (
     <form
-      className="grid min-w-0 gap-3 rounded-2xl bg-muted/60 p-3 text-sm sm:p-4"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          cancel();
-        }
-      }}
+      className="grid min-w-0 gap-3 text-sm wrap-anywhere"
       onSubmit={(event) => {
         event.preventDefault();
         const normalized = printedChapterPosition(text.trim());
@@ -60,9 +54,6 @@ export function StoppingPoint({
         setPosition(normalized ?? '');
       }}
     >
-      <h3 className="font-semibold">
-        {copy.recap} · <bdi>{book.label}</bdi>
-      </h3>
       <p className="text-muted-foreground">{copy.how}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid min-w-0 gap-1">
@@ -127,7 +118,7 @@ export function TrailEvidence({
   kind?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const locale = book.locale as Locale;
   const sources = item.matched.appearances?.filter(
     ({ holder, character }) =>
@@ -136,31 +127,33 @@ export function TrailEvidence({
   if (!sources?.length) return null;
   const follow = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-    const row = event.currentTarget.closest('li');
+    const row = trigger.current?.closest('li');
     remember((row ?? event.currentTarget).getBoundingClientRect().top);
   };
   const query = new URLSearchParams({ context: book.context });
   if (book.realm) query.set('realm', book.realm);
   return (
-    <>
-      <Button
-        variant="ghost"
-        type="button"
-        size="sm"
-        className={pill + ' justify-self-end px-1.5 text-muted-foreground'}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            ref={trigger}
+            variant="ghost"
+            type="button"
+            size="sm"
+            className={pill + ' justify-self-end px-1.5 text-muted-foreground'}
+          />
+        }
       >
         {m.relation_evidence_link({}, { locale })}
         <ChevronDown className={open ? 'rotate-180' : undefined} aria-hidden />
-      </Button>
-      <div
-        id={id}
-        hidden={!open}
-        className="col-span-full flex min-w-0 flex-wrap items-center gap-x-5 border-s-2 ps-3 text-sm"
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="max-h-[var(--available-height)] max-w-[calc(100vw-2rem)] items-start gap-1 overflow-y-auto wrap-anywhere"
       >
-        {kind && <bdi className="w-full text-xs text-muted-foreground @[32rem]:hidden">{kind}</bdi>}
+        <PopoverTitle>{m.relation_evidence_link({}, { locale })}</PopoverTitle>
+        {kind && <bdi className="text-xs text-muted-foreground">{kind}</bdi>}
         {open &&
           sources.map(({ character, holder, statement, cited }) => {
             const label =
@@ -197,8 +190,8 @@ export function TrailEvidence({
             {m.subject_discussion({}, { locale })}
           </a>
         )}
-      </div>
-    </>
+      </PopoverContent>
+    </Popover>
   );
 }
 

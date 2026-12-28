@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import type { SceneInsertion } from './history-scene-view';
 import { ShareOpening } from './manuscript-opening-share';
 import { IdentifierDetail } from '../resource-identifier';
@@ -652,22 +653,33 @@ function Editor({
     <div hidden={previewing} className="studio-action-row">
       {reviewControl}
       {!opening ? (
-        <NativeDisclosure label={m.studio_book_placement_title({}, options)} className="open:w-full">
-          <Field>
-            <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
-            <Input
-              id={id + '-placement'}
-              value={title}
-              maxLength={512}
-              disabled={busy}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
-              }}
-              onChange={(event) => setPlacementTitle(event.target.value)}
-            />
-            <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
-          </Field>
-        </NativeDisclosure>
+        <Dialog>
+          <DialogTrigger
+            render={
+              <Button type="button" variant="outline" className="ui-control h-auto max-w-full whitespace-normal" />
+            }
+          >
+            {m.studio_book_placement_title({}, options)}
+          </DialogTrigger>
+          <DialogContent className="@container gap-3 sm:max-w-xl">
+            <DialogTitle>{m.studio_book_placement_title({}, options)}</DialogTitle>
+
+            <Field>
+              <FieldLabel htmlFor={id + '-placement'}>{m.studio_book_placement_title({}, options)}</FieldLabel>
+              <Input
+                id={id + '-placement'}
+                value={title}
+                maxLength={512}
+                disabled={busy}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+                }}
+                onChange={(event) => setPlacementTitle(event.target.value)}
+              />
+              <p className="studio-help">{m.studio_root_append_title_help({}, options)}</p>
+            </Field>
+          </DialogContent>
+        </Dialog>
       ) : null}
       {!opening && placementDirty ? (
         <p className="studio-help">{validManuscriptTitle(title) ? title : copy.titleLimit}</p>
@@ -1019,12 +1031,12 @@ function Editor({
                 <div className="studio-manuscript-state studio-help">
                   {placementContext}
                   {!saved && !previewing && <ManuscriptIntake state={state} visit={visit} locale={locale} />}
-                  {canStartScene && !reference && (
+                  {canStartScene && (
                     <Button
                       type="button"
                       variant="outline"
                       className="ui-control text-foreground"
-                      onClick={() => setReference(true)}
+                      onClick={() => (referencePanel.current ? referencePanel.current.focus() : setReference(true))}
                     >
                       {sceneCopy[locale].start}
                     </Button>

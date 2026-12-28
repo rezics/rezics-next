@@ -327,7 +327,7 @@ function MangaCorrectionsLive({
           </WorkIdentity>
           {!hasFields ? <p role="status">{m.correction_no_fields({}, o)}</p> : null}
           {hasFields && (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-6 border-y border-border">
+            <div className="relative flex min-w-0 flex-wrap items-center gap-x-6 border-y border-border">
               <SubjectFieldIndex
                 locale={locale}
                 label={m.candidate_choose_field({}, o)}

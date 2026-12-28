@@ -527,7 +527,7 @@ export function CoverList({
           locale={value.locale}
           label={label}
           count={cards.length}
-          limit={showSources ? cards.length : 6}
+          limit={creditPreview ? 6 : cards.length}
           fullHref={undefined}
         >
           {(visible) => (

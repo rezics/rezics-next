@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
@@ -9,12 +9,19 @@ import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
 import { available, type Draft, type Field, type Sheet } from './csv';
 import { csvCopy } from './csv-copy';
-import { applySheet, compareSheet, type Comparison, type Decisions, type KeyFields, type TableOnlyRow } from './csv-match';
+import {
+  applySheet,
+  compareSheet,
+  type Comparison,
+  type Decisions,
+  type KeyFields,
+  type TableOnlyRow,
+} from './csv-match';
 import { matchCopy } from './csv-match-copy';
 import { cell } from './csv-output';
 import { memoSheetCopy } from './memo-sheet-copy';
 import type { Survey } from './memo-sheet';
-import { CsvCellEditor, MemoMapping } from './csv-review';
+import { CsvCellEditor, CsvRowEditor, MemoMapping } from './csv-review';
 import type { ResearchTable, Study } from './records';
 import { totalsCopy } from './totals-copy';
 
@@ -290,42 +297,51 @@ function TableOnly({
   const current = Math.min(page, pages);
   const start = (current - 1) * pageSize;
   if (!rows.length) return <span>{label} · 0</span>;
+  const title = label + ' · ' + rows.length;
   return (
-    <NativeDisclosure label={label + ' · ' + rows.length} className="open:basis-full">
-      <ol ref={list} tabIndex={-1} aria-label={label} className="scroll-mt-32 divide-y divide-border">
-        {rows.slice(start, start + pageSize).map(({ row, repeated }) => (
-          <li key={row.id} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-3">
-            <span className="font-semibold">
-              #{row.id} · <bdi>{row.title}</bdi>
-            </span>
-            {keyFields.map((field) => (
-              <span key={field.index}>
-                <span className="text-muted-foreground">{keyName(field, keyFields, copy)} · </span>
-                <Value value={cell(row, field.target)} />
+    <Dialog>
+      <DialogTrigger
+        render={<Button type="button" variant="outline" className={knowledgeControl + ' h-auto whitespace-normal'} />}
+      >
+        {title}
+      </DialogTrigger>
+      <DialogContent className="@container gap-3 sm:max-w-3xl">
+        <DialogTitle>{title}</DialogTitle>
+        <ol ref={list} tabIndex={-1} aria-label={label} className="scroll-mt-32 divide-y divide-border">
+          {rows.slice(start, start + pageSize).map(({ row, repeated }) => (
+            <li key={row.id} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-3">
+              <span className="font-semibold">
+                #{row.id} · <bdi>{row.title}</bdi>
               </span>
-            ))}
-            {repeated && <span className="col-span-full">{matchCopy[getLocale()].ambiguous}</span>}
-          </li>
-        ))}
-      </ol>
-      {pages > 1 && (
-        <CataloguePageNavigation
-          page={current}
-          pages={pages}
-          onPageChange={(next) => {
-            setPage(next);
-            list.current?.focus({ preventScroll: true });
-            list.current?.scrollIntoView({ block: 'start' });
-          }}
-          labels={{
-            navigation: label,
-            previous: m.prq_previous(),
-            next: m.prq_next(),
-            page: (number) => m.library_window_number({ page: number }),
-          }}
-        />
-      )}
-    </NativeDisclosure>
+              {keyFields.map((field) => (
+                <span key={field.index}>
+                  <span className="text-muted-foreground">{keyName(field, keyFields, copy)} · </span>
+                  <Value value={cell(row, field.target)} />
+                </span>
+              ))}
+              {repeated && <span className="col-span-full">{matchCopy[getLocale()].ambiguous}</span>}
+            </li>
+          ))}
+        </ol>
+        {pages > 1 && (
+          <CataloguePageNavigation
+            page={current}
+            pages={pages}
+            onPageChange={(next) => {
+              setPage(next);
+              list.current?.focus({ preventScroll: true });
+              list.current?.scrollIntoView({ block: 'start' });
+            }}
+            labels={{
+              navigation: label,
+              previous: m.prq_previous(),
+              next: m.prq_next(),
+              page: (number) => m.library_window_number({ page: number }),
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -429,7 +445,6 @@ function ComparisonRow({
         ) : review ? (
           <strong>{existing ? labels.updates : copy.add}</strong>
         ) : (
-          !editing &&
           (!existing || changes.length > 1) && (
             <label className="flex min-h-11 items-center gap-2">
               <Checkbox
@@ -445,13 +460,34 @@ function ComparisonRow({
           )
         )}
         {!review && (
-          <Button variant="outline" className={knowledgeControl} aria-expanded={editing} onClick={edit}>
-            {editing ? m.editor_workbench_close() : copy.edit}
-          </Button>
+          <CsvRowEditor
+            label={copy.edit}
+            source={position(index)}
+            open={editing}
+            onOpenChange={(next) => {
+              if (next !== editing) edit();
+            }}
+          >
+            <>
+              <p className="col-span-full text-muted-foreground">{labels.edit}</p>
+
+              {fields.map((field) => (
+                <CsvCellEditor
+                  key={field.index}
+                  column={field.index}
+                  prompt={source ? header[field.index] : undefined}
+                  label={fieldName(field, copy)}
+                  value={draft.cells[field.index]!}
+                  original={original[field.index]!}
+                  error={errors.get(field.index)}
+                  correct={(next) => correct(field.index, next)}
+                />
+              ))}
+            </>
+          </CsvRowEditor>
         )}
       </div>
       {source &&
-        !editing &&
         fields.map((field) =>
           original[field.index] === draft.cells[field.index] ? null : (
             <p key={field.index} className="text-muted-foreground">
@@ -460,25 +496,7 @@ function ComparisonRow({
             </p>
           ),
         )}
-      {editing ? (
-        <>
-          <p className="text-muted-foreground">{labels.edit}</p>
-          <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
-            {fields.map((field) => (
-              <CsvCellEditor
-                key={field.index}
-                column={field.index}
-                prompt={source ? header[field.index] : undefined}
-                label={fieldName(field, copy)}
-                value={draft.cells[field.index]!}
-                original={original[field.index]!}
-                error={errors.get(field.index)}
-                correct={(next) => correct(field.index, next)}
-              />
-            ))}
-          </div>
-        </>
-      ) : block ? (
+      {block ? (
         <div>
           {existing && proposed.title && existing.title !== proposed.title && (
             <p>

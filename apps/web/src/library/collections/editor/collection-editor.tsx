@@ -1,4 +1,5 @@
 import { readingTarget } from '../reading-schedule';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { ReadingScheduleEditor } from './reading-schedule-editor';
 import { memberHref, memberLabel, memberTitle } from '../collection-resource';
 import { ResourceVisual } from '../collection-resource-visual';
@@ -266,13 +267,7 @@ function PagePositionEditor({
   return (
     <form
       method="post"
-      className="min-w-0 space-y-2 border-s-2 border-primary ps-3"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          onClose();
-        }
-      }}
+      className="min-w-0 space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy || after === undefined) return;
@@ -373,11 +368,14 @@ export function CollectionMemberList({
   onRemove?: (memberId: string) => void;
   onCopy?: (memberId: string) => void | Promise<void>;
   openApplications?: ((memberId: string) => void) | undefined;
-  renderApplications?: ((memberId: string) => ReactNode) | undefined;
+  renderApplications?:
+    | ((memberId: string, context: string, menu: () => HTMLButtonElement | false) => ReactNode)
+    | undefined;
   children?: ReactNode;
 }) {
   const [placement, setPlacement] = useState<{ id: string; opener: HTMLButtonElement }>();
   const restore = useRef<HTMLButtonElement | null>(null);
+  const actionTriggers = useRef(new Map<string, HTMLButtonElement>());
   useLayoutEffect(() => {
     if (!placement && restore.current) {
       const target = restore.current;
@@ -401,11 +399,15 @@ export function CollectionMemberList({
         const title = memberTitle(member);
         const href = memberHref(member, getLocale());
         const actionContext = m.library_member_occurrence({ title, position: index + 1 });
+        const editNote = editing && canEditNote && href && !readingTarget(member.note);
         const previewNote = draftPreview && href && member.note?.trim() ? member.note : null;
         const actionLabel = (action: string) => `${action}: ${actionContext}`;
         const noteId = `collection-member-note-${member.id}`;
         const rowRatio = collectionMemberRatio(member.subject, typeRatios, listPresentations);
-        const applications = editing && member.subject ? renderApplications?.(member.id) : null;
+        const applications =
+          editing && member.subject
+            ? renderApplications?.(member.id, actionContext, () => actionTriggers.current.get(member.id) ?? false)
+            : null;
         const landscape = rowRatio === '16:9' || rowRatio === '4:3';
         const columns = editing
           ? landscape
@@ -430,7 +432,7 @@ export function CollectionMemberList({
         return (
           <ListRow
             key={member.id}
-            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'scroll-my-32 gap-y-1 py-3 transition-colors focus:outline-2 focus:outline-ring sm:px-2 [&:has([data-collection-note-editor][open])_[data-collection-note-available]]:hidden' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
+            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'scroll-my-32 gap-y-1 py-3 transition-colors focus:outline-2 focus:outline-ring sm:px-2' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
             data-member={member.id}
             tabIndex={editing ? -1 : undefined}
             aria-label={editing || draftPreview ? actionContext : undefined}
@@ -462,6 +464,7 @@ export function CollectionMemberList({
                   aria-label={actionLabel(m.rw_collections_move())}
                   data-member-position
                   title={actionLabel(m.rw_collections_move())}
+                  aria-haspopup="dialog"
                   aria-expanded={placement?.id === member.id}
                   disabled={busy || !movable}
                   onClick={(event) => {
@@ -531,7 +534,7 @@ export function CollectionMemberList({
                 {editing || draftPreview ? (
                   <CollectionMemberSummary
                     member={member}
-                    showNote={canEditNote && !draftPreview}
+                    showNote={canEditNote && !draftPreview && !editNote}
                     listPresentations={listPresentations}
                     comparisonDefinitions={comparisonDefinitions}
                   />
@@ -542,19 +545,71 @@ export function CollectionMemberList({
                     comparisonDefinitions={comparisonDefinitions}
                   />
                 )}
+                {editNote ? (
+                  <details
+                    className="group/note min-w-0"
+                    data-collection-note-editor
+                    open={textSubmitted && !!collectionTextIssue('note', member.note) ? true : undefined}
+                  >
+                    <LibraryDisclosureSummary
+                      className="flex h-auto w-full min-w-0 items-center gap-2 text-sm text-primary"
+                      aria-label={actionLabel(m.library_member_note())}
+                    >
+                      <span className="max-w-[40%] shrink-0">{m.library_member_note()}</span>
+                      {member.note?.trim() ? (
+                        <span
+                          data-collection-note-available
+                          className="line-clamp-2 min-w-0 border-s-2 ps-2 text-start font-normal whitespace-normal text-foreground group-open/note:hidden wrap-anywhere"
+                        >
+                          {member.note}
+                        </span>
+                      ) : null}
+                    </LibraryDisclosureSummary>
+                    <Field className="min-w-0 gap-1">
+                      <Textarea
+                        id={noteId}
+                        aria-label={actionLabel(m.library_member_note())}
+                        className="min-h-16"
+                        disabled={busy || !canEditNote}
+                        {...collectionTextInputAttributes({
+                          id: noteId,
+                          field: 'note',
+                          value: member.note,
+                          submitted: textSubmitted,
+                        })}
+                        value={member.note ?? ''}
+                        onChange={(event) => onNoteChange?.(member.id, event.target.value)}
+                      />
+                      <CollectionTextInputHelp id={noteId} field="note" value={member.note} submitted={textSubmitted} />
+                    </Field>
+                  </details>
+                ) : null}
               </ListRowControl>
             </div>
             {editing && placement?.id === member.id && movable ? (
-              <ListRowControl className="col-span-full">
-                <PagePositionEditor
-                  members={members}
-                  index={index}
-                  firstPage={firstPage}
-                  busy={busy}
-                  onMove={(after) => onMove?.(member.id, after)}
-                  onClose={closePlacement}
-                />
-              </ListRowControl>
+              <Dialog
+                open
+                onOpenChange={(open) => {
+                  if (!open) closePlacement();
+                }}
+              >
+                <DialogContent
+                  className="max-h-[85dvh] min-w-0 overflow-y-auto wrap-anywhere"
+                  initialFocus={() => document.getElementById('position-' + member.id)}
+                  finalFocus={false}
+                >
+                  <DialogTitle>{m.rw_collections_move()}</DialogTitle>
+                  <DialogDescription>{actionContext}</DialogDescription>
+                  <PagePositionEditor
+                    members={members}
+                    index={index}
+                    firstPage={firstPage}
+                    busy={busy}
+                    onMove={(after) => onMove?.(member.id, after)}
+                    onClose={closePlacement}
+                  />
+                </DialogContent>
+              </Dialog>
             ) : null}
             {previewNote ? (
               <div className="col-span-full min-w-0 sm:col-start-2">
@@ -569,39 +624,8 @@ export function CollectionMemberList({
             ) : null}
             <ListRowControl
               data-content-item-slot="actions"
-              className={`flex min-w-0 flex-wrap items-center gap-1 ${editing ? 'col-span-full @min-[44rem]/rows:not-has-[details[open]]:col-start-4 @min-[44rem]/rows:not-has-[details[open]]:row-start-1' : 'col-start-2'}`}
+              className={`flex min-w-0 flex-wrap items-center gap-1 ${editing ? 'col-span-full @min-[44rem]/rows:col-start-4 @min-[44rem]/rows:row-start-1' : 'col-start-2'}`}
             >
-              {editing && canEditNote && href && !readingTarget(member.note) ? (
-                <details
-                  className="min-w-0 open:basis-full"
-                  data-collection-note-editor
-                  open={textSubmitted && !!collectionTextIssue('note', member.note) ? true : undefined}
-                >
-                  <LibraryDisclosureSummary
-                    className="text-sm text-primary"
-                    aria-label={actionLabel(m.library_member_note())}
-                  >
-                    {m.library_member_note()}
-                  </LibraryDisclosureSummary>
-                  <Field className="min-w-0 gap-1">
-                    <Textarea
-                      id={noteId}
-                      aria-label={actionLabel(m.library_member_note())}
-                      className="min-h-16"
-                      disabled={busy || !canEditNote}
-                      {...collectionTextInputAttributes({
-                        id: noteId,
-                        field: 'note',
-                        value: member.note,
-                        submitted: textSubmitted,
-                      })}
-                      value={member.note ?? ''}
-                      onChange={(event) => onNoteChange?.(member.id, event.target.value)}
-                    />
-                    <CollectionTextInputHelp id={noteId} field="note" value={member.note} submitted={textSubmitted} />
-                  </Field>
-                </details>
-              ) : null}
               {editing && canEditNote && href && onNoteChange && (
                 <ReadingScheduleEditor
                   anchor={member.id}
@@ -620,6 +644,10 @@ export function CollectionMemberList({
                     <Button
                       className="ui-touch-target"
                       type="button"
+                      ref={(button) => {
+                        if (button) actionTriggers.current.set(member.id, button);
+                        else actionTriggers.current.delete(member.id);
+                      }}
                       aria-label={actionLabel(m.library_collection_actions())}
                       aria-description={editing && onBoundaryMove ? m.library_collection_boundary_help() : undefined}
                       title={actionLabel(m.library_collection_actions())}
@@ -716,7 +744,7 @@ export function CollectionMemberList({
                 </div>
               ) : null}
             </ListRowControl>
-            {applications ? <ListRowControl className="col-span-full">{applications}</ListRowControl> : null}
+            {applications}
           </ListRow>
         );
       })}

@@ -101,23 +101,23 @@ export function IsbnEditionRow({
             )}
           </h3>
         )}
-        <Button
-          className="ui-control-sm"
-          variant="outline"
-          size="sm"
-          type="button"
-          aria-expanded={failed ? undefined : show}
-          aria-controls={id}
-          onClick={() => {
-            if (failed) return retry();
-            setShow(!show);
-            setReading(undefined);
-          }}
-        >
-          {failed ? m.sources_retry({}, o) : m.changes_current({}, o)}
-          <span className="sr-only"> {label}</span>
-        </Button>
       </div>
+      <Button
+        className="ui-control-sm w-full justify-start"
+        variant="outline"
+        size="sm"
+        type="button"
+        aria-expanded={failed ? undefined : show}
+        aria-controls={id}
+        onClick={() => {
+          if (failed) return retry();
+          setShow(!show);
+          setReading(undefined);
+        }}
+      >
+        {failed ? m.sources_retry({}, o) : m.changes_current({}, o)}
+        <span className="sr-only"> {label}</span>
+      </Button>
       <div id={id} className="space-y-2" hidden={!show}>
         {show &&
           (!reading ? (

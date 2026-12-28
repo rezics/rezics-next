@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import {
   thunderstoreSelection,
   thunderstoreRoots,
@@ -169,16 +170,60 @@ export function InstalledProfile(props: ProfileProps) {
           <FileCheck2 />
           Check files
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          aria-expanded={exporting}
-          onClick={() => setExporting(!exporting)}
+        <Dialog
+          open={exporting}
+          onOpenChange={(open) => {
+            if (busy) return;
+            if (open) flow.patch({ error: '' });
+            setExporting(open);
+          }}
         >
-          <Download />
-          Export profile
-        </Button>
+          <DialogTrigger disabled={busy} render={<Button variant="outline" size="sm" />}>
+            <Download />
+            Export profile
+          </DialogTrigger>
+          <DialogContent
+            showCloseButton={!busy}
+            className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto wrap-anywhere sm:max-w-xl"
+          >
+            <DialogTitle className="pe-6 leading-snug">Export {profile}.r2z</DialogTitle>
+            <Failure error={flow.error || undefined} />
+            <p>
+              {data.portable.config.length
+                ? 'Includes the saved package list and the settings below. Check for private data before sharing.'
+                : 'Includes the saved package list without settings.'}{' '}
+              ZIPs, changes from playing and per-game switches stay on this device.
+            </p>
+            {data.portable.config.length > 0 && (
+              <ConfigFiles
+                api={api}
+                id={id}
+                source={{ kind: 'saved', key, digest: data.portable.sha256 }}
+                files={data.portable.config}
+                busy={busy}
+              />
+            )}
+            <div className="actions">
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void flow.run('Exporting the profile…', async () => {
+                    if (await api.exportThunderstoreProfile(id, key, data.portable.sha256)) {
+                      setExporting(false);
+                      flow.patch({ message: 'Exported ' + profile + '.r2z.' });
+                    }
+                  })
+                }
+              >
+                Save .r2z file
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setExporting(false)}>
+                Cancel
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
         <Button
           variant="ghost"
           size="sm"
@@ -214,45 +259,6 @@ export function InstalledProfile(props: ProfileProps) {
                 : 'Use Rebuild a copy to collect the exact ZIPs again.'}
             </span>
           )}
-        </div>
-      )}
-      {exporting && (
-        <div className="grid min-w-0 gap-2 border-l-2 pl-3 text-sm wrap-anywhere">
-          <strong>Export {profile}.r2z</strong>
-          <p>
-            {data.portable.config.length
-              ? 'Includes the saved package list and the settings below. Check for private data before sharing.'
-              : 'Includes the saved package list without settings.'}{' '}
-            ZIPs, changes from playing and per-game switches stay on this device.
-          </p>
-          {data.portable.config.length > 0 && (
-            <ConfigFiles
-              api={api}
-              id={id}
-              source={{ kind: 'saved', key, digest: data.portable.sha256 }}
-              files={data.portable.config}
-              busy={busy}
-            />
-          )}
-          <div className="actions">
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void flow.run('Exporting the profile…', async () => {
-                  if (await api.exportThunderstoreProfile(id, key, data.portable.sha256)) {
-                    setExporting(false);
-                    flow.patch({ message: 'Exported ' + profile + '.r2z.' });
-                  }
-                })
-              }
-            >
-              Save .r2z file
-            </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setExporting(false)}>
-              Cancel
-            </Button>
-          </div>
         </div>
       )}
       <NativeDisclosure label="Saved profile details">

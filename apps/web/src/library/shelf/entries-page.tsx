@@ -5,7 +5,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@
 import { ShelfTitleSearch } from './shelf-title-search';
 import { ResultEmptyState } from '../../search/result-empty-state';
 import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { DocumentMenu } from '../document-menu';
 import { Menu } from '@rezics/ui/menu';
 import { ActionBar, ListToolbar } from '@rezics/ui/toolbar';
 import { ManageRecordVisibility } from '../record-links';
@@ -514,18 +514,18 @@ export function PersonalLibraryPage({
       {!titleTerm && (page.type || page.state) ? (
         <Exposure operation="collection.create">
           {saveQuerySelection.state === 'invalid' ? (
-            <NativeDisclosure
+            <DocumentMenu
+              interactive={hydrated}
+              title={m.library_shelf_save_limit()}
               label={
-                <span className="inline-flex items-center gap-1">
-                  <BookmarkXIcon className="size-4" aria-hidden />
+                <>
+                  <BookmarkXIcon aria-hidden />
                   <span className="max-md:sr-only">{m.library_shelf_save_limit()}</span>
-                </span>
+                </>
               }
             >
-              <div className="max-w-prose text-sm text-muted-foreground">
-                <SaveQueryLink id="library" selection={saveQuerySelection} />
-              </div>
-            </NativeDisclosure>
+              <SaveQueryLink id="library" selection={saveQuerySelection} />
+            </DocumentMenu>
           ) : (
             <SaveQueryLink id="library" selection={saveQuerySelection} />
           )}
@@ -680,7 +680,7 @@ export function PersonalLibraryPage({
               content={organization}
             />
           ) : (
-            <NativeDisclosure label={m.library_shelf_organize()}>{organization}</NativeDisclosure>
+            <DocumentMenu title={m.library_shelf_organize()}>{organization}</DocumentMenu>
           )}
           {hydrated && <WishList locale={locale} compact />}
           {offerDiscovery ? null : (

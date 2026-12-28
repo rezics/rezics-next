@@ -1,6 +1,7 @@
 import { saveReadingEntry } from '../../shell/reading-history';
 
 const historyKey = 'rezicsBookReviewReturn';
+const ownReviews = '[data-own-reviews]';
 // A truncated passage may link to the same thread inside a collapsed disclosure.
 const reviewLink = 'a[data-book-review-return=""][href], a[data-slot="community-activity"][href]';
 
@@ -43,6 +44,13 @@ export function rememberBookReviewReturn(address: string, link: HTMLAnchorElemen
   replaceEntry(window, { ...entryState(window), [historyKey]: opener });
 }
 
+/** Save the toolbar opener only. The personal destination never belongs in the public page entry. */
+export function rememberOwnReviewReturn(address: string, section: HTMLElement) {
+  const window = section.ownerDocument.defaultView;
+  if (!window || !section.id) return;
+  replaceEntry(window, { ...entryState(window), [historyKey]: { address, region: section.id, own: true } });
+}
+
 /** A composer returns to the named section. A review detail returns to its exact opener in the same window. */
 export function restoreBookReviewReturn(
   address: string,
@@ -78,10 +86,12 @@ export function restoreBookReviewReturn(
         )
       : [];
   // A withdrawn or ambiguous occurrence returns to the region without revealing the previous title.
-  const target = matches.length === 1 ? matches[0] : heading;
-  target?.focus();
-  if (target && target !== heading && document.activeElement === target)
-    followReplacedControl(target, section.id, reviewLink);
+  const personal = opener && 'own' in opener && opener.own === true;
+  const target =
+    (personal ? section.querySelector<HTMLElement>(ownReviews) : matches.length === 1 ? matches[0] : null) ?? heading;
+  target.focus();
+  if (target !== heading && document.activeElement === target)
+    followReplacedControl(target, section.id, personal ? ownReviews : reviewLink);
   return target;
 }
 
@@ -104,7 +114,11 @@ export function focusReviewOrder(region: string) {
 
 // Late reader preferences can replace the focused control during the same commit.
 // Transfer focus only to its exact replacement, and only if the reader did not move it.
-function followReplacedControl(target: HTMLElement, region: string, selector: typeof reviewLink | typeof sortTrigger) {
+function followReplacedControl(
+  target: HTMLElement,
+  region: string,
+  selector: typeof reviewLink | typeof sortTrigger | typeof ownReviews,
+) {
   const document = target.ownerDocument;
   const attribute = selector === reviewLink ? 'href' : 'aria-label';
   const identity = target.getAttribute(attribute);

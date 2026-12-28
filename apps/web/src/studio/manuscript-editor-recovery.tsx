@@ -1,3 +1,4 @@
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ChapterChanges } from './chapter-edits-view';
 import { chapterEditsCopy } from './chapter-edits-copy';
 import type { Side } from './chapter-edits';
@@ -249,23 +250,31 @@ export function ManuscriptRecovery({
           <Button type="button" className={writingActionClass} disabled={disabled} onClick={() => void copy('text')}>
             {m.arc_author_recover_text({}, options)}
           </Button>
-          <NativeDisclosure label={m.arc_author_recover_json({}, options)} className="open:w-full">
-            <div className="studio-stack">
-              <p className="studio-help">{m.arc_author_recover_help({}, options)}</p>
-              <p className="studio-help">
-                {m.arc_author_paste_hint({ action: m.arc_author_paste_open({}, options) }, options)}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                className={writingActionClass}
-                disabled={disabled}
-                onClick={() => void copy('json')}
-              >
-                {m.thread_portable_copy({}, options)}
-              </Button>
-            </div>
-          </NativeDisclosure>
+          <Dialog>
+            <DialogTrigger
+              render={
+                <Button type="button" variant="outline" className="ui-control h-auto max-w-full whitespace-normal" />
+              }
+            >
+              {m.arc_author_recover_json({}, options)}
+            </DialogTrigger>
+            <DialogContent className="@container gap-3 sm:max-w-xl">
+              <DialogTitle>{m.arc_author_recover_json({}, options)}</DialogTitle>
+
+              <div className="studio-stack">
+                <p className="studio-help">{m.arc_author_recover_help({}, options)}</p>
+                <p className="studio-help">
+                  {m.arc_author_paste_hint({ action: m.arc_author_paste_open({}, options) }, options)}
+                </p>
+                <DialogClose
+                  render={<Button type="button" variant="outline" className={writingActionClass} disabled={disabled} />}
+                  onClick={() => void copy('json')}
+                >
+                  {m.thread_portable_copy({}, options)}
+                </DialogClose>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       )}
       {result?.kind === 'error' ? <p role="alert">{result.message}</p> : null}

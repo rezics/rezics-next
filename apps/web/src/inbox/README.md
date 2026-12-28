@@ -298,13 +298,14 @@ detail with the pending address. A failed filter replacement drops those rows. A
 
 The title opens only the admitted destination. Mark as read and Options sit beside the notice. Both controls
 are named and described by the notice. Keep all ordinary reading space available for the title and context.
-Options reveals the reason for delivery, then Notification details and any relevant settings. In Details, pair the summary
+Options opens a dialog with the reason for delivery, Notification details and any relevant settings.
+Dismissing the dialog returns focus to that notice’s Options button. In Details, pair the summary
 with its current context. Name the destination from the admitted action, including report status when the
 underlying content is withheld.
 A grouped discussion exposes its title and loaded unread state on the disclosure itself. The row preference
 link names the exact Settings switch in its accessible label. In Details, the switch label itself is the link.
-Keep admitted discussion controls separate. Expanding Options does not read mute state. Returning from
-Settings reopens the group and Options before restoring focus.
+Keep admitted discussion controls separate. Opening Options does not read mute state. Returning from
+Settings or Notification details reopens the group and Options before restoring focus to the original link.
 
 The [December 2 notification review](../../../../docs/research/communities/notifications.md) distinguishes
 GitHub's read and done actions and records Master UI's keyboard continuation at phone and desktop widths.

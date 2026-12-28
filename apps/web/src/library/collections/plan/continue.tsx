@@ -1,6 +1,7 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useRef, useState } from 'react';
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { useState } from 'react';
 import type { CollectionMember } from '../../reads';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -34,61 +35,55 @@ export function ContinuePlan({
   commit: (target: string) => void;
 }) {
   const copy = planCopy[getLocale()];
-  const [choice, choose] = useState<string | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  const close = () => {
-    choose(null);
-    trigger.current?.focus();
-  };
+  const [choice, choose] = useState('');
+  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="ui-control-sm"
-        ref={trigger}
-        aria-expanded={choice !== null}
-        aria-controls={id}
-        disabled={busy}
-        onClick={() => (choice === null ? choose('') : close())}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) choose('');
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger
+        render={<Button type="button" size="sm" variant="outline" className="ui-control-sm" disabled={busy} />}
       >
         {copy.continuePlan}
-      </Button>
-      <div id={id} hidden={choice === null} className="min-w-0 basis-full">
-        {choice !== null && (
-          <div className="max-w-xl space-y-2 py-2 text-sm">
-            {targets.length ? (
-              <ChoiceField
-                wrap
-                label={copy.resumeAt}
-                value={choice}
-                onValueChange={choose}
-                disabled={busy}
-                items={[{ value: '', label: copy.chooseStep }, ...targets]}
-              />
-            ) : (
-              <p role="status">{copy.noneLeft}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {targets.length > 0 && (
-                <Button
-                  type="button"
-                  disabled={!choice || busy}
-                  className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
-                  onClick={() => choice && commit(choice)}
-                >
-                  {copy.moveMarker}
-                </Button>
-              )}
-              <Button type="button" variant="ghost" className="ui-control" disabled={busy} onClick={close}>
-                {m.action_cancel()}
-              </Button>
-            </div>
-          </div>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85dvh] min-w-0 overflow-y-auto wrap-anywhere">
+        <DialogTitle className="pe-8">{copy.continuePlan}</DialogTitle>
+        {targets.length ? (
+          <ChoiceField
+            wrap
+            label={copy.resumeAt}
+            value={choice}
+            onValueChange={choose}
+            disabled={busy}
+            items={[{ value: '', label: copy.chooseStep }, ...targets]}
+          />
+        ) : (
+          <p role="status">{copy.noneLeft}</p>
         )}
-      </div>
-    </>
+        <div className="flex flex-wrap gap-2">
+          {targets.length > 0 && (
+            <Button
+              type="button"
+              disabled={!choice || busy}
+              className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
+              onClick={() => {
+                if (!choice) return;
+                setOpen(false);
+                commit(choice);
+              }}
+            >
+              {copy.moveMarker}
+            </Button>
+          )}
+          <DialogClose render={<Button type="button" variant="ghost" className="ui-control" disabled={busy} />}>
+            {m.action_cancel()}
+          </DialogClose>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

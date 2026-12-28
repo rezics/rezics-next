@@ -31,11 +31,11 @@ credit visit, mounted Person credit return and relation-public-origin run as
 
 The Subject header places the selected description, one admitted biography and short facts next to the
 portrait. The same profile remains mounted for the full visit. The biography uses the shared text disclosure
-after the family has checked the document identity and spoiler threshold. Details opens secondary fields,
-source controls and the full facts destination. The profile never opens a second copy below the tabs.
+after the family has checked the document identity and spoiler threshold. Details precedes the facts it expands.
+It opens secondary fields, source controls and the full facts destination. The profile never opens a second copy below the tabs.
 
-Overview previews six qualified credits per group. More expands the current group and Sources exposes its
-inspection controls. See all opens the matching inverse Works role, including voice performances.
+Overview previews six qualified credits per group. More expands the current group. Sources exposes inspection
+controls while keeping the same preview limit and More action. See all opens the matching inverse Works role, including voice performances.
 Credit returns use that role's native node and validate the original assertion in the fresh window.
 Works retains exact credit visits and keyboard return. A Character preview with a longer native list
 shows six works and links to Appearances. Short complete windows remain readable in place. Each work title

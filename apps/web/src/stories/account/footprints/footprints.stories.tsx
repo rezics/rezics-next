@@ -1,7 +1,7 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, screen, userEvent, waitFor, within } from 'storybook/test';
 import { footprintStoryBookId, prepareFootprints } from '../../../kernel/fake/footprints';
 import { fieldnotes, prepareSoftwareShowcase } from '../../../kernel/fake/software-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -140,12 +140,25 @@ export const Timeline: Story = {
       'href',
       `/${getLocale()}/subjects/${footprintStoryBookId}`,
     );
+    const filters = canvas.getByRole('button', { name: m.footprint_filters() });
+    await userEvent.click(filters);
+    const panel = within(await screen.findByRole('dialog', { name: m.footprint_filters() }));
+    const before = await panel.findByLabelText(m.footprint_before());
+    await fireEvent.change(panel.getByLabelText(m.footprint_from()), { target: { value: '2026-11-24' } });
+    await fireEvent.change(before, { target: { value: '2026-11-23' } });
+    await userEvent.click(panel.getByRole('button', { name: m.footprint_filter() }));
+    await expect(panel.getByRole('alert')).toHaveTextContent(m.footprint_date_order());
+    await expect(before).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(filters).toHaveFocus());
     const row = within(timeline.getAllByRole('listitem')[1]!);
     const remove = row.getByRole('button', { name: m.footprint_delete() });
     await userEvent.click(remove);
-    await expect(row.getByText(m.footprint_confirm())).toBeVisible();
-    await userEvent.click(row.getByRole('button', { name: m.footprint_cancel() }));
-    await expect(remove).toHaveFocus();
+    const prompt = await screen.findByRole('alertdialog', { name: m.footprint_confirm() });
+    const cancel = within(prompt).getByRole('button', { name: m.footprint_cancel() });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await userEvent.click(cancel);
+    await waitFor(() => expect(remove).toHaveFocus());
     await expect(timeline.getAllByRole('listitem')).toHaveLength(20);
   },
 };
@@ -188,7 +201,7 @@ export const SwitchWhileEditing: Story = {
   play: async ({ canvas }) => {
     const timeline = await canvas.findByRole('region', { name: m.footprint_timeline() });
     await userEvent.click(within(timeline).getAllByRole('button', { name: m.footprint_edit() })[0]!);
-    const editor = await canvas.findByRole('heading', { name: m.footprint_edit() });
+    const editor = await screen.findByRole('dialog', { name: m.footprint_edit() });
     switchOwner?.();
     await expect(await canvas.findByText(m.footprint_unavailable())).toBeVisible();
     await expect(editor).not.toBeInTheDocument();
@@ -205,9 +218,10 @@ export const Empty: Story = {
     await expect(timeline.getByRole('status')).toHaveTextContent(m.footprint_empty());
     await expect(canvas.queryByRole('region', { name: m.footprint_all_time() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.footprint_add() }));
-    await expect(await canvas.findByRole('heading', { name: m.footprint_add() })).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: m.footprint_cancel() }));
-    await expect(await canvas.findByRole('button', { name: m.footprint_add() })).toHaveFocus();
+    const editor = within(await screen.findByRole('dialog', { name: m.footprint_add() }));
+    await waitFor(() => expect(editor.getByRole('heading', { name: m.footprint_add() })).toHaveFocus());
+    await userEvent.click(editor.getByRole('button', { name: m.footprint_cancel() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.footprint_add() })).toHaveFocus());
   },
 };
 
@@ -248,15 +262,15 @@ export const RetryCorrection: Story = {
     const canvas = within(canvasElement);
     const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
     await userEvent.click(timeline.getByRole('button', { name: m.footprint_edit() }));
-    await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.footprint_edit() })).toHaveFocus());
-    const form = within(canvas.getByRole('heading', { level: 2, name: m.footprint_edit() }).closest('form')!);
+    const form = within(await screen.findByRole('dialog', { name: m.footprint_edit() }));
+    await waitFor(() => expect(form.getByRole('heading', { name: m.footprint_edit() })).toHaveFocus());
     const minutes = form.getByRole('spinbutton', { name: m.footprint_review_minutes() });
     await expect(minutes).toHaveValue(30);
     await userEvent.clear(minutes);
     await userEvent.type(minutes, '45');
     await userEvent.click(form.getByRole('button', { name: m.footprint_save() }));
 
-    const failure = within(await canvas.findByRole('alert'));
+    const failure = within(await form.findByRole('alert'));
     await expect(failure.getByText(m.footprint_failed_retryable())).toBeVisible();
     await expect(canvas.queryByText(m.rwfootlocate_saved())).toBeNull();
     await expect(minutes).toHaveValue(45);
@@ -291,15 +305,16 @@ export const LocateOlderCorrection: Story = {
     await expect(timeline.getByRole('button', { name: m.footprint_first() })).toBeVisible();
     edit.focus();
     await userEvent.keyboard('{Enter}');
-    await userEvent.click(canvas.getByRole('button', { name: m.footprint_cancel() }));
+    await userEvent.click(await screen.findByRole('button', { name: m.footprint_cancel() }));
     await waitFor(() => expect(edit).toHaveFocus());
     await expect(canvas.queryByText(m.rwfootlocate_saved())).toBeNull();
     await userEvent.keyboard('{Enter}');
-    await chooseSelectValue(canvas.getByRole('combobox', { name: m.footprint_time_type() }), 'day');
-    await fireEvent.change(canvas.getByLabelText(m.footprint_day()), { target: { value: '2026-11-22' } });
-    await userEvent.clear(canvas.getByRole('spinbutton', { name: m.footprint_seconds() }));
-    await userEvent.type(canvas.getByRole('spinbutton', { name: m.footprint_seconds() }), '1200');
-    await userEvent.click(canvas.getByRole('button', { name: m.footprint_save() }));
+    const form = within(await screen.findByRole('dialog', { name: m.footprint_edit() }));
+    await chooseSelectValue(form.getByRole('combobox', { name: m.footprint_time_type() }), 'day');
+    await fireEvent.change(form.getByLabelText(m.footprint_day()), { target: { value: '2026-11-22' } });
+    await userEvent.clear(form.getByRole('spinbutton', { name: m.footprint_seconds() }));
+    await userEvent.type(form.getByRole('spinbutton', { name: m.footprint_seconds() }), '1200');
+    await userEvent.click(form.getByRole('button', { name: m.footprint_save() }));
     const locate = await canvas.findByRole('button', { name: m.rwfootlocate_show() });
     const updated = within(canvas.getByRole('region', { name: m.footprint_timeline() }));
     await expect(updated.queryByRole('button', { name: m.footprint_first() })).toBeNull();
@@ -329,8 +344,9 @@ export const CorrectionLeavesDateWindow: Story = {
     const canvas = within(canvasElement);
     const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
     await userEvent.click(timeline.getByRole('button', { name: m.footprint_edit() }));
-    await fireEvent.change(canvas.getByLabelText(m.footprint_day()), { target: { value: '2026-11-23' } });
-    await userEvent.click(canvas.getByRole('button', { name: m.footprint_save() }));
+    const form = within(await screen.findByRole('dialog', { name: m.footprint_edit() }));
+    await fireEvent.change(form.getByLabelText(m.footprint_day()), { target: { value: '2026-11-23' } });
+    await userEvent.click(form.getByRole('button', { name: m.footprint_save() }));
     await expect(await canvas.findByText(m.rwfootlocate_missing())).toBeVisible();
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.footprint_timeline() })).toHaveFocus());
     await expect(canvas.queryByRole('button', { name: m.rwfootlocate_show() })).toBeNull();

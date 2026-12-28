@@ -411,7 +411,6 @@ export function Reader({
           </Button>
           {typography.toggle}
         </div>
-        {typography.options}
         {reading && away && (
           <div className="row mt-1">
             <Button

@@ -1,4 +1,4 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -166,14 +166,14 @@ function Player({ tracks, locale, children }: { tracks: Track[]; locale: string;
   return (
     <PlaybackContext.Provider value={{ queue, play, locale }}>
       <div data-slot="music-playback" className="min-w-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="relative flex flex-wrap items-center gap-x-4 gap-y-1">
           {!!queue.length && (
             <Button type="button" className="ui-control rounded-full" onClick={() => play(0)}>
               <Play aria-hidden className="size-4" />
               {tracks.length === 1 ? m.asset_media_play({}, o) : m.music_playback_play({ count: queue.length }, o)}
             </Button>
           )}
-          <NativeDisclosure label={m.music_playback_local({}, o)}>
+          <AnchoredDisclosure label={m.music_playback_local({}, o)}>
             <p className="mb-2 max-w-prose text-sm text-muted-foreground">{m.music_playback_notice({}, o)}</p>
             <ul ref={inputs} className="max-h-64 min-w-0 divide-y overflow-y-auto overscroll-contain">
               {recordings.map(({ recording, title }) => (
@@ -211,7 +211,7 @@ function Player({ tracks, locale, children }: { tracks: Track[]; locale: string;
                 </li>
               ))}
             </ul>
-          </NativeDisclosure>
+          </AnchoredDisclosure>
         </div>
         <div hidden={!current} className="min-w-0 space-y-2">
           <p aria-live="polite" className="text-sm font-medium wrap-anywhere">

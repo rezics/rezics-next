@@ -193,24 +193,27 @@ export function GuideRow({
               </a>
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            {editable && (
-              <Button
-                className="ui-control"
-                variant="outline"
-                disabled={disabled}
-                aria-expanded={editing}
-                onClick={() => onEdit(!editing)}
-              >
-                {editing ? m.action_cancel() : m.zone_links_change()}
-              </Button>
-            )}
-            {target && checks && link.issue !== 'hidden' && !editing && (
-              <Button className="ui-control" variant="link" disabled={disabled} onClick={() => onPreview(target)}>
-                {m.zone_links_preview()}
-              </Button>
-            )}
-          </div>
+          {target && checks && link.issue !== 'hidden' && (
+            <Button
+              className="ui-control"
+              variant="link"
+              disabled={disabled || editing}
+              onClick={() => onPreview(target)}
+            >
+              {m.zone_links_preview()}
+            </Button>
+          )}
+          {editable && (
+            <Button
+              className="ui-control w-full justify-start"
+              variant="outline"
+              disabled={disabled}
+              aria-expanded={editing}
+              onClick={() => onEdit(!editing)}
+            >
+              {editing ? m.action_cancel() : m.zone_links_change()}
+            </Button>
+          )}
           {editing && editable && <Destination link={link} review={review} disabled={disabled} onRepair={onRepair} />}
         </div>
       )}

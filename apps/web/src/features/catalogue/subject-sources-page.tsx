@@ -417,6 +417,7 @@ export function SubjectSourcesPage({
           className="min-w-0 scroll-mt-32 space-y-3 text-sm leading-relaxed"
         >
           <SubjectSourcesCoverage
+            visible={mode === 'coverage'}
             visit={visit}
             page={page}
             locale={o.locale}
@@ -451,7 +452,7 @@ export function SubjectSourcesPage({
         aria-labelledby={`${headingId}-selected-facts-title`}
         className="min-w-0 space-y-3"
       >
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4">
+        <div className="min-w-0">
           <h2 id={`${headingId}-selected-facts-title`} className="text-xl font-semibold">
             {m.sources_selected({}, o)}
           </h2>

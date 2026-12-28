@@ -60,7 +60,7 @@ const inspectClass = buttonVariants({
   variant: 'ghost',
   size: 'sm',
   className:
-    'ui-control-sm w-fit max-w-full text-start whitespace-normal text-muted-foreground underline-offset-4 hover:underline',
+    'ui-control-sm w-full justify-start text-start whitespace-normal text-muted-foreground underline-offset-4 hover:underline',
 });
 const readerControlClass = cn(buttonVariants({ variant: 'outline' }), 'ui-control justify-start text-start');
 
@@ -308,7 +308,7 @@ function FileFactRow({
                 statement={statement}
                 locale={visit.locale}
               >
-                <div className="grid min-w-0 items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="grid min-w-0 gap-1">
                   <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                     <FileValue
                       part={statement}
@@ -1153,18 +1153,6 @@ export function CatalogueFileDetail({
         )}
         {visit.state === 'ready' || visit.state === 'empty' ? (
           <>
-            {evidence && (
-              <EvidenceGate key={evidence.key} statement={evidence.statement} locale={visit.locale}>
-                <InspectionPanel
-                  evidence={evidence}
-                  visit={visit}
-                  link={link}
-                  reading={reading}
-                  heading={inspectionHeading}
-                  fallback={fallback}
-                />
-              </EvidenceGate>
-            )}
             {fileSources}
             {(['identifiers', 'technical', 'language', 'facts', 'group', 'credits'] as const).map((group) =>
               visit.groups[group].length ? (
@@ -1197,6 +1185,18 @@ export function CatalogueFileDetail({
                 heading={(element) => setHeading('associations', element)}
               />
             ) : null}
+            {evidence && (
+              <EvidenceGate key={evidence.key} statement={evidence.statement} locale={visit.locale}>
+                <InspectionPanel
+                  evidence={evidence}
+                  visit={visit}
+                  link={link}
+                  reading={reading}
+                  heading={inspectionHeading}
+                  fallback={fallback}
+                />
+              </EvidenceGate>
+            )}
             <ProfileBoundNotes bounds={visit.bounds} locale={visit.locale} />
             <ProfileSourceList sources={visit.sources} locale={visit.locale} />
             {!visit.correction && correctionAvailability && correctionAvailability !== 'allowed' && (

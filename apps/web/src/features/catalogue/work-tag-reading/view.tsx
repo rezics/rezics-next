@@ -121,34 +121,32 @@ function TagDetails({
   );
   return (
     <>
-      <div className="flex min-w-0 items-start gap-x-3 py-1">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-            {link}
-            {reference &&
-              (!editing && controls?.inspectHref ? (
-                <a
-                  href={controls.inspectHref}
-                  aria-label={m.subject_classification_statement({}, o) + ' · ' + name}
-                  className="ui-touch-target inline-flex items-center text-destination underline underline-offset-4 focus-visible:outline-ring"
-                >
-                  {reference}
-                </a>
-              ) : (
-                <span className="text-muted-foreground">{reference}</span>
-              ))}
-          </div>
-          {row.hasSpoilerQualifier && (
-            <span id={evidence + '-spoiler'} className="text-xs font-medium wrap-anywhere">
-              {m.subject_work_tag_spoiler_level({ level: row.spoilerLevel }, o)}
-            </span>
-          )}
-          <SourceTagWeight statement={row.statement} locale={locale} tag={name} descriptionId={evidence + '-weight'} />
-          {conceptHint && !controls?.detail && controls?.meaning}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 py-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {link}
+          {reference &&
+            (controls?.inspectHref ? (
+              <a
+                href={controls.inspectHref}
+                aria-label={m.subject_classification_statement({}, o) + ' · ' + name}
+                className="ui-touch-target inline-flex items-center text-destination underline underline-offset-4 focus-visible:outline-ring"
+              >
+                {reference}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">{reference}</span>
+            ))}
         </div>
-        {editing && controls?.trigger}
+        {row.hasSpoilerQualifier && (
+          <span id={evidence + '-spoiler'} className="text-xs font-medium wrap-anywhere">
+            {m.subject_work_tag_spoiler_level({ level: row.spoilerLevel }, o)}
+          </span>
+        )}
+        <SourceTagWeight statement={row.statement} locale={locale} tag={name} descriptionId={evidence + '-weight'} />
       </div>
+      {editing && controls?.trigger}
       {editing && controls?.detail}
+      {conceptHint && !controls?.detail && controls?.meaning}
     </>
   );
 }
@@ -195,6 +193,7 @@ export function WorkTagReadingView({
   const Heading = standalone ? 'h1' : 'h2';
   const headingStyle = standalone ? 'text-3xl font-semibold tracking-tight' : 'font-sans text-lg font-semibold';
   const root = useRef<HTMLElement>(null);
+  const vote = useRef<HTMLButtonElement>(null);
   const selection = returnIntent?.selection;
   const selectedIndex =
     selection?.spoiler === spoilerThreshold
@@ -413,10 +412,11 @@ export function WorkTagReadingView({
               size="sm"
               type="button"
               className="ui-control-sm"
-              aria-expanded={editing}
+              ref={vote}
+              aria-pressed={editing}
               onClick={() => move(() => setAssessing(!editing))}
             >
-              {editing ? m.subject_classification_assessment_done({}, o) : m.subject_classification_assessment({}, o)}
+              {m.subject_classification_assessment({}, o)}
             </Button>
           )}
           {realmLabels}
@@ -489,6 +489,22 @@ export function WorkTagReadingView({
           </div>
         ))}
       </dl>
+      {editing && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={compactWrap}
+          onClick={() =>
+            move(() => {
+              setAssessing(false);
+              vote.current?.focus();
+            })
+          }
+        >
+          {m.subject_classification_assessment_done({}, o)}
+        </Button>
+      )}
       {navigation}
       {lastPage > 0 ? (
         <nav aria-label={m.subject_work_tag_navigation({}, o)} className="flex flex-wrap gap-2">

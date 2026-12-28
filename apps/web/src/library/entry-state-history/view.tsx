@@ -527,7 +527,7 @@ function HistoryPage({
                     }
                   }}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="grid min-w-0 justify-items-start gap-1">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-muted-foreground">

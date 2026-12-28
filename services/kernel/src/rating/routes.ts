@@ -10,6 +10,7 @@ import {
   deadlineClient,
   GrantDeniedError,
   readRealm,
+  readRealmLabels,
   problemSchema,
   IDEMPOTENCY_HEADER,
   idempotencyKeyOf,
@@ -35,9 +36,16 @@ import { routeOf } from '../route/route.ts';
 import { readSubjectMarker } from '../semantic/subject-marker.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 
 import { createRealmRatingQuestion, QuestionDefinitionInvalidError } from './question-authoring.ts';
-import { ratingQuestionView, readVisibleRatingQuestion, readSelectedQuestionDirectory } from './question-directory.ts';
+import {
+  questionDirectoryAuthority,
+  ratingQuestionView,
+  readVisibleRatingQuestion,
+  readSelectedQuestionDirectory,
+} from './question-directory.ts';
+import { readWorkQuestionDirectory } from './work-question-directory.ts';
 import { updateQuestionLabel, readQuestionLabel, readQuestionLabelHistory } from './question-label.ts';
 import { readQuestionManagementPage } from './question-management.ts';
 import {
@@ -112,6 +120,8 @@ import {
   RatingQuestionLifecycleResultSchema,
   RatingQuestionDirectoryQuerySchema,
   RatingQuestionDirectoryResponseSchema,
+  WorkQuestionDirectoryQuerySchema,
+  WorkQuestionDirectoryResponseSchema,
   RatingQuestionResponseSchema,
   QuestionManagementQuerySchema,
   QuestionManagementResponseSchema,
@@ -688,6 +698,30 @@ export function ratingRouteDeclarations() {
         },
       },
     },
+    workQuestions: {
+      method: 'GET' as const,
+      path: '/v1/rating-questions/work' as const,
+      options: {
+        query: WorkQuestionDirectoryQuerySchema,
+        transform: ({ request }: { request: Request }) => {
+          const parameters = new URL(request.url).searchParams;
+          for (const name of parameters.keys())
+            if (!['limit', 'cursor', 'prefix'].includes(name) || parameters.getAll(name).length !== 1)
+              throw new ProblemError('invalid_request');
+        },
+        response: {
+          200: WorkQuestionDirectoryResponseSchema(),
+          ...aggregateFailures(),
+          503: problemSchema('overloaded', 'partition_unavailable', 'deadline_exceeded', 'dependency_unavailable'),
+        },
+        detail: {
+          ...publicReadDetail('rating.work_questions', 'realm:read'),
+          'x-private-response': true,
+          description:
+            'Find active Work questions by current caption prefix across readable Realms. Empty pages can have a continuation.',
+        },
+      },
+    },
     route21: {
       method: 'GET' as const,
       path: '/v1/rating-questions/:questionId' as const,
@@ -872,57 +906,59 @@ export function ratingRoutes(
         return { question: question.id, subject: params.id, figures };
       });
     })
-    .get(declarations.route5.path, declarations.route5.options, async ({ actor, params, query, admission, job }) => {
-      requireRoutableIds(params.id, query.question);
-      return admission.run('normal', job, async () => {
-        if (!(await readableSubject(config(), actor, params.id, job.deadline))) throw new ProblemError('not_found');
-        const question = await readVisibleRatingQuestion(config(), actor, query.question, job.deadline);
-        if (!question) throw new ProblemError('not_found');
-        const binding: CursorBinding = {
-          operation: 'rating.population-page',
-          parameters: { subjectId: params.id, questionId: question.id },
-        };
-        let after: string | null = null;
-        if (query.cursor !== undefined) {
-          const now = ratingCapabilities(dependencies).clock().getTime();
-          const decoded = decodeCursor(dependencies.tokens, binding, query.cursor, now);
-          if (
-            !decoded.ok ||
-            decoded.epoch !== 1 ||
-            decoded.after.length !== 1 ||
-            typeof decoded.after[0] !== 'string' ||
-            routeOf(decoded.after[0]) === null
-          )
-            throw new ProblemError('invalid_cursor');
-          after = decoded.after[0];
-        }
-        const page = await readRatingPopulationPage(dependencies.pool, {
-          questionId: question.id,
-          targetId: params.id,
-          after,
-          limit: 20,
+    .get(
+      declarations.route5.path,
+      declarations.route5.options,
+      async ({ actor, params, query, admission, job, set }) => {
+        requireRoutableIds(params.id, query.question);
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, async () => {
+          if (!(await readableSubject(config(), actor, params.id, job.deadline))) throw new ProblemError('not_found');
+          const question = await readVisibleRatingQuestion(config(), actor, query.question, job.deadline);
+          if (!question) throw new ProblemError('not_found');
+          const binding: ListCursorBinding = {
+            route: 'rating.population-page',
+            viewer: actor.kind === 'account' ? actor.accountId : null,
+            query: { subjectId: params.id, questionId: question.id, authority: questionDirectoryAuthority(actor) },
+          };
+          const { clock } = ratingCapabilities(dependencies);
+          let after: string | null = null;
+          if (query.cursor !== undefined) {
+            const decoded = await decodeListCursor(dependencies.tokens, binding, query.cursor, clock(), {
+              profile: 'search',
+            });
+            if (
+              !decoded.ok ||
+              decoded.epoch !== 1 ||
+              decoded.after.length !== 1 ||
+              typeof decoded.after[0] !== 'string' ||
+              routeOf(decoded.after[0]) === null
+            )
+              throw new ProblemError('invalid_cursor');
+            after = decoded.after[0];
+          }
+          const page = await readRatingPopulationPage(dependencies.pool, {
+            questionId: question.id,
+            targetId: params.id,
+            after,
+            limit: 20,
+          });
+          const ids = page.populations.map(({ population }) => population).filter((id) => id !== GLOBAL_CONTEXT.id);
+          const labels = await readRealmLabels(config(), actor, ids, job.deadline);
+          const visible = page.populations.filter(
+            ({ population }) => population === GLOBAL_CONTEXT.id || labels.has(population),
+          );
+          const last = page.after;
+          const next =
+            page.hasMore && last !== null
+              ? await encodeListCursor(dependencies.tokens, binding, { epoch: 1, after: [last] }, clock(), {
+                  profile: 'search',
+                })
+              : null;
+          return { populations: visible, next };
         });
-        const visible = await Promise.all(
-          page.populations.map(async (population) =>
-            population.population === GLOBAL_CONTEXT.id ||
-            (await readableRealm(config(), actor, population.population, job.deadline))
-              ? population
-              : null,
-          ),
-        );
-        const last = page.after;
-        const next =
-          page.hasMore && last !== null
-            ? encodeCursor(
-                dependencies.tokens,
-                binding,
-                { epoch: 1, after: [last] },
-                ratingCapabilities(dependencies).clock().getTime(),
-              )
-            : null;
-        return { populations: visible.filter((item) => item !== null), next };
-      });
-    })
+      },
+    )
     .put(
       declarations.route6.path,
       declarations.route6.options,
@@ -1168,13 +1204,11 @@ export function ratingRoutes(
           (query.realm === undefined || names.prefix.includes('\0') || [...names.prefix.normalize('NFKC')].length > 64)
         )
           throw new ProblemError('invalid_request');
-        // Bind every verified credential-authority field, with scopes treated as a set.
-        const authority = actor.kind === 'anonymous' ? actor : { ...actor, scopes: [...new Set(actor.scopes)].sort() };
         const binding: CursorBinding = {
           operation: 'rating.question-directory',
           parameters: {
             limit,
-            authority: createHash('sha256').update(JSON.stringify(authority)).digest('hex'),
+            authority: questionDirectoryAuthority(actor),
             ...(query.realm === undefined ? {} : { realm: query.realm }),
             ...names,
           },
@@ -1243,6 +1277,14 @@ export function ratingRoutes(
         };
       });
     })
+    .get(
+      declarations.workQuestions.path,
+      declarations.workQuestions.options,
+      async ({ actor, query, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () => readWorkQuestionDirectory(config(), actor, query, job.deadline));
+      },
+    )
     .get(declarations.route21.path, declarations.route21.options, async ({ actor, params, admission, job }) => {
       requireRoutableIds(params.questionId);
       const question = await admission.run('normal', job, () =>

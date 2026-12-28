@@ -109,7 +109,7 @@ export const Community: Story = { args: { state: 'community' } };
 export const ExistingReplyRelationship: Story = {
   args: { state: 'existing-reply', visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const first = await waitFor(() => {
       const row = canvasElement.querySelector<HTMLElement>('[data-reply-id]');
       expect(row).toBeTruthy();

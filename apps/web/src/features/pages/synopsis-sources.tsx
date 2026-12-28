@@ -130,8 +130,8 @@ function SynopsisActions({
             {m.correction_title({}, options)}
           </a>
         ) : advice !== 'allowed' && readingReturn ? (
-          <details className="text-muted-foreground">
-            <NativeDisclosureSummary className="w-fit cursor-pointer hover:text-foreground">
+          <details className="w-full text-muted-foreground">
+            <NativeDisclosureSummary className="w-full cursor-pointer hover:text-foreground">
               {m.correction_title({}, options)}
             </NativeDisclosureSummary>
             {advice === 'sign-in' ? (

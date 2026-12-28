@@ -1,4 +1,15 @@
 import type { BookCandidate } from '@rezics/client/reading-shelf';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useQuery } from '@tanstack/react-query';
@@ -35,42 +46,32 @@ function Confirmation({
   apply: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  function cancel() {
-    setOpen(false);
-    trigger.current?.focus();
-  }
   return (
-    <>
-      <Button
-        ref={trigger}
-        className="ui-control"
-        variant="ghost"
-        disabled={locked}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger render={<Button className="ui-control" variant="ghost" disabled={locked} />}>
         {label}
-      </Button>
-      {open && (
-        <div
-          className="w-full space-y-2 border-s-2 ps-3 text-sm"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') cancel();
-          }}
-        >
-          <p>{description}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="ui-control" disabled={locked} onClick={cancel}>
-              {keep}
-            </Button>
-            <Button variant="destructive" className="ui-control" disabled={locked} onClick={apply}>
-              {label}
-            </Button>
-          </div>
-        </div>
-      )}
-    </>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{label}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="ui-control">{keep}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            className="ui-control"
+            disabled={locked}
+            onClick={() => {
+              setOpen(false);
+              apply();
+            }}
+          >
+            {label}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

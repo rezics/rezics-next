@@ -1,10 +1,11 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
 import type { CatalogueSelection, Page, WorkbenchExtension, WorkbenchState } from '@rezics/launcher-contract';
 import { satisfiesExtensionVersion } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ListedVersions, Listings, ListingStatus, MarketplaceApi } from '../shared/marketplace';
 import { Failure, Pending, useAction } from './actions';
 import { useDeviceAccount } from './launcher-mode';
@@ -74,11 +75,15 @@ function Browse<T>({
 }
 
 function ReportForm({
+  close,
+  trigger,
   send,
   disabled,
   selection,
   account,
 }: {
+  close: () => void;
+  trigger: RefObject<HTMLButtonElement | null>;
   send: MarketplaceApi['reportExtensionListing'];
   disabled: boolean;
   selection: CatalogueSelection;
@@ -88,44 +93,60 @@ function ReportForm({
   const field = useId();
   const [reason, setReason] = useState('');
   const [sent, setSent] = useState<string>();
-  if (sent)
-    return (
-      <p role="status">
-        Report submitted <Identifier value={sent} label="Report" />
-      </p>
-    );
-  if (!account) return <p>Sign in to REZICS with permission to report extensions.</p>;
   return (
-    <div className="grid gap-2">
-      <label htmlFor={field}>
-        Describe the problem with this release, <bdi>{selection.releaseId}</bdi>. REZICS receives your account, the
-        release and this message. Leave out private details.
-      </label>
-      <Input
-        id={field}
-        name="reportReason"
-        maxLength={1000}
-        disabled={action.pending}
-        value={reason}
-        onChange={(event) => setReason(event.target.value)}
-      />
-      <Button
-        className="justify-self-start"
-        variant="outline"
-        size="sm"
-        disabled={disabled || action.pending || !reason.trim()}
-        onClick={() =>
-          void action.run(async () => {
-            const receipt = await send(selection, reason.trim(), account);
-            setSent(receipt.reportId);
-            setReason('');
-          })
-        }
+    <Dialog
+      open
+      disablePointerDismissal
+      onOpenChange={(open) => {
+        if (!open && !action.pending) close();
+      }}
+    >
+      <DialogContent
+        finalFocus={trigger}
+        showCloseButton={!action.pending}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere"
       >
-        Send report
-      </Button>
-      <Failure error={action.error} />
-    </div>
+        <DialogTitle>Report release</DialogTitle>
+        {sent ? (
+          <p role="status">
+            Report submitted <Identifier value={sent} label="Report" />
+          </p>
+        ) : !account ? (
+          <p>Sign in to REZICS with permission to report extensions.</p>
+        ) : (
+          <div className="grid gap-2">
+            <label htmlFor={field}>
+              Describe the problem with this release, <bdi>{selection.releaseId}</bdi>. REZICS receives your account,
+              the release and this message. Leave out private details.
+            </label>
+            <Input
+              id={field}
+              name="reportReason"
+              maxLength={1000}
+              disabled={action.pending}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+            <Button
+              className="justify-self-start"
+              variant="outline"
+              size="sm"
+              disabled={disabled || action.pending || !reason.trim()}
+              onClick={() =>
+                void action.run(async () => {
+                  const receipt = await send(selection, reason.trim(), account);
+                  setSent(receipt.reportId);
+                  setReason('');
+                })
+              }
+            >
+              Send report
+            </Button>
+            <Failure error={action.error} />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -136,6 +157,7 @@ function Report({
   copy,
 }: Pick<Controls, 'api' | 'disabled'> & { selection: CatalogueSelection; copy?: 'installed' | 'saved' }) {
   const account = useDeviceAccount();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   if (!api.reportExtensionListing) return null;
   return (
@@ -143,16 +165,19 @@ function Report({
       <Button
         size="sm"
         variant="ghost"
-        aria-expanded={open}
-        aria-label={copy ? (open ? 'Close report for ' : 'Report ') + copy + ' ' + selection.releaseId : undefined}
-        disabled={disabled && !open}
-        onClick={() => setOpen(!open)}
+        ref={trigger}
+        aria-haspopup="dialog"
+        aria-label={copy ? 'Report ' + copy + ' ' + selection.releaseId : undefined}
+        disabled={disabled}
+        onClick={() => setOpen(true)}
       >
-        {open ? 'Close report' : copy ? 'Report' : 'Report release'}
+        {copy ? 'Report' : 'Report release'}
       </Button>
       {open && (
         <ReportForm
           key={account}
+          trigger={trigger}
+          close={() => setOpen(false)}
           account={account}
           selection={selection}
           disabled={disabled}

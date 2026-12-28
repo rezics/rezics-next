@@ -1,8 +1,9 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { BookOpenTextIcon, ChevronDownIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { BookOpenTextIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { openingDiscoveryCopy } from '../books/opening-discovery-copy';
 import { hostedOpeningHref } from '../books/reader/address';
 import { readWithin } from '../kernel/read-deadline';
@@ -57,7 +58,6 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
   const [page, setPage] = useState<OpeningMatches | null>();
   const [cursor, setCursor] = useState<string>();
   const [preview, setPreview] = useState<{ item: Match; result?: OpeningPreview }>();
-  const previewId = useId();
   const results = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const leave = () => {
@@ -93,12 +93,8 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
     if (!controller.signal.aborted) setPage(result);
   }
 
-  async function togglePreview(item: Match) {
+  async function showPreview(item: Match) {
     request.current?.abort();
-    if (item === preview?.item) {
-      setPreview(undefined);
-      return;
-    }
     const controller = new AbortController();
     request.current = controller;
     setPreview({ item });
@@ -175,23 +171,42 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
                     </div>
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                       {compare && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="ui-control"
-                          aria-expanded={!!selected}
-                          aria-controls={selected ? previewId : undefined}
-                          aria-label={copy.preview + ' · ' + name}
-                          onClick={() => void togglePreview(item)}
+                        <Dialog
+                          open={!!selected}
+                          onOpenChange={(next) => {
+                            if (next) void showPreview(item);
+                            else if (selected) {
+                              request.current?.abort();
+                              setPreview(undefined);
+                            }
+                          }}
                         >
-                          {copy.preview}
-                          <ChevronDownIcon
-                            data-icon="inline-end"
-                            aria-hidden="true"
-                            className={selected ? 'rotate-180' : ''}
-                          />
-                        </Button>
+                          <DialogTrigger
+                            render={
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="ui-control"
+                                aria-label={copy.preview + ' · ' + name}
+                              />
+                            }
+                          >
+                            {copy.preview}
+                          </DialogTrigger>
+                          <DialogContent className="gap-3 sm:max-w-xl">
+                            <DialogTitle>
+                              {copy.preview} · <bdi>{name}</bdi>
+                            </DialogTitle>
+                            <OpeningExcerpt result={selected?.result} locale={locale} onRefresh={() => void load()} />
+                            <a
+                              className="ui-touch-target inline-flex items-center font-medium text-primary underline"
+                              href={hostedOpeningHref(catalogueId, locale)}
+                            >
+                              {copy.read}
+                            </a>
+                          </DialogContent>
+                        </Dialog>
                       )}
                       <a
                         className="ui-touch-target inline-flex items-center text-sm font-medium text-primary underline underline-offset-4"
@@ -201,21 +216,6 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
                         <span className="sr-only"> · {name}</span>
                       </a>
                     </div>
-                    {selected && (
-                      <div
-                        id={previewId}
-                        className="min-w-0 basis-full space-y-1 py-1 text-sm leading-relaxed wrap-anywhere"
-                      >
-                        <OpeningExcerpt
-                          result={selected.result}
-                          locale={locale}
-                          onRefresh={() => {
-                            results.current?.focus();
-                            void load();
-                          }}
-                        />
-                      </div>
-                    )}
                   </li>
                 );
               })}

@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { firstPageCopy } from './first-page-copy';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Pin, Plus, Tags, X } from 'lucide-react';
@@ -128,7 +129,8 @@ export function MemoOrganizationEditor({
   disabled: boolean;
 }) {
   const [composing, setComposing] = useState(false);
-  const [expanded, setExpanded] = useState(!!value.input);
+  const [expanded, setExpanded] = useState(false);
+  const tagsButton = useRef<HTMLButtonElement>(null);
   const error = useId();
   const field = useRef<HTMLInputElement>(null);
   const tag = pendingTag(value);
@@ -157,116 +159,135 @@ export function MemoOrganizationEditor({
           type="button"
           variant="ghost"
           disabled={disabled}
+          ref={tagsButton}
+          aria-haspopup="dialog"
           aria-expanded={expanded}
           className={knowledgeControl}
-          onClick={() => {
-            if (!expanded) requestAnimationFrame(() => field.current?.focus());
-            else if (reader && value.input) update({ ...value, input: '' });
-            setExpanded(!expanded);
-          }}
+          onClick={() => setExpanded(true)}
         >
           <Tags aria-hidden />
           {m.notes_workspace_tags()}
         </Button>
         {pause}
-        {value.tags.map((entry, index) =>
-          expanded ? (
-            <Button
-              type="button"
-              key={entry}
-              variant="secondary"
-              className={knowledgeControl + ' max-w-full'}
-              aria-label={m.notes_workspace_remove({ tag: entry })}
-              disabled={disabled}
-              onClick={() => {
-                update({ ...value, tags: value.tags.filter((_, i) => i !== index) });
-                field.current?.focus();
-              }}
-            >
-              <bdi className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{entry}</bdi>
-              <X aria-hidden />
-            </Button>
-          ) : (
-            <bdi key={entry} className="max-w-full rounded-md bg-muted px-2 py-1 text-sm [overflow-wrap:anywhere]">
-              {entry}
-            </bdi>
-          ),
-        )}
+        {value.tags.map((entry) => (
+          <bdi key={entry} className="max-w-full rounded-md bg-muted px-2 py-1 text-sm [overflow-wrap:anywhere]">
+            {entry}
+          </bdi>
+        ))}
       </div>
-      {changed && !disabled && !expanded && !value.input && (
+      {changed && !disabled && !value.input && (
         <p className="px-2 text-sm text-muted-foreground">{m.notes_workspace_organize()}</p>
       )}
-      <div hidden={!expanded && !value.input}>
-        <div className="flex gap-2">
-          <Input
-            ref={field}
-            maxLength={96}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={m.notes_workspace_tag()}
-            aria-label={m.notes_workspace_tag()}
-            aria-invalid={tag === null}
-            aria-describedby={tag === null ? error : undefined}
-            value={value.input}
-            disabled={disabled || value.tags.length >= 12}
-            onCompositionStart={() => setComposing(true)}
-            onCompositionEnd={() => setComposing(false)}
-            onChange={(event) => update({ ...value, input: event.currentTarget.value })}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                add();
-              }
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                update({ ...value, input: '' });
-                setExpanded(false);
-              }
-            }}
-          />
-          {reader && tag === null && value.input ? (
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              className="ui-touch-target"
-              disabled={disabled}
-              aria-label={m.books_discovery_clear_input()}
-              onClick={() => {
-                update({ ...value, input: '' });
-                field.current?.focus();
-              }}
-            >
-              <X aria-hidden />
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              className="ui-touch-target"
-              disabled={disabled || !tag}
-              aria-label={m.notes_workspace_add()}
-              onClick={() => add()}
-            >
-              <Plus aria-hidden />
-            </Button>
-          )}
-        </div>
-        <p id={error} role={tag === null ? 'alert' : undefined} className="py-1 text-sm text-muted-foreground">
-          {duplicate
-            ? m.notes_tag_duplicate()
-            : tag === null || value.tags.length === 12
-              ? m.notes_workspace_tag_error()
-              : reader && tag
-                ? m.notes_tag_choose()
-                : m.notes_workspace_organize()}
+      {value.input && (
+        <p className="text-sm text-muted-foreground">
+          <bdi>{value.input}</bdi> · {tag === null ? m.notes_workspace_tag_error() : m.notes_workspace_organize()}
         </p>
-        {reader && expanded && !disabled && !composing && value.tags.length < 12 && (
-          <MemoTagChoices key={revision} reader={reader} input={value.input} selected={value.tags} choose={add} />
-        )}
-      </div>
+      )}
+      <Dialog
+        open={expanded}
+        onOpenChange={(next) => {
+          setExpanded(next);
+          if (!next) setComposing(false);
+        }}
+      >
+        <DialogContent
+          initialFocus={() => (field.current?.disabled ? true : (field.current ?? true))}
+          finalFocus={tagsButton}
+          className="gap-3"
+        >
+          <DialogTitle>{m.notes_workspace_tags()}</DialogTitle>
+          <div className="flex flex-wrap gap-1">
+            {value.tags.map((entry, index) => (
+              <Button
+                type="button"
+                key={entry}
+                variant="secondary"
+                className={knowledgeControl + ' max-w-full'}
+                aria-label={m.notes_workspace_remove({ tag: entry })}
+                disabled={disabled}
+                onClick={() => {
+                  update({ ...value, tags: value.tags.filter((_, i) => i !== index) });
+                  field.current?.focus();
+                }}
+              >
+                <bdi className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{entry}</bdi>
+                <X aria-hidden />
+              </Button>
+            ))}
+          </div>
+          <div>
+            <div className="flex gap-2">
+              <Input
+                ref={field}
+                maxLength={96}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={m.notes_workspace_tag()}
+                aria-label={m.notes_workspace_tag()}
+                aria-invalid={tag === null}
+                aria-describedby={tag === null ? error : undefined}
+                value={value.input}
+                disabled={disabled || value.tags.length >= 12}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={() => setComposing(false)}
+                onChange={(event) => update({ ...value, input: event.currentTarget.value })}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    add();
+                  }
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    update({ ...value, input: '' });
+                    setExpanded(false);
+                  }
+                }}
+              />
+              {reader && tag === null && value.input ? (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="ui-touch-target"
+                  disabled={disabled}
+                  aria-label={m.books_discovery_clear_input()}
+                  onClick={() => {
+                    update({ ...value, input: '' });
+                    field.current?.focus();
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="ui-touch-target"
+                  disabled={disabled || !tag}
+                  aria-label={m.notes_workspace_add()}
+                  onClick={() => add()}
+                >
+                  <Plus aria-hidden />
+                </Button>
+              )}
+            </div>
+            <p id={error} role={tag === null ? 'alert' : undefined} className="py-1 text-sm text-muted-foreground">
+              {duplicate
+                ? m.notes_tag_duplicate()
+                : tag === null || value.tags.length === 12
+                  ? m.notes_workspace_tag_error()
+                  : reader && tag
+                    ? m.notes_tag_choose()
+                    : m.notes_workspace_organize()}
+            </p>
+            {reader && expanded && !disabled && !composing && value.tags.length < 12 && (
+              <MemoTagChoices key={revision} reader={reader} input={value.input} selected={value.tags} choose={add} />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

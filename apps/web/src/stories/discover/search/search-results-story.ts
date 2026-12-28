@@ -13,6 +13,16 @@ export function searchStoryResults(canvasElement: HTMLElement) {
   });
 }
 
+export async function openStoryOrder(canvasElement: HTMLElement) {
+  const trigger = canvasElement.querySelector<HTMLButtonElement>('button[data-search-order]')!;
+  await userEvent.click(trigger);
+  return waitFor(() => {
+    const form = canvasElement.ownerDocument.querySelector<HTMLFormElement>('form[data-search-order-form]');
+    expect(form).toBeVisible();
+    return form!;
+  });
+}
+
 export async function openStoryFilters(canvasElement: HTMLElement) {
   const page = await searchStoryResults(canvasElement);
   const desktop = window.matchMedia('(min-width: 1024px)').matches;
@@ -24,7 +34,7 @@ export async function openStoryFilters(canvasElement: HTMLElement) {
   if (trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
   const form = await waitFor(() => {
     const editor = desktop
-      ? page.querySelector<HTMLFormElement>('#desktop-filter-form')
+      ? page.ownerDocument.querySelector<HTMLFormElement>('#desktop-filter-form')
       : canvasElement.ownerDocument.querySelector<HTMLFormElement>('form#search-filters');
     expect(editor).toBeVisible();
     return editor!;

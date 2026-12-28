@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Link2 } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { languageDisplayName } from './language-display-name';
@@ -56,14 +57,12 @@ function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: Pre
   const visit = useRef<Visit | undefined>(undefined);
   const alive = useRef(true);
   const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLHeadingElement>(null);
   const link = useRef<HTMLInputElement>(null);
-  const focus = useRef<{ owner: Visit; from: Element | null } | undefined>(undefined);
   const owns = (owner: Visit) => alive.current && visit.current === owner && reader.current();
   const retire = () => {
     const old = visit.current;
     visit.current = undefined;
-    focus.current = undefined;
     old?.preparation?.abort();
   };
   useLayoutEffect(() => {
@@ -73,11 +72,6 @@ function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: Pre
       retire();
     };
   }, []);
-  useLayoutEffect(() => {
-    const intent = focus.current;
-    focus.current = undefined;
-    if (open && intent && owns(intent.owner) && document.activeElement === intent.from) panel.current?.focus();
-  }, [open]);
   const options = { locale: locales.find((entry) => entry === locale) ?? 'en' };
   const prepareVisit = async (owner: Visit) => {
     if (!owns(owner) || owner.preparation || owner.clipboard) return;
@@ -104,7 +98,6 @@ function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: Pre
     if (visit.current) return;
     const owner: Visit = {};
     visit.current = owner;
-    focus.current = { owner, from: document.activeElement };
     setOpen(true);
     void prepareVisit(owner);
   };
@@ -126,14 +119,11 @@ function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: Pre
     setCopy(result);
   };
   const close = () => {
-    const owner = visit.current;
-    const restore = owner && owns(owner) && panel.current?.contains(document.activeElement);
     retire();
     setOpen(false);
     setPreview(undefined);
     setPending(false);
     setCopy('idle');
-    if (restore && trigger.current?.isConnected) trigger.current.focus();
   };
   const readerReady = reader.current();
   return (
@@ -143,10 +133,11 @@ function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: Pre
         type="button"
         variant={toolbar ? 'ghost' : 'outline'}
         className="ui-touch-target h-auto min-h-9 max-w-full gap-1 px-1.5 whitespace-normal"
+        aria-haspopup="dialog"
         aria-expanded={open}
         disabled={!readerReady}
         aria-disabled={!readerReady}
-        onClick={open ? close : openVisit}
+        onClick={openVisit}
       >
         {toolbar ? (
           <>
@@ -157,23 +148,23 @@ function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: Pre
           m.search_share_action({}, options)
         )}
       </Button>
-      {open && (
-        <div
+      <Dialog
+        open={open}
+        onOpenChange={(shown) => {
+          if (!shown) close();
+        }}
+      >
+        <DialogContent
           data-search-link-preview
-          ref={panel}
-          role="region"
-          aria-label={m.search_share_action({}, options)}
-          tabIndex={-1}
-          className="order-last max-h-[72dvh] min-w-0 w-full basis-full space-y-3 overflow-auto rounded-xl border bg-muted/40 p-4 text-sm wrap-anywhere"
+          initialFocus={panel}
+          finalFocus={() => trigger.current ?? false}
+          showCloseButton={false}
+          className="gap-3 sm:max-w-2xl"
           aria-busy={pending || copy === 'pending'}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              close();
-            }
-          }}
         >
+          <DialogTitle ref={panel} tabIndex={-1}>
+            {m.search_share_action({}, options)}
+          </DialogTitle>
           <div className="max-w-xl space-y-3">
             {changed && <p>{m.search_share_draft({}, options)}</p>}
 
@@ -280,8 +271,8 @@ function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: Pre
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

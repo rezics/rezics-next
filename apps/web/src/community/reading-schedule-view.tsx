@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -155,16 +156,25 @@ export function ReadingScheduleView({
       )}
       {realmId && schedule && (
         <div className="flex flex-wrap items-center gap-2 empty:hidden">
-          <details className="min-w-0 text-sm open:basis-full">
-            <summary className="ui-control cursor-pointer py-2 font-medium text-primary">{labels.invite}</summary>
-            <p className="mb-2 max-w-prose text-muted-foreground">{labels.inviteHint}</p>
-            <CopyRealmLink
-              key={realmId}
-              href={`/${locale}/realms/${realmId}#${realmReadingScheduleHeading}`}
-              current={current}
-              label={labels.invite}
-            />
-          </details>
+          <Menu
+            key={realmId}
+            title={labels.invite}
+            trigger={
+              <Button type="button" variant="link" className="ui-control px-0">
+                {labels.invite}
+              </Button>
+            }
+            content={
+              <div className="min-w-0 space-y-2 text-sm wrap-anywhere">
+                <p className="max-w-prose text-muted-foreground">{labels.inviteHint}</p>
+                <CopyRealmLink
+                  href={`/${locale}/realms/${realmId}#${realmReadingScheduleHeading}`}
+                  current={current}
+                  label={labels.invite}
+                />
+              </div>
+            }
+          />
           {discussion?.realmId === realmId && (
             <Link
               className={buttonVariants({

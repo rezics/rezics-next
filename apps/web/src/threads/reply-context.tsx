@@ -325,7 +325,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
         type="button"
         variant="ghost"
         size="sm"
-        className="ui-control-sm shrink text-left leading-snug"
+        className="ui-control-sm flex w-full justify-start text-left leading-snug"
         aria-expanded={open}
         aria-description={m.thread_reply_parent()}
         aria-controls={regionId}

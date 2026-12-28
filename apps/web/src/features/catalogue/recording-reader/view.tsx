@@ -256,7 +256,7 @@ function FieldGroup({
                         data-statement={fact.id}
                         data-recording-statement={fact.id}
                         tabIndex={-1}
-                        className="grid min-w-0 items-start gap-y-2 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring grid-cols-[minmax(0,1fr)_fit-content(38%)] gap-x-3"
+                        className="grid min-w-0 items-start gap-y-2 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                       >
                         <div id={recordingStatementDomId(fact.id) + '-value'} className="min-w-0">
                           <MusicFact statement={fact} locale={locale}>
@@ -277,7 +277,7 @@ function FieldGroup({
                         {!inSubject && (
                           <button
                             type="button"
-                            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-1 text-sm text-muted-foreground hover:bg-muted focus-visible:ring-2"
+                            className="inline-flex min-h-11 w-full items-center justify-start gap-1 rounded-md text-sm text-muted-foreground hover:bg-muted focus-visible:ring-2"
                             aria-describedby={recordingStatementDomId(fact.id) + '-value'}
                             aria-expanded={selected}
                             aria-controls={selected ? 'recording-fact-inspection' : undefined}

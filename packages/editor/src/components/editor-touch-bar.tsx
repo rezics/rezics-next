@@ -122,6 +122,7 @@ export function EditorTouchBar({
   onTable,
   upload,
   docked,
+  keyboardVisible = docked,
   preset,
   moves = [],
   embedded = false,
@@ -136,6 +137,7 @@ export function EditorTouchBar({
   onTable?: () => void;
   upload: boolean;
   docked: boolean;
+  keyboardVisible?: boolean;
   preset: EditorPreset;
   moves?: readonly EditorProductCommand[];
   embedded?: boolean;
@@ -180,7 +182,7 @@ export function EditorTouchBar({
     ...listCommands.map((command) => command.id),
     ...(compact && blockCommands.length ? ['blocks'] : []),
     ...(showInsert ? ['insert'] : []),
-    ...(docked ? ['hideKeyboard'] : []),
+    ...(keyboardVisible ? ['hideKeyboard'] : []),
   ];
   const defaultEntry = availableTabStops.includes(defaultTabStop) ? defaultTabStop : availableTabStops[0];
   const activeTabStop = availableTabStops.includes(tabStop) ? tabStop : defaultEntry;
@@ -423,7 +425,7 @@ export function EditorTouchBar({
             {compact && blockCommands.length ? blockPicker('blocks') : null}
           </div>
           {showInsert ? <div className="flex shrink-0 items-center border-s ps-1">{blockPicker('insert')}</div> : null}
-          {docked
+          {keyboardVisible
             ? barControl(
                 'hideKeyboard',
                 labels.hideKeyboard,

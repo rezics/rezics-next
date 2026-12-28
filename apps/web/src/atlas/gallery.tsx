@@ -1,5 +1,4 @@
 import type { AtlasCard, AtlasQuery } from '@rezics/document/atlas';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { identityPeers } from '@rezics/ui/short-identifier';
@@ -100,12 +99,19 @@ function Filters({ query, change }: GalleryProps & { change: Change }) {
           </Button>
         </div>
       ) : (
-        <details className="min-w-0 max-w-md space-y-2 open:w-full">
-          <NativeDisclosureSummary className="ui-touch-target inline-flex w-fit cursor-pointer items-center py-1 text-sm font-medium">
+        <Dialog>
+          <DialogTrigger
+            render={
+              <Button type="button" variant="ghost" className="ui-control-sm h-auto max-w-full whitespace-normal" />
+            }
+          >
             {m.atlas_gallery_filter()}
-          </NativeDisclosureSummary>
-          <PickSubject choose={(id) => change(firstPage(query, query.q, id))} />
-        </details>
+          </DialogTrigger>
+          <DialogContent className="@container gap-3 sm:max-w-2xl">
+            <DialogTitle>{m.atlas_gallery_filter()}</DialogTitle>
+            <PickSubject choose={(id) => change(firstPage(query, query.q, id))} />
+          </DialogContent>
+        </Dialog>
       )}
       {query.q || query.subjectId ? (
         <Button

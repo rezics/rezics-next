@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -314,49 +315,59 @@ export function SelectionOrder({
                         </span>
                         <SectionText row={row} locale={locale} format={format} />
                         {count > 1 && (
-                          <Button
-                            type="button"
-                            className="ui-control"
-                            variant="ghost"
-                            disabled={disabled}
-                            data-position={position}
-                            aria-expanded={moving === position}
-                            aria-label={m.studio_book_move_to({}, { locale }) + ' ' + label}
-                            onClick={() => {
-                              setMoving(moving === position ? undefined : position);
+                          <Dialog
+                            open={moving === position}
+                            onOpenChange={(open) => {
+                              setMoving(open ? position : undefined);
                               setTarget('');
                             }}
                           >
-                            {m.studio_book_move_to({}, { locale })}
-                          </Button>
+                            <DialogTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  className="ui-control"
+                                  variant="ghost"
+                                  disabled={disabled}
+                                  data-position={position}
+                                  aria-label={m.studio_book_move_to({}, { locale }) + ' ' + label}
+                                />
+                              }
+                            >
+                              {m.studio_book_move_to({}, { locale })}
+                            </DialogTrigger>
+                            <DialogContent className="gap-3">
+                              <DialogTitle>
+                                {m.studio_book_move_to({}, { locale })} · <bdi>{label}</bdi>
+                              </DialogTitle>
+                              <form
+                                className="flex flex-wrap items-end gap-2 pb-3"
+                                onSubmit={(event) => {
+                                  event.preventDefault();
+                                  move(position);
+                                }}
+                              >
+                                <label className="grid gap-1">
+                                  {copy.sequence} · 1–{count}
+                                  <Input
+                                    autoFocus
+                                    autoComplete="off"
+                                    inputMode="numeric"
+                                    maxLength={4}
+                                    aria-invalid={!!target && !valid}
+                                    value={target}
+                                    className="w-24"
+                                    onChange={(event) => setTarget(event.target.value)}
+                                  />
+                                </label>
+                                <Button type="submit" className="ui-control" disabled={disabled || !valid}>
+                                  {m.editor_apply({}, { locale })}
+                                </Button>
+                              </form>
+                            </DialogContent>
+                          </Dialog>
                         )}
                       </div>
-                      {moving === position && (
-                        <form
-                          className="flex flex-wrap items-end gap-2 pb-3"
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            move(position);
-                          }}
-                        >
-                          <label className="grid gap-1">
-                            {copy.sequence} · 1–{count}
-                            <Input
-                              autoFocus
-                              autoComplete="off"
-                              inputMode="numeric"
-                              maxLength={4}
-                              aria-invalid={!!target && !valid}
-                              value={target}
-                              className="w-24"
-                              onChange={(event) => setTarget(event.target.value)}
-                            />
-                          </label>
-                          <Button type="submit" className="ui-control" disabled={disabled || !valid}>
-                            {m.editor_apply({}, { locale })}
-                          </Button>
-                        </form>
-                      )}
                     </li>
                   );
                 })}

@@ -280,11 +280,12 @@ test('unknown subjects are undisclosed as 404 and only rated readable population
   const first = await json(await request(`/v1/subjects/${subjectId}/ratings/populations?question=${standardQuestion}`));
   expect(first.populations).toHaveLength(20);
   expect(first.next).toEqual(expect.any(String));
-  const second = await json(
-    await request(
-      `/v1/subjects/${subjectId}/ratings/populations?question=${standardQuestion}&cursor=${encodeURIComponent(first.next)}`,
-    ),
+  const next = `/v1/subjects/${subjectId}/ratings/populations?question=${standardQuestion}&cursor=${encodeURIComponent(first.next)}`;
+  const signedOut = await app.handle(
+    new Request('http://kernel.test' + next, { headers: { 'x-request-id': 'rating-aggregate-http' } }),
   );
+  expect((await json(signedOut, 400)).code).toBe('invalid_cursor');
+  const second = await json(await request(next));
   expect(second.next).toBeNull();
   const all = [...first.populations, ...second.populations];
   expect(all).toHaveLength(22);

@@ -810,7 +810,7 @@ export const Join: Story = {
     await expect(notifications).toBeVisible();
     const membership = view.getByRole('region', { name: m.realm_membership_label() });
     await expect(membership).toHaveFocus();
-    const guide = within(membership).getByText(m.gapwelcome_title()).closest('details')!;
+    const guide = view.getByText(m.gapwelcome_title()).closest('details')!;
     await expect(guide).toHaveAttribute('open');
     await expect(within(guide).getByText(interfaceThreadTitle)).toBeVisible();
   },

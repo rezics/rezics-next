@@ -1,3 +1,4 @@
+import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { choiceLabels, Reference, ChoiceHint, searchPrefixes } from './references';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { useEffect, useMemo, useState } from 'react';
@@ -428,44 +429,41 @@ function Comparison({
     return (
       <ul className="divide-y">
         {entries.map(({ id, first, change, actionable }) => (
-          <li key={id} className="grid gap-4 py-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <Label className="min-h-10 leading-snug">
-                  {actionable && writable(view, profile, id) && (
-                    <Checkbox
-                      checked={picked.includes(id)}
-                      aria-label={[timeline.select, first.value.title, hints.get(id)].filter(Boolean).join(' ')}
-                      onCheckedChange={(checked) =>
-                        setSelected(checked ? [...selected, id] : selected.filter((i) => i !== id))
-                      }
-                    />
+          <li key={id} className="grid min-w-0 gap-1 py-2">
+            <Label className="min-h-10 leading-snug">
+              {actionable && writable(view, profile, id) && (
+                <Checkbox
+                  checked={picked.includes(id)}
+                  aria-label={[timeline.select, first.value.title, hints.get(id)].filter(Boolean).join(' ')}
+                  onCheckedChange={(checked) =>
+                    setSelected(checked ? [...selected, id] : selected.filter((i) => i !== id))
+                  }
+                />
+              )}
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {first.value.title}
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {kinds[first.value.kind]} · {change}
+                  {first.deleted && change !== timeline.untrashed && ' · ' + items.deleted}
+                  {hints.has(id) && (
+                    <>
+                      {' '}
+                      · <ChoiceHint item={hints.get(id)} />
+                    </>
                   )}
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    {first.value.title}
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {kinds[first.value.kind]} · {change}
-                      {first.deleted && change !== timeline.untrashed && ' · ' + items.deleted}
-                      {hints.has(id) && (
-                        <>
-                          {' '}
-                          · <ChoiceHint item={hints.get(id)} />
-                        </>
-                      )}
-                    </span>
-                  </span>
-                </Label>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="ui-control-sm"
-                aria-expanded={expanded === id}
-                onClick={() => setExpanded(expanded === id ? '' : id)}
-              >
-                {expanded === id ? timeline.hide : timeline.compare}
-              </Button>
-            </div>
+                </span>
+              </span>
+            </Label>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ui-control-sm w-full justify-start"
+              aria-expanded={expanded === id}
+              onClick={() => setExpanded(expanded === id ? '' : id)}
+            >
+              <ChevronRight aria-hidden className={expanded === id ? 'rotate-90' : ''} />
+              {expanded === id ? timeline.hide : timeline.compare}
+            </Button>
             {expanded === id && (
               <VersionsPanel
                 view={view}
@@ -538,12 +536,7 @@ function Comparison({
           </Button>
         )}
       </section>
-      <div className="flex flex-wrap items-start gap-3">
-        {moment.entries.length > 0 && (
-          <Button variant="outline" aria-expanded={inspect} onClick={() => inspectChange(!inspect)}>
-            {inspect ? 'Hide edits' : 'See what changed'}
-          </Button>
-        )}
+      <div className="grid min-w-0 gap-1">
         <NativeDisclosure label={timeline.details}>
           <p>{stamp(moment)}</p>
           <p>
@@ -568,8 +561,19 @@ function Comparison({
               </p>
             ))}
         </NativeDisclosure>
+        {moment.entries.length > 0 && (
+          <Button
+            variant="outline"
+            className="ui-control w-full justify-start"
+            aria-expanded={inspect}
+            onClick={() => inspectChange(!inspect)}
+          >
+            <ChevronRight aria-hidden className={inspect ? 'rotate-90' : ''} />
+            {inspect ? 'Hide edits' : 'See what changed'}
+          </Button>
+        )}
+        {inspect && <ChangeRecord view={view} moment={moment} past={past} />}
       </div>
-      {inspect && <ChangeRecord view={view} moment={moment} past={past} />}
       {restored && <p role="status">{timeline.success}</p>}
       <section>
         <h2 className="text-lg font-semibold">{timeline.differences}</h2>
@@ -617,7 +621,6 @@ function Comparison({
 
 export function History({ view, profile, devices }: { view: View; profile: string; devices: KnownDevice[] }) {
   const [id, setId] = useState<string>();
-  const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({ item: '', device: '', actor: '' });
   const [time, setTime] = useState('');
   const [pendingOnly, local] = useState(false);
@@ -701,10 +704,53 @@ export function History({ view, profile, devices }: { view: View; profile: strin
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{timeline.history}</h1>
         {!!view.total && (
-          <Button variant="outline" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
-            {timeline.filters}
-            {activeFilters > 0 && ' · ' + activeFilters}
-          </Button>
+          <Popover>
+            <PopoverTrigger render={<Button variant="outline" />}>
+              {timeline.filters}
+              {activeFilters > 0 && ' · ' + activeFilters}
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              aria-label={timeline.filters}
+              className="max-h-[min(80dvh,var(--available-height))] w-lg max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain"
+            >
+              <FormFields className="sm:grid-cols-2">
+                {(['item', 'actor', 'device'] as const).map((field) => (
+                  <ChoiceField
+                    key={field}
+                    label={timeline[field]}
+                    value={filters[field]}
+                    items={[
+                      { value: '', label: timeline.any },
+                      ...[...choices[field]].map(([value, label]) => ({ value, label })),
+                    ]}
+                    onValueChange={(value) => {
+                      setPages([]);
+                      setFilters({ ...filters, [field]: value });
+                      setTime('');
+                      setId(undefined);
+                    }}
+                  />
+                ))}
+                <Field
+                  label={timeline.time}
+                  type="datetime-local"
+                  step="0.001"
+                  hint={
+                    view.published
+                      ? 'Uses the time each change reached Sync. Pending changes stay separate.'
+                      : 'Uses the time saved on this device.'
+                  }
+                  value={time}
+                  onChange={(event) => {
+                    setTime(event.target.value);
+                    local(false);
+                    turn([]);
+                  }}
+                />
+              </FormFields>
+            </PopoverContent>
+          </Popover>
         )}
       </header>
       {partitioned && (
@@ -731,43 +777,6 @@ export function History({ view, profile, devices }: { view: View; profile: strin
             On this device · {view.queued}
           </Button>
         </div>
-      )}
-      {!!view.total && showFilters && (
-        <FormFields className="sm:grid-cols-2">
-          {(['item', 'actor', 'device'] as const).map((field) => (
-            <ChoiceField
-              key={field}
-              label={timeline[field]}
-              value={filters[field]}
-              items={[
-                { value: '', label: timeline.any },
-                ...[...choices[field]].map(([value, label]) => ({ value, label })),
-              ]}
-              onValueChange={(value) => {
-                setPages([]);
-                setFilters({ ...filters, [field]: value });
-                setTime('');
-                setId(undefined);
-              }}
-            />
-          ))}
-          <Field
-            label={timeline.time}
-            type="datetime-local"
-            step="0.001"
-            hint={
-              view.published
-                ? 'Uses the time each change reached Sync. Pending changes stay separate.'
-                : 'Uses the time saved on this device.'
-            }
-            value={time}
-            onChange={(event) => {
-              setTime(event.target.value);
-              local(false);
-              turn([]);
-            }}
-          />
-        </FormFields>
       )}
       {(!!pages.length || next !== undefined) && (
         <div className="flex items-center gap-2">

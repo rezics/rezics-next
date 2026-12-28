@@ -2838,17 +2838,15 @@ function CollectionPageLifetime({
                     if (transfer === null) setMemberOrder(memberId, after);
                   }}
                   onBoundaryMove={boundaryAdmitted ? moveToBoundary : undefined}
-                  openApplications={
-                    isCurrent('collection_member.update') && applicationMemberId === undefined
-                      ? setApplicationMemberId
-                      : undefined
-                  }
+                  openApplications={isCurrent('collection_member.update') ? setApplicationMemberId : undefined}
                   renderApplications={
                     isCurrent('collection_member.update')
-                      ? (memberId) =>
+                      ? (memberId, context, menu) =>
                           applicationMemberId === memberId ? (
                             <SubjectApplicationsEditor
                               key={memberId}
+                              context={context}
+                              finalFocus={menu}
                               target={{ scope: 'collection', collectionId: page.id, memberId }}
                               csrf={() =>
                                 isCurrent('collection_member.update')
@@ -2890,12 +2888,25 @@ function CollectionPageLifetime({
               {editing ? filteredOccurrenceActions : null}
             </section>
           }
+          preview={
+            editing &&
+            ownerCurrent &&
+            !draftPage.filteredMembers && (
+              <CollectionDraftPreview
+                page={draftPage}
+                title={title}
+                description={description}
+                visibility={visibility}
+                members={saveDesiredMembers}
+              />
+            )
+          }
           metadata={
             editing && ownerCurrent ? (
               <aside
                 id="collection-edit-details"
                 tabIndex={-1}
-                className="flex min-w-0 scroll-mt-4 flex-wrap items-center gap-x-5 gap-y-1 text-sm [&>form:has(details[open])]:basis-full"
+                className="min-w-0 scroll-mt-4 text-sm"
                 aria-labelledby="collection-metadata-heading"
                 data-collection-authoring-details
               >
@@ -2966,16 +2977,7 @@ function CollectionPageLifetime({
                     </div>
                   </details>
                 </CollectionMetadataEditor>
-                {!draftPage.filteredMembers && (
-                  <CollectionDraftPreview
-                    page={draftPage}
-                    title={title}
-                    description={description}
-                    visibility={visibility}
-                    members={saveDesiredMembers}
-                  />
-                )}
-                <details className="min-w-0 open:basis-full" data-collection-advanced-settings>
+                <details className="min-w-0 border-t border-border" data-collection-advanced-settings>
                   <LibraryDisclosureSummary className="font-semibold">
                     {m.collection_workbench_secondary()}
                   </LibraryDisclosureSummary>

@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { isPopulationAddress } from './rating-population-value';
 
 export const POPULATION_LIMIT = 20;
-const REALM_TITLE_LIMIT = 1024;
+export const REALM_TITLE_LIMIT = 1024;
 export type RealmLabel = { id: string; name: string; address?: string };
 
 function realmLabel(id: string, value: unknown): RealmLabel | null {

@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { firstPickerPage, pickerPages, type PickerPosition } from '@rezics/ui/entity-picker-pages';
 import { Identifier } from './identifier';
@@ -20,7 +21,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
-import { ArrowDown, ArrowUp, Download, Package, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Download, Package, Search } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
@@ -119,6 +120,7 @@ function PackageList(props: PackagesProps) {
   );
   const [browse, setBrowse] = useState(false);
   const [importing, setImporting] = useState(false);
+  const importer = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState(allMods);
   const [notice, setNotice] = useState('');
   const [repaired, setRepaired] = useState<InstalledPackage>();
@@ -184,59 +186,92 @@ function PackageList(props: PackagesProps) {
     />
   );
 
+  const viewInstalled = useRef(false);
+  const installNotice = notice && (
+    <div className="actions">
+      <p role="status" className="muted wrap-anywhere">
+        {notice}
+      </p>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setNotice('');
+          setFilter(allMods);
+          if (browsing) {
+            viewInstalled.current = true;
+            setBrowse(false);
+          } else document.getElementById('installed-packages')?.focus();
+        }}
+      >
+        View installed mods
+      </Button>
+    </div>
+  );
+
   return (
     <div className="stack">
       {instanceId && minecraft ? (
         <section className="grid min-w-0 gap-3" aria-label="Add mods">
           <div className="actions">
-            <Button
-              aria-expanded={browsing}
-              disabled={importing || (!online.visible && !online.open)}
-              onClick={() => {
-                if (!online.visible) online.open?.();
-                setNotice('');
-                setBrowse(!browsing);
-                setImporting(false);
+            <Dialog
+              open={browsing}
+              onOpenChange={(open) => {
+                if (open) {
+                  viewInstalled.current = false;
+                  if (!online.visible) online.open?.();
+                  setNotice('');
+                }
+                setBrowse(open);
               }}
             >
-              <Search aria-hidden="true" />
-              {browsing ? 'Close mod browser' : online.visible ? 'Find mods' : 'Browse mods online'}
-            </Button>
+              <DialogTrigger disabled={importing || (!online.visible && !online.open)} render={<Button />}>
+                <Search aria-hidden="true" />
+                {online.visible ? 'Find mods' : 'Browse mods online'}
+              </DialogTrigger>
+              <DialogContent
+                finalFocus={() => (viewInstalled.current ? document.getElementById('installed-packages') : true)}
+                className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto overscroll-contain sm:max-w-3xl"
+              >
+                <DialogTitle className="pe-6 leading-snug wrap-anywhere">
+                  Find mods for <bdi>{target}</bdi>
+                </DialogTitle>
+                {browsing && installNotice}
+                {minecraft.loader === 'fabric' ? (
+                  <Tabs defaultValue="modrinth">
+                    <TabsList aria-label="Mod source">
+                      <TabsTrigger value="modrinth">Modrinth</TabsTrigger>
+                      <TabsTrigger value="rezics">REZICS</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="modrinth">{modrinth}</TabsContent>
+                    <TabsContent value="rezics">
+                      <p className="muted">Check each Fabric release for Minecraft {minecraft.version}.</p>
+                      {catalog}
+                    </TabsContent>
+                  </Tabs>
+                ) : (
+                  modrinth
+                )}
+              </DialogContent>
+            </Dialog>
             <Button
+              ref={importer}
               variant="outline"
               disabled={locked || importing}
-              aria-expanded={importing}
+              aria-haspopup="dialog"
               onClick={() => {
                 setNotice('');
                 setImporting(true);
-                setBrowse(false);
               }}
             >
               <Download aria-hidden="true" /> Import JAR
             </Button>
             {!online.visible && !online.open && <span className="muted">Reconnect for provider downloads.</span>}
           </div>
-          {notice && (
-            <div className="actions">
-              <p role="status" className="muted wrap-anywhere">
-                {notice}
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setNotice('');
-                  setFilter(allMods);
-                  setBrowse(false);
-                  document.getElementById('installed-packages')?.focus();
-                }}
-              >
-                View installed mods
-              </Button>
-            </div>
-          )}
+          {!browsing && installNotice}
           {importing && (
             <MinecraftJarImport
+              trigger={importer}
               api={api}
               locked={locked}
               minecraft={minecraft}
@@ -250,28 +285,6 @@ function PackageList(props: PackagesProps) {
                 refreshInstalled();
               }}
             />
-          )}
-          {browsing && (
-            <section className="grid min-w-0 gap-3 border-b pb-4" aria-labelledby="browse-packages">
-              <h2 id="browse-packages">
-                Find mods for <bdi>{target}</bdi>
-              </h2>
-              {minecraft.loader === 'fabric' ? (
-                <Tabs defaultValue="modrinth">
-                  <TabsList aria-label="Mod source">
-                    <TabsTrigger value="modrinth">Modrinth</TabsTrigger>
-                    <TabsTrigger value="rezics">REZICS</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="modrinth">{modrinth}</TabsContent>
-                  <TabsContent value="rezics">
-                    <p className="muted">Check each Fabric release for Minecraft {minecraft.version}.</p>
-                    {catalog}
-                  </TabsContent>
-                </Tabs>
-              ) : (
-                modrinth
-              )}
-            </section>
           )}
         </section>
       ) : (
@@ -509,15 +522,46 @@ function InstalledRow({
         <div className="actions">
           {orderControls}
           {editable && item.source !== 'local' && (
-            <Button
-              variant="outline"
-              aria-label={instanceId ? 'Versions for ' + item.title : undefined}
-              aria-expanded={versionsOpen}
-              disabled={pending || !!review}
-              onClick={() => setVersionsOpen((previous) => !previous)}
-            >
-              Versions
-            </Button>
+            <Dialog open={versionsOpen} onOpenChange={setVersionsOpen}>
+              <DialogTrigger
+                disabled={pending || !!review}
+                aria-label={instanceId ? 'Versions for ' + item.title : undefined}
+                render={<Button variant="outline" />}
+              >
+                Versions
+              </DialogTrigger>
+              <DialogContent className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto overscroll-contain sm:max-w-2xl">
+                <DialogTitle className="pe-6 leading-snug wrap-anywhere">
+                  Versions for <bdi>{item.title}</bdi>
+                </DialogTitle>
+                {item.source === 'rezics' && (
+                  <ReleaseVersions
+                    packageId={item.id}
+                    browser={{
+                      kind: instanceId ? 'minecraft-mod' : 'overlay-panel',
+                      api,
+                      instanceId,
+                      gameVersion,
+                      target,
+                      installed: [item],
+                      locked: locked || pending,
+                      onInstall: onChange,
+                    }}
+                  />
+                )}
+                {instanceId && item.source === 'modrinth' && (
+                  <ModrinthVersions
+                    api={api}
+                    instanceId={instanceId}
+                    target={target}
+                    project={{ id: item.id.slice('modrinth:'.length), title: item.title }}
+                    installedReleaseId={item.releaseId}
+                    locked={locked || pending}
+                    onInstall={onChange}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
           )}
           {instanceId && item.fileIssue && item.fileIssue !== 'unavailable' && item.modDetails && (
             <>
@@ -585,44 +629,21 @@ function InstalledRow({
       </div>
       {requirements}
       {instanceId && <ModDetails item={item} installed={installed} />}
-      {instanceId && item.fileIssue && item.fileIssue !== 'unavailable' && (
-        !item.modDetails ? (
+      {instanceId &&
+        item.fileIssue &&
+        item.fileIssue !== 'unavailable' &&
+        (!item.modDetails ? (
           <p className="muted">Mod details are missing. Uninstall and review a fresh installation.</p>
-        ) : item.source !== 'local' && (
-          <p className="muted">
-            Use the exact original JAR to keep this release and its dependencies. Launcher checks the file before
-            replacing it.
-          </p>
-        )
-      )}
+        ) : (
+          item.source !== 'local' && (
+            <p className="muted">
+              Use the exact original JAR to keep this release and its dependencies. Launcher checks the file before
+              replacing it.
+            </p>
+          )
+        ))}
       {item.fileIssue === 'unavailable' && (
         <p className="muted">Check the mod file’s permissions and remove any file link before repairing.</p>
-      )}
-      {editable && versionsOpen && item.source === 'rezics' && (
-        <ReleaseVersions
-          packageId={item.id}
-          browser={{
-            kind: instanceId ? 'minecraft-mod' : 'overlay-panel',
-            api,
-            instanceId,
-            gameVersion,
-            target,
-            installed: [item],
-            locked: locked || pending,
-            onInstall: onChange,
-          }}
-        />
-      )}
-      {editable && versionsOpen && instanceId && item.source === 'modrinth' && (
-        <ModrinthVersions
-          api={api}
-          instanceId={instanceId}
-          target={target}
-          project={{ id: item.id.slice('modrinth:'.length), title: item.title }}
-          installedReleaseId={item.releaseId}
-          locked={locked || pending}
-          onInstall={onChange}
-        />
       )}
       <Failure error={action.error} />
       {repair.pending && <Pending>Repairing package…</Pending>}
@@ -666,10 +687,7 @@ function ModStateReview({
   done: () => void;
 }) {
   const action = useAction();
-  const heading = useId();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const [review, setReview] = useState(initial);
-  useEffect(() => headingRef.current?.focus(), []);
 
   function refresh() {
     void action.run(async () => {
@@ -680,41 +698,50 @@ function ModStateReview({
   }
 
   return (
-    <section className="grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
-      <h4 className="text-sm font-semibold" id={heading} ref={headingRef} tabIndex={-1}>
-        {review.enabled ? 'Review enabling required mods' : 'Review disabling dependent mods'}
-      </h4>
-      {target && (
-        <p className="muted wrap-anywhere">
-          <bdi>{target}</bdi>
-        </p>
-      )}
-      <ul className="divide-y divide-border text-sm" aria-label="Affected mods">
-        {review.changes.map(({ id, title, version }) => (
-          <li key={id} className="py-1.5 wrap-anywhere">
-            <MetaLine items={[title, version]} />
-          </li>
-        ))}
-      </ul>
-      {action.pending && <Pending>Updating mod state…</Pending>}
-      <Failure error={action.error} retry={locked ? undefined : refresh} />
-      <div className="actions">
-        <Button variant="ghost" disabled={action.pending} onClick={cancel}>
-          Cancel
-        </Button>
-        <Button
-          disabled={locked || action.pending || Boolean(action.error)}
-          onClick={() =>
-            void action.run(async () => {
-              await api.applyModState(instanceId, packageId, review.enabled, review.revision);
-              done();
-            })
-          }
-        >
-          {review.enabled ? 'Enable' : 'Disable'} {review.changes.length} {review.changes.length === 1 ? 'mod' : 'mods'}
-        </Button>
-      </div>
-    </section>
+    <Dialog
+      open
+      disablePointerDismissal
+      onOpenChange={(open) => {
+        if (!open && !action.pending) cancel();
+      }}
+    >
+      <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto sm:max-w-xl">
+        <DialogTitle>
+          {review.enabled ? 'Review enabling required mods' : 'Review disabling dependent mods'}
+        </DialogTitle>
+        {target && (
+          <p className="muted wrap-anywhere">
+            <bdi>{target}</bdi>
+          </p>
+        )}
+        <ul className="divide-y divide-border text-sm" aria-label="Affected mods">
+          {review.changes.map(({ id, title, version }) => (
+            <li key={id} className="py-1.5 wrap-anywhere">
+              <MetaLine items={[title, version]} />
+            </li>
+          ))}
+        </ul>
+        {action.pending && <Pending>Updating mod state…</Pending>}
+        <Failure error={action.error} retry={locked ? undefined : refresh} />
+        <div className="actions">
+          <Button variant="ghost" disabled={action.pending} onClick={cancel}>
+            Cancel
+          </Button>
+          <Button
+            disabled={locked || action.pending || Boolean(action.error)}
+            onClick={() =>
+              void action.run(async () => {
+                await api.applyModState(instanceId, packageId, review.enabled, review.revision);
+                done();
+              })
+            }
+          >
+            {review.enabled ? 'Enable' : 'Disable'} {review.changes.length}{' '}
+            {review.changes.length === 1 ? 'mod' : 'mods'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -823,16 +850,19 @@ function CatalogBrowser(props: CatalogBrowserProps) {
                     <Badge variant="secondary">Installed here</Badge>
                   )}
                 </div>
-                <Button
-                  variant="outline"
-                  aria-expanded={selected?.id === item.id}
-                  aria-label={kind === 'minecraft-mod' ? 'Versions for ' + item.title : undefined}
-                  disabled={packages.pending}
-                  onClick={() => setSelected((current) => (current?.id === item.id ? undefined : item))}
-                >
-                  Versions
-                </Button>
               </div>
+              <Button
+                className="mb-2 w-full justify-start"
+                size="sm"
+                variant="ghost"
+                aria-expanded={selected?.id === item.id}
+                aria-label={kind === 'minecraft-mod' ? 'Versions for ' + item.title : undefined}
+                disabled={packages.pending}
+                onClick={() => setSelected((current) => (current?.id === item.id ? undefined : item))}
+              >
+                <ChevronRight aria-hidden className={selected?.id === item.id ? 'rotate-90' : ''} />
+                Versions
+              </Button>
               {selected?.id === item.id && <ReleaseVersions browser={props} packageId={item.id} />}
             </li>
           ))}
@@ -925,7 +955,7 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                           (peers.has(release.id) ? ' ' + shortenIdentifier(release.id, peers.get(release.id)) : '')
                         : undefined
                     }
-                    aria-expanded={selected === release.id}
+                    aria-haspopup="dialog"
                     aria-disabled={selected === release.id || undefined}
                     disabled={
                       releases.pending ||
@@ -1123,16 +1153,19 @@ function ModrinthBrowser({
                     <Badge variant="secondary">Installed here</Badge>
                   )}
                 </div>
-                <Button
-                  variant="outline"
-                  aria-expanded={selected?.id === mod.id}
-                  aria-label={'Versions for ' + mod.title + (paged || peers.has(mod.id) ? ' ' + mod.id : '')}
-                  disabled={mods.pending}
-                  onClick={() => setSelected((current) => (current?.id === mod.id ? undefined : mod))}
-                >
-                  Versions
-                </Button>
               </div>
+              <Button
+                className="mb-2 w-full justify-start"
+                size="sm"
+                variant="ghost"
+                aria-expanded={selected?.id === mod.id}
+                aria-label={'Versions for ' + mod.title + (paged || peers.has(mod.id) ? ' ' + mod.id : '')}
+                disabled={mods.pending}
+                onClick={() => setSelected((current) => (current?.id === mod.id ? undefined : mod))}
+              >
+                <ChevronRight aria-hidden className={selected?.id === mod.id ? 'rotate-90' : ''} />
+                Versions
+              </Button>
               {selected?.id === mod.id && (
                 <ModrinthVersions
                   api={api}
@@ -1324,7 +1357,7 @@ function ModrinthVersions({
                   release.version +
                   (peers.has(release.id) ? ' ' + shortenIdentifier(release.id, peers.get(release.id)) : '')
                 }
-                aria-expanded={selected === release.id}
+                aria-haspopup="dialog"
                 aria-disabled={selected === release.id || undefined}
                 disabled={locked || (selected !== undefined && selected !== release.id)}
                 onClick={() => setSelected(release.id)}

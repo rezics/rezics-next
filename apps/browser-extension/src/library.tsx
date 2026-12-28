@@ -9,6 +9,7 @@ import {
   Archive,
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   ClipboardPaste,
   FileUp,
   HardDrive,
@@ -428,30 +429,29 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
               </h2>
             }
             actions={
-              <>
-                {!!rows.size && (
-                  <Button
-                    size="sm"
-                    className="ui-control-sm"
-                    variant="outline"
-                    aria-expanded={importing}
-                    onClick={() => showImport(!importing)}
-                  >
-                    Import
-                  </Button>
-                )}
-                <Button
-                  className="ui-touch-target"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Refresh locally saved items"
-                  onClick={() => void act(refresh)}
-                >
-                  <RefreshCw />
-                </Button>
-              </>
+              <Button
+                className="ui-touch-target"
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Refresh locally saved items"
+                onClick={() => void act(refresh)}
+              >
+                <RefreshCw />
+              </Button>
             }
           />
+        )}
+        {!!rows.size && !managing && (
+          <Button
+            size="sm"
+            className="ui-control-sm w-full justify-start"
+            variant="outline"
+            aria-expanded={importing}
+            onClick={() => showImport(!importing)}
+          >
+            <ChevronDown className={importing ? 'rotate-180' : ''} />
+            Import
+          </Button>
         )}
         <div hidden={managing || (!!rows.size && !importing)}>
           <ImportBox read={read} busy={busy} />

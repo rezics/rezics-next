@@ -315,9 +315,10 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
   await userEvent.click(form.getByRole('button', { name: m.realm_picker_choose() }));
-  await userEvent.click(await form.findByRole('button', { name: m.realms_more() }));
-  await chooseSelectOptionByName(await form.findByRole('combobox', { name: m.realm_picker_browse() }), /^Fiction\b/);
-  await userEvent.click(form.getByRole('button', { name: m.home_realm_select() }));
+  const picker = within(canvasElement.ownerDocument.body);
+  await userEvent.click(await picker.findByRole('button', { name: m.realms_more() }));
+  await chooseSelectOptionByName(await picker.findByRole('combobox', { name: m.realm_picker_browse() }), /^Fiction\b/);
+  await userEvent.click(picker.getByRole('button', { name: m.home_realm_select() }));
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_title() }), 'Before the first save');
   const editor = form.getByRole('textbox', { name: m.studio_account_body() });
   const clipboardData = new DataTransfer();
@@ -443,8 +444,9 @@ export const UncertainIntent: Story = {
     const locale = getLocale();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_picker_choose() }));
-    await userEvent.type(canvas.getByRole('textbox', { name: m.realm_picker_input() }), 'fiction{Enter}');
-    await userEvent.click(await canvas.findByRole('button', { name: m.home_realm_select() }));
+    const picker = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await picker.findByRole('textbox', { name: m.realm_picker_input() }), 'fiction{Enter}');
+    await userEvent.click(await picker.findByRole('button', { name: m.home_realm_select() }));
     await userEvent.type(
       await canvas.findByRole('textbox', { name: m.studio_account_title({}, { locale }) }),
       'A response was lost',

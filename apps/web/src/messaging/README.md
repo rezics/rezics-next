@@ -101,6 +101,7 @@ active members with a visible label and a loaded message body. Keep the displaye
 Omit indistinguishable labels, including those that collide with the reader or generic choices. Anyone still
 searches all disclosed bodies. An unknown sender has no individual filter. No directory or profile lookup runs.
 
+Keep the finder just below the controls so Load older messages stays available during a search.
 Load older messages moves the search into earlier pages. A selection follows its message ID and text
 offset through prepends and clears when that occurrence disappears. If the last load removes the focused
 button, return focus to the finder. Closing the finder or replacing the reader, membership or session discards

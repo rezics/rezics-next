@@ -24,31 +24,35 @@ function preventPickerSubmit(event: KeyboardEvent<HTMLInputElement>) {
 }
 
 export function ContextIdentity({ value, peers }: { value: ContextResolution; peers: string[] }) {
+  const labelId = useId();
   const [expanded, setExpanded] = useState(false);
   const label = value.phase === 'ready' ? value.choice?.label : null;
   const showLabel = label && label !== value.id;
   return (
     <div className="min-w-0 wrap-anywhere [&_button]:min-h-11 [&_button]:min-w-11">
-      {showLabel && (
-        <p className="text-sm font-medium">
-          <bdi className={!expanded && label.length > 48 ? 'line-clamp-2' : undefined}>{label}</bdi>
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-x-2">
-        <ResourceIdentifier value={value.id} peers={peers} />
-        {showLabel && label.length > 48 && (
-          <Button
+      {showLabel &&
+        (label.length > 48 ? (
+          <button
             type="button"
-            variant="ghost"
-            className="min-h-11"
-            size="sm"
+            className="grid min-h-11 w-full min-w-0 gap-1 rounded-sm text-start text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
             aria-expanded={expanded}
+            aria-label={expanded ? m.disclosure_show_less() : m.disclosure_show_more()}
+            aria-describedby={labelId}
             onClick={() => setExpanded(!expanded)}
           >
-            {expanded ? m.disclosure_show_less() : m.disclosure_show_more()}
-          </Button>
-        )}
-      </div>
+            <bdi id={labelId} className={expanded ? undefined : 'line-clamp-2'}>
+              {label}
+            </bdi>
+            <span className="text-primary underline underline-offset-4">
+              {expanded ? m.disclosure_show_less() : m.disclosure_show_more()}
+            </span>
+          </button>
+        ) : (
+          <p className="text-sm font-medium">
+            <bdi>{label}</bdi>
+          </p>
+        ))}
+      <ResourceIdentifier value={value.id} peers={peers} />
     </div>
   );
 }

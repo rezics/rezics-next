@@ -18,6 +18,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -789,18 +790,18 @@ function AlbumProfileCreateLive({
             />
           </fieldset>
         </section>
-        <div className="min-w-0 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        <div className="relative min-w-0 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
           {!metadataReady ? (
             <p role="alert">{m.album_missing({}, o)}</p>
           ) : (
-            <NativeDisclosure label={m.rw_works_scope({}, o)} className="open:w-full text-sm">
+            <AnchoredDisclosure label={m.rw_works_scope({}, o)}>
               <p className="max-w-prose">{m.album_grain({}, o)}</p>
               <p className="max-w-prose">{m.album_scope({}, o)}</p>
               <DefinitionGuideLink
                 locale={locale}
                 address={{ type: albumType, returnTo: '/' + locale + '/catalogue/album' }}
               />
-            </NativeDisclosure>
+            </AnchoredDisclosure>
           )}
           <Button
             className="ui-control px-0 text-sm"

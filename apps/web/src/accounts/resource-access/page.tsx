@@ -897,52 +897,51 @@ function ResourceAccessEditor({
                   {m.access_current_grants()}
                 </h2>
                 {page && (
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-11 min-w-11"
-                      size="icon"
-                      title={m.access_reload()}
-                      aria-label={m.access_reload()}
-                      aria-disabled={state.busy}
-                      onClick={() => {
-                        if (state.busy) return;
-                        setRevoke(null);
-                        void controller.reload();
-                      }}
-                    >
-                      <RefreshCw aria-hidden="true" />
-                    </Button>
-                    {canAdd(page) && (
-                      <Button
-                        type="button"
-                        className={controlClass}
-                        disabled={state.busy || !!state.pending}
-                        onClick={(event) => addGrant(event.currentTarget, null)}
-                      >
-                        <Plus aria-hidden="true" />
-                        {m.access_add_grant()}
-                      </Button>
-                    )}
-                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 min-w-11"
+                    size="icon"
+                    title={m.access_reload()}
+                    aria-label={m.access_reload()}
+                    aria-disabled={state.busy}
+                    onClick={() => {
+                      if (state.busy) return;
+                      setRevoke(null);
+                      void controller.reload();
+                    }}
+                  >
+                    <RefreshCw aria-hidden="true" />
+                  </Button>
                 )}
               </div>
+              {page && canAdd(page) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control w-full justify-start"
+                  disabled={state.busy || !!state.pending}
+                  onClick={(event) => addGrant(event.currentTarget, null)}
+                >
+                  <Plus aria-hidden="true" />
+                  {m.access_add_grant()}
+                </Button>
+              )}
               {page && sameScope && !state.busy && !state.pending && (
                 <>
-                  {templates.length > 0 && !editing && !transferringGrant && (
+                  {templates.length > 0 && (
                     <details className="min-w-0 space-y-2">
                       <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-primary">
                         {m.staff_permissions_templates()}
                       </NativeDisclosureSummary>
                       <p className="max-w-prose text-sm text-muted-foreground">{m.staff_permissions_template_help()}</p>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="grid min-w-0 gap-1">
                         {templates.map((template) => (
                           <Button
                             key={template.actions.join(',')}
                             type="button"
                             variant="outline"
-                            className="ui-control h-auto whitespace-normal"
+                            className="ui-control h-auto justify-start text-start whitespace-normal"
                             onClick={(event) => addGrant(event.currentTarget, template)}
                           >
                             {template.label}

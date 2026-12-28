@@ -1,4 +1,6 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Eye } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -15,9 +17,16 @@ export function words(count: number, locale: Locale) {
 export function SectionText({ row, locale, format }: { row: ExportSection; locale: Locale; format: ManuscriptFormat }) {
   const label = m.studio_revision_id({}, { locale });
   return (
-    <NativeDisclosure
-      className="flex-1"
-      label={
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button
+            className="ui-control h-auto min-w-0 flex-1 justify-start py-2 text-start whitespace-normal wrap-anywhere"
+            type="button"
+            variant="ghost"
+          />
+        }
+      >
         <span className="min-w-0 flex-1">
           <bdi>{sectionName(row, format)}</bdi>
           <span className="block text-xs font-normal text-muted-foreground">
@@ -26,22 +35,23 @@ export function SectionText({ row, locale, format }: { row: ExportSection; local
             {row.older && ' · ' + manuscriptCopy[locale].pinned}
           </span>
         </span>
-      }
-    >
-      <p
-        dir="auto"
-        className="max-h-[32dvh] overflow-auto font-serif text-base leading-relaxed whitespace-pre-wrap"
-        tabIndex={0}
-      >
-        {row.text}
-      </p>
-      {row.older && <p className="mt-2">{m.studio_point_manuscript_newer({}, { locale })}</p>}
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-        {!row.language && m.book_reader_language_unknown({}, { locale })}
-        <span>{row.licence === 'LicenseRef-rezics-terms' ? manuscriptCopy[locale].terms : row.licence}</span>
-        {label}
-        <ResourceIdentifier full label={label} value={row.revision} locale={locale} />
-      </div>
-    </NativeDisclosure>
+        <Eye aria-hidden />
+      </DialogTrigger>
+      <DialogContent className="gap-3 sm:max-w-2xl">
+        <DialogTitle>
+          <bdi>{sectionName(row, format)}</bdi>
+        </DialogTitle>
+        <p dir="auto" className="font-serif text-base leading-relaxed whitespace-pre-wrap">
+          {row.text}
+        </p>
+        {row.older && <p className="mt-2">{m.studio_point_manuscript_newer({}, { locale })}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          {!row.language && m.book_reader_language_unknown({}, { locale })}
+          <span>{row.licence === 'LicenseRef-rezics-terms' ? manuscriptCopy[locale].terms : row.licence}</span>
+          {label}
+          <ResourceIdentifier full label={label} value={row.revision} locale={locale} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

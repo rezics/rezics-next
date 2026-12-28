@@ -407,7 +407,7 @@ function StoryArcProfileLive({
                 </a>
               </WorkIdentity>
               {editable && (
-                <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                <div className="relative flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                   <Button
                     variant="outline"
                     className={callerActionClass}

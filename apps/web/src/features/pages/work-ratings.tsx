@@ -155,7 +155,7 @@ export function WorkRatings({
       onToggle={(event) => {
         if (event.currentTarget.open) setExplored(true);
       }}
-      className="min-w-0 open:basis-full"
+      className="min-w-0"
     >
       <DisclosureSummary className="min-h-10 w-fit max-w-full cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
         {m.rating_source_details({}, options)}
@@ -207,9 +207,9 @@ export function WorkRatings({
     </a>
   );
   const links = (details || advanced) && (
-    <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-1">
-      {details}
+    <div className="min-w-0">
       {advanced}
+      {details}
     </div>
   );
   // The Book chart and the Reviews filter share the same Global source, including when a prompt is available.

@@ -14,8 +14,8 @@ In full classification, plain tags can share a line. A collision, spoiler marker
 keeps the tag and its evidence in a separate row. The browse link describes that row's warning and
 weight. Citations and inspection links name the same tag and any distinguishing reference.
 Where the Subject slot can bind the disclosed association, a reader can inspect a repeated statement by
-its reference or compare namesakes with **Show meaning**. Keep both definitions visible while switching
-between reading and voting. The [Concept reader](../source-concept-explorer/index.ts) supplies each
+its reference or compare namesakes with **Show meaning**. Give the meaning and voting controls
+separate rows below the tag link. Keep both definitions visible while switching between reading and voting. The [Concept reader](../source-concept-explorer/index.ts) supplies each
 definition and its disclosed schemes on request. The overview stays compact.
 
 The overview shows six basic links. Categories initially uses the supplied

@@ -1,6 +1,8 @@
 import { ChevronRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '../../utils.ts';
+import { LocalPopoverContent } from '../local-popover-content.tsx';
+import { Popover, PopoverTrigger } from '../menu-triggers.tsx';
 
 type RailRow = {
   label: ReactNode;
@@ -91,10 +93,16 @@ export function LibraryRailGroup(
 ) {
   const id = useId();
   const { expanded = false, onExpandedChange, disclosureLabel, render, children } = props;
+  const host = useRef<HTMLElement>(null);
+  const focusMembers = useRef(false);
+  const returnToGroup = useRef(false);
   const opener = useRef<HTMLButtonElement | null>(null);
   // Closing a group above the new one can otherwise scroll its own disclosure out of sight.
   useLayoutEffect(() => {
-    if (expanded) opener.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (expanded) {
+      returnToGroup.current = false;
+      opener.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     opener.current = null;
   }, [expanded]);
   const toggle = onExpandedChange && {
@@ -114,25 +122,60 @@ export function LibraryRailGroup(
     />
   );
   const body = rowContent(props);
+  if (onExpandedChange && (render || props.actions)) {
+    const trigger = (
+      <PopoverTrigger
+        id={id}
+        aria-label={toggle?.['aria-label']}
+        className={cn(
+          render
+            ? 'flex min-h-8 w-6 shrink-0 items-center justify-center max-sm:size-11 pointer-coarse:size-11'
+            : 'flex items-center ps-1',
+          focus,
+        )}
+      >
+        {arrow}
+        {!render && body}
+      </PopoverTrigger>
+    );
+    return (
+      <section ref={host} data-slot="library-rail-group" className={cn('min-w-0 font-medium', props.className)}>
+        <Popover
+          open={expanded}
+          onOpenChange={(open, details) => {
+            focusMembers.current = open;
+            returnToGroup.current = !open && (details.reason === 'escape-key' || details.reason === 'close-press');
+            onExpandedChange(open);
+          }}
+          triggerId={id}
+        >
+          <Row current={props.current} actions={props.actions} disclosure={render && trigger}>
+            {render ? render(body) : trigger}
+          </Row>
+          <LocalPopoverContent
+            container={host}
+            anchor={host}
+            // A member selection can retire the entire rail sheet. Its destination owns focus.
+            finalFocus={() => returnToGroup.current}
+            initialFocus={() => {
+              // On return from inspection the caller restores the exact occurrence.
+              const requested = focusMembers.current;
+              focusMembers.current = false;
+              return requested;
+            }}
+            data-slot="library-rail-members"
+            aria-label={typeof props.label === 'string' ? props.label : disclosureLabel}
+            className="w-72 font-normal"
+          >
+            {children}
+          </LocalPopoverContent>
+        </Popover>
+      </section>
+    );
+  }
   return (
     <section data-slot="library-rail-group" className={cn('min-w-0 font-medium', props.className)}>
-      <Row
-        current={props.current}
-        actions={props.actions}
-        disclosure={
-          render && toggle ? (
-            <button
-              {...toggle}
-              className={cn(
-                'flex min-h-8 w-6 shrink-0 items-center justify-center max-sm:size-11 pointer-coarse:size-11',
-                focus,
-              )}
-            >
-              {arrow}
-            </button>
-          ) : null
-        }
-      >
+      <Row current={props.current} actions={props.actions}>
         {render ? (
           render(body)
         ) : toggle ? (

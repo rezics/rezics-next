@@ -98,9 +98,26 @@ to the button that opened it. Keep identity, the primary content and visible
 ratings in place. Metadata, revision identifiers and provenance belong in the dialog. Use the same pattern
 on cards, detail pages and replies.
 
-Use the [shared disclosure controls](../../../packages/ui/docs/controls.md#form-fields) for content that opens in place.
-Place **More** after the last visible item in a short list. Expand in place and keep **Less** after the final
-item. Omit the control when the list fits. When the section has its own destination, link its heading
+## Expanding in place
+
+**Only a control or reading section that already owns its whole local row when closed may expand in place.**
+Judge the layout people see in the card, column, sidebar, panel or page. A title, count and chevron can
+form one trigger. A separate link or button on that row rules out inline expansion. A wrapper around a
+button, a line wrap in one translation or a full row created only on opening does not qualify.
+
+- For short supporting content such as a score distribution, give the [disclosure](../../../packages/ui/docs/controls.md#form-fields)
+  its own row from the start. In a reading preview the paragraph or list owns the row.
+- In a shared row such as [Review filters](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--review-questions)
+  use an [anchored menu or popover](../../../packages/ui/docs/overlays.md#menu).
+  Keep the trigger and its peers in place. Use a sheet, dialog or destination for longer tasks.
+  In [Advanced ratings](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--advanced-ratings)
+  keep search and navigation available while the candidates scroll. A short list fits naturally.
+- At wide and narrow widths open, cancel and reopen by keyboard and touch. A peer must never move,
+  disappear or take the trigger's place as it opens. On dismissal restore focus to the trigger.
+  Applying a filter can change the results and their summary.
+
+For a short list that owns its row, place **More** after the last visible item and **Less** after the final
+item when expanded. Omit the control when the list fits. When the section has its own destination, link its heading
 directly, with a visible directional cue and its count when useful. Avoid repeating the destination in a
 second “View all” link. Keep independent actions like writing a review separate. If a long preview would
 push the rest of the page away, let readers scroll inside the preview, reach every item by keyboard or
@@ -119,7 +136,7 @@ and [Inline review](https://storybook.rezics.com/ui/?path=/story/design-foundati
   and selection state. Use the shared overlay on a whole clickable row. Keep independent actions above it.
 - A menu item, button or selectable option uses the control’s own hit area, focus and state feedback.
   Apply hover to the actual target. Keep selection and keyboard focus recognizable independently.
-- A summary or accordion opens in place. Show a changing chevron or an explicit state label and keep
+- A summary or accordion [opens in place](#expanding-in-place). Show a changing chevron or an explicit state label and keep
   the summary stable. Leave inline links in the expanded text readable as links.
 
 Align the most useful comparison first, such as years beside repeated titles. Set supporting facts in

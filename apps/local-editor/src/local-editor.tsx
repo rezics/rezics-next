@@ -377,7 +377,6 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               compact
               className={cn(
                 'aria-pressed:bg-muted lg:max-[80rem]:px-1.5 lg:max-[80rem]:[&>span:last-child]:hidden',
-                open && 'max-[60rem]:hidden',
                 session.mode === 'preview' && 'max-[45rem]:hidden',
               )}
               aria-label="Toggle task"
@@ -385,7 +384,10 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               aria-keyshortcuts={isMac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter'}
               title={`${taskAction} (${isMac ? '⇧⌘Enter' : 'Ctrl+Shift+Enter'})`}
               disabled={busy || task === null}
-              onClick={() => manuscript.current?.toggleTask()}
+              onClick={() => {
+                if (manuscript.current?.covered()) closeOutline();
+                manuscript.current?.toggleTask();
+              }}
             />
           </div>
           <div

@@ -375,32 +375,30 @@ export function CopyInventoryReview({
             {m.library_copy_compare_count({ count: selection.count })}
           </p>
         </div>
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            hidden={compact}
-            onClick={selection.open ? selection.close : selection.show}
-            aria-expanded={selection.open}
-            aria-controls={`${id}-body`}
-          >
-            {selection.open ? m.library_copy_compare_close() : m.library_copy_compare_open()}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            hidden={!selection.count && !selection.retired.length}
-            onClick={() => {
-              selection.reset();
-              focusHeading();
-            }}
-          >
-            {m.library_copy_compare_reset()}
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className={control}
+          hidden={!selection.count && !selection.retired.length}
+          onClick={() => {
+            selection.reset();
+            focusHeading();
+          }}
+        >
+          {m.library_copy_compare_reset()}
+        </Button>
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        className={control}
+        hidden={compact}
+        onClick={selection.open ? selection.close : selection.show}
+        aria-expanded={selection.open}
+        aria-controls={`${id}-body`}
+      >
+        {selection.open ? m.library_copy_compare_close() : m.library_copy_compare_open()}
+      </Button>
       {selection.retired.length ? (
         <div role="status" className="space-y-2 text-sm">
           <p>{m.library_copy_compare_reselect()}</p>

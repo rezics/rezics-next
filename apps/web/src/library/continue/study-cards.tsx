@@ -502,32 +502,30 @@ export function useStudyCards({
   const studyPanel =
     !ready || (!deck && !storage) ? null : (
       <div className="min-w-0 text-sm wrap-anywhere">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <button
-            type="button"
-            ref={toggle}
-            aria-expanded={expanded}
-            className="group flex min-h-10 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-start font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-            onClick={() => (expanded ? pauseStudy() : review(current?.target))}
-            disabled={busy || editing}
-          >
-            <LayersIcon aria-hidden className="size-4" />
-            {label}
-            {cards.length > 0 && (
-              <span className="font-normal text-muted-foreground">
-                {practice?.selection || practice?.resumed
-                  ? !expanded && selectionProgress(practice)
-                  : m.study_count({ due, total: cards.length })}
-                {!expanded && !practice && expires && expires > now && (
-                  <> · {sync?.until.replace('{date}', date(expires)) ?? m.study_break_until({ date: date(expires) })}</>
-                )}
-                {!expanded && !practice && held.size > 0 && <> · {m.study_held({ count: held.size })}</>}
-              </span>
-            )}
-            <ChevronDownIcon aria-hidden className="size-4 group-aria-expanded:rotate-180" />
-          </button>
-          {control}
-        </div>
+        {control}
+        <button
+          type="button"
+          ref={toggle}
+          aria-expanded={expanded}
+          className="group flex min-h-10 w-full flex-wrap items-center gap-x-2 rounded-sm text-start font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+          onClick={() => (expanded ? pauseStudy() : review(current?.target))}
+          disabled={busy || editing}
+        >
+          <LayersIcon aria-hidden className="size-4" />
+          {label}
+          {cards.length > 0 && (
+            <span className="font-normal text-muted-foreground">
+              {practice?.selection || practice?.resumed
+                ? !expanded && selectionProgress(practice)
+                : m.study_count({ due, total: cards.length })}
+              {!expanded && !practice && expires && expires > now && (
+                <> · {sync?.until.replace('{date}', date(expires)) ?? m.study_break_until({ date: date(expires) })}</>
+              )}
+              {!expanded && !practice && held.size > 0 && <> · {m.study_held({ count: held.size })}</>}
+            </span>
+          )}
+          <ChevronDownIcon aria-hidden className="size-4 group-aria-expanded:rotate-180" />
+        </button>
         {storage && (
           <div ref={warning} role="alert" className="flex scroll-my-24 flex-wrap items-center gap-2">
             {conflict

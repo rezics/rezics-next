@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -20,7 +21,6 @@ export function matchTitle(phrase: string) {
 type Props = {
   ids: string[];
   authorName: (id: string) => string;
-  reviewing: boolean;
   applied: IssueQuery | undefined;
   submit: (query: IssueQuery) => void;
   leave: () => void;
@@ -28,10 +28,8 @@ type Props = {
 
 const empty: IssueQuery = { phrase: '', author: '', titleWords: false };
 
-export function IssueFind({ ids, authorName, applied, reviewing, submit, leave }: Props) {
+export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
   const [draft, edit] = useState(applied ?? empty);
-  const [expanded, expand] = useState<boolean>();
-  const options = expanded ?? (reviewing && !applied);
   const label = draft.titleWords ? m.feeds_issuefind_words() : m.feeds_queue_find();
   return (
     <>
@@ -45,7 +43,6 @@ export function IssueFind({ ids, authorName, applied, reviewing, submit, leave }
           if (!phrase && !draft.author) return;
           const next = { ...draft, phrase, titleWords: !!phrase && draft.titleWords };
           edit(next);
-          expand(false);
           submit(next);
         }}
       >
@@ -59,22 +56,46 @@ export function IssueFind({ ids, authorName, applied, reviewing, submit, leave }
             maxLength={96}
             value={draft.phrase}
             onChange={(event) => {
-              if (!draft.phrase && event.target.value) expand(true);
               edit({ ...draft, phrase: event.target.value });
             }}
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="ui-touch-target"
-            aria-label={m.feeds_issuefind_options()}
+          <Menu
             title={m.feeds_issuefind_options()}
-            aria-expanded={options}
-            onClick={() => expand(!options)}
-          >
-            <SlidersHorizontal aria-hidden />
-          </Button>
+            trigger={
+              <Button
+                type="button"
+                size="icon"
+                className="ui-touch-target"
+                aria-label={m.feeds_issuefind_options()}
+                title={m.feeds_issuefind_options()}
+                variant={draft.author || draft.titleWords ? 'secondary' : 'ghost'}
+              >
+                <SlidersHorizontal aria-hidden />
+              </Button>
+            }
+            content={
+              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                <ChoiceField
+                  wrap
+                  className="w-auto flex-1 basis-32"
+                  aria-label={m.feeds_issuefind_author()}
+                  value={draft.author}
+                  items={[
+                    { value: '', label: m.feeds_issuefind_all() },
+                    ...ids.map((id) => ({ value: id, label: authorName(id) })),
+                  ]}
+                  onValueChange={(author) => edit({ ...draft, author })}
+                />
+                <label className="ui-control flex min-w-0 cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={draft.titleWords}
+                    onCheckedChange={(checked) => edit({ ...draft, titleWords: checked === true })}
+                  />
+                  {m.feeds_issuefind_words()}
+                </label>
+              </div>
+            }
+          />
           <Button
             type="submit"
             variant="outline"
@@ -85,27 +106,10 @@ export function IssueFind({ ids, authorName, applied, reviewing, submit, leave }
             {m.search_submit()}
           </Button>
         </div>
-        {options && (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-            <ChoiceField
-              wrap
-              className="w-auto flex-1 basis-32"
-              aria-label={m.feeds_issuefind_author()}
-              value={draft.author}
-              items={[
-                { value: '', label: m.feeds_issuefind_all() },
-                ...ids.map((id) => ({ value: id, label: authorName(id) })),
-              ]}
-              onValueChange={(author) => edit({ ...draft, author })}
-            />
-            <label className="ui-control flex min-w-0 cursor-pointer items-center gap-2 text-sm">
-              <Checkbox
-                checked={draft.titleWords}
-                onCheckedChange={(checked) => edit({ ...draft, titleWords: checked === true })}
-              />
-              {m.feeds_issuefind_words()}
-            </label>
-          </div>
+        {draft.author && (
+          <p className="text-sm text-muted-foreground">
+            {m.feeds_issuefind_author()} · <bdi>{authorName(draft.author)}</bdi>
+          </p>
         )}
       </form>
       {applied && (
@@ -116,7 +120,6 @@ export function IssueFind({ ids, authorName, applied, reviewing, submit, leave }
             variant="ghost"
             onClick={() => {
               edit(empty);
-              expand(undefined);
               leave();
             }}
           >

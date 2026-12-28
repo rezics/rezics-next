@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useState } from 'react';
 import { useHydrated, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -140,13 +140,12 @@ export function PublicCollectionDiscoveryView<Row extends { id: string }>({
     event.preventDefault();
     void router.navigate({ href: link.getAttribute('href')! });
   };
-  const filterPanel = useRef<HTMLDetailsElement>(null);
   const options = messageOptions(locale);
   const controlClass = 'ui-control';
   const hrefFor = (coordinate: Coordinate) =>
     navigation?.href(coordinate) ??
     publicCollectionDirectoryHref(locale, continuePublicCollectionDirectory(selection, coordinate ?? undefined));
-  const applySelection = (form: FormData) => {
+  const applySelection = (form: FormData, close: () => void) => {
     const parsed = parsePublicCollectionDirectoryAddress({
       presentationKind: form.get('presentationKind'),
       curator: form.get('curator'),
@@ -154,10 +153,7 @@ export function PublicCollectionDiscoveryView<Row extends { id: string }>({
       order: form.get('order'),
     });
     if (parsed.state !== 'ready') return;
-    if (filterPanel.current) {
-      filterPanel.current.open = false;
-      filterPanel.current.querySelector('summary')?.focus();
-    }
+    close();
     onSelect(selectPublicCollectionDirectory(parsed.address));
   };
   const control = (label: string, movement: Movement, coordinate: Coordinate, slot: string) => (
@@ -175,12 +171,12 @@ export function PublicCollectionDiscoveryView<Row extends { id: string }>({
   const subjectLabel = m.collection_discovery_subject_label({}, options);
   const filtersApplied =
     selection.presentationKind !== undefined || selection.curator !== undefined || selection.subject !== undefined;
-  const refinement = (
+  const refinement = (close: () => void) => (
     <CatalogueFilterForm
       action={publicCollectionDirectoryHref(locale)}
       committedKey={JSON.stringify([selection.presentationKind, selection.curator, selection.subject])}
       className="grid min-w-0 items-start gap-3 sm:grid-cols-2"
-      onCommit={applySelection}
+      onCommit={(form) => applySelection(form, close)}
       submitLabel={m.collection_discovery_apply({}, options)}
       hiddenFields={[['order', selection.order ?? 'recent']]}
       submitClassName="w-full sm:col-span-full sm:w-fit"
@@ -312,7 +308,6 @@ export function PublicCollectionDiscoveryView<Row extends { id: string }>({
       {...(headingRef === undefined ? {} : { headingRef })}
       start={start}
       results={results}
-      filterPanel={filterPanel}
       resultRegion={recovery.regionRef}
       onSelect={onSelect}
       refinement={refinement}

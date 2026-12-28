@@ -318,12 +318,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 async function open(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
+  const canvas = within(canvasElement.ownerDocument.body);
   await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_history_open() }));
   return canvas;
 }
 async function revisionControl(canvasElement: HTMLElement, side: string, id: string) {
-  const canvas = within(canvasElement);
+  const canvas = within(canvasElement.ownerDocument.body);
   const trigger = await canvas.findByRole('combobox', { name: side });
   await expect(await canvas.findByRole('heading', { name: revisionTitle(id), level: 3 })).toBeVisible();
   await waitFor(() => expect(trigger).toBeEnabled());
@@ -424,7 +424,7 @@ export const LongBlockComparison: Story = {
 export const ConflictedDraft: Story = {
   args: { scenario: 'ConflictedDraft' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const title = await canvas.findByLabelText(m.knowledge_private_document_title(), { selector: 'input' });
     await userEvent.clear(title);
     await userEvent.type(title, 'My retained interpretation of the scene');
@@ -460,7 +460,7 @@ export const Unavailable: Story = {
 export const CrossPageComparisonReturn: Story = {
   args: { scenario: 'CrossPageComparison' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const title = await canvas.findByLabelText(m.knowledge_private_document_title(), { selector: 'input' });
     await userEvent.clear(title);
     await userEvent.type(title, 'My retained cross-page draft');
@@ -547,19 +547,19 @@ export const DeliberateFocus: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
-    await expect(canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 })).not.toHaveFocus();
+    await expect(canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 })).toHaveFocus();
     canvas.getByRole('button', { name: m.knowledge_history_return() }).focus();
     await userEvent.keyboard('[Enter]');
-    await expect(canvas.getByRole('button', { name: m.knowledge_history_open() })).toHaveFocus();
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.knowledge_history_open() })).toHaveFocus());
     await userEvent.keyboard('[Enter]');
     await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
     await expect(canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 })).toHaveFocus();
     canvas.getByRole('button', { name: m.knowledge_history_restart() }).focus();
     await userEvent.keyboard('[Enter]');
-    const title = canvas.getByLabelText(m.knowledge_private_document_title(), { selector: 'input' });
-    await userEvent.click(title);
+    const back = canvas.getByRole('button', { name: m.knowledge_history_return() });
+    back.focus();
     await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
-    await expect(title).toHaveFocus();
+    await expect(back).toHaveFocus();
   },
 };
 export const ExactBacklinks: Story = {

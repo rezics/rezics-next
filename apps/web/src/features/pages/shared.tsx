@@ -84,9 +84,9 @@ export function ProfileDetails({
         onOpenChange?.(event.currentTarget.open);
       }}
       data-slot="people-profile-details"
-      className="min-w-0 open:basis-full"
+      className="min-w-0"
     >
-      <DisclosureSummary className="inline-flex items-center gap-2 text-sm font-medium">
+      <DisclosureSummary className="flex min-h-9 w-full items-center gap-2 text-sm font-medium">
         {m.subject_details({}, { locale: locale as never })}
       </DisclosureSummary>
       <div className="min-w-0 space-y-6 pt-4 [overflow-wrap:anywhere]">{children}</div>

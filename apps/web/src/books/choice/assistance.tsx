@@ -124,7 +124,9 @@ export function BookPreview({ row, intent, current }: { row: ChoiceEvidence; int
         if (event.currentTarget.open) setOpened(true);
       }}
     >
-      <NativeDisclosureSummary className="ui-touch-target py-1 font-medium">{copy.preview}</NativeDisclosureSummary>
+      <NativeDisclosureSummary className="ui-touch-target w-full py-1 font-medium">
+        {copy.preview}
+      </NativeDisclosureSummary>
       {opened && (
         <div className="grid gap-2 pb-3">
           <Textarea

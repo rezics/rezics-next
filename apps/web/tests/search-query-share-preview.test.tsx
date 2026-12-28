@@ -34,7 +34,8 @@ const share: QueryShare = {
   parameters: 'q=%22complete+text%22&language=ja&language=en',
   selections: [],
 };
-const button = (text: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === text)!;
+const button = (text: string) =>
+  [...document.body.querySelectorAll('button')].find((node) => node.textContent === text)!;
 const action = m.search_share_action({}, { locale: 'en' });
 const click = async (text: string) => {
   await act(async () => {
@@ -83,20 +84,20 @@ test('complete executed preview visit keeps draft edits separate, copies and reo
   });
   await mount(prepare);
   await click(action);
-  expect(host.textContent).toContain(m.search_share_draft({}, { locale: 'en' }));
-  expect(host.textContent).toContain('"complete text"');
-  expect(document.activeElement?.getAttribute('role')).toBe('region');
+  expect(document.body.textContent).toContain(m.search_share_draft({}, { locale: 'en' }));
+  expect(document.body.textContent).toContain('"complete text"');
+  expect(document.activeElement?.closest('[role=dialog]')).toBe(document.querySelector('[data-search-link-preview]'));
   await mount(prepare, 'visit', 'en', false);
   expect(preparations).toBe(1);
-  expect(host.textContent).toContain(m.search_share_executed({}, { locale: 'en' }));
-  const preview = host.querySelector('input')!;
+  expect(document.body.textContent).toContain(m.search_share_executed({}, { locale: 'en' }));
+  const preview = document.querySelector<HTMLInputElement>('[data-search-link-preview] input')!;
   expect(preview.readOnly).toBe(true);
   expect(preview.value).toBe('https://site.test/en/search?' + share.parameters);
   expect(preview.value).not.toContain('private');
   await click('Copy link');
   expect(copied).toBe(preview.value);
   expect(copied).toBe('https://site.test/en/search?' + share.parameters);
-  expect(host.textContent).toContain('Link copied.');
+  expect(document.body.textContent).toContain('Link copied.');
   const url = new URL(copied);
   const request = discoveryRequest(
     searchLoaderDeps({ q: url.searchParams.get('q'), language: url.searchParams.getAll('language') }),
@@ -109,15 +110,15 @@ test('complete executed preview visit keeps draft edits separate, copies and reo
     throw new Error('refused');
   });
   await click('Copy link');
-  expect(host.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
+  expect(document.body.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
   expect(document.activeElement).toBe(button('Copy link'));
   await click('Select link');
-  const fallback = host.querySelector('input')!;
+  const fallback = document.querySelector<HTMLInputElement>('[data-search-link-preview] input')!;
   expect(document.activeElement).toBe(fallback);
   expect(fallback.value).toBe(copied);
   expect(fallback.selectionEnd).toBe(copied.length);
   await act(async () => fallback.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-  expect(host.querySelector('[role=region]')).toBeNull();
+  expect(document.querySelector('[data-search-link-preview][data-open]')).toBeNull();
   expect(document.activeElement).toBe(button(action));
 });
 
@@ -127,17 +128,17 @@ test('missing clipboard leaves the exact link selectable and retry retires a con
   await mount(async () => current);
   await click(action);
   await click('Copy link');
-  expect(host.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
+  expect(document.body.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
   await click('Select link');
-  const field = host.querySelector('input')!;
+  const field = document.querySelector<HTMLInputElement>('[data-search-link-preview] input')!;
   expect(document.activeElement).toBe(field);
   expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
     'https://site.test/en/search?' + share.parameters,
   );
   current = { ...share, parameters: share.parameters + '&cursor=private' };
   await click('Prepare again');
-  expect(host.textContent).toContain(m.search_share_unavailable({}, { locale: 'en' }));
-  expect(host.querySelector('input')).toBeNull();
+  expect(document.body.textContent).toContain(m.search_share_unavailable({}, { locale: 'en' }));
+  expect(document.querySelector<HTMLInputElement>('[data-search-link-preview] input')).toBeNull();
   expect(button('Copy link')).toBeUndefined();
   expect(button('Select link')).toBeUndefined();
 });
@@ -169,21 +170,21 @@ test('synchronous duplicate commands dispatch once; retry preserves context and 
   });
   expect(writes).toBe(1);
   expect(calls).toBe(1);
-  expect(host.textContent).toContain('Copying link');
+  expect(document.body.textContent).toContain('Copying link');
   await act(async () => writing.resolve());
   await act(async () => {
     button('Prepare again').click();
     button('Prepare again').click();
   });
   expect(calls).toBe(2);
-  expect(host.textContent).toContain('"complete text"');
+  expect(document.body.textContent).toContain('"complete text"');
   expect(button('Copy link').disabled).toBe(true);
   await click('Close preview');
   expect(signal.aborted).toBe(true);
   await click(action);
   await act(async () => preparation.resolve(share));
   expect(calls).toBe(3);
-  expect(host.textContent).toContain('"complete text"');
+  expect(document.body.textContent).toContain('"complete text"');
 });
 
 for (const replacement of ['reader', 'request', 'locale', 'unmount', 'close'] as const) {
@@ -211,7 +212,7 @@ for (const replacement of ['reader', 'request', 'locale', 'unmount', 'close'] as
     expect(signal.aborted).toBe(true);
     elsewhere.focus();
     await act(async () => preparation.resolve(share));
-    expect(host.querySelector('[role=region]')).toBeNull();
+    expect(document.querySelector('[data-search-link-preview][data-open]')).toBeNull();
     expect(document.activeElement).toBe(elsewhere);
     // A new visit can issue one write; neither successful nor refused late completion revives it.
     for (const refused of [false, true]) {
@@ -229,29 +230,24 @@ for (const replacement of ['reader', 'request', 'locale', 'unmount', 'close'] as
       elsewhere.focus();
       await act(async () => (refused ? writing.reject(new Error('refused')) : writing.resolve()));
       expect(writes).toBe(1);
-      expect(host.querySelector('[role=region]')).toBeNull();
+      expect(document.querySelector('[data-search-link-preview][data-open]')).toBeNull();
       expect(document.activeElement).toBe(elsewhere);
     }
   });
 }
 
-test('pending refusal and queued opening or closing never take unrelated focus', async () => {
-  await mount(async () => share);
-  await act(async () => {
-    button(action).focus();
-    button(action).click();
-    elsewhere.focus();
-  });
-  expect(document.activeElement).toBe(elsewhere);
+test('an asynchronous refusal leaves focus on the link selected by the reader', async () => {
   const writing = deferred<void>();
   clipboard(() => writing.promise);
+  await mount(async () => share);
+  await click(action);
   await click('Copy link');
-  elsewhere.focus();
+  const field = document.querySelector<HTMLInputElement>('[data-search-link-preview] input')!;
+  field.focus();
   await act(async () => writing.reject(new Error('refused')));
-  expect(host.querySelector('input')).not.toBeNull();
-  expect(document.activeElement).toBe(elsewhere);
-  await act(async () => button('Close preview').click());
-  expect(document.activeElement).toBe(elsewhere);
+  expect(document.activeElement).toBe(field);
+  await click('Close preview');
+  expect(document.activeElement).toBe(button(action));
 });
 
 test('native private, unsupported, oversized and unavailable advice remains distinct and retryable', async () => {
@@ -272,11 +268,11 @@ test('native private, unsupported, oversized and unavailable advice remains dist
       reason,
     );
     await click(action);
-    expect(host.textContent).toContain(explanation);
-    expect(host.textContent).toContain('"complete text"');
-    expect(host.querySelector('input')).toBeNull();
+    expect(document.body.textContent).toContain(explanation);
+    expect(document.body.textContent).toContain('"complete text"');
+    expect(document.querySelector<HTMLInputElement>('[data-search-link-preview] input')).toBeNull();
     expect(button('Copy link')).toBeUndefined();
     await click('Prepare again');
-    expect(host.textContent).toContain(explanation);
+    expect(document.body.textContent).toContain(explanation);
   }
 });

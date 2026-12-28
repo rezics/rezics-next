@@ -301,7 +301,8 @@ for (const [locale, phone] of [
         expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
       }
       const summary = view.panel().querySelector('[data-home-filter-summary]')!;
-      expect(view.host.querySelectorAll('[data-home-filter-summary]')).toHaveLength(1);
+      expect(view.host.querySelector('[inert] [data-home-filter-summary]')).not.toBeNull();
+      expect(summary.closest('[inert]')).toBeNull();
       expect(Boolean(opener.closest('[inert]') || opener.parentElement?.inert)).toBe(phone);
       expect(summary.textContent).toContain(homeStorySpace.title);
       const questionSection = view.filterSection(m.home_question_label({}, o));

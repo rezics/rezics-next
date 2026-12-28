@@ -33,7 +33,7 @@ export function DirectorySearchField({
   }
   // Editors can already own an outer form. A search never submits the draft.
   return (
-    <div role="search" aria-label={label} className="max-w-2xl">
+    <div role="search" aria-label={label} className="max-w-2xl shrink-0">
       <div className="flex min-w-0 gap-2">
         <div className="relative min-w-0 flex-1">
           <Input
@@ -44,7 +44,7 @@ export function DirectorySearchField({
             value={draft}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? error : undefined}
-            className="h-11 w-full pe-11"
+            className={draft || value ? 'h-11 w-full pe-11' : 'h-11 w-full'}
             autoComplete="off"
             maxLength={prefix ? 128 : 256}
             enterKeyHint="search"

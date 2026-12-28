@@ -125,6 +125,7 @@ test('permission filtering, review, and confirmation preserve exact native actio
 });
 
 test('installed governance, author, and ballot roles show their returned expansion; unknown names retain their identifiers', async () => {
+  const user = userEvent.setup({ document: window.document as unknown as Document });
   const governanceActions = [
     'access:grant',
     'gate:any',
@@ -227,25 +228,23 @@ test('installed governance, author, and ballot roles show their returned expansi
       await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
       const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
       expect(row.getAllByText(item.label).length).toBeGreaterThan(0);
-      const summary = row.getByText(m.access_review_expansion(), { exact: false, selector: 'summary' });
-      await act(async () => summary.click());
-      const expansion = summary.closest('details')!;
-      expect(expansion.open).toBe(true);
-      for (const action of item.actions) expect(within(expansion).getByText(action, { selector: 'code' })).toBeTruthy();
-      const identity = await openResourceDetails(summary.closest('li')!, m.access_identity_details());
+      const name = `${m.access_review_expansion()} (${item.actions.length})`;
+      const permissions = row.getByRole('button', { name });
+      await act(async () => user.click(permissions));
+      const expansion = within(await within(document.body).findByRole('dialog', { name }));
+      for (const action of item.actions) expect(expansion.getByText(action, { selector: 'code' })).toBeTruthy();
+      if (item.role === 'platform.governance')
+        expect(expansion.getByText(m.access_permission_account_suspend())).toBeTruthy();
+      if (item.role === 'future.review_role')
+        expect(expansion.getAllByText(m.access_permission_unknown()).length).toBe(2);
+      await act(async () => user.keyboard('{Escape}'));
+      const identity = await openResourceDetails(permissions.closest('li')!, m.access_identity_details());
       const role = within(identity).getByText(item.role, { selector: 'dd' });
       expect(role.previousElementSibling?.textContent).toBe(m.access_named_role());
       role.focus();
       expect(document.activeElement).toBe(role);
       await closeResourceDetails(identity);
       expect(row.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
-      if (item.role === 'platform.governance')
-        expect(row.getByText(m.access_permission_account_suspend())).toBeTruthy();
-      if (item.role === 'future.review_role') {
-        expect(row.getByText('future:first', { selector: 'code' })).toBeTruthy();
-        expect(row.getByText('future:second', { selector: 'code' })).toBeTruthy();
-        expect(row.getAllByText(m.access_permission_unknown()).length).toBe(2);
-      }
     } finally {
       await act(async () => root.unmount());
       host.remove();

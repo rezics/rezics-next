@@ -73,7 +73,9 @@ Use `ToolbarButton` from `@rezics/ui/toolbar` for a labelled command or disclosu
 `compact` to hide the text and chevron when the viewport or the bar is under 40 rem. Keep the active
 order legible first. Use `scopeClassName` to wrap a list heading as a unit before a command is stranded.
 The bars supply grouping and spacing. The caller owns links, forms, permissions and persistence.
-See [order and view](docs/lists.md#order-and-view) and [placement](../../docs/development/design/components.md#controls-and-placement).
+When the trigger shares its row with another command, use a menu, popover or dialog.
+See [expanding in place](../../docs/development/design/components.md#expanding-in-place),
+[order and view](docs/lists.md#order-and-view) and [placement](../../docs/development/design/components.md#controls-and-placement).
 
 ### Library navigation
 
@@ -81,6 +83,8 @@ See [order and view](docs/lists.md#order-and-view) and [placement](../../docs/de
 disclosure and optional row actions independent. Compare the [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
 and [Launcher](../../docs/launcher/library-sources.md). Supply ordinary links or buttons, localized names,
 and counts only when known. The caller owns access, data windows and the selected occurrence.
+With a link or row action, members open in a popup inside the rail. A single full-row trigger can
+[expand in place](../../docs/development/design/components.md#expanding-in-place).
 [Try both controls](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-library-rail--browse-collection)
 with the keyboard or by touch.
 

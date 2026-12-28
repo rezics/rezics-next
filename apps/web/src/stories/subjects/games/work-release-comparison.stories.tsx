@@ -126,7 +126,7 @@ export const PartialReleaseDate: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(inspect).toHaveFocus();
     await expect(inspect).toHaveAttribute('aria-expanded', 'false');
-    await expect(panel).not.toBeInTheDocument();
+    await expect(within(row).queryByRole('region', { name: m.game_reader_inspection() })).toBeNull();
     await expect(details).toHaveAttribute('open');
     await expect(facts).toBeVisible();
   },
@@ -150,8 +150,10 @@ export const LongReleaseEvidence: Story = {
       await assertFits(element);
     }
     await userEvent.click(inspect);
-    await expect(panel).not.toBeInTheDocument();
+    await expect(within(row).queryByRole('region', { name: m.game_reader_inspection() })).toBeNull();
     await expect(inspect).toHaveAttribute('aria-expanded', 'false');
+    await expect(evidence).toHaveAttribute('open');
+    await expect(within(evidence).getByRole('link', { name: longCitation })).toBeVisible();
     await expect(publisher()).toBeVisible();
   },
 };

@@ -630,7 +630,50 @@ const progressAnswer: NonNullable<FakeRoute['story']> = async ({ request, match 
   return { status: 200, progressSession: session };
 };
 
+const screenJournal = {
+  id: screenQuestion.realmId,
+  title: 'Screen Journal',
+  address: null,
+  summary: 'Motion and animation.',
+};
+
+function screenQuestions(query: URLSearchParams) {
+  const prefix = query.get('prefix') ?? '';
+  return screenQuestion.label.toLowerCase().startsWith(prefix.normalize('NFKC').toLowerCase()) ? [screenQuestion] : [];
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/rating-questions/work',
+    story: ({ request }) => {
+      if (!scenario) return;
+      const questions = screenQuestions(new URL(request.url).searchParams);
+      return {
+        status: 200,
+        rows: questions.map((question) => ({ question, community: screenJournal })),
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/rating-questions',
+    story: ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      if (!scenario || query.get('realm') !== screenQuestion.realmId || query.get('grain') !== 'work') return;
+      return { status: 200, ratingQuestions: screenQuestions(query), next: null };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/realms/' + screenJournal.id,
+    story: ({ recordings }) => {
+      if (!scenario) return;
+      const { id, ...label } = screenJournal;
+      return { status: 200, realm: { ...(recordings.realm?.realm as object), realmId: id, ...label } };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/rating-questions/' + screenQuestion.id,

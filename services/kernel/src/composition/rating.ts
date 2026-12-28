@@ -9,6 +9,7 @@ import { deadlineClient, within } from '../access/authenticate.ts';
 import { GrantDeniedError } from '../access/grant-commands.ts';
 import { resourceAuthorization } from '../access/index.ts';
 import { readRealm, readRealmIdentity, readRealmIdentityAt } from '../community/realm.ts';
+import { prepareRealmLabels, readRealmLabels } from '../community/realm-labels.ts';
 import { problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import {
@@ -67,6 +68,8 @@ export function composeRatingDependencies(): void {
     identityEpochStore,
     libraryCommandReceiptDigestForActor,
     problemSchema,
+    prepareRealmLabels,
+    readRealmLabels,
     publicContextEligibility,
     readAccount,
     readContext,

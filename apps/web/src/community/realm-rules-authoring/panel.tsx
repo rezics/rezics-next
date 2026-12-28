@@ -425,7 +425,7 @@ export function RealmRulesAuthoringPanel({
       <div
         className={
           readable || published
-            ? 'grid min-w-0 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_12rem] lg:gap-6 lg:has-[aside>details[open]]:grid-cols-2'
+            ? 'grid min-w-0 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)] lg:gap-6'
             : 'min-w-0'
         }
       >

@@ -32,7 +32,7 @@ export function CurrentFacts({
   const body = useId();
   return (
     <div className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <div className="grid min-w-0 gap-1">
         <h2
           id={headingId}
           tabIndex={headingId ? -1 : undefined}
@@ -47,7 +47,7 @@ export function CurrentFacts({
             size="sm"
             aria-expanded={expanded}
             aria-controls={body}
-            className="ui-control-sm group max-w-full whitespace-normal"
+            className="ui-control-sm group w-full justify-start px-0 whitespace-normal"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? m.screen_episode_reader_hide_evidence({}, o) : m.screen_episode_reader_inspect({}, o)}

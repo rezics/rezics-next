@@ -88,8 +88,8 @@ Show a Realm question's fixed [meaning](../question-presentation.ts) and the cur
 the [private row](../../../../../services/kernel/src/rating/docs/my-ratings.md). Fall back to the supplied
 Realm ID when the title is missing, and show the ID alongside shortened or matching titles. Compare
 only entries in this observation. Keep normal edition notes and prompts intact. A middle excerpt can
-hide the difference between two translations or two questions. Expand long text in place on selection
-and in Clear, and include the exact Realm ID with the original Subject and question details. No point reads or membership guesses are needed.
+hide the difference between two translations or two questions. Show the complete text below the selected action
+and in Clear. Include the exact Realm ID with the original Subject and question details. No point reads or membership guesses are needed.
 
 Keep the existing short references for coincident titles and captions. Reuse the row's visible identity
 for action descriptions and repeat it with the saved score and audience in Clear. Return focus to the

@@ -719,8 +719,95 @@ function OrganizationFacts({
   const descriptions = Object.entries(subject.descriptions).filter(
     ([language]) => !page || language !== pickText(subject.descriptions, locale).lang,
   );
+  const details = (
+    <ProfileDetails
+      locale={locale}
+      onOpenChange={setShowSources}
+      reveal={
+        selected && (page || secondary.some((field) => field.id === selected.property))
+          ? `${selected.episode}:${selected.id}`
+          : undefined
+      }
+    >
+      <nav
+        className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium"
+        aria-label={m.subject_connections_title({}, o)}
+      >
+        <ProfileDetailsLink locale={locale} />
+        <CurrentLink
+          href={`${currentHref.split(/[?#]/)[0]}/works`}
+          className="ui-touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
+        >
+          {m.subject_works({}, o)}
+        </CurrentLink>
+        <CurrentLink
+          href={`${currentHref.split(/[?#]/)[0]}/relations`}
+          className="ui-touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
+        >
+          {m.subject_relations({}, o)}
+        </CurrentLink>
+      </nav>
+      {!!descriptions.length && (
+        <div className="min-w-0 space-y-3 border-l-2 border-primary/30 pl-4">
+          {descriptions.map(([language, description]) => (
+            <p key={language} lang={language} className="leading-relaxed">
+              {description}
+            </p>
+          ))}
+        </div>
+      )}
+      {!!secondary.length && (
+        <div className="grid min-w-0 gap-x-8 gap-y-4 sm:grid-cols-2">{secondary.map(renderField)}</div>
+      )}
+      {!page && (
+        <div className="min-w-0 space-y-2">
+          {fields.some((field) => field.kind === 'relations' && field.facts.length > 0) && (
+            <p className="text-sm leading-6 text-muted-foreground">{m.organization_reader_direction({}, o)}</p>
+          )}
+          <p lang={model.grain.lang ?? undefined} className="font-medium">
+            {model.grain.text}
+          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_intro({}, o)}</p>
+        </div>
+      )}
+      {model.authoredUnsupported && (
+        <p role="status" className="text-sm leading-relaxed">
+          {m.people_biography_title({}, o)}: {m.people_biography_unsupported({}, o)}
+        </p>
+      )}
+      {!model.fields.some((field) => field.kind === 'dates') && (
+        <p role="status" className="text-sm leading-relaxed">
+          {m.producer_history_dates({}, o)}: {m.people_biography_unsupported({}, o)}
+        </p>
+      )}
+      {!!model.unreleased.length && (
+        <p role="status" className="text-sm leading-relaxed">
+          {m.producer_history_unreleased({}, o)}{' '}
+          {model.unreleased
+            .map((field) =>
+              field.meaning === 'parent'
+                ? m.producer_history_parent({}, o)
+                : field.meaning === 'predecessor'
+                  ? m.producer_history_predecessor({}, o)
+                  : m.producer_history_successor({}, o),
+            )
+            .join(' · ')}
+        </p>
+      )}
+      <div className="min-w-0 space-y-4 border-t pt-4">
+        <CurrentLink
+          href={catalogueEntries.facts({ id: subject.id, label: title.text, locale }).href}
+          className={outlineControl}
+        >
+          {m.facts_title({}, o)}
+        </CurrentLink>
+        <ProfileSourceList sources={sources} locale={locale} />
+      </div>
+    </ProfileDetails>
+  );
   return (
     <ReadingOverviewContext.Provider value={page}>
+      {page && details}
       {primary.filter((field) => field.kind === 'history').map(renderField)}
       {primary.some((field) => field.kind !== 'history') && (
         <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-5 gap-y-3 lg:grid-cols-3">
@@ -736,90 +823,7 @@ function OrganizationFacts({
           {m.organization_reader_bounded({}, o)}
         </p>
       )}
-      <ProfileDetails
-        locale={locale}
-        onOpenChange={setShowSources}
-        reveal={
-          selected && (page || secondary.some((field) => field.id === selected.property))
-            ? `${selected.episode}:${selected.id}`
-            : undefined
-        }
-      >
-        <nav
-          className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium"
-          aria-label={m.subject_connections_title({}, o)}
-        >
-          <ProfileDetailsLink locale={locale} />
-          <CurrentLink
-            href={`${currentHref.split(/[?#]/)[0]}/works`}
-            className="ui-touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
-          >
-            {m.subject_works({}, o)}
-          </CurrentLink>
-          <CurrentLink
-            href={`${currentHref.split(/[?#]/)[0]}/relations`}
-            className="ui-touch-target inline-flex items-center text-primary underline-offset-4 hover:underline"
-          >
-            {m.subject_relations({}, o)}
-          </CurrentLink>
-        </nav>
-        {!!descriptions.length && (
-          <div className="min-w-0 space-y-3 border-l-2 border-primary/30 pl-4">
-            {descriptions.map(([language, description]) => (
-              <p key={language} lang={language} className="leading-relaxed">
-                {description}
-              </p>
-            ))}
-          </div>
-        )}
-        {!!secondary.length && (
-          <div className="grid min-w-0 gap-x-8 gap-y-4 sm:grid-cols-2">{secondary.map(renderField)}</div>
-        )}
-        {!page && (
-          <div className="min-w-0 space-y-2">
-            {fields.some((field) => field.kind === 'relations' && field.facts.length > 0) && (
-              <p className="text-sm leading-6 text-muted-foreground">{m.organization_reader_direction({}, o)}</p>
-            )}
-            <p lang={model.grain.lang ?? undefined} className="font-medium">
-              {model.grain.text}
-            </p>
-            <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_intro({}, o)}</p>
-          </div>
-        )}
-        {model.authoredUnsupported && (
-          <p role="status" className="text-sm leading-relaxed">
-            {m.people_biography_title({}, o)}: {m.people_biography_unsupported({}, o)}
-          </p>
-        )}
-        {!model.fields.some((field) => field.kind === 'dates') && (
-          <p role="status" className="text-sm leading-relaxed">
-            {m.producer_history_dates({}, o)}: {m.people_biography_unsupported({}, o)}
-          </p>
-        )}
-        {!!model.unreleased.length && (
-          <p role="status" className="text-sm leading-relaxed">
-            {m.producer_history_unreleased({}, o)}{' '}
-            {model.unreleased
-              .map((field) =>
-                field.meaning === 'parent'
-                  ? m.producer_history_parent({}, o)
-                  : field.meaning === 'predecessor'
-                    ? m.producer_history_predecessor({}, o)
-                    : m.producer_history_successor({}, o),
-              )
-              .join(' · ')}
-          </p>
-        )}
-        <div className="min-w-0 space-y-4 border-t pt-4">
-          <CurrentLink
-            href={catalogueEntries.facts({ id: subject.id, label: title.text, locale }).href}
-            className={outlineControl}
-          >
-            {m.facts_title({}, o)}
-          </CurrentLink>
-          <ProfileSourceList sources={sources} locale={locale} />
-        </div>
-      </ProfileDetails>
+      {!page && details}
     </ReadingOverviewContext.Provider>
   );
 }

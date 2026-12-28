@@ -138,9 +138,10 @@ function Occurrence({
           </span>
         </div>
       )}
-      <div className={keep ? 'flex min-w-0 flex-wrap items-start justify-end gap-x-3' : undefined}>
+      <div className={keep ? 'grid min-w-0 gap-1' : undefined}>
+        {keep && <KeepCue {...keep} locale={locale} description={description} />}
         {row.statement.references.length > 0 && (
-          <details className={cue ? 'min-w-0 flex-1 text-sm sm:ms-32' : 'min-w-0 text-sm'}>
+          <details className={cue ? 'min-w-0 text-sm sm:ms-32' : 'min-w-0 text-sm'}>
             <NativeDisclosureSummary
               className={
                 cue ? 'ui-touch-target cursor-pointer text-muted-foreground' : 'cursor-pointer text-muted-foreground'
@@ -185,7 +186,6 @@ function Occurrence({
             />
           </details>
         )}
-        {keep && <KeepCue {...keep} locale={locale} description={description} />}
       </div>
     </>
   );

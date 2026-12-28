@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   AlertDialog,
@@ -300,20 +300,34 @@ function RulesPreview({
           {reviewLink ?? m.realm_appearance_open_revision()}
           {reviewLink && <ExternalLinkIcon className="ms-1 size-4" aria-hidden />}
         </a>
-        <NativeDisclosure key={href} label={m.rwrealmrevision_address()}>
-          <p id={id + '-return'} className="text-sm text-muted-foreground">
-            {reviewLink ? m.revision_history_new_tab() : m.rwrealmrevision_return()}
-          </p>
-          <Textarea
-            aria-label={m.rwrealmrevision_address()}
-            value={href}
-            readOnly
-            dir="ltr"
-            rows={4}
-            className="mt-2 bg-background font-mono [overflow-wrap:anywhere]"
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </NativeDisclosure>
+        <span id={id + '-return'} className="sr-only">
+          {reviewLink ? m.revision_history_new_tab() : m.rwrealmrevision_return()}
+        </span>
+        <Menu
+          key={href}
+          title={m.rwrealmrevision_address()}
+          trigger={
+            <Button type="button" variant="ghost" className="ui-control">
+              {m.rwrealmrevision_address()}
+            </Button>
+          }
+          content={
+            <div className="w-sm max-w-full space-y-2">
+              <p className="text-sm text-muted-foreground">
+                {reviewLink ? m.revision_history_new_tab() : m.rwrealmrevision_return()}
+              </p>
+              <Textarea
+                aria-label={m.rwrealmrevision_address()}
+                value={href}
+                readOnly
+                dir="ltr"
+                rows={4}
+                className="bg-background font-mono [overflow-wrap:anywhere]"
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </div>
+          }
+        />
       </div>
     </div>
   );

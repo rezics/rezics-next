@@ -185,7 +185,8 @@ An empty page retains its continuation without prompting a retry for comparison 
 Keep each admitted release title with its platform, language and date at the
 supplied precision. Comparison exposes the release fields and names each field's evidence control.
 Long labels and evidence wrap within the available column. The association opener toggles the adjacent
-panel for that exact membership. It identifies the open panel and keeps comparison disclosure independent.
+panel for that exact membership. Keep the same evidence disclosure mounted so its citations stay
+open when the inspection closes. Keep comparison independent.
 Expanding or inspecting adds no native reads. Browser review uses Enter and Space on the native summaries.
 Storybook checks tab order and native click activation because synthetic key events omit that browser action.
 

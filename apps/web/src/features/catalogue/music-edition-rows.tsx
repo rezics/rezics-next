@@ -503,12 +503,12 @@ function EditionPage({
                     <bdi lang={row.summary.label?.language}>{label}</bdi>
                   </div>
                   {canRead && (
-                    <ListRowControl className="shrink-0">
+                    <ListRowControl className="w-full">
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="ui-control-sm px-1.5"
+                        className="ui-control-sm w-full justify-start px-0"
                         ref={row === returning ? origin : undefined}
                         aria-expanded={active}
                         aria-label={m.music_edition_check({}, o) + ' · ' + title}

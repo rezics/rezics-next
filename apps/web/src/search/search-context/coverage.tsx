@@ -1,8 +1,10 @@
+import { ClientOnly } from '@tanstack/react-router';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ChevronDown } from 'lucide-react';
 import { isConditionEntityIdentifier } from '../condition-entity';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ResourceDetails } from '../../resource-details';
-import { useMemo, useState } from 'react';
+import { ResourceDetails, ResourceDetailsDialog } from '../../resource-details';
+import { useMemo, useRef, useState } from 'react';
 import type { Labels } from '../../subject/public-labels';
 import { bookConditions, bookCriteriaType, isBookCount, isBookCountRange } from '../book-criteria-model';
 import { countRangeLabel, tagLabels, useBookTagLabels } from '../book-criteria';
@@ -69,12 +71,32 @@ export function SearchCoverage({
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
   onFocus?: ((button: HTMLButtonElement) => void) | undefined;
-  actions?: ReactNode;
+  actions?: (dismiss: (then: () => void) => void) => ReactNode;
   analysis?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const freshness = resultFreshness(observation.freshness, observation.as_of);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const nextAction = useRef<(() => void) | null>(null);
+  function dismiss(then: () => void) {
+    nextAction.current = then;
+    setOpen(false);
+  }
+  function onSettled(shown: boolean) {
+    if (shown || !nextAction.current) return;
+    const run = nextAction.current;
+    nextAction.current = null;
+    // Wait for the outgoing dialog to release focus before opening the search editor.
+    requestAnimationFrame(() => {
+      const opener = trigger.current;
+      if (!opener?.isConnected || opener.getAttribute('aria-expanded') !== 'false') return;
+      const active = opener.ownerDocument.activeElement;
+      if (active !== opener && active !== opener.ownerDocument.body) return;
+      opener.focus({ preventScroll: true });
+      run();
+    });
+  }
   const indexStatus = (
     <p role="status" className="w-full">
       {freshness.state === 'current'
@@ -85,50 +107,78 @@ export function SearchCoverage({
     </p>
   );
   const showStatus = freshness.state === 'catching-up';
+  const contents = (
+    <div data-search-criteria className="min-w-0 space-y-2 text-sm wrap-anywhere">
+      <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground">
+        {actions?.(dismiss)}
+        {onRefresh && !state.cursor ? (
+          <Button
+            type="button"
+            variant="outline"
+            className={refreshClass}
+            ref={refreshRef}
+            onClick={(event) => {
+              onFocus?.(event.currentTarget);
+              onRefresh();
+            }}
+          >
+            {m.search_context_refresh({}, options)}
+          </Button>
+        ) : refreshHref ? (
+          <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
+            {m.search_context_refresh({}, options)}
+          </a>
+        ) : null}
+      </div>
+      {analysis}
+      {!showStatus && indexStatus}
+      {savedSearch ? (
+        open && <SavedSearchCriteria state={state} data={data} locale={locale} />
+      ) : (
+        <SearchCriteria state={state} data={data} locale={locale} bookTagNames={bookTagNames} />
+      )}
+    </div>
+  );
   return (
-    <div
-      data-search-coverage
-      className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere] has-[>details[open]]:w-full"
-    >
+    <div data-search-coverage className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       {showStatus && indexStatus}
-      <details
-        className="min-w-0 open:w-full"
-        onToggle={savedSearch ? (event) => setOpen(event.currentTarget.open) : undefined}
+      <ClientOnly
+        fallback={
+          <details className="relative">
+            <NativeDisclosureSummary>{m.search_context_about({}, options)}</NativeDisclosureSummary>
+            <div className="absolute end-0 z-20 max-h-[60dvh] w-96 max-w-[80vw] overflow-auto rounded-xl bg-popover p-3 shadow-lg">
+              {contents}
+            </div>
+          </details>
+        }
       >
-        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 ui-touch-target">
+        <Button
+          type="button"
+          ref={trigger}
+          variant="ghost"
+          size="sm"
+          className="ui-touch-target h-auto min-h-9 max-w-full px-1 whitespace-normal"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => {
+            nextAction.current = null;
+            setOpen(true);
+          }}
+        >
           {m.search_context_about({}, options)}
-        </NativeDisclosureSummary>
-        <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground [&_[data-search-link-preview]]:order-none">
-            {actions}
-            {onRefresh && !state.cursor ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={refreshClass}
-                ref={refreshRef}
-                onClick={(event) => {
-                  onFocus?.(event.currentTarget);
-                  onRefresh();
-                }}
-              >
-                {m.search_context_refresh({}, options)}
-              </Button>
-            ) : refreshHref ? (
-              <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
-                {m.search_context_refresh({}, options)}
-              </a>
-            ) : null}
-          </div>
-          {analysis}
-          {!showStatus && indexStatus}
-          {savedSearch ? (
-            open && <SavedSearchCriteria state={state} data={data} locale={locale} />
-          ) : (
-            <SearchCriteria state={state} data={data} locale={locale} bookTagNames={bookTagNames} />
-          )}
-        </div>
-      </details>
+          <ChevronDown aria-hidden />
+        </Button>
+        <ResourceDetailsDialog
+          label={m.search_context_about({}, options)}
+          locale={locale}
+          triggerRef={trigger}
+          open={open}
+          onOpenChange={setOpen}
+          onOpenChangeComplete={onSettled}
+        >
+          {contents}
+        </ResourceDetailsDialog>
+      </ClientOnly>
     </div>
   );
 }

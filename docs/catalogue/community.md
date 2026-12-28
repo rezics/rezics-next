@@ -70,10 +70,16 @@ The public vote distribution stays the same.
 On full Reviews, use the header search for review text. Offer up to two leading themes on focus. A condition
 change there submits the current text in the same place and order from the first window. Keep active themes,
 score ranges and rating questions removable even with no matches. Use the chart bars to choose or clear a range.
-Offer score ranges under **Filters** only when the chart cannot filter. Otherwise **Rating question** opens
-the available criteria. Restore keyboard focus to the corresponding control after a change. Omit ordering
+**Filters** offers **Rating question** and **Find a theme** as tabs in a popover or phone sheet. Offer
+**Overall rating** there only when the chart cannot filter. Keep the follow switch and order in place.
+Restore keyboard focus to the corresponding control after a change. Omit ordering
 when there is only one possible result and no explicit order. A first visit with no reviews and no continuation
 needs no list search or filters. Keep any admitted writing invitation.
+
+**Your reviews** looks across places for the signed-in reader’s writing on this Subject. Open a sole
+review directly when the first page is complete. Otherwise show the choices with their publication
+places and recorded scores. Keep later pages reachable even when a page has no visible entries.
+Back returns to **Your reviews** while the control is still available.
 
 When [two questions share a title](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--cited-writing-style),
 distinguish them by wording, scale and step. Keep the selected question recognizable across directory pages.

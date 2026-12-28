@@ -1454,97 +1454,7 @@ function ProgressIndexPageContent({
       discovery={
         <>
           {film && <ViewingFilters page={page} />}
-          <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2">
-            <details
-              open={
-                (!!page.subjectId && !page.selectedSubject) ||
-                (filterKind !== 'none' && (!film || filterKind !== 'state') && !readerStart) ||
-                undefined
-              }
-              className="min-w-0 space-y-3 open:w-full"
-            >
-              <LibraryDisclosureSummary className="text-sm font-medium">
-                {m.library_progress_discovery_filter_by()}
-                {readerStart ? ' · ' + m.library_progress_state_active() : null}
-              </LibraryDisclosureSummary>
-              <div className="grid min-w-0 items-end gap-3 @min-[30rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
-                <Field>
-                  <span className="text-sm font-medium">{m.library_progress_discovery_exact_subject()}</span>
-                  <ProgressPicker
-                    value={filterSubject}
-                    label={m.library_progress_discovery_exact_subject()}
-                    {...(authority ? { isCurrent: authority.isCurrent } : {})}
-                    onValueChange={setFilterSubject}
-                  />
-                </Field>
-                {filterSubjectId ? (
-                  <Button type="button" className="ui-control" variant="ghost" onClick={() => setFilterSubject([])}>
-                    {m.library_progress_address_clear()}
-                  </Button>
-                ) : null}
-              </div>
-              {filterSubjectId && !filterSubject.length ? (
-                <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>
-              ) : null}
-              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                <ProgressChoice
-                  label={m.library_progress_discovery_filter_by()}
-                  value={filterKind}
-                  options={discoveryFilterOptions}
-                  onValueChange={(value) => {
-                    if (value === 'none' || value === 'state' || value === 'mode' || value === 'profile') {
-                      setFilterKind(value);
-                      setFilterValue('');
-                    }
-                  }}
-                />
-                {filterKind === 'state' || filterKind === 'mode' ? (
-                  <ProgressChoice
-                    label={
-                      filterKind === 'state'
-                        ? m.library_progress_discovery_state_filter()
-                        : m.library_progress_discovery_mode_filter()
-                    }
-                    value={filterValue}
-                    options={filterKind === 'state' ? discoveryStateOptions : discoveryModeOptions}
-                    onValueChange={setFilterValue}
-                  />
-                ) : null}
-                {filterKind === 'profile' ? (
-                  <div className="min-w-0 space-y-2">
-                    {page.profileChoices?.length ? (
-                      <ProgressChoice
-                        label={m.library_progress_discovery_profile()}
-                        value={page.profileChoices.some((choice) => choice.value === filterValue) ? filterValue : ''}
-                        options={page.profileChoices}
-                        onValueChange={setFilterValue}
-                      />
-                    ) : null}
-                    <details
-                      open={
-                        Boolean(filterValue && !page.profileChoices?.some((choice) => choice.value === filterValue)) ||
-                        !page.profileChoices?.length
-                      }
-                    >
-                      <LibraryDisclosureSummary>{m.library_progress_discovery_historical()}</LibraryDisclosureSummary>
-                      <Field className="gap-2 py-2">
-                        <FieldLabel htmlFor="progress-profile-filter">
-                          {m.library_progress_discovery_profile_filter()}
-                        </FieldLabel>
-                        <Input
-                          id="progress-profile-filter"
-                          value={filterValue}
-                          onChange={(event) => setFilterValue(event.currentTarget.value)}
-                        />
-                      </Field>
-                    </details>
-                  </div>
-                ) : null}
-              </div>
-              <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
-                {m.library_progress_address_apply()}
-              </Link>
-            </details>
+          <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2 empty:hidden">
             {!film && filterKind === 'none' && !page.state && !page.mode && !page.profileId ? (
               <Link
                 to="/library/progress"
@@ -1566,6 +1476,96 @@ function ProgressIndexPageContent({
               </Link>
             ) : null}
           </div>
+          <details
+            open={
+              (!!page.subjectId && !page.selectedSubject) ||
+              (filterKind !== 'none' && (!film || filterKind !== 'state') && !readerStart) ||
+              undefined
+            }
+            className="min-w-0 space-y-3"
+          >
+            <LibraryDisclosureSummary className="text-sm font-medium">
+              {m.library_progress_discovery_filter_by()}
+              {readerStart ? ' · ' + m.library_progress_state_active() : null}
+            </LibraryDisclosureSummary>
+            <div className="grid min-w-0 items-end gap-3 @min-[30rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
+              <Field>
+                <span className="text-sm font-medium">{m.library_progress_discovery_exact_subject()}</span>
+                <ProgressPicker
+                  value={filterSubject}
+                  label={m.library_progress_discovery_exact_subject()}
+                  {...(authority ? { isCurrent: authority.isCurrent } : {})}
+                  onValueChange={setFilterSubject}
+                />
+              </Field>
+              {filterSubjectId ? (
+                <Button type="button" className="ui-control" variant="ghost" onClick={() => setFilterSubject([])}>
+                  {m.library_progress_address_clear()}
+                </Button>
+              ) : null}
+            </div>
+            {filterSubjectId && !filterSubject.length ? (
+              <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>
+            ) : null}
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <ProgressChoice
+                label={m.library_progress_discovery_filter_by()}
+                value={filterKind}
+                options={discoveryFilterOptions}
+                onValueChange={(value) => {
+                  if (value === 'none' || value === 'state' || value === 'mode' || value === 'profile') {
+                    setFilterKind(value);
+                    setFilterValue('');
+                  }
+                }}
+              />
+              {filterKind === 'state' || filterKind === 'mode' ? (
+                <ProgressChoice
+                  label={
+                    filterKind === 'state'
+                      ? m.library_progress_discovery_state_filter()
+                      : m.library_progress_discovery_mode_filter()
+                  }
+                  value={filterValue}
+                  options={filterKind === 'state' ? discoveryStateOptions : discoveryModeOptions}
+                  onValueChange={setFilterValue}
+                />
+              ) : null}
+              {filterKind === 'profile' ? (
+                <div className="min-w-0 space-y-2">
+                  {page.profileChoices?.length ? (
+                    <ProgressChoice
+                      label={m.library_progress_discovery_profile()}
+                      value={page.profileChoices.some((choice) => choice.value === filterValue) ? filterValue : ''}
+                      options={page.profileChoices}
+                      onValueChange={setFilterValue}
+                    />
+                  ) : null}
+                  <details
+                    open={
+                      Boolean(filterValue && !page.profileChoices?.some((choice) => choice.value === filterValue)) ||
+                      !page.profileChoices?.length
+                    }
+                  >
+                    <LibraryDisclosureSummary>{m.library_progress_discovery_historical()}</LibraryDisclosureSummary>
+                    <Field className="gap-2 py-2">
+                      <FieldLabel htmlFor="progress-profile-filter">
+                        {m.library_progress_discovery_profile_filter()}
+                      </FieldLabel>
+                      <Input
+                        id="progress-profile-filter"
+                        value={filterValue}
+                        onChange={(event) => setFilterValue(event.currentTarget.value)}
+                      />
+                    </Field>
+                  </details>
+                </div>
+              ) : null}
+            </div>
+            <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
+              {m.library_progress_address_apply()}
+            </Link>
+          </details>
         </>
       }
       sessionContent={

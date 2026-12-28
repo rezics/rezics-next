@@ -115,7 +115,9 @@ export const SelectSearchLink: Story = {
     const trigger = await canvas.findByRole('button', { name: m.search_share_action() });
     await waitFor(() => expect(trigger).toBeEnabled());
     await userEvent.click(trigger);
-    const panel = within(await canvas.findByRole('region', { name: m.search_share_action() }));
+    const panel = within(
+      await within(trigger.ownerDocument.body).findByRole('dialog', { name: m.search_share_action() }),
+    );
     const link = (await panel.findByRole('textbox', { name: m.rwsearchshare_url() })) as HTMLInputElement;
     const url = new URL(link.value);
     await expect(url.pathname).toBe(`/${getLocale()}/search`);
@@ -128,7 +130,7 @@ export const SelectSearchLink: Story = {
     await expect(link).toHaveFocus();
     await expect(link.value.slice(link.selectionStart, link.selectionEnd)).toBe(link.value);
     await userEvent.keyboard('{Escape}');
-    await expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
   },
 };
 

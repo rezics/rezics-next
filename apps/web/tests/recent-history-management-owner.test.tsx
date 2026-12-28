@@ -218,7 +218,9 @@ test('installed readers alone manage Recent and History through native settlemen
       clear.click();
     });
     await act(async () => {
-      const confirm = surface(1).querySelector<HTMLButtonElement>('[role="group"] button:last-child')!;
+      const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+        (button) => button.textContent === m.search_history_clear(),
+      )!;
       confirm.focus();
       confirm.click();
     });

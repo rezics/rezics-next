@@ -36,6 +36,29 @@ export type PopulationEnvelope = {
   result: RatingOutcome<PopulationResult>;
 };
 
+/** Share only the native candidates and their continuation. The consumer still
+ * needs a current Realm read before it can present any community identity. */
+export async function readRatingPopulationWindow(
+  client: KernelClient,
+  input: Pick<PopulationInput, 'id' | 'question' | 'cursor'>,
+  authorization: string | null,
+  signal: AbortSignal,
+): Promise<RatingOutcome<{ ids: string[]; next: string | null }>> {
+  signal.throwIfAborted();
+  const headers: Record<string, string> = authorization ? { authorization } : {};
+  const result = await client.subjects({ id: input.id }).ratings.populations.get({
+    query: { question: input.question, ...(input.cursor !== undefined ? { cursor: input.cursor } : {}) },
+    headers,
+    fetch: { signal, cache: 'no-store', redirect: 'manual' },
+  });
+  signal.throwIfAborted();
+  if (result.status !== 200) return ratingFailure(result.status, ratingResponseHeaders(result));
+  const page = admitRatingPopulationPage(result.data);
+  if (!page) return { kind: 'failed' };
+  const ids = page.populations.map((item) => item.population).filter((id) => id !== GLOBAL);
+  return { kind: 'ready', value: { ids, next: page.next } };
+}
+
 /** Expected reader is a comparison operand, never an authentication or freshness assertion. */
 export async function readRatingPopulations(
   client: KernelClient,
@@ -78,7 +101,6 @@ export async function readPreparedRatingPopulations(
     signal.throwIfAborted();
     if (reader !== input.expectedReader) return envelope({ kind: 'unavailable' });
     const headers: Record<string, string> = authorization ? { authorization } : {};
-    const subject = client.subjects({ id: input.id });
     const selected = input.selected;
     if (
       selected &&
@@ -91,8 +113,9 @@ export async function readPreparedRatingPopulations(
         return envelope({ kind: 'ready', value: { items: [], next: null, incomplete: false } });
       const [currentLabels, aggregate] = await Promise.all([
         readRatingRealmLabels(client, selected, authorization, signal),
-        subject.ratings
-          .get({ query: { question: input.question, population: selected }, headers, fetch })
+        client
+          .subjects({ id: input.id })
+          .ratings.get({ query: { question: input.question, population: selected }, headers, fetch })
           .then((response) => ({ response }))
           .catch(() => {
             signal.throwIfAborted();
@@ -138,23 +161,16 @@ export async function readPreparedRatingPopulations(
     }
 
     // No hidden refill: sparse/empty pages retain the exact opaque continuation from this one native page.
-    const result = await subject.ratings.populations.get({
-      query: { question: input.question, ...(input.cursor !== undefined ? { cursor: input.cursor } : {}) },
-      headers,
-      fetch,
-    });
-    signal.throwIfAborted();
-    if (result.status !== 200) return envelope(ratingFailure(result.status, ratingResponseHeaders(result)));
-    const page = admitRatingPopulationPage(result.data);
-    if (!page) return envelope({ kind: 'failed' });
-    const ids = page.populations.map((item) => item.population).filter((id) => id !== GLOBAL);
+    const result = await readRatingPopulationWindow(client, input, authorization, signal);
+    if (result.kind !== 'ready') return envelope(result);
+    const { ids, next } = result.value;
     const currentLabels = await readRatingRealmLabels(client, ids, authorization, signal);
     signal.throwIfAborted();
     return envelope({
       kind: 'ready',
       value: {
         items: currentLabels.flatMap((label) => (label ? [{ ...label, figure: { kind: 'idle' as const } }] : [])),
-        next: page.next,
+        next,
         incomplete: currentLabels.some((label) => label === null),
       },
     });

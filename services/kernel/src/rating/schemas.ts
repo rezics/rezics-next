@@ -1,5 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
+import { RealmLabelSchema } from '../community/realm-label-schema.ts';
+import { RealmQuestionSchema } from './question-management-schemas.ts';
 import {
   VoteAudienceSchema,
   RatingQuestionLifecycleSchema,
@@ -126,16 +128,45 @@ export function RatingQuestionCreateInputSchema() {
   );
 }
 
+const questionWindow = {
+  prefix: t.Optional(t.String({ maxLength: 64 })),
+  limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1, default: 20 })),
+  cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+};
 export const RatingQuestionDirectoryQuerySchema = t.Object(
-  {
-    realm: t.Optional(id),
-    grain: t.Optional(grain),
-    prefix: t.Optional(t.String({ maxLength: 64 })),
-    limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1, default: 20 })),
-    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-  },
+  { realm: t.Optional(id), grain: t.Optional(grain), ...questionWindow },
   closed,
 );
+export const WorkQuestionDirectoryQuerySchema = t.Object(questionWindow, closed);
+
+export function WorkQuestionDirectoryResponseSchema() {
+  return memoizedValue(WorkQuestionDirectoryResponseSchema, () => {
+    const question = RealmQuestionSchema().properties;
+    return t.Object(
+      {
+        rows: t.Array(
+          t.Object(
+            {
+              question: t.Object(
+                {
+                  ...question,
+                  grain: t.Literal('work'),
+                  lifecycle: t.Object({ ...question.lifecycle.properties, state: t.Literal('active') }, closed),
+                },
+                closed,
+              ),
+              community: RealmLabelSchema,
+            },
+            closed,
+          ),
+          { maxItems: 20 },
+        ),
+        next: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
+      },
+      closed,
+    );
+  });
+}
 
 export function RatingQuestionDirectoryResponseSchema() {
   return memoizedValue(RatingQuestionDirectoryResponseSchema, () =>

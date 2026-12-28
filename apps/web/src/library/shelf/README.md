@@ -37,7 +37,7 @@ scrolling, closing another dialog and paging. Only a newer confirmed deletion wi
 Restore by ID and revision. A retryable refusal keeps the receipt. A stale, missing or expired target retires it.
 A successful Undo names the restored label and returns focus to its link in the current window or to the
 receipt when the row is elsewhere. Leave focus alone if the reader moved on while waiting.
-A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure.
+A direct Copies visit offers a Library return. Find by copy ID opens a dialog and leaves the inventory controls in place.
 
 Show each Collection identity once. A pin takes precedence over the same unpinned destination. An
 unavailable pin keeps its position and ID without a link or disclosure. A Collection title opens the

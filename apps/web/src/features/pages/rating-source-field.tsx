@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -95,23 +95,24 @@ export function RatingSourceField({
         </p>
       ) : null}
       {!disabled && (paged || directory.pending) && (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="min-w-0 space-y-2">
+          <ReviewPageControls {...directory} label={label} />
           {paged && credential && (
             <Button
               ref={trigger}
               type="button"
               variant="ghost"
               size="sm"
-              className="ui-control-sm h-auto max-w-full whitespace-normal"
+              className="ui-control-sm h-auto w-full justify-start whitespace-normal"
               aria-expanded={open}
               aria-controls={open ? id : undefined}
               onClick={() => setOpen(!open)}
             >
               <Search aria-hidden />
               {m.rating_source_find_joined({}, options)}
+              <ChevronDown aria-hidden className={open ? 'ms-auto rotate-180' : 'ms-auto'} />
             </Button>
           )}
-          {(!open || !credential || !paged) && <ReviewPageControls {...directory} label={label} />}
         </div>
       )}
       {open && paged && !disabled && credential && (

@@ -293,7 +293,7 @@ function DeviceList({
       ref={controls}
       data-bookmarks=""
       data-reading-pending={!!(name || quotation)}
-      className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
+      className="bg-background [&>summary]:px-2 [&>summary]:no-underline"
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
 
@@ -305,16 +305,13 @@ function DeviceList({
         <span className="flex min-w-0 items-center gap-2">
           <MonitorSmartphone aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0">{m.book_reader_bookmarks_device_only({}, options)}</span>
-          <bdi
-            className="hidden min-w-0 truncate font-normal text-muted-foreground group-open/disclosure:block"
-            title={page.title}
-          >
-            {page.title}
-          </bdi>
         </span>
       }
     >
       <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
+        <bdi className="min-w-0 truncate text-sm font-medium" title={page.title}>
+          {page.title}
+        </bdi>
         <p className="text-sm text-muted-foreground">{m.rw_reader_device_scope({}, options)}</p>
         {!quotation.trim() && <BookmarkPassage draft={draft} locale={locale} busy={busy} />}
         <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={save}>

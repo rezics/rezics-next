@@ -268,9 +268,11 @@ export const ExistingNotebook: Story = {
     await userEvent.click(place);
     const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
     await expect(review.getByText(m.knowledge_private_destination_root())).toBeVisible();
-    await userEvent.click(canvas.getByText(m.knowledge_private_template(), { selector: 'summary' }));
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template_inspiration() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template() }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByText(m.knowledge_private_template_inspiration()),
+    );
+    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved inspiration' })).toBeVisible();
     const back = canvas.getByRole('link', { name: m.knowledge_navigation_return() });
     targetSize(back);
@@ -291,9 +293,11 @@ export const NestedParent: Story = {
     const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
     await expect(review.getByRole('heading', { name: m.knowledge_private_review_destination() })).toBeVisible();
     await expect(review.getByText('Character arc')).toBeVisible();
-    await userEvent.click(canvas.getByText(m.knowledge_private_template(), { selector: 'summary' }));
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template_scene() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template() }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByText(m.knowledge_private_template_scene()),
+    );
+    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved scene' })).toBeVisible();
   },
 };

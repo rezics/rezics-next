@@ -160,6 +160,9 @@ function BoardRows({
 }: Picker & { account: BoardAccount | undefined }) {
   const [rows, setRows] = useState<SavedBoard[]>();
   const [confirm, setConfirm] = useState<SavedBoard>();
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const empty = useRef<HTMLParagraphElement>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
@@ -203,9 +206,13 @@ function BoardRows({
     <>
       {error ? <p role="alert">{error}</p> : null}
       {!rows && !error ? <p role="status">{m.candidate_loading()}</p> : null}
-      {rows && !rows.length ? <p role="status">{account ? libraryCopy().empty : m.rank_empty()}</p> : null}
+      {rows && !rows.length ? (
+        <p ref={empty} tabIndex={-1} role="status">
+          {account ? libraryCopy().empty : m.rank_empty()}
+        </p>
+      ) : null}
       {rows?.length ? (
-        <ul className="min-w-0 divide-y">
+        <ul ref={list} className="min-w-0 divide-y">
           {rows.map((row) => {
             const title = row.board.title.trim() || boardNames()[row.board.kind];
             const when = new Date(row.updated).toLocaleString(getLocale(), {
@@ -272,39 +279,64 @@ function BoardRows({
                     size="icon"
                     disabled={busy}
                     aria-label={m.library_remove() + ' ' + title}
-                    onClick={() => setConfirm(row)}
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      trigger.current = event.currentTarget;
+                      setConfirm(row);
+                    }}
                   >
                     <Trash2 aria-hidden />
                   </Button>
-                ) : null}
-                {confirm === row ? (
-                  <div className="flex basis-full flex-wrap items-center justify-end gap-2">
-                    <p className="me-auto text-sm">{account ? libraryCopy().remove : m.rank_remove_confirm()}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="ui-control"
-                      disabled={busy}
-                      onClick={() => setConfirm(undefined)}
-                    >
-                      {m.action_cancel()}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      className="ui-control"
-                      disabled={busy}
-                      onClick={() => void remove(row)}
-                    >
-                      {m.library_remove()}
-                    </Button>
-                  </div>
                 ) : null}
               </li>
             );
           })}
         </ul>
       ) : null}
+      <Dialog
+        open={!!confirm}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirm(undefined);
+        }}
+      >
+        <DialogContent
+          className={panel}
+          showCloseButton={!busy}
+          finalFocus={() =>
+            trigger.current?.isConnected
+              ? trigger.current
+              : (list.current?.querySelector('button') ?? empty.current ?? false)
+          }
+        >
+          <DialogTitle className="pe-8">{account ? libraryCopy().remove : m.rank_remove_confirm()}</DialogTitle>
+          {confirm && (
+            <DialogDescription>
+              <bdi>{confirm.board.title.trim() || boardNames()[confirm.board.kind]}</bdi> ·{' '}
+              {shortenIdentifier(confirm.version)}
+            </DialogDescription>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={busy}
+              onClick={() => setConfirm(undefined)}
+            >
+              {m.action_cancel()}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="ui-control"
+              disabled={busy}
+              onClick={() => confirm && void remove(confirm)}
+            >
+              {m.library_remove()}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -530,7 +530,7 @@ test(
       await page.getByRole('button', { name: 'Collections', exact: true }).click();
       const menu = page.getByRole('dialog', { name: 'Collections', exact: true });
       await menu.getByRole('button', { name: /^Inspect my shelf$/i }).click();
-      await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
+      await page.getByRole('button', { name: 'Choose this collection', exact: true }).click();
       await menu.getByRole('button', { name: 'Add to private collection', exact: true }).click();
       await eventually(() => members.has(shelfId));
       const write = calls.find(
@@ -539,7 +539,7 @@ test(
       expect(write.key).toMatch(/^"[0-9a-f-]{36}"$/i);
       expect(write.body).toEqual({ target: { family: 'subject', id: subjectId }, expectedVisibility: 'private' });
       await menu.getByRole('button', { name: /^Inspect full shelf$/i }).click();
-      await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
+      await page.getByRole('button', { name: 'Choose this collection', exact: true }).click();
       await menu.getByRole('button', { name: 'Add to private collection', exact: true }).click();
       await eventually(async () => /5,?000/.test(await page.getByRole('alert').innerText()));
     } finally {

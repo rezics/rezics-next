@@ -43,7 +43,7 @@ function ComparisonSale({
         </SaleFact>
       </dl>
       <SaleUnitDetails sale={sale} />
-      <div className="flex flex-wrap gap-3 border-t pt-4">
+      <div className="grid min-w-0 gap-2 border-t pt-4">
         <Button
           variant="outline"
           className="ui-control"
@@ -179,9 +179,23 @@ export function CreatorSalesComparisonSelection({
       aria-labelledby="creator-sales-selection-heading"
       className={reading.comparisonIds.length ? 'min-w-0 space-y-3 border-b pb-4' : 'sr-only'}
     >
-      <h2 id="creator-sales-selection-heading" tabIndex={-1} className="font-semibold">
-        {m.creator_review_selection_heading()}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id="creator-sales-selection-heading" tabIndex={-1} className="font-semibold">
+          {m.creator_review_selection_heading()}
+        </h2>
+        <Button
+          variant="ghost"
+          className="ui-control"
+          disabled={reading.comparisonIds.length === 0}
+          onClick={() => {
+            if (!reading.sourceIsCurrent()) return;
+            reading.clearComparison();
+            document.getElementById('creator-sales-review-heading')?.focus();
+          }}
+        >
+          {m.creator_review_clear_selection()}
+        </Button>
+      </div>
       <p id="creator-sales-comparison-bound" className="text-sm text-muted-foreground">
         {m.creator_review_selection_bound({ limit: CREATOR_SALE_COMPARISON_LIMIT })}
       </p>
@@ -189,6 +203,17 @@ export function CreatorSalesComparisonSelection({
         {m.creator_review_selected_count({ count: reading.comparisonIds.length, limit: CREATOR_SALE_COMPARISON_LIMIT })}
         {hidden > 0 && <span className="block">{m.creator_review_hidden_selection({ count: hidden })}</span>}
       </p>
+      <Button
+        ref={openButton}
+        variant="outline"
+        className="ui-control w-full justify-start"
+        disabled={reading.comparisonIds.length < 2}
+        aria-expanded={reading.comparisonOpen}
+        aria-controls={reading.comparisonOpen ? 'creator-sales-comparison' : undefined}
+        onClick={reading.comparisonOpen ? reading.closeComparison : reading.openComparison}
+      >
+        {reading.comparisonOpen ? m.creator_review_close_comparison() : m.creator_review_compare()}
+      </Button>
       {!reading.comparisonOpen && reading.comparisonSales.length > 0 && (
         <ul className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
           {saleSummaries(reading.comparisonSales, locale).map(({ sale, status, time, amount, tax, matches }) => (
@@ -229,31 +254,6 @@ export function CreatorSalesComparisonSelection({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-3">
-        <Button
-          ref={openButton}
-          variant="outline"
-          className="ui-control"
-          disabled={reading.comparisonIds.length < 2}
-          aria-expanded={reading.comparisonOpen}
-          aria-controls={reading.comparisonOpen ? 'creator-sales-comparison' : undefined}
-          onClick={reading.comparisonOpen ? reading.closeComparison : reading.openComparison}
-        >
-          {reading.comparisonOpen ? m.creator_review_close_comparison() : m.creator_review_compare()}
-        </Button>
-        <Button
-          variant="ghost"
-          className="ui-control"
-          disabled={reading.comparisonIds.length === 0}
-          onClick={() => {
-            if (!reading.sourceIsCurrent()) return;
-            reading.clearComparison();
-            document.getElementById('creator-sales-review-heading')?.focus();
-          }}
-        >
-          {m.creator_review_clear_selection()}
-        </Button>
-      </div>
     </section>
   );
 }

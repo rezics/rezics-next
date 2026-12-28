@@ -1,10 +1,12 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Menu } from '@rezics/ui/menu';
 import { useSearchLibraryActionHost } from './library-action-port';
 import { SearchCriteria } from './search-context/coverage';
 import { SaveSearchFeed } from '../feeds/search-editor';
 import { websiteSignInHref } from '../session/return-target';
 import { ResourceIdentifier } from '../resource-identifier';
 import { AccountActionDialog } from '../session/account-action-dialog';
-import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
 import { languageDisplayName } from './language-display-name';
 import { refineSearch } from './query-refinement';
@@ -1557,6 +1559,7 @@ export function SearchPage({
         conditionDraftState.current = undefined;
         setRevertVersion((previous) => previous + 1);
       }
+      if (filterSurface) closeFilters();
       navigate(standalone ? hrefFor(applied) : `${action.pathname}${action.search}`);
     }
   };
@@ -1647,21 +1650,27 @@ export function SearchPage({
       )}
     </li>
   ));
-  const editAction = standalone && composer && (
-    <Button
-      type="button"
-      variant="ghost"
-      aria-haspopup="dialog"
-      className={cn('ui-touch-target', !criteriaToolbar && 'size-9 p-0 sm:h-auto sm:w-auto sm:px-3')}
-      title={m.search_edit_criteria({}, options)}
-      onClick={() => composer.current?.editFilters()}
-    >
-      <PencilIcon aria-hidden="true" />
-      <span className={criteriaToolbar ? undefined : 'sr-only sm:not-sr-only'}>
-        {m.search_edit_criteria({}, options)}
-      </span>
-    </Button>
-  );
+  const editAction = (dismiss?: (then: () => void) => void) =>
+    standalone &&
+    composer && (
+      <Button
+        type="button"
+        variant="ghost"
+        aria-haspopup="dialog"
+        className={cn('ui-touch-target', !criteriaToolbar && 'size-9 p-0 sm:h-auto sm:w-auto sm:px-3')}
+        title={m.search_edit_criteria({}, options)}
+        onClick={() => {
+          const edit = () => composer.current?.editFilters();
+          if (dismiss) dismiss(edit);
+          else edit();
+        }}
+      >
+        <PencilIcon aria-hidden="true" />
+        <span className={criteriaToolbar ? undefined : 'sr-only sm:not-sr-only'}>
+          {m.search_edit_criteria({}, options)}
+        </span>
+      </Button>
+    );
   const resultHeading = standalone && heading == null && !filtersOnly && (
     <PageHeading className={criteriaToolbar && query && visibleQuery === query ? 'sr-only' : 'text-lg sm:text-2xl'}>
       {query ? (
@@ -1708,14 +1717,15 @@ export function SearchPage({
             )}
           >
             {!criteriaToolbar && feedAction}
-            {!criteriaToolbar && editAction}
+            {!criteriaToolbar && editAction()}
             <Button
               title={filterTitle}
               id="search-filter-entry"
               type="button"
               variant="outline"
               className="ui-touch-target h-auto min-h-9 max-w-full self-start whitespace-normal wrap-anywhere"
-              aria-controls="search-filters"
+              aria-controls={filterSurface ? filterPanelId : undefined}
+              aria-haspopup="dialog"
               aria-expanded={(!standalone && !hydrated) || filterSurface !== undefined}
               onClick={filterSurface ? closeFilters : openFilters}
             >
@@ -1776,17 +1786,31 @@ export function SearchPage({
               {filterChips.slice(0, visibleFilterCount)}
               {filterChips.length > visibleFilterCount && (
                 <li className="min-w-0 max-w-full">
-                  <NativeDisclosure
-                    data-search-more-constraints
-                    label={
-                      <span>
+                  <Menu
+                    title={filterCopy.current}
+                    closeOnNavigation
+                    trigger={
+                      <Button
+                        data-search-more-constraints
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="ui-touch-target min-h-9 px-1"
+                      >
                         +{number.format(filterChips.length - visibleFilterCount)}
                         <span className="sr-only"> · {filterCopy.current}</span>
-                      </span>
+                      </Button>
                     }
-                  >
-                    <ul className="flex min-w-0 flex-wrap gap-1.5">{filterChips.slice(visibleFilterCount)}</ul>
-                  </NativeDisclosure>
+                    content={
+                      <ul
+                        data-search-constraints
+                        aria-label={filterCopy.current}
+                        className="flex min-w-0 flex-wrap gap-1.5"
+                      >
+                        {filterChips.slice(visibleFilterCount)}
+                      </ul>
+                    }
+                  />
                 </li>
               )}
             </ul>
@@ -2578,55 +2602,74 @@ export function SearchPage({
       </form>
     </div>
   );
+  const desktopFilters = desktopOpen && (
+    <div
+      id={filterPanelId}
+      ref={desktopPanel}
+      role="region"
+      aria-label={m.search_filters({}, options)}
+      tabIndex={-1}
+      className="min-w-0"
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          composition.isComposing(event) ||
+          !event.currentTarget.contains(event.target as Node)
+        )
+          return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeFilters();
+        }
+      }}
+      onClick={follow}
+    >
+      <div className="flex items-center justify-between gap-2">
+        {hydrated ? (
+          <DialogTitle>{m.search_filters({}, options)}</DialogTitle>
+        ) : (
+          <h2 className="font-semibold">{m.search_filters({}, options)}</h2>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="ui-touch-target"
+          hidden={!hydrated}
+          onClick={closeFilters}
+        >
+          <XIcon aria-hidden="true" />
+          <span className="sr-only">{m.search_close_filters({}, options)}</span>
+        </Button>
+      </div>
+      <form
+        key={stateKey}
+        {...composition.handlers}
+        id="desktop-filter-form"
+        method="get"
+        onSubmit={submit}
+        onInvalidCapture={invalidInput}
+        action={formAction ?? `/${locale}/search`}
+      >
+        {filterContents('desktop')}
+      </form>
+    </div>
+  );
   const filterControls = (
     <>
-      {desktopOpen && (
-        <div
-          id={filterPanelId}
-          ref={desktopPanel}
-          role="region"
-          aria-label={m.search_filters({}, options)}
-          tabIndex={-1}
-          className={cn(
-            'min-w-0 border-t border-border pt-2',
-            standalone &&
-              'sticky top-[calc(var(--shell-header-height,4rem)+0.75rem)] max-h-[max(12rem,calc(100dvh-var(--shell-header-height,4rem)-9rem))] scroll-py-20 overflow-y-auto px-2',
-          )}
-          onKeyDown={(event) => {
-            if (event.defaultPrevented || composition.isComposing(event)) return;
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              closeFilters();
-            }
+      {desktopOpen && hydrated ? (
+        <Dialog
+          open
+          onOpenChange={(shown) => {
+            if (!shown) closeFilters();
           }}
-          onClick={follow}
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-semibold">{m.search_filters({}, options)}</h2>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ui-touch-target"
-              hidden={!hydrated}
-              onClick={closeFilters}
-            >
-              <XIcon aria-hidden="true" />
-              <span className="sr-only">{m.search_close_filters({}, options)}</span>
-            </Button>
-          </div>
-          <form
-            key={stateKey}
-            {...composition.handlers}
-            id="desktop-filter-form"
-            method="get"
-            onSubmit={submit}
-            onInvalidCapture={invalidInput}
-            action={formAction ?? `/${locale}/search`}
-          >
-            {filterContents('desktop')}
-          </form>
-        </div>
+          <DialogContent showCloseButton={false} initialFocus={desktopPanel} finalFocus={false} className="sm:max-w-xl">
+            {desktopFilters}
+          </DialogContent>
+        </Dialog>
+      ) : (
+        desktopFilters
       )}
       {!editor && filterSurface === 'mobile' && (
         <BottomSheet
@@ -2708,11 +2751,7 @@ export function SearchPage({
 
   return (
     <section
-      className={cn(
-        'mx-auto min-w-0 space-y-2',
-        standalone && 'px-1',
-        standalone && filterSurface !== 'desktop' ? 'max-w-[60rem]' : 'max-w-7xl',
-      )}
+      className={cn('mx-auto min-w-0 space-y-2', standalone && 'px-1', standalone ? 'max-w-[60rem]' : 'max-w-7xl')}
       data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
       {heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>)}
@@ -2732,13 +2771,8 @@ export function SearchPage({
       {hasFilterPanel ? (
         <>
           {mountedPanel && createPortal(panelForm, mountedPanel.target)}
-          <div
-            className={cn(
-              'grid min-w-0 items-start gap-6',
-              filterSurface === 'desktop' && 'lg:grid-cols-[minmax(17rem,31%)_minmax(0,1fr)]',
-            )}
-          >
-            {mountedPanel && filterSurface === 'desktop' ? <div aria-hidden /> : filterControls}
+          <div className="grid min-w-0 items-start gap-6">
+            {filterControls}
             <div className="min-w-0 space-y-2">
               {standalone && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
                 <SearchMapHandoff

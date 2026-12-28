@@ -39,10 +39,12 @@ async function labelDialog(context: Canvas) {
 }
 
 async function chooseRealm(dialog: ReturnType<typeof within>, address: string) {
-  await userEvent.click(await dialog.findByRole('button', { name: m.realm_picker_choose() }));
-  await userEvent.type(await dialog.findByLabelText(m.realm_picker_input()), address);
-  await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
-  await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));
+  const trigger = await dialog.findByRole('button', { name: m.realm_picker_choose() });
+  await userEvent.click(trigger);
+  const directory = within(trigger.ownerDocument.body);
+  await userEvent.type(await directory.findByLabelText(m.realm_picker_input()), address);
+  await userEvent.click(directory.getByRole('button', { name: m.home_realm_lookup() }));
+  await userEvent.click(await directory.findByRole('button', { name: m.home_realm_select() }));
 }
 
 const meta = {

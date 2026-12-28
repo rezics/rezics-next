@@ -14,19 +14,21 @@ import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
 import { RatingControlView } from './rating-control';
 import type { SubjectPersonalLease } from './subject-personal-reader';
+import { ADVANCED_RATINGS } from './subject-community-navigation';
 import type { RatingControlContext } from './rating-control-context';
 import type { WorkRatingSource } from './work-rating-sources';
 import { workQuestionVote, type WorkQuestionRequest, type WorkQuestionResult } from './work-question-vote';
 
+export type PanelOperation = 'idle' | 'writing' | 'unresolved';
 type Props = {
   source: WorkRatingSource;
   title: string;
   population: string;
   selection?: {
-    onLock: (locked: boolean) => void;
+    onLock?: (locked: boolean) => void;
     refresh?: () => void;
     changed?: () => void;
-    openIfCurrent?: () => boolean;
+    panel?: (operation: PanelOperation) => void;
   };
   release?: { type: ReleaseRatingType; onLock: (locked: boolean) => void; refresh: () => void };
 };
@@ -50,20 +52,23 @@ export function WorkQuestionAnswer({
     !activeRealmQuestion(question, id, props.release ? 'release' : 'work')
   )
     return null;
-  const label = (props.release ? m.work_rating_answer : m.work_rating_open)({}, { locale: locale as never });
-  if (session.state === 'signed-out' && control.session === 'signed-out')
+  if (session.state === 'signed-out' && control.session === 'signed-out') {
+    const destination = props.selection?.panel
+      ? control.returnTo.split('#')[0] + '#' + ADVANCED_RATINGS
+      : control.returnTo;
     return (
       <a
-        href={websiteSignInHref(control.returnTo)}
+        href={websiteSignInHref(destination)}
         className={buttonVariants({ variant: 'outline', className: triggerStyle })}
       >
-        {label}
+        {m.work_rating_sign_in({}, { locale: locale as never })}
         <span className="sr-only">
           {' '}
           · {question.label} · {props.population}
         </span>
       </a>
     );
+  }
   // GET, PUT and DELETE share the personal_library gate. Native rating:vote checks each actual operand.
   if (
     admission !== 'available' ||
@@ -77,7 +82,7 @@ export function WorkQuestionAnswer({
   )
     return null;
   return (
-    <AnswerDialog
+    <AnswerEditor
       key={JSON.stringify([binding.key, props.release?.type, id, ratingDraftKey(question)])}
       {...props}
       binding={binding}
@@ -87,7 +92,7 @@ export function WorkQuestionAnswer({
   );
 }
 
-function AnswerDialog({
+function AnswerEditor({
   release,
   selection,
   source,
@@ -110,17 +115,34 @@ function AnswerDialog({
   const trigger = useRef<HTMLButtonElement>(null);
   const cancelClear = useRef<HTMLButtonElement>(null);
   const active = useRef<AbortController | null>(null);
-  const [open, setOpen] = useState(false);
-  const initialEntry = useRef(selection?.openIfCurrent);
+  const panel = selection?.panel;
+  const [open, setOpen] = useState(!!panel);
+  const initialEntry = useRef(!!panel);
+  const wasOpen = useRef(false);
   const [answer, setAnswer] = useState<Answer>();
-  const [operation, setOperation] = useState<'read' | 'write' | null>(null);
+  const [operation, setOperation] = useState<'read' | 'write' | null>(panel ? 'read' : null);
   const pending = operation !== null;
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [original, setOriginal] = useState<WorkQuestionRequest>();
   const [conflict, setConflict] = useState<RatingConflict>();
   const [reading, setReading] = useState<RatingAnswerRecovery>({ kind: 'idle' });
-  useLayoutEffect(() => () => active.current?.abort(), []);
+  useLayoutEffect(
+    () => () => {
+      active.current?.abort();
+      active.current = null;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!panel) return;
+    panel(operation === 'write' || (original && pending) ? 'writing' : original ? 'unresolved' : 'idle');
+    return () => panel('idle');
+  }, [operation, original, pending, panel]);
+  useLayoutEffect(() => {
+    if (panel && wasOpen.current && !open) trigger.current?.focus();
+    wasOpen.current = open;
+  }, [panel, open]);
   const lock = release?.onLock ?? selection?.onLock;
   useLayoutEffect(() => {
     lock?.(pending || !!original);
@@ -148,13 +170,12 @@ function AnswerDialog({
     if (!original && !pending && !conflict) void send(address);
   }
 
-  // Choosing an explicit question opens the editor once its population has been admitted.
-  // A slow response must never interrupt a reader who has moved on.
+  // The selected question already owns a panel. Only that exact selection may read the private answer.
   useLayoutEffect(() => {
     if (!initialEntry.current) return;
     const frame = requestAnimationFrame(() => {
-      if (initialEntry.current?.() && binding.isCurrent()) openEditor();
-      initialEntry.current = undefined;
+      if (initialEntry.current && binding.isCurrent()) void send(address);
+      initialEntry.current = false;
     });
     return () => cancelAnimationFrame(frame);
   }, []);
@@ -284,9 +305,114 @@ function AnswerDialog({
     if (!release && !answer) return m.work_rating_open({}, options);
     return saved ?? m.work_rating_answer({}, options);
   }
+  const editor = open && (
+    <div className="min-w-0 space-y-3 pb-2 wrap-anywhere">
+      {release && (
+        <ResourceIdentifier label={m.draft_preview_subject_id({}, options)} value={subjectId} locale={locale} />
+      )}
+      {!panel && !conflict && question.meaning && question.meaning !== question.label && (
+        <p className="text-sm text-muted-foreground">{question.meaning}</p>
+      )}
+      {!release && !attempted && !conflict && !confirm && (
+        <p className="text-sm">{m.work_rating_separate({}, options)}</p>
+      )}
+      {attempted && original ? (
+        <RatingRecoveryView
+          original={{
+            question: { id: question.id, scale: original.scale },
+            units: attempted.units,
+            ...(attempted.units !== null ? { audience: attempted.audience } : {}),
+          }}
+          reading={reading}
+          pending={pending}
+          locale={locale}
+          onRead={() => void send(address)}
+          onRetry={() => void send(original)}
+        />
+      ) : conflict ? (
+        <RatingConflictView
+          conflict={conflict}
+          current={answer}
+          locale={locale}
+          onRead={() => void send(address)}
+          onKeep={() => {
+            setOpen(false);
+            setConflict(undefined);
+            if (conflict.reading === 'changed') (selection?.changed ?? refreshSource)();
+          }}
+          onSave={() => {
+            if (conflict.draft.units === null) {
+              setConflict(undefined);
+              setConfirm(true);
+            } else if (conflict.draft.audience) save(conflict.draft.units, conflict.draft.audience);
+          }}
+        />
+      ) : confirm && answer && answer.units !== null ? (
+        <div className="space-y-3">
+          <p className="font-medium">{m.library_my_ratings_confirm_clear_title({}, options)}</p>
+          <p>{saved}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              ref={cancelClear}
+              variant="outline"
+              type="button"
+              className="ui-control"
+              onClick={() => setConfirm(false)}
+            >
+              {m.action_cancel({}, options)}
+            </Button>
+            <Button
+              type="button"
+              className="ui-control"
+              onClick={() =>
+                void send({
+                  ...address,
+                  change: { key: crypto.randomUUID(), units: null, expectedRevision: answer.revision },
+                })
+              }
+            >
+              {m.library_my_ratings_confirm_clear({}, options)}
+            </Button>
+          </div>
+        </div>
+      ) : !answer || operation === 'read' ? (
+        <div className="space-y-3">
+          <p role="status">{pending ? m.subject_rating_control_reading({}, options) : notice}</p>
+          {!pending && (
+            <Button type="button" variant="outline" onClick={() => void send(address)}>
+              {m.library_my_ratings_review_original({}, options)}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <RatingControlView
+          question={question}
+          subjectId={subjectId}
+          locale={locale}
+          returnTo={returnTo}
+          inDialog
+          discrete
+          nativeFallback={false}
+          hideQuestionLabel
+          state={{ ...answer, kind: 'ready' }}
+          pending={pending}
+          failure={notice}
+          onSet={save}
+          onClear={() => setConfirm(true)}
+        />
+      )}
+    </div>
+  );
+  function cancel() {
+    setOpen(false);
+    setConfirm(false);
+  }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-slot="work-question-answer">
-      {showSaved && (
+    <div
+      className={panel && open ? 'min-w-0 space-y-2' : 'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2'}
+      data-slot="work-question-answer"
+    >
+      {showSaved && !(panel && open) && (
         <p id={savedId} className="text-sm font-medium tabular-nums" role="status">
           {saved}
         </p>
@@ -296,9 +422,10 @@ function AnswerDialog({
         type="button"
         variant="outline"
         className={triggerStyle}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-describedby={showSaved ? savedId : undefined}
+        hidden={!!panel && open}
+        aria-expanded={panel ? undefined : open}
+        aria-haspopup={panel ? undefined : 'dialog'}
+        aria-describedby={showSaved && !(panel && open) ? savedId : undefined}
         onClick={openEditor}
       >
         {actionLabel()}
@@ -312,117 +439,40 @@ function AnswerDialog({
           {notice}
         </p>
       )}
-      <ResponsiveDialog
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          setConfirm(false);
-        }}
-        finalFocus={() => trigger.current ?? false}
-        title={question.label}
-        description={title + ' · ' + population}
-        closeLabel={m.library_entry_reading_close({}, options)}
-        className="sm:max-w-md"
-      >
-        {open && (
-          <div className="min-w-0 space-y-3 pb-2 wrap-anywhere">
-            {release && (
-              <ResourceIdentifier label={m.draft_preview_subject_id({}, options)} value={subjectId} locale={locale} />
-            )}
-            {!conflict && question.meaning && question.meaning !== question.label && (
-              <p className="text-sm text-muted-foreground">{question.meaning}</p>
-            )}
-            {!release && !attempted && !conflict && !confirm && (
-              <p className="text-sm">{m.work_rating_separate({}, options)}</p>
-            )}
-            {attempted && original ? (
-              <RatingRecoveryView
-                original={{
-                  question: { id: question.id, scale: original.scale },
-                  units: attempted.units,
-                  ...(attempted.units !== null ? { audience: attempted.audience } : {}),
-                }}
-                reading={reading}
-                pending={pending}
-                locale={locale}
-                onRead={() => void send(address)}
-                onRetry={() => void send(original)}
-              />
-            ) : conflict ? (
-              <RatingConflictView
-                conflict={conflict}
-                current={answer}
-                locale={locale}
-                onRead={() => void send(address)}
-                onKeep={() => {
-                  setOpen(false);
-                  setConflict(undefined);
-                  if (conflict.reading === 'changed') (selection?.changed ?? refreshSource)();
-                }}
-                onSave={() => {
-                  if (conflict.draft.units === null) {
-                    setConflict(undefined);
-                    setConfirm(true);
-                  } else if (conflict.draft.audience) save(conflict.draft.units, conflict.draft.audience);
-                }}
-              />
-            ) : confirm && answer && answer.units !== null ? (
-              <div className="space-y-3">
-                <p className="font-medium">{m.library_my_ratings_confirm_clear_title({}, options)}</p>
-                <p>{saved}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    ref={cancelClear}
-                    variant="outline"
-                    type="button"
-                    className="ui-control"
-                    onClick={() => setConfirm(false)}
-                  >
-                    {m.action_cancel({}, options)}
-                  </Button>
-                  <Button
-                    type="button"
-                    className="ui-control"
-                    onClick={() =>
-                      void send({
-                        ...address,
-                        change: { key: crypto.randomUUID(), units: null, expectedRevision: answer.revision },
-                      })
-                    }
-                  >
-                    {m.library_my_ratings_confirm_clear({}, options)}
-                  </Button>
-                </div>
-              </div>
-            ) : !answer || operation === 'read' ? (
-              <div className="space-y-3">
-                <p role="status">{pending ? m.subject_rating_control_reading({}, options) : notice}</p>
-                {!pending && (
-                  <Button type="button" variant="outline" onClick={() => void send(address)}>
-                    {m.library_my_ratings_review_original({}, options)}
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <RatingControlView
-                question={question}
-                subjectId={subjectId}
-                locale={locale}
-                returnTo={returnTo}
-                inDialog
-                discrete
-                nativeFallback={false}
-                hideQuestionLabel
-                state={{ ...answer, kind: 'ready' }}
-                pending={pending}
-                failure={notice}
-                onSet={save}
-                onClear={() => setConfirm(true)}
-              />
+      {panel ? (
+        open && (
+          <div
+            onKeyDownCapture={(event) => {
+              if (event.key !== 'Escape' || pending || original || conflict) return;
+              event.stopPropagation();
+              event.preventDefault();
+              cancel();
+            }}
+          >
+            {editor}
+            {!pending && !original && !conflict && !confirm && (
+              <Button type="button" variant="ghost" className="ui-control -ms-3" onClick={cancel}>
+                {m.action_cancel({}, options)}
+              </Button>
             )}
           </div>
-        )}
-      </ResponsiveDialog>
+        )
+      ) : (
+        <ResponsiveDialog
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            setConfirm(false);
+          }}
+          finalFocus={() => trigger.current ?? false}
+          title={question.label}
+          description={title + ' · ' + population}
+          closeLabel={m.library_entry_reading_close({}, options)}
+          className="sm:max-w-md"
+        >
+          {editor}
+        </ResponsiveDialog>
+      )}
     </div>
   );
 }

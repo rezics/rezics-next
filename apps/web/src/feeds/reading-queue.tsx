@@ -404,7 +404,6 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         ids={ids}
         authorName={authorName}
         applied={applied}
-        reviewing={filter === 'changed'}
         submit={(query) => {
           if (
             query.phrase !== applied?.phrase ||

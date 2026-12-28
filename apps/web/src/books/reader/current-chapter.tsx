@@ -162,7 +162,7 @@ export function CurrentChapterAction({
 
   const options = { locale };
   const loading = status === 'opening' || status === 'checking';
-  const control = 'ui-control px-0 text-start underline';
+  const control = 'ui-control h-auto w-full min-w-0 justify-start px-0 text-start whitespace-normal underline';
   return (
     <>
       <Button
@@ -194,14 +194,14 @@ export function CurrentChapterAction({
             ? m.gaprelease_retry({}, options)
             : m.gaprelease_compare({}, options)}
       </Button>
-      <p className="min-w-0 basis-full text-muted-foreground empty:hidden" role="status">
+      <p className="min-w-0 text-muted-foreground empty:hidden" role="status">
         {status === 'checking' && m.gaprelease_checking({}, options)}
         {status === 'opening' && m.gapedition_checking({}, options)}
         {(status === 'unavailable' || status === 'comparison-failed') && m.gapedition_error({}, options)}
         {status === 'changed' && m.gapedition_changed({}, options)}
         {status === 'missing' && m.gapedition_missing({}, options)}
       </p>
-      <div id={comparisonId} className="min-w-0 basis-full empty:hidden" aria-live="polite">
+      <div id={comparisonId} className="min-w-0 empty:hidden" aria-live="polite">
         {comparison && (
           <CurrentChapterComparison
             page={page}

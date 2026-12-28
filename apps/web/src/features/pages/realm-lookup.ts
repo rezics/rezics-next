@@ -4,12 +4,21 @@ import { locales } from '../../paraglide/runtime.js';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 
 type NativeRealm = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['realms']>['get']>>['data']>['realm'];
-export type HomeRealm = Pick<NativeRealm, 'realmId' | 'title' | 'address' | 'headRevisionId'>;
+export type HomeRealm = Pick<NativeRealm, 'realmId' | 'title' | 'address' | 'headRevisionId'> & {
+  introduction?: string;
+};
 export type HomeRealmRequest = { address: string; realmId?: never } | { realmId: string; address?: never };
 export type HomeRealmResult =
   | { status: 'ready'; realm: HomeRealm }
   | { status: 'invalid' | 'unavailable' | 'not_found' | 'denied' | 'auth' | 'closed'; realmId?: string };
 export type HomeRealmReader = (input: HomeRealmRequest, signal: AbortSignal) => Promise<HomeRealmResult>;
+
+/** Community summaries are plain text. Keep the discovery limit even for a full Realm point or membership. */
+export function realmIntroduction(summary: unknown): { introduction?: string } {
+  if (typeof summary !== 'string' || summary.length > 8192) return {};
+  const text = summary.replace(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim();
+  return text ? { introduction: Array.from(text).slice(0, 160).join('') } : {};
+}
 
 export function homeFeedId(value: unknown): string | undefined {
   if (value === undefined) return;
@@ -42,6 +51,7 @@ export async function readHomeRealm(
   input: HomeRealmRequest,
   authorization?: string,
   signal?: AbortSignal,
+  options?: { introduction: true },
 ): Promise<HomeRealmResult> {
   let realmId = input.realmId;
   if (realmId !== undefined) {
@@ -52,7 +62,7 @@ export async function readHomeRealm(
     }
   }
   if (signal?.aborted) return { status: 'unavailable', ...(realmId ? { realmId } : {}) };
-  const options = {
+  const transport = {
     ...(authorization ? { headers: { authorization } } : {}),
     fetch: { cache: 'no-store' as const, redirect: 'manual' as const, ...(signal ? { signal } : {}) },
   };
@@ -73,14 +83,14 @@ export async function readHomeRealm(
   try {
     if (realmId === undefined) {
       if (typeof input.address !== 'string') return { status: 'invalid' };
-      const resolved = await client.realmAddresses({ address: input.address }).get(options);
+      const resolved = await client.realmAddresses({ address: input.address }).get(transport);
       if (resolved.status !== 200 || resolved.error || !resolved.data)
         return failure(resolved.status, resolved.error?.value);
       realmId = homeFeedId(resolved.data.realmId);
       if (!realmId) return { status: 'unavailable' };
     }
     if (signal?.aborted) return { status: 'unavailable', ...(realmId ? { realmId } : {}) };
-    const result = await client.realms({ realmId }).get(options);
+    const result = await client.realms({ realmId }).get(transport);
     if (result.status !== 200 || result.error || !result.data) return failure(result.status, result.error?.value);
     const realm = result.data.realm;
     if (
@@ -100,6 +110,7 @@ export async function readHomeRealm(
         title: realm.title,
         address: realm.address,
         headRevisionId: realm.headRevisionId,
+        ...(options?.introduction ? realmIntroduction(realm.summary) : {}),
       },
     };
   } catch (error) {

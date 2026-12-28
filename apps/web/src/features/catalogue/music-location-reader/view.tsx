@@ -286,10 +286,7 @@ export function MusicLocationWindow({
               return (
                 <li key={`${row.holder}:${row.statementId}`} data-slot="music-location-row" className="min-w-0">
                   <MusicFact statement={row.statement} locale={locale}>
-                    <ContentItemFrame
-                      as="div"
-                      className="grid min-w-0 items-baseline gap-x-5 gap-y-1 py-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_auto]"
-                    >
+                    <ContentItemFrame as="div" className="grid min-w-0 gap-1 py-3 [overflow-wrap:anywhere]">
                       <h4 className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-base font-medium">
                         {summary && href ? (
                           <a
@@ -334,7 +331,7 @@ export function MusicLocationWindow({
                         </p>
                       ) : null}
                       {row.statement?.references.length ? (
-                        <details className="min-w-0 text-sm text-muted-foreground sm:col-start-2 sm:row-start-1">
+                        <details className="min-w-0 text-sm text-muted-foreground">
                           <NativeDisclosureSummary className={`${action} cursor-pointer font-medium`}>
                             {m.sources_citations({}, options)}
                           </NativeDisclosureSummary>

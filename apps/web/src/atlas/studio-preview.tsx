@@ -1,8 +1,7 @@
 import type { AtlasDetail, AtlasEvent, AtlasReference } from '@rezics/document/atlas';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowLeft, Eye, EyeOff, Pencil } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -172,7 +171,6 @@ function ReviewTools({
     change: (next: Set<string>) => void;
   }) {
   const { index, visit, atlas } = props;
-  const [open, expand] = useState(false);
   const post = index.visible.find((sheet) => sheet.key === visit.sheet)?.source.postId;
   return (
     <div className="grid min-w-0 gap-1">
@@ -194,12 +192,23 @@ function ReviewTools({
         )}
       </div>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-        <NativeDisclosure
-          className="grow open:basis-full"
-          label={m.atlas_worlddesk_author()}
-          onToggle={(e) => expand(e.currentTarget.open)}
-        >
-          {open && (
+        <Dialog>
+          <DialogTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ui-control-sm h-auto max-w-full whitespace-normal"
+              />
+            }
+          >
+            {m.atlas_worlddesk_author()}
+          </DialogTrigger>
+          <DialogContent className={previewDialog}>
+            <DialogTitle>
+              {m.atlas_worlddesk_author()} · <bdi>{atlas.title}</bdi>
+            </DialogTitle>
             <div className="grid min-w-0 gap-2">
               <p className="font-medium">
                 {m.atlas_worlddesk_audience({
@@ -209,8 +218,8 @@ function ReviewTools({
               <p className="text-muted-foreground">{m.atlas_world_disclosure()}</p>
               <Events {...props} />
             </div>
-          )}
-        </NativeDisclosure>
+          </DialogContent>
+        </Dialog>
         <CompareViews kept={kept} keep={keep} atlas={atlas} scene={props} withoutPosts={withoutPosts} repair={repair} />
       </div>
     </div>

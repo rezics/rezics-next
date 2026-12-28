@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
@@ -46,7 +47,6 @@ export function CsvReview({
   const { fields, properties } = mapping;
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<number>();
-  const [jump, setJump] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const room = available(table);
   const rows: Study[] = [];
@@ -66,14 +66,6 @@ export function CsvReview({
   );
   const start = (page - 1) * pageSize;
   const pages = Math.ceil(drafts.length / pageSize);
-
-  useLayoutEffect(() => {
-    if (!jump) return;
-    const target = list.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? list.current;
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'center' });
-    setJump(false);
-  }, [jump]);
 
   function apply() {
     if (!canApply) return;
@@ -117,7 +109,6 @@ export function CsvReview({
             onClick={() => {
               setPage(Math.floor(first / pageSize) + 1);
               setEditing(first);
-              setJump(true);
             }}
           >
             {words.first} {first + 1}
@@ -131,25 +122,39 @@ export function CsvReview({
       {failed && <p role="alert">{sources ? memo.bad : words.bad}</p>}
       <div ref={list} tabIndex={-1} className="divide-y divide-border border-y border-border scroll-mt-20">
         {results.slice(start, start + pageSize).map(({ draft, index, row, errors }) => {
-          const edit = editing === index;
+          const source = sources ? `${memo.memo} ${sources[index]!.number}` : `CSV ${index + 1}`;
           return (
             <article key={index} className="space-y-2 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="mr-auto font-semibold">
-                  {sources ? `${memo.memo} ${sources[index]!.number}` : `CSV ${index + 1}`} ·{' '}
-                  <bdi>{row.title || '—'}</bdi>
+                  {source} · <bdi>{row.title || '—'}</bdi>
                 </h3>
                 {draft.skip ? (
                   <span>{m.notes_import_skipped()}</span>
                 ) : (
-                  <Button
-                    className={knowledgeControl}
-                    variant="outline"
-                    aria-expanded={edit}
-                    onClick={() => setEditing(edit ? undefined : index)}
+                  <CsvRowEditor
+                    label={copy.edit}
+                    source={source}
+                    open={editing === index}
+                    onOpenChange={(open) => setEditing(open ? index : undefined)}
                   >
-                    {edit ? m.editor_workbench_close() : copy.edit}
-                  </Button>
+                    {fields.map(({ index: column, label }) => (
+                      <CsvCellEditor
+                        key={column}
+                        column={column}
+                        prompt={sources ? file.header[column] : undefined}
+                        label={label}
+                        value={draft.cells[column]!}
+                        original={file.rows[index]![column]!}
+                        error={errors.get(column)}
+                        correct={(next) => {
+                          const cells = draft.cells.slice();
+                          cells[column] = next;
+                          update(index, { ...draft, cells });
+                        }}
+                      />
+                    ))}
+                  </CsvRowEditor>
                 )}
                 <Button
                   className={knowledgeControl}
@@ -170,7 +175,6 @@ export function CsvReview({
                   {fields.map(({ index: column, target, label }) => {
                     const error = errors.get(column);
                     const value = draft.cells[column]!;
-                    const original = file.rows[index]![column]!;
                     const output =
                       target === 'status'
                         ? copy[row.status]
@@ -179,23 +183,11 @@ export function CsvReview({
                           : target === 'title' || target === 'source' || target === 'finding'
                             ? row[target]
                             : row.answers?.[target];
-                    if (edit || error)
+                    if (error)
                       return (
-                        <CsvCellEditor
-                          key={column}
-                          column={column}
-                          prompt={sources ? file.header[column] : undefined}
-                          label={label}
-                          value={value}
-                          original={original}
-                          error={error}
-                          correct={(next) => {
-                            const cells = draft.cells.slice();
-                            cells[column] = next;
-                            setEditing(index);
-                            update(index, { ...draft, cells });
-                          }}
-                        />
+                        <p key={column} className="text-destructive">
+                          {label} · <bdi>{value}</bdi> · {error}
+                        </p>
                       );
                     if (target === 'title') return null;
                     return (
@@ -231,6 +223,42 @@ export function CsvReview({
         />
       )}
     </>
+  );
+}
+
+export function CsvRowEditor({
+  label,
+  source,
+  open,
+  onOpenChange,
+  children,
+}: {
+  label: string;
+  source: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  const fields = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger ref={trigger} render={<Button variant="outline" className={knowledgeControl} />}>
+        {label}
+      </DialogTrigger>
+      <DialogContent
+        className="@container gap-3 sm:max-w-3xl"
+        finalFocus={trigger}
+        initialFocus={() => fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? true}
+      >
+        <DialogTitle>
+          {label} · {source}
+        </DialogTitle>
+        <div ref={fields} className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
+          {children}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
