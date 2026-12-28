@@ -95,10 +95,17 @@ export function RecipeShopping({
   const [opening, setOpening] = useState(false);
   const [review, setReview] = useState<ShoppingImport>();
   const opener = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<'file' | 'list' | null>(null);
   const latest = useRef(dishes);
   useLayoutEffect(() => {
     latest.current = dishes;
   }, [dishes]);
+  useLayoutEffect(() => {
+    // A file read can finish before React replaces the list with the review.
+    if (review || returnTo.current === 'list') focusHeading();
+    else if (returnTo.current === 'file') opener.current?.focus();
+    returnTo.current = null;
+  }, [review]);
   const filter = useRef<HTMLSpanElement>(null);
   const groups = shoppingGroups(dishes);
   const rest = dishes.flatMap((item) => item.lines.filter((row) => !row.group));
@@ -197,7 +204,6 @@ export function RecipeShopping({
       else {
         setNotice('');
         setRemove(undefined);
-        requestAnimationFrame(focusHeading);
         setReview({ original: dishes, incoming });
       }
     } catch {
@@ -231,13 +237,13 @@ export function RecipeShopping({
           dishes={dishes}
           locale={locale}
           apply={(items) => {
+            returnTo.current = 'list';
             setReview(undefined);
             change(items);
-            requestAnimationFrame(focusHeading);
           }}
           cancel={() => {
+            returnTo.current = 'file';
             setReview(undefined);
-            requestAnimationFrame(() => opener.current?.focus());
           }}
         />
       </div>
