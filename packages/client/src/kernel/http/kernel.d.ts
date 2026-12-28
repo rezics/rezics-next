@@ -733,6 +733,48 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           };
         };
         "knowledge": {
+          "memo-views": {
+            "get": { // knowledge_memo.views
+              body: unknown;
+              headers: unknown;
+              params: { accountId: string; };
+              query: object;
+              response: {
+                200: { versionId: string | null; views: { id: string; name: string; filters: { q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; alsoTag?: string; }; }[]; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+              };
+              error: never;
+            };
+            "put": { // knowledge_memo.replace_views
+              body: { expectedVersionId: string | null; views: { id: string; name: string; filters: { q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; alsoTag?: string; }; }[]; };
+              headers: { "idempotency-key": string; };
+              params: { accountId: string; };
+              query: unknown;
+              response: {
+                200: { versionId: string; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                429: ProblemDocument<'rate_limited'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+              };
+              error: never;
+            };
+          };
           "memos": {
             "get": { // knowledge_memo.list
               body: unknown;
@@ -885,7 +927,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             "$search": {
               "post": { // knowledge_memo.search
-                body: { topic?: { memoId: string; versionId: string; slot: number; proof: string; }; relations?: { memoId: string; direction: 'incoming' | 'outgoing'; }; tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
+                body: { q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; topic?: { memoId: string; versionId: string; slot: number; proof: string; }; relations?: { memoId: string; direction: 'incoming' | 'outgoing'; }; tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; limit?: number; cursor?: string; };
                 headers: unknown;
                 params: { accountId: string; };
                 query: unknown;
@@ -1306,6 +1348,136 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                     413: ProblemDocument<'content_too_large'>;
                     500: ProblemDocument<'internal_error'>;
                     503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+                  };
+                  error: never;
+                };
+              };
+            };
+          };
+          "tables": {
+            "get": { // knowledge_table.list
+              body: unknown;
+              headers: unknown;
+              params: { accountId: string; };
+              query: { limit?: string | number; cursor?: string; };
+              response: {
+                200: { items: { tableId: string; versionId: string; name: string; rowCount: number; createdAt: string; savedAt: string; }[]; next: string | null; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+              };
+              error: never;
+            };
+            "post": { // knowledge_table.create
+              body: { name: string; table: { format: 'rezics.research-table.v1'; nextId: number; properties?: ({ key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'text'; } | { key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'count'; } | { key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'choice'; options: string[]; })[] | undefined; views?: { name: string; view: { text: string; status: '' | 'cited' | 'queue' | 'reading'; year: string; where: { p1?: string | number | undefined; p2?: string | number | undefined; p3?: string | number | undefined; p4?: string | number | undefined; }; presence?: { source?: 'answered' | 'missing'; year?: 'answered' | 'missing'; finding?: 'answered' | 'missing'; p1?: 'answered' | 'missing'; p2?: 'answered' | 'missing'; p3?: 'answered' | 'missing'; p4?: 'answered' | 'missing'; }; anyMissing?: true; sort: '' | 'p1' | 'p2' | 'p3' | 'p4' | 'status' | 'title' | 'year'; descending: boolean; board: boolean; group: 'p1' | 'p2' | 'p3' | 'p4' | 'status'; }; }[] | undefined; rows: { id: number; title: string; source: string; finding: string; year: number | null; status: 'cited' | 'queue' | 'reading'; answers?: { p1?: string | number | undefined; p2?: string | number | undefined; p3?: string | number | undefined; p4?: string | number | undefined; } | undefined; reference?: { notebookId: string; target: { kind: 'document'; documentId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; }; } | undefined; }[]; }; };
+              headers: { "idempotency-key": string; };
+              params: { accountId: string; };
+              query: unknown;
+              response: {
+                200: { tableId: string; versionId: string; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                429: ProblemDocument<'rate_limited'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+              };
+              error: never;
+            };
+            ":tableId": {
+              "get": { // knowledge_table.read
+                body: unknown;
+                headers: unknown;
+                params: { accountId: string; tableId: string; };
+                query: unknown;
+                response: {
+                  200: { tableId: string; versionId: string; name: string; rowCount: number; createdAt: string; savedAt: string; table: { format: 'rezics.research-table.v1'; nextId: number; properties?: ({ key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'text'; } | { key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'count'; } | { key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'choice'; options: string[]; })[] | undefined; views?: { name: string; view: { text: string; status: '' | 'cited' | 'queue' | 'reading'; year: string; where: { p1?: string | number | undefined; p2?: string | number | undefined; p3?: string | number | undefined; p4?: string | number | undefined; }; presence?: { source?: 'answered' | 'missing'; year?: 'answered' | 'missing'; finding?: 'answered' | 'missing'; p1?: 'answered' | 'missing'; p2?: 'answered' | 'missing'; p3?: 'answered' | 'missing'; p4?: 'answered' | 'missing'; }; anyMissing?: true; sort: '' | 'p1' | 'p2' | 'p3' | 'p4' | 'status' | 'title' | 'year'; descending: boolean; board: boolean; group: 'p1' | 'p2' | 'p3' | 'p4' | 'status'; }; }[] | undefined; rows: { id: number; title: string; source: string; finding: string; year: number | null; status: 'cited' | 'queue' | 'reading'; answers?: { p1?: string | number | undefined; p2?: string | number | undefined; p3?: string | number | undefined; p4?: string | number | undefined; } | undefined; reference?: { notebookId: string; target: { kind: 'document'; documentId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; }; } | undefined; }[]; }; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                  404: ProblemDocument<'not_found'>;
+                  409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                  412: ProblemDocument<'precondition_failed'>;
+                  413: ProblemDocument<'content_too_large'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+                };
+                error: never;
+              };
+              "put": { // knowledge_table.revise
+                body: { expectedVersionId: string; table: { format: 'rezics.research-table.v1'; nextId: number; properties?: ({ key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'text'; } | { key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'count'; } | { key: 'p1' | 'p2' | 'p3' | 'p4'; name: string; type: 'choice'; options: string[]; })[] | undefined; views?: { name: string; view: { text: string; status: '' | 'cited' | 'queue' | 'reading'; year: string; where: { p1?: string | number | undefined; p2?: string | number | undefined; p3?: string | number | undefined; p4?: string | number | undefined; }; presence?: { source?: 'answered' | 'missing'; year?: 'answered' | 'missing'; finding?: 'answered' | 'missing'; p1?: 'answered' | 'missing'; p2?: 'answered' | 'missing'; p3?: 'answered' | 'missing'; p4?: 'answered' | 'missing'; }; anyMissing?: true; sort: '' | 'p1' | 'p2' | 'p3' | 'p4' | 'status' | 'title' | 'year'; descending: boolean; board: boolean; group: 'p1' | 'p2' | 'p3' | 'p4' | 'status'; }; }[] | undefined; rows: { id: number; title: string; source: string; finding: string; year: number | null; status: 'cited' | 'queue' | 'reading'; answers?: { p1?: string | number | undefined; p2?: string | number | undefined; p3?: string | number | undefined; p4?: string | number | undefined; } | undefined; reference?: { notebookId: string; target: { kind: 'document'; documentId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; }; } | undefined; }[]; }; };
+                headers: { "idempotency-key": string; };
+                params: { accountId: string; tableId: string; };
+                query: unknown;
+                response: {
+                  200: { tableId: string; versionId: string; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                  404: ProblemDocument<'not_found'>;
+                  409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                  412: ProblemDocument<'precondition_failed'>;
+                  413: ProblemDocument<'content_too_large'>;
+                  422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                  429: ProblemDocument<'rate_limited'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+                };
+                error: never;
+              };
+              "$erase": {
+                "post": { // knowledge_table.delete
+                  body: { expectedVersionId: string; };
+                  headers: { "idempotency-key": string; };
+                  params: { accountId: string; tableId: string; };
+                  query: unknown;
+                  response: {
+                    200: { tableId: string; versionId: string; };
+                    400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                    401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                    403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                    404: ProblemDocument<'not_found'>;
+                    409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                    412: ProblemDocument<'precondition_failed'>;
+                    413: ProblemDocument<'content_too_large'>;
+                    422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                    429: ProblemDocument<'rate_limited'>;
+                    500: ProblemDocument<'internal_error'>;
+                    503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+                  };
+                  error: never;
+                };
+              };
+              "$rename": {
+                "post": { // knowledge_table.rename
+                  body: { expectedVersionId: string; name: string; };
+                  headers: { "idempotency-key": string; };
+                  params: { accountId: string; tableId: string; };
+                  query: unknown;
+                  response: {
+                    200: { tableId: string; versionId: string; };
+                    400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                    401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                    403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                    404: ProblemDocument<'not_found'>;
+                    409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                    412: ProblemDocument<'precondition_failed'>;
+                    413: ProblemDocument<'content_too_large'>;
+                    422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                    429: ProblemDocument<'rate_limited'>;
+                    500: ProblemDocument<'internal_error'>;
+                    503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
                   };
                   error: never;
                 };
