@@ -14,24 +14,35 @@ const textNodes = new Set([
   'text',
 ]);
 
+const searchNodes = new Set([...textNodes, 'taskList', 'taskItem']);
+
 /** documentText alone can omit annotations, substitute mentions and reveal concealed text. */
-function readable(node: DocumentNode): boolean {
+function readable(node: DocumentNode, allowed: ReadonlySet<string>): boolean {
   return (
-    textNodes.has(node.type) &&
+    allowed.has(node.type) &&
     !node.marks?.some((mark) => mark.type === 'spoiler') &&
-    (node.content ?? []).every(readable)
+    (node.content ?? []).every((child) => readable(child, allowed))
   );
 }
 
 /** Review the entire saved body. A timeline excerpt is never a source. */
 export function savedMemoText(selected: MemoReceipt, detail: MemoDetail) {
+  return savedText(selected, detail, textNodes);
+}
+
+/** Inspection can resolve task state in the original document. Plain text transfers cannot preserve it. */
+export function searchableMemoText(selected: MemoReceipt, detail: MemoDetail) {
+  return savedText(selected, detail, searchNodes);
+}
+
+function savedText(selected: MemoReceipt, detail: MemoDetail, allowed: ReadonlySet<string>) {
   if (
     detail.memoId !== selected.memoId ||
     detail.versionId !== selected.versionId ||
     detail.revisionId !== selected.revisionId
   )
     return { state: 'stale' } as const;
-  if (detail.body.profile !== 'text' || !readable(detail.body.doc)) return { state: 'unsupported' } as const;
+  if (detail.body.profile !== 'text' || !readable(detail.body.doc, allowed)) return { state: 'unsupported' } as const;
   const text = documentText(detail.body);
   // Textarea selection offsets must address the same string, including every line break.
   if (!text.trim() || text.includes('\r') || text.includes('\0') || /[\uD800-\uDFFF]/u.test(text))

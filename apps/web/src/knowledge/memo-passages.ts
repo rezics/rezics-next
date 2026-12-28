@@ -1,9 +1,10 @@
-import { schemaForProfile } from '@rezics/document';
+import { documentChecklist, schemaForProfile } from '@rezics/document';
 import { findSnapshotPassages, type EditorPassage } from '@rezics/editor';
 import type { MemoDetail, MemoSummary } from './memo';
-import { savedMemoText } from './memo-selection';
+import { searchableMemoText } from './memo-selection';
 
 type Context = Pick<EditorPassage, 'before' | 'text' | 'after'>;
+type Passage = EditorPassage & { location?: 'open' | 'done' | 'prose'; parentTask?: string };
 type Cursor = { start: number; offset: number; previous?: Cursor };
 export type Destination = { cursor: Cursor; index: number; count: { seen: number; complete: boolean } };
 export const firstMatch: Destination = {
@@ -12,7 +13,7 @@ export const firstMatch: Destination = {
   count: { seen: 0, complete: false },
 };
 export type MatchPage = Destination & {
-  passages: EditorPassage[];
+  passages: Passage[];
   next: number | null;
 };
 export type Preview = MatchPage | Context | 'changed' | 'unsupported';
@@ -30,7 +31,7 @@ export function step(page: MatchPage, by: -1 | 1): Destination | undefined {
 
 // Match the private projection in Kernel memos/organization.ts. Only exact editor runs can take a selection.
 export function preview(row: MemoSummary, detail: MemoDetail, query: string, target: Destination): Preview {
-  const saved = savedMemoText(row, detail);
+  const saved = searchableMemoText(row, detail);
   if (saved.state !== 'ready') return saved.state === 'stale' ? 'changed' : 'unsupported';
   const phrase = query.trim().replace(/\s+/gu, ' ');
   const term = phrase.toLowerCase();
@@ -40,12 +41,31 @@ export function preview(row: MemoSummary, detail: MemoDetail, query: string, tar
   if (!term || index < 0) return 'changed';
 
   const { cursor } = target;
-  const { passages, next } = findSnapshotPassages(detail.body, phrase, cursor.start, pageSize);
+  const { passages: matches, next } = findSnapshotPassages(detail.body, phrase, cursor.start, pageSize);
+  const passages: Passage[] = matches;
   if (passages[target.index] && passages.every((hit) => hit.text.toLowerCase() === term)) {
-    // The same line can repeat verbatim under different headings. Show the line above a run start.
-    if (passages.some((hit) => !hit.before)) {
+    const checklist = documentChecklist(detail.body.doc);
+    if (checklist.total || passages.some((hit) => !hit.before)) {
       const doc = schemaForProfile(detail.body.profile).nodeFromJSON(detail.body.doc);
       for (const hit of passages) {
+        if (checklist.total) {
+          // A checked parent may still contain an unfinished child. A neighbouring task owns no prose.
+          const position = doc.resolve(hit.from);
+          hit.location = 'prose';
+          for (let depth = position.depth; depth > 0; depth--) {
+            const item = position.node(depth);
+            if (item.type.name !== 'taskItem') continue;
+            if (hit.location === 'prose') {
+              hit.location = item.attrs.checked === true ? 'done' : 'open';
+            } else {
+              const label = item.firstChild?.textContent ?? '';
+              hit.parentTask = label.length > 48 ? label.slice(0, 48).replace(/[\uD800-\uDBFF]$/, '') + '…' : label;
+              break;
+            }
+          }
+          continue;
+        }
+        // The same line can repeat verbatim under different headings.
         if (hit.before) continue;
         const previous = doc
           .textBetween(Math.max(0, hit.from - 50), hit.from, '\n', '\n')

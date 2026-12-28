@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Text } from 'lucide-react';
 import type { EditorPassage } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readWithin } from '../kernel/read-deadline';
@@ -36,6 +36,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
   const passage = page?.passages[page.index];
   const context = typeof result === 'object' && 'text' in result ? result : passage;
 
+  const selected = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (result && !request) panel.current?.scrollIntoView({ block: 'nearest' });
@@ -73,8 +74,28 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
     current: String(page.cursor.offset + page.index + 1),
     total: page.count.complete ? String(page.count.seen) : page.count.seen + '+',
   };
+  const location = passage?.location;
+  const Status = location === 'open' ? CircleDashed : location === 'done' ? CircleCheck : Text;
+  const unfinished = page?.passages.findIndex((hit) => hit.location === 'open') ?? -1;
   const excerpt = context && (
     <bdi className="min-w-0 flex-1 whitespace-pre-line wrap-anywhere">
+      {location && (
+        <span className="mb-1 block text-sm leading-snug" aria-live="polite" aria-atomic="true">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <Status aria-hidden className="size-4" />
+            {location === 'open'
+              ? m.notes_find_task_open()
+              : location === 'done'
+                ? m.notes_find_task_done()
+                : m.notes_find_task_prose()}
+          </span>
+          {passage?.parentTask && (
+            <span className="block text-muted-foreground">
+              {m.notes_find_task_parent({ parent: passage.parentTask })}
+            </span>
+          )}
+        </span>
+      )}
       {context.before}
       <mark className="rounded-sm bg-primary px-0.5 text-primary-foreground">{context.text}</mark>
       {context.after}
@@ -158,6 +179,7 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
         excerpt &&
         (passage && operations.can('revise') ? (
           <button
+            ref={selected}
             type="button"
             className="flex w-full items-center gap-2 rounded-lg bg-muted p-3 text-start leading-relaxed hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             disabled={disabled}
@@ -169,6 +191,21 @@ function Inspection({ row, query, operations, open, disabled, refresh }: Props) 
         ) : (
           <p className="rounded-lg bg-muted p-3 leading-relaxed">{excerpt}</p>
         ))}
+      {!request && page && location !== 'open' && unfinished >= 0 && (
+        <Button
+          type="button"
+          variant="ghost"
+          className={knowledgeControl + ' h-auto max-w-full whitespace-normal py-2'}
+          onClick={() => {
+            if (!allowed()) return;
+            setResult({ ...page, index: unfinished });
+            selected.current?.focus({ preventScroll: true });
+          }}
+        >
+          <CircleDashed aria-hidden />
+          {m.notes_find_task_jump({ number: String(page.cursor.offset + unfinished + 1) })}
+        </Button>
+      )}
     </div>
   );
 }

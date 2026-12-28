@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
 import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
@@ -16,19 +18,22 @@ const meta = {
       'knowledge_memo.revise',
       'knowledge_memo.create',
     ],
-    docs: { description: { component: 'Search 1,154 private field notes in a synthetic account.' } },
+    docs: { description: { component: 'Search private memos in a synthetic account.' } },
   },
 } satisfies Meta;
 export default meta;
 
-function prepare() {
+function prepare(mode: 'find' | 'checklists') {
   const requests = prepareStoryServerRequests();
-  const memos = prepareMemos('find');
+  const memos = prepareMemos(mode);
   return () => {
     memos();
     requests();
   };
 }
+
+const prepareFieldNotes = () => prepare('find');
+const prepareChecklists = () => prepare('checklists');
 
 export const FieldNotes: StoryObj<typeof meta> = {
   parameters: {
@@ -45,7 +50,45 @@ export const FieldNotes: StoryObj<typeof meta> = {
       accountId={knowledgeCreateAccount}
       credentialMode="session"
       path="/knowledge"
-      prepareFixture={prepare}
+      prepareFixture={prepareFieldNotes}
     />
   ),
+};
+
+export const TaskMatches: StoryObj<typeof meta> = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Select unmatched and save both files. Clear the review, close the dialog and search for “call Robin” with unfinished tasks. Show both matches. The boots are still wet, but only the ferry crew needs to call. Jump to their unfinished task, open it, check it and save. Review the completed list.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path="/knowledge"
+      prepareFixture={prepareChecklists}
+    />
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await canvas.findByText(m.notes_transfer_title());
+    const more = canvas.queryByRole('button', { name: m.knowledge_navigation_more() });
+    if (more) await userEvent.click(more);
+    await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
+    await userEvent.click(await screen.findByText(m.notes_transfer_import()));
+    await userEvent.upload(await screen.findByLabelText(m.notes_import_choose(), { selector: 'input' }), [
+      new File(['River crew\n\n- [x] Call Robin\n- [ ] Wash boots'], 'River.md'),
+      new File(
+        [
+          'Ferry crew · Call Robin after the crossing.\n\n- [x] Call Robin before leaving\n- [x] Return the keys\n  - [ ] Call **Robin** after docking',
+        ],
+        'Ferry.md',
+      ),
+    ]);
+    await screen.findByText(m.notes_import_totals({ total: 2, saved: 0 }));
+  },
 };
