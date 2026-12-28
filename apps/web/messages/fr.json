@@ -6219,6 +6219,7 @@
   "footprint_run_line": "Ligne {line}",
   "footprint_run_match": "Correspond à l’historique privé",
   "footprint_run_omitted": "Lignes ignorées · {count}",
+  "footprint_run_open": "Ouvrir toute la chronologie dans un nouvel onglet",
   "footprint_run_page": "Sélectionner cette page",
   "footprint_run_pending": "Attendez la fin de l’enregistrement.",
   "footprint_run_read": "Lecture impossible. Sélectionnez à nouveau le fichier.",

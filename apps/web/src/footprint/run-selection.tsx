@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,7 +20,7 @@ export type RunCommand = Pick<ImportProps, 'viewer' | 'csrfToken'> & {
 type Props = ImportProps & {
   title: string;
   targetId: string;
-  requests: Map<number, RunCommand>;
+  requests: RefObject<Map<number, RunCommand>>;
   busy: boolean;
   setBusy: (value: boolean) => void;
   chosen: number[];
@@ -92,17 +92,17 @@ export function RunSelection({
     try {
       for (const row of batch) {
         if (request.signal.aborted || !sameReader(client, { viewer, csrfToken })) break;
-        const data = requests.get(row.line) ?? {
+        const data = requests.current.get(row.line) ?? {
           viewer,
           csrfToken,
           run: row.run,
           ...(software && { softwareId: software.id }),
           ...(device && { deviceId: device.id }),
         };
-        requests.set(row.line, data);
+        requests.current.set(row.line, data);
         const result = await importLauncherRun({ data, signal: request.signal }).catch(() => 'retry' as const);
         if (request.signal.aborted || !sameReader(client, data)) return;
-        if (result !== 'retry') requests.delete(row.line);
+        if (result !== 'retry') requests.current.delete(row.line);
         report(row.line, result);
         choose((previous) => previous.filter((line) => line !== row.line));
         if (result === 'verified' || result === 'changed') refresh = true;
@@ -139,6 +139,7 @@ export function RunSelection({
           </span>
         )}
         <span>{m.footprint_run_count({ count: rows.length })}</span>
+        <RunTimeline viewer={viewer} csrfToken={csrfToken} targetId={targetId} title={title} disabled={locked} />
         <Button variant="link" className="ui-control px-0" type="button" disabled={locked} onClick={back}>
           {m.library_menu_back()}
         </Button>
@@ -151,9 +152,6 @@ export function RunSelection({
               ? m.footprint_run_confirm({ count: selected.length })
               : m.footprint_run_verified({ count: verified })}
         </p>
-      )}
-      {!busy && (
-        <RunTimeline viewer={viewer} csrfToken={csrfToken} targetId={targetId} title={title} disabled={disabled} />
       )}
       <ul className="divide-y border-y">
         {visible.map((row) => {
