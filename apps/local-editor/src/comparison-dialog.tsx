@@ -308,7 +308,12 @@ export function ComparisonDialog({
             </div>
             {comparison.restarted && (
               <p role="status" className="text-sm">
-                The draft or file changed. Started a new comparison.
+                {
+                  { draft: 'Your draft changed.', disk: 'The file changed again.', both: 'Both versions changed.' }[
+                    comparison.restarted
+                  ]
+                }{' '}
+                Started a new comparison.
               </p>
             )}
             {missing && (
