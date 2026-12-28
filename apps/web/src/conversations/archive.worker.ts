@@ -15,7 +15,7 @@ import {
   type ConversationSelection,
 } from '@rezics/document/conversation';
 import { archiveAnswer, withoutConcealed, type ArchiveAnswer, type PickedTurn } from './archive-answer';
-import { transcriptFile, type TranscriptLabels } from './transcript-file';
+import { transcriptFile, type TranscriptFile, type TranscriptLabels } from './transcript-file';
 import { archiveExcerpt } from './archive-occurrence';
 import { passageLabel } from '../passage-label';
 
@@ -60,7 +60,7 @@ export type ArchiveResult =
   | { kind: 'comparison'; answers: [ArchiveAnswer, ArchiveAnswer] }
   | { kind: 'item'; item: Imported; position: number; warnings: string[]; review?: { index: number; turns: number[] } }
   | { kind: 'preview'; conversation: Conversation }
-  | { kind: 'transcript'; text: string; numbers: string }
+  | ({ kind: 'transcript' } & TranscriptFile)
   | { kind: 'failed' };
 
 // Keep original bytes and unselected records out of React. Only one page of

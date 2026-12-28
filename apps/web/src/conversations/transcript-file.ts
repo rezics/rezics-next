@@ -1,6 +1,10 @@
 import type { DocumentNode } from '@rezics/document';
 import { projectConversation, type Conversation, type ConversationSelection } from '@rezics/document/conversation';
 
+// Offsets refer to the final string, including its generated headings. A pasted
+// heading in a message must never be interpreted as the start of another turn.
+export type TranscriptFile = { text: string; turns: { start: number; source: number }[] };
+
 export type TranscriptLabels = {
   parent: string;
   reply: string;
@@ -44,7 +48,11 @@ function visibleText(node: DocumentNode, hidden: string): string {
   }
 }
 
-export function transcriptFile(source: Conversation, selection: ConversationSelection, labels: TranscriptLabels) {
+export function transcriptFile(
+  source: Conversation,
+  selection: ConversationSelection,
+  labels: TranscriptLabels,
+): TranscriptFile {
   // Exclude draft-only fields before redaction. An empty replacement for a private model
   // or title must not invalidate an otherwise usable transcript.
   const input: Conversation = {
@@ -73,16 +81,18 @@ export function transcriptFile(source: Conversation, selection: ConversationSele
   const numbers = new Map(copy.messages.map((message, index) => [message.id, index + 1]));
   const omitted = '[' + labels.omitted + ']';
   const edge = (id?: string) => (id ? '#' + numbers.get(id) : omitted);
-  const sections = [];
+  const turns: TranscriptFile['turns'] = [];
   const info = [copy.excerpt && labels.excerpt, copy.edited && labels.edited].filter(Boolean);
-  if (info.length) sections.push(info.join(' · '));
+  let text = info.length ? info.join(' · ') + '\n\n' : '';
   for (const [index, message] of copy.messages.entries()) {
     const original = source.messages[positions[index]!]!;
     const heading = ['#' + (index + 1), speakers.get(message.participantId)];
     if (original.parentId) heading.push(labels.parent + ' ' + edge(message.parentId));
     if (original.replyTo) heading.push(labels.reply + ' ' + edge(message.replyTo));
     const body = visibleText(message.body.doc, '[' + labels.spoiler + ' · ' + labels.omitted + ']');
-    sections.push(heading.join(' · ') + '\n' + (body.trim() ? body : omitted));
+    if (index) text += '\n';
+    turns.push({ start: text.length, source: positions[index]! + 1 });
+    text += heading.join(' · ') + '\n' + (body.trim() ? body : omitted) + '\n';
   }
-  return { text: sections.join('\n\n') + '\n', numbers: positions.map((index) => '#' + (index + 1)).join(' · ') };
+  return { text, turns };
 }
