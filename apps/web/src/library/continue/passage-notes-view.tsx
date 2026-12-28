@@ -35,6 +35,7 @@ type Props = {
   disabled: boolean;
   request: NoteRequest;
   denied: () => void;
+  bookmarkName: (target: PassageKey) => string | undefined;
   reportFull: string | undefined;
   addExcerpt: (place: NotePlace, excerpt: string, opener: HTMLElement | null) => void;
   read: (place: NotePlace) => Promise<boolean>;
@@ -42,7 +43,17 @@ type Props = {
 type Check = Awaited<ReturnType<typeof checkNote>>;
 type Failure = 'stale' | 'full' | 'conflict' | 'unavailable';
 
-export function usePassageNotes({ reader, enabled, disabled, request, denied, read, reportFull, addExcerpt }: Props) {
+export function usePassageNotes({
+  reader,
+  enabled,
+  disabled,
+  request,
+  denied,
+  read,
+  bookmarkName,
+  reportFull,
+  addExcerpt,
+}: Props) {
   const [rows, setRows] = useState<PassageNote[]>([]);
   const [place, setPlace] = useState<NotePlace>();
   const [check, setCheck] = useState<Check>();
@@ -56,7 +67,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   const opener = useRef<HTMLElement | null>(null);
   const finder = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const saved = place && rows.find((row) => noteKey(row) === noteKey(place));
+  const saved = place && failure !== 'stale' ? rows.find((row) => noteKey(row) === noteKey(place)) : undefined;
   const editing = draft !== undefined;
   const exact = typeof check === 'object';
   const peers = rows.map(noteTarget);
@@ -189,10 +200,12 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
           if (local.state !== 'ready') return setFailure(local.state);
           const current = local.rows.find((row) => noteKey(row) === noteKey(saved));
           if (current?.version !== saved.version || current.text !== saved.text) {
+            setRows(local.rows);
+            setPlace({ id: saved.id, address: saved.address });
             setSelecting(false);
             return setFailure('stale');
           }
-          addExcerpt(saved, excerpt, opener.current);
+          addExcerpt({ id: saved.id, address: saved.address }, excerpt, opener.current);
           opener.current = null;
           return close();
         }
@@ -362,7 +375,6 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
               !editing &&
               !confirm &&
               !selecting &&
-              failure !== 'stale' &&
               (reportFull ? (
                 <p>{reportFull}</p>
               ) : (
@@ -379,6 +391,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
           </div>
           {selecting && saved ? (
             <Excerpt
+              label={bookmarkName(noteTarget(saved)) ?? m.library_passage_note_view()}
               text={saved.text}
               busy={busy}
               cancel={() => setSelecting(false)}
@@ -452,7 +465,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
                 </>
               ) : (
                 <>
-                  {saved && exact && failure !== 'stale' && (
+                  {saved && exact && (
                     <>
                       <Button className="ui-control" disabled={busy} onClick={() => setDraft(saved.text)}>
                         {m.library_collection_edit()}
@@ -472,7 +485,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
                       {m.library_progress_retry()}
                     </Button>
                   )}
-                  {saved && check && failure !== 'stale' && (
+                  {saved && check && (
                     <Button
                       className="ui-control ms-auto"
                       variant="ghost"
@@ -494,13 +507,14 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
 }
 
 type ExcerptProps = {
+  label: string;
   text: string;
   busy: boolean;
   cancel: () => void;
   approve: (words: string) => void;
 };
 
-function Excerpt({ text, busy, cancel, approve }: ExcerptProps) {
+function Excerpt({ label, text, busy, cancel, approve }: ExcerptProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const [review, setReview] = useState(false);
@@ -536,7 +550,7 @@ function Excerpt({ text, busy, cancel, approve }: ExcerptProps) {
   return (
     <>
       <div hidden={review} className="space-y-2">
-        <label className="block space-y-2">
+        <label className="grid gap-2">
           <span>{m.library_report_excerpt_pick()}</span>
           <Textarea
             dir="auto"
@@ -560,7 +574,7 @@ function Excerpt({ text, busy, cancel, approve }: ExcerptProps) {
       {review && (
         <div ref={preview} tabIndex={-1} className="space-y-2 outline-none">
           <p className="text-xs text-muted-foreground tabular-nums">
-            {m.library_passage_note_view()} · {range.start + 1}–{range.end} / {value.length}
+            <bdi>{label}</bdi> · {range.start + 1}–{range.end} / {value.length}
           </p>
           <p dir="auto" className="rounded-lg bg-muted/50 p-3 text-base whitespace-pre-wrap">
             {words}

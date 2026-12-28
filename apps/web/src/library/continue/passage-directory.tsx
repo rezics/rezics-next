@@ -279,7 +279,15 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     change,
     revoked: result?.state === 'denied',
   });
+  const bookmarkName = (target: PassageKey) =>
+    page?.items
+      .find(
+        (group) =>
+          group.catalogueId === target.catalogueId && group.publicationRevisionId === target.publicationRevisionId,
+      )
+      ?.rows.find((row) => row.id === target.id)?.name;
   const annotations = usePassageNotes({
+    bookmarkName,
     reader: session.subject,
     enabled: expanded && !!page && !studying && !!session.csrfToken,
     disabled: opening || editing,
@@ -289,13 +297,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     addExcerpt: (place, excerpt, opener) => {
       if (observer.read() !== session) return;
       const target = noteTarget(place);
-      const label = page?.items
-        .find(
-          (group) =>
-            group.catalogueId === target.catalogueId && group.publicationRevisionId === target.publicationRevisionId,
-        )
-        ?.rows.find((row) => row.id === target.id)?.name;
-      report.append(opener, [{ target, address: place.address }], excerpt, label);
+      report.append(opener, [{ target, address: place.address }], excerpt, bookmarkName(target));
     },
     read: (place) => jump(noteTarget(place), place.address, 'directory'),
   });
