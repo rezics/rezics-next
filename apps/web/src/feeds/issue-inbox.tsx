@@ -10,6 +10,7 @@ import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { nextIssue, type Scan, type Issue } from './next-issue';
+import type { PlaceControls } from './place-change';
 import { Retry, useUpdateRead } from './update-read';
 
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
@@ -22,7 +23,7 @@ type Props = {
   subscriptions: Subscription[];
   authors: { id: string; handle: string; name: string | null }[];
   choose: (id: string) => void;
-  change: (next: Subscription) => Promise<boolean>;
+  places: PlaceControls;
   position: InboxPosition;
   move: (next: InboxPosition) => void;
   returnTo: string | undefined;
@@ -115,7 +116,7 @@ export function IssueInbox(props: Props) {
 function NextOpening({
   owner,
   subscription,
-  change,
+  places,
   position,
   move,
   returnTo,
@@ -166,6 +167,7 @@ function NextOpening({
 
   return (
     <div className="grid min-w-0 gap-1" ref={root} tabIndex={-1} data-history-return-heading>
+      {places.notice(subscription)}
       {query.isPending ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : !result || result.state === 'unavailable' ? (
@@ -220,10 +222,7 @@ function NextOpening({
                 title={m.feeds_author_updates_place()}
                 aria-label={m.feeds_author_updates_place() + ' · ' + next.title}
                 disabled={busy || query.isFetching}
-                onClick={async () => {
-                  moving.current = true;
-                  if (!(await change({ accountId, threadId: next.threadId }))) moving.current = false;
-                }}
+                onClick={(event) => places.change(subscription, next.threadId, event.currentTarget)}
               >
                 <Bookmark aria-hidden />
                 <span className="hidden sm:inline">{m.feeds_author_updates_place()}</span>
