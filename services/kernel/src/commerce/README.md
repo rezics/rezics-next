@@ -18,6 +18,9 @@ resource authority. A valid webhook signature cannot open ingress. Ordinary cata
 
 ## Private and development paths
 
+[Free book giveaways](docs/giveaways.md) distribute a separately approved test file to selected readers.
+The author or publisher chooses from their approved stock. Each winner claims privately.
+
 The [Work buyout](work-buyout.md), [chapter credit](work-upgrade-quote.md) and
 [Work subscription](work-subscription.md) contracts have separate admission and evidence.
 [Development subscriptions](../../../../docs/commerce.md#wallet-subscriptions-in-development)

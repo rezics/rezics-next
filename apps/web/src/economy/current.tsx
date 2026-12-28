@@ -10,12 +10,14 @@ import { AssetShop } from './asset-shop-view';
 import { AuctionView } from './auctions';
 import { readCommand } from './commands';
 import { type EconomyPreview, EconomyFrame, EconomyLink, EconomyNotice } from './frame';
+import { Giveaways } from './giveaways/view';
 import { InventoryView } from './inventory';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
 import { SellerItemView } from './seller-item';
 import {
   accessAssetShop,
+  accessGiveaway,
   commitEconomyCommand,
   readEconomyFundingIntent,
   readEconomyPage,
@@ -296,10 +298,38 @@ export function EconomyCurrent({
       preview={preview}
       admission={data.admission}
       locale={locale}
-      selected={destination.kind !== 'inventory' && Object.keys(destination.search).some((key) => key !== 'panel')}
+      selected={
+        destination.kind !== 'inventory' &&
+        destination.kind !== 'giveaways' &&
+        Object.keys(destination.search).some((key) => key !== 'panel')
+      }
       refresh={refreshPage}
       refreshing={page.isFetching}
     >
+      {data.kind === 'giveaways' && destination.kind === 'giveaways' && data.admission.giveaways && (
+        <Giveaways
+          page={data.data}
+          host={data.host}
+          search={destination.search}
+          subject={observation.subject}
+          locale={locale}
+          admission={data.admission.giveaways}
+          refresh={refresh}
+          stillOwns={stillOwns}
+          canSubmit={!!session.csrfToken}
+          request={async (request, signal) => {
+            if (!stillOwns() || signal.aborted || !session.csrfToken) return { kind: 'denied' };
+            const result = await accessGiveaway({
+              data: { subject: observation.subject, locale, request },
+              headers: { 'X-CSRF-Token': session.csrfToken },
+              signal,
+            });
+            if (!stillOwns() || signal.aborted) return { kind: 'denied' };
+            if (result.kind === 'denied') withdrawAccess();
+            return result;
+          }}
+        />
+      )}
       {data.kind === 'inventory' && destination.kind === 'inventory' && (
         <InventoryView
           data={data.data}

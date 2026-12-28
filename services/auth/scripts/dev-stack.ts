@@ -266,7 +266,9 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
       const { bindEconomyInference } = await import('../../kernel/src/composition/economy-inference-binding.ts');
       const inference = bindEconomyInference(pool, config);
       const economyTestFunding = bindEconomyTestFunding(pool, config, environment.NODE_ENV);
+      const { bindGiveaways } = await import('../../kernel/src/composition/giveaways.ts');
       const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
+      const giveaways = bindGiveaways(pool, config, environment.NODE_ENV);
       const assetShop = bindAssetShop(pool, config, environment.NODE_ENV);
       // The reusable projection is produced only by this real native mount, without compiling HTTP handlers.
       const catalogue = await phase('catalogue-native-mount', () =>
@@ -276,6 +278,7 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
           routeKey: config.routeKey,
           ...inference,
           ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+          ...(giveaways === undefined ? {} : { giveaways }),
           ...(assetShop === undefined ? {} : { assetShop }),
           ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
         }),
@@ -663,7 +666,11 @@ export async function kernelEnvironment(checkout = root): Promise<Record<string,
   if (ordinaryAuthWalk() || firstPublicWebWalk()) {
     const { readCommerceConfig } = await import('../../kernel/src/commerce/config.ts');
     const bindings = { ...process.env, ...environment };
-    if (readCommerceConfig(bindings) || bindings.KERNEL_TEST_ASSET_SHOP !== undefined)
+    if (
+      readCommerceConfig(bindings) ||
+      bindings.KERNEL_TEST_ASSET_SHOP !== undefined ||
+      bindings.KERNEL_TEST_BOOK_GIVEAWAYS !== undefined
+    )
       throw new Error('This first-public fixture requires Commerce to be unconfigured');
   }
   return environment;
@@ -797,7 +804,7 @@ export async function assemble(options?: {
     );
   });
   const config = readConfig(env);
-  if (registrationOnly && (config.commerce || config.assetShop))
+  if (registrationOnly && (config.commerce || config.assetShop || config.giveaways))
     throw new Error('The first-public fixture requires Commerce to be unconfigured');
   const authUrl = options?.authDatabaseUrl ?? authDatabaseUrl(env);
   const kernelPool = new Pool({ connectionString: config.databaseUrl });
@@ -861,7 +868,9 @@ export async function assemble(options?: {
     const { bindEconomyInference } = await import('../../kernel/src/composition/economy-inference-binding.ts');
     const inference = bindEconomyInference(kernelPool, config);
     const economyTestFunding = bindEconomyTestFunding(kernelPool, config, env.NODE_ENV);
+    const { bindGiveaways } = await import('../../kernel/src/composition/giveaways.ts');
     const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
+    const giveaways = bindGiveaways(kernelPool, config, env.NODE_ENV);
     const assetShop = bindAssetShop(kernelPool, config, env.NODE_ENV);
     const kernel = createKernel({
       pool: kernelPool,
@@ -869,6 +878,7 @@ export async function assemble(options?: {
       routeKey: config.routeKey,
       ...inference,
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+      ...(giveaways === undefined ? {} : { giveaways }),
       ...(assetShop === undefined ? {} : { assetShop }),
       ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
       access: (mounted) => createAccess({ ...mounted, auth: kernelAuth }),

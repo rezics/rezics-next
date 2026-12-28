@@ -842,6 +842,9 @@
         "services/kernel/src/commerce/asset-shop-stock.ts",
         "services/kernel/src/commerce/asset-shop.ts",
         "services/kernel/src/commerce/buyer-payment-method-routes.ts",
+        "services/kernel/src/commerce/giveaways/routes.ts",
+        "services/kernel/src/commerce/giveaways/service.ts",
+        "services/kernel/src/commerce/giveaways/stock.ts",
         "services/kernel/src/commerce/money.ts",
         "services/kernel/src/commerce/payout-routes.ts",
         "services/kernel/src/commerce/routes.ts"

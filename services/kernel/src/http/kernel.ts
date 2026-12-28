@@ -61,6 +61,7 @@ import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auctio
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
 import { economyMarketRepairRoutes, type EconomyMarketRepairPort } from '../economy/market-repair-routes.ts';
 import { economyTestFundingRoutes, type EconomyTestFundingPort } from '../economy/test-funding-routes.ts';
+import { giveawayRoutes, type GiveawayPort } from '../commerce/giveaways/routes.ts';
 import { assetShopRoutes } from '../commerce/asset-shop-routes.ts';
 import { workspaceRoutes } from '../library/workspace-routes.ts';
 import type { WorkspacePort } from '../library/workspace.ts';
@@ -227,6 +228,8 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   describeEconomyAuction?: true;
   economyMarketRepair?: EconomyMarketRepairPort;
   economyTestFunding?: EconomyTestFundingPort;
+  giveaways?: GiveawayPort;
+  describeGiveaways?: true;
   assetShop?: AssetShopPort;
   describeAssetShop?: true;
   assetWorkspace?: WorkspacePort;
@@ -481,6 +484,14 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     workspaceRoutes(app, {
       pool: dependencies.pool,
       ...(dependencies.assetWorkspace ? { workspace: dependencies.assetWorkspace } : {}),
+    });
+  if (dependencies.giveaways !== undefined || dependencies.describeGiveaways)
+    giveawayRoutes(app, {
+      clock,
+      pool: dependencies.pool,
+      routeKey: dependencies.routeKey,
+      access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+      giveaways: dependencies.giveaways,
     });
   if (dependencies.assetShop !== undefined || dependencies.describeAssetShop)
     assetShopRoutes(app, {
@@ -1168,6 +1179,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof economyInferenceReviewRoutes> &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
+  ReturnType<typeof giveawayRoutes> &
   ReturnType<typeof assetShopRoutes> &
   ReturnType<typeof workspaceRoutes> &
   ReturnType<typeof achievementRoutes> &

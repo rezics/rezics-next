@@ -19,6 +19,7 @@ import {
 } from './composition/economy-market.ts';
 import { createNativeEconomyMarketRepair } from './composition/economy-market-repair.ts';
 import { bindEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
+import { bindGiveaways, readGiveawayConfig } from './composition/giveaways.ts';
 import { bindAssetShop, readAssetShopConfig } from './composition/asset-shop.ts';
 import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
 import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
@@ -140,6 +141,7 @@ export type ServerConfig = {
   economyMarket?: NonNullable<ReturnType<typeof readEconomyMarketConfig>>;
   economyAuction?: NonNullable<ReturnType<typeof readEconomyAuctionConfig>>;
   economyTestFunding?: NonNullable<ReturnType<typeof readEconomyTestFundingConfig>>;
+  giveaways?: NonNullable<ReturnType<typeof readGiveawayConfig>>;
   assetShop?: NonNullable<ReturnType<typeof readAssetShopConfig>>;
   workspaceNode?: string;
   economyPrediction?: NonNullable<ReturnType<typeof readEconomyPredictionConfig>>;
@@ -179,6 +181,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const economyMarket = readEconomyMarketConfig(env);
   const economyAuction = readEconomyAuctionConfig(env, economyMarket);
   const economyTestFunding = readEconomyTestFundingConfig(env);
+  const giveaways = readGiveawayConfig(env);
   const assetShop = readAssetShopConfig(env);
   const workspaceNode = env.NODE_ENV === 'development' ? env.KERNEL_TEST_LIBRARY_WORKSPACE_NODE : undefined;
   if (workspaceNode !== undefined && (!workspaceNode.trim() || workspaceNode.length > 255))
@@ -210,6 +213,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     ...(economyMarket === undefined ? {} : { economyMarket }),
     ...(economyAuction === undefined ? {} : { economyAuction }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+    ...(giveaways === undefined ? {} : { giveaways }),
     ...(assetShop === undefined ? {} : { assetShop }),
     ...(workspaceNode === undefined ? {} : { workspaceNode }),
     ...(economyPrediction === undefined ? {} : { economyPrediction }),
@@ -421,6 +425,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         ? undefined
         : createNativeEconomyAuction(pool, { ...config.economyAuction, ...economyConfig }).port;
     const economyTestFunding = bindEconomyTestFunding(pool, config, process.env.NODE_ENV);
+    const giveaways = bindGiveaways(pool, config, process.env.NODE_ENV);
     const assetShop = bindAssetShop(pool, config, process.env.NODE_ENV);
     const assetWorkspace =
       process.env.NODE_ENV === 'development' && config.workspaceNode
@@ -467,6 +472,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           }),
       ...(economyAuction === undefined ? {} : { economyAuction }),
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+      ...(giveaways === undefined ? {} : { giveaways }),
       ...(assetShop === undefined ? {} : { assetShop }),
       ...(assetWorkspace === undefined ? {} : { assetWorkspace }),
       ...(economyPrediction === undefined ? {} : { economyPrediction }),

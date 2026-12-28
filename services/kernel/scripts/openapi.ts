@@ -27,6 +27,7 @@ export async function kernelDocument() {
         describeEconomyAuction: true,
         describeEconomyInventory: true,
         describeEconomyInference: true,
+        describeGiveaways: true,
         describeAssetShop: true,
         describeAssetWorkspace: true,
       }),

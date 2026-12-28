@@ -76,6 +76,25 @@ function economicOrder(row: Order): AssetSaleOrder {
   };
 }
 
+export async function lockShopAccount(
+  tx: PoolClient,
+  node: string,
+  accountId: string,
+  seller: boolean,
+  otherHost?: string,
+) {
+  const access = await lockNativeEconomyAdmission(tx, {
+    accountId,
+    node,
+    ...(otherHost ? { recipientId: otherHost } : {}),
+  });
+  if (access === 'unavailable') throw new ProblemError('dependency_unavailable');
+  if (access === 'recipient_denied') throw new ProblemError('not_found');
+  if (access !== 'allowed') throw new ProblemError('platform_closed');
+  await gate(tx, accountId, seller);
+  if (otherHost) await gate(tx, otherHost, true);
+}
+
 async function gate(tx: PoolClient, account: string, seller: boolean) {
   const result = await tx.query(
     `WITH locked AS MATERIALIZED (
@@ -137,10 +156,7 @@ export function createAssetShopApplication(
           // The lock also covers first publication, multiple sellers, empty carts and command replay.
           if (write)
             await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['test-asset-shop/' + bookId]);
-          const access = await lockNativeEconomyAdmission(tx, { accountId, node });
-          if (access === 'unavailable') throw new ProblemError('dependency_unavailable');
-          if (access !== 'allowed') throw new ProblemError('platform_closed');
-          await gate(tx, accountId, seller);
+          await lockShopAccount(tx, node, accountId, seller);
           const value = await work(tx);
           await tx.query('COMMIT');
           return value;

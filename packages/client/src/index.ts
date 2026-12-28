@@ -5,6 +5,14 @@ export type {
   PublishingGrantInput,
   PublishingRecipient,
 } from '@rezics/access';
+export {
+  bookGiveawayAccess,
+  sendBookGiveaway,
+  type BookGiveawayPage,
+  type BookGiveaway,
+  type BookGiveawayCommand,
+  type BookGiveawayDownload,
+} from './book-giveaways.ts';
 export { libraryOffers, wishRows, wishlistPrices, priceDrops, type WishPrice } from './asset-prices.ts';
 export type {
   AssetWorkspacePage,
