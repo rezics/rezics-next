@@ -40,7 +40,8 @@ export function ZoneDirectoryCard({
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
         const section = link && sections.find(({ href }) => link.getAttribute('href') === href);
         if (!link || !section) return;
-        if (!rememberHistoryReturnFocus(router, 'zone-directory', event, undefined, { link, key: zone.id })) return;
+        const key = `${zone.id}:${section.href}`;
+        if (!rememberHistoryReturnFocus(router, 'zone-directory', event, undefined, { link, key })) return;
         event.preventDefault();
         void router.navigate({ href: section.href });
       }}

@@ -3,7 +3,13 @@ import { zonePathLabel } from './zone-title';
 
 type ZoneNavigationRoute = { route: string; href: string };
 
-export function zoneNavigationDestinations(routes: readonly ZoneNavigationRoute[], locale: string, current?: string) {
+export function zoneNavigationDestinations(
+  routes: readonly ZoneNavigationRoute[],
+  locale: string,
+  current?: string,
+  currentTitle?: string,
+  currentLang?: string,
+) {
   const admitted = new Set(routes.map(({ route }) => route));
   const children = new Map<string, ZoneNavigationRoute[]>();
   for (const entry of routes) {
@@ -20,7 +26,11 @@ export function zoneNavigationDestinations(routes: readonly ZoneNavigationRoute[
   const link = ({ route, href }: ZoneNavigationRoute, parent: string) => ({
     href,
     current: route === current,
-    label: zonePathLabel(route.slice(parent ? parent.length + 1 : 0), locale),
+    label:
+      route === current && currentTitle
+        ? currentTitle
+        : zonePathLabel(route.slice(parent ? parent.length + 1 : 0), locale),
+    ...(route === current && currentTitle && currentLang ? { lang: currentLang } : {}),
   });
   const branch = (parent: string): SecondaryDestination[] =>
     (children.get(parent) ?? []).map((entry) => {

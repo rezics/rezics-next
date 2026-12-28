@@ -17,10 +17,11 @@ type Features = {
   cards: ReactElement[];
   previous: string;
   next: string;
+  positionLabel?: (values: { position: string; total: string }, options: { locale: Locale }) => string;
 };
 const arrow = 'ui-touch-target static inset-auto m-0';
 
-function Slides({ cards, label, locale, previous, next }: Features) {
+function Slides({ cards, label, locale, previous, next, positionLabel = m.bd_feature_position }: Features) {
   const { api } = useCarousel();
   const [active, setActive] = useState(0);
   useLayoutEffect(() => {
@@ -40,7 +41,7 @@ function Slides({ cards, label, locale, previous, next }: Features) {
     };
   }, [api]);
   const position = (index: number) =>
-    m.bd_feature_position({ position: String(index + 1), total: String(cards.length) }, { locale });
+    positionLabel({ position: String(index + 1), total: String(cards.length) }, { locale });
   return (
     <>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
