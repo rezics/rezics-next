@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { isWithinGlobalSearchQueryLimit } from '../src/search/query-text-limit';
-import { validSuggestionText } from '../src/search/typeahead';
+import { validSuggestionText } from '../src/search/contracts/suggestion-prefix';
 import type { RecentHistory } from '../src/search/recent-history';
 
 test('global search keeps over-limit drafts correctable and submits only within its UTF-8 budget', async () => {

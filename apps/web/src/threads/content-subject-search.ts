@@ -9,7 +9,7 @@ import {
   readPickerResults,
   type PickerWindow,
 } from '../search/picker-suggestions';
-import { hitYear } from '../search/results';
+import { hitCalendarDate } from '../search/release-search-date';
 
 export class ContentSubjectSearchError extends Error {
   constructor(readonly reason: 'unavailable' | 'forbidden' | 'closed') {
@@ -57,7 +57,7 @@ async function readContentSubjects(
         title,
         types: coverSubject(subject.id, title, subject.summary, subject.type).types,
         typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
-        year: hitYear(subject.facts) ?? null,
+        year: hitCalendarDate(subject.facts)?.year ?? null,
         cover: coverOf(subject.summary),
       };
     });

@@ -5,7 +5,7 @@ import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import { loadGlobalHeaderSuggestions, readHeaderSuggestions } from '../../search/header-search/suggestions';
 import { searchReadTimeout } from '../../search/search-read-timeout';
-import { validSuggestionText } from '../../search/typeahead';
+import { validSuggestionText } from '../../search/contracts/suggestion-prefix';
 import { isSubjectId } from './linked-subject-address';
 import { useSubjectFilter } from './linked-subject-filter';
 

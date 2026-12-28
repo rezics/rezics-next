@@ -1,4 +1,4 @@
-import { localizedLabel } from '../results';
+import { pickText } from '@rezics/composition';
 import {
   isCatalogueHit,
   readDiscovery,
@@ -56,11 +56,11 @@ export async function readPublicCollectionPage(
     }
     if (!isCatalogueHit(hit)) return { status: 'unavailable' };
     const summary = hit.summary.value;
-    const title = localizedLabel(
+    const title = pickText(
       { ...(summary.label ? { [summary.label.language]: summary.label.value } : {}), ...(hit.labels ?? {}) },
       locale,
     );
-    const description = localizedLabel(hit.descriptions ?? {}, locale);
+    const description = pickText(hit.descriptions ?? {}, locale);
     collections.push({
       id: hit.key.id,
       title: title.text,
