@@ -24,8 +24,9 @@ checks a placement against the chapter, holder and Context for the present reade
   ordered coordinates. A selected language needs both its tag and the publication statement.
   The browser rejects extra fields, malformed references, invalid UTF-8
   and files of 32 KiB or more. Labels, notes, URLs, cursors, viewer identity and progress stay
-  out. Opening is local. **Review plan** performs one bounded native preview. Creation
-  validates again and writes the private list in one command. A retry reuses its key.
+  out. Opening is local. **Review plan** performs one bounded native preview. If two
+  verified labels coincide, keep their distinct statement IDs visible beside the steps.
+  Creation validates again and writes the private list in one command. A retry reuses its key.
 - [Reading](plan/reading.tsx) needs current owner admission on a private curated Collection.
   Write against both the Collection and personal reading revisions. A confirmed command
   rereads the current page. One off-page current step needs one exact private point read.

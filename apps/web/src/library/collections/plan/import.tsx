@@ -6,7 +6,7 @@ import type { PresentedReadingDestination } from '@rezics/operations/resource';
 import { PageHeading } from '../../../shell/page-heading';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRef, useState } from 'react';
 import * as v from 'valibot';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -16,7 +16,7 @@ import { useCollectionCurrentAdmission, type CollectionAdmission } from '../read
 import { planFile, type PlanEntry } from './contract';
 import { planCopy } from './copy';
 import { previewPlan } from './commands';
-import { ChapterDestination } from './destination';
+import { ChapterDestination, chapterDestination } from './destination';
 import { PlanOrder } from './order';
 import { PlanActions } from './save';
 
@@ -140,8 +140,21 @@ function Import({ viewer, admission }: { viewer: string | null; admission: Colle
       if (admission.retained()) setPending(false);
     }
   }
+  const holders = plan.map(({ destination }) => destination.holderId);
+  const statements = plan.map(({ destination }) => destination.statement);
   const name = ({ entry }: Item) =>
-    shortenIdentifier(entry.destination.holderId) + ' · ' + shortenIdentifier(entry.destination.statement);
+    shortenIdentifier(entry.destination.holderId, holders) +
+    ' · ' +
+    shortenIdentifier(entry.destination.statement, statements);
+  const peers = identityPeers(
+    items.flatMap(({ entry, reviewed }) =>
+      reviewed?.state === 'available'
+        ? [{ statement: reviewed.statement, label: chapterDestination(entry.subjectId, reviewed).label }]
+        : [],
+    ),
+    (item) => item.statement,
+    (item) => [item.label],
+  );
   return (
     <section className="min-w-0 space-y-3 border-t pt-5">
       <h2 className="font-medium">{copy.importPlan}</h2>
@@ -168,13 +181,21 @@ function Import({ viewer, admission }: { viewer: string | null; admission: Colle
             items={items}
             name={name}
             change={setItems}
-            render={(item) =>
-              item.reviewed ? (
-                <ChapterDestination subjectId={item.entry.subjectId} destination={item.reviewed} />
-              ) : (
-                <bdi>{name(item)}</bdi>
-              )
-            }
+            render={(item) => {
+              if (!item.reviewed) return <bdi>{name(item)}</bdi>;
+              const statement = item.reviewed.state === 'available' && item.reviewed.statement;
+              const matches = statement && peers.get(statement);
+              return (
+                <>
+                  <ChapterDestination subjectId={item.entry.subjectId} destination={item.reviewed} />
+                  {statement && matches && (
+                    <span className="text-xs text-muted-foreground">
+                      {m.catalogue_statement_id()} · <bdi>{shortenIdentifier(statement, matches)}</bdi>
+                    </span>
+                  )}
+                </>
+              );
+            }}
           />
           {!canVerify ? (
             <p>{viewer ? copy.blocked : copy.guest}</p>
