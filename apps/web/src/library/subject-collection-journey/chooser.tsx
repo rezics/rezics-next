@@ -1,3 +1,4 @@
+import { capabilityLabels } from '../collections/collection-capabilities';
 import { useConfirmedPlacements } from './confirmed';
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
@@ -804,6 +805,7 @@ function ChooserVisit({
                         <span className="text-sm font-normal text-muted-foreground">
                           {[
                             audience(collection.visibility),
+                            collection.capabilities?.length ? capabilityLabels(collection.capabilities) : null,
                             collection.presentationLabel ??
                               (collection.presentationKind === null ? m.library_collection_mixed_label() : null),
                             confirmed.has(collection.id)

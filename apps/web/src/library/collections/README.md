@@ -112,6 +112,35 @@ In the [Library stories](../../stories/library/shelf/library-entries.stories.tsx
 two Atlas notes in Harbour book club. Return from the third item, then continue to the next page.
 Check Novels for a later dynamic Subject and Weekend reading for a confirmed empty Collection.
 
+## Collection features and official status
+
+A curated list is a `rezics:Collection` Subject with `subjectOwner: 'library'`. Create it from Lists
+or the existing Collection chooser. Catalogue album and series Subjects take their membership property,
+direction and capabilities from the released Type. Both readers preserve every admitted occurrence.
+
+**Features and appearance** lets a curator combine any of the following features without changing
+the admission rules for members. An empty selection keeps the ordinary list. The presentation type
+controls the label and default frame separately.
+
+| Feature | Reading behavior |
+| --- | --- |
+| Playlist | Repeat the current queue. The [audio player](../../features/catalogue/album-track-reader/README.md#playback) also works for individual recordings in a mixed list. |
+| Album | Use a single square cover. When a page mixes compositions, recordings and other items, **Track list** shows both music types together. |
+| Series | Start at the first available occurrence in this window. Use the public sequence when the original order can be shared. Keep private and filtered readings on the current page. |
+| Reading list | Start at the first entry without a completed or skipped choice. Skip books already marked complete for this viewer. |
+| Gallery | Open in the grid. An explicit list choice persists across page links. |
+
+The [official status control](../../features/catalogue/collection-designation.tsx) reads a public
+list’s declaration for the current viewer and target revision. Show its purpose and issuer together.
+The declaration applies to this list only. A manager can choose one of the purposes returned by
+the server or select **No official status** to withdraw it. A revision change requires a fresh designation. This is a separate command from saving
+the list. Bind the write to both returned revisions and retain its key during uncertain retries.
+Discard the previous label on a stale write. A hidden or unavailable read cannot supply a claim.
+
+The [mixed playlist story](../../stories/lists/collections/library-collection.stories.tsx) pairs
+a repeated recording with a reply. Selecting one audio file enables two distinct queue positions.
+Changing the official purpose leaves all three rows and the selected features in place.
+
 ## Collection reading entrance
 
 Put the Collection label, known extent and kind with the heading. Keep the curator, visibility and date
@@ -122,7 +151,7 @@ explain why the items belong together.
 
 The [mixed list example](../../stories/library/collections/collection-editor.stories.tsx) puts Books and
 two visits to the same reply in one order. The occurrence ID owns position, note, selection and return.
-The target family and ID identify the resource. A Book keeps its cover and released catalogue facts.
+The target family, owner and ID identify the resource. A Book keeps its cover and released catalogue facts.
 Other resources use a family icon, a current title and a direct link. Post links use the disclosed
 parent Thread and exact Post. Browser Back returns to the occurrence without sending a private
 collection address to the Thread. Shared links and exports never include the reader's local choices.

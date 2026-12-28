@@ -16,7 +16,8 @@ const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/collection' });
 const restoreDomGlobals = installReactGlobals(window);
 const { createRoot } = await import('react-dom/client');
-const { CollectionMetadataHistory } = await import('../src/library/collections/editor/collection-metadata-history-view');
+const { CollectionMetadataHistory } =
+  await import('../src/library/collections/editor/collection-metadata-history-view');
 const { CollectionMetadataEditor } = await import('../src/library/collections/editor/collection-editor');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -60,7 +61,7 @@ const page = (coverage: 'complete' | 'partial' | 'unknown' = 'partial'): Page =>
   items: [4, 3, 2].map((revision) => ({
     revision,
     recordedAt,
-    changedFields: ['title', 'description', 'coverMediaId'],
+    changedFields: ['title', 'description', 'capabilities', 'coverMediaId'],
   })),
   next: 'opaque+/=?%25',
   actions: { review: true, reapply: false },
@@ -72,11 +73,12 @@ const change = (revision: number, title: string): Read<Change> => ({
     revision,
     recordedAt,
     basis,
-    changedFields: ['title', 'description', 'coverMediaId'],
+    changedFields: ['title', 'description', 'capabilities', 'coverMediaId'],
     before: {
       title: 'Original',
       description: null,
       visibility: 'private',
+      capabilities: [],
       presentationKind: null,
       cover: { state: 'none' },
     },
@@ -84,6 +86,7 @@ const change = (revision: number, title: string): Read<Change> => ({
       title,
       description: 'First paragraph.\n\nSecond paragraph.',
       visibility: 'public',
+      capabilities: ['reading'],
       presentationKind: 'schema:Book',
       cover: { state: 'unavailable' },
     },
@@ -185,6 +188,7 @@ test('deliberate comparison is idle until activation, excludes synchronous dupli
     [3, 4].map((revision) => m.library_collection_metadata_history_revision({ revision })),
   );
   expect(host.querySelector('table')!.textContent).toContain('Original recorded title');
+  expect(host.querySelector('table')!.textContent).toContain(m.collection_capability_reading());
   expect(host.textContent).toContain('First paragraph.\n\nSecond paragraph.');
   expect(host.textContent).toContain(m.library_collection_metadata_history_cover_unavailable());
   expect(host.querySelector('img')).toBeNull();
@@ -313,7 +317,7 @@ test('page replacement and curator, viewer, session, locale or visit retirement 
   }
 });
 
-test('an unavailable supplier stays distinct from empty history and revision one is not addressed', async () => {
+test('private history needs a session and revision one is not addressable', async () => {
   const { readCollectionMetadataHistoryPage, readCollectionMetadataHistoryChange } =
     await import('../src/library/collections/collection-commands');
   await expect(

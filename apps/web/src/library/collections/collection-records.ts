@@ -1,3 +1,4 @@
+import type { CollectionCapability } from '@rezics/definitions';
 import type { KernelClient } from '@rezics/client';
 import { contentMediaFailure } from '../../media/content-failure';
 import { isPlatformClosedError, isPlatformClosedProblem, PlatformClosedError } from '../../session/reading-policy';
@@ -26,7 +27,11 @@ export type CollectionWriteResult =
 
 /** Receipt-bound deletion episode. The native restore command owns the original 720-hour deadline. */
 export type CollectionMemberUndo = { collectionId: string; memberId: string; deletionId: string; revision: number };
-export type CollectionPresentationSelection = { presentationKind?: string | null; coverMediaId?: string | null };
+export type CollectionPresentationSelection = {
+  capabilities?: CollectionCapability[];
+  presentationKind?: string | null;
+  coverMediaId?: string | null;
+};
 
 /** One exact-resource native action read, using the same credential as the Collection read. */
 export async function readCollectionViewerActions(
@@ -230,6 +235,7 @@ export async function updateCollectionRecord(
 
 function selectionOf(input: CollectionPresentationSelection): CollectionPresentationSelection {
   return {
+    ...(input.capabilities === undefined ? {} : { capabilities: input.capabilities }),
     ...(input.presentationKind === undefined ? {} : { presentationKind: input.presentationKind }),
     ...(input.coverMediaId === undefined ? {} : { coverMediaId: input.coverMediaId }),
   };

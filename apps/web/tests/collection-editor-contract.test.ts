@@ -37,7 +37,12 @@ test('current native metadata preserves omission, explicit clear, exact Type and
     client,
     write(),
     {},
-    { ...draft, presentationKind: 'schema:Book', coverMediaId: subject.summary.cover.media },
+    {
+      ...draft,
+      capabilities: ['playlist', 'series'],
+      presentationKind: 'schema:Book',
+      coverMediaId: subject.summary.cover.media,
+    },
   );
   const updated = await updateCollectionRecord(
     client,
@@ -47,6 +52,7 @@ test('current native metadata preserves omission, explicit clear, exact Type and
       ...draft,
       collectionId,
       revision: 7,
+      capabilities: [],
       presentationKind: null,
       coverMediaId: null,
     },
@@ -56,11 +62,18 @@ test('current native metadata preserves omission, explicit clear, exact Type and
   expect(updated).toEqual({ ok: true, id: collectionId, revision: 8 });
   expect(requests.map((request) => request.method)).toEqual(['POST', 'PATCH', 'PATCH']);
   expect(await requests[0]!.json()).toMatchObject({
+    capabilities: ['playlist', 'series'],
     presentationKind: 'schema:Book',
     coverMediaId: subject.summary.cover.media,
   });
-  expect(await requests[1]!.json()).toMatchObject({ revision: 7, presentationKind: null, coverMediaId: null });
+  expect(await requests[1]!.json()).toMatchObject({
+    revision: 7,
+    capabilities: [],
+    presentationKind: null,
+    coverMediaId: null,
+  });
   const preserved = await requests[2]!.json();
+  expect(preserved).not.toHaveProperty('capabilities');
   expect(preserved).not.toHaveProperty('presentationKind');
   expect(preserved).not.toHaveProperty('coverMediaId');
   for (const request of requests) {

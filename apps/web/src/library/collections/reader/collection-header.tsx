@@ -1,3 +1,4 @@
+import { capabilityLabels } from '../collection-capabilities';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { ReactNode, Ref } from 'react';
 import { Cover } from '@rezics/ui/cover';
@@ -39,6 +40,7 @@ export function CollectionHeader({
   visibility,
   updatedAt,
   attribution,
+  designation,
   actions,
   more,
   children,
@@ -54,19 +56,19 @@ export function CollectionHeader({
   visibility?: CollectionVisibility | null | undefined;
   updatedAt?: string;
   attribution?: ReactNode;
+  designation?: ReactNode;
   actions: ReactNode;
   more?: ReactNode;
   children?: ReactNode;
 }) {
   const { id, title, presentationKind, cover, coverSource, typeRatios, listPresentations } = collection;
-  const ratio = collectionMemberRatio(
-    presentationKind ? { type: presentationKind } : null,
-    typeRatios,
-    listPresentations,
-  );
+  const album = collection.capabilities?.includes('album');
+  const ratio = album
+    ? '1:1'
+    : collectionMemberRatio(presentationKind ? { type: presentationKind } : null, typeRatios, listPresentations);
   // Only member-derived artwork can be accompanied by other covers from this admitted opening page.
   const companions: NonNullable<CollectionMember['subject']>[] = [];
-  if (coverSource === 'member' && cover && !('withheld' in cover)) {
+  if (!album && coverSource === 'member' && cover && !('withheld' in cover)) {
     const seen = new Set([cover.media]);
     for (const { subject } of previews ?? []) {
       if (!subject?.cover || subject.cover.withheld || seen.has(subject.cover.media)) continue;
@@ -128,7 +130,11 @@ export function CollectionHeader({
           <MetaLine
             className="min-w-0 text-sm text-muted-foreground wrap-anywhere"
             items={[
-              <span className="font-medium text-foreground">{m.library_collection_identity()}</span>,
+              <span className="font-medium text-foreground">
+                {collection.capabilities?.length
+                  ? capabilityLabels(collection.capabilities)
+                  : m.library_collection_identity()}
+              </span>,
               memberCount == null ? null : collectionItemCount(memberCount),
               kindLabel,
             ]}
@@ -168,6 +174,7 @@ export function CollectionHeader({
             />
           ) : null}
         </div>
+        {designation}
       </div>
       {description || attribution ? (
         <div className={`col-span-full min-w-0 max-w-prose space-y-2 ${cover ? 'sm:col-start-2' : ''}`}>

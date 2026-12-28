@@ -9,7 +9,7 @@ import {
   type View,
 } from '@rezics/composition';
 import platform from '@rezics/composition/profiles/platform.json';
-import type { Release } from '@rezics/definitions';
+import { collectionProfile, isCollectionMembership, type Release } from '@rezics/definitions/contract';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
@@ -198,6 +198,7 @@ function catalogueRoutes(
     limit: number,
     cursor?: string,
     filter?: string,
+    membership = false,
   ) {
     const matches = (inverse ? items : [subject]).flatMap((owner) =>
       (owner.statements[property] ?? []).flatMap((statement) => {
@@ -235,11 +236,38 @@ function catalogueRoutes(
       }),
     );
     const start = cursor ? Number(cursor.split(':').at(-1)) : 0;
-    return {
-      [inverse ? 'links' : 'relations']: matches.slice(start, start + limit),
+    const page = {
       count: { value: matches.length, exact: true },
       next: start + limit < matches.length ? `catalogue:${start + limit}` : null,
       freshness,
+    };
+    const rows = matches.slice(start, start + limit);
+    if (!membership) return { ...page, [inverse ? 'links' : 'relations']: rows };
+    const profile = collectionProfile(definitions, subject.type);
+    const direction = inverse ? 'inverse' : 'forward';
+    return {
+      ...page,
+      collection: {
+        id: subject.id,
+        type: subject.type,
+        revision: subject.revision,
+        context: subject.context,
+        release: subject.release,
+        property,
+        direction,
+        capabilities: profile?.property === property && profile.direction === direction ? profile.capabilities : [],
+      },
+      members: rows.map((row) => {
+        const statement = 'assertion' in row ? row.assertion! : row.statement;
+        return {
+          id: statement.id,
+          holder: 'subject' in row ? row.subject : subject.id,
+          target: { family: 'subject', id: row.summary.id },
+          statement,
+          summary: row.summary,
+          related: row.related,
+        };
+      }),
     };
   }
 
@@ -469,7 +497,7 @@ function catalogueRoutes(
     },
     {
       method: 'GET',
-      path: /^\/v1\/subjects\/([^/]+)\/(links|relations)$/,
+      path: /^\/v1\/subjects\/([^/]+)\/(links|relations|members)$/,
       story: ({ request, match }) => {
         if (active && !active()) return;
         const subject = byId.get(match![1]!);
@@ -478,15 +506,31 @@ function catalogueRoutes(
         const page = listing?.(subject, query);
         if (page && 'status' in page) return page;
         const requested = Number(query.get('limit') ?? 20);
+        const membership = match![2] === 'members';
+        const profile = membership ? collectionProfile(definitions, subject.type) : undefined;
+        const property = query.get('property') ?? profile?.property;
+        const direction = membership
+          ? (query.get('direction') ?? profile?.direction)
+          : match![2] === 'links'
+            ? 'inverse'
+            : 'forward';
+        if (
+          !property ||
+          !direction ||
+          (direction !== 'forward' && direction !== 'inverse') ||
+          (membership && !isCollectionMembership(definitions, subject.type, property, direction))
+        )
+          return { status: 400 };
         return {
           status: 200,
           ...relations(
             subject,
-            query.get('property')!,
-            match![2] === 'links',
+            property,
+            direction === 'inverse',
             page ? Math.min(page.limit, requested) : requested,
             query.get('cursor') ?? undefined,
             query.get('filter') ?? undefined,
+            membership,
           ),
         };
       },

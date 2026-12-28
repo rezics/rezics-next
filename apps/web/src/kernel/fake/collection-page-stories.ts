@@ -1,4 +1,7 @@
-import { isCollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import type { CollectionDesignation, CollectionDesignationChange } from '@rezics/client/collection-designation';
+import type { CollectionCapability } from '@rezics/definitions';
+import { collectionCapabilities } from '../../library/collections/collection-capabilities';
+import { isCatalogueTarget, isCollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
 import recordedThread from '../recorded/thread.json';
 import recordedPosts from '../recorded/thread-posts.json';
 import { readingShiftMembers, readingShiftPage } from './reading-shift';
@@ -39,6 +42,8 @@ export type CollectionStoryMode =
   | 'shift-conflict'
   | 'notes-duplicates'
   | 'reading-replies'
+  | 'mixed-playlist'
+  | 'mixed-album'
   | 'transfer-review'
   | 'transfer-destination-unavailable'
   | 'long-notes-sparse'
@@ -105,6 +110,9 @@ type StoryMember =
     };
 let destinationMembers: StoryMember[] = [];
 
+let designation: CollectionDesignation['designation'] = null;
+let designationRevision: string | null = null;
+let designationBasis = 0;
 let mode: CollectionStoryMode = 'many';
 let finishPendingCreate: (() => void) | undefined;
 const clone = <T>(value: T): T => structuredClone(value);
@@ -118,9 +126,15 @@ function memberCover(cover: typeof subject.summary.cover): NonNullable<Collectio
   };
 }
 const importedCover = memberCover(subject.summary.cover);
-const baseCollection: Omit<typeof collection.collection, keyof CollectionPresentationData> &
-  CollectionPresentationData & { membershipKind: 'curated' } = {
+const baseCollection: Omit<typeof collection.collection, keyof CollectionPresentationData | 'capabilities' | 'type'> &
+  CollectionPresentationData & {
+    membershipKind: 'curated';
+    type: 'rezics:Collection';
+    capabilities: CollectionCapability[];
+  } = {
   ...clone(collection.collection),
+  type: 'rezics:Collection',
+  subjectOwner: 'library',
   membershipKind: 'curated',
   presentationKindSource: 'mixed',
 };
@@ -161,6 +175,9 @@ export function collectionStoryEditorOperations(id: string) {
 
 export function setCollectionStoryMode(next: CollectionStoryMode, editor = false): void {
   mode = next;
+  designation = null;
+  designationRevision = null;
+  designationBasis = 0;
   editorNavigation = editor;
   createdGuide = false;
   interruptNote = false;
@@ -190,7 +207,7 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     editedMembers = editedMembers.slice(0, 1);
     editedCollection.memberCount = 1;
   }
-  if (next === 'reading-replies') {
+  if (next === 'reading-replies' || next === 'mixed-playlist' || next === 'mixed-album') {
     const reply = recordedPosts.posts[1]!;
     const target = { family: 'post', id: reply.id } as const;
     const resource = {
@@ -216,6 +233,57 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     ];
     editedCollection.title = 'A second look';
     editedCollection.description = 'Read the books with our discussion alongside them.';
+    if (next !== 'reading-replies') {
+      const id = '01a17a3b-6e78-73b5-9efd-f4cc070cc9ac';
+      const recording = {
+        ...clone(members[0]!),
+        target: { family: 'subject', id },
+        subjectId: id,
+        subject: {
+          creativeWork: true,
+          id,
+          type: 'schema:MusicRecording',
+          types: ['schema:MusicRecording'],
+          label: { value: 'Along the shore', language: 'en' },
+          cover: null,
+        },
+        facts: {},
+      };
+      editedMembers = [
+        recording,
+        { ...editedMembers[1]!, note: 'A conversation about the second verse.' },
+        { ...recording, id: members[2]!.id, note: 'Listen for the change of tempo after the chorus.' },
+      ];
+      editedCollection.title = 'Listen again';
+      editedCollection.description = 'One song, heard twice. Read the discussion between listens.';
+      editedCollection.capabilities = ['playlist', 'album', 'series'];
+      designation = {
+        purpose: 'series',
+        issuer: { kind: 'agent', id: baseCollection.curatorAccountId, label: 'Harbour Sessions' },
+      };
+      if (next === 'mixed-album') {
+        const composition = '01a17a3b-6e78-73b5-9efd-f4cc070cc9ad';
+        editedMembers.push({
+          ...recording,
+          id: members[3]!.id,
+          target: { family: 'subject', id: composition },
+          subjectId: composition,
+          subject: {
+            ...recording.subject,
+            id: composition,
+            type: 'schema:MusicComposition',
+            types: ['schema:MusicComposition'],
+            label: { value: 'Leaving the harbour', language: 'en' },
+          },
+        });
+        editedCollection.title = 'Harbour sketches';
+        editedCollection.description = 'Two recordings, a discussion and an unfinished score.';
+        editedCollection.capabilities = ['album'];
+        designation.purpose = 'album';
+      }
+      designationRevision = crypto.randomUUID();
+      designationBasis = editedCollection.revision;
+    }
     editedCollection.memberCount = editedMembers.length;
   }
   if (next === 'notes-duplicates' || next.startsWith('boundary-') || next.startsWith('transfer-')) {
@@ -427,7 +495,49 @@ function destinationCollection() {
   };
 }
 
+function currentDesignation(request: Request) {
+  if ((mode !== 'mixed-playlist' && mode !== 'mixed-album') || editedCollection.visibility !== 'public')
+    return { status: 404 };
+  return {
+    status: 200,
+    targetRevision: editedCollection.revision,
+    revision: designationRevision,
+    designation: designationBasis === editedCollection.revision ? designation : null,
+    canManage: request.headers.has('authorization'),
+    purposes: [
+      'collection',
+      ...editedCollection.capabilities.filter((key) => key === 'playlist' || key === 'series' || key === 'album'),
+      ...(editedCollection.capabilities.some((key) => key === 'reading' || key === 'series') ? ['order'] : []),
+    ],
+  };
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/collections/' + baseCollection.id + '/designation',
+    story: ({ request }) => currentDesignation(request),
+  },
+  {
+    method: 'PUT',
+    path: '/v1/collections/' + baseCollection.id + '/designation',
+    story: async ({ request }) => {
+      if (!currentDesignation(request).canManage) return { status: 403 };
+      const body = (await request.json()) as CollectionDesignationChange;
+      if (body.targetRevision !== editedCollection.revision || body.revision !== designationRevision)
+        return { status: 412 };
+      designation =
+        body.purpose === null
+          ? null
+          : {
+              purpose: body.purpose,
+              issuer: { kind: 'agent', id: baseCollection.curatorAccountId, label: 'Harbour Sessions' },
+            };
+      designationRevision = crypto.randomUUID();
+      designationBasis = editedCollection.revision;
+      return currentDesignation(request);
+    },
+  },
   {
     method: 'GET',
     path: new RegExp(`^/v1/collections/${collectionStoryDestinationId}(/members)?$`),
@@ -552,8 +662,11 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/collections',
     story: async ({ request }) => {
-      if (mode === 'first-guide') {
-        const { title, description, visibility, presentationKind } = (await request.json()) as Record<string, unknown>;
+      if (mode === 'first-guide' || mode === 'one') {
+        const { title, description, visibility, presentationKind, capabilities } = (await request.json()) as Record<
+          string,
+          unknown
+        >;
         if (
           !request.headers.has('authorization') ||
           typeof title !== 'string' ||
@@ -561,9 +674,12 @@ export const routes: FakeRoute[] = [
           (visibility !== 'private' && visibility !== 'unlisted' && visibility !== 'public')
         )
           return { status: 400, code: 'invalid_request' };
+        editedMembers = [];
+        editedCollection.memberCount = 0;
         editedCollection.title = title;
         editedCollection.description = typeof description === 'string' ? description : '';
         editedCollection.visibility = visibility;
+        editedCollection.capabilities = collectionCapabilities(capabilities ?? []);
         editedCollection.presentationKind = typeof presentationKind === 'string' ? presentationKind : null;
         createdGuide = true;
         return { status: 201, collection: { id: baseCollection.id } };
@@ -709,7 +825,7 @@ async function writeStory(request: Request) {
     if (body.expectedVisibility !== editedCollection.visibility) return { status: 409, code: 'conflict' };
     const { target } = body;
     const book =
-      isCollectionTarget(target) && target.family === 'subject' && members.find((row) => row.subjectId === target.id);
+      isCollectionTarget(target) && isCatalogueTarget(target) && members.find((row) => row.subjectId === target.id);
     if (!book) return { status: 400, code: 'invalid_request' };
     const row = { ...clone(book), id: crypto.randomUUID(), note: typeof body.note === 'string' ? body.note : null };
     editedMembers.push(row);
@@ -732,6 +848,7 @@ async function writeStory(request: Request) {
     }
     if (body.visibility === 'private' || body.visibility === 'unlisted' || body.visibility === 'public')
       editedCollection.visibility = body.visibility;
+    if (body.capabilities !== undefined) editedCollection.capabilities = collectionCapabilities(body.capabilities);
     if (body.presentationKind === null || typeof body.presentationKind === 'string')
       editedCollection.presentationKind = body.presentationKind;
     if (body.coverMediaId === null) {

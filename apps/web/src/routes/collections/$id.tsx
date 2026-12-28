@@ -335,7 +335,7 @@ function CollectionContentLifetime({
       {...(publicPage ? { publicPage } : {})}
       input={input}
       {...(search.returnTo === undefined ? {} : { returnTo: search.returnTo })}
-      layout={search.layout ?? 'list'}
+      layout={search.layout ?? ('capabilities' in page && page.capabilities?.includes('gallery') ? 'grid' : 'list')}
       mode={mode}
       viewerId={viewerId}
       canRead={canRead}

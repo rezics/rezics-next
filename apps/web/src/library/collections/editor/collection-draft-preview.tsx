@@ -1,3 +1,5 @@
+import type { CollectionCapability } from '@rezics/definitions';
+import { capabilityLabels } from '../collection-capabilities';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Eye } from 'lucide-react';
@@ -12,12 +14,14 @@ import { visibilityLabel, visibilityNote } from './collection-visibility-field';
 export function CollectionDraftPreview({
   page,
   title,
+  capabilities,
   description,
   visibility,
   members,
 }: {
   page: EditableCollectionPage;
   title: string;
+  capabilities: CollectionCapability[];
   description: string;
   visibility: CollectionVisibility;
   members: readonly CollectionMember[];
@@ -59,6 +63,7 @@ export function CollectionDraftPreview({
                 {' · '}
                 {visibilityNote(visibility)}
               </p>
+              {capabilities.length > 0 && <p className="text-sm">{capabilityLabels(capabilities)}</p>}
               {description && <p className="whitespace-pre-wrap">{description}</p>}
             </header>
             {members.length ? (

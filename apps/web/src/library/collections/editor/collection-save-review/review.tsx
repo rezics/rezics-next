@@ -1,3 +1,4 @@
+import { capabilityLabels } from '../../collection-capabilities';
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { clubLabels } from '../../club-labels';
@@ -30,6 +31,7 @@ export type CollectionSaveCurrentBasis = Pick<
   | 'description'
   | 'visibility'
   | 'members'
+  | 'capabilities'
   | 'presentationKind'
   | 'presentationTypes'
   | 'coverMediaId'
@@ -85,6 +87,8 @@ function metadataLabel(change: CollectionMetadataChange): string {
       return m.collection_review_description();
     case 'visibility':
       return m.collection_review_visibility();
+    case 'capabilities':
+      return m.collection_capabilities();
     case 'presentationKind':
       return m.library_collection_kind();
     case 'coverMediaId':
@@ -113,10 +117,11 @@ function ReviewPresentationSummary({
 
 function metadataValue(
   change: CollectionMetadataChange,
-  value: string | null,
+  value: CollectionMetadataChange['before'],
   types: readonly CollectionTypeOption[] | null | undefined,
   members: readonly CollectionMember[],
 ): string {
+  if (Array.isArray(value)) return capabilityLabels(value) || m.collection_review_no_value();
   if (value === null) {
     if (change.field === 'presentationKind') return m.library_collection_mixed_label();
     if (change.field === 'coverMediaId') return m.library_collection_auto();
@@ -155,13 +160,13 @@ function MetadataChanges({
           <dd className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
             <p>
               <span className="text-muted-foreground">{m.collection_review_before()}: </span>
-              <span data-metadata-before={change.before ?? ''}>
+              <span data-metadata-before={String(change.before ?? '')}>
                 {metadataValue(change, change.before, types, members)}
               </span>
             </p>
             <p>
               <span className="text-muted-foreground">{m.collection_review_after()}: </span>
-              <span data-metadata-after={change.after ?? ''}>
+              <span data-metadata-after={String(change.after ?? '')}>
                 {metadataValue(change, change.after, types, members)}
               </span>
             </p>
@@ -504,6 +509,7 @@ function BasisMembers({
     | 'description'
     | 'visibility'
     | 'members'
+    | 'capabilities'
     | 'presentationKind'
     | 'presentationTypes'
     | 'coverMediaId'
@@ -525,6 +531,7 @@ function BasisMembers({
               ? m.library_visibility_unlisted()
               : m.library_visibility_private()}
         </p>
+        {page.capabilities?.length ? <p>{capabilityLabels(page.capabilities)}</p> : null}
         <ReviewPresentationSummary kind={page.presentationKind} types={page.presentationTypes} />
         <p>
           {m.subject_cover()}:{' '}

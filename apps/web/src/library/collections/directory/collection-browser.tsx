@@ -1,3 +1,4 @@
+import { capabilityLabels } from '../collection-capabilities';
 import { resourceHref, resourceTitle } from '../../../shell/resource-href';
 import { ResourceVisual } from '../collection-resource-visual';
 import { collectionItemCount } from '../../../shell/collection-item-count';
@@ -102,6 +103,7 @@ function collectionHref(id: string): string {
 
 function CollectionCover({ collection, subject }: { collection: MineCollection; subject?: LibrarySubject | null }) {
   const title = browseCollectionTitle(collection);
+  const album = collection.capabilities?.includes('album');
   if (collection.coverSource !== undefined || collection.cover) {
     return (
       <div className="min-w-0" data-collection-cover={collection.coverSource}>
@@ -109,7 +111,11 @@ function CollectionCover({ collection, subject }: { collection: MineCollection; 
           subject={{ id: collection.id, title, types: [] }}
           cover={collection.cover ?? null}
           size="fill"
-          ratio={collectionMemberRatio(collection.presentationKind ? { type: collection.presentationKind } : null)}
+          ratio={
+            album
+              ? '1:1'
+              : collectionMemberRatio(collection.presentationKind ? { type: collection.presentationKind } : null)
+          }
           src={coverSrc}
           decorative
         />
@@ -130,9 +136,13 @@ function CollectionCover({ collection, subject }: { collection: MineCollection; 
       }
       cover={subject?.cover ?? null}
       size="fill"
-      ratio={collectionMemberRatio(
-        subject ?? (collection.presentationKind ? { type: collection.presentationKind } : null),
-      )}
+      ratio={
+        album
+          ? '1:1'
+          : collectionMemberRatio(
+              subject ?? (collection.presentationKind ? { type: collection.presentationKind } : null),
+            )
+      }
       src={coverSrc}
       decorative
     />
@@ -148,7 +158,7 @@ function CollectionFacts({
   empty?: boolean;
   directory?: boolean;
 }) {
-  if (!collection.visibility && collection.memberCount === undefined) return null;
+  if (!collection.visibility && collection.memberCount === undefined && !collection.capabilities?.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
       {collection.visibility === 'private' ? (
@@ -159,6 +169,7 @@ function CollectionFacts({
       ) : collection.visibility ? (
         <span data-collection-visibility={collection.visibility}>{visibilityLabel(collection.visibility)}</span>
       ) : null}
+      {collection.capabilities?.length ? <span>{capabilityLabels(collection.capabilities)}</span> : null}
       {collection.memberCount !== undefined ? (
         <span data-collection-member-count={collection.memberCount}>
           {empty ? m.library_collection_empty() : collectionItemCount(collection.memberCount)}

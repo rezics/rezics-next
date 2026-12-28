@@ -158,6 +158,7 @@ type Options = {
     | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
+  designation?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
 };
 type SubjectRead = {
@@ -436,6 +437,7 @@ function subjectHeader(
   publication: ReactNode,
 ) {
   const { subject, summary } = read;
+  const designation = options.subject === subject.id ? options.designation : null;
   const software = options.software?.subject === subject.id ? options.software : undefined;
   const detail = options.subject === subject.id ? options.detailLead : undefined;
   const original = originalLanguage(subject);
@@ -576,6 +578,7 @@ function subjectHeader(
                 {quiet.text}
               </p>
             )}
+            {designation}
             {introduction}
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
@@ -669,7 +672,12 @@ function subjectHeader(
           title={heading}
           menu={detail.menu}
           portrait={coverOf(summary) ? cover('fill', '15:7') : null}
-          identity={<GameLeadFacts />}
+          identity={
+            <>
+              {designation}
+              <GameLeadFacts />
+            </>
+          }
           summary={detail.summary}
           tags={detail.tags}
           audience={detail.audience}
@@ -700,6 +708,7 @@ function subjectHeader(
             ) : (
               heading
             )}
+            {designation}
             {introduction}
             {software ? <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine> : credit}
             {!detail.workPublication && (facts.length > 0 || detail.eventPlaces) && (
@@ -783,6 +792,7 @@ function subjectHeader(
               {quiet.text}
             </p>
           )}
+          {designation}
           {facts.length > 0 && (
             <p className="text-sm text-muted-foreground">
               <MetaLine items={facts} />
@@ -1365,6 +1375,7 @@ export function PageData({
   relations = {},
   directions,
   headerActions,
+  designation,
   bookLead,
   readingView,
   readerPreferencesPending,
@@ -1425,6 +1436,7 @@ export function PageData({
   directions?: ReleasedRelationDirectionResult[];
   /** Subject-only actions placed alongside the title in its header. */
   headerActions?: ReactNode;
+  designation?: ReactNode;
   bookLead?: Options['bookLead'];
   contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
@@ -1545,6 +1557,7 @@ export function PageData({
     bookLead,
     propertyLabels,
     ...(headerActions ? { headerActions } : {}),
+    ...(designation ? { designation } : {}),
   };
   const prepared = new Map<string, PreparedRead>();
   let overviewSubjectLabel = subjectLabel;

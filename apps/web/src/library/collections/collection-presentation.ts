@@ -1,3 +1,4 @@
+import { COLLECTION_TYPE, type CollectionCapability } from '@rezics/definitions';
 import type { KernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../../subject/definitions';
@@ -47,7 +48,7 @@ type NativeCollection = NonNullable<
 >['collection'];
 export type CollectionPresentationData = Partial<
   Pick<NativeCollection, 'presentationKind' | 'presentationKindSource' | 'cover' | 'coverSource'>
->;
+> & { type?: typeof COLLECTION_TYPE; subjectOwner?: 'library'; capabilities?: CollectionCapability[] };
 export type CollectionTypeOption = { id: string; label: string };
 export type CollectionListPresentations = Readonly<Record<string, ListPresentation>>;
 export type CollectionLayout = 'grid' | 'list';
@@ -59,13 +60,14 @@ export function collectionPageAddress(
   cursor: string | undefined,
   search: Record<string, string | string[]> = {},
   layout: CollectionLayout = 'list',
+  defaultGrid = false,
 ): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {
     if (key !== 'type' && !/^[frl]\.[a-zA-Z0-9:_.-]{1,128}$/.test(key)) continue;
     for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
   }
-  if (layout === 'grid') params.set('layout', 'grid');
+  if (layout === 'grid' || defaultGrid) params.set('layout', layout);
   if (cursor) params.set('cursor', cursor);
   const query = params.toString();
   return `/${locale}/collections/${encodeURIComponent(id)}${query ? `?${query}` : ''}`;
@@ -75,6 +77,9 @@ export function collectionPageAddress(
 export function collectionPresentationOf(collection: CollectionPresentationData): CollectionPresentationData {
   const explicit = collection.presentationKindSource === 'owner';
   return {
+    ...(collection.type === COLLECTION_TYPE ? { type: collection.type } : {}),
+    ...(collection.subjectOwner === 'library' ? { subjectOwner: collection.subjectOwner } : {}),
+    ...(collection.capabilities ? { capabilities: collection.capabilities } : {}),
     presentationKind: explicit ? (collection.presentationKind ?? null) : null,
     presentationKindSource: explicit ? 'owner' : 'mixed',
     ...(collection.coverSource === undefined ? {} : { coverSource: collection.coverSource }),
@@ -89,6 +94,7 @@ export function collectionTypeLabel(release: Release | null, kind: string | null
 
 export function readCollectionTypeOptions(release: Release): CollectionTypeOption[] {
   return Object.entries(release.types)
+    .filter(([id]) => id !== COLLECTION_TYPE)
     .map(([id]) => ({
       id,
       label: collectionTypeLabel(release, id, getLocale()) || m.collection_choice_type_unavailable(),

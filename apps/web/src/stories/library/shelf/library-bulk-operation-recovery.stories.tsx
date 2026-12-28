@@ -513,6 +513,7 @@ export const SavedCollectionRemovals: Story = {
       description: null,
       visibility: null,
       presentationKind: null,
+      capabilities: [],
       coverMediaId: null,
     };
     const plan = buildCollectionSaveReviewPlan({

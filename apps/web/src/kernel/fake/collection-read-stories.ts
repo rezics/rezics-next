@@ -90,6 +90,7 @@ export const routes: FakeRoute[] = [
               : scenario === 'compositions'
                 ? { title: 'Two pieces by Mina Kato', description: 'Written for solo piano.' }
                 : { title: 'A collection across many kinds of work' }),
+            capabilities: playlist ? ['playlist'] : [],
             memberCount: playlist?.length ?? 4,
             presentationKind: playlist?.[0]?.type ?? null,
             presentationKindSource: playlist ? 'owner' : 'pending',

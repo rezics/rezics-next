@@ -1,3 +1,4 @@
+import type { CollectionCapability } from '@rezics/definitions';
 import type { CollectionMoveAnchor } from './collection-placement-journey/destination';
 import type { CollectionMember, CollectionVisibility } from '../../reads';
 
@@ -76,6 +77,7 @@ export type CollectionMetadataSnapshot = {
   title: string;
   description: string | null;
   visibility: CollectionVisibility | null;
+  capabilities: CollectionCapability[];
   presentationKind: string | null;
   coverMediaId: string | null;
 };
@@ -84,8 +86,8 @@ export type CollectionMetadataField = keyof CollectionMetadataSnapshot;
 
 export type CollectionMetadataChange = {
   field: CollectionMetadataField;
-  before: string | null;
-  after: string | null;
+  before: CollectionMetadataSnapshot[CollectionMetadataField];
+  after: CollectionMetadataSnapshot[CollectionMetadataField];
 };
 
 /** Keeps the exact loaded occurrence identity and both sides of the reviewed change. */
@@ -150,6 +152,7 @@ const metadataFields: readonly CollectionMetadataField[] = [
   'title',
   'description',
   'visibility',
+  'capabilities',
   'presentationKind',
   'coverMediaId',
 ];
@@ -163,6 +166,7 @@ function metadataChanges(
     const next = after[field];
     // The text input represents a missing description as empty. A batch removal must
     // not add a second metadata command solely to persist that representation.
+    if (field === 'capabilities' && before.capabilities.join() === after.capabilities.join()) return [];
     if (field === 'description' && (previous ?? '') === (next ?? '')) return [];
     return previous === next ? [] : [{ field, before: previous, after: next }];
   });

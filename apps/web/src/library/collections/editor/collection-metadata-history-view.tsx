@@ -1,3 +1,4 @@
+import { capabilityLabels } from '../collection-capabilities';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState } from 'react';
@@ -60,6 +61,8 @@ function fieldLabel(field: CollectionMetadataHistoryField): string {
       return m.library_collection_description();
     case 'visibility':
       return m.library_collection_visibility();
+    case 'capabilities':
+      return m.collection_capabilities();
     case 'presentationKind':
       return m.library_collection_kind();
     case 'coverMediaId':
@@ -82,6 +85,8 @@ function value(snapshot: CollectionMetadataHistorySnapshot, field: CollectionMet
         case 'public':
           return m.library_visibility_public();
       }
+    case 'capabilities':
+      return capabilityLabels(snapshot.capabilities) || m.library_collection_metadata_history_empty_value();
     case 'presentationKind':
       return snapshot.presentationKind ?? m.library_collection_metadata_history_empty_value();
     case 'coverMediaId':
@@ -299,12 +304,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
       <LibraryDisclosureSummary>{m.library_collection_metadata_history()}</LibraryDisclosureSummary>
       <div className="space-y-4 pt-3">
         {cursor !== null ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            onClick={() => readPage(null)}
-          >
+          <Button type="button" variant="outline" className="ui-control" onClick={() => readPage(null)}>
             {m.library_collection_metadata_history_first_page()}
           </Button>
         ) : null}
@@ -312,12 +312,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
         {page.state === 'unavailable' ? (
           <div role="alert" className="space-y-2">
             <p>{m.library_collection_metadata_history_unavailable()}</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              onClick={() => readPage(cursor)}
-            >
+            <Button type="button" variant="outline" className="ui-control" onClick={() => readPage(cursor)}>
               {m.library_collection_move_retry()}
             </Button>
           </div>

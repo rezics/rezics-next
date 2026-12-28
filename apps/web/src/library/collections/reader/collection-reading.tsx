@@ -1,8 +1,10 @@
+import { albumTracksChoice, matchesReadingType } from './collection-reading-view';
+import type { CollectionCapability } from '@rezics/definitions';
 import { printedChapterPosition } from '../../../books/reader/chapter-number';
 import { ReadingStep } from '../plan/reading';
 import { readingTarget } from '../reading-schedule';
 import { NextReading, ReadingAssignment } from './reading-schedule';
-import { MusicPlayback, PlayRecording } from '../../../features/catalogue/music-playback';
+import { MusicPlayback, PlayRecording, recordingTrack } from '../../../features/catalogue/music-playback';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CoverGrid } from '@rezics/ui/cover-card';
@@ -104,6 +106,7 @@ export function CollectionContextLink({ entryHref }: { entryHref: string }) {
 /** Read presentation is separate from the occurrence editor and performs no enrichment reads. */
 export function CollectionReadMembers<Member extends CollectionReadMember>({
   members,
+  capabilities = [],
   layout = 'list',
   order = 'original',
   pageReady = true,
@@ -131,6 +134,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   onCopy,
 }: {
   members: readonly Member[];
+  capabilities?: readonly CollectionCapability[] | undefined;
   layout?: 'grid' | 'list';
   order?: CollectionPageOrder;
   pageReady?: boolean;
@@ -260,6 +264,14 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       const type = memberType(member);
       if (type) types.set(type.id, type.label);
     }
+  // Combine distinct music Types only when this narrows the page and adds a choice.
+  if (
+    capabilities.includes('album') &&
+    types.size > 2 &&
+    types.has('schema:MusicRecording') &&
+    types.has('schema:MusicComposition')
+  )
+    types.set(albumTracksChoice, m.music_release_occurrences());
   const [typeChoice, setTypeChoice] = useState<{
     pageKey: string;
     members: readonly Member[];
@@ -296,10 +308,10 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     ...Array.from(types, ([value, label]) => ({
       value,
       label,
-      count: available.filter((index) => memberType(members[index]!)?.id === value).length,
+      count: available.filter((index) => matchesReadingType(members[index]!, value)).length,
     })),
   ];
-  const positions = pageType ? available.filter((index) => memberType(members[index]!)?.id === pageType) : available;
+  const positions = pageType ? available.filter((index) => matchesReadingType(members[index]!, pageType)) : available;
   const visibleMemberCount = positions.length;
   const showPositionScope = positionScope !== 'first' || order !== 'original' || hideFinished || !!pageType;
   const matches = find
@@ -330,25 +342,51 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
 
   const titleAt = (index: number) =>
     labels[index]?.text || (members[index]!.subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
-  const playlist =
-    pageReady &&
-    positions.some((index) => members[index]!.subject) &&
-    positions.every((index) => {
-      const { subject, resource } = members[index]!;
-      return (
-        !resource &&
-        (!subject || subject.type === 'schema:MusicComposition' || subject.type === 'schema:MusicRecording')
-      );
-    });
-  const tracks = playlist
+  const tracks = pageReady
     ? positions.flatMap((index) => {
         const { subject, id } = members[index]!;
-        const title = labels[index]?.text;
-        return id && title && subject?.type === 'schema:MusicRecording'
-          ? [{ recording: subject.id, occurrence: id, title }]
-          : [];
+        return recordingTrack(subject, id, labels[index]?.text);
       })
     : [];
+  const starts =
+    pageReady && !exactOccurrence && (capabilities.includes('series') || capabilities.includes('reading'))
+      ? positions.filter((index) => members[index]?.id && (members[index]?.subject || members[index]?.resource))
+      : [];
+  const firstEntry = capabilities.includes('series') ? starts[0] : undefined;
+  const nextReading = capabilities.includes('reading')
+    ? starts.find((index) => !completedPositions.has(index) && !members[index]!.readingChoice)
+    : undefined;
+  function startAt(index: number, label: string) {
+    // A shared occurrence opens the public sequence. A filtered or private window keeps its own order.
+    const href =
+      shareMembers && !pageType && !hideFinished && order === 'original'
+        ? collectionSharedMemberAddress(shareMembers.pageHref, members[index]!.id!)
+        : undefined;
+    const content = (
+      <>
+        {label}
+        <span className="sr-only"> · {titleAt(index)}</span>
+        <ArrowRight aria-hidden />
+      </>
+    );
+    return href ? (
+      <a className={buttonVariants({ variant: 'outline' })} href={href}>
+        {content}
+      </a>
+    ) : (
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          const row = findRow(positions.indexOf(index));
+          row?.focus({ preventScroll: true });
+          row?.scrollIntoView({ block: 'center' });
+        }}
+      >
+        {content}
+      </Button>
+    );
+  }
   const targets = positions.map((index) => {
     const member = members[index]!;
     return member.id && (member.subject || member.resource) ? readingTarget(member.note) : undefined;
@@ -690,10 +728,18 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           }}
         />
       )}
-      {playlist && !exactOccurrence && (
-        <h2 className="text-xl font-semibold">{m.music_playback_playlist({}, { locale: locale as never })}</h2>
+      {(firstEntry !== undefined || nextReading !== undefined) && (
+        <div className="flex flex-wrap gap-2">
+          {firstEntry !== undefined && startAt(firstEntry, m.collection_capability_start())}
+          {nextReading !== undefined && nextReading !== firstEntry && startAt(nextReading, m.library_books_next())}
+        </div>
       )}
-      <MusicPlayback source={returnSource ?? members} locale={locale} tracks={tracks}>
+      <MusicPlayback
+        source={returnSource ?? members}
+        locale={locale}
+        tracks={tracks}
+        playlist={capabilities.includes('playlist')}
+      >
         {visibleMemberCount === 0 ? null : layout === 'grid' ? (
           <div
             role="list"

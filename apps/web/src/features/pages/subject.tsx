@@ -516,6 +516,7 @@ export function SubjectPage({
   link,
   actions,
   bookActions,
+  designation,
   supplementaryActions,
   accountActions,
   accountReading,
@@ -582,6 +583,7 @@ export function SubjectPage({
   messages: PageMessages;
   link?: ComponentProps<typeof PageData>['link'];
   actions?: (subject: SubjectActionsInput) => ReactNode;
+  designation?: ReactNode;
   supplementaryActions?: ReactNode;
   bookActions?: ComponentProps<typeof SubjectMoreActions>['bookActions'];
   accountActions?: ReactNode;
@@ -3313,6 +3315,7 @@ export function SubjectPage({
                     {...(relations ? { relations } : {})}
                     {...(page.catalogue?.directions !== undefined ? { directions: page.catalogue.directions } : {})}
                     {...(!page.account && {
+                      designation,
                       headerActions: (
                         <>
                           {renderedActions}

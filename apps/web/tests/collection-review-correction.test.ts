@@ -11,7 +11,10 @@ import {
   remainingCollectionMemberOperations,
   runCollectionSaveSteps,
 } from '../src/library/collections/editor/collection-member-edit-plan';
-import { CollectionSaveReview, type CollectionSaveCurrentBasis } from '../src/library/collections/editor/collection-save-review/review';
+import {
+  CollectionSaveReview,
+  type CollectionSaveCurrentBasis,
+} from '../src/library/collections/editor/collection-save-review/review';
 import { CollectionMemberList, CollectionMetadataEditor } from '../src/library/collections/editor/collection-editor';
 import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import type { SessionEnv } from '../src/session/client';
@@ -73,6 +76,7 @@ test('captured review and execution plan keep duplicate occurrences distinct and
       description: 'Before description',
       visibility: 'private',
       presentationKind: null,
+      capabilities: [],
       coverMediaId: null,
     },
     after: {
@@ -80,6 +84,7 @@ test('captured review and execution plan keep duplicate occurrences distinct and
       description: 'Before description',
       visibility: 'private',
       presentationKind: null,
+      capabilities: [],
       coverMediaId: null,
     },
   });
@@ -107,6 +112,7 @@ test('save review labels an unavailable Type without changing its captured ident
     description: null,
     visibility: 'private' as const,
     presentationKind: unknownType,
+    capabilities: [],
     coverMediaId: null,
   };
   const render = (after: typeof before) => {
@@ -150,6 +156,7 @@ test('partial save reports settled outcomes and retries the original uncertain s
     description: null,
     visibility: 'private' as const,
     presentationKind: null,
+    capabilities: [],
     coverMediaId: null,
   };
   const plan = buildCollectionSaveReviewPlan({
@@ -211,6 +218,7 @@ test('conflict recovery separates the current basis and preserves only unresolve
     description: null,
     visibility: 'private' as const,
     presentationKind: null,
+    capabilities: [],
     coverMediaId: null,
   };
   const plan = buildCollectionSaveReviewPlan({

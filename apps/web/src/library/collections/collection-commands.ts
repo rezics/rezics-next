@@ -1,3 +1,4 @@
+import { sessionSubject } from '../../session/request';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -83,20 +84,54 @@ function metadataHistoryChangeInput(input: unknown): CollectionMetadataHistoryCh
   return { collectionId: value.collectionId, revision: value.revision };
 }
 
-/** Until the retained publisher installs typed history methods, expose an unavailable result, never an empty page. */
+type History = ReturnType<KernelClient['collections']>['metadata-history'];
+
+async function readMetadataHistory<T extends CollectionMetadataHistoryPage | CollectionMetadataHistoryChange>(
+  id: string,
+  read: (history: History, fetch: RequestInit) => Promise<{ status: number; data: T | null }>,
+): Promise<CollectionMetadataHistoryRead<T>> {
+  setResponseHeader('cache-control', 'private, no-store');
+  try {
+    const request = getRequest();
+    const session = await writeSession(request, env as Partial<SessionEnv>);
+    const viewer = sessionSubject(request);
+    if (!asSession(session) || !viewer) return { state: 'unavailable' };
+    const history = kernelClient(undefined, session.authorization).collections({ collectionId: id })[
+      'metadata-history'
+    ];
+    const { status, data } = await read(history, { cache: 'no-store', redirect: 'error', signal: request.signal });
+    if (
+      status === 200 &&
+      data &&
+      data.collectionId === id &&
+      data.basis.viewerAccountId === viewer &&
+      data.basis.curatorAccountId === viewer
+    )
+      return { state: 'available', value: data };
+  } catch {
+    // A refused or unavailable page cannot be represented by an empty history.
+  }
+  return { state: 'unavailable' };
+}
+
 export const readCollectionMetadataHistoryPage = createServerFn({ method: 'GET' })
   .validator(metadataHistoryPageInput)
-  .handler(async (): Promise<CollectionMetadataHistoryRead<CollectionMetadataHistoryPage>> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return { state: 'unavailable' };
-  });
+  .handler(({ data }) =>
+    readMetadataHistory<CollectionMetadataHistoryPage>(data.collectionId, (history, fetch) =>
+      history.get({
+        query: { limit: data.limit, ...(data.cursor === null ? {} : { cursor: data.cursor }) },
+        fetch,
+      }),
+    ),
+  );
 
 export const readCollectionMetadataHistoryChange = createServerFn({ method: 'GET' })
   .validator(metadataHistoryChangeInput)
-  .handler(async (): Promise<CollectionMetadataHistoryRead<CollectionMetadataHistoryChange>> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return { state: 'unavailable' };
-  });
+  .handler(({ data }) =>
+    readMetadataHistory<CollectionMetadataHistoryChange>(data.collectionId, (history, fetch) =>
+      history({ revision: data.revision }).get({ fetch }),
+    ),
+  );
 
 /** Binds the installed metadata command; it does not create a second route or writer. */
 export function captureCollectionUpdate(data: CollectionUpdateData, csrfToken: string) {

@@ -1,4 +1,4 @@
-import type { Release } from '@rezics/definitions';
+import { COLLECTION_TYPE, type Release } from '@rezics/definitions';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
 import { relationHasTargetSlot } from '@rezics/definitions/contract';
 import { createServerFn } from '@tanstack/react-start';
@@ -64,6 +64,7 @@ function createType(
 
 /** Complete only qualifier definitions missing from the bounded exact Type projection. */
 async function readCreateDescriptor(typeId: string, locale: string): Promise<CreateDescriptorRead> {
+  if (typeId === COLLECTION_TYPE) return { ok: false, reason: 'missing' };
   const client = kernelClient(locale);
   const result = await readCurrentDescriptor(client, typeId, locale);
   if (!result.ok) return result;
@@ -194,7 +195,13 @@ export const readCreateTypePage = createServerFn({ method: 'GET' })
       });
       if (response.error) return { ok: false, reason: httpStatus(response.error) === 409 ? 'stale' : 'unavailable' };
       if (!response.data) return { ok: false, reason: 'unavailable' };
-      return { ok: true, types: response.data.types.map((summary) => createType(summary)), next: response.data.next };
+      return {
+        ok: true,
+        types: response.data.types
+          .filter((summary) => summary.typeId !== COLLECTION_TYPE)
+          .map((summary) => createType(summary)),
+        next: response.data.next,
+      };
     } catch {
       return { ok: false, reason: 'unavailable' };
     }
