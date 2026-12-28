@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PageStory } from '../../page';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
+import { prepareFootprints } from '../../../kernel/fake/footprints';
 import { preparePlaylog } from '../../../kernel/fake/game-playlog';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
@@ -17,9 +18,11 @@ type Story = StoryObj<typeof meta>;
 function prepare(backlog = false) {
   const catalogue = prepareGameShowcase('rich');
   const shelf = preparePlaylog(backlog);
+  const history = prepareFootprints('play')();
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   return () => {
+    history();
     shelf();
     catalogue();
     setContinueStorySize(6);

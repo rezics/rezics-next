@@ -98,8 +98,7 @@ Opening the disclosure adds one native inverse `rezics:requires` read for the ex
 Only an admitted Package or PackageRelease holder with matching statement, target and labelled summary
 can appear. Omit deprecated or gated statements and qualifiers other than literal
 `rezics:versionConstraint` strings. Show the cited HTTPS hosts separately for the published game version
-and each dependency. A package’s own page supplies its kind and other requirements. The reader does
-not evaluate version expressions, inspect story content or fetch individual package records in the list.
+and each dependency. The unselected list reads no individual package records or story content.
 
 Choose a second package beyond the first 20 results. Hold at most two distinct package IDs, their
 exact dependency statements and page cursors. Each selection, successful page replacement with a
@@ -109,7 +108,15 @@ dependency appears in the forward preview, check its target and literal version 
 is absent, the relation count must indicate a longer list. The exact inverse occurrence remains
 necessary in both cases. The result carries only a label, requirement, public kind, language,
 package version, visible direct prerequisite preview and their admitted citations. Omit qualified
-scalar claims and leave missing values unknown. No expansion of prerequisites or compatibility test.
+scalar claims and leave missing values unknown. Only a current forward assertion can supply the
+selected dependency’s citation. An older inverse source cannot replace a withdrawn citation.
+
+Use [distribution’s external requirement](../../../../../../packages/distribution/SOLVER.md#selection-rules)
+only for one cited constraint on that exact base, a single resolved and cited published game version
+and caught-up pages. Show a version result for resolution or a definite version mismatch. Other
+outcomes stay unknown. The comparison has no candidate pool or installed state and never follows
+additional prerequisites. Compare language tags literally between cited rows on the two holders.
+A shared tag says nothing about platform support, translation coverage or compatibility.
 
 **Cost.** Each explicit list page costs one inverse read of at most 20 rows, 128 KiB each and
 20 × 128 KiB + 64 KiB per response. Empty pages can advance. With both choices, at most four more
@@ -118,8 +125,10 @@ at 128 KiB. Work is linear in bounded input and projected bytes, independent of 
 Keep one list, two projections and at most 64 list addresses with 4,096-character cursors. Failure
 retires the page and permits retry. Repeated addresses and the traversal limit offer a fresh start.
 Closing discards the mounted selection. The existing game return fragment can carry one distinct
-peer slot for a package. It carries no package facts. Only a freshly disclosed matching occurrence
-can receive focus. A failed choice can be retried or removed independently.
+peer slot and one optional citation address on either holder. It carries statement identity and
+revision without text, language preference or source URLs. A current cited statement with that
+identity can reopen and receive focus. A missing or changed citation gets a notice. Removing its
+holder clears the selection. A failed choice can be retried or removed independently.
 
 ## Subject preparation handoffs
 

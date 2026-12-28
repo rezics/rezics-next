@@ -283,13 +283,16 @@ export function AuthorUpdates() {
         ))}
       {inbox &&
         !directory.isError &&
-        (directory.isFetching || !directory.data ? (
+        (queue && directory.isPaused ? (
+          <p role="status">{m.feeds_issuefind_offline()}</p>
+        ) : directory.isFetching || !directory.data ? (
           <p role="status">{m.candidate_loading()}</p>
         ) : queue ? (
           <ReadingQueue
             key={JSON.stringify([owner, ids, directory.data.map((author) => author.id)])}
             owner={owner}
             ids={ids}
+            authors={directory.data}
             resume={resume && 'queue' in resume && returns.get(router) === resume ? resume : undefined}
             remember={(visit) => returns.set(router, visit)}
             initial={queueStart}

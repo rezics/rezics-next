@@ -1,11 +1,12 @@
 import { createFileRoute, isRedirect, Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
-import { LogIn } from 'lucide-react';
+import { ArrowLeft, LogIn } from 'lucide-react';
 import { useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import { readDraft, readPublication, uuid, type Viewer } from '../conversations/actions';
 import { studioHref } from '../conversations/addresses';
 import { layout, Loading, Read, row, textLink } from '../conversations/common';
 import { Drafts, newPosition } from '../conversations/discovery';
+import type { DraftLookup } from '../conversations/draft-finder';
 import { ImportForm } from '../conversations/import-form';
 import { importDeparture } from '../conversations/import-review';
 import { Fork, Studio } from '../conversations/studio';
@@ -149,7 +150,7 @@ function Desk({ viewer }: { viewer: Viewer }) {
           </Link>
         )}
         {'draftId' in search ? (
-          <SavedDraft viewer={viewer} id={search.draftId} />
+          <SavedDraft viewer={viewer} id={search.draftId} lookup={position.lookup} />
         ) : 'fork' in search ? (
           <Read
             load={(signal) => readPublication({ data: { id: search.fork, revisionId: search.revisionId }, signal })}
@@ -164,22 +165,34 @@ function Desk({ viewer }: { viewer: Viewer }) {
   );
 }
 
-function SavedDraft({ viewer, id }: { viewer: Viewer; id: string }) {
+function SavedDraft({ viewer, id, lookup }: { viewer: Viewer; id: string; lookup: DraftLookup | undefined }) {
+  const match = lookup?.destination?.draftId === id ? lookup.destination : undefined;
   const [withdrawn, reopen] = useState<string>();
   return (
-    <Read
-      key={withdrawn}
-      pending={m.studio_workspace_opening()}
-      load={(signal) => readDraft({ data: { accountId: viewer.accountId, id }, signal })}
-    >
-      {(draft) => (
-        <Studio
-          viewer={viewer}
-          draft={draft}
-          withdrawn={reopen}
-          showWithdrawal={draft.revisionId === withdrawn && !draft.publicationId}
-        />
-      )}
-    </Read>
+    <>
+      <Link preload={false} className={textLink + ' justify-self-start'} to="/studio/conversations" search={{}}>
+        <ArrowLeft aria-hidden className="size-4" />
+        {m.conversation_workspace_drafts()}
+      </Link>
+      <Read
+        key={withdrawn}
+        pending={m.studio_workspace_opening()}
+        load={(signal) => readDraft({ data: { accountId: viewer.accountId, id }, signal })}
+      >
+        {(draft) =>
+          match && !withdrawn && draft.revisionId !== match.revisionId ? (
+            <p role="alert">{m.conversation_lookup_changed()}</p>
+          ) : (
+            <Studio
+              landing={withdrawn ? undefined : match?.focus}
+              viewer={viewer}
+              draft={draft}
+              withdrawn={reopen}
+              showWithdrawal={draft.revisionId === withdrawn && !draft.publicationId}
+            />
+          )
+        }
+      </Read>
+    </>
   );
 }

@@ -60,7 +60,7 @@ export function gameExternalReading(subject: Subject, fields: readonly string[])
     if (!digest || !fields.includes(id) || !Array.isArray(rows) || rows.some((row) => !row)) return [];
     // Select rank first. A concealed or unavailable preferred value never promotes a lower-ranked URL.
     const selected = selectedStatements(rows);
-    if (id === versionProperty && selected.length !== 1) return [];
+    if (id === versionProperty && (selected.length !== 1 || subject.resolution?.[id] !== undefined)) return [];
     return selected.flatMap((row) => {
       if (
         !row.id ||

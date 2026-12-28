@@ -189,6 +189,11 @@ Mounted acceptance follows the installed route from the public overview, treats 
 read, and returns through the public reader before restoring exact occurrence focus. Installed canonical slug redirects
 retain Realm and visit intent; changed exact occurrences and spoiler-withheld evidence retire the old inspection.
 
+On a read-only correction visit, the selected view details expose the entry ID, Context, optional Realm and
+effective Definition release. Citations stay with their exact assertion. If the selected read fails, a valid
+overview return remains available alongside retry and the separate Global route. Invalid source addresses
+supply no return. See [how the credit and correction target can differ](../research/product-visits/correctioncontext.md).
+
 The installed `/screen` route accepts one independently validated `screenVisit` descriptor. It binds the canonical
 Subject ID, released Screen Type, native Context, optional Realm, locale, effective Definition, one same-origin
 overview source, and at most one exact `{holder, property, statement}` occurrence. The descriptor is intent only;

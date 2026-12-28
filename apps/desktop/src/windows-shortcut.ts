@@ -3,20 +3,26 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog, shell, type BrowserWindow } from 'electron';
 import { desktopAppId } from './identity';
-import { workspaceName, type Destination } from './workspace-menu';
+import type { NativeWords } from './native-words';
+import type { Destination } from './workspace-menu';
 
 export const developmentAppPath = process.defaultApp ? app.getAppPath() : undefined;
 
-export async function createWorkspaceShortcut(window: BrowserWindow, workspace: Destination, locale?: string) {
-  const name = workspaceName(workspace);
-  const filename = `REZICS ${name}${locale ? ` (${locale})` : ''}.lnk`;
+export async function createWorkspaceShortcut(
+  window: BrowserWindow,
+  workspace: Destination,
+  words: NativeWords,
+  locale?: string,
+) {
+  const name = words.products[workspace.key];
+  const filename = `REZICS ${workspace.shortcutName}${locale ? ` (${locale})` : ''}.lnk`;
   let message: string;
   let detail: string;
   try {
     const choice = await dialog.showOpenDialog(window, {
-      title: `Choose a folder for ${filename}`,
+      title: words.folder(filename),
       defaultPath: app.getPath('desktop'),
-      buttonLabel: 'Create Shortcut',
+      buttonLabel: words.shortcut,
       properties: ['openDirectory', 'dontAddToRecent'],
     });
     const [folder] = choice.filePaths;
@@ -30,7 +36,7 @@ export async function createWorkspaceShortcut(window: BrowserWindow, workspace: 
       const saved = shell.writeShortcutLink(link, {
         target: process.execPath,
         args: `${prefix}-- workspace=${workspace.key}${locale ? '.' + locale : ''}`,
-        description: `Open ${name} in REZICS Desktop`,
+        description: `Open ${workspace.shortcutName} in REZICS Desktop`,
         appUserModelId: desktopAppId,
       });
       if (!saved) throw new Error('Shortcut creation failed.');
@@ -38,14 +44,13 @@ export async function createWorkspaceShortcut(window: BrowserWindow, workspace: 
     } finally {
       await rm(staging, { recursive: true, force: true }).catch(() => {});
     }
-    message = `${name} shortcut created`;
-    detail = 'This shortcut leaves your other windows and startup choice unchanged.';
+    message = words.shortcutCreated(name);
+    detail = words.shortcutDetail;
   } catch (error) {
-    message = `Couldn’t create the ${name} shortcut`;
+    message = words.shortcutFailed(name);
     detail =
-      (error as NodeJS.ErrnoException).code === 'EEXIST'
-        ? `${filename} already exists. Choose another folder or rename the existing file.`
-        : 'Choose a folder you can write to and try again.';
+      (error as NodeJS.ErrnoException).code === 'EEXIST' ? words.shortcutExists(filename) : words.shortcutDenied;
   }
-  if (!window.isDestroyed()) await dialog.showMessageBox(window, { message, detail, buttons: ['OK'] }).catch(() => {});
+  if (!window.isDestroyed())
+    await dialog.showMessageBox(window, { message, detail, buttons: [words.ok] }).catch(() => {});
 }

@@ -106,5 +106,12 @@ export function useDecisionStore(accountId: string | null) {
       return false;
     }
   }
-  return { state, error, save, load };
+  function current() {
+    try {
+      return !!state && localStorage.getItem(key) === state.raw;
+    } catch {
+      return false;
+    }
+  }
+  return { state, error, save, load, current };
 }

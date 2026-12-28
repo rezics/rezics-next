@@ -6,8 +6,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref } from '../../../../subject/subject-href';
-import type { GameSlot } from '../../game-content-visit';
-import { PackageChoice, Sources } from './package-choice';
+import type { GameSlot, PackageEvidence } from '../../game-content-visit';
+import { PackageChoices, Sources } from './package-choice';
 import { loadGameContent } from '../actions';
 import { packageRequirement, packageRequirementsAdmitted, type GameDefinitions } from '../contents';
 import { gameOrigin, gameReturnAt, gameVisit, useGameReturnFocus } from './navigation';
@@ -65,11 +65,15 @@ function PackageWindow({
   const origin = gameOrigin({ id, context, label: pickText(subject.labels, locale).text }, locale, realm, visitHref);
   const instance = useId();
   const section = useRef<HTMLDivElement>(null);
-  const [choices, setChoices] = useState<GameSlot[]>(() => (slot?.compare ? [slot, slot.compare] : []));
+  const [choices, setChoices] = useState<GameSlot[]>(() =>
+    slot?.compare ? [slot, slot.compare] : slot?.evidence ? [slot] : [],
+  );
+  const [evidence, setEvidence] = useState<PackageEvidence | undefined>(slot?.evidence);
   const [restoring, setRestoring] = useState(!!slot);
   function choose(next: GameSlot[]) {
     if (!current()) return;
     setRestoring(false);
+    if (!next.some((item) => item.holder === evidence?.holder)) setEvidence(undefined);
     setChoices(next);
     section.current?.focus({ preventScroll: true });
     section.current?.scrollIntoView({ block: 'start' });
@@ -144,31 +148,29 @@ function PackageWindow({
         </div>
       ) : rows.length || choices.length ? (
         <>
-          <p className="text-muted-foreground">{m.game_reader_packages_scope({}, o)}</p>
+          <p className="text-muted-foreground">
+            {choices.length ? m.game_reader_package_evidence({}, o) : m.game_reader_packages_scope({}, o)}
+          </p>
           {choices.length > 0 && (
-            <div className="grid min-w-0 gap-x-6 divide-y divide-border border-t border-border @xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @xl:divide-y-0">
-              {choices.map((item) => (
-                <PackageChoice
-                  key={item.holder + item.statement}
-                  address={{
-                    id,
-                    context,
-                    holder: item.holder,
-                    statement: item.statement,
-                    ...(item.cursor ? { cursor: item.cursor } : {}),
-                  }}
-                  compare={choices.find((other) => other.holder !== item.holder)}
-                  locale={locale}
-                  realm={realm}
-                  origin={origin}
-                  definitions={definitions}
-                  digest={subject.release}
-                  current={current}
-                  returning={restoring && item.holder === match?.holder && item.statement === match.statement}
-                  remove={() => choose(choices.filter((other) => other !== item))}
-                />
-              ))}
-            </div>
+            <PackageChoices
+              choices={choices}
+              base={{ id, context }}
+              version={page.caughtUp && versionSources.length ? version : undefined}
+              evidence={evidence}
+              inspect={(fact) => {
+                if (!current()) return;
+                setRestoring(false);
+                setEvidence(fact);
+              }}
+              locale={locale}
+              realm={realm}
+              origin={origin}
+              definitions={definitions}
+              digest={subject.release}
+              current={current}
+              returning={restoring ? match?.holder : undefined}
+              remove={(item) => choose(choices.filter((other) => other !== item))}
+            />
           )}
           {choices.length === 1 && (available.length > 0 || next || cursor) && (
             <p role="status" className="text-muted-foreground">

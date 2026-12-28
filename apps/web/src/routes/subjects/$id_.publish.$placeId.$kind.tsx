@@ -90,7 +90,7 @@ function SubjectPublicationComposer() {
     (question ? publicationReturnForPlace(returnTo, publication.placeId, locale) : undefined) ??
     subjectPublicationReturn(returnTo, [subject.id], locale) ??
     `${subjectViewHref({ id: subject.id, label }, locale, view, search.toString())}#${anchor}`;
-  const placeLabel = place.kind === 'realm' ? place.title : m.rating_population_source_global();
+  const placeLabel = place.kind === 'realm' ? place.title : m.subject_discussion_global();
   return (
     <NewThreadComposition
       board={destination}

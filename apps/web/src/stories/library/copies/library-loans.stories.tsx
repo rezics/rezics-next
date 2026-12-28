@@ -264,7 +264,7 @@ export const SelectedCopyCreation: Story = {
     await userEvent.click(inspect);
     await expect(await main.findByRole('button', { name: m.library_copy_label_download() })).toBeVisible();
     await userEvent.click(await main.findByRole('button', { name: m.library_loans_create() }));
-    await userEvent.type(main.getByRole('textbox', { name: m.library_loans_counterparty() }), 'Mina, reading group');
+    await userEvent.type(main.getByRole('textbox', { name: m.library_loans_borrower_name() }), 'Mina, reading group');
     await userEvent.click(main.getByRole('button', { name: m.library_loans_submit() }));
     await expect(await main.findByText(m.library_loans_receipt())).toBeVisible();
     await userEvent.click(main.getByRole('button', { name: m.library_loans_refresh() }));

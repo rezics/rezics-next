@@ -4,6 +4,13 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, s
 import { developmentProfileName } from './development-profile';
 import { admittedExportFilename, browserExportHelp } from './export-download';
 import { desktopAppId, windowIcon } from './identity';
+import {
+  interfaceLanguage,
+  nativeWords,
+  systemLanguage,
+  type DesktopLanguage,
+  type NativeWords,
+} from './native-words';
 import { createOfflineBookHost } from './offline-book-host';
 import { offlineBookFrame, offlineBookScheme } from './offline-book-protocol';
 import { openCollectionExport } from './open-export';
@@ -44,7 +51,6 @@ import {
   workspaceAt,
   workspaceForKey,
   workspaceLocale,
-  workspaceName,
   workspaces,
   workspaceUrl,
   type DesktopLaunch,
@@ -162,7 +168,10 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     partition.setPermissionCheckHandler(() => false);
     partition.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   }
-  const guardDeparture = webWindowDepartures();
+  const fallback = systemLanguage(app.getPreferredSystemLanguages()[0] ?? app.getLocale());
+  const webLanguages = new WeakMap<BrowserWindow, DesktopLanguage>();
+  let menuLanguage: DesktopLanguage = fallback;
+  const guardDeparture = webWindowDepartures(wordsFor);
   const productContents = new Set<Electron.WebContents>();
   const admittedPages = new WeakSet<Electron.WebContents>();
   const pendingWorkspaces = new WeakMap<Electron.WebContents, WorkspaceLaunch>();
@@ -208,11 +217,19 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       if (!requestedPage || !window) return;
       const help = browserExportHelp(origins.webOrigin, requestedPage, download);
       // One native explanation per known action per launch, including across Web windows.
-      if (!help || explainedExports.has(help.message)) return;
-      explainedExports.add(help.message);
+      if (!help || explainedExports.has(help)) return;
+      explainedExports.add(help);
+      const words = wordsFor(window);
       pendingSave.add(contents);
       void dialog
-        .showMessageBox(window, { type: 'info', ...help, buttons: ['OK'], defaultId: 0, cancelId: 0 })
+        .showMessageBox(window, {
+          type: 'info',
+          message: words[help],
+          detail: words[`${help}Detail`],
+          buttons: [words.ok],
+          defaultId: 0,
+          cancelId: 0,
+        })
         .catch(() => {})
         .finally(() => pendingSave.delete(contents));
       return;
@@ -220,7 +237,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     pendingSave.add(contents);
     item.once('done', () => pendingSave.delete(contents));
     item.setSaveDialogOptions({
-      title: 'Save REZICS Export',
+      title: nativeWords[pageLanguage(frame.url)].saveExport,
       defaultPath: filename,
       properties: ['showOverwriteConfirmation', 'dontAddToRecent'],
     });
@@ -248,6 +265,43 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         reload(): void;
       }
     | undefined;
+
+  // Only an admitted interface tag is carried from a Web address. Auth never sets the language.
+  function pageLanguage(url: string) {
+    return interfaceLanguage(workspaceLocale(origins.webOrigin, url), fallback);
+  }
+
+  function windowLanguage(window?: BrowserWindow | null): DesktopLanguage {
+    if (!window) return fallback;
+    const language = webLanguages.get(window) ?? fallback;
+    const reader = window === current && offlineBooks.localView?.webContents;
+    if (!reader || reader.isDestroyed()) return language;
+    const path = offlineBookFrame(reader.getURL());
+    return interfaceLanguage(path?.split('/', 2)[1], language);
+  }
+
+  function wordsFor(window: BrowserWindow) {
+    return nativeWords[windowLanguage(window)];
+  }
+
+  function refreshMenu(window = BrowserWindow.getFocusedWindow() ?? current) {
+    if (!window || window.isDestroyed()) return;
+    const language = windowLanguage(window);
+    if (menuLanguage !== language) setMenu(language);
+  }
+
+  function rememberLanguage(window: BrowserWindow, url: string) {
+    if (!isTrustedNavigation(url, websiteOnly)) return;
+    const language = pageLanguage(url);
+    if (language === webLanguages.get(window)) return;
+    webLanguages.set(window, language);
+    refreshMenu();
+  }
+
+  function pinNotice(window: BrowserWindow, message: string) {
+    if (window.isDestroyed()) return;
+    void dialog.showMessageBox(window, { message, buttons: [wordsFor(window).ok] }).catch(() => {});
+  }
 
   const fromShell = (event: Electron.IpcMainInvokeEvent) => {
     const contents = current?.webContents;
@@ -335,6 +389,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     const { href, workspace } = request;
     const contents = popup.webContents;
     pendingWorkspaces.set(contents, request);
+    if (!contents.getURL()) rememberLanguage(popup, href);
     void popup
       .loadURL(href)
       .catch(async (error: NodeJS.ErrnoException) => {
@@ -347,13 +402,14 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
           contents.getURL() === failed;
         if (!stillFailed()) return;
         const back = contents.navigationHistory.canGoBack();
+        const words = nativeWords[pageLanguage(href)];
         const choice = await dialog
           .showMessageBox(popup, {
             title: 'REZICS Desktop',
             type: 'warning',
-            message: `${workspaceName(workspace)} couldn’t load`,
-            detail: 'Check your connection and try again. Your other windows stay open.',
-            buttons: ['Try Again', back ? 'Go Back' : 'Close Window'],
+            message: words.failed(words.products[workspace.key]),
+            detail: `${words.connection} ${words.otherWindows}`,
+            buttons: [words.retry, back ? words.goBack : words.close],
             cancelId: 1,
           })
           .catch(() => undefined);
@@ -375,10 +431,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     } else delete next.startup;
     if (!persist(next)) {
       setMenu();
-      dialog.showErrorBox(
-        'REZICS Desktop',
-        'Your startup choice could not be saved. The previous choice still applies.',
-      );
+      dialog.showErrorBox('REZICS Desktop', nativeWords[menuLanguage].startupFailed);
     }
   }
 
@@ -419,117 +472,121 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     };
     const pin = currentPin();
     if (!pin) {
-      pinNotice(source, 'Open a public Subject overview to pin it.');
+      pinNotice(source, wordsFor(source).pinOverview);
       return;
     }
     if (hasPin(pin)) return;
     if ((state.pins?.length ?? 0) >= maximumWorkspacePins) {
-      pinNotice(source, `Remove a pin before adding more than ${maximumWorkspacePins}.`);
+      pinNotice(source, wordsFor(source).pinLimit(maximumWorkspacePins));
       return;
     }
     const outcome = await verifyPin(pin, source);
     if (!outcome || hasPin(pin) || !sameSubjectPin(pin, currentPin())) return;
     if (outcome.status !== 'public') {
-      pinNotice(
-        source,
-        outcome.status === 'concealed' ? 'This Subject is not public.' : 'The Subject could not be checked.',
-      );
+      const words = wordsFor(source);
+      pinNotice(source, outcome.status === 'concealed' ? words.pinPrivate : words.pinCheckFailed);
       return;
     }
     if (outcome.title) pinTitles.set(pinMenuId(pin), outcome.title);
     if (!updatePins([...(state.pins ?? []), pin])) {
       pinTitles.delete(pinMenuId(pin));
-      pinNotice(source, 'The pin could not be saved.');
+      pinNotice(source, wordsFor(source).pinSaveFailed);
     }
   }
 
-  function setMenu() {
-    const pins: Electron.MenuItemConstructorOptions[] = pinMenuEntries(state.pins ?? [], pinTitles).map(
+  function setMenu(language = windowLanguage(BrowserWindow.getFocusedWindow() ?? current)) {
+    menuLanguage = language;
+    const words = nativeWords[language];
+    const pins: Electron.MenuItemConstructorOptions[] = pinMenuEntries(state.pins ?? [], pinTitles, language).map(
       ({ pin, id, label }) => ({
         id,
         label,
         submenu: [
-          { label: 'Open', click: () => void mainFileActions()?.openPin(pin) },
+          { id: 'open-pin', label: words.open, click: () => void mainFileActions()?.openPin(pin) },
           {
-            label: 'Remove Pin',
+            id: 'remove-pin',
+            label: words.unpin,
             click: (_item, source = BrowserWindow.getFocusedWindow() ?? current) => {
               if (!forgetPin(pin) && source instanceof BrowserWindow)
-                pinNotice(source, 'The pin could not be removed.');
+                pinNotice(source, wordsFor(source).pinRemoveFailed);
             },
           },
         ],
       }),
     );
-    const menuLabel = (label: string) => (process.platform === 'win32' ? label : label.replace('&', ''));
+    const productLabel = (workspace: Destination) => menuLabel(words.products[workspace.key], workspace.accessKey);
     const commands = (target: 'current' | 'new') =>
       (target === 'current' ? destinations : workspaces).map<Electron.MenuItemConstructorOptions>((workspace) => ({
-        label: menuLabel(workspace.label),
+        label: productLabel(workspace),
         click: (_item, window) => openWorkspace(window, workspace, target),
       }));
     const menu: Electron.MenuItemConstructorOptions[] = [
       {
-        label: 'File',
+        id: 'file',
+        label: words.file,
         submenu: [
           {
-            label: 'Open REZICS Link…',
+            id: 'open-link',
+            label: words.openLink,
             accelerator: 'CmdOrCtrl+L',
             click: () => mainFileActions()?.setLinkEntry(true),
           },
           {
-            label: 'Pin Current Subject',
+            id: 'pin-subject',
+            label: words.pin,
             click: (_item, source = BrowserWindow.getFocusedWindow() ?? current) => {
               if (source instanceof BrowserWindow) void pinSubject(source);
             },
           },
-          { label: 'Pinned Subjects', enabled: pins.length !== 0, submenu: pins },
+          { id: 'pinned-subjects', label: words.pinned, enabled: pins.length !== 0, submenu: pins },
           ...(offlineBooks.available
-            ? [{ label: 'Downloaded Chapters', click: () => void mainFileActions()?.openDownloads() }]
+            ? [{ label: words.downloads, click: () => void mainFileActions()?.openDownloads() }]
             : []),
           {
-            label: 'Open Collection Export…',
+            label: words.collection,
             click: (_item, source = BrowserWindow.getFocusedWindow() ?? current) => {
-              if (source instanceof BrowserWindow) void chooseCollectionExport(source);
+              if (source instanceof BrowserWindow) void chooseCollectionExport(source, wordsFor(source));
             },
           },
           { type: 'separator' },
-          { role: process.platform === 'darwin' ? 'close' : 'quit' },
+          process.platform === 'darwin' ? { role: 'close' } : { role: 'quit', label: words.quit },
         ],
       },
-      { role: 'editMenu' },
+      { role: 'editMenu', label: words.edit },
       {
-        label: menuLabel('&Workspace'),
+        label: menuLabel(words.workspace, 'W'),
         submenu: [
-          { label: 'Open in This Window', enabled: false },
+          { label: words.here, enabled: false },
           ...commands('current'),
           { type: 'separator' },
-          { label: menuLabel('Open in &New Window'), submenu: commands('new') },
+          { label: menuLabel(words.newWindow, 'N'), submenu: commands('new') },
           {
-            label: menuLabel('&At Startup'),
+            label: menuLabel(words.startup, 'A'),
             submenu: [
               {
-                label: menuLabel('&Resume Reading or Open Home'),
+                label: menuLabel(words.resume, 'R'),
                 type: 'radio',
                 checked: !state.startup,
                 click: (_item, window) => setStartup(window),
               },
-              ...workspaces.map<Electron.MenuItemConstructorOptions>(({ label, key }) => ({
-                label: menuLabel(label),
+              ...workspaces.map<Electron.MenuItemConstructorOptions>((workspace) => ({
+                label: productLabel(workspace),
                 type: 'radio',
-                checked: state.startup?.key === key,
-                click: (_item, window) => setStartup(window, key),
+                checked: state.startup?.key === workspace.key,
+                click: (_item, window) => setStartup(window, workspace.key),
               })),
             ],
           },
           ...(process.platform === 'win32'
             ? [
                 {
-                  label: 'Create Windows Shortc&ut',
+                  label: menuLabel(words.windows, 'U'),
                   submenu: destinations.map<Electron.MenuItemConstructorOptions>((workspace) => ({
-                    label: workspace.label + '…',
+                    label: productLabel(workspace) + '…',
                     click: (_item, window = BrowserWindow.getFocusedWindow() ?? current) => {
                       const source = workspaceSource(window);
                       if (window instanceof BrowserWindow && source)
-                        void createWorkspaceShortcut(window, workspace, source.locale);
+                        void createWorkspaceShortcut(window, workspace, wordsFor(window), source.locale);
                     },
                   })),
                 },
@@ -538,11 +595,11 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         ],
       },
       {
-        label: 'View',
+        label: words.view,
         submenu: [
-          { label: 'Back', accelerator: 'Alt+Left', click: (_item, window) => navigateWindow(window, 'back') },
-          { label: 'Forward', accelerator: 'Alt+Right', click: (_item, window) => navigateWindow(window, 'forward') },
-          { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: (_item, window) => navigateWindow(window, 'reload') },
+          { label: words.back, accelerator: 'Alt+Left', click: (_item, window) => navigateWindow(window, 'back') },
+          { label: words.forward, accelerator: 'Alt+Right', click: (_item, window) => navigateWindow(window, 'forward') },
+          { label: words.reload, accelerator: 'CmdOrCtrl+R', click: (_item, window) => navigateWindow(window, 'reload') },
         ],
       },
     ];
@@ -620,13 +677,21 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
 
   function guardProductContents(contents: Electron.WebContents, window: BrowserWindow) {
     productContents.add(contents);
-    contents.on('did-navigate', (_event, _url, status) => {
+    // The focus event may arrive before Electron blurs the previous window.
+    window.on('focus', () => refreshMenu(window));
+    contents.on('did-navigate', (_event, url, status) => {
       pendingWorkspaces.delete(contents);
       if (status >= 200 && status < 300) admittedPages.add(contents);
       else admittedPages.delete(contents);
+      rememberLanguage(window, url);
     });
-    contents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
-      if (mainFrame && code !== -3) admittedPages.delete(contents);
+    contents.on('did-navigate-in-page', (_event, url, mainFrame) => {
+      if (mainFrame && admittedPages.has(contents)) rememberLanguage(window, url);
+    });
+    contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
+      if (!mainFrame || code === -3) return;
+      admittedPages.delete(contents);
+      rememberLanguage(window, url);
     });
     contents.on('render-process-gone', () => admittedPages.delete(contents));
     contents.once('destroyed', () => productContents.delete(contents));
@@ -666,8 +731,8 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       if (link && !isTrustedNavigation(link, origins)) {
         Menu.buildFromTemplate([
           {
-            label: 'Open link in browser…',
-            click: () => void handOff(window, link),
+            label: wordsFor(window).externalLink,
+            click: () => void handOff(window, link, wordsFor(window)),
           },
         ]).popup({ window });
       } else if (params.isEditable || params.selectionText) {
@@ -716,6 +781,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     const restoredPin = requested ? undefined : state.pins?.find((pin) => sameSubjectPin(pin, state.subject));
     const restoredChapter = requested ? undefined : state.chapter;
     let lastWebsiteUrl = requested ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
+    rememberLanguage(window, lastWebsiteUrl);
     let openingWorkspace: WorkspaceLaunch | undefined;
     let checkpointTimer: NodeJS.Timeout | undefined;
     let chapterCheck: AbortController | undefined;
@@ -743,12 +809,17 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       () => !!offlineBooks.localView,
     );
     const syncShell = () => {
+      const locale = windowLanguage(window);
       window.webContents.send(shellStateChannel, {
         webOrigin: origins.webOrigin,
+        locale,
         entry: linkEntry,
         recovery,
         ...(recovery && openingWorkspace
-          ? { workspace: workspaceName(openingWorkspace.workspace), downloads: offlineBooks.available }
+          ? {
+              workspace: nativeWords[locale].products[openingWorkspace.workspace.key],
+              downloads: offlineBooks.available,
+            }
           : {}),
         canGoBack: contents.navigationHistory.canGoBack(),
       });
@@ -760,6 +831,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       syncShell();
     };
     const showRecovery = () => {
+      if (openingWorkspace) rememberLanguage(window, openingWorkspace.href);
       recovery = true;
       syncShell();
       updateVisibleView();
@@ -853,7 +925,9 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       updateVisibleView();
     });
     contents.on('did-navigate-in-page', (_event, url, mainFrame) => {
-      if (mainFrame && admittedPages.has(contents)) remember(url);
+      if (!mainFrame || !admittedPages.has(contents)) return;
+      remember(url);
+      if (linkEntry) syncShell();
     });
     contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
       if (!mainFrame || offlineBooks.localView) return;
@@ -896,7 +970,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
           clearPinTitle(visit.pin);
           pinnedNavigation = undefined;
           if (visit.restoring) navigate(origins.webOrigin, undefined, true);
-          else pinNotice(window, 'The pinned Subject could not be opened.');
+          else pinNotice(window, wordsFor(window).pinOpenFailed);
           return;
         }
         if (!contents.isDestroyed() && !contents.getURL() && !contents.isLoadingMainFrame()) showRecovery();
@@ -914,12 +988,18 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       const original = recovery && parseBookChapterLink(lastWebsiteUrl, origins.webOrigin)?.chapter === chapter;
       navigate(original ? lastWebsiteUrl : origins.webOrigin + chapter);
     };
+    const readerNavigated = () => {
+      refreshMenu();
+      if (linkEntry) syncShell();
+    };
     offlineBooks.attach({
       window,
+      readerNavigated,
       hosted: contents,
       changed() {
         fit();
         updateVisibleView();
+        readerNavigated();
       },
       retired: showRecovery,
       retryOnline: returnToWebsite,
@@ -948,12 +1028,8 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         (outcome.status === 'concealed' && sameSubjectPin(pin, subjectPinAt(contents.getURL(), origins.webOrigin)))
       )
         navigate(origins.webOrigin, undefined, restoring);
-      pinNotice(
-        window,
-        outcome.status === 'concealed'
-          ? 'This Subject is no longer public.'
-          : 'The pinned Subject could not be checked.',
-      );
+      const words = wordsFor(window);
+      pinNotice(window, outcome.status === 'concealed' ? words.pinWithdrawn : words.pinCheckFailed);
     };
     actions = {
       websiteUrl: () => contents.getURL(),
@@ -992,10 +1068,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         cancelChapterCheck();
         const ticket = ++navigationIntent;
         if ((await offlineBooks.open('/', false).catch(() => false)) || ticket !== navigationIntent) return;
-        pinNotice(
-          window,
-          'Can’t open downloaded chapters for this session. Reconnect and check your sign-in, then try again.',
-        );
+        pinNotice(window, wordsFor(window).noDownloads);
       },
       back: () => {
         if (linkEntry) return setLinkEntry(false);
@@ -1078,8 +1151,11 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
   }
 }
 
-function pinNotice(window: BrowserWindow, message: string): void {
-  if (!window.isDestroyed()) void dialog.showMessageBox(window, { message, buttons: ['OK'] }).catch(() => {});
+// Preserve the documented Windows access keys even when there is no matching letter.
+function menuLabel(label: string, key: string) {
+  if (process.platform !== 'win32') return label;
+  const index = label.toUpperCase().indexOf(key.toUpperCase());
+  return index === -1 ? `${label} (&${key.toUpperCase()})` : label.slice(0, index) + '&' + label.slice(index);
 }
 
 function restoredWebsiteUrl(state: WorkspaceState): string {
@@ -1088,29 +1164,29 @@ function restoredWebsiteUrl(state: WorkspaceState): string {
   return `${origins.webOrigin}${path}/subjects/${state.subject.id}`;
 }
 
-async function handOff(window: BrowserWindow, link: string) {
+async function handOff(window: BrowserWindow, link: string, words: NativeWords) {
   try {
     const { response } = await dialog.showMessageBox(window, {
       type: 'question',
-      message: 'Open this website in your browser?',
+      message: words.externalConfirm,
       detail: new URL(link).hostname,
-      buttons: ['Cancel', 'Open in Browser'],
+      buttons: [words.cancel, words.externalOpen],
       defaultId: 0,
       cancelId: 0,
     });
     if (response === 1) await shell.openExternal(link);
   } catch {
-    if (!window.isDestroyed()) dialog.showErrorBox('REZICS Desktop', 'The link could not be opened.');
+    if (!window.isDestroyed()) dialog.showErrorBox('REZICS Desktop', words.externalFailed);
   }
 }
 
-async function chooseCollectionExport(window: BrowserWindow) {
+async function chooseCollectionExport(window: BrowserWindow, words: NativeWords) {
   const result = await openCollectionExport({
     async selectFile() {
       const selection = await dialog.showOpenDialog(window, {
         properties: ['openFile', 'dontAddToRecent'],
-        filters: [{ name: 'REZICS Collection export', extensions: ['jsonld'] }],
-        buttonLabel: 'Open in Default App',
+        filters: [{ name: words.collectionFile, extensions: ['jsonld'] }],
+        buttonLabel: words.defaultApp,
       });
       if (!window.isDestroyed() && !selection.canceled && selection.filePaths.length === 1) {
         return selection.filePaths[0];
@@ -1122,9 +1198,8 @@ async function chooseCollectionExport(window: BrowserWindow) {
   await dialog
     .showMessageBox(window, {
       type: 'error',
-      message:
-        result === 'invalid' ? 'Choose a REZICS Collection export up to 4 MB.' : 'The export could not be opened.',
-      buttons: ['OK'],
+      message: result === 'invalid' ? words.invalidExport : words.exportFailed,
+      buttons: [words.ok],
     })
     .catch(() => {});
 }

@@ -27,8 +27,15 @@ History cannot supply the lantern reminder if it never reached the server.
 [Setting a memo aside](memoreturn.md) works after a refused first save.
 What if the server saved it and only the reply was lost? Restoring the
 words as a new memo could create a second copy. [Keep the wording of both drafts](draftcopy.md)
-and retry the same save. [Check a saved source again](passmemo.md) before
-copying a passage into a notebook.
+and retry the same save. [Check the saved source](passmemo.md) before copying
+a passage into a notebook.
+
+[Craft Quick Entry](../../../ref/web/memo-entry.md) suits a known destination.
+To find a thought later, keep the clues you trust. In Memos, removing just
+1 December brought back the *watchlist* entry tagged *movies*.
+For a trip report, [export the selected entries](memoarchive.md) to leave
+home addresses behind. If a recorded interview and a correction in a comment
+matter, keep the original Memos archive. Notes JSON cannot recover either.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
@@ -39,30 +46,39 @@ copying a passage into a notebook.
 | [Comparing two passages](parallelreading.md) requires [independent turns](dictionary.md) and a way to [keep an observation](readingnotes.md) or [transfer a pair](pairtransfer.md). A [reading report](shelfnotes.md) gives each observation a place in the argument. | The translator combines two paragraphs. Save A4 with B4 and A5 with B4. Add the first pair again with a different question. Grouping by position loses part of the argument. |
 | [Reader and Hypothesis](clipdesk.md) distinguish a marked copy from a live page. Compare a [saved place](readlater.md), [passage file](clipmove.md) and [notebook excerpt](webinbox.md). | A line repeats at characters 375 and 446 in the same part. Draft a note at 375 and stop at 446. The part number in a passage file cannot recover either choice. |
 | [Research and Zotero](claimbook.md) separate [version inspection](paperlookup.md) from [keeping selected findings](evidencefile.md). | An estimate falls from 12% to 2% under the same passage ID. A report that omits the correction but keeps the conclusion could attribute it to the very figure it disputes. |
-| [Search branches](archivepick.md) and [repeated phrases](conversationpick.md). [Compare prompts](coursearchive.md) before [reviewing an excerpt](excerpts.md). | The first mention of the south gate says noon. The second says dawn. Choosing only that reply still includes noon. Removing the question can also hide which day the speaker meant. |
+| [Search branches](archivepick.md) and [repeated phrases](conversationpick.md) in an import or [check three saved drafts](dialoguefind.md). [Compare prompts](coursearchive.md) before [reviewing an excerpt](excerpts.md). | Reply 44 mentions the arch at the ferry stop and the survey pier. Selecting it keeps both mentions. Adding reply 41 mixes two answers to question 40. |
 | [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. Compare [selecting questions](studyscope.md), [a review log](studymemory.md) and [a deck transfer](deckmove.md). | An imported question has six grades and two misses. Both misses might be from last spring. Finding misses in the last seven days requires dates the counters cannot supply. |
 | [Shared manuals](../reading-and-writing/windows-teams.md) need [title lookup](findpage.md) and [editor handover](handover.md). An [owner’s departure](successor.md) may require a separate copy. | Suppose the owner’s account is already gone. A direct editor’s old link cannot recover the manual or authorize a lasting copy. |
 
 ## Find, read and discuss a work
 
+Like [Kobo’s Home](booksexit.md), Books offers a fresh start. Someone
+comparing printings needs the second page of editions back. To show a class
+which printings match a topic, share the filtered Books Zone list.
+A chapter link omits the filter.
+
 | Decision | Smallest change that can reverse it |
 | --- | --- |
 | [Open Library](booktrail.md) separates works from printings. [Check credits and dates](editionfind.md) and [keep choices across pages](editionreturn.md). | Two editions credit Richard Howard on the same date. The class needs the 96-page printing. The 100-page edition could open immediately and still be wrong. Check the ISBN. |
 | Compare [edition contents](toccompare.md), [selected chapter entries](editiondesk.md) and [a second publication](switchtext.md). | Entry 2 in one printing shares a record with the first 3 in the other. A student looking for the harbour letter needs to inspect the second 3. A matching record alone would hide that lead. |
-| [Zotero](citeintake.md) and [RIS](risintake.md) supply book records. Check [credits](bibliography.md), [saved projects](citehistory.md), [pasted numbers](../reading-and-writing/windows-citation.md), [Pandoc keys](citekeys.md) and [Chicago notes](citestyle.md). | A coauthor deletes the first full note. The next citation now needs full details. A chapter by a guest also needs its own byline. |
+| [Zotero](citeintake.md) and [RIS](risintake.md) supply book records. Check [credits](bibliography.md), [saved projects](citehistory.md) and [combined passages](citeconflict.md) before using [numbers](../reading-and-writing/windows-citation.md), [Pandoc keys](citekeys.md) or [Chicago notes](citestyle.md). | Page 10 in two printings needs two references. Page 45 in the hardback could be a second passage or a correction to page 10. A correction calls for editing the original citation. |
 | [Resume Goodreads review](goodreadsresume.md) with the [source file](shelftransfer.md). Compare [exporting a shelf](shelfexport.md), [ISBN lookup](shelfscan.md), [LibraryThing and Koha copies](loanbook.md), [shelf checks](inventorywalk.md) and [loan reminders](loanreturn.md). | A shelf lists a work and two editions under one title. Grouping by title loses both distinctions. Even the right edition can have two copies. Finding the signed one still leaves its loan open. |
 | [WeRead, Qidian and Legado](../reading-and-writing/windows-reading.md) help separate [release updates](serials.md), [edition changes](switchtext.md) and [skipped chapters](chapterqueue.md). Compare [returning from Find](readingfind.md) with resuming a book. | Read chapter 7 before 5. The same paragraph appears in both. Jumping to a saved place in 7 cannot return you to the line you just left in 5. |
 | [Following a guide](../../library/collections.md), [adapting questions](guidecopy.md) and [reviewing a later revision](guideupdate.md) all depend on the exact reading. | Use the book twice. Moving the second reading preserves the student’s question. Deleting and recreating it with identical wording breaks the match. |
-| [Pairwise placement](../../../apps/web/src/threads/subject-boards/README.md) helps one reader decide. Compare [editable copies](boardreturn.md) and [earlier versions](rankhistory.md) separately from [a challenge](rankchallenge.md) or [group answers](rankcircle.md). | Add a new favourite at the top. Every book moves without a single reversal among the original books. Forcing each back to its old number could introduce a disagreement. |
+| [Pairwise placement](../../../apps/web/src/threads/subject-boards/README.md) helps one reader decide. Find [Saved boards](findtool.md#i-remember-the-command-in-another-language) or [open a file](boardreturn.md) to compare [earlier versions](rankhistory.md). For a [challenge](rankchallenge.md), compare [answer files](rankcircle.md). | Add a new favourite at the top. Every book moves without a single reversal among the original books. Forcing each back to its old number could introduce a disagreement. |
 | [Bookclubs and chapter prompts](clubagenda.md) distinguish meetings from readings. Compare a [calendar plan](clubcalendar.md) with [one reader’s progress](clubdesk.md). | Assign chapter 2 twice on January 12. Finish one and pause the other. Moving the first date leaves its question intact. Replacing the second chapter calls for a fresh decision. |
 | [Stack Overflow](answer-and-edition.md#what-a-check-mark-can-settle) explains the choice. [Discourse and BookWyrm](editionanswer.md) help distinguish the chosen wording from the printing a reader came from. | The accepted reply describes a 356-page hardback with a map. Its edit describes a 368-page paperback. A librarian opening the shared reply may be checking either printing. |
 | [Wikidata references](answer-and-edition.md#two-identical-labels-on-a-live-page) need an exact claim. [Two records for *Emma*](correctionchoice.md) test [which printing to inspect first](printingpair.md). | A reply cites page 421. The 416-page Penguin has an ISBN. The 432-page Oxford record lacks one. Requiring an ISBN would exclude the stronger lead. Neither record proves what the page says. |
 
-Compare the score in [a copy of a review](reviewcopy.md) with the writer’s answer today.
-The writer gave the translation three points when quoting the score, then
-changed it to one. Replacing the quotation with today’s rating would change
-what the review said. A review with no rating still belongs in a
-selection of the writer’s work.
+[Koha’s circulation desk](loandirection.md) knows who issued the book.
+At home, River can lend you a cloth copy and borrow your paperback on the
+same day. Closing both loans when the paperback comes back hides what you owe.
+
+To quote your score from a reading circle in Global, choose **Other ratings**.
+[Changing destination](realmdestination.md) would send the review to another
+community. Compare [a copy of the review](reviewcopy.md) with today’s answer.
+If the writer changed three points to one, the original quotation still
+belongs in the copy. Unrated reviews also belong in the writer’s selection.
 
 ## Publish, curate and return
 
@@ -82,20 +98,34 @@ before saving. Keep the master for chapters that depend on one another’s links
 | [Linktree, ORCID and Mastodon](showcase.md) distinguish links from activity. Compare a [profile draft](showdraft.md), a [recommended notebook](seriesprofile.md) and [Book credits](profilevisit.md). | The account recommends a series. The catalogue credits a translator only on the French edition. A directory of books crediting an author cannot supply that translator’s bibliography. |
 | [Notion and Baserow views](tableviews.md) organize [imported rows](tablemove.md). [Status changes](boardbatch.md) affect [filtered totals](tabletotals.md). [CSV](tableout.md) omits [notebook links](rowlinks.md) and [record numbers](../reading-and-writing/windows-tables.md). | The ferry’s first twelve logs sum to 462. Three more change the total. Appending a [corrected spreadsheet](tablereconcile.md) counts crossings twice. Match on a stable code. A duplicate hidden by a filter still makes that code ambiguous. |
 | [Discourse placement and classification](../communities/forum-replacement.md) affect what a reader can find and [what a new question can inherit](realmquestion.md). | A thread can lie beyond page one of both a section and a topic. Check their intersection and any **Next page** first. A field named *Japanese paperback* alone cannot establish the opening’s Subject. |
-| Compare [feed readers](../../feeds.md) and [author inboxes](issueflow.md). [Miniflux read marks](issuequeue.md), [stars](authorqueue.md) and [phrase search](feedsearch.md) help recover different letters. | Search only Unread and miss the letter you starred before marking it read. Search only previews and miss the old landing deep in the report on crossing 200. |
+| [Feed readers](../../feeds.md) and [author inboxes](issueflow.md) organize letters. Compare [Miniflux read marks](issuequeue.md), [stars](authorqueue.md), [phrases](feedsearch.md) and [headline words](issuefind.md). | Five newer stars hide the one you want. Choose the writer before paging. If all six are theirs, keep going. A line deep in the letter still needs phrase search. |
+
+Two sites use the same [guide title](zonevisit.md). If the first site
+removes its page, return focus to that site’s name. Matching on the title
+could send a reader to a different author.
+
+For [an automated digest](accountdecision.md), a manager can start from
+Atlas Editors and still choose a personal account as operator. Naming the
+organization by default would misattribute a personal project. As with
+GitLab service accounts, credentials require a separate step.
 
 ## Ask a specialist question
+
+On a film page, check the citation beside the [selected credit](correctioncontext.md).
+A manga volume carries no such selection. Two credits can spell a name
+identically and cite different editions. Matching by name could turn a
+correct Global entry into a disputed one.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
 | [Episode checklists](episodeplan.md) find gaps. [Bangumi and AniList](episodetransfer.md) show what a second list can establish. Check the [manga continuation](adaptation.md) separately. | A count of three fits 1, 3 and a special. Two entries numbered 4 share a title. Even a watched special needs a human match. If 3 combines distant scenes, a mark cannot identify the next chapter. |
 | [Letterboxd planning](watchlist.md) and [diary transfers](screenmove.md) distinguish a film from one screening. [Revisiting drafts](filmreview.md) tests which decisions can travel. | Two cuts of *Brazil* were watched on the same date. A third row repeats the first link. Grouping by film and date loses a screening. Saving every row invents one. |
 | [Scene credits](scenetrace.md) can identify a recording. A [cue sheet](cuesheet.md) keeps each use separate. | The broadcast and festival cuts both credit *Low Water* at 04:12. Only the festival cut identifies the live take. Matching by time would invent a performance. Matching by recording would merge two festival scenes. |
-| [MusicBrainz and Discogs](../index/recordings-and-copies.md) separate [recording positions](pressings.md) from physical copies. [Track lists](trackorder.md) can reveal repeats. | Both previews show twenty tracks. Continue the reissue to find the same recording at positions 2 and 21. Check the insert for the disc number. |
-| [Game editions](playlog.md) keep progress by release. [Planning a session](backlog.md) needs the player’s time and access today. | Both Windows releases fit half an hour. Leave the device with the original at home. Only the reissue is available, though neither play log changed. |
+| [MusicBrainz and Discogs](../index/recordings-and-copies.md) distinguish [recording positions](pressings.md) from physical copies. Compare [track lists](trackorder.md) and [recording lengths](disctrack.md). | The reissue repeats a recording at positions 2 and 21. The same duration fits both. Check the insert to identify disc two, track eleven. |
+| [Game editions](playlog.md) keep progress by release. Compare [planned minutes](backlog.md) with [time played](playreturn.md). | Two entries show ten minutes on the same day. One play logged twice totals ten minutes. Two genuine plays total twenty. Check the private records before deleting either. |
 | [AlternativeTo and F-Droid](alternatives.md) help shortlist releases. [Comparing builds](releasechoice.md) tests the actual file choice. | The build lists arm64 but requires Android 8. The team has Android 7 devices. A CPU match alone would recommend the wrong file. |
-| [Hugging Face and evaluation reports](benchmarks.md) preserve the method behind each score. A [decision sheet](modelbrief.md) keeps requirements separate. | Only B meets a 7% error ceiling. Add an 80% accuracy floor that only A meets. Neither qualifies. Remove B’s accuracy result and its eligibility is unknown. |
-| [VNDB and language packages](editioncheck.md) help compare add-ons that name the same required release. | List two translations for one edition. The same language and parent release do not establish identical regional support. |
+| [Hugging Face and evaluation reports](benchmarks.md) preserve the method behind each score. Compare a [local sheet](modelbrief.md) with a [dated decision](modelrecord.md). | Only B meets a 7% error ceiling at one lab. Only A meets it at another. Sharing either comparison alone hides the disagreement. A missing report leaves a gap. |
+| [VNDB and language packages](editioncheck.md) help compare add-ons. Check [each cited requirement](editionfit.md) against the exact release. | The bilingual reader requires June and game version 1.1 or later. June is 1.0. August is 1.2 but a different release. Neither qualifies. Check August’s built-in language list. |
 | [arXiv and Crossref](paperlookup.md) help check a version. Follow [shared references](paperpath.md) and [inspect the citing passage](papertrail.md). | For arXiv 1706.03762, version 1 reports 41.0 BLEU and version 7 reports 41.8 under the same DOI. Suppose a review cites both. A paper citing only that review could use either result. |
 | [Paprika and Mealie](kitchen.md) separate scaling from source edits. Compare [shopping for several dishes](shopping.md), [combining amounts](pantry.md) and [cooking one step](cookmode.md). | A recipe reserves 20 g of its 200 g of carrots for garnish. Showing 200 g as the amount to use at each step doubles the quantity. Look for a method that assigns portions explicitly. |
 

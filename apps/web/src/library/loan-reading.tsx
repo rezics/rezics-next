@@ -32,6 +32,10 @@ export function loanFailure(reason: Extract<LoanWriteResult, { ok: false }>['rea
   return m.library_loans_failure();
 }
 
+function loanRelationship(loan: Loan) {
+  return loan.direction === 'lent' ? m.library_loans_lent_to() : m.library_loans_borrowed_from();
+}
+
 export function loanCounterparty(loan: Loan) {
   if (loan.counterparty.kind === 'name') return loan.counterparty.name;
   if (loan.counterparty.state === 'available') return loan.counterparty.displayName;
@@ -220,8 +224,7 @@ export function LoanIdentity({
               {children}
               {!receiptId && (
                 <p className="text-sm">
-                  {item.loan.direction === 'lent' ? m.library_loans_lent() : m.library_loans_borrowed()} ·{' '}
-                  <bdi className="whitespace-pre-wrap">{loanCounterparty(item.loan)}</bdi>
+                  {loanRelationship(item.loan)} <bdi className="whitespace-pre-wrap">{loanCounterparty(item.loan)}</bdi>
                 </p>
               )}
             </div>
@@ -255,7 +258,7 @@ export function LoanFacts({ loan, today, summary = false }: { loan: Loan; today:
     <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium">
-          {loan.direction === 'lent' ? m.library_loans_lent() : m.library_loans_borrowed()}
+          {loanRelationship(loan)}
         </span>
         <bdi className="min-w-0 whitespace-pre-wrap font-medium">{loanCounterparty(loan)}</bdi>
       </p>

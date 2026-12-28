@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { compareWorksHref, realmReadingSelection, subjectShelfReturn } from '../../community/realm-reading-return';
 import { managedHref } from '../../community/realm-community/managed-address';
 import { useOperationAdmission, usePublicDiscussionAdmission } from '../../kernel/exposure';
-import { realmReference } from '../../community/realm-place';
+import { realmChoiceReferences } from '../../community/realm-place';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { questionListReturn } from '../../threads/publication-return';
@@ -191,11 +191,20 @@ function QuestionsInRealm({
   selection: DiscussionSelection;
 }) {
   const canRead = useLinkedRealmAccess(realm.visibility === 'public');
-  if (!canRead(realm)) return null;
+  const options = { locale: locale as never };
   return (
-    <a className={destinationClass} href={linkedRealmHref(locale, realm, subjectId, selection)}>
-      {m.subject_question_linked_in({ realm: realm.title }, { locale: locale as never })}
-    </a>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {canRead(realm) ? (
+        <a className={destinationClass} href={linkedRealmHref(locale, realm, subjectId, selection)}>
+          {m.subject_question_linked_in({ realm: realm.title }, options)}
+        </a>
+      ) : (
+        <bdi className="min-w-0 wrap-anywhere">{realm.title}</bdi>
+      )}
+      <span className="text-muted-foreground">
+        {realm.visibility === 'protected' ? m.realm_setup_protected({}, options) : m.realm_setup_public({}, options)}
+      </span>
+    </div>
   );
 }
 
@@ -215,6 +224,10 @@ function RelatedRealms({
   questionsHref: (realm: string) => string;
 }) {
   const options = { locale: locale as never };
+  const references = realmChoiceReferences(
+    realms.map(({ id, title, address }) => ({ realmId: id, name: title, address })),
+    options.locale,
+  );
   const canRead = useLinkedRealmAccess(realms.some((r) => r.visibility === 'public'));
   return (
     <ul className="grid gap-2 @sm:grid-cols-2 @3xl:grid-cols-1">
@@ -231,15 +244,19 @@ function RelatedRealms({
             <a
               className="font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               href={realmHref(locale, realm.id)}
+              aria-description={references.get(realm.id)}
             >
               {realm.title}
             </a>
             {realm.official && (
               <span className="text-xs text-muted-foreground">{m.subject_discussion_realm_official({}, options)}</span>
             )}
-            {comparison && realm.address && (
+            <span className="text-xs text-muted-foreground">
+              {realm.visibility === 'protected' ? m.realm_setup_protected({}, options) : m.realm_setup_public({}, options)}
+            </span>
+            {references.has(realm.id) && (
               <bdi className="text-sm text-muted-foreground wrap-anywhere">
-                {realmReference(realm.id, realm.address)}
+                {references.get(realm.id)}
               </bdi>
             )}
           </div>
@@ -252,6 +269,7 @@ function RelatedRealms({
                 className={destinationClass}
                 href={linkedRealmHref(locale, realm, subjectId, selection)}
                 aria-label={m.subject_discussion_linked_in({ realm: realm.title }, options)}
+                aria-description={references.get(realm.id)}
               >
                 {m.subject_discussion_linked({}, options)}
               </a>
@@ -260,6 +278,7 @@ function RelatedRealms({
               className={cn(linkClass, 'inline-flex min-h-11 items-center')}
               href={questionsHref(realm.id)}
               aria-label={m.subject_question_ask_realm({ realm: realm.title }, options)}
+              aria-description={references.get(realm.id)}
             >
               {m.subject_question_ask({}, options)}
             </a>

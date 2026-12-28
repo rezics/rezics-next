@@ -131,6 +131,7 @@
   "auth_automated_confirm_heading": "運用者とハンドルを確認",
   "auth_automated_created": "作成したアカウント",
   "auth_automated_departure": "アカウント作成の確認画面を離れますか？",
+  "auth_automated_handle": "新しいアカウントのハンドル",
   "auth_automated_heading": "ソフトウェアアカウントを作成",
   "auth_automated_history_acknowledged": "作成処理は完了を受け付けました。",
   "auth_automated_history_blocked": "以前の作成はまだ未解決です。続行できるのは、その同じ試行だけです。",

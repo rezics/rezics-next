@@ -224,10 +224,15 @@ in the file are reminders to apply by hand.
 
 ## Move selected writing
 
-Save any current edits before opening **Import & export**. For a download,
-select up to ten memos. Choose **JSON** to keep them separate with
-formatting, dates, IDs, tags and pins. Subject links and previous revisions
-stay out of the file. Protect the download, including any URLs you typed.
+Save any current edits before opening **Import & export**. On a phone,
+look under **More**. Select up to 100 memos across pages. Choose **Files**
+for a larger selection and preview each part separately. Each file holds
+up to ten memos.
+
+Choose **JSON** to keep memos separate with formatting, dates, IDs, tags
+and pins. Subject links and previous revisions stay out of the file.
+Check each download on your device before closing the list. Protect
+the files, including any URLs you typed.
 
 Choose **Import files** to review text, Markdown, Memos, Notes JSON or a
 [visitor file](#try-notes-before-signing-in) on this device. Expand each entry to check

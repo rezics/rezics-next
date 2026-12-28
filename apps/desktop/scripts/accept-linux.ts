@@ -190,7 +190,7 @@ async function acceptSubjects(): Promise<void> {
   const childPin = { id: coldId, locale: 'en' };
   await pinCurrentSubject(childPin, child.id);
   assert.equal(await evaluate(`Boolean(${pinnedSubjectItem(warmPin)})`), false, 'The popup pinned the main window.');
-  await clickMenuItem(`${pinnedSubjectItem(childPin)}.submenu.items.find(item => item.label === 'Remove Pin')`);
+  await clickMenuItem(`${pinnedSubjectItem(childPin)}.submenu.items.find(item => item.id === 'remove-pin')`);
   await evaluate(websiteAction(warm.id, "document.getElementById('desktop-acceptance-subject').remove()"));
   await evaluate(
     `require('electron').BrowserWindow.fromWebContents(require('electron').webContents.fromId(${child.id})).close()`,
@@ -246,7 +246,7 @@ async function acceptSubjects(): Promise<void> {
   await observeSubject(warmId, warmTitle);
 
   const shell = await evaluate<number>("require('electron').BrowserWindow.getAllWindows()[0].webContents.id");
-  await clickMenuItem(fileMenuItem('Open REZICS Link…'));
+  await clickMenuItem(fileMenuItem('open-link'));
   await until('The local link form did not appear', () =>
     evaluate<boolean>(websiteAction(shell, "document.querySelector('#link-entry').hidden === false")),
   );
@@ -371,7 +371,7 @@ async function acceptChapters({ cold, warm, refusalText }: ChapterFixture): Prom
     [warmUrl, warm.text],
     [coldUrl, cold.text],
   ] as const) {
-    await clickMenuItem(fileMenuItem('Open REZICS Link…'));
+    await clickMenuItem(fileMenuItem('open-link'));
     await until('The link form did not receive focus', () =>
       evaluate<boolean>(websiteAction(shell, "document.activeElement.id === 'link-url'")),
     );
@@ -505,15 +505,15 @@ function link(id: string, locale: string): string {
   return `rezics-desktop://open/${locale}/subjects/${id}`;
 }
 
-function fileMenuItem(label: string): string {
+function fileMenuItem(id: string): string {
   return (
-    `require('electron').Menu.getApplicationMenu().items.find(item => item.label === 'File')` +
-    `.submenu.items.find(item => item.label === ${JSON.stringify(label)})`
+    `require('electron').Menu.getApplicationMenu().items.find(item => item.id === 'file')` +
+    `.submenu.items.find(item => item.id === ${JSON.stringify(id)})`
   );
 }
 
 function pinnedSubjectItem(pin: WorkspacePin): string {
-  return `${fileMenuItem('Pinned Subjects')}.submenu.items.find(item => item.id === ${JSON.stringify(pinMenuId(pin))})`;
+  return `${fileMenuItem('pinned-subjects')}.submenu.items.find(item => item.id === ${JSON.stringify(pinMenuId(pin))})`;
 }
 
 async function clickMenuItem(item: string, source?: number): Promise<void> {
@@ -535,7 +535,7 @@ async function clickMenuItem(item: string, source?: number): Promise<void> {
 }
 
 async function pinCurrentSubject(pin: WorkspacePin, source?: number): Promise<void> {
-  await clickMenuItem(fileMenuItem('Pin Current Subject'), source);
+  await clickMenuItem(fileMenuItem('pin-subject'), source);
   await until(`The native menu did not retain ${pin.locale} · ${pin.id}`, () =>
     evaluate<boolean>(`Boolean(${pinnedSubjectItem(pin)})`),
   );
@@ -544,7 +544,7 @@ async function pinCurrentSubject(pin: WorkspacePin, source?: number): Promise<vo
 }
 
 function openPinnedSubject(pin: WorkspacePin): Promise<void> {
-  return clickMenuItem(`${pinnedSubjectItem(pin)}.submenu.items.find(item => item.label === 'Open')`);
+  return clickMenuItem(`${pinnedSubjectItem(pin)}.submenu.items.find(item => item.id === 'open-pin')`);
 }
 
 async function savedWorkspace(): Promise<WorkspaceState> {

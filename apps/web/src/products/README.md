@@ -25,7 +25,12 @@ last filter and choice in the same directory visit. Reloading, changing
 language or changing session starts fresh. A copied link omits the filter.
 
 [Find](find.tsx) matches the displayed and English names, action hints and
-file types on the page. It keeps at most 80 characters for one history entry
+file types and selected destination headings. For example, **Saved boards**
+finds Rank even when the product is displayed as **排行**. The translated
+heading beside the product tells you which action to look for once inside.
+Choose the file result only if you have an export to open.
+
+The directory keeps at most 80 characters for one history entry
 in the current router. It never searches a person's notes or library. The
 [comparison](../../../../docs/research/product-visits/findtool.md) illustrates
 why two links to one tool can still describe different tasks.
@@ -70,7 +75,10 @@ configured guide. **Create Zone** opens the starter choices. Books uses the same
 
 Use the [shell’s product names and start paths](../shell/product-navigation.ts) and
 [icons](../shell/product-icons.ts). Keep one concrete task per product in each language
-in [copy.ts](copy.ts). [Task shortcuts](tasks.tsx) reuse the destination headings,
+in [copy.ts](copy.ts). When people know a feature by its name inside the
+product, reuse the destination’s translated label in [Find](find.tsx).
+Each label describes one action. Keep private titles and saved searches out
+of the directory. [Task shortcuts](tasks.tsx) reuse the destination headings,
 access rules and localized paths for both the link and the address picker. A shortcut
 can carry a fixed section such as account bookmarks. Keep a user’s current passage,
 filters and private file data out of the address. The [directory](directory.tsx) renders ordinary links without

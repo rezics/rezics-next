@@ -1,3 +1,4 @@
+import { nativeWords } from './native-words';
 import { maxUrlLength, parseLaunchLink } from './protocol';
 import type { DesktopShell, ShellState } from './shell-bridge';
 
@@ -14,6 +15,16 @@ export function mountShell(root: HTMLElement, desktop: Omit<DesktopShell, 'onSta
   const error = root.querySelector<HTMLElement>('#link-error')!;
   const cancel = () => void desktop.cancelLink();
   let webOrigin = '';
+  let words = nativeWords.en;
+  const languageRoot = root === document.body ? document.documentElement : root;
+
+  function actionLabel(route: ReturnType<typeof parseLaunchLink>) {
+    return route ? ('chapter' in route ? words.openChapter : words.openSubject) : words.open;
+  }
+
+  function errorLabel(value: string) {
+    return value.length > maxUrlLength ? words.tooLong : value ? words.invalidLink : words.emptyLink;
+  }
 
   function updateInput(event?: Event) {
     error.hidden = true;
@@ -26,7 +37,7 @@ export function mountShell(root: HTMLElement, desktop: Omit<DesktopShell, 'onSta
       else link.setSelectionRange(0, 0);
     }
     paste.hidden = Boolean(value);
-    open.textContent = route ? ('chapter' in route ? 'Open chapter' : 'Open Subject') : 'Open';
+    open.textContent = actionLabel(route);
   }
 
   back.addEventListener('click', () => void desktop.back());
@@ -57,12 +68,7 @@ export function mountShell(root: HTMLElement, desktop: Omit<DesktopShell, 'onSta
   });
 
   function showError(value: string) {
-    error.textContent =
-      value.length > maxUrlLength
-        ? 'This link is too long. Copy a fresh link from REZICS.'
-        : value
-          ? 'This link isn’t supported. Copy a full Subject or chapter link from REZICS.'
-          : 'Copy a REZICS link, then paste it here.';
+    error.textContent = errorLabel(value);
     error.hidden = false;
     open.disabled = true;
     link.setAttribute('aria-invalid', 'true');
@@ -73,16 +79,33 @@ export function mountShell(root: HTMLElement, desktop: Omit<DesktopShell, 'onSta
 
   return (state: ShellState) => {
     webOrigin = state.webOrigin;
+    const locale = state.locale ?? 'en';
+    // A navigation can finish behind the open form. Keep the input, selection and validation state.
+    if (languageRoot.lang !== locale || words !== nativeWords[locale]) {
+      languageRoot.lang = locale;
+      words = nativeWords[locale];
+      entry.querySelector('label')!.textContent = words.linkTitle;
+      entry.querySelector('#hint')!.textContent = words.linkHint;
+      entry.querySelector('#cancel')!.textContent = words.cancel;
+      paste.textContent = words.paste;
+      if (state.entry) open.textContent = actionLabel(parseLaunchLink(link.value.trim(), webOrigin));
+      if (!error.hidden) error.textContent = errorLabel(link.value.trim());
+      recovery.querySelector('p')!.textContent = words.connection;
+      retry.textContent = words.retry;
+      back.textContent = words.goBack;
+      downloads.textContent = words.downloads;
+    }
     const entering = entry.hidden && state.entry;
+    const recovering = recovery.hidden && !state.entry && state.recovery;
     recovery.hidden = state.entry || !state.recovery;
-    title.textContent = `${state.workspace ?? 'REZICS'} couldn’t load`;
+    title.textContent = words.failed(state.workspace ?? 'REZICS');
     downloads.hidden = !state.downloads || !desktop.downloads;
     entry.hidden = !state.entry;
     back.hidden = !state.canGoBack;
     if (!state.entry) {
       link.value = '';
       updateInput();
-      if (state.recovery) retry.focus();
+      if (recovering) retry.focus();
     } else if (entering) link.focus();
   };
 }

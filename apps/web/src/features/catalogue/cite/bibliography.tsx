@@ -41,7 +41,7 @@ export function Bibliography({
   remove: (i: number) => void;
   preview: () => void;
   save: () => void;
-  undo: (() => void) | undefined;
+  undo: { action: 'remove' | 'merge'; restore: () => void } | undefined;
 }) {
   const o = { locale };
   const ids = rows.map((row) => row.id);
@@ -65,8 +65,8 @@ export function Bibliography({
       <p className="text-sm text-muted-foreground">{locked ? m.cite_finish({}, o) : m.cite_file_hint({}, o)}</p>
       {undo && !locked && (
         <div className="flex items-center justify-between gap-2 text-sm" role="status">
-          {m.cite_removed({}, o)}
-          <Button type="button" variant="outline" className="ui-control-sm" onClick={undo}>
+          {undo.action === 'merge' ? m.cite_merge_done({}, o) : m.cite_removed({}, o)}
+          <Button type="button" variant="outline" className="ui-control-sm" onClick={undo.restore}>
             {m.curation_puck_undo({}, o)}
           </Button>
         </div>

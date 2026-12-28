@@ -166,6 +166,7 @@ export function rememberHistoryReturnTarget(
     ...(link &&
       (scope === 'home-feed' ||
         scope === 'catalogue-directory' ||
+        scope === 'zone-directory' ||
         scope === 'global-discussions' ||
         scope === 'template-gallery' ||
         scope === 'benchmark-versions' ||

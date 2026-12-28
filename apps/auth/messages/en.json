@@ -131,6 +131,7 @@
   "auth_automated_confirm_heading": "Confirm operator and handle",
   "auth_automated_created": "Created account",
   "auth_automated_departure": "Leave this creation review?",
+  "auth_automated_handle": "Handle for the new account",
   "auth_automated_heading": "Create a software account",
   "auth_automated_history_acknowledged": "The creation workflow acknowledged completion.",
   "auth_automated_history_blocked": "An earlier creation is still unresolved. Only that same attempt can be continued.",

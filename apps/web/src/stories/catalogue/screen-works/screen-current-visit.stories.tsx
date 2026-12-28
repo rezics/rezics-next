@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenCurrentVisitRecovery } from '../../../features/catalogue/screen-profile-session';
 import { ScreenProfileReader } from '../../../features/catalogue/screen-profile-reader';
 import { ScreenReadingBoundary } from '../../../features/pages/data';
 import {
+  screenCurrentGlobalHref,
   screenCurrentReturnHref,
+  screenCurrentVisitHref,
   screenCurrentSourceAddress,
   type ScreenCurrentVisit,
 } from '../../../features/catalogue/screen-current-visit';
@@ -12,7 +14,16 @@ import { screenProfileFixture } from '../../../kernel/fake/catalogue-screen-prof
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
+import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
+import {
+  animeContext,
+  animeRealm,
+  animeSpecial,
+  animeSubjectRead,
+  animeSummary,
+} from '../../../kernel/fixtures/anime-showcase';
+import { subjectHref } from '../../../subject/subject-href';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import type { Release } from '@rezics/definitions';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -118,6 +129,55 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
   );
 }
 
+function prepareFilm() {
+  selectAnimeShowcase('rich');
+  return () => selectAnimeShowcase();
+}
+
+/** Start on the second director so returning to the first matching property would be visible. */
+function SelectedFilmCredit({ unavailable = false }: { unavailable?: boolean }) {
+  const locale = getLocale();
+  const [retried, setRetried] = useState(false);
+  const { id } = animeSpecial;
+  const { subject } = animeSubjectRead(id, locale, animeContext);
+  const property = 'schema:director';
+  const source = subjectHref({ id, label: animeSummary(id, locale).label.value }, locale).href;
+  const entry = `${source}/screen`;
+  const visit: ScreenCurrentVisit = {
+    version: 1,
+    subject: id,
+    type: 'schema:Movie',
+    context: subject.context,
+    realm: animeRealm,
+    locale,
+    definition: subject.release,
+    source: `${source}?realm=${animeRealm}`,
+    occurrence: { holder: id, property, statement: subject.statements[property]![1]!.id },
+  };
+  if (unavailable && !retried)
+    return (
+      <PatternStory path={entry} visitor="Signed In">
+        <AppShell>
+          <ScreenCurrentVisitRecovery
+            locale={locale}
+            message="unavailable"
+            returnHref={screenCurrentReturnHref(visit)}
+            globalHref={screenCurrentGlobalHref(entry)}
+            retry={() => setRetried(true)}
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  return (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={screenCurrentVisitHref(entry, visit)!}
+      prepareFixture={prepareFilm}
+    />
+  );
+}
+
 const meta = {
   title: 'Catalogue/Screen Works/Screen Correction Visit',
   id: 'pages-catalogue-screen-correction-visit',
@@ -144,6 +204,8 @@ type Story = StoryObj<typeof meta>;
 export const SelectedReading: Story = { args: { state: 'selected-reading' } };
 export const DuplicateValueEvidence: Story = { args: { state: 'duplicate-evidence' } };
 export const UnsupportedCorrectionContext: Story = { args: { state: 'unsupported-context' } };
+export const SelectedCredit: Story = { render: () => <SelectedFilmCredit /> };
+export const UnavailableSelection: Story = { render: () => <SelectedFilmCredit unavailable /> };
 export const ClassificationHandoffCoexistence: Story = { args: { state: 'classification-handoff' } };
 export const RecordedSuccessReadRecovery: Story = { args: { state: 'recorded-success-read-recovery' } };
 export const CancelledReturnFocus: Story = { args: { state: 'cancelled-return-focus' } };

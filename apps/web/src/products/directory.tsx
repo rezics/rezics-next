@@ -15,7 +15,7 @@ import { ShellPathLink } from '../shell/path-link';
 import { productIcons } from '../shell/product-icons';
 import { productIds, productName, productPaths, type ProductId } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
-import { DirectoryFind, directoryMatcher, useDirectoryFilters } from './find';
+import { DirectoryFind, directoryMatcher, matchingProducts, useDirectoryFilters } from './find';
 import { m } from '../paraglide/messages.js';
 import { TaskLinks, taskAddresses, taskSections } from './tasks';
 import { ImportLinks, importChoices } from './imports';
@@ -126,11 +126,13 @@ function Website({ origin, product, locale }: { origin: string; product: Product
 
 function ProductLink({
   product,
+  heading,
   locale,
   guest,
   origins,
 }: {
   product: ProductId;
+  heading: string | undefined;
   locale: Locale;
   guest: boolean;
   origins: string[] | undefined;
@@ -162,6 +164,7 @@ function ProductLink({
           <span className="text-lg/6 font-semibold tracking-tight underline-offset-4 group-hover:underline">
             {productName(product, locale)}
           </span>
+          {heading && <span className="text-sm font-medium">{heading}</span>}
           {signIn && (
             <span className="flex items-center gap-1 text-xs/5 text-muted-foreground">
               <LockKeyhole aria-hidden className="size-3.5 shrink-0" />
@@ -190,9 +193,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
   const copy = directoryCopy[locale];
   const { query, source, find, filterImports } = useDirectoryFilters(locale);
   const matches = directoryMatcher(query);
-  const products = productIds.filter((id) =>
-    matches(productName(id, locale), copy.tasks[id], productName(id, 'en'), directoryCopy.en.tasks[id]),
-  );
+  const products = matchingProducts(locale, matches, !!query);
   const sections = taskSections(locale, matches);
   const imports = importChoices(locale, query ? matches : directoryMatcher(source));
   const guides = matches(copy.guides, copy.shortGuides, copy.example, m.zones_owner_create(), 'Zone');
@@ -267,8 +268,15 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
       {!!products.length && (
         <nav aria-label={title}>
           <ul className="grid min-w-0 gap-x-5 @min-[36rem]:grid-cols-2 @min-[50rem]:grid-cols-3">
-            {products.map((product) => (
-              <ProductLink key={product} product={product} origins={sites[product]} locale={locale} guest={guest} />
+            {products.map(({ product, heading }) => (
+              <ProductLink
+                key={product}
+                product={product}
+                heading={heading}
+                origins={sites[product]}
+                locale={locale}
+                guest={guest}
+              />
             ))}
           </ul>
         </nav>

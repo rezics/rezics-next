@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Check, ListChecks, Star, Undo2 } from 'lucide-react';
@@ -29,6 +30,11 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const focus = useRef<'start' | 'cancel' | 'done'>(null);
+  const peers = identityPeers(
+    items,
+    (item) => item.threadId,
+    (item) => [item.title, handles.get(item.accountId), date.format(new Date(item.at))],
+  );
   const unread = items.filter((item) => !item.read);
 
   useLayoutEffect(() => {
@@ -92,13 +98,23 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
       <ol className="divide-y border-y" ref={list}>
         {items.map((item) => {
           const action = item.read ? m.feeds_queue_mark_unread() : m.feeds_queue_mark_read();
-          const label = item.title + ' · ' + handles.get(item.accountId);
+          const ties = peers.get(item.threadId);
+          const reference = ties && shortenIdentifier(item.threadId, ties);
+          const label = [item.title, handles.get(item.accountId), date.format(new Date(item.at)), reference]
+            .filter(Boolean)
+            .join(' · ');
           const title = (
             <>
               <bdi className="text-base font-semibold leading-snug group-hover:underline">{item.title}</bdi>
               <span className="text-sm font-normal text-muted-foreground">
                 <bdi>{handles.get(item.accountId)}</bdi> ·{' '}
                 <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
+                {reference && (
+                  <>
+                    {' '}
+                    · <bdi className="inline-block max-w-full">{reference}</bdi>
+                  </>
+                )}
               </span>
             </>
           );

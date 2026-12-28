@@ -17,7 +17,7 @@ function SlotText({ children, lang }: LinkProps) {
 type Listing = { stream?: PartStream; rows: readonly PartRow[] };
 
 /** A page index is never a track number. Only a disclosed qualifier can identify its position or slot. */
-export function musicListingIdentity(row: PartRow, page: Listing, locale: string) {
+export function musicListingPlacement(row: PartRow, page: Listing, locale: string) {
   const o = { locale: locale as never };
   const parts: string[] = [];
   for (const part of row.summary ? (row.statement?.qualifiers ?? []) : []) {
@@ -35,7 +35,14 @@ export function musicListingIdentity(row: PartRow, page: Listing, locale: string
       if (slot) parts.push(slot);
     }
   }
-  return parts.length ? parts.join(' · ') : m.music_listing_entry({ number: page.rows.indexOf(row) + 1 }, o);
+  return parts.join(' · ');
+}
+
+export function musicListingIdentity(row: PartRow, page: Listing, locale: string) {
+  return (
+    musicListingPlacement(row, page, locale) ||
+    m.music_listing_entry({ number: page.rows.indexOf(row) + 1 }, { locale: locale as never })
+  );
 }
 
 export function MusicListingRow({

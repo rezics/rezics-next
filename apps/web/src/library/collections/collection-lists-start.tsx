@@ -57,7 +57,7 @@ function OpenReadingLink() {
       </div>
       {invalid && (
         <p id={issue} role="alert" className="text-sm text-destructive">
-          {m.collection_picker_invalid()}
+          {m.collection_lists_invalid()}
         </p>
       )}
     </form>

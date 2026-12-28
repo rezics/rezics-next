@@ -2,7 +2,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowRight, FileUp, LockKeyhole, MessageSquareText, Plus, X } from 'lucide-react';
+import { ArrowRight, FileUp, Search, LockKeyhole, MessageSquareText, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -14,10 +14,16 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { PageHeading } from '../shell/page-heading';
 import { readConversations, type Outcome, type Page, type Role } from './actions';
 import { readingHref, studioHref } from './addresses';
+import { DraftFinder, type DraftLookup } from './draft-finder';
 import { help, Read, row, SubjectLink, textLink, useSubjectLabels } from './common';
 
 export function newPosition(query = '') {
-  return { query, cursor: undefined as string | undefined, trail: startTrail(undefined) };
+  return {
+    query,
+    lookup: undefined as DraftLookup | undefined,
+    cursor: undefined as string | undefined,
+    trail: startTrail(undefined),
+  };
 }
 type Position = ReturnType<typeof newPosition>;
 type List = { accountId: string } | { subjectId: string; role?: Role };
@@ -135,7 +141,12 @@ function ConversationList({
   const target = requested ?? position;
   const results = useRef<HTMLElement>(null);
   function move(cursor: string | undefined, direction: PageMove) {
-    request({ ...position, cursor, trail: advanceTrail(position.trail, position.cursor, cursor, direction) });
+    request({
+      ...position,
+      lookup: position.lookup && { phrase: position.lookup.phrase, ids: [] },
+      cursor,
+      trail: advanceTrail(position.trail, position.cursor, cursor, direction),
+    });
     results.current?.focus({ preventScroll: true });
     results.current?.scrollIntoView({ block: 'start' });
   }
@@ -173,6 +184,7 @@ function ConversationList({
             page={page}
             accountId={'accountId' in scope ? scope.accountId : undefined}
             position={target}
+            rememberLookup={(lookup) => remember({ ...target, lookup })}
             move={move}
             commit={() => {
               if (requested) {
@@ -192,18 +204,28 @@ function Rows({
   position,
   move,
   commit,
+  rememberLookup,
 }: {
   page: Page;
   accountId: string | undefined;
   position: Position;
   move: (cursor: string | undefined, direction: PageMove) => void;
   commit: () => void;
+  rememberLookup: (lookup: DraftLookup | undefined) => void;
 }) {
   const locale = getLocale();
   const { query, trail, cursor } = position;
   const personal = !!accountId;
   const router = useRouter();
   const list = useRef<HTMLUListElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const restoreTrigger = useRef(false);
+  useEffect(() => {
+    if (restoreTrigger.current) {
+      restoreTrigger.current = false;
+      trigger.current?.focus();
+    }
+  }, [position.lookup]);
   useEffect(() => {
     if (accountId && list.current) restoreHistoryReturnFocus(router, 'own-drafts', list.current, accountId);
   }, [router, accountId, items]);
@@ -244,41 +266,69 @@ function Rows({
           )}
         </div>
       )}
-      <ul className="divide-y" ref={list}>
-        {items.map((item) => {
-          const label = (
-            <>
-              <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="grid min-w-0 flex-1 gap-1 sm:flex sm:items-center sm:justify-between sm:gap-4">
-                <bdi className="min-w-0 font-medium group-hover:underline">{item.title}</bdi>
-                <span className={help + ' shrink-0'}>{m.conversation_count({ count: String(item.messageCount) })}</span>
-              </span>
-            </>
-          );
-          const style = 'group flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3';
-          return (
-            <li className="flex min-w-0 items-center gap-2" key={item.id}>
-              {personal ? (
-                <Link
-                  className={style}
-                  to="/studio/conversations"
-                  search={{ draftId: item.id }}
-                  preload={false}
-                  data-history-return-key={item.id}
-                  onClick={(event) => rememberHistoryReturnFocus(router, 'own-drafts', event, accountId)}
-                >
-                  {label}
-                </Link>
-              ) : (
-                <a className={style} href={readingHref(locale, item)}>
-                  {label}
-                </a>
-              )}
-              {peers.has(item.id) && <ResourceIdentifier value={item.id} peers={peers.get(item.id)} />}
-            </li>
-          );
-        })}
-      </ul>
+      {accountId && items.length > 0 && !position.lookup && (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          ref={trigger}
+          onClick={() => rememberLookup({ phrase: '', ids: [] })}
+        >
+          <Search aria-hidden />
+          {m.conversation_lookup_title()}
+        </Button>
+      )}
+      {accountId && items.length > 0 && position.lookup ? (
+        <DraftFinder
+          key={JSON.stringify(items.map((item) => [item.id, item.revisionId]))}
+          items={items}
+          accountId={accountId}
+          lookup={position.lookup}
+          peers={peers}
+          remember={(lookup) => {
+            restoreTrigger.current = !lookup;
+            rememberLookup(lookup);
+          }}
+        />
+      ) : (
+        <ul className="divide-y" ref={list}>
+          {items.map((item) => {
+            const label = (
+              <>
+                <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="grid min-w-0 flex-1 gap-1 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                  <bdi className="min-w-0 font-medium group-hover:underline">{item.title}</bdi>
+                  <span className={help + ' shrink-0'}>
+                    {m.conversation_count({ count: String(item.messageCount) })}
+                  </span>
+                </span>
+              </>
+            );
+            const style = 'group flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3';
+            return (
+              <li className="flex min-w-0 items-center gap-2" key={item.id}>
+                {personal ? (
+                  <Link
+                    className={style}
+                    to="/studio/conversations"
+                    search={{ draftId: item.id }}
+                    preload={false}
+                    data-history-return-key={item.id}
+                    onClick={(event) => rememberHistoryReturnFocus(router, 'own-drafts', event, accountId)}
+                  >
+                    {label}
+                  </Link>
+                ) : (
+                  <a className={style} href={readingHref(locale, item)}>
+                    {label}
+                  </a>
+                )}
+                {peers.has(item.id) && <ResourceIdentifier value={item.id} peers={peers.get(item.id)} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {items.length > 8 && pager(true)}
     </>
   );

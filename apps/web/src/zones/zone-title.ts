@@ -1,4 +1,4 @@
-import { pickZoneName, type CompositionDocument } from '@rezics/composition';
+import { pickZoneName, platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
 import { pageText } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import type { ZonePublic } from './appearance';
@@ -25,8 +25,22 @@ export function zonePathLabel(route: string, locale: string) {
 
 export function zoneHeadline(document: CompositionDocument, locale: string) {
   const first = document.content[0];
-  if (first?.type !== 'Heading' || first.props?.level !== 1) return;
-  const heading = pageText(first.props.text, locale);
+  let title: CompositionDocument['content'][number] | undefined = first;
+  // A composed opening may place its only h1 inside columns beside an illustration.
+  if (first?.type === 'Slot' && first.props.name === 'hero') {
+    title = undefined;
+    for (const node of walkStructuralContent(platformRegistry, first.props.children)) {
+      // Personal slots and interactive panels can have headings absent from the reader.
+      if (node.type === 'Slot' && node.props.name === 'personal') return;
+      if (node.type === 'Columns' || node.type === 'Stack' || node.type === 'Slot' || node.type === 'Text') continue;
+      if (node.type !== 'Heading') return;
+      if (node.props.level !== 1) continue;
+      if (title) return;
+      title = node;
+    }
+  }
+  if (title?.type !== 'Heading' || title.props?.level !== 1) return;
+  const heading = pageText(title.props.text, locale);
   const text = heading.text.trim();
   if (text) return { text, ...(heading.lang ? { lang: heading.lang } : {}) };
 }

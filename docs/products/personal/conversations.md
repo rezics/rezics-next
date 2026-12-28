@@ -42,6 +42,23 @@ are separate actions. If the result is uncertain, choose **Retry the same operat
 The saved copy opens with its private draft ID. Use that ID in **Private drafts** when
 titles and message counts repeat. A new import leaves saved drafts untouched.
 
+## Find a saved reply
+
+Use the header in **Private drafts** to narrow the list by title. If several copies
+look alike, choose **Find in messages**. Select up to three drafts on this page,
+enter a phrase and choose **Search**. Only those drafts are checked. Move to another
+page to choose a different group. Use **Read again** if a draft could not be opened.
+
+Each result shows the matching message number and its previous message on that branch.
+Move between matching messages, then use **Next match** if the words occur again in
+one message. **Read branch** opens that answer with its earlier history. Check the
+message when a passage spans paragraphs or can't be highlighted. **Continue this branch**
+starts a reply to the chosen message.
+
+Return via **Private drafts**. Search again to read the selected drafts afresh.
+If the draft changed, check the new text before continuing. **Close** clears the
+message search. Search skips spoilers and drafts you haven’t selected.
+
 ## Compare two exports
 
 Choose both files together. Use **Compare** beside a result to keep its displayed

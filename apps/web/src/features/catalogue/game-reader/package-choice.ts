@@ -4,11 +4,16 @@ import type { GameSlot } from '../game-content-visit';
 import { gameUuid } from '../game-profile';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { selectedStatements } from '../release-fidelity/model';
+import type { GameStatement } from './model';
 import { gameSources } from './external';
 import { packageRequirement, readGameContent, versionRequirements } from './contents';
 
 export type PackageAddress = GameSlot & { id: string; context: string };
 const packageFields = ['rezics:versionLabel', 'rezics:packageKind', 'schema:inLanguage'] as const;
+
+function evidence(row: GameStatement) {
+  return { statement: row.id, revision: row.rezics.revision, sources: gameSources(row).map((url) => url.href) };
+}
 
 function packageFacts({ subject, related }: SubjectRead, base: string, locale: string) {
   const fields = packageFields.map((property) => {
@@ -27,7 +32,7 @@ function packageFacts({ subject, related }: SubjectRead, base: string, locale: s
               !row.value.content.trim()
             )
               return [];
-            return [{ value: row.value.content, sources: gameSources(row).map((url) => url.href) }];
+            return [{ value: row.value.content, ...evidence(row) }];
           });
     return { property, values };
   });
@@ -48,7 +53,7 @@ function packageFacts({ subject, related }: SubjectRead, base: string, locale: s
     const type = related[target]?.type;
     const label = pickText(related[target]?.labels ?? {}, locale);
     if (!versions || !label.text || !type) return [];
-    return [{ type, label, versions, sources: gameSources(row).map((url) => url.href) }];
+    return [{ type, label, versions, ...evidence(row) }];
   });
   return { fields, others };
 }
@@ -92,7 +97,12 @@ export async function readPackageChoice(client: KernelClient, address: PackageAd
   const result = {
     label: row.summary.label,
     type: subject.type,
-    requirement: row.requirement,
+    // A link projection may still carry an old citation. Only the current holder can confirm it.
+    requirement: {
+      digest: row.requirement.digest,
+      versions: row.requirement.versions,
+      fact: fact ? evidence(fact) : null,
+    },
     caughtUp: page.caughtUp,
     ...packageFacts(read, id, locale),
   };

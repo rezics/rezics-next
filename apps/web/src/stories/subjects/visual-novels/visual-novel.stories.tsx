@@ -26,7 +26,7 @@ function packageSlot(number: number) {
 function VisualNovelWork({
   entry = 'work',
 }: {
-  entry?: 'work' | 'exact' | 'pack' | 'linux' | 'cartridge' | 'changed';
+  entry?: 'work' | 'exact' | 'pack' | 'linux' | 'cartridge' | 'changed' | 'withdrawn';
 }) {
   const locale = getLocale();
   const prepare = useMemo(
@@ -36,9 +36,22 @@ function VisualNovelWork({
   const id =
     entry === 'work'
       ? visualNovel.id
-      : letterReleases[{ pack: 0, changed: 0, cartridge: 1, exact: 2, linux: 3 }[entry]]!.id;
+      : letterReleases[{ pack: 0, changed: 0, withdrawn: 0, cartridge: 1, exact: 2, linux: 3 }[entry]]!.id;
   const fragment =
-    entry === 'changed' ? gameItemFragment({ group: 'package', ...packageSlot(541), compare: packageSlot(542) }) : '';
+    entry === 'changed'
+      ? gameItemFragment({ group: 'package', ...packageSlot(541), compare: packageSlot(542) })
+      : entry === 'withdrawn'
+        ? gameItemFragment({
+            group: 'package',
+            ...packageSlot(541),
+            compare: packageSlot(548),
+            evidence: {
+              holder: gameId(548),
+              statement: gameSubjectMap.get(gameId(548))!.statements['rezics:packageKind']![0]!.id,
+              revision: 1,
+            },
+          })
+        : '';
   const start = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
   return (
     <PageStory
@@ -123,6 +136,19 @@ export const LanguagePack: Story = {
       description: {
         story:
           'Compare the Traditional Chinese pack and the bilingual reader for the June Windows release. Follow a package and return, then replace it with the community translation. The later Windows release and the cartridge list Traditional Chinese directly.',
+      },
+    },
+  },
+};
+
+export const WithdrawnSource: Story = {
+  name: 'Return after a package source is withdrawn',
+  args: { entry: 'withdrawn' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The community translation still lists its type but no longer cites a source for it. Recheck the other package without substituting its evidence.',
       },
     },
   },

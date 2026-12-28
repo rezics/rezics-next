@@ -5,25 +5,41 @@ import { ArrowLeft } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './candidate-context';
 
+type CorrectionSource = { subject: string; definition?: string | undefined };
+
 /** An incoming visit can identify a context without disclosing its display name or the current subject. */
 export function CorrectionContext({
   context,
   locale,
   realm,
+  source,
 }: {
   context: string;
   locale: string;
   realm?: string | undefined;
+  source?: CorrectionSource | undefined;
 }) {
   const o = { locale: locale as never };
-  if (!realm && context === candidateContext)
+  if (!source && !realm && context === candidateContext)
     return <span className="text-sm text-muted-foreground">{m.context_global({}, o)}</span>;
   return (
     <details className="min-w-0 text-sm text-muted-foreground">
-      <NativeDisclosureSummary className="min-h-10">{m.setup_context_selected({}, o)}</NativeDisclosureSummary>
+      <NativeDisclosureSummary className="min-h-10">
+        {source ? m.correction_source_details({}, o) : m.setup_context_selected({}, o)}
+      </NativeDisclosureSummary>
       <dl className="space-y-2 py-2">
-        <IdentifierDetail label={m.context_title({}, o)} value={context} locale={locale} />
+        {source && (
+          <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={source.subject} locale={locale} />
+        )}
+        <IdentifierDetail
+          label={source ? m.setup_context_selected({}, o) : m.context_title({}, o)}
+          value={context}
+          locale={locale}
+        />
         {realm && <IdentifierDetail label={m.realm_resource_label({}, o)} value={realm} locale={locale} />}
+        {source?.definition && (
+          <IdentifierDetail label={m.correction_source_release({}, o)} value={source.definition} locale={locale} />
+        )}
       </dl>
     </details>
   );
@@ -33,6 +49,7 @@ export function CorrectionChoice({
   locale,
   context,
   realm,
+  source,
   kind,
   title,
   message,
@@ -42,6 +59,7 @@ export function CorrectionChoice({
   locale: string;
   context?: string | undefined;
   realm?: string | undefined;
+  source?: CorrectionSource | undefined;
   kind?: string | undefined;
   title: string;
   message: string;
@@ -59,7 +77,7 @@ export function CorrectionChoice({
       <header className="space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
           {kind && <span>{kind}</span>}
-          {context && <CorrectionContext context={context} realm={realm} locale={locale} />}
+          {context && <CorrectionContext context={context} realm={realm} source={source} locale={locale} />}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
       </header>
@@ -75,7 +93,7 @@ export function CorrectionChoice({
       {back?.note && (
         <p className="text-sm text-muted-foreground">
           {back.note}{' '}
-          <a className="ui-touch-target underline" href={back.href}>
+          <a className="ui-touch-target inline-flex min-h-10 items-center underline" href={back.href}>
             {back.label}
           </a>
         </p>

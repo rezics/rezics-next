@@ -15,13 +15,16 @@ export const folio = item(
   [date('2017-03-04')],
   'Check the 2017 release and the double disc reissue against the printed lists.',
 );
-const lens = item(2, 'schema:MusicRecording', 'Salt lens');
-const kiln = item(3, 'schema:MusicRecording', 'The glass kiln');
-const alternate = item(4, 'schema:MusicRecording', 'The glass kiln');
+const duration = (seconds: number) =>
+  fact('schema:duration', { amount: '+' + seconds, unit: 'http://www.wikidata.org/entity/Q11574' });
+const lens = item(2, 'schema:MusicRecording', 'Salt lens', [duration(202)]);
+const kiln = item(3, 'schema:MusicRecording', 'The glass kiln', [duration(224)]);
+const alternate = item(4, 'schema:MusicRecording', 'The glass kiln', [duration(281)]);
 const jetty = item(5, 'schema:MusicRecording', 'Jetty at noon');
 const mist = item(6, 'schema:MusicRecording', 'Mist parcel');
 const sketch = item(7, 'schema:MusicComposition', 'Sketch for a fen');
 const extra = item(8, 'schema:MusicRecording', 'Last ferry east');
+const hidden = item(9, 'schema:MusicRecording', 'Behind the fold');
 const studies = Array.from({ length: 15 }, (_, index) =>
   item(100 + index, 'schema:MusicRecording', 'Jetty study ' + (index + 1)),
 );
@@ -31,6 +34,11 @@ function edition(index: number, number: string, tracks: (typeof lens)[]) {
     fact('schema:catalogNumber', number),
     date(index === 10 ? '2017-03-04' : '2025-07-29'),
     ...tracks.map((target, i) => {
+      if (target === hidden) {
+        const row = fact('schema:track', target.id);
+        row.references = [];
+        return row;
+      }
       const slot = target === lens && index === 11 ? (i === 1 ? 20 : 21) : undefined;
       const row = fact('schema:track', target.id, [
         snak('schema:position', String(i + 1)),
@@ -51,6 +59,14 @@ function edition(index: number, number: string, tracks: (typeof lens)[]) {
   ]);
 }
 let interrupted = false;
+let shortWindows = false;
+export function prepareShortWindows() {
+  interrupted = false;
+  shortWindows = true;
+  return () => {
+    shortWindows = false;
+  };
+}
 export function prepareTrackOrder() {
   interrupted = true;
 }
@@ -64,15 +80,17 @@ export const routes = catalogue({
     mist,
     sketch,
     extra,
+    hidden,
     ...studies,
     item(20, 'skos:Concept', 'Disc 1 · 02'),
     item(21, 'skos:Concept', 'Disc 2 · 11'),
     edition(10, 'RI-07', [lens, jetty, kiln, mist, sketch, ...studies]),
-    edition(11, 'RI-07-D', [jetty, lens, alternate, extra, sketch, ...studies, lens]),
+    edition(11, 'RI-07-D', [jetty, lens, alternate, extra, sketch, ...studies, lens, hidden]),
     edition(12, 'RI-07-P', []),
   ],
   cover: () => null,
   listing(subject, query) {
+    if (shortWindows && query.get('property') === 'schema:track' && subject.id === id(11)) return { limit: 5 };
     if (interrupted && subject.id === id(11) && query.get('property') === 'schema:track' && query.has('cursor')) {
       interrupted = false;
       return { status: 503 };

@@ -1199,9 +1199,7 @@ const releasePackages = [
     gameStatement('rezics:packageKind', 'language-pack'),
     gameStatement('rezics:requires', letterReleases[0]!.id, [gameSnak('rezics:versionConstraint', '1.0')]),
   ]),
-  subject(580, 'rezics:Package', 'Letters · Bilingual reader', [
-    gameStatement('rezics:packageKind', 'language-pack'),
-  ]),
+  subject(580, 'rezics:Package', 'Letters · Bilingual reader', [gameStatement('rezics:packageKind', 'language-pack')]),
   subject(546, 'rezics:PackageRelease', 'Letters · Bilingual reader 2.0', [
     gameStatement('rezics:releaseOfPackage', gameId(580)),
     gameStatement('rezics:versionLabel', '2.0'),
@@ -1213,7 +1211,7 @@ const releasePackages = [
   ]),
   subject(547, 'rezics:Package', 'Parallel text runtime', [gameStatement('rezics:packageKind', 'runtime')]),
   subject(548, 'rezics:Package', 'Letters · Community translation', [
-    gameStatement('rezics:packageKind', 'language-pack'),
+    { ...gameStatement('rezics:packageKind', 'language-pack'), references: [] },
     gameStatement('rezics:requires', letterReleases[0]!.id),
   ]),
   subject(542, 'rezics:Package', 'Letters · Font spacing patch', [
@@ -1231,12 +1229,17 @@ const releasePackages = [
 ];
 
 for (const item of [...letterReleases, ...releasePackages]) {
-  for (const fact of item.statements['rezics:requires'] ?? item.statements['schema:softwareVersion'] ?? []) {
-    const path = fact.property.id === 'rezics:requires' ? 'packages' : 'letters/releases';
+  const release = item.type === 'wd:Q20631656';
+  const properties = release
+    ? ['schema:softwareVersion']
+    : ['rezics:requires', 'schema:inLanguage', 'rezics:versionLabel', 'rezics:packageKind'];
+  for (const fact of properties.flatMap((property) => item.statements[property] ?? [])) {
+    if (!fact.references.length) continue;
+    const path = release ? 'letters/releases' : 'packages';
     fact.references = [
       {
         hash: 'synthetic-release-evidence',
-        parts: [gameSnak('schema:url', 'https://catalogue.north-quay.example/' + path + '/' + item.id)],
+        parts: [gameSnak('schema:url', 'https://catalogue.north-quay.example/' + path + '/' + item.id + '#' + fact.id)],
       },
     ];
   }

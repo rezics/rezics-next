@@ -1,13 +1,14 @@
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowLeft, RefreshCw, Search } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { IssueFind, matchTitle, type IssueQuery } from './issue-find';
 import { MarksUnavailable } from './issue-marks';
 import { QueueRows } from './queue-rows';
 import { issueQueue, type QueueFilter } from './issue-queue';
@@ -15,11 +16,13 @@ import { firstPosition, targetPosition, type Position } from './reading';
 import { Retry, useUpdateRead } from './update-read';
 
 type Place = { position: Position; filter: QueueFilter };
-type Queue = Place & { search?: { phrase: string; from: Place } };
-export type QueueStart = { filter: QueueFilter; phrase?: string };
+type Search = { query: IssueQuery; from: Place; sources: string };
+export type QueueStart = { filter: QueueFilter; search?: Search };
+type Queue = QueueStart & { position: Position };
 export type QueueVisit = { key: string; owner: string; accountId: 'queue'; sources: string; queue: Queue };
 type Props = {
   ids: string[];
+  authors: { id: string; handle: string }[];
   owner: string;
   resume: QueueVisit | undefined;
   remember: (visit: QueueVisit) => void;
@@ -27,27 +30,30 @@ type Props = {
   refresh: (start: QueueStart) => void;
 };
 
-export function ReadingQueue({ ids, owner, resume, remember, initial, refresh }: Props) {
+export function ReadingQueue({ ids, authors, owner, resume, remember, initial, refresh }: Props) {
   const router = useRouter();
   // An unavailable writer remains a subscription. Recover the same query and recheck admission on Back.
   const sources = JSON.stringify(ids);
   const [queue, show] = useState<Queue>(() => {
     if (resume?.sources === sources) return resume.queue;
-    const from = { position: firstPosition(), filter: initial.filter };
-    return initial.phrase ? { ...from, search: { phrase: initial.phrase, from } } : from;
+    return initial.search?.sources === sources
+      ? { ...initial, position: firstPosition() }
+      : { filter: initial.filter, position: firstPosition() };
   });
   const { position, filter, search } = queue;
-  const [draft, edit] = useState(search?.phrase ?? '');
-  const restart = () => refresh(search ? { filter, phrase: search.phrase } : { filter });
+  const applied = search?.query;
+  const scoped = applied?.author ? ids.filter((id) => id === applied.author) : ids;
+  const restart = () => refresh(search ? { filter, search } : { filter });
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef(false);
-  const query = useUpdateRead(['queue', sources, position.cursor, filter, search?.phrase], true, async (options) => {
+  const query = useUpdateRead(['queue', sources, position.cursor, filter, applied], true, async (options) => {
     const { loadAuthorUpdates, updateAuthors } = await import('./actions');
     const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
     const available = new Set(directory.map((author) => author.id));
     // Native cursors keep a slot per subscription even if its author disappears.
     // Starred uses a single sequence across the currently available writers.
-    const writers = filter === 'starred' ? ids.filter((id) => available.has(id)) : ids;
+    const writers = filter === 'starred' ? scoped.filter((id) => available.has(id)) : scoped;
+    const title = applied?.titleWords ? matchTitle(applied.phrase) : undefined;
     const page = await issueQueue(
       options.data.subject,
       writers,
@@ -56,19 +62,23 @@ export function ReadingQueue({ ids, owner, resume, remember, initial, refresh }:
       async (accountId, selection) => {
         options.signal.throwIfAborted();
         if (!available.has(accountId)) return null;
-        return loadAuthorUpdates({
+        const result = await loadAuthorUpdates({
           ...options,
-          data: { ...options.data, accountId, selection, ...(search && { phrase: search.phrase }) },
+          data: { ...options.data, accountId, selection, ...(applied && !title && { phrase: applied.phrase }) },
         });
+        if (!title || !result || result === 'expired') return result;
+        return { ...result, items: result.items.map((item) => ({ ...item, matches: title(item.title) })) };
       },
     );
     return { page, directory };
   });
-  const data = query.isError || query.isFetching ? undefined : query.data;
-  const handles = new Map(data?.directory.map(({ id, handle }) => [id, '@' + handle]));
+  const data = query.isError || query.isFetching || query.isPaused ? undefined : query.data;
+  const handles = new Map((data?.directory ?? authors).map(({ id, handle }) => [id, '@' + handle]));
   const page = data?.page;
   const result = page === 'expired' ? undefined : page;
-  const unavailable = ids.filter((id) => !handles.has(id) || result?.unavailable.includes(id));
+  const unavailable = scoped.filter((id) => !handles.has(id) || result?.unavailable.includes(id));
+  const authorName = (id: string) => handles.get(id) ?? shortenIdentifier(id, ids);
+  const noSources = !!search && unavailable.length === scoped.length;
   const expired =
     page === 'expired' ||
     (!!result?.next && (result.next === position.cursor || position.trail.prior.includes(result.next)));
@@ -89,16 +99,19 @@ export function ReadingQueue({ ids, owner, resume, remember, initial, refresh }:
 
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || query.isFetching) return;
+    if (!list || query.isFetching || query.isPaused) return;
     if (resume) restoreHistoryReturnFocus(router, 'home-feed', list, owner);
     if (!moving.current) return;
     moving.current = false;
     if (document.activeElement !== document.body && !list.contains(document.activeElement)) return;
-    (list.querySelector<HTMLElement>('ol a, [role=alert] button, [role=status][tabindex]') ?? list).focus({
+    (
+      list.querySelector<HTMLElement>('ol a, [role=alert] button, [role=status] button, [role=status][tabindex]') ??
+      list
+    ).focus({
       preventScroll: true,
     });
     list.scrollIntoView({ block: 'start' });
-  }, [queue, owner, query.isFetching, resume, router]);
+  }, [queue, owner, query.isFetching, query.isPaused, resume, router]);
 
   return (
     <div className="min-w-0 scroll-mt-20" ref={root} tabIndex={-1} data-history-return-heading>
@@ -138,56 +151,27 @@ export function ReadingQueue({ ids, owner, resume, remember, initial, refresh }:
           <RefreshCw aria-hidden />
         </Button>
       </div>
-      <form
-        role="search"
-        aria-label={m.feeds_queue_title()}
-        className="mt-2 flex items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const phrase = draft.trim().replace(/\s+/gu, ' ');
-          if (!phrase) return;
-          edit(phrase);
-          move({ filter, position: firstPosition(), search: { phrase, from: search?.from ?? { position, filter } } });
+      <IssueFind
+        ids={ids}
+        authorName={authorName}
+        applied={applied}
+        submit={(query) =>
+          move({
+            filter,
+            position: firstPosition(),
+            search: { query, sources, from: search?.from ?? { position, filter } },
+          })
+        }
+        leave={() => {
+          if (search) move(search.from);
         }}
-      >
-        <Input
-          type="search"
-          aria-label={m.feeds_queue_find()}
-          placeholder={m.feeds_queue_find()}
-          autoComplete="off"
-          className="min-w-0 flex-1"
-          maxLength={96}
-          value={draft}
-          onChange={(event) => edit(event.target.value)}
-        />
-        <Button type="submit" variant="outline" className="ui-control" disabled={!draft.trim()}>
-          <Search aria-hidden />
-          {m.search_submit()}
-        </Button>
-      </form>
-      {search && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <Button
-            className="ui-control"
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              edit('');
-              move(search.from);
-            }}
-          >
-            <ArrowLeft aria-hidden />
-            {m.feeds_queue_return()}
-          </Button>
-          <span className="min-w-0 flex-1 basis-40 wrap-anywhere">
-            {m.feeds_queue_scope({ phrase: search.phrase })}
-          </span>
-        </div>
-      )}
+      />
       <p className="my-2 text-sm text-muted-foreground">
         {filter === 'starred' ? m.feeds_queue_star_device() : m.feeds_queue_device()}
       </p>
-      {query.isFetching ? (
+      {query.isPaused ? (
+        <p role="status">{m.feeds_issuefind_offline()}</p>
+      ) : query.isFetching ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : query.isError ? (
         <Retry
@@ -206,15 +190,19 @@ export function ReadingQueue({ ids, owner, resume, remember, initial, refresh }:
           <>
             {unavailable.length > 0 && (
               <p role="status" className="mb-2 text-sm wrap-anywhere">
-                {m.feeds_partial()} {unavailable.map((id) => handles.get(id) ?? id).join(' · ')}
-                {filter === 'starred' && (
-                  <Button variant="link" className="ui-control" onClick={() => void query.refetch()}>
+                {m.feeds_partial()} {unavailable.map(authorName).join(' · ')}
+                {(filter === 'starred' || noSources) && (
+                  <Button
+                    variant="link"
+                    className="ui-control"
+                    onClick={filter === 'starred' ? () => void query.refetch() : restart}
+                  >
                     {m.library_follow_retry()}
                   </Button>
                 )}
               </p>
             )}
-            {!result.rows.length && (
+            {!result.rows.length && (!noSources || result.next) && (
               <p role="status" className="py-3" tabIndex={-1}>
                 {result.next
                   ? m.feeds_queue_continue()
@@ -231,7 +219,7 @@ export function ReadingQueue({ ids, owner, resume, remember, initial, refresh }:
             )}
             {result.rows.length > 0 && (
               <QueueRows
-                key={JSON.stringify([filter, position.cursor, search?.phrase, query.dataUpdatedAt])}
+                key={JSON.stringify([filter, position.cursor, applied, query.dataUpdatedAt])}
                 searching={!!search}
                 review={filter === 'unread'}
                 rows={result.rows}

@@ -1,3 +1,4 @@
+import { footprintTargetHref } from '../footprint/target-href';
 import { PickGame } from './game-backlog/selection';
 import { NextSession } from './game-backlog/next-session';
 import { HistoryIcon, MonitorSmartphoneIcon } from 'lucide-react';
@@ -62,6 +63,7 @@ export function GamePlayLinks({
   const { subject, subjectId } = entry;
   const activePlayId = entry.activeProgressSession?.activePlayId;
   if (!subject || subject.id !== subjectId || !gameShelfType(subject.type)) return null;
+  const historyHref = footprintTargetHref(locale, subjectId, 'history');
   const session = readable && activePlayId && progressAddressId.test(activePlayId) ? activePlayId : null;
   const destination = (href: string, label: string, progress: boolean) => (
     <a
@@ -92,6 +94,7 @@ export function GamePlayLinks({
           true,
         )}
       {measure && <span className="tabular-nums wrap-anywhere">{measure}</span>}
+      {historyHref && destination(historyHref, m.library_playlog_time(), false)}
       {subject.type === gameRelease && progressAdmitted() && (
         <PickGame entry={entry} name={name} locale={locale} current={() => isCurrent() && progressAdmitted()} />
       )}

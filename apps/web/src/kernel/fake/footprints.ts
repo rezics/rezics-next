@@ -1,3 +1,4 @@
+import { playTimes, playTitles } from '../fixtures/game-time';
 import { subjectRoles } from '../../footprint/model';
 import type { EntryInput, FootprintLoad } from '../../footprint/server';
 import type { FakeRoute } from '../fake-modules';
@@ -8,7 +9,7 @@ type ReadyPage = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = ReadyPage['page']['entries'][number];
 type Totals = NonNullable<ReadyPage['totals']>;
 type ProviderPage = NonNullable<ReadyPage['providers']>;
-type Scenario = 'usage' | 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
+type Scenario = 'play' | 'usage' | 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
 
 const book = storySubjects[2];
 const game = storySubjects[7];
@@ -122,7 +123,14 @@ export function prepareFootprints(scenario: Scenario) {
   return () => {
     const fixture: Fixture = {
       scenario,
-      entries: scenario === 'empty' ? [] : scenario === 'usage' ? [...usageEntries] : [...initialEntries],
+      entries:
+        scenario === 'play'
+          ? playTimes()
+          : scenario === 'empty'
+            ? []
+            : scenario === 'usage'
+              ? [...usageEntries]
+              : [...initialEntries],
       failedRead: false,
     };
     active = fixture;
@@ -191,7 +199,7 @@ export const routes: FakeRoute[] = [
       const offset = query.get('cursor') === 'earlier' ? 20 : 0;
       const entries = all.slice(offset, offset + 20);
       const visibleTitles = Object.fromEntries(
-        Object.entries(titles).filter(([id]) =>
+        Object.entries(fixture.scenario === 'play' ? { ...titles, ...playTitles } : titles).filter(([id]) =>
           subjectRoles.some((role) => id === query.get(role) || entries.some((entry) => entry[role] === id)),
         ),
       );
@@ -264,7 +272,8 @@ export const routes: FakeRoute[] = [
       };
       fixture.entries = fixture.entries.map((entry) => (entry === previous ? next : entry));
       const response = { status: 200, id: next.id, revision: next.revision };
-      const loseAcknowledgement = fixture.scenario === 'correction-retry' && !fixture.receipt;
+      const loseAcknowledgement =
+        (fixture.scenario === 'correction-retry' || fixture.scenario === 'play') && !fixture.receipt;
       fixture.receipt = { key, body, response };
       return loseAcknowledgement ? unavailable : { ...response, headers };
     },

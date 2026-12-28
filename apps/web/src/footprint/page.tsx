@@ -1,4 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { DurationFields } from './duration';
+import { ActivityMonth } from './period';
 import { LauncherImport } from './launcher-import';
 import { AppliedFilters, roleLabel } from './filters';
 import { LockKeyhole, Plus } from 'lucide-react';
@@ -108,6 +110,7 @@ function timestamp(instant: string) {
 }
 
 function RecordForm({
+  splitDuration,
   current,
   peers,
   initial,
@@ -116,6 +119,7 @@ function RecordForm({
   onSave,
   onClose,
 }: {
+  splitDuration: boolean;
   current: Entry | null;
   peers?: readonly string[] | undefined;
   initial: Selection;
@@ -158,7 +162,8 @@ function RecordForm({
       const day = values.get('day');
       if (kind === 'day' && typeof day === 'string' && day) body.day = day;
       const seconds = values.get('seconds');
-      if (seconds) body.durationSeconds = Number(seconds);
+      const minutes = values.get('minutes');
+      if (minutes || seconds) body.durationSeconds = Number(minutes) * 60 + Number(seconds);
       setInvalid(false);
       onSave(
         current
@@ -249,25 +254,35 @@ function RecordForm({
             <Input type="date" name="day" required defaultValue={current?.day} disabled={busy} />
           </label>
         )}
-        <label className="grid gap-1">
-          {m.footprint_seconds()}
-          <Input
-            type="number"
-            name="seconds"
-            min="0"
-            max="2678400"
-            step="1"
-            required={kind === 'duration'}
-            defaultValue={current?.durationSeconds}
-            disabled={busy}
-          />
-        </label>
+        {splitDuration ? (
+          <DurationFields seconds={current?.durationSeconds} required={kind === 'duration'} disabled={busy} />
+        ) : (
+          <label className="grid gap-1">
+            {m.footprint_seconds()}
+            <Input
+              type="number"
+              name="seconds"
+              min="0"
+              max="2678400"
+              step="1"
+              required={kind === 'duration'}
+              defaultValue={current?.durationSeconds}
+              disabled={busy}
+            />
+          </label>
+        )}
       </div>
       {current && (
         <details ref={roles} className="space-y-3">
           <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium">
             {m.footprint_change_subjects()}
           </NativeDisclosureSummary>
+          {initial.targetId && selection.targetId?.id === initial.targetId.id && (
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              {m.footprint_target()} · {initial.targetId.title}
+              <ResourceIdentifier value={initial.targetId.id} label={m.footprint_target()} />
+            </p>
+          )}
           <RolePickers value={selection} change={setSelection} disabled={busy} />
         </details>
       )}
@@ -278,6 +293,13 @@ function RecordForm({
               selection[role] && (
                 <span key={role}>
                   {roleLabel(role)} · {selection[role].title}
+                  {role === 'targetId' && initial.targetId && selection[role].id !== initial.targetId.id && (
+                    <span className="inline-flex items-center gap-1 px-1">
+                      <ResourceIdentifier value={initial.targetId.id} peers={[selection[role].id]} />
+                      →
+                      <ResourceIdentifier value={selection[role].id} peers={[initial.targetId.id]} />
+                    </span>
+                  )}
                 </span>
               ),
           )}
@@ -552,7 +574,12 @@ export function FootprintPage({
   navigate: (address: FootprintAddress) => Promise<void>;
   reload: () => Promise<void>;
 }) {
-  const { titles } = data.page;
+  const { titles, entries } = data.page;
+  const firstDay = entries[0]?.startedAt ?? entries[0]?.day;
+  const overLimit =
+    address.fromDay &&
+    address.beforeDay &&
+    Date.parse(address.beforeDay) - Date.parse(address.fromDay) > 366 * 86_400_000;
   const peers = identityPeers(
     data.page.entries,
     (entry) => entry.id,
@@ -741,6 +768,15 @@ export function FootprintPage({
       if (!request.signal.aborted) setPending(false);
     }
   }
+  async function turnPage(cursor?: string) {
+    await navigate({ ...address, cursor, add: undefined });
+    // The new route replaces the pager. Resume at its results, after the applied filters.
+    if (document.activeElement === document.body || document.activeElement?.id === 'main-content') {
+      const heading = document.getElementById('footprint-timeline');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'start' });
+    }
+  }
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -793,6 +829,7 @@ export function FootprintPage({
       {editor && (
         <RecordForm
           key={editor === 'new' ? 'new' : editor.id}
+          splitDuration={!!address.targetId}
           current={editor === 'new' ? null : editor}
           peers={editor === 'new' ? undefined : peers.get(editor.id)}
           initial={selected(editor === 'new' ? address : editor, titles)}
@@ -832,7 +869,7 @@ export function FootprintPage({
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-6">
         {filtered && (
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 text-sm">
             <AppliedFilters address={address} titles={titles} disabled={browsingDisabled} navigate={navigate} />
@@ -892,9 +929,12 @@ export function FootprintPage({
             </Button>
           </form>
         </details>
+        {address.targetId && (
+          <ActivityMonth address={address} occurrence={firstDay} disabled={browsingDisabled} navigate={navigate} />
+        )}
         {data.totals?.length !== 0 && (
           <section className="min-w-0 has-[details[open]]:basis-full" aria-labelledby="footprint-totals">
-            <details open={data.totals === null}>
+            <details open={!!address.targetId || data.totals === null}>
               <NativeDisclosureSummary
                 id="footprint-totals"
                 className="ui-control cursor-pointer content-center text-sm font-medium"
@@ -903,10 +943,10 @@ export function FootprintPage({
               </NativeDisclosureSummary>
               {data.totals === null ? (
                 <p role="status" className="text-sm text-muted-foreground">
-                  {m.footprint_totals_unavailable()}
+                  {overLimit ? m.footprint_review_limit() : m.footprint_totals_unavailable()}
                 </p>
               ) : (
-                <ul className="flex flex-wrap gap-x-10 gap-y-3">
+                <ul className="flex flex-wrap gap-x-10 gap-y-3 pt-1">
                   {data.totals.map((total) => (
                     <li key={total.measurement} className="min-w-0 space-y-1">
                       <div className="text-sm text-muted-foreground">
@@ -915,7 +955,7 @@ export function FootprintPage({
                       <strong className="text-xl font-semibold leading-tight tabular-nums">
                         {total.measuredEntries === '0' ? m.footprint_unknown_duration() : duration(total.seconds)}
                       </strong>
-                      {total.entries !== total.measuredEntries && (
+                      {(address.targetId || total.entries !== total.measuredEntries) && (
                         <p className="text-sm text-muted-foreground">
                           {m.footprint_measured({ measured: total.measuredEntries, count: total.entries })}
                         </p>
@@ -924,7 +964,10 @@ export function FootprintPage({
                   ))}
                 </ul>
               )}
-            </details>{' '}
+              {address.targetId && data.totals && address.fromDay && address.beforeDay && (
+                <p className="mt-2 text-sm text-muted-foreground">{m.footprint_review_days()}</p>
+              )}
+            </details>
           </section>
         )}
         {address.targetId && (
@@ -937,15 +980,20 @@ export function FootprintPage({
         )}
       </div>
       <section className="space-y-2 border-t pt-4" aria-labelledby="footprint-timeline">
-        <h2
-          ref={timeline}
-          tabIndex={-1}
-          id="footprint-timeline"
-          aria-describedby={correction && !failure && !corrected ? messageId : undefined}
-          className="scroll-mt-24 text-xl font-semibold"
-        >
-          {m.footprint_timeline()}
-        </h2>
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2
+            ref={timeline}
+            tabIndex={-1}
+            id="footprint-timeline"
+            aria-describedby={correction && !failure && !corrected ? messageId : undefined}
+            className="scroll-mt-24 text-xl font-semibold"
+          >
+            {m.footprint_timeline()}
+          </h2>
+          {address.targetId && (address.cursor || data.page.next) && (
+            <p className="text-sm text-muted-foreground">{m.footprint_review_window({ count: entries.length })}</p>
+          )}
+        </div>
         {correction && !failure && (
           <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
             <span id={messageId}>{corrected ? m.rwfootlocate_saved() : m.rwfootlocate_missing()}</span>
@@ -1024,6 +1072,7 @@ export function FootprintPage({
                               key={role}
                               to="/my/footprints"
                               disabled={browsingDisabled}
+                              replace={!!address.targetId}
                               search={updatedFilters(address, { [role]: id })}
                               className="ui-touch-target inline-flex items-center underline underline-offset-4"
                             >
@@ -1078,7 +1127,7 @@ export function FootprintPage({
               type="button"
               variant="outline"
               disabled={browsingDisabled}
-              onClick={() => void navigate({ ...address, cursor: undefined, add: undefined })}
+              onClick={() => void turnPage()}
             >
               {m.footprint_first()}
             </Button>
@@ -1089,7 +1138,7 @@ export function FootprintPage({
               type="button"
               variant="outline"
               disabled={browsingDisabled}
-              onClick={() => void navigate({ ...address, cursor: data.page.next ?? undefined, add: undefined })}
+              onClick={() => void turnPage(data.page.next ?? undefined)}
             >
               {m.footprint_next()}
             </Button>

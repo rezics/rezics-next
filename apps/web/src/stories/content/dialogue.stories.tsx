@@ -86,11 +86,11 @@ const replies: Conversation = {
   ],
 };
 
-type Scenario = 'replies' | 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain' | 'lost-create';
+type Scenario = 'replies' | 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain' | 'lost-create' | 'find';
 
 function setup(scenario: Scenario) {
   const drafts: ConversationDraft[] = Array.from(
-    { length: scenario === 'empty' ? 0 : scenario === 'long' ? 33 : titles.length },
+    { length: scenario === 'empty' ? 0 : scenario === 'find' ? 36 : scenario === 'long' ? 33 : titles.length },
     (_, i) => ({
       id: id(i),
       revisionId: crypto.randomUUID(),
@@ -99,6 +99,48 @@ function setup(scenario: Scenario) {
       conversation: { ...exchange, title: titles[i] ?? (i === 32 ? 'Last crossing to Iceland' : 'Logbook ' + (i + 1)) },
     }),
   );
+  if (scenario === 'find') {
+    for (const [i, draft] of drafts.slice(32).entries()) {
+      draft.conversation = {
+        ...replies,
+        title: 'Restoring the harbour map',
+        source: i === 0 ? 'Claude' : 'ChatGPT',
+        messages: [
+          ...replies.messages.slice(0, 39),
+          {
+            ...exchange.messages[0]!,
+            parentId: 'log-38',
+            body: fromMarkdown('Which pier is still in use? >!Moon arch!<'),
+          },
+          {
+            ...exchange.messages[1]!,
+            body: fromPlainText(
+              i === 0
+                ? 'The east pier closed.'
+                : i === 2
+                  ? 'The moon arch fell during a storm.'
+                  : 'The moon arch was marked on an earlier chart.',
+            ),
+          },
+          { ...exchange.messages[2]!, body: fromPlainText('The label has faded.') },
+          { ...exchange.messages[3]!, body: fromPlainText('Try the west pier.') },
+          {
+            ...replies.messages[43]!,
+            createdAt: '2025-03-12T04:12:00Z',
+            body: fromPlainText(
+              i === 0
+                ? 'The stone gate is gone.'
+                : i === 2
+                  ? 'The moon arch was rebuilt in 1910.'
+                  : 'The moon arch marks the ferry stop. The second moon arch marks the survey pier.',
+            ),
+          },
+        ],
+      };
+    }
+  }
+  let failedRead = false;
+  let previousReads = 0;
   if (scenario === 'lost-create') {
     // The recovered import has the same title and message count as both earlier drafts.
     for (const draft of drafts.slice(1, 3)) draft.conversation.messages = exchange.messages.slice(0, 2);
@@ -130,6 +172,16 @@ function setup(scenario: Scenario) {
     const [, key, command] = url.pathname.slice(path.length).split('/');
     const draft = drafts.find((row) => row.id === key);
     if (request.method === 'GET') {
+      if (scenario === 'find' && key === id(34) && draft && !failedRead) {
+        failedRead = true;
+        draft.revisionId = crypto.randomUUID();
+        draft.conversation.title = 'Restoring the harbour map, storm notes';
+        return Response.json({}, { status: 503 });
+      }
+      if (scenario === 'find' && key === id(35) && draft && previousReads++ === 1) {
+        draft.revisionId = crypto.randomUUID();
+        draft.conversation = exchange;
+      }
       if (key) return draft ? Response.json(draft) : missing();
       const offset = url.searchParams.get('cursor') === 'next' ? 32 : 0;
       return Response.json({
@@ -251,6 +303,7 @@ export const Library = visit(studioHref);
 export const SavedDraft = visit(saved);
 export const CompareBranches = visit(saved, 'replies');
 export const Empty = visit(studioHref, 'empty');
+export const FindDrafts = visit(studioHref, 'find');
 export const MoreDrafts = visit(studioHref, 'long');
 export const Conflict = visit(saved, 'stale');
 export const InterruptedSave = visit(saved, 'uncertain');
