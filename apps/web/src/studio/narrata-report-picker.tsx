@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CircleCheck, ListChecks, Play, TriangleAlert } from 'lucide-react';
 import { replayTrial, saveLimits, type TrialProblem } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -12,6 +12,7 @@ import { ReportSteps } from './narrata-report-view';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialBinding, TrialBook } from './narrata-trial-session';
 
+// Four worst-case files fit the 512 recorded moves available in one inspection.
 const maxReports = 4;
 type ReportFile = { id: number; name: string; data: Awaited<ReturnType<typeof readReport>> };
 type Result = { problem: TrialProblem | undefined; playable: boolean };
@@ -50,6 +51,15 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
   const trial = trialCopy(locale);
   const [full, setFull] = useState(false);
   const { files, checked } = list;
+  const label = useId();
+  const action = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // The fieldset disables controls during private reads. Restore a useful tab position.
+    if (document.activeElement !== document.body) return;
+    const target = action.current && !action.current.disabled ? action.current : input.current;
+    target?.focus({ preventScroll: true });
+  }, [list]);
   const multiple = files.length > 1;
   const limit =
     copy.limit + ' · ' + trial.step + ' × ' + saveLimits.trialVisits + ' · ' + saveLimits.trialBytes / 1024 + ' KiB';
@@ -59,15 +69,15 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
     (prior.local.body !== binding.local.body ||
       prior.outline.revision !== binding.outline.revision ||
       prior.local.exact.revisionId !== binding.local.exact.revisionId);
-  function add(input: HTMLInputElement) {
-    if (!input.files?.length) return;
-    if (input.files.length + files.length > maxReports) {
-      input.value = '';
+  function add(picker: HTMLInputElement) {
+    if (!picker.files?.length) return;
+    if (picker.files.length + files.length > maxReports) {
+      picker.value = '';
       setFull(true);
       return;
     }
-    const chosen = Array.from(input.files);
-    input.value = '';
+    const chosen = Array.from(picker.files);
+    picker.value = '';
     setFull(false);
     run(async (signal) => {
       const next = [...files];
@@ -92,6 +102,7 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
         <label className="grid min-w-0 gap-2">
           {files.length ? copy.add + ' · ' + files.length + '/' + maxReports : copy.load}
           <Input
+            ref={input}
             type="file"
             multiple
             className="ui-control min-w-0"
@@ -119,6 +130,7 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
               type="button"
               className="ui-control"
               disabled={!files.some((f) => typeof f.data === 'object')}
+              ref={action}
               onClick={check}
             >
               <ListChecks aria-hidden />
@@ -145,9 +157,15 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
           const report = typeof data === 'object' ? data : undefined;
           const details = report && <ReportSteps report={report} locale={locale} book={undefined} />;
           return (
-            <li key={id} className="grid min-w-0 items-start gap-2 py-3 wrap-anywhere md:grid-cols-[1fr_auto] md:gap-4">
+            <li
+              key={id}
+              className={
+                'grid min-w-0 items-start gap-2 py-3 wrap-anywhere md:gap-4 ' +
+                (multiple ? 'md:grid-cols-[1fr_auto]' : 'md:grid-cols-2 md:grid-rows-[auto_1fr]')
+              }
+            >
               <div className="grid min-w-0 gap-2">
-                <h2 className="font-medium">
+                <h2 id={label + id} className="font-medium">
                   {i + 1} · <bdi>{name}</bdi>
                 </h2>
                 {typeof data === 'string' && (
@@ -191,6 +209,7 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
                     variant={multiple ? 'outline' : 'default'}
                     className="ui-control"
                     disabled={!!stale}
+                    aria-describedby={label + id}
                     data-report={id}
                     onClick={() => replay(report)}
                   >
@@ -200,6 +219,7 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
                 )}
                 <Button
                   type="button"
+                  aria-describedby={label + id}
                   variant="ghost"
                   className="ui-control"
                   onClick={() => {
@@ -209,13 +229,20 @@ export function ReportPicker({ binding, list, update, run, fresh, replay, close 
                 >
                   {copy.remove}
                 </Button>
+                {!multiple && (
+                  <Button type="button" variant="outline" className="ui-control" onClick={close}>
+                    {m.action_cancel({}, { locale })}
+                  </Button>
+                )}
               </div>
-              {!multiple && details}
+              {!multiple && details && (
+                <div className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">{details}</div>
+              )}
             </li>
           );
         })}
       </ol>
-      {!multiple && (
+      {!files.length && (
         <Button type="button" variant="outline" className="ui-control w-fit" onClick={close}>
           {m.action_cancel({}, { locale })}
         </Button>
