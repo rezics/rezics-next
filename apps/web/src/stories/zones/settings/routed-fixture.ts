@@ -97,11 +97,12 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       }),
     );
     const { labels, primaryLanguage, headerMode, avatar, headerArtwork } = home.zone;
+    if (primaryLanguage === null) throw new Error('The recorded Zone has no disclosed primary language');
     const configuration: ZoneConfiguration = {
       labels,
       pages,
       scope: initialScope,
-      ...(primaryLanguage ? { primaryLanguage } : {}),
+      primaryLanguage,
       ...(headerMode ? { headerMode } : {}),
       ...(avatar ? { avatarMediaId: avatar.id } : {}),
       ...(headerArtwork ? { headerArtworkMediaId: headerArtwork.id } : {}),
@@ -280,7 +281,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         const navigation = configuration.pages.map(({ route }) => ({ route }));
         state.configuration = configuration;
         state.mounts = mounts;
-        state.zone = { ...state.zone, labels, primaryLanguage: primaryLanguage ?? null, navigation };
+        state.zone = { ...state.zone, labels, primaryLanguage, navigation };
         if (headerMode) state.zone.headerMode = headerMode;
         else delete state.zone.headerMode;
         if (state.zone.avatar?.id !== configuration.avatarMediaId) delete state.zone.avatar;

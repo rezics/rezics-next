@@ -404,6 +404,7 @@ function pageResponse() {
       id: zoneId,
       revision: '1',
       labels: { en: 'Field Notes' },
+      primaryLanguage: 'en',
       visibility: 'public',
       appearance: {},
       navigation: [],

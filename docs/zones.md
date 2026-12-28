@@ -130,8 +130,8 @@ criteria reach each API. [Realm browsing](../apps/web/src/community/realm-discov
 anonymous `zone:read` decision, requires current public visibility and a readable name, and lists
 Zones whose current home document can be opened without a source read. Deleted, unlisted, private
 and withheld homes are excluded. The closed response is
-`{ zones: [{ id, labels, primaryLanguage?, introductions?, sections }], next }`.
-Label redaction and primary-language omission or withholding follow the native Zone shell. Web uses
+`{ zones: [{ id, labels, primaryLanguage, introductions?, sections }], next }`.
+The directory uses the shell’s disclosed labels and reports a withheld language as `null`. Web uses
 the existing Zone name selection and links directly to the native Zone home.
 
 The optional `primaryLanguage` filter accepts an exact supported UI locale. It matches the current

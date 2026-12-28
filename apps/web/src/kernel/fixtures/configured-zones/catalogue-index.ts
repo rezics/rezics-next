@@ -1,4 +1,4 @@
-import { zonePrimaryLanguage, type CompositionNode, type ZoneConfiguration } from '@rezics/composition';
+import type { CompositionNode, ZoneConfiguration } from '@rezics/composition';
 
 const byName = { en: 'By title', ja: 'タイトル順', 'zh-Hant': '依名稱排序' };
 const byCollections = { en: 'Most collected', ja: 'コレクション数順', 'zh-Hant': '依收藏數排序' };
@@ -22,16 +22,17 @@ export function catalogueIndexZoneConfiguration({
   zoneId,
   sinceYear,
   labels,
+  primaryLanguage,
   features = [],
 }: {
   source: IndexSource;
   zoneId?: string;
   sinceYear?: number;
   labels: ZoneConfiguration['labels'];
+  primaryLanguage: ZoneConfiguration['primaryLanguage'];
   features?: readonly { label: ZoneConfiguration['labels']; zoneId: string }[];
 }): ZoneConfiguration {
-  const primaryLanguage = zonePrimaryLanguage({ labels });
-  if (!primaryLanguage) throw new TypeError('A catalogue index needs a name');
+  if (!labels[primaryLanguage]?.trim()) throw new TypeError('A catalogue index needs a name');
   const base = zoneId ? '/zones/' + encodeURIComponent(zoneId) : undefined;
   const condition = { statement: { property: source.property, in: [source.subjectId] } };
   const about =

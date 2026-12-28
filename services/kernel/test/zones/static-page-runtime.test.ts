@@ -153,6 +153,7 @@ test('a published configured static Zone route serves its exact common page and 
     revision,
     visibility: 'public',
     labels: configured.labels,
+    primaryLanguage: configured.primaryLanguage,
     appearance: { density: 'compact', radius: 'lg' },
     navigation: configured.pages.map(({ route }) => ({ route })),
   });
@@ -258,8 +259,7 @@ test('static Zone reads preserve withheld route concealment and fresh authorizat
     visibility: 'private',
   });
   expect(source.status, JSON.stringify(source.body)).toBe(201);
-  const base = createBody();
-  const input = { ...base, configuration: { ...base.configuration, primaryLanguage: 'en' as const } };
+  const input = createBody();
   input.configuration.scope = [];
   input.configuration.pages = [
     {

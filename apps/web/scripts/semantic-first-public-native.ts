@@ -1,7 +1,7 @@
 import type { WalkStackOrigins } from './walk-origins.ts';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { type CompositionDocument, type ZoneStarter } from '@rezics/composition';
+import { type CompositionDocument, type ZoneConfiguration } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { slug } from '@rezics/definitions/slug';
 import bookStarter from '../../../packages/definitions/presentation/book/zone.json';
@@ -97,8 +97,8 @@ export function staticPage(text: string): CompositionDocument {
   };
 }
 
-export function staticZone(label: string, home: string, about: string): ZoneStarter {
-  const configuration = structuredClone(bookStarter) as ZoneStarter;
+export function staticZone(label: string, home: string, about: string): ZoneConfiguration {
+  const configuration: ZoneConfiguration = { ...structuredClone(bookStarter), primaryLanguage: 'en' };
   configuration.scope = [];
   configuration.labels = { ...configuration.labels, en: label, 'zh-Hant': label, ja: label };
   configuration.pages = [
@@ -386,7 +386,7 @@ export async function saveZoneConfiguration(
   bearer: string,
   id: string,
   revision: string,
-  configuration: ZoneStarter,
+  configuration: ZoneConfiguration,
 ) {
   const saved = await call('PUT', `/v1/zones/${id}/configuration`, {
     bearer,

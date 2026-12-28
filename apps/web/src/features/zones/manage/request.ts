@@ -113,11 +113,14 @@ export async function createOwnedZone(
   command: CreateCommand,
   expected?: OwnerReadObservation,
 ): Promise<CommandOutcome> {
-  const configuration: ZoneConfiguration | undefined = command && copyStarter(command.starter);
+  const starter = command && copyStarter(command.starter);
   const fields = command ? invalidLabels(command.labels, command.primaryLanguage) : [];
-  if (!configuration || !/^[0-9a-f-]{36}$/.test(command.key) || fields.length) return { kind: 'invalid', fields };
-  configuration.labels = { ...command.labels };
-  if (command.primaryLanguage !== undefined) configuration.primaryLanguage = command.primaryLanguage;
+  if (!starter || !/^[0-9a-f-]{36}$/.test(command.key) || fields.length) return { kind: 'invalid', fields };
+  const configuration: ZoneConfiguration = {
+    ...starter,
+    labels: { ...command.labels },
+    primaryLanguage: command.primaryLanguage,
+  };
   return asViewer(
     request,
     env,
@@ -148,10 +151,7 @@ export async function duplicateOwnedZone(
     request,
     env,
     async (authorization): Promise<CommandOutcome> => {
-      const fields =
-        command?.primaryLanguage === undefined
-          ? ['/configuration/primaryLanguage']
-          : invalidLabels(command.labels, command.primaryLanguage);
+      const fields = invalidLabels(command?.labels, command?.primaryLanguage);
       if (!validRevisionCommand(command) || fields.length) return { kind: 'invalid', fields };
       const { id, revision, key, labels, primaryLanguage } = command;
       const headers = { authorization, 'if-match': `"${revision}"`, 'idempotency-key': JSON.stringify(key) };

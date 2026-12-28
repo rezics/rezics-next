@@ -21809,7 +21809,6 @@
   "zone_name_fallback": "Le nom dans la langue du lecteur est affiché s’il existe ; sinon, le nom principal est utilisé.",
   "zone_name_invalid": "Saisissez un nom en {language} de 1 à 80 caractères, sans balisage ni caractères de contrôle.",
   "zone_name_language": "Langue du nom principal",
-  "zone_name_legacy": "Modifier un nom définit la langue sélectionnée comme langue principale.",
   "zone_name_primary": "Nom principal",
   "zone_name_remove": "Supprimer la traduction en {language}",
   "zone_name_translations": "Traductions facultatives",

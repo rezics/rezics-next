@@ -198,6 +198,7 @@ test.each([
     visibility: 'public',
     revision: '1',
     labels: { en: 'Books' },
+    primaryLanguage: 'en',
     navigation: [{ route }],
     appearance: {},
   };
