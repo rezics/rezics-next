@@ -75,6 +75,7 @@ export function SeriesReading({
   const bar = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const phrase = lookup?.selected?.index === index && lookup.selected.block === block ? lookup.phrase : null;
+  const returnLabel = lookup ? m.knowledge_find_return() : m.knowledge_series_contents();
   const last = index === count - 1;
 
   const retry = useCallback(() => {
@@ -193,7 +194,12 @@ export function SeriesReading({
       >
         <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => navigate(null)}>
           <ListOrdered aria-hidden />
-          {lookup ? m.knowledge_find_return() : m.knowledge_series_contents()}
+          {lookup && (
+            <span aria-hidden className="sm:hidden">
+              {m.search_results()}
+            </span>
+          )}
+          <span className={lookup ? 'sr-only sm:not-sr-only' : undefined}>{returnLabel}</span>
         </Button>
         <span className="me-auto text-sm tabular-nums text-muted-foreground">
           {m.knowledge_series_position({ current: index + 1, count })}
@@ -217,7 +223,9 @@ export function SeriesReading({
         )}
       </div>
       <header className="space-y-3">
-        {note && block && selected === -1 && <p role="status">{m.knowledge_backlinks_missing()}</p>}
+        {note && block && selected === -1 && (
+          <p role="status">{phrase ? m.guide_stale_results() : m.knowledge_backlinks_missing()}</p>
+        )}
         <PageHeading
           tabIndex={-1}
           className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
@@ -269,7 +277,7 @@ export function SeriesReading({
           className={knowledgeControl + ' ms-auto'}
           onClick={() => navigate(last ? null : index + 1)}
         >
-          {last ? (lookup ? m.knowledge_find_return() : m.knowledge_series_contents()) : m.knowledge_series_next()}
+          {last ? returnLabel : m.knowledge_series_next()}
           {last ? <ListOrdered aria-hidden /> : <ArrowRight aria-hidden />}
         </Button>
       </nav>

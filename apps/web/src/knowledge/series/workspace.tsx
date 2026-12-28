@@ -108,6 +108,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
       });
   }
 
+  const noMatches = lookup && notes.every((row) => row.matches?.count === 0);
   const complete = notes.length >= 2 && notes.every((note) => note.summary);
   const share =
     mode === 'review' && complete
@@ -291,9 +292,11 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         <PageHeading tabIndex={-1}>
           {mode === 'review' ? m.knowledge_series_review() : m.knowledge_series_title()}
         </PageHeading>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">
-          {editing ? m.knowledge_series_intro() : m.knowledge_series_reader()}
-        </p>
+        {!lookup && (
+          <p className="max-w-prose leading-relaxed text-muted-foreground">
+            {editing ? m.knowledge_series_intro() : m.knowledge_series_reader()}
+          </p>
+        )}
       </header>
       {mounted && mode === 'read' && hash && !selected && <p role="status">{m.knowledge_series_position_changed()}</p>}
       {mode === 'read' && <FindForm phrase={lookup?.phrase ?? ''} busy={busy} apply={searchNotes} />}
@@ -301,9 +304,11 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         <p role="status" className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
           <bdi>{m.search_context_query({ query: lookup.phrase })}</bdi>
           <span className="text-muted-foreground">
-            {notes.some((row) => row.failure)
-              ? m.knowledge_body_checked({ count: notes.filter((row) => row.matches).length })
-              : m.reader_find_count({ count: notes.reduce((total, row) => total + (row.matches?.count ?? 0), 0) })}
+            {noMatches
+              ? m.knowledge_backlinks_none()
+              : notes.some((row) => row.failure)
+                ? m.knowledge_body_checked({ count: notes.filter((row) => row.matches).length })
+                : m.reader_find_count({ count: notes.reduce((total, row) => total + (row.matches?.count ?? 0), 0) })}
           </span>
         </p>
       )}
@@ -327,8 +332,14 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
               <div className="min-w-0 grow">
                 {original && <p className="text-sm font-medium">{m.knowledge_series_changed()}</p>}
                 {summary ? (
-                  <div className="min-w-0 space-y-1">
-                    <h2 className="text-lg font-semibold leading-snug">
+                  <div
+                    className={
+                      matches?.count === 0
+                        ? 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-muted-foreground'
+                        : 'min-w-0 space-y-1'
+                    }
+                  >
+                    <h2 className={matches?.count === 0 ? 'text-sm font-medium' : 'text-lg font-semibold leading-snug'}>
                       {lookup ? (
                         <bdi>{summary.title}</bdi>
                       ) : editing ? (
@@ -358,9 +369,10 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
                       peers={peers}
                       {...(original ? { publications } : {})}
                     />
-                    {matches && lookup ? (
+                    {noMatches ? null : matches && lookup ? (
                       <Matches
                         result={matches}
+                        selected={lookup.selected?.index === index ? lookup.selected.block : undefined}
                         phrase={lookup.phrase}
                         busy={busy}
                         select={(block) => {
