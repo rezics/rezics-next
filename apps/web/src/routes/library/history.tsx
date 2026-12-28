@@ -18,8 +18,8 @@ export const Route = createFileRoute('/library/history')({
   },
   validateSearch: diaryRouteSearch,
   loaderDeps: ({ search }) => {
-    const { cursor, startAt, year, month, snapshot } = diarySearch(search);
-    return { cursor, startAt, year, month, snapshot };
+    const { cursor, startAt, year, month, snapshot, review } = diarySearch(search);
+    return { cursor, startAt, year, month, snapshot, review };
   },
   loader: ({ deps }) => readPrivateDiary({ data: deps }),
   staleTime: 0,
