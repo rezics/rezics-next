@@ -121,7 +121,8 @@ original amount. The checklist never creates a candidate, saves automatically or
 From **Ingredients → Cooking checklist** on a Global recipe, open the checklist under
 **Selected now**. Choose servings or a family version, then **Cook step by step**. Use the
 large **Previous** and **Next** controls or the left and right arrow keys. **All steps**
-lets you jump directly to a numbered instruction, including a second identical paragraph.
+lets you jump directly to a numbered instruction, including a
+[second identical paragraph](../research/product-visits/cookmode.md).
 Check off ingredients here or in the ordinary checklist. They share one set of checks.
 
 - The guide shows the selected instruction text as written. Ingredient amounts cover
@@ -133,20 +134,32 @@ Check off ingredients here or in the ordinary checklist. They share one set of c
   visiting the shopping list keep the place in this reading. **Start over** starts at the
   first instruction for this visit. **Finish** closes the guide and clears this recipe's
   place. It leaves ingredient checks alone.
-- **Save step in tab** replaces the one bookmark in this tab. It saves only the reader
-  and source identifiers and the step location. **Clear saved step** removes it without
-  moving. On a fresh visit the bookmark restores no amounts, notes or checks. Choose
-  servings again and reopen a [family version](#compare-family-versions) if needed.
-  Storage failure still permits pausing during the visit. A changed reading requires a
-  fresh choice. See the [repeated instruction example](../research/product-visits/cookmode.md).
+- **Save dish in tab** keeps this step, the serving count, checked occurrences and the
+  active version's letter and numeric adjustments. **Update saved dish** replaces just
+  this recipe's saved choices. Use it after changes before switching dishes. To keep
+  both drafts, names and family notes, [download them](#compare-family-versions).
+- Pause and expand **Saved dishes** in the checklist. Follow another recipe's title,
+  open its checklist and choose **Resume saved dish**. The summary shows the saved
+  step, version, servings when present and check count. The checklist initially shows
+  the current source. Resume applies the saved choices together once the method loads.
+  If you start editing first, the guide uses your current choices. See the
+  [two-dish example](../research/product-visits/cookreturn.md).
+- **Forget** removes one saved dish, even when the recipe is unavailable. **Forget dish**
+  in the guide also leaves the open checklist alone. The tab holds up to eight dishes per
+  signed-in reader or guest, one per recipe. Forget one to free space. If storage fails,
+  pause still works in the open reading. Names, notes and source text stay out of tab
+  storage. Expanding the list requests public titles in one batch for the other dishes.
+  Only currently labelled recipes at their original address get links.
 - Opening the guide reads one public document on demand for the selected statement.
   Verify its identity, language, availability and digest against the current Subject.
   Use the same identified text paragraphs as the recipe overview. If a block or inline
   object prevents a complete plain-text reading, use the original recipe. A failed
   document request offers retry. A missing method leaves the ingredient list alone.
-  A bookmark must match the viewer, Subject, revision, selected statement, digest
-  and language-specific block. Discard the mounted guide with its checklist on a new
-  reading. No polling, automatic storage, background timers or catalogue writes.
+  A saved dish must match the reader, Subject, revision, selected statement, digest,
+  language-specific block and ordinal, yield, preview completeness and ordered visible
+  ingredient statements with their scaling eligibility. A change requires a fresh choice.
+  Discard the mounted guide with its checklist on a new reading. No polling, automatic
+  saves, background timers or catalogue writes.
 
 ### Compare family versions
 
