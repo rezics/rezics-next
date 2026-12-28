@@ -46,12 +46,12 @@ import { readPartition } from '../partition/partition.ts';
 import { withConnection } from '../database/pool.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
-import { isStoredRatingUnit, ratingQuestionHistogramIndex } from '../rating/question-scale.ts';
+import { isStoredRatingUnit } from '../rating/question-scale.ts';
 import { automaticReviewTags, requireReviewTags } from './review-tags.ts';
 import { MAX_REVIEW_CITATIONS, type StoredReviewCitations } from './review-citations.ts';
-import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
-import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
-import questionScaleRead from '../rating/question-scale-read.sql';
+import { readVisibleRatingQuestion } from '../rating/index.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
+import { checkReviewCitationScale } from '../rating/review-citation.ts';
 import {
   discoveryText,
   InvalidDocumentError,
@@ -261,16 +261,9 @@ async function currentReviewCitation(
   });
   if (!row || row.units === null || Number(row.units) !== citation.units || Number(row.revision) !== citation.revision)
     throw new InvalidDocumentError('Vote citation does not match the author’s current vote');
-  const questionRoute = routeOf(citation.questionId)!;
-  const scale = await questionScaleRead.run(await partitionReadClient(tx, partitionOf(questionRoute)), {
-    question_id: citation.questionId,
-  });
-  if (!scale) throw new InvalidDocumentError('Vote citation question is unavailable');
-  try {
-    ratingQuestionHistogramIndex(scale, citation.units);
-  } catch {
-    throw new InvalidDocumentError('Vote citation is outside its question scale');
-  }
+  const scale = await checkReviewCitationScale(tx, citation.questionId, citation.units);
+  if (scale === 'unavailable') throw new InvalidDocumentError('Vote citation question is unavailable');
+  if (scale === 'outside') throw new InvalidDocumentError('Vote citation is outside its question scale');
   return citation;
 }
 function postgresConstraint(error: unknown): string | undefined {

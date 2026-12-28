@@ -6,7 +6,7 @@ import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavai
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';
 import { routeOf } from '../route/route.ts';
-import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
+import { readVisibleRatingQuestion } from '../rating/index.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { readSubjectMarker } from '../semantic/subject-marker.ts';
 import type { ReadContext } from './model.ts';

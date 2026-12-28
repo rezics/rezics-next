@@ -41,10 +41,10 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../t
 import { createRealmRatingQuestion, QuestionDefinitionInvalidError } from './question-authoring.ts';
 import {
   questionDirectoryAuthority,
-  ratingQuestionView,
   readVisibleRatingQuestion,
   readSelectedQuestionDirectory,
 } from './question-directory.ts';
+import { ratingQuestionView } from './question-view.ts';
 import { readWorkQuestionDirectory } from './work-question-directory.ts';
 import { updateQuestionLabel, readQuestionLabel, readQuestionLabelHistory } from './question-label.ts';
 import { readQuestionManagementPage } from './question-management.ts';
@@ -57,16 +57,15 @@ import {
 import { readSubjectPublicFigure } from './public-figure-http.ts';
 import { PublicFigureSchema } from './public-figure-schema.ts';
 import { IdentityRatingAdmissionPendingError } from './vote-admission.ts';
+import { createVoteCommands, type Vote } from './votes.ts';
 import {
-  createVoteCommands,
   RatingQuestionNotFoundError,
   RatingQuestionRetiredError,
   VoteInvalidError,
   VOTE_SCOPE,
   VoteReviewStaleError,
   VoteReviewUnavailableError,
-  type Vote,
-} from './votes.ts';
+} from './own-votes-review.ts';
 import {
   CLASSIFICATION_BALLOT_READ_AGGREGATE,
   CLASSIFICATION_BALLOT_READ_OWN,

@@ -123,11 +123,13 @@ preparation before receipt disclosure; private own-vote reads also recheck it. S
 its existing scope contract. Aggregate and population HTTP handlers select current readable metadata before
 reading numeric results. Low-level aggregate functions remain trusted computation ports, not disclosure ports.
 
-`readVisibleRatingQuestion` and `ratingQuestionView` in `question-directory.ts` provide exact current provenance,
-meaning, revision, grain, scale and Realm lifecycle observation for native consumers, including the rank owner. Review-context selections use
-that authority boundary on initial and continuation observations. Content point and board-page disclosure hides
-an unreadable custom question's citation while retaining the ordinarily readable post; unavailable authority
-propagates. Standard citations retain their existing behavior. Search owns query and partition coordination. See [Realm publication and ranking](realm-order.md),
+[`readVisibleRatingQuestion`](../index.ts) checks current authority on initial and continuation reads.
+[`ratingQuestionView`](../question-view.ts) projects the admitted question’s provenance, meaning,
+revision, grain, scale and Realm lifecycle for consumers including ranking. Content hides a citation to an
+unreadable custom question while keeping the readable post on point and board pages. Authority failures
+propagate. Standard citations keep their existing behavior. For a newly attached citation, Content verifies
+the author’s current vote and [Rating checks the shared question scale](../review-citation.ts) in the same command.
+Search owns query and partition coordination. See [Realm publication and ranking](realm-order.md),
 [membership repair](membership.md) and the [mounted route inventory](../../../test/kernel.test.ts).
 
 The installed client uses `createKernelClient(origin, options?)`, then

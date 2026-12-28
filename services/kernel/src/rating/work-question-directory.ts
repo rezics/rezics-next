@@ -9,7 +9,8 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import type { RatingCapabilityOptions } from './contract/capabilities.ts';
 import { prepareRealmLabels, type Access, type Actor } from './dependencies.ts';
-import { questionDirectoryAuthority, ratingQuestionView, requireRealmQuestionView } from './question-directory.ts';
+import { questionDirectoryAuthority, requireRealmQuestionView } from './question-directory.ts';
+import { ratingQuestionView } from './question-view.ts';
 import candidates from './work-question-window.sql';
 import definitions from './work-question-definitions.sql';
 

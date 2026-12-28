@@ -5,6 +5,21 @@ import reviewSlots from './own-votes-review.sql';
 
 export const VOTE_SCOPE = 'rating:vote';
 
+export class RatingQuestionNotFoundError extends Error {
+  constructor() {
+    super('Rating question not found');
+    this.name = 'RatingQuestionNotFoundError';
+  }
+}
+
+export class RatingQuestionRetiredError extends Error {
+  readonly reason = 'retired' as const;
+  constructor() {
+    super('Rating question is retired');
+    this.name = 'RatingQuestionRetiredError';
+  }
+}
+
 export class VoteInvalidError extends Error {
   constructor(readonly field: string) {
     super(`Invalid rating vote field: ${field}`);
