@@ -199,11 +199,18 @@ number of affected records before removing its answers across the file.
    A changed key can look like a new record. **Edit record** corrects incoming
    values, including obsolete choices. Editing clears that row’s picks and
    newly conflicting ones. Remapping keeps edits and clears picks.
-4. Choose fields to update. A blank or whitespace keeps the existing value.
-   Zero can replace ten. Clear fields directly in the table. Missing records
-   and notebook references stay intact. Updates work in a full table.
-   For a new row, map Title and choose **Add record** for all mapped fields.
-5. **Review changes** shows your picks. **Apply selected changes** returns to
+4. Expand **Rows with blank cells** when shown. It counts matched rows
+   where a mapped blank or whitespace keeps a saved value, including zero.
+   Even an **Unchanged** row can appear. For example, **CSV 7 · #4** means
+   the seventh data row matched record four. Check the column number, header
+   and destination field. A blank tells you nothing about why the value is
+   missing. Blocked rows, skipped columns and fields already empty stay out.
+   After correcting a key, check the list again.
+5. Choose fields to update. Zero can replace ten. Clear fields directly in
+   the table. Missing records and notebook references stay intact. Updates
+   work in a full table. For a new row, map Title and choose **Add record**
+   for all mapped fields.
+6. **Review changes** shows your picks. **Apply selected changes** returns to
    the unfiltered table. **Undo** restores rows, view, page and selection,
    retiring new numbers. Choose **Keep a copy → Include private IDs** for
    notebook references. See [station by survey day](../research/product-visits/pairedkey.md).
@@ -550,8 +557,11 @@ the preview page. A single field already fails on the second day at one station.
 Two levels of lookup preserve each cell exactly. Each record contributes
 one position to one group, even when all 200 pairs repeat. Each displayed
 conflict lists up to four positions per side. One pass over stored keys
-separates incomplete keys from absent ones. The preview and each of these
-two read-only lists show up to four records per page. Apply repeats the comparison,
+separates incomplete keys from absent ones. The CSV preview also checks
+up to 200 × 9 current mapped cells for blanks on unblocked matches before
+hiding unchanged rows. The list exposes row and field locations only.
+The [preview and its read-only lists](../../apps/web/src/knowledge/table/csv-reconcile.tsx)
+each show up to four records per page. Apply repeats the comparison,
 checks every selection and validates the full candidate. The source file
 stays local. Only applied edits enter the working table and its chosen storage.
 CSV import never looks up a notebook.
