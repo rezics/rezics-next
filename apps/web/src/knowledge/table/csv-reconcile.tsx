@@ -69,8 +69,9 @@ export function CsvReconcile({
   const selected = comparisons.filter((item) => choices.has(item.index));
   const additions = selected.filter((item) => !item.existing).length;
   const room = available(table);
+  const blocked = (item: Comparison) => !!item.block || (!!sources && !item.existing && !room);
   const counts = (items: Comparison[]) => {
-    const ready = items.filter((item) => !item.block && item.fields.length);
+    const ready = items.filter((item) => !blocked(item) && item.fields.length);
     const added = ready.filter((item) => !item.existing).length;
     return labels.updates + ' · ' + (ready.length - added) + ' / ' + labels.newRows + ' · ' + added;
   };
@@ -155,7 +156,7 @@ export function CsvReconcile({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>{counts(comparisons)}</span>
             <span>
-              {labels.blocked} · {comparisons.filter((item) => item.block).length}
+              {labels.blocked} · {comparisons.filter(blocked).length}
             </span>
             <span>
               {memo?.absent ?? labels.absent} · {absent}

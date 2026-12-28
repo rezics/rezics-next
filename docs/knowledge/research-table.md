@@ -40,8 +40,10 @@ number of affected records before removing its answers across the file.
    the revision. Those two timestamps are in UTC. Two stations can have the
    same heading. Check matching answers before counting both.
 3. Check memos with the same prompts in the same order. Clear your picks to
-   switch to a different set of prompts. In **Map columns**, keep Observation
-   time as Title or choose another title. Map at least one answer. For a
+   switch to a different set of prompts. In **Map columns**, an empty table
+   starts with Observation time as Title. In a populated table, choose
+   **Append as new records** under **Match by** and map a title, or
+   [compare corrections](#compare-corrected-memos). Map at least one answer. For a
    [river survey](../research/product-visits/memosheet.md), assign Station to
    Source or page, Fish to **New count property** and Notes to Finding.
    Next time, choose the existing Fish property.
@@ -54,6 +56,30 @@ number of affected records before removing its answers across the file.
    Fish, open [Totals](#reconcile-totals) and follow the sum to a record.
    Keep a table JSON copy to retain your work. Memos stay unchanged.
    The table keeps no source IDs, tags, pins or capture and save times.
+
+## Compare corrected memos
+
+1. Keep a table JSON copy first. Choose **Import rows → Choose memo JSON**
+   and select the corrected reports. File positions identify the memos in
+   this export. Check **Saved** against the version you intended to use.
+   A later save can contain an earlier observation. If the writer has
+   changed the report again, discard the preview and open a fresh export.
+2. In **Match by**, choose Source or page or an existing text property.
+   Add **Also match by** when both values together identify a record.
+   For the [full survey register](../research/product-visits/updategrid.md),
+   match Source or page and Survey Day. Assign Station to Source or page,
+   Survey Day to the existing text property and Fish to the existing count.
+   Leave Observation time skipped to keep your titles.
+3. **Preview** compares just the chosen memos against every record.
+   Check the file positions and record numbers. A blank key or a repeated
+   key on either side blocks the row. Blanks in other fields keep existing
+   values. Edits affect only the comparison. Changing a key also clears
+   conflicting selections on other pages.
+4. Check only the changes you want. A full table can still accept updates.
+   To include a new observation, map a title and check **Add record** for
+   that row while space remains. **Review changes** shows the selected
+   values and their sources. **Apply selected changes** makes one change
+   you can undo. Keep the updated table as JSON. The original memos stay unchanged.
 
 ## Bring in a spreadsheet
 
@@ -394,8 +420,10 @@ Only plain single-line answers follow. Each memo allows 64,000 text units
 and each answer 4,096. Repeated prompt names after Unicode normalization
 and lowercasing, entirely unanswered templates, hidden text and extra
 blocks exclude the whole entry. Up to 10 headings and 320 answers appear
-in selection. Mapping uses the same destination limits, four-row preview
-and backup check as CSV. Import reads no account and writes no file.
+in selection. If the same memo ID occurs twice, both entries are unavailable.
+No memo ID enters the comparison. Matching uses up to ten selected rows and all
+200 stored rows with the same exact keys, four-row preview, destination
+limits and backup check as CSV. Import reads no account and writes no file.
 
 The [CSV reader](../../apps/web/src/knowledge/table/csv.ts) checks 3 MiB before
 decoding strict UTF-8. Use comma delimiters, one header record with at least one
