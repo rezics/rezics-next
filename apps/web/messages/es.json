@@ -11785,7 +11785,7 @@
   "library_walk_page": "Ejemplares visibles",
   "library_walk_paused": "En pausa",
   "library_walk_pending": "Sin revisar",
-  "library_walk_recheck": "Cambió el orden. Vuelve a las páginas siguientes para incluirlas de nuevo.",
+  "library_walk_recheck": "Vuelve a las páginas siguientes para incluirlas de nuevo.",
   "library_walk_resume": "Reanudar revisión",
   "library_walk_review": "Revisar y pausar",
   "library_walk_scope": "Revisa tus ejemplares físicos en una ubicación exacta. Las marcas se borran al salir. Los ejemplares y préstamos no cambian.",

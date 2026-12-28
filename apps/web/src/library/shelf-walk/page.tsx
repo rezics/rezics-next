@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -6,11 +6,12 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 import { readCopiesCurrent } from '../copies-actions';
+import { LIBRARY_PAGE_LIMIT } from '../reads';
 import { matchesCopiesRead } from '../copies-current-match';
 import type { CopiesOrigin } from '../copies-page';
 import { copiesAddress, validCopiesLocation } from '../copies-query';
 import { Checklist, Tally } from './checklist';
-import { reconcile, withEntries, type Position, type Sheet } from './walk';
+import { reconcile, withEntries, type Mark, type Position, type Sheet } from './walk';
 
 type Visit = Position & { location: string; review: boolean };
 
@@ -52,11 +53,19 @@ export default function ShelfWalk({
     void readCopiesCurrent({ data, signal: controller.signal })
       .then((value) => {
         if (!active()) return;
-        if (!matchesCopiesRead(value, viewer, address) || value.page.inventoryState) {
-          if (value.page?.inventoryState === 'forbidden') {
-            setSheet(undefined);
-            setState('forbidden');
-          } else setState('failed');
+        if (value.sessionSubject !== viewer || !value.page.signedIn || value.page.inventoryState === 'forbidden') {
+          setSheet(undefined);
+          setState('forbidden');
+          return;
+        }
+        const { copies } = value.page;
+        if (
+          !matchesCopiesRead(value, viewer, address) ||
+          value.page.inventoryState ||
+          copies.length > LIBRARY_PAGE_LIMIT ||
+          new Set(copies.map((copy) => copy.id)).size !== copies.length
+        ) {
+          setState('failed');
           return;
         }
         setSheet((old) => reconcile(old, visit, value.page));
@@ -67,6 +76,21 @@ export default function ShelfWalk({
       });
     return () => controller.abort();
   }, [visit, viewer, isCurrent, locale]);
+
+  const toggle = useCallback(
+    (id: string, mark: Mark) => {
+      if (!isCurrent('copy.list')) return;
+      setSheet((current) => {
+        if (!current) return current;
+        const entries = new Map(current.pages[current.index]!.entries);
+        const entry = entries.get(id);
+        if (!entry) return current;
+        entries.set(id, { ...entry, mark: entry.mark === mark ? undefined : mark });
+        return withEntries(current, entries);
+      });
+    },
+    [isCurrent],
+  );
 
   function read(position: Visit) {
     if (!isCurrent('copy.list') || !validCopiesLocation(position.location) || !position.location.trim()) return;
@@ -162,38 +186,34 @@ export default function ShelfWalk({
                   <p className="text-sm">{m.library_walk_kept()}</p>
                 </>
               )}
-              {state === 'failed' && (
-                <Button className="ui-control" onClick={() => read(visit)}>
-                  {m.subject_view_retry()}
+              <div className="flex flex-wrap gap-2">
+                {state === 'failed' && (
+                  <Button className="ui-control" onClick={() => read(visit)}>
+                    {m.subject_view_retry()}
+                  </Button>
+                )}
+                {sheet && sheet.index !== visit.index && (
+                  <Button
+                    className="ui-control"
+                    variant="outline"
+                    onClick={() =>
+                      read({ location: visit.location, index: sheet.index, cursor: sheet.cursor, review: true })
+                    }
+                  >
+                    {m.library_walk_back()}
+                  </Button>
+                )}
+                <Button className="ui-control" variant="link" onClick={reset}>
+                  {m.library_walk_end()}
                 </Button>
-              )}
-              {sheet && sheet.index !== visit.index && (
-                <Button
-                  className="ui-control"
-                  variant="outline"
-                  onClick={() =>
-                    read({ location: visit.location, index: sheet.index, cursor: sheet.cursor, review: true })
-                  }
-                >
-                  {m.library_walk_back()}
-                </Button>
-              )}
-              <Button className="ui-control" variant="link" onClick={reset}>
-                {m.library_walk_end()}
-              </Button>
+              </div>
             </div>
           ) : (
             <Checklist
               origin={origin}
               sheet={sheet}
               review={visit.review}
-              toggle={(id, mark) => {
-                if (!isCurrent('copy.list')) return;
-                const entries = new Map(sheet.pages[sheet.index]!.entries);
-                const entry = entries.get(id)!;
-                entries.set(id, { ...entry, mark: entry.mark === mark ? undefined : mark });
-                setSheet(withEntries(sheet, entries));
-              }}
+              toggle={toggle}
               move={(current, position, review) => {
                 if (!isCurrent('copy.list')) return;
                 setSheet(current);

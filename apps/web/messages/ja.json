@@ -11785,7 +11785,7 @@
   "library_walk_page": "表示件数",
   "library_walk_paused": "一時停止中",
   "library_walk_pending": "未確認",
-  "library_walk_recheck": "ページの順序が変わりました。以降のページを再度開くと集計に戻ります。",
+  "library_walk_recheck": "以降のページを再度開くと集計に戻ります。",
   "library_walk_resume": "確認を再開",
   "library_walk_review": "結果を見て一時停止",
   "library_walk_scope": "場所が完全に一致する所有中の現物を確認します。ここを離れると印は消えます。所蔵・貸借記録は変わりません。",

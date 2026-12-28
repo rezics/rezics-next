@@ -11785,7 +11785,7 @@
   "library_walk_page": "표시된 사본",
   "library_walk_paused": "일시 중지됨",
   "library_walk_pending": "미확인",
-  "library_walk_recheck": "페이지 순서가 바뀌었습니다. 이후 페이지를 다시 열면 집계에 포함됩니다.",
+  "library_walk_recheck": "이후 페이지를 다시 열면 집계에 포함됩니다.",
   "library_walk_resume": "점검 계속",
   "library_walk_review": "검토 및 일시 중지",
   "library_walk_scope": "위치가 정확히 일치하는 소유 중인 실물을 확인합니다. 이 화면을 떠나면 표시가 지워집니다. 소장 및 대출 기록은 변경되지 않습니다.",

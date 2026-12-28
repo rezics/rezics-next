@@ -11785,7 +11785,7 @@
   "library_walk_page": "Angezeigte Exemplare",
   "library_walk_paused": "Pausiert",
   "library_walk_pending": "Ungeprüft",
-  "library_walk_recheck": "Die Reihenfolge hat sich geändert. Spätere Seiten erneut öffnen, um sie mitzuzählen.",
+  "library_walk_recheck": "Spätere Seiten erneut öffnen, um sie mitzuzählen.",
   "library_walk_resume": "Fortsetzen",
   "library_walk_review": "Prüfen und pausieren",
   "library_walk_scope": "Prüfe eigene physische Exemplare an einem exakten Standort. Beim Verlassen verfallen die Markierungen. Bestand und Ausleihen bleiben unverändert.",
