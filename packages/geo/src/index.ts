@@ -44,12 +44,14 @@ export type GeoQueryPage = { items: (GeoFeature | GeoCluster)[]; next: string | 
 export type GeoBatchQuery = { subjectIds: string[] };
 export type GeoBatchPage = { locations: GeoLocation[] };
 
-export const GEO_BATCH_LIMIT = 100;
-export const GEO_PAGE_LIMIT = 100;
-export const GEO_DEFAULT_LIMIT = 50;
-export const GEO_MAX_ZOOM = 22;
-
-export { GEO_INTERSECTION_VERTEX_LIMIT, GEO_RADIUS_LIMIT_METERS } from './limits.ts';
+export {
+  GEO_BATCH_LIMIT,
+  GEO_DEFAULT_LIMIT,
+  GEO_INTERSECTION_VERTEX_LIMIT,
+  GEO_MAX_ZOOM,
+  GEO_PAGE_LIMIT,
+  GEO_RADIUS_LIMIT_METERS,
+} from './limits.ts';
 export type * from './place.ts';
 export {
   GEO_SEARCH_CRITERIA_MAX_BYTES,
