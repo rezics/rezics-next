@@ -842,7 +842,7 @@ function PrivateKnowledgeEditor({
   const documentDraftRef = useRef(documentDraft);
   const [requireUnshared, setRequireUnshared] = useState(!!initialWriting);
   const [lastMemoId, setLastMemoId] = useState<string>();
-  const appendMemoBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
+  const appendBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
   const [reviewedLocation, setReviewedLocation] = useState<KnowledgeAuthoringDestination | null>(null);
   const [alternateSubject, setAlternateSubject] = useState<string>();
   const fixedLocation = !!fixedNotebookId && !alternateSubject;
@@ -1804,7 +1804,6 @@ function PrivateKnowledgeEditor({
         result.receipt.notebookId === intent.notebookId
       ) {
         setDocumentReceipt(result.receipt);
-        if (intent.requireUnshared && lastMemoId) setPrivateRevision(true);
         setDocumentIntent(null);
         documentIntentRef.current = null;
         setDocumentCreateState('acknowledged');
@@ -2012,6 +2011,7 @@ function PrivateKnowledgeEditor({
     if (address.kind === 'create' && !createdAddress) {
       setNotebookTitle(copy.notebookTitle);
       setRequireUnshared(false);
+      setPrivateRevision(false);
       setLastMemoId(undefined);
       setPreviousLocation(undefined);
       setReviewedLocation(null);
@@ -2124,6 +2124,12 @@ function PrivateKnowledgeEditor({
       read: (page) => operations.readOutline({ ...page, notebookId }, expected),
     };
   }
+  function appendReviewed(reviewed: DocumentSnapshot, passage: DocumentSnapshot) {
+    if (!fitsMemoAppend(reviewed, passage)) return 'large' as const;
+    if (!appendBlocks.current?.(reviewed, passage.doc.content ?? [])) return 'draft' as const;
+    // Undo can be followed by redo. Keep this editing visit protected through first save and readback.
+    setPrivateRevision(true);
+  }
   if (address.kind === 'create' && !(createdAddress && head && draft)) {
     const existing = placementChoice === 'existing-notebook';
     // Admission can still replace the editor owner while the first exposure read is pending.
@@ -2188,18 +2194,17 @@ function PrivateKnowledgeEditor({
       inserted.current = true;
       // Memo and clip reviews confirm the destination. A local file needs a separate review in the editor.
       setReviewedLocation(source === 'page' ? null : saveLocation);
+      if (source !== 'page') setPrivateRevision(true);
       setRequireUnshared(true);
       setDocumentDraft({ ...documentDraft, body, title });
       setEditorGeneration((value) => value + 1);
     }
     // A first append changes the first-save audience of an otherwise ordinary draft.
     // Check the reviewed owner destination again. Only the guarded create can settle a concurrent grant.
-    const canAppendMemo =
-      canUseSource &&
-      !canStartFromSource &&
-      documentDraft.body.profile === 'blocks' &&
-      (!!lastMemoId || (access.metadata === 'available' && !!operations.readNotebook));
-    async function checkMemoDestination() {
+    const appendable = canUseSource && !canStartFromSource && documentDraft.body.profile === 'blocks';
+    const canAppendClip = appendable && access.metadata === 'available' && !!operations.readNotebook;
+    const canAppendMemo = appendable && (!!lastMemoId || canAppendClip);
+    async function checkNewDestination(fromMemo: boolean) {
       if (!saveLocation || !currentWriting() || !operations.readNotebook || access.metadata !== 'available')
         return 'failed' as const;
       const { notebookId, notebookTitle, subjectId, parentPlacementId, structureRevisionId } = saveLocation;
@@ -2214,7 +2219,7 @@ function PrivateKnowledgeEditor({
         return 'location' as const;
       if (info.metadata.unshared !== true) return 'shared' as const;
       if (access.readOutline === 'available') {
-        if (!currentWriting() || !access.memoReader?.current()) return 'failed' as const;
+        if (!currentWriting() || (fromMemo && !access.memoReader?.current())) return 'failed' as const;
         const result = await operations.readOutline({ notebookId, parentPlacementId, cursor: null }, expected);
         if (result.state !== 'ready') return 'failed' as const;
         if (
@@ -2227,17 +2232,14 @@ function PrivateKnowledgeEditor({
       return undefined;
     }
 
-    function appendMemo(passage: DocumentSnapshot, { memoId }: { memoId: string }) {
-      // Keep the mounted editor and its history. Only the exact draft seen at confirmation can accept the passage.
-      if (!canAppendMemo || !saveLocation || !currentWriting() || !access.memoReader?.current())
-        return 'draft' as const;
-      const reviewed = documentDraft.body;
-      if (!fitsMemoAppend(reviewed, passage)) return 'large' as const;
-      if (!appendMemoBlocks.current?.(reviewed, passage.doc.content ?? [])) return 'draft' as const;
-      // This stays protected even after undo. Redo can restore the copied text.
+    function appendNew(passage: DocumentSnapshot, source?: { memoId: string }) {
+      if (!saveLocation || !currentWriting()) return 'draft' as const;
+      if (source ? !canAppendMemo || !access.memoReader?.current() : !canAppendClip) return 'draft' as const;
+      const issue = appendReviewed(documentDraft.body, passage);
+      if (issue) return issue;
       setReviewedLocation(saveLocation);
       setRequireUnshared(true);
-      setLastMemoId(memoId);
+      if (source) setLastMemoId(source.memoId);
     }
     const changeable = canChooseExisting || access.createNotebook === 'available';
     const audienceNotice = requireUnshared && (
@@ -2326,15 +2328,28 @@ function PrivateKnowledgeEditor({
               retire={retire}
               lastMemoId={lastMemoId}
               passage={lastMemoId ? undefined : memoPassage}
-              checkDestination={lastMemoId ? undefined : checkMemoDestination}
+              checkDestination={lastMemoId ? undefined : () => checkNewDestination(true)}
               draft={documentDraft.body}
               disabled={editorPending}
-              insert={appendMemo}
+              insert={appendNew}
             />
-          ) : (
+          ) : !canAppendClip ? (
             <span className="min-w-0 text-sm text-muted-foreground">
               {m.knowledge_private_create_kind({}, options)}
             </span>
+          ) : null}
+          {canAppendClip && saveLocation && (
+            <PasteConnectClips
+              key={JSON.stringify(saveLocation)}
+              locale={locale}
+              destination={saveLocation}
+              detail={selectedNotebook?.detail}
+              subjectIds={subjectIds}
+              title={documentDraft.title}
+              disabled={editorPending}
+              check={() => checkNewDestination(false)}
+              insert={(body) => appendNew(body)}
+            />
           )}
           {!documentReceipt && (
             <form onSubmit={(event) => void submitDocument(event)}>
@@ -2424,7 +2439,7 @@ function PrivateKnowledgeEditor({
         <DocumentDraftFields
           personal={!access.collaborationRole}
           key={editorGeneration}
-          appendBlocks={appendMemoBlocks}
+          appendBlocks={appendBlocks}
           ids={ids}
           locale={locale}
           draft={documentDraft}
@@ -3148,6 +3163,21 @@ function PrivateKnowledgeEditor({
       metadataRevisionId: metadata.metadataRevisionId,
     };
   }
+  async function checkAppendDestination() {
+    const result = await checkTarget();
+    if (typeof result !== 'string') return;
+    if (result === 'conflict') {
+      if (currentPassage()) changedDestination();
+      return 'location' as const;
+    }
+    return result;
+  }
+  function appendSaved(passage: DocumentSnapshot, source?: { memoId: string }) {
+    if (!draft || !canAppend || !currentPassage() || (source && !access.memoReader?.current())) return 'draft' as const;
+    const issue = appendReviewed(draft.body, passage);
+    if (issue) return issue;
+    if (source) setLastMemoId(source.memoId);
+  }
   function changedDestination() {
     focusRevisionResult();
     setSaveReview(null);
@@ -3388,22 +3418,19 @@ function PrivateKnowledgeEditor({
                     draft={draft.body}
                     lastMemoId={lastMemoId}
                     disabled={!canAppend}
-                    checkDestination={async () => {
-                      const result = await checkTarget();
-                      if (typeof result !== 'string') return;
-                      if (result === 'conflict') {
-                        if (currentPassage()) changedDestination();
-                        return 'location';
-                      }
-                      return result;
-                    }}
-                    insert={(passage, { memoId }) => {
-                      if (!canAppend || !currentPassage() || !access.memoReader?.current()) return 'draft';
-                      if (!fitsMemoAppend(draft.body, passage)) return 'large';
-                      if (!appendMemoBlocks.current?.(draft.body, passage.doc.content ?? [])) return 'draft';
-                      setPrivateRevision(true);
-                      setLastMemoId(memoId);
-                    }}
+                    checkDestination={checkAppendDestination}
+                    insert={appendSaved}
+                  />
+                )}
+                {target && !preview && (
+                  <PasteConnectClips
+                    key={head.revisionId}
+                    locale={locale}
+                    target={target}
+                    title={draft.title}
+                    disabled={!canAppend}
+                    check={checkAppendDestination}
+                    insert={(body) => appendSaved(body)}
                   />
                 )}
                 {!access.collaborationRole && head.placement && head.sha256 &&
@@ -3728,7 +3755,7 @@ function PrivateKnowledgeEditor({
                   ? { head, binding: access.navigationBinding } : undefined}
                 preview={preview}
                 previewArticle={previewArticle}
-                appendBlocks={appendMemoBlocks}
+                appendBlocks={appendBlocks}
                 passage={passage}
                 replaceBlock={replaceBlock}
                 key={editorGeneration}

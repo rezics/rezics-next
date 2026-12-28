@@ -103,7 +103,7 @@ export function addClips(current: ClipReview, input: string): ClipReview | 'limi
   return { clips, bytes: current.bytes + bytes, lines };
 }
 
-export function clipDraft(clips: ReviewedClip[], title: string, defaultTitle: string) {
+export function clipDraft(clips: ReviewedClip[], title: string, defaultTitle?: string) {
   const chosen = clips.filter((clip) => clip.selected.size);
   const text = chosen
     .map((clip) => {

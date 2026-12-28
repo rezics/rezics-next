@@ -1,4 +1,4 @@
-import { admitReferenceManifest, type KnowledgeReference } from '../../knowledge/reference-model';
+import { admitReferenceManifest, type KnowledgeReference, type ReferenceDraft } from '../../knowledge/reference-model';
 import { fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
@@ -53,8 +53,10 @@ export function prepareKnowledgeCreateFixture(
   subjectId: string = knowledgeCreateSubject.id,
   loseFirstResponse = false,
   shareBeforeSave = false,
+  revise?: RevisionMode,
 ) {
   const fixture: Fixture = { admitted, subjectId, calls: [], loseFirstResponse, shareBeforeSave };
+  if (revise) fixture.revision = { mode: revise, head: revisionId };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -63,7 +65,7 @@ export function prepareKnowledgeCreateFixture(
 
 type RevisionMode = 'write' | 'grant' | 'shared' | 'lost' | 'changed';
 export const savedMemoPath = `/knowledge/notebooks/${notebookId}/documents/${documentId}`;
-export function prepareSavedMemoPage(mode: RevisionMode) {
+export function prepareSavedMemoPage(mode: RevisionMode, initial?: ReferenceDraft & { title: string }) {
   const visit: Fixture = {
     admitted: true,
     subjectId: knowledgeCreateSubject.id,
@@ -73,12 +75,12 @@ export function prepareSavedMemoPage(mode: RevisionMode) {
     notebook: { key: 'monday', title: 'Reading journal' },
     document: {
       key: 'monday-note',
-      title: 'Monday observations',
+      title: initial?.title ?? 'Monday observations',
       language: 'en',
       licence: 'MIT',
-      references: [],
+      references: initial?.references ?? [],
       canonical: serializeDocument(
-        fromPlainText(
+        initial?.body ?? fromPlainText(
           'The pilot draws a box instead of a sheep.',
           'blocks',
           () => '0192f3a0-6c1e-7b2a-9d4e-000000000188',
