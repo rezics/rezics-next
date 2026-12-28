@@ -11,7 +11,7 @@ import { csvCopy } from './csv-copy';
 import { matchCopy } from './csv-match-copy';
 import { memoSheetCopy } from './memo-sheet-copy';
 import { MemoSheetPicker } from './memo-sheet-picker';
-import type { MemoFile, Survey } from './memo-sheet';
+import { readMemoSheet, type MemoFile, type Survey } from './memo-sheet';
 import { CsvReconcile } from './csv-reconcile';
 import { CsvReview } from './csv-review';
 import { useTableDeparture } from './editor';
@@ -50,10 +50,8 @@ export function CsvImport(props: Props) {
     setReading(true);
     setFailed(undefined);
     try {
-      if (format === 'memo') {
-        const { readMemoSheet } = await import('./memo-sheet');
-        setNotes(await readMemoSheet(selected));
-      } else setFile(await readCsv(selected));
+      if (format === 'memo') setNotes(await readMemoSheet(selected));
+      else setFile(await readCsv(selected));
     } catch {
       setFailed(format === 'memo' ? memo.bad : words.bad);
     } finally {
