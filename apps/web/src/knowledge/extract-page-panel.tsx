@@ -356,7 +356,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                     autoComplete="off"
                     value={title}
                     maxLength={256}
-                    disabled={busy || !!retry || !!outline?.preview}
+                    disabled={busy || !!retry}
+                    readOnly={!!outline?.preview}
                     onChange={(event) => (outline ? setDraftTitle : setCopyTitle)(event.currentTarget.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') e.preventDefault();
@@ -376,7 +377,10 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                   )}
                   <div
                     className={
-                      'border-s-2 border-border ps-4 text-base' + (outline ? '' : ' max-h-[30dvh] overflow-auto')
+                      'border-s-2 border-border ps-4 text-base ' +
+                      (outline
+                        ? '[&_li]:my-2 [&_li_li]:ms-4 [&_li>input]:me-2 [&_li>input]:border-foreground [&_li>p:first-of-type]:inline'
+                        : 'max-h-[30dvh] overflow-auto')
                     }
                     tabIndex={outline ? undefined : 0}
                   >
