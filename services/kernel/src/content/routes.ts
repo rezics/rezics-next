@@ -317,13 +317,13 @@ function reactionResponse() {
   return memoizedValue(reactionResponse, () => strictContentSchema(ReactionResponseSchema()));
 }
 function subjectReactionInput() {
-  return memoizedValue(subjectReactionInput, () => strictContentSchema(SubjectReactionInputSchema));
+  return memoizedValue(subjectReactionInput, () => strictContentSchema(SubjectReactionInputSchema()));
 }
 function subjectReactionResponse() {
-  return memoizedValue(subjectReactionResponse, () => strictContentSchema(SubjectReactionResponseSchema));
+  return memoizedValue(subjectReactionResponse, () => strictContentSchema(SubjectReactionResponseSchema()));
 }
 function subjectOwnReactionResponse() {
-  return memoizedValue(subjectOwnReactionResponse, () => strictContentSchema(SubjectOwnReactionResponseSchema));
+  return memoizedValue(subjectOwnReactionResponse, () => strictContentSchema(SubjectOwnReactionResponseSchema()));
 }
 function threadInput() {
   return memoizedValue(threadInput, () => strictContentSchema(ThreadInputSchema()));

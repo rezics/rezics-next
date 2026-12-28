@@ -145,62 +145,82 @@ function reactionAdvice() {
   );
 }
 /** Feed-local only: Semantic summaries and public Search caches carry no viewer slot. */
-const subjectReactionKinds = REACTION_KINDS;
-export type FeedSubjectReactionKind = (typeof subjectReactionKinds)[number];
-export const FeedSubjectReactionKindSchema = t.Unsafe<FeedSubjectReactionKind>(
-  t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
-);
-const subjectReactionCounts = t.Object(
-  {
-    upvote: t.Optional(t.Integer({ minimum: 1 })),
-    downvote: t.Optional(t.Integer({ minimum: 1 })),
-    like: t.Optional(t.Integer({ minimum: 1 })),
-    love: t.Optional(t.Integer({ minimum: 1 })),
-    laugh: t.Optional(t.Integer({ minimum: 1 })),
-    insightful: t.Optional(t.Integer({ minimum: 1 })),
-    sad: t.Optional(t.Integer({ minimum: 1 })),
-  },
-  closed,
-);
-export const FeedSubjectReactionsSchema = t.Object(
-  {
-    target: t.Object({ targetKind: t.Literal('subject'), targetId: uuid }, closed),
-    counts: t.Union([
+export type FeedSubjectReactionKind = (typeof REACTION_KINDS)[number];
+function feedSubjectReactions() {
+  return memoizedValue(feedSubjectReactions, () => {
+    const FeedSubjectReactionKindSchema = t.Unsafe<FeedSubjectReactionKind>(
+      t.Union(REACTION_KINDS.map((kind) => t.Literal(kind))),
+    );
+    const subjectReactionCounts = t.Object(
+      {
+        upvote: t.Optional(t.Integer({ minimum: 1 })),
+        downvote: t.Optional(t.Integer({ minimum: 1 })),
+        like: t.Optional(t.Integer({ minimum: 1 })),
+        love: t.Optional(t.Integer({ minimum: 1 })),
+        laugh: t.Optional(t.Integer({ minimum: 1 })),
+        insightful: t.Optional(t.Integer({ minimum: 1 })),
+        sad: t.Optional(t.Integer({ minimum: 1 })),
+      },
+      closed,
+    );
+    const FeedSubjectReactionsSchema = t.Object(
+      {
+        target: t.Object({ targetKind: t.Literal('subject'), targetId: uuid }, closed),
+        counts: t.Union([
+          t.Object(
+            {
+              state: t.Literal('available'),
+              values: subjectReactionCounts,
+              asOf: t.Union([reactionFreshness, t.Null()]),
+            },
+            closed,
+          ),
+          t.Object({ state: t.Literal('unavailable') }, closed),
+        ]),
+        viewer: t.Optional(
+          t.Union([
+            t.Object(
+              { state: t.Literal('available'), kind: t.Union([FeedSubjectReactionKindSchema, t.Null()]) },
+              closed,
+            ),
+            t.Object({ state: t.Literal('unavailable') }, closed),
+          ]),
+        ),
+        action: t.Union([t.Literal('sign_in'), t.Literal('allowed'), t.Literal('denied'), t.Literal('unavailable')]),
+      },
+      closed,
+    );
+    return FeedSubjectReactionsSchema;
+  });
+}
+export type FeedSubjectReactions = Static<ReturnType<typeof feedSubjectReactions>>;
+function feedProse() {
+  return memoizedValue(feedProse, buildFeedProse);
+}
+
+function buildFeedProse() {
+  const prose = t.String({ minLength: 1, maxLength: FEED_PROSE_LIMIT });
+  const postRevision = t.Object({ postId: uuid, revisionId: uuid }, closed);
+  const subjectMentions = t.Optional(
+    t.Array(
       t.Object(
-        { state: t.Literal('available'), values: subjectReactionCounts, asOf: t.Union([reactionFreshness, t.Null()]) },
+        { subjectId: uuid, offset: t.Integer({ minimum: 0, maximum: FEED_PROSE_LIMIT * 2 - 1 }), label: prose },
         closed,
       ),
-      t.Object({ state: t.Literal('unavailable') }, closed),
-    ]),
-    viewer: t.Optional(
-      t.Union([
-        t.Object({ state: t.Literal('available'), kind: t.Union([FeedSubjectReactionKindSchema, t.Null()]) }, closed),
-        t.Object({ state: t.Literal('unavailable') }, closed),
-      ]),
+      { minItems: 1, maxItems: FEED_SUBJECT_MENTION_LIMIT },
     ),
-    action: t.Union([t.Literal('sign_in'), t.Literal('allowed'), t.Literal('denied'), t.Literal('unavailable')]),
-  },
-  closed,
-);
-export type FeedSubjectReactions = Static<typeof FeedSubjectReactionsSchema>;
-const prose = t.String({ minLength: 1, maxLength: FEED_PROSE_LIMIT });
-const postRevision = t.Object({ postId: uuid, revisionId: uuid }, closed);
-const subjectMentions = t.Optional(
-  t.Array(
-    t.Object(
-      { subjectId: uuid, offset: t.Integer({ minimum: 0, maximum: FEED_PROSE_LIMIT * 2 - 1 }), label: prose },
-      closed,
-    ),
-    { minItems: 1, maxItems: FEED_SUBJECT_MENTION_LIMIT },
-  ),
-);
-const contentProse = {
-  excerpt: t.Optional(prose),
-  revision: t.Optional(postRevision),
-  truncated: t.Optional(t.Literal(true)),
-  subjectMentions,
-};
+  );
+  const contentProse = {
+    excerpt: t.Optional(prose),
+    revision: t.Optional(postRevision),
+    truncated: t.Optional(t.Literal(true)),
+    subjectMentions,
+  };
+  return { prose, postRevision, subjectMentions, contentProse };
+}
+
 function introduction() {
+  const { prose, postRevision, subjectMentions } = feedProse();
   return memoizedValue(introduction, () =>
     t.Object(
       {
@@ -221,7 +241,7 @@ function feedSubjectSummary() {
     t.Object(
       {
         ...SubjectSummarySchema.properties,
-        subjectReactions: t.Optional(FeedSubjectReactionsSchema),
+        subjectReactions: t.Optional(feedSubjectReactions()),
         authors: t.Optional(
           t.Array(
             t.Object(
@@ -285,7 +305,7 @@ function contentSummaryFields() {
     photos: feedPhotos(),
     author: t.Optional(FeedAuthorSchema),
     publishedByDelegate: t.Optional(t.Literal(true)),
-    ...contentProse,
+    ...feedProse().contentProse,
     reviewContext: t.Optional(FeedReviewContextSchema),
     conversationActivity: t.Optional(conversationActivity),
     reactionTarget: t.Optional(reactionTarget),
@@ -328,21 +348,25 @@ function postSummary() {
     ),
   );
 }
-const collectionSummary = t.Unsafe<FeedFollowingCollectionSummary>(
-  t.Object(
-    {
-      id: uuid,
-      title: t.String(),
-      description: nullable,
-      curator: CollectionCuratorSchema,
-      presentationKind: nullable,
-      presentationKindSource: t.Union([t.Literal('mixed'), t.Literal('owner')]),
-      cover: CoverSummarySchema,
-      coverSource: t.Union([t.Literal('owner'), t.Literal('member'), t.Literal('none'), t.Literal('pending')]),
-    },
-    closed,
-  ),
-);
+function collectionSummary() {
+  return memoizedValue(collectionSummary, () =>
+    t.Unsafe<FeedFollowingCollectionSummary>(
+      t.Object(
+        {
+          id: uuid,
+          title: t.String(),
+          description: nullable,
+          curator: CollectionCuratorSchema,
+          presentationKind: nullable,
+          presentationKindSource: t.Union([t.Literal('mixed'), t.Literal('owner')]),
+          cover: CoverSummarySchema,
+          coverSource: t.Union([t.Literal('owner'), t.Literal('member'), t.Literal('none'), t.Literal('pending')]),
+        },
+        closed,
+      ),
+    ),
+  );
+}
 function discoveryCollectionSummary() {
   return memoizedValue(discoveryCollectionSummary, () =>
     t.Unsafe<FeedCollectionDiscoverySummary>(CollectionDiscoverySummarySchema()),
@@ -372,7 +396,7 @@ function discoveryReviewSummary() {
           kind: t.Literal('review'),
           title: nullable,
           author: t.Optional(t.Object({ displayName: nullable, handle: nullable }, closed)),
-          ...contentProse,
+          ...feedProse().contentProse,
           photos: feedPhotos(),
           subject: t.Optional(t.Union([t.Object({ id: uuid, title: nullable }, closed), t.Null()])),
           reviewContext: t.Optional(FeedReviewContextSchema),
@@ -532,7 +556,7 @@ export function FeedItemSchema() {
             ...common,
             source: t.Literal('following'),
             key: key('library', 'collection'),
-            summary: collectionSummary,
+            summary: collectionSummary(),
             destination: destination('collection'),
           },
           closed,

@@ -11,8 +11,7 @@ import type { FeedItem, FeedSubjectReactionKind, FeedSubjectReactions } from './
 import { withReactionCountsAndCoverage, withViewerReactions, type ContentReadDependencies } from './reads.ts';
 import identities from './feed-subject-reactions.sql';
 
-const kinds = REACTION_KINDS;
-const isKind = (value: string): value is FeedSubjectReactionKind => kinds.some((kind) => kind === value);
+const isKind = (value: string): value is FeedSubjectReactionKind => REACTION_KINDS.some((kind) => kind === value);
 type SubjectItem = Extract<FeedItem, { destination: { kind: 'subject' } }>;
 export type FeedSubjectReactionComposition = Readonly<{
   /** Invoke after foreign hydration and before the page's final source witnesses.

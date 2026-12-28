@@ -266,31 +266,35 @@ export const ReportOutcomeSchema = t.Union([
   t.Null(),
 ]);
 export const ReportReceiptSchema = t.Object({ reportId: ContentIdSchema }, closed);
-const ModeratorReportResponseSchema = t.Object(
-  {
-    report: t.Unsafe<ReportView>(
-      t.Object(
-        {
-          id: ContentIdSchema,
-          partition: t.Integer({ minimum: 0, maximum: 4095 }),
-          target: reportTarget,
-          revisionId: nullableId,
-          ruleRef,
-          reason: reportReason,
-          evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
-          reporterId: nullableId,
-          outcome: ReportOutcomeSchema,
-          resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-          createdAt: t.String({ format: 'date-time' }),
-          transactionId: t.String({ format: 'uuid' }),
-          triage: t.Optional(ReportTriageSchema),
-        },
-        closed,
-      ),
+function ModeratorReportResponseSchema() {
+  return memoizedValue(ModeratorReportResponseSchema, () =>
+    t.Object(
+      {
+        report: t.Unsafe<ReportView>(
+          t.Object(
+            {
+              id: ContentIdSchema,
+              partition: t.Integer({ minimum: 0, maximum: 4095 }),
+              target: reportTarget,
+              revisionId: nullableId,
+              ruleRef,
+              reason: reportReason,
+              evidence: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
+              reporterId: nullableId,
+              outcome: ReportOutcomeSchema,
+              resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+              createdAt: t.String({ format: 'date-time' }),
+              transactionId: t.String({ format: 'uuid' }),
+              triage: t.Optional(ReportTriageSchema),
+            },
+            closed,
+          ),
+        ),
+      },
+      closed,
     ),
-  },
-  closed,
-);
+  );
+}
 const reporterReport = t.Unsafe<ReporterReportView>(
   t.Object(
     {
@@ -310,86 +314,94 @@ const reporterReport = t.Unsafe<ReporterReportView>(
     closed,
   ),
 );
-export const ReportResponseSchema = t.Object(
-  {
-    report: t.Unsafe<ReportReadView>(t.Union([reporterReport, ModeratorReportResponseSchema.properties.report])),
-    inspection: t.Optional(
-      t.Unsafe<ReportInspection>(
-        t.Object(
-          {
-            reportedRevision: t.Object(
+export function ReportResponseSchema() {
+  return memoizedValue(ReportResponseSchema, () =>
+    t.Object(
+      {
+        report: t.Unsafe<ReportReadView>(t.Union([reporterReport, ModeratorReportResponseSchema().properties.report])),
+        inspection: t.Optional(
+          t.Unsafe<ReportInspection>(
+            t.Object(
               {
-                state: t.Union([
-                  t.Literal('available'),
-                  t.Literal('taken-down'),
-                  t.Literal('erased'),
-                  t.Literal('withheld'),
-                  t.Literal('unavailable'),
-                ]),
-                value: t.Unknown(),
-                destination: t.Union([
-                  t.Object(
-                    {
-                      placeId: ContentIdSchema,
-                      threadId: ContentIdSchema,
-                    },
-                    closed,
-                  ),
-                  t.Null(),
-                ]),
-              },
-              closed,
-            ),
-            currentTarget: t.Object(
-              {
-                state: t.Union([
-                  t.Literal('available'),
-                  t.Literal('taken-down'),
-                  t.Literal('erased'),
-                  t.Literal('withheld'),
-                  t.Literal('unavailable'),
-                ]),
-                value: t.Unknown(),
-                destination: t.Union([
-                  t.Object(
-                    {
-                      placeId: ContentIdSchema,
-                      threadId: ContentIdSchema,
-                    },
-                    closed,
-                  ),
-                  t.Null(),
-                ]),
-              },
-              closed,
-            ),
-            viewer: t.Object(
-              { canDismiss: t.Boolean(), canTakeDown: t.Boolean(), canRestrictRevision: t.Optional(t.Literal(true)) },
-              closed,
-            ),
-            notes: t.Optional(TriageNotesSchema),
-            relatedCases: t.Optional(
-              t.Array(
-                t.Object(
+                reportedRevision: t.Object(
                   {
-                    id: ContentIdSchema,
-                    outcome: ReportOutcomeSchema,
-                    createdAt: t.String({ format: 'date-time' }),
-                    resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+                    state: t.Union([
+                      t.Literal('available'),
+                      t.Literal('taken-down'),
+                      t.Literal('erased'),
+                      t.Literal('withheld'),
+                      t.Literal('unavailable'),
+                    ]),
+                    value: t.Unknown(),
+                    destination: t.Union([
+                      t.Object(
+                        {
+                          placeId: ContentIdSchema,
+                          threadId: ContentIdSchema,
+                        },
+                        closed,
+                      ),
+                      t.Null(),
+                    ]),
                   },
                   closed,
                 ),
-                { maxItems: RELATED_REPORT_CASE_LIMIT },
-              ),
+                currentTarget: t.Object(
+                  {
+                    state: t.Union([
+                      t.Literal('available'),
+                      t.Literal('taken-down'),
+                      t.Literal('erased'),
+                      t.Literal('withheld'),
+                      t.Literal('unavailable'),
+                    ]),
+                    value: t.Unknown(),
+                    destination: t.Union([
+                      t.Object(
+                        {
+                          placeId: ContentIdSchema,
+                          threadId: ContentIdSchema,
+                        },
+                        closed,
+                      ),
+                      t.Null(),
+                    ]),
+                  },
+                  closed,
+                ),
+                viewer: t.Object(
+                  {
+                    canDismiss: t.Boolean(),
+                    canTakeDown: t.Boolean(),
+                    canRestrictRevision: t.Optional(t.Literal(true)),
+                  },
+                  closed,
+                ),
+                notes: t.Optional(TriageNotesSchema),
+                relatedCases: t.Optional(
+                  t.Array(
+                    t.Object(
+                      {
+                        id: ContentIdSchema,
+                        outcome: ReportOutcomeSchema,
+                        createdAt: t.String({ format: 'date-time' }),
+                        resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+                      },
+                      closed,
+                    ),
+                    { maxItems: RELATED_REPORT_CASE_LIMIT },
+                  ),
+                ),
+              },
+              closed,
             ),
-          },
-          closed,
+          ),
         ),
-      ),
+      },
+      closed,
     ),
-  },
-  closed,
-);
+  );
+}
 
 const subjects = t.Array(ContentIdSchema, { maxItems: 128, uniqueItems: true });
 const media = t.Array(ContentIdSchema, { maxItems: 32, uniqueItems: true });
@@ -416,15 +428,15 @@ const visibility = t.Union([
   t.Literal('protected'),
   t.Literal('taken_down'),
 ]);
-function reactionKind() {
-  return memoizedValue(reactionKind, () =>
-    t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind)))),
-  );
+function buildReactionKind() {
+  return t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind))));
 }
-const subjectReactionKinds = REACTION_KINDS;
-const subjectReactionKind = t.Unsafe<(typeof subjectReactionKinds)[number]>(
-  t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
-);
+function reactionKind() {
+  return memoizedValue(reactionKind, buildReactionKind);
+}
+function subjectReactionKind() {
+  return memoizedValue(subjectReactionKind, buildReactionKind);
+}
 function viewerReaction() {
   return memoizedValue(viewerReaction, () => ({ viewerReaction: t.Optional(t.Union([reactionKind(), t.Null()])) }));
 }
@@ -488,12 +500,21 @@ function item() {
   }));
 }
 
-const postLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
-const translationPin = { language: postLanguage, revisionId: ContentIdSchema, sourceRevisionId: ContentIdSchema };
+function postTranslationFields() {
+  return memoizedValue(postTranslationFields, buildPostTranslationFields);
+}
+
+function buildPostTranslationFields() {
+  const postLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
+  const translationPin = { language: postLanguage, revisionId: ContentIdSchema, sourceRevisionId: ContentIdSchema };
+  return { postLanguage, translationPin };
+}
+
 const translationTitle = t.Optional(t.String({ minLength: 1, maxLength: 1024 }));
 
 /** The erased variant cannot carry authored bytes, even to an authorized reader. */
 function itemVariants<P extends TProperties>(fields: P) {
+  const { postLanguage, translationPin } = postTranslationFields();
   return t.Union([
     t.Object(
       {
@@ -678,6 +699,7 @@ export function PostInputSchema() {
   );
 }
 export function RevisionInputSchema() {
+  const { postLanguage } = postTranslationFields();
   return memoizedValue(RevisionInputSchema, () =>
     t.Object(
       {
@@ -713,9 +735,17 @@ export function ReactionInputSchema() {
 export function ReactionResponseSchema() {
   return memoizedValue(ReactionResponseSchema, () => t.Object({ kind: reactionKind() }, closed));
 }
-export const SubjectReactionInputSchema = t.Object({ kind: subjectReactionKind }, closed);
-export const SubjectReactionResponseSchema = t.Object({ kind: subjectReactionKind }, closed);
-export const SubjectOwnReactionResponseSchema = t.Object({ kind: t.Union([subjectReactionKind, t.Null()]) }, closed);
+export function SubjectReactionInputSchema() {
+  return memoizedValue(SubjectReactionInputSchema, () => t.Object({ kind: subjectReactionKind() }, closed));
+}
+export function SubjectReactionResponseSchema() {
+  return memoizedValue(SubjectReactionResponseSchema, () => t.Object({ kind: subjectReactionKind() }, closed));
+}
+export function SubjectOwnReactionResponseSchema() {
+  return memoizedValue(SubjectOwnReactionResponseSchema, () =>
+    t.Object({ kind: t.Union([subjectReactionKind(), t.Null()]) }, closed),
+  );
+}
 export const SubjectReactionRedirectResponseSchema = t.Object(
   {
     redirect: t.Object({ from: ContentIdSchema, to: ContentIdSchema }, closed),
@@ -2363,13 +2393,17 @@ export const ReportPageQuerySchema = t.Object(
   closed,
 );
 
-export const ReportPageResponseSchema = t.Object(
-  {
-    reports: t.Array(ModeratorReportResponseSchema.properties.report, { maxItems: 100 }),
-    next: t.Union([t.String(), t.Null()]),
-  },
-  closed,
-);
+export function ReportPageResponseSchema() {
+  return memoizedValue(ReportPageResponseSchema, () =>
+    t.Object(
+      {
+        reports: t.Array(ModeratorReportResponseSchema().properties.report, { maxItems: 100 }),
+        next: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  );
+}
 
 export const CatalogueReportPageQuerySchema = t.Object(
   {
@@ -2381,13 +2415,17 @@ export const CatalogueReportPageQuerySchema = t.Object(
   },
   closed,
 );
-export const CatalogueReportPageResponseSchema = t.Object(
-  {
-    ...ReportPageResponseSchema.properties,
-    reports: t.Array(ModeratorReportResponseSchema.properties.report, { maxItems: 50 }),
-  },
-  closed,
-);
+export function CatalogueReportPageResponseSchema() {
+  return memoizedValue(CatalogueReportPageResponseSchema, () =>
+    t.Object(
+      {
+        ...ReportPageResponseSchema().properties,
+        reports: t.Array(ModeratorReportResponseSchema().properties.report, { maxItems: 50 }),
+      },
+      closed,
+    ),
+  );
+}
 
 export const ModerationReasonSchema = t.Object({ reason: t.String({ minLength: 1, maxLength: 1024 }) }, closed);
 export const ModerationResponseSchema = t.Object({ securityRevision: t.String({ pattern: '^[1-9][0-9]*$' }) }, closed);
