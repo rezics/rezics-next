@@ -2976,13 +2976,15 @@
         "apps/web/src/accounts/account-choice.ts",
         "apps/web/src/accounts/intervention-identity.tsx",
         "apps/web/src/accounts/lifecycle-controls/status.ts",
-        "apps/web/src/accounts/preview/account-preview.tsx",
         "apps/web/src/accounts/publishing/browser.ts",
         "apps/web/src/accounts/publishing/summary.tsx",
         "apps/web/src/accounts/resource-access/permission-presentation.ts",
         "apps/web/src/accounts/resource-access/session-page.tsx",
         "apps/web/src/accounts/staff-navigation/links.tsx",
-        "apps/web/src/staff/accounts/page.tsx"
+        "apps/web/src/staff/accounts/page.tsx",
+        "apps/web/src/accounts/preview/artwork.ts",
+        "apps/web/src/accounts/preview/profile-card.tsx",
+        "apps/web/src/accounts/preview/read.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3316,7 +3318,8 @@
         "apps/web/src/moderation/triage-panel.tsx",
         "apps/web/src/moderation/workbench-triage/labels.ts",
         "apps/web/src/inbox/conversation-mute-transport.ts",
-        "apps/web/src/threads/discussion-mute-actions.tsx"
+        "apps/web/src/threads/discussion-mute-actions.tsx",
+        "apps/web/src/threads/post-author-preview.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-recovery-page.tsx",
