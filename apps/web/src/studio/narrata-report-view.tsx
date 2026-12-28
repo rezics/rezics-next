@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Download, Play } from 'lucide-react';
 import { saveLimits, type TrialStep } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -103,6 +103,12 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
   const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof readReport>>>();
   const help = useId();
   const [transfer, setTransfer] = useState<'ready' | 'requested' | 'failed'>('ready');
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  // Verifying the placements disables the fieldset and can drop keyboard focus.
+  useEffect(() => {
+    if (transfer !== 'ready' && document.activeElement === document.body)
+      downloadButton.current?.focus({ preventScroll: true });
+  }, [transfer]);
   const result = play ? makeReport(play, note) : loaded;
   const report = typeof result === 'object' ? result : undefined;
   const limit =
@@ -197,7 +203,7 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
         )}
         <div className="flex flex-wrap gap-2">
           {play ? (
-            <Button type="button" className="ui-control" disabled={!report} onClick={download}>
+            <Button ref={downloadButton} type="button" className="ui-control" disabled={!report} onClick={download}>
               <Download aria-hidden />
               {transfer === 'requested' ? copy.again : copy.download}
             </Button>
