@@ -307,28 +307,24 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           {!table.rows.length && <p>{copy.empty}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden">
-              {started ? (
-                <>
-                  <Button
-                    className={knowledgeControl}
-                    variant={board ? 'ghost' : 'secondary'}
-                    aria-pressed={!board}
-                    onClick={() => board && setView({ ...view, board: false })}
-                  >
-                    <Table2 aria-hidden />
-                    {m.editor_table()}
-                  </Button>
-                  <Button
-                    className={knowledgeControl}
-                    variant={board ? 'secondary' : 'ghost'}
-                    aria-pressed={board}
-                    onClick={() => !board && setView({ ...view, board: true })}
-                  >
-                    <Columns3 aria-hidden />
-                    {copy.board}
-                  </Button>
-                </>
-              ) : null}
+              <Button
+                className={knowledgeControl}
+                variant={board ? 'ghost' : 'secondary'}
+                aria-pressed={!board}
+                onClick={() => board && setView({ ...view, board: false })}
+              >
+                <Table2 aria-hidden />
+                {m.editor_table()}
+              </Button>
+              <Button
+                className={knowledgeControl}
+                variant={board ? 'secondary' : 'ghost'}
+                aria-pressed={board}
+                onClick={() => !board && setView({ ...view, board: true })}
+              >
+                <Columns3 aria-hidden />
+                {copy.board}
+              </Button>
               <Button
                 className={knowledgeControl}
                 variant="ghost"
@@ -398,7 +394,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
               )}
             </div>
           )}
-          {started || view !== defaultView ? (
+          {started || view.text || view.status || view.year || view.sort ? (
             <ViewControls
               copy={copy}
               table={table}
@@ -451,7 +447,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                 </div>
               )}
             </div>
-            {!!rows.length && (
+            {(!!rows.length || (board && !table.rows.length)) && (
               <StudyViews
                 selected={selected}
                 select={setSelected}
