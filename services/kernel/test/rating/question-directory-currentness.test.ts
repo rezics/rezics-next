@@ -302,7 +302,7 @@ test('selected question pages requalify the caller and lifecycle after native so
     // Authentication has already captured the account. Change the authority checked on the final Global read.
     let deniedAtRecheck = false;
     const globalAccess = afterSecondPreparation(system.access, 'definitions:read', async () => {
-      const denial = await system.database.admin.query(
+      const denial = await system.database.pool.query(
         `INSERT INTO access.resource_denial (route, resource_id, subject_id, action, reason, valid, transaction_id)
          VALUES ($1, $2, $3, 'definitions:read', 'resource', '(,)'::tstzrange, $4)`,
         [GLOBAL_CONTEXT.route, GLOBAL_CONTEXT.id, fixture.member.id, randomUUID()],
