@@ -12,6 +12,7 @@ import { KnowledgeDetails, knowledgeControl } from '../workspace';
 import { checkSource, sourceHref } from './evidence';
 import { findingLabels } from './source';
 import { readWorkingFile, workingFile, type WorkingComparison } from './working-file';
+import { replacementLabels } from './replacement-labels';
 import { workingLabels } from './working-labels';
 
 type Props = WorkingComparison & {
@@ -133,6 +134,7 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
           <h3 className="font-medium">
             {m.research_sources()} · {sources.length}
           </h3>
+          {sources.some((row) => row.prior) && <p>{replacementLabels[locale].file}</p>}
           {file ? <CopyDelivery json current={current} result={file} /> : <p role="alert">{copy.incomplete}</p>}
         </div>
       )}
