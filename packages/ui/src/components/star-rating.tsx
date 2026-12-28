@@ -82,14 +82,15 @@ export function StarRating({
     <div className="mx-auto w-full max-w-72 space-y-2 py-1" data-slot="star-rating" dir="ltr">
       <div className="relative flex h-14 items-center rounded-lg has-focus-visible:ring-2 has-focus-visible:ring-ring">
         {zero && (
-          <span
-            aria-hidden
-            className={cn(
-              'flex flex-1 justify-center text-xl font-semibold',
-              shown === 0 ? 'text-brand' : 'text-muted-foreground',
-            )}
-          >
-            {number.format(0)}
+          <span aria-hidden className="flex min-w-0 flex-1 justify-center">
+            <span
+              className={cn(
+                'flex aspect-square w-3/4 max-w-10 items-center justify-center rounded-full border-2 text-xl font-semibold',
+                shown === 0 ? 'border-brand bg-brand/10 text-brand' : 'border-muted-foreground text-muted-foreground',
+              )}
+            >
+              {number.format(0)}
+            </span>
           </span>
         )}
         {Array.from({ length: starCount }, (_, index) => {
@@ -102,7 +103,7 @@ export function StarRating({
                   Math.ceil(filled) === index + 1 && 'motion-safe:scale-115',
                 )}
               >
-                <Star className="size-full fill-current text-foreground opacity-20" strokeWidth={1.5} />
+                <Star className="size-full fill-current text-muted-foreground" fillOpacity={0.12} strokeWidth={1.5} />
                 <Star
                   className="absolute inset-0 size-full fill-current text-brand"
                   strokeWidth={1.5}

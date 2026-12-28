@@ -9,7 +9,7 @@ import {
   type Figure,
   type RatingOutcome,
 } from './subject-ratings';
-import { admitRatingAggregate, admitRatingPopulationPage } from './rating-population-value';
+import { admitRatingAggregate, admitRatingPopulationPage, isPopulationAddress } from './rating-population-value';
 
 export const POPULATION_LIMIT = 20;
 const REALM_TITLE_LIMIT = 1024;
@@ -45,9 +45,7 @@ function realmLabel(id: string, value: unknown): RealmLabel | null {
   const titleLength = [...realm.title].length;
   if (titleLength < 1 || titleLength > REALM_TITLE_LIMIT) return null;
   const label = { id, name: realm.title };
-  return typeof realm.address === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(realm.address)
-    ? { ...label, address: realm.address }
-    : label;
+  return isPopulationAddress(realm.address) ? { ...label, address: realm.address } : label;
 }
 
 /** Resolve only the current directory window. A population by itself confers no permission to see a name. */

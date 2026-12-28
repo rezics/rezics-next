@@ -6,6 +6,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { IdentifierDetail } from '../../resource-identifier';
 import { bookRatingText, formatBookRating } from './book-rating-stars';
+import { admitPopulationEnvelope } from './population-envelope-admission';
 import { ratingCounts } from './rating-counts';
 import { ADVANCED_RATINGS } from './subject-community-navigation';
 import { subjectRatingQuery } from './subject-queries';
@@ -125,13 +126,11 @@ function usePopulation(visit: RatingVisit, control: Control, realmId: string, qu
   const query = useQuery({
     queryKey: ['work-rating-selection', subjectId, question, realmId, locale, expectedReader, control.binding?.key],
     queryFn: async ({ signal }) => {
-      const page = await readSubjectRatingPopulations({
-        data: { id: subjectId, locale, expectedReader, question, selected: [realmId] },
-        signal,
-      });
+      const data = { id: subjectId, locale, expectedReader, question, selected: [realmId] };
+      const response = await readSubjectRatingPopulations({ data, signal });
       signal.throwIfAborted();
-      if (page.subject !== subjectId || page.question !== question || page.reader !== expectedReader)
-        return { kind: 'unavailable' as const };
+      const page = admitPopulationEnvelope(response, data);
+      if (!page) return { kind: 'unavailable' as const };
       if (page.result.kind !== 'ready') return page.result;
       const item = page.result.value.items.find((row) => row.id === realmId);
       return item ? { kind: 'ready' as const, item } : { kind: 'unavailable' as const };
@@ -179,12 +178,16 @@ function CommunityRatings({ change, ...props }: Selection & { change: () => void
       <div className="min-w-0 wrap-anywhere">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           {name && (
-            <h3 className="min-w-0 text-lg font-semibold">
-              {name}
+            <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-baseline gap-x-2">
+              <h3 dir="auto" className="min-w-0 text-lg font-semibold text-pretty">
+                {name}
+              </h3>
               {group.item?.address && (
-                <bdi className="ms-2 text-sm font-normal text-muted-foreground">r/{group.item.address}</bdi>
+                <bdi dir="ltr" className="min-w-0 text-sm text-muted-foreground">
+                  r/{group.item.address}
+                </bdi>
               )}
-            </h3>
+            </div>
           )}
           <Button
             type="button"
