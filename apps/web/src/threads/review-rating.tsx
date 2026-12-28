@@ -1,19 +1,13 @@
 import { useId, useLayoutEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
-import { STANDARD_QUESTION_ID, selectedVoteCitation, type CurrentReviewVote } from './review-vote';
+import { selectedVoteCitation, type CurrentReviewVote } from './review-vote';
 import { useSession } from '../session/query';
-import { useOperationAdmission } from '../kernel/exposure';
-import { useSubjectPersonalReader } from '../features/pages/subject-personal-reader';
-import { subjectRatingQuery } from '../features/pages/subject-queries';
-import { SubjectRatingControl } from '../features/pages/rating-control';
-import { isStarRating } from '../features/pages/book-rating-stars';
-import { ratingTargetGrain } from '@rezics/definitions/rating-target';
+import { useReviewScore } from '../features/pages/review-score';
 import { citationScore } from './review-rating-display';
 
 export function ReviewRating({
@@ -37,38 +31,19 @@ export function ReviewRating({
   const session = useSession();
   const locale = getLocale();
   const visit = useThreadCreationVisit();
-  const admission = useOperationAdmission('rating.vote_get');
-  const enabled =
-    session.state === 'signed-in' &&
-    !!session.csrfToken &&
-    session.subject === visit.lifetime?.accountId &&
-    admission === 'available' &&
-    visit.isCurrent();
-  const query = useQuery({ ...subjectRatingQuery(subjectId, locale, 'question'), enabled });
-  const source = query.data?.question;
-  const question =
-    source?.kind === 'ready' && source.value.grain === 'work' && isStarRating(source.value) ? source.value : undefined;
-  const {
-    binding,
-    ownRating: own,
-    ownRatingRetry,
-  } = useSubjectPersonalReader({
+  const score = useReviewScore({
     session,
     subjectId,
+    subjectType,
     locale,
-    view: 'review',
-    enabled,
-    includeOwnRating: true,
+    accountId: visit.lifetime?.accountId,
+    isCurrent: visit.isCurrent,
+    isEditable: visit.isEditable,
+    onPendingChange,
   });
-  // A receipt or an optimistic score has no authoritative revision to disclose.
-  const vote =
-    own?.kind === 'ready' && !own.provisional && own.units !== null && own.revision !== undefined
-      ? { questionId: STANDARD_QUESTION_ID, units: own.units, revision: own.revision }
-      : null;
+  const vote = score?.kind === 'ready' ? score.vote : null;
   const [lastIncluded, setLastIncluded] = useState<CurrentReviewVote>();
   const checked =
-    enabled &&
-    !!question &&
     !!vote &&
     citation?.questionId === vote.questionId &&
     citation.revision === vote.revision &&
@@ -76,35 +51,17 @@ export function ReviewRating({
   useLayoutEffect(() => {
     if (citation && !checked && !disabled) onChange(undefined);
   }, [citation, checked, disabled, onChange]);
-  // Existing citations use their own vote read. Only a known work can open the score editor.
-  const work = ratingTargetGrain(subjectType) === 'work';
-  if (!enabled || (!work && !vote)) return null;
-  if (!question)
-    return query.isFetching ? null : (
-      <Button type="button" variant="ghost" disabled={disabled} onClick={() => void query.refetch()}>
+  if (!score) return null;
+  if (score.kind === 'retry')
+    return (
+      <Button type="button" variant="ghost" disabled={disabled} onClick={score.retry}>
         {m.thread_review_vote_retry()}
       </Button>
     );
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" inert={disabled}>
       <div id={`${id}-score`} className="min-w-0">
-        {work ? (
-          <SubjectRatingControl
-            subjectId={subjectId}
-            locale={locale}
-            returnTo=""
-            session={session.state}
-            question={question}
-            own={own}
-            ownRatingRetry={ownRatingRetry}
-            {...(binding ? { binding } : {})}
-            inDialog
-            hideQuestionLabel
-            reviewComposer={{ isEditable: visit.isEditable, onPendingChange }}
-          />
-        ) : (
-          vote && citationScore(vote, undefined, locale)
-        )}
+        {score.editor ?? (vote && citationScore(vote, undefined, locale))}
       </div>
       {vote && (
         <>
@@ -120,7 +77,7 @@ export function ReviewRating({
               checked={checked}
               disabled={disabled || full}
               onCheckedChange={(next) => {
-                if (!binding?.isCurrent() || !visit.isEditable()) return;
+                if (!score.canInclude()) return;
                 const included = selectedVoteCitation(vote, next === true);
                 setLastIncluded(included);
                 onChange(included);

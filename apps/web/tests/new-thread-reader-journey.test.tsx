@@ -590,6 +590,8 @@ test.each(['discussion', 'review'] as const)(
       if (kind === 'review') {
         await browser.settle(() => browser.voteReads.length === 1);
         expect(browser.voteReads[0]!.subjectId).toBe(id(30));
+        // The deferred preference transport would remain in flight if the writer requested page settings.
+        expect(client.isFetching({ queryKey: ['subject-reader', subject.id] })).toBe(0);
         await act(async () => {
           browser.voteReads[0]!.work.resolve(vote);
           await Promise.resolve();

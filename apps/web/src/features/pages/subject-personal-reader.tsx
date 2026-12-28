@@ -496,6 +496,7 @@ export function useSubjectPersonalReader(input: {
   session: SessionAdmission;
   enabled?: boolean;
   includeOwnRating?: boolean;
+  includePreferences?: boolean;
   transport?: SubjectPersonalReadTransport;
 }) {
   const { subjectId, locale, view, session, enabled: routeEnabled = true, includeOwnRating = false, transport } = input;
@@ -586,11 +587,13 @@ export function useSubjectPersonalReader(input: {
       }),
     recordRatingRead: (rating) => registry.recordRatingRead(scopeKey, cacheEpoch, errorEpoch, incarnation, rating),
   };
+  // A score editor binds the same reader without loading spoiler and suitability settings.
+  const readPreferences = enabled && input.includePreferences !== false;
   const preferencesOptions = subjectReaderQuery(subjectId, locale, queryScope, transport);
   const ownRatingOptions = subjectOwnRatingQuery(subjectId, locale, queryScope, transport);
   const preferencesQuery = useQuery({
     ...preferencesOptions,
-    enabled: enabled && preferencesOptions.enabled !== false,
+    enabled: readPreferences && preferencesOptions.enabled !== false,
   });
   const ownRatingQuery = useQuery({
     ...ownRatingOptions,
@@ -599,7 +602,7 @@ export function useSubjectPersonalReader(input: {
   const currentLease =
     leaseState?.token === bindingToken && leaseState.lease.isCurrent() ? leaseState.lease : undefined;
   const preferences =
-    enabled && !preferencesQuery.isError && preferencesQuery.data?.reader === reader && currentLease?.isCurrent()
+    readPreferences && !preferencesQuery.isError && preferencesQuery.data?.reader === reader && currentLease?.isCurrent()
       ? preferencesQuery.data.preferences
       : defaultReader;
   const ownRating =
@@ -623,7 +626,7 @@ export function useSubjectPersonalReader(input: {
       : undefined;
   return {
     reader: preferences as Reader,
-    preferencesLoading: enabled && preferencesQuery.isLoading,
+    preferencesLoading: readPreferences && preferencesQuery.isLoading,
     ownRating,
     ownRatingRetry,
     binding: currentLease,
