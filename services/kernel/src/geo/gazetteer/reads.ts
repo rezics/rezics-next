@@ -1,10 +1,11 @@
-import type { PlaceBoundary, PlaceBoundaryCandidateRef } from './boundary-contract.ts';
 import type { Pool } from 'pg';
 import { deadlineFor } from '../../request/deadline.ts';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { PLACE_LOOKUP_MAX_LIMIT, type PlaceLookupPorts } from './lookup.ts';
 import { findTextPlaces, readCurrentRow, selectedGeometry, selectedPlace, type SelectedRow } from './store.ts';
 import type {
+  PlaceBoundary,
+  PlaceBoundaryCandidateRef,
   PlaceDetails,
   PlaceGeometrySource,
   PlaceDetailsInput,
