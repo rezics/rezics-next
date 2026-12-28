@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Download, Play } from 'lucide-react';
 import { saveLimits, type TrialStep } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -9,6 +9,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { downloadLocalBlob } from '../shell/local-download';
+import { DraftIssue } from './narrata-draft';
 import { choiceCopy } from './narrata-choice-copy';
 import {
   changedSource,
@@ -100,22 +101,26 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
   const trial = trialCopy(locale);
   const [note, setNote] = useState('');
   const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof readReport>>>();
-  const [failed, setFailed] = useState(false);
+  const help = useId();
+  const [transfer, setTransfer] = useState<'ready' | 'requested' | 'failed'>('ready');
   const result = play ? makeReport(play, note) : loaded;
   const report = typeof result === 'object' ? result : undefined;
   const limit =
     copy.limit + ' · ' + trial.step + ' × ' + saveLimits.trialVisits + ' · ' + saveLimits.trialBytes / 1024 + ' KiB';
   function download() {
     if (!play || !report) return;
-    setFailed(false);
     run(async (signal) => {
+      setTransfer('ready');
       await verifyReport(play.book, report.route, signal);
+      signal.throwIfAborted();
+      if (!binding.current()) throw new DraftIssue('retired');
       try {
         if (!('download' in HTMLAnchorElement.prototype)) throw new Error();
         downloadLocalBlob(reportBlob(report), 'playtest.json');
-        back();
+        // A host may still ask where to save or let the author cancel.
+        setTransfer('requested');
       } catch {
-        setFailed(true);
+        setTransfer('failed');
       }
     });
   }
@@ -134,15 +139,19 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
               </span>
               <Textarea
                 className="min-h-28"
+                aria-describedby={help}
                 maxLength={noteLimit}
                 value={note}
                 onChange={(event) => {
                   edited();
-                  setFailed(false);
+                  setTransfer('ready');
                   setNote(event.target.value);
                 }}
               />
             </label>
+            <p className="text-muted-foreground" id={help}>
+              {copy.noteHelp}
+            </p>
           </>
         ) : (
           <>
@@ -181,7 +190,7 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
             {result === 'limit' ? limit : copy[result]}
           </p>
         )}
-        {failed && (
+        {transfer === 'failed' && (
           <p role="alert" className="text-destructive">
             {copy.unavailable}
           </p>
@@ -190,7 +199,7 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
           {play ? (
             <Button type="button" className="ui-control" disabled={!report} onClick={download}>
               <Download aria-hidden />
-              {copy.download}
+              {transfer === 'requested' ? copy.again : copy.download}
             </Button>
           ) : (
             report && (
@@ -201,9 +210,10 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
             )
           )}
           <Button type="button" variant="outline" className="ui-control" onClick={back}>
-            {m.action_cancel({}, { locale })}
+            {play ? copy.returnToTrial : m.action_cancel({}, { locale })}
           </Button>
         </div>
+        {transfer === 'requested' && <p role="status">{copy.requested}</p>}
       </div>
       {report && <ReportSteps report={report} locale={locale} book={play?.book} />}
     </div>
