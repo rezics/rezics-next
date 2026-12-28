@@ -1,18 +1,8 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { citedFactSelection, citedProposalChanged, type SelectedFact } from '@rezics/composition';
-import { readSubjectRevisionDetail } from '../features/catalogue/subject-changes-detail';
-import { explainSubjectSources, type SourceFact } from '../features/catalogue/subject-sources';
-
-export type FactInspection =
-  | { state: 'changed'; target: SelectedFact }
-  | {
-      state: 'fact';
-      target: SelectedFact;
-      title: string;
-      field: string;
-      fact: SourceFact;
-      related: SubjectRead['related'];
-    };
+import { explainSourcePage } from './source-explanation';
+import type { FactInspection } from './source-fields';
+import { readSubjectRevisionDetail } from './subject-changes-detail';
 
 /** Read only with the anonymous client. A proposal explanation can establish a change, never supply the value. */
 export async function inspectSelectedFact(
@@ -50,7 +40,7 @@ export async function inspectSelectedFact(
     }
 
     // Reuse Sources' display admission. Send only the selected value, its qualifiers and its own citations.
-    const page = explainSubjectSources({ subject, related }, locale);
+    const page = explainSourcePage({ subject, related }, locale);
     const field = page.fields.find((field) => field.property === target.property);
     const fact = field?.facts.find((fact) => fact.statement === target.statementId);
     if (!field || !fact || fact.display) return unavailable;

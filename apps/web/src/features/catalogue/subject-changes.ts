@@ -6,8 +6,9 @@ import { candidateContext } from '../../subject/candidates';
 import { subjectHref } from '../../subject/subject-href';
 import type { SubjectSummary } from '../../media/summary';
 import type { Related } from '../../subject/read-contract';
-import { sourceFact } from './source-fields';
-import { publicSourceStatements, type SourceFact, type SourceDefinitions } from './subject-sources';
+import type { SourceDefinitions } from './source-explanation';
+import { sourceFact, type SourceFact } from './source-fields';
+import { publicSourceStatements } from './source-statements';
 import { matchesValueRevision } from './value-explanation';
 import {
   changesFailure,
