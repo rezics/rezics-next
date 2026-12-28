@@ -8,7 +8,7 @@ import {
   prepareBirthHolder,
 } from './subject-birth-opening.ts';
 import { prepareBirthCanonicalCoverage } from './canonical-birth-coverage.ts';
-import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
+import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-installation.ts';
 import { jsonParameter } from '../database/json.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import {
