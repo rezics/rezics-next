@@ -43,10 +43,24 @@ Explain beside the choice that the writer must press Save private draft to reque
 Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
 Polls and account draft saving remain mutually exclusive.
 
-You can [search for an earlier answer](new-thread-related.tsx) before writing. Enter a phrase or
-edit the suggestion from the title. Only submitting the search sends that phrase in a private
-request. It never sends the body or changes the opening. From a Realm selection such as **Bugs**
-and a linked model, the search covers openings and replies across that selection. It starts from
+## Look for an earlier question
+
+For a question about a fixed Subject in a confirmed public Realm, offer
+[Find questions](new-thread-related.tsx) when both the current reader and the public
+directory have admission. Take the Subject and Realm from the bound editor. List
+questions whose openings link to that Subject across all sections, including questions
+with replies. Keep other Subjects, the current filing, return filters and list cursor
+out of this lookup. **Browse questions** opens that selection in a new tab.
+A separate [phrase search](../../../../services/kernel/src/content/managed-search.md#search-replies-privately)
+uses the same selection and the current reader's public search route. Retire results
+on loss of access. See [the example across sections](../../../../docs/research/product-visits/alreadyasked.md).
+
+Question search fields start blank. An ordinary discussion can suggest the title locally.
+Only submitting a search sends the chosen phrase in a private request. The search never
+sends the body or changes the opening.
+
+Keep the original selection search available separately. From a Realm selection such as
+**Bugs** and a linked model, it covers openings and replies across that selection. It starts from
 the beginning and keeps the original filters. With **No visible replies**, it searches only
 titles and opening posts. It scans by publication and restores the selected sort on return.
 A linked Subject directory uses its explicit Subject. A standard Board visit keeps its discussion
@@ -65,7 +79,8 @@ or reply also offer **Open matched version** for the exact Post revision. When t
 opening body both match, the result shows the body excerpt.
 
 The editor keeps the unsent text and publication key. **Continue writing** returns focus to the title.
-Editing the title or selected Subjects retires the comparison. Finding a match never blocks Send.
+Editing the title or optional Subjects retires comparisons based on them. The cross-section
+search depends only on the fixed Subject and Realm for this reader. Finding a match never blocks Send.
 
 Global and confirmed public Realms also offer a local comparison on unfiltered Boards.
 The [sample read](new-thread-related-read.ts) verifies the signed-in author before requesting up
