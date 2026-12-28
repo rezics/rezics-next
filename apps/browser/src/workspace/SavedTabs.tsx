@@ -264,7 +264,12 @@ export function SavedTabs({ space, close }: { space: Workspace; close: () => voi
             <div className="actions justify-between">
               <small role="status" className="min-w-0">
                 {results.total ? start + 1 + '–' + (start + results.page.length) + ' of ' + results.total : '0 matches'}{' '}
-                · <bdi>{source.name}</bdi>
+                ·{' '}
+                {picked.size === layoutLimit ? (
+                  'Clear one of ' + layoutLimit + ' choices to add more.'
+                ) : (
+                  <bdi>{source.name}</bdi>
+                )}
               </small>
               {results.total > layoutLimit && (
                 <div className="actions">
@@ -337,9 +342,16 @@ export function SavedTabs({ space, close }: { space: Workspace; close: () => voi
                 })}
               </div>
             )}
-            {picked.size === layoutLimit && <p role="status">Clear one of the {layoutLimit} choices to add another.</p>}
             <FormActions className="justify-end">
-              <Button className="ui-control" variant="ghost" disabled={!picked.size} onClick={() => select(new Map())}>
+              <Button
+                className="ui-control"
+                variant="ghost"
+                disabled={!picked.size}
+                onClick={() => {
+                  select(new Map());
+                  input.current?.focus();
+                }}
+              >
                 Clear selection
               </Button>
               <Button
