@@ -7,9 +7,20 @@ import { readAdmittedResult } from '../kernel/exposure';
 import { recordPageReadCacheControl } from '../security/page-cache';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import { spatialAnnotationPage, spatialAnnotationSearch, type SpatialAnnotationsLoad } from './spatial-model';
+import {
+  spatialAnnotationPage,
+  spatialAnnotationSearch,
+  type SpatialAnnotationSearch,
+  type SpatialAnnotationsLoad,
+} from './spatial-model';
 
-export const readSpatialAnnotations = createServerFn({ method: 'GET' })
+export type { SpatialAnnotationsLoad };
+
+export function loadSpatialAnnotations(search: SpatialAnnotationSearch, preload: boolean, signal: AbortSignal) {
+  return preload ? { kind: 'loading' as const } : readSpatialAnnotations({ data: search, signal });
+}
+
+const readSpatialAnnotations = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Invalid annotation address');
     return spatialAnnotationSearch(input as Record<string, unknown>);

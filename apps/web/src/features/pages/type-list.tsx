@@ -16,8 +16,13 @@ import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-ad
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { TypeListMap, type TypeListMapRow, type ZoneTypeListClusterScope } from '../geography/type-list-map';
-import { useGeoAdmission, type GeoAdmission } from '../geography/admission';
+import {
+  TypeListMap,
+  useTypeListMapAdmission,
+  type TypeListMapReader,
+  type TypeListMapRow,
+  type ZoneTypeListClusterScope,
+} from '../geography/type-list-map';
 import { relationTargetHref } from './edition-work';
 
 /** Preserve the native fallback only when it matches a title on this row. */
@@ -403,8 +408,6 @@ type TypeListResultProps = Pick<
   nextLabel?: string;
 };
 
-type GeographicReader = Extract<GeoAdmission, { state: 'ready' }>;
-
 type GeographicWindowProps = TypeListResultProps & { clusterScope?: ZoneTypeListClusterScope | undefined };
 
 function TypeListWindow({
@@ -421,9 +424,9 @@ function TypeListWindow({
 
 function GeographicTypeListWindow({ mapSourceKey, ...props }: GeographicWindowProps & { mapSourceKey: string }) {
   const { value } = props;
-  const reader = useGeoAdmission();
+  const reader = useTypeListMapAdmission(value.cacheReader);
   const options = { locale: value.locale as never };
-  if (reader.state !== 'ready' || !reader.isCurrent() || (value.cacheReader && value.cacheReader !== reader.subject)) {
+  if (reader.state !== 'ready') {
     const message =
       reader.state === 'unknown'
         ? m.access_loading({}, options)
@@ -445,7 +448,7 @@ function CurrentGeographicTypeList({
   reader,
   clusterScope,
   ...props
-}: GeographicWindowProps & { reader: GeographicReader }) {
+}: GeographicWindowProps & { reader: TypeListMapReader }) {
   const { page, value } = props;
   const [denied, setDenied] = useState(false);
   const onDenied = useCallback(() => setDenied(true), []);

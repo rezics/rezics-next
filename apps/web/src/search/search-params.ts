@@ -42,7 +42,12 @@ export type SearchLoaderDeps = {
 };
 
 export type { SearchInputIssue, SearchInputIssueReason, SearchUrlIntake } from './search-input/intake';
-export { searchInputDependency, searchInputFingerprint, searchUrlIntake } from './search-input/intake';
+export {
+  SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT,
+  searchInputDependency,
+  searchInputFingerprint,
+  searchUrlIntake,
+} from './search-input/intake';
 
 export function searchLoaderDeps(search: Record<string, unknown>): SearchLoaderDeps {
   return searchLoaderDepsFromIntake(searchUrlIntake(search));

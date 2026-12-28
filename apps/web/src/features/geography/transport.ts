@@ -2,7 +2,7 @@ import type { GeoLocation, GeoScopedClusterRequest } from '@rezics/geo-contract'
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isLocale } from '../../paraglide/runtime.js';
-import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../../search/search-input/intake';
+import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../../search/search-params';
 import { sessionCsrfToken } from '../../session/query';
 import {
   geographySearchCursorLimit,

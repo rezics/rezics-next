@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { spatialAnnotationSearch, type SpatialAnnotationsLoad } from '../geo/spatial-model';
-import { readSpatialAnnotations } from '../geo/spatial-read';
+import { spatialAnnotationSearch } from '../features/geography/route-search';
+import { loadSpatialAnnotations, type SpatialAnnotationsLoad } from '../geo/spatial-read';
 import { SpatialAnnotationsView } from '../geo/spatial-view';
 import { m } from '../paraglide/messages.js';
 import { requireSignedIn } from '../session/guard';
@@ -13,8 +13,7 @@ export const Route = createFileRoute('/geo_/annotations')({
   staticData: { sessionReread: true, publicCache: false },
   validateSearch: spatialAnnotationSearch,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps, preload, abortController }) =>
-    preload ? { kind: 'loading' as const } : readSpatialAnnotations({ data: deps, signal: abortController.signal }),
+  loader: ({ deps, preload, abortController }) => loadSpatialAnnotations(deps, preload, abortController.signal),
   headers: () => ({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow' }),
   staleTime: 0,
   gcTime: 0,

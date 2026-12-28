@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { parseGeoSubscriptionId } from '../geo-subscriptions/contract';
 import { GeoSubscriptionsPage } from '../geo-subscriptions/page';
-import { readGeoSubscriptions } from '../geo-subscriptions/server';
+import { geoSubscriptionSearch, loadGeoSubscriptionInventory } from '../geo-subscriptions/visit';
 import { m } from '../paraglide/messages.js';
 import { requirePrivatePageAccess } from '../session/guard';
 import { loadPrivatePage } from '../session/private-page';
@@ -12,12 +11,12 @@ export const Route = createFileRoute('/geography_/subscriptions')({
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
-  validateSearch: (search: Record<string, unknown>) => ({ area: parseGeoSubscriptionId(search.area) }),
+  validateSearch: geoSubscriptionSearch,
   beforeLoad: async (context) => ({ sessionAccess: await requirePrivatePageAccess(context) }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   loader: {
     staleReloadMode: 'blocking',
-    handler: ({ context }) => loadPrivatePage(context.sessionAccess, () => readGeoSubscriptions({ data: {} })),
+    handler: ({ context }) => loadPrivatePage(context.sessionAccess, loadGeoSubscriptionInventory),
   },
   head: () => ({
     meta: [{ title: m.geo_subscription_heading() }, { name: 'robots', content: 'noindex, nofollow' }],
