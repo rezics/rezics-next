@@ -1390,6 +1390,7 @@ export function MangaPublicVisitNotice({
         locale={locale}
         context={origin?.context}
         realm={origin?.realm}
+        source={origin}
         kind={
           origin
             ? origin.type === 'schema:ComicSeries'
@@ -1397,7 +1398,7 @@ export function MangaPublicVisitNotice({
               : m.manga_reader_volume({}, o)
             : undefined
         }
-        title={m.manga_edit({}, o)}
+        title={m.correction_title({}, o)}
         message={
           visit?.kind === 'invalid'
             ? m.manga_origin_invalid({}, o)

@@ -103,7 +103,9 @@ function CorrectionFamily({
                 subject: mangaVolumeId,
                 type: 'schema:PublicationVolume',
                 context: origin === 'selected' ? '00000000-0000-4000-8000-00000000d198' : candidateContext,
-                ...(origin === 'realm' ? { realm: '00000000-0000-4000-8000-00000000d199' } : {}),
+                ...(origin === 'realm'
+                  ? { realm: '00000000-0000-4000-8000-00000000d199', definition: read.subject.release }
+                  : {}),
                 returnHref: publicHref,
               }),
             );

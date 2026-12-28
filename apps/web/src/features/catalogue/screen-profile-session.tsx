@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { PageContent } from '../../shell/page-content';
 import { profileAdvice } from './profile-correction';
 import { loadProfileCorrectionActions } from './profile-correction-actions';
@@ -148,18 +149,26 @@ const GlobalScreenProfileSession = candidateSession(ScreenProfileSessionLive);
 export function ScreenCurrentVisitRecovery({
   locale,
   globalHref,
+  returnHref,
   message = 'invalid',
   retry,
 }: {
   locale: string;
   globalHref?: string | undefined;
+  returnHref?: string | undefined;
   message?: 'invalid' | 'unavailable' | 'concealed';
   retry?: () => void;
 }) {
   const o = { locale: locale as never };
   return (
     <PageContent className="mx-auto w-full max-w-4xl min-w-0 space-y-4 px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-semibold">{m.screen_edit({}, o)}</h1>
+      {returnHref && (
+        <a className="ui-touch-target inline-flex items-center gap-1 text-sm hover:underline" href={returnHref}>
+          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
+          {m.screen_visit_return({}, o)}
+        </a>
+      )}
+      <h1 className="text-2xl font-semibold">{m.correction_title({}, o)}</h1>
       <p role="alert">
         {message === 'invalid'
           ? m.screen_visit_invalid({}, o)
@@ -167,16 +176,21 @@ export function ScreenCurrentVisitRecovery({
             ? m.screen_reader_denied({}, o)
             : m.screen_reader_unavailable({}, o)}
       </p>
-      {retry ? (
-        <Button className="ui-control" type="button" variant="outline" onClick={retry}>
-          {m.catalogue_create_retry({}, o)}
-        </Button>
-      ) : null}
-      {globalHref ? (
-        <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={globalHref}>
-          {m.screen_visit_global({}, o)}
-        </a>
-      ) : null}
+      <div className="flex flex-wrap gap-3">
+        {retry ? (
+          <Button className="ui-control" type="button" variant="outline" onClick={retry}>
+            {m.catalogue_create_retry({}, o)}
+          </Button>
+        ) : null}
+        {globalHref ? (
+          <a
+            className={buttonVariants({ className: 'ui-control max-w-full whitespace-normal', variant: 'outline' })}
+            href={globalHref}
+          >
+            {m.screen_visit_global({}, o)}
+          </a>
+        ) : null}
+      </div>
     </PageContent>
   );
 }
@@ -236,6 +250,7 @@ function ScreenReadOnlyVisit({
       <ScreenCurrentVisitRecovery
         locale={locale}
         message={message}
+        returnHref={screenCurrentReturnHref(visit)}
         globalHref={screenCurrentGlobalHref(entryHref, handoffToken)}
         retry={() => void query.refetch()}
       />
@@ -276,7 +291,7 @@ function ScreenReadOnlyVisit({
         {...(admittedVisit ? { currentVisit: admittedVisit } : {})}
         {...(occurrence ? { inspection: occurrence } : {})}
         visitIdentity={identity}
-        returnNotice={!!visit.occurrence && !occurrence}
+        returnNotice={!definitionChanged && !!visit.occurrence && !occurrence}
       />
     </>
   );

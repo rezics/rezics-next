@@ -26,6 +26,7 @@ import { SubjectListPreview } from '../pages/subject-list-preview';
 import { OverviewSection, OverviewSectionCount } from '../pages/overview-section';
 import { FactRow, FactRows, FactValue } from '../pages/fact-rows';
 import { AssertionName, AssertionReading, currentFieldLabel, statementNumber } from './assertion-reading';
+import { CorrectionContext } from './correction-context';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { catalogueEntries } from './catalogue-entry';
 import { isScreenType, screenReaderVisit, type ScreenReaderVisit } from './screen-profile';
@@ -736,7 +737,17 @@ export function ScreenProfileReader({
       </header>
       {!compact && unsupportedCorrection && (
         <section className="min-w-0 space-y-3" data-slot="screen-correction-unsupported">
-          <p role="status">{m.screen_visit_unsupported({}, o)}</p>
+          <p role="status" className="max-w-prose">
+            {m.screen_visit_unsupported({}, o)}
+          </p>
+          {currentVisit && (
+            <CorrectionContext
+              locale={locale}
+              context={currentVisit.context}
+              realm={currentVisit.realm}
+              source={currentVisit}
+            />
+          )}
           {globalHref ? (
             <a
               className={`${buttonVariants({ variant: 'outline' })} ${actionClass} max-w-full whitespace-normal`}
