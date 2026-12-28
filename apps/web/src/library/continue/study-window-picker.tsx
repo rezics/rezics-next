@@ -177,16 +177,14 @@ export function StudyWindowPicker({ section, status, start, limit, move, cancel,
                 <Button
                   variant="outline"
                   aria-label={m.study_window_prev()}
-                  disabled={!index}
-                  onClick={() => setIndex(index - 1)}
+                  onClick={() => setIndex((index + matches.length - 1) % matches.length)}
                 >
                   <ChevronLeftIcon aria-hidden />
                 </Button>
                 <Button
                   variant="outline"
                   aria-label={m.study_window_next()}
-                  disabled={index + 1 === matches.length}
-                  onClick={() => setIndex(index + 1)}
+                  onClick={() => setIndex((index + 1) % matches.length)}
                 >
                   <ChevronRightIcon aria-hidden />
                 </Button>

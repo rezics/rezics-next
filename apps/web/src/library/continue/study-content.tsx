@@ -71,6 +71,7 @@ export function StudySource({
     <figure className="space-y-1 border-s-2 border-primary ps-3">
       <blockquote
         dir="auto"
+        tabIndex={answer.excerpt.length > 200 ? 0 : undefined}
         className="max-h-56 overflow-auto text-base leading-relaxed whitespace-pre-wrap"
         lang={answer.language}
       >
