@@ -56,6 +56,10 @@ With edit and comparison access in the [test-only pilot](../../knowledge/access.
 Both piers said “Call the harbour office.” Keep your new title, the key reminder
 and their radio call. Check the south pier in Preview. What if they deleted your paragraph?
 
+Try again with a key handover after “Lock the gate.” In **Choose edits to keep**,
+[keep both new instructions](../product-visits/keepend.md) together. Can you correct
+the south call separately? If both writers added an ending, compare them by hand.
+
 For the offline copy, [take both files called *Index*](field-notes.md#prepare-the-next-trip).
 In Local Editor, select *flood tide* in the parent and follow the second file.
 Does returning restore the words you selected?
@@ -285,28 +289,14 @@ even though July heads the queue. Save part 2 for the seminar.
 Which place survives reordering? What if the chosen clip disappears?
 [Compare the saved copies](reading-notes.md#quote-the-right-copy) before quoting.
 
-In Launcher or Overlay, focus **Open Atlas · r8**. If it [changes to revision 10](../product-visits/changedatlas.md), what does Enter open?
-Choose again. In Launcher, [recover a failed Atlas request](../product-visits/guiderecovery.md) after Overlay closes.
-What if a browser tab already opened 8 at sign-in?
+To [return to a client](client-return.md), start with the work you left open.
 
-In Browser, two notes titled *West tide report* begin alike. Your search hides
-the new one. If **Note saved** says its tab failed to open, check the short code
-and choose [**Open saved note**](../product-visits/opensaved.md). Does the last line report 46 at the west pier?
-If the tab opened outside the workspace, check the tab strip first.
-
-In **Downloaded chapters**, [review removal of the French copy](../product-visits/keepdownload.md) while reading English.
-Check chapter and version. Whose places disappear on Android?
-Which library changes on Desktop?
-
-| Client | Reference operation | Boundary to exercise |
-| --- | --- | --- |
-| [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | [Move a scene](../product-visits/chaptermove.md) to [the second *Return*](../product-visits/outlinejump.md). Find its [Preview stop](../product-visits/writereturn.md) in Jump history. Compare [renaming](../product-visits/replacepass.md) and [disk edits](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Does Preview follow? Edit two identical lines separately. **Use disk** once, then **Go to Source**. [Resume the comparison](field-notes.md#resume-a-file-comparison) after cancelling a file check. What if the file changed? |
-| [Desktop](../../products/applications/desktop.md#open-a-workspace) | [Quit with an unfinished memo](../product-visits/nativeexit.md) or [retry a downloaded chapter](../product-visits/carryover.md) above the editor. | Press Escape and type. Which window responds? Save and quit again. |
-| [Browser](../../products/applications/browser.md) | With an unsaved count, [find saved tabs](../product-visits/tabsresume.md) across layouts. Compare [opening one layout](../product-visits/savedtabs.md). The chart redirects. Does **Review remaining** offer the gannet note? | Switch workspaces. Return to the tab and [resume the count](../product-visits/localdraft.md). [Attach West’s Index.md](../product-visits/referencefolder.md) when East’s title matches. What if folders match? |
-| [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines, stop at the second and reorder. Can another browser recover order, note and place without unrelated clips? |
-| [Mobile](../../products/applications/mobile.md#if-a-chapter-fails-to-load) and [Reader](../../products/applications/reader.md) | Compare [choosing another download](../product-visits/mobilebooks.md), [returning from a translation](../product-visits/offlineplace.md) and [calibre’s bookmarks and navigation](https://manual.calibre-ebook.com/en/viewer.html). | Two English chapters share a name. Which leads to the copper lantern? What opens offline without a confirmed account? |
-| [Vault](../../products/applications/vault.md) | Compare a working vault in [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) with a portable copy in [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/). Try profile and recovery with dummy records. | Two logins match `0000001f`. [Enter the longer Item reference](../product-visits/finditem.md) under **Search items**. What if **Notes** is selected? |
-| [Scripts](../../products/applications/scripts.md) | Compare [Chrome enablement](https://developer.chrome.com/docs/extensions/reference/api/userScripts) and [Violentmonkey site rules](https://violentmonkey.github.io/api/matching/). Can you decline a site without removing the script? | Edit *River walk*. [Cancel the switch](../product-visits/draftreset.md) to its namesake. If 1.9.0 is taken, [compare headers](../product-visits/savetrouble.md). Why check 1.10.0 before editing `@version`? |
+- [Browser](client-return.md#find-the-tab-with-the-new-count) saved two West tide reports. Which one says 46?
+- In [Downloaded chapters](client-return.md#return-to-a-downloaded-chapter), review removal of the French copy. Whose place could disappear?
+- In [Local Editor](client-return.md#keep-your-place-in-a-manuscript), move the lantern scene. Does Preview follow?
+- When you [move a Connect set](client-return.md#take-a-seminar-to-another-browser), what happens to a highlight?
+- In [Launcher](client-return.md#return-to-a-game), recover a guide after Overlay closes. Which revision opens?
+- In [Vault or Scripts](client-return.md#check-a-local-copy-before-making-changes), distinguish two logins or releases before editing.
 
 ## Check a calendar after the plan changes
 

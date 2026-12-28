@@ -114,6 +114,13 @@ or two entries you still cannot tell apart.
 
 ## Repeat a course
 
+From the *Lamp in the window* bookmark, choose **Create study card**.
+The answer lies beyond the first 1,200 characters. Under [**Choose answer**](../product-visits/studywindow.md),
+open **Later text** and search for 北の桟橋. **Next match** moves from the blue
+sail to the gold one. Check the context before **Use this answer**.
+If the passage changes, can you still grade the question? The card
+must find the chosen words again each time you reveal them.
+
 In [Study cards](../../../apps/web/src/library/continue/study.md#choose-cards) → **Choose cards**, [choose two translations](../product-visits/studyscope.md) with the same
 chapter title. Pick four questions across two pages. Choose **Save selection**,
 name the exam and **Save set**. Tomorrow, open **Saved sets** in this browser
@@ -195,3 +202,10 @@ unshared notebook, edit the article you started yesterday. Choose
 and its commentary. Keep the morning plan out. Review the address separately.
 **Add to end of draft** leaves the introduction intact. Undo once to check
 what changed. Add the warning again, then review the destination at **Save revision**.
+
+If the paste contains the entire log, open **Choose passages** and
+[**Choose excerpts**](../product-visits/clipwindow.md). Find “the lantern went dark”.
+Use **Next match** to reach the ferry turning back after dusk.
+**Add excerpt**, then **Use excerpts**. Does **Preview draft** include
+the dawn bell, private note or address? The character numbers refer
+to the pasted text. They cannot reopen the original page.
