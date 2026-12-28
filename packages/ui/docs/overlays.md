@@ -8,6 +8,17 @@ For a button with both a direct action and additional options, see [secondary ac
 
 ## Dialogs and sheets
 
+The automatic **Close** button gets its name from the active
+[LocaleProvider](../src/components/locale.tsx), including across a portal. Give
+separately mounted roots the host's interface locale too. The optional Dialog
+footer uses the same label. Use a specific verb on a caller-owned action.
+
+Keep a title directly inside the popup or its header. Use `ui-overlay-heading`
+on a direct child that groups a title with a count or other controls. These rows
+reserve room for the button, including its [44px touch target](../README.md#control-sizes).
+With `showCloseButton={false}`, supply your own way to leave. The automatic
+reservation disappears. See the [nested map visit](../../../docs/research/product-visits/dialogreach.md).
+
 [ResponsiveDialog](../src/components/responsive-dialog.tsx) keeps one form when
 the display switches between dialog and sheet. Attach its portal before
 running control layout effects. A radio group needs connected options to

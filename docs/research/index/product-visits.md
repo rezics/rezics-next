@@ -140,6 +140,11 @@ To [feature a single public note](../product-visits/onepublication.md), paste th
 profile **Links**. Identical titles report drops of 12% and 2%.
 Check the publication code as a guest. Does withdrawal affect other links?
 
+To [recommend a guide section](../product-visits/guidelinks.md), use **Find in guide** on a listed public Zone.
+Expand the western *After landing* result and choose **Copy link**. Paste it
+in profile **Links**. Check the path to the red boathouse before saving.
+What if the guide keeps the heading but replaces its section ID?
+
 In a chapter, [find the second occurrence](../product-visits/readingfind.md) of *recorded*. One describes observations,
 the other the keeper’s questions. Compare **Back to reading** with closing
 at the match. Check your place in another occurrence of that chapter.
@@ -161,6 +166,11 @@ Leaving loses the local retry.
 
 ## Tell participation from authority
 
+- In Rank, open a board with two places left while signed in.
+  Choose [**Find Subjects → Collection**](../product-visits/boardselect.md).
+  Preview the club list. Pick *Sea glass* at position 3 on page two, then
+  *The tower* at position 2 on page one. In **Review**, which comes first?
+  **Add** both, then **Undo**. Does the club list change?
 - Try ABC, BCA and CAB in a [club ranking](../product-visits/rankcircle.md). A beats B, B beats C and C beats A
   by 2–1. Uncheck the second file. Which pairs tie?
 - [Compare an earlier board](../product-visits/rankhistory.md). *Linen* rose from sixth to fifth.
@@ -170,6 +180,17 @@ Leaving loses the local retry.
 - In Rank, save *Harbour · May* in this browser. Swap the two editions of
   *Finch* without saving again. In **Saved boards**, choose [**Compare** beside May](../product-visits/savedmatch.md).
   Which edition tied with *Old Pier*? What if another tab updates May before you confirm?
+
+A curator [tries to publish a whole Collection](../product-visits/publishhold.md) at revision 7 and loses the reply.
+Keep the page open. What if **Choose items** now shows revision 8?
+Check the original audience and revision before **Retry the same publication**.
+Once accepted, choose **Read publication status**. Does acceptance prove completion?
+
+As a guest, open *Books I come back to* in Traditional Chinese and choose
+**追蹤** (Follow). [Close the sign-in prompt](../product-visits/dialogreach.md) with **關閉**.
+Does focus return to Follow? In Worlds, expand the map at Old Town
+and choose **Share this view**. Close Share. Is the map still open?
+Press Escape. Which control has focus now?
 
 ### Check an answer before citing it
 
@@ -301,6 +322,7 @@ To [return to a client](client-return.md), start with the work you left open.
 
 - [Browser](client-return.md#find-the-tab-with-the-new-count) saved two West tide reports. Which one says 46?
   After another tab saves first, can you [update the note your layout opens](client-return.md#keep-the-note-a-layout-already-opens)?
+- In [Desktop](client-return.md#keep-typing-in-compare), cancel a link from Compare. Will your next word land in Notes?
 - In [Downloaded chapters](client-return.md#return-to-a-downloaded-chapter), review removal of the French copy. Whose place could disappear?
 - In [Local Editor](client-return.md#keep-your-place-in-a-manuscript), move the lantern scene. Does Preview follow?
 - When you [move a Connect set](client-return.md#take-a-seminar-to-another-browser), what happens to a highlight?
@@ -313,30 +335,21 @@ On Monday import a [personal loan](../product-visits/loanreturn.md) and a [club 
 Return the copy and move the reading to Friday.
 Which event does each record identify? Check the second calendar yourself.
 
-Check [the book’s ISBN](../product-visits/shelfscan.md). River lent you the cloth copy and borrowed your paperback.
-Which [loan reminder](../product-visits/loandirection.md) stays after the paperback returns?
-[Find open loans by name](../product-visits/counterreturn.md) in both directions, including undated books.
-Keep up to 20 for review. One closed and another was renewed.
-Recheck binding before each return.
-
-[Check the north shelf](../product-visits/inventorywalk.md). Mark the blue copy **Seen here** and skip the pencilled one.
-Recheck any move. [Cross an empty page](../product-visits/shelfcontinuity.md) and a failed read after copy 100.
-Which marks survive?
-
-Pause the check. [Choose the twelve copies going south](../product-visits/relocate.md) across two pages
-by binding and Copy ID. Leave the signed copy on loan and the spare at North.
-In **Move selected copies**, enter South. Choose **Review move**, then
-**Move ready copies** to confirm only the eligible locations.
-If two replies go missing, try [**Return to shelf**](../product-visits/leavecopies.md).
-Choose **Stay**, then **Recheck remaining copies**. The pencil sketch reached
-South. The foldout map stayed at North. Which save still needs a retry?
-Each move saves separately. Leaving loses the retry details. Completed
-moves stand and loans stay unchanged.
+In Lists, two groups read chapter 2 on February 22, 2028. Under [**Edit → Shift dates**](../product-visits/shiftmeet.md),
+move just the first group and five later readings forward seven days.
+Who shares leap day on this page? **Apply to draft**, then **Save collection**.
+If the third edit conflicts, check the first two before **Review against latest**.
+An imported calendar keeps its old dates.
 
 [Save a question](../product-visits/clubdesk.md) for one of two readings of chapter 2. [Take the question](../product-visits/clubcopy.md)
 to another browser privately. In Lists, **Check current reading**.
 Does a date change affect progress? What if the curator substitutes an interlude
 or [recreates the entry](../product-visits/guideupdate.md)? Keep the file if the guide disappears.
+
+River lent you the cloth copy and brings back your paperback. Which
+[loan should you close](shelf-check.md#identify-a-return)? After lunch, [resume the shelf check](shelf-check.md#resume-a-shelf-check).
+Why has the reminder for the signed atlas disappeared? After a [move south](shelf-check.md#confirm-a-move),
+two saves get no reply. Which one needs a retry?
 
 ## Revisit a comparison
 
@@ -348,6 +361,11 @@ Now try a new station drawing. Choose **Sheet settings → Replace map**,
 paste the Post revision link, then **Find maps** and [**Review changes**](../product-visits/sheetchange.md).
 Search for *spare key*. Will the locker clue still wait for chapter five
 without its marker? Confirm, check Preview and try **Undo** before saving.
+
+As a reader, start a private note at each Old Town stop. Expand the map,
+press Escape and search for *Glasshouse*. Choose [**Resume note**](../product-visits/worldnote.md).
+Which stop leads to Platform 6? Save that reminder before leaving.
+Can search find words you typed only at the tram stop?
 
 In [Dialogue](../product-visits/coursearchive.md), import two chats. Reply 3 says east in one and west in the other.
 Would exporting replies alone hide the year in each prompt?

@@ -18,6 +18,8 @@ import { seriesHref } from '../../../knowledge/series/address';
 import { getLocale } from '../../../paraglide/runtime.js';
 import recording from '../../../kernel/recorded/thread.json';
 import { PageStory } from '../../page';
+import { fieldSchool, id as school } from '../../zones/reader/field-school';
+import { zoneRouteHref } from '../../../zones/visit';
 import { profilePage } from './fixtures';
 
 const meta = {
@@ -59,12 +61,28 @@ function publicationLinks(mode: PublicationVisit) {
   return [choice, home];
 }
 
+type GuideVisit = 'guide' | 'removed' | 'unlisted' | 'retryGuide';
 function showcase(
-  mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty' | 'notebook' | 'gap' | PublicationVisit,
+  mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty' | 'notebook' | 'gap' | PublicationVisit | GuideVisit,
 ) {
   const release = conflictingSourcesFixture(mode === 'gap' ? 'withdrawn' : 'steady').prepare();
   let links = mode === 'empty' ? [] : mode === 'edit' ? [{ label: 'Website', url: 'https://example.test' }] : choices;
   const editing = mode === 'edit';
+  const guide = mode === 'guide' || mode === 'removed' || mode === 'unlisted' || mode === 'retryGuide';
+  const closeGuide =
+    guide || editing
+      ? fieldSchool(
+          mode === 'retryGuide' ? 'interrupted' : mode === 'removed' || mode === 'unlisted' ? mode : 'complete',
+        )()
+      : undefined;
+  if (guide) {
+    const pick = (route: string, focus?: string) => ({
+      label: focus ? 'Bike pickup' : 'Ferry guide',
+      url: 'https://rezics.com' + zoneRouteHref(getLocale(), school, route, undefined, undefined, focus),
+    });
+    const west = pick('west/return', 'landing');
+    links = mode === 'guide' ? [pick('east/return', 'landing'), west, pick('west/return'), home] : [west, home];
+  }
   if (mode === 'publication' || mode === 'versions' || mode === 'lost' || mode === 'retry')
     links = publicationLinks(mode);
   let reads = 0;
@@ -129,8 +147,9 @@ function showcase(
   }) as typeof fetch;
   globalThis.fetch = intercept;
   return () => {
-    release();
     if (globalThis.fetch === intercept) globalThis.fetch = original;
+    closeGuide?.();
+    release();
   };
 }
 
@@ -176,3 +195,20 @@ export const OnePublication = publicationVisit('publication');
 export const SameTitle = publicationVisit('versions');
 export const WithdrawOnReturn = publicationVisit('lost');
 export const RetryPublication = publicationVisit('retry');
+
+function guideVisit(mode: GuideVisit): Story {
+  return {
+    render: () => (
+      <PageStory
+        visitor="Signed Out"
+        credentialMode="anonymous"
+        path="/@reader"
+        prepareFixture={() => showcase(mode)}
+      />
+    ),
+  };
+}
+export const GuideLinks = guideVisit('guide');
+export const GuideSectionReplaced = guideVisit('removed');
+export const GuideUnlisted = guideVisit('unlisted');
+export const GuideRetry = guideVisit('retryGuide');

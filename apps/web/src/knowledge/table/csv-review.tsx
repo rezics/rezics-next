@@ -94,18 +94,7 @@ export function CsvReview({
   }
   return (
     <>
-      {sources && (
-        <dl className="grid gap-2 @md:grid-cols-2 @4xl:grid-cols-3">
-          {fields.map((field) => (
-            <div key={field.index}>
-              <dt className="text-muted-foreground">
-                {field.index + 1} · <bdi>{file.header[field.index]}</bdi>
-              </dt>
-              <dd className="font-medium">→ {field.property ? `${copy.properties} · ${field.label}` : field.label}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {sources && <MemoMapping fields={fields} file={file} copy={copy} />}
       <p>
         {words.effect} <strong>{copy.queue}</strong>.
       </p>
@@ -296,5 +285,20 @@ export function CsvCellEditor({
         </div>
       )}
     </div>
+  );
+}
+
+export function MemoMapping({ fields, file, copy }: { fields: Field[]; file: Sheet; copy: TableCopy }) {
+  return (
+    <dl className="grid gap-2 @md:grid-cols-2 @4xl:grid-cols-3">
+      {fields.map((field) => (
+        <div key={field.index}>
+          <dt className="text-muted-foreground">
+            {field.index + 1} · <bdi>{file.header[field.index]}</bdi>
+          </dt>
+          <dd className="font-medium">→ {field.property ? `${copy.properties} · ${field.label}` : field.label}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

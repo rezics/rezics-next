@@ -3,13 +3,10 @@ import type { JournalCommandResult, JournalReadResult } from '../activity/privat
 import { progressAddressId } from '../activity/progress/progress-address';
 import type { CurrentViewerProgressIndex } from '../activity/progress/progress-server';
 import type { VndbVisit } from '../personal-list-import/visit';
-import type { Decision } from './decisions';
 import { GOODREADS_PAGE_SIZE } from './limits';
 import type { GoodreadsPort } from './port';
-import type { dateSource } from './progress-file';
+import type { SourceEvidence, Receipt } from './progress-file';
 
-export type Receipt = Extract<Decision, { kind: 'retained' | 'applied' }>;
-export type DateSource = ReturnType<typeof dateSource>;
 export type Correction = {
   sessionId: string;
   key: string;
@@ -49,7 +46,7 @@ export type Reading = {
   start: string;
   finish: string;
 };
-type Context = { port: GoodreadsPort; source: DateSource; item: Receipt; visit: VndbVisit; current: () => boolean };
+type Context = { port: GoodreadsPort; source: SourceEvidence; item: Receipt; visit: VndbVisit; current: () => boolean };
 
 export async function readReading({
   port,
@@ -64,18 +61,7 @@ export async function readReading({
   if (!current() || preview.kind !== 'ok' || preview.value.total !== source.total || preview.value.after !== after)
     throw new Error('Preview unavailable');
   const row = preview.value.rows[ordinal - after - 1];
-  const match = row?.candidates.find((candidate) => candidate.id === targetId);
-  if (
-    !row ||
-    row.ordinal !== ordinal ||
-    !source.matches(row) ||
-    !row.rowToken ||
-    row.match === 'incomplete' ||
-    !match ||
-    match.existingState !== item.stateId ||
-    match.label !== item.edition.label
-  )
-    return 'blocked';
+  if (!source.matches(item, row)) return 'blocked';
 
   const api = port.history ?? history;
   const { viewer, requested, page } = await api.list(targetId, visit);

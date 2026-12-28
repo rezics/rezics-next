@@ -659,6 +659,35 @@
     }
   }
 
+  /* Keep the dismiss glyph centred as its button grows for touch. */
+  .ui-overlay-dismiss {
+    position: absolute;
+    inset-block-start: --spacing(4);
+    inset-inline-end: --spacing(4);
+
+    @media (width < 48rem), (pointer: coarse) {
+      inset-block-start: --spacing(2.5);
+      inset-inline-end: --spacing(2.5);
+    }
+  }
+
+  /* Reserve the first line only for an automatic Close. A compound heading
+     includes its count and other controls in the same reservation. */
+  :is([data-slot='dialog-content'], [data-slot='sheet-content']):has(> .ui-overlay-dismiss) {
+    & > :is([data-slot='dialog-title'], .ui-overlay-heading):not(.sr-only),
+    &
+      > :is([data-slot='dialog-header'], [data-slot='sheet-header'])
+      > :is([data-slot='dialog-title'], [data-slot='sheet-title']):not(.sr-only) {
+      padding-inline-end: --spacing(9);
+      min-block-size: --spacing(6);
+
+      @media (width < 48rem), (pointer: coarse) {
+        padding-inline-end: --spacing(11);
+        min-block-size: --spacing(8);
+      }
+    }
+  }
+
   /* Grow the layout box, never an overlapping hit area. Compound inputs own
      a single boundary. Inline tools can use the surrounding reserved space. */
   @media (width < 48rem), (pointer: coarse) {

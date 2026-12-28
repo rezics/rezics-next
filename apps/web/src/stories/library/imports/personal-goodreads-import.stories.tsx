@@ -11,7 +11,8 @@ import { AdmittedImportSources } from '../../../library/personal-list-import/adm
 import type { VndbVisit } from '../../../library/personal-list-import/visit';
 import { m } from '../../../paraglide/messages.js';
 import { reviewBooks, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
-import { revisedCsv, transferCsv, transferFixture } from './goodreads-transfer';
+import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
+import { changedShelves, shelfCsv, revisedCsv, transferCsv, transferFixture } from './goodreads-transfer';
 import { cataloguePreviews } from './catalogue';
 import { PageStory, PatternStory } from '../../page';
 
@@ -231,6 +232,7 @@ function GoodreadsStory({
   transfer = false,
   resume = false,
   dates = false,
+  shelves = false,
 }: {
   uncertain?: boolean;
   catalogue?: boolean;
@@ -238,8 +240,11 @@ function GoodreadsStory({
   transfer?: boolean;
   resume?: boolean;
   dates?: boolean;
+  shelves?: boolean;
 }) {
-  const [port] = useState(() => (transfer ? transferFixture(uncertain) : fixture(uncertain, matchingEditions, dates)));
+  const [port] = useState(() =>
+    transfer || shelves ? transferFixture(uncertain, shelves) : fixture(uncertain, matchingEditions, dates),
+  );
   const [visit] = useState<VndbVisit>(() => {
     const controller = new AbortController();
     return {
@@ -250,6 +255,7 @@ function GoodreadsStory({
       retire: () => controller.abort(),
     };
   });
+  if (shelves) setLibraryLabelStorySizes({ subject: 1, failOnce: 'assign' });
   if (catalogue)
     return (
       <GoodreadsPortContext.Provider value={port}>
@@ -259,6 +265,17 @@ function GoodreadsStory({
           prepareSessionOnEntry
           prepareFixture={prepareCatalogue}
         />
+        {shelves && (
+          <aside className="mx-auto max-w-4xl px-4 pb-24 text-sm">
+            <a
+              className="underline"
+              download="changed-shelves.csv"
+              href={`data:text/csv,${encodeURIComponent(changedShelves)}`}
+            >
+              Revised CSV
+            </a>
+          </aside>
+        )}
         {dates && (
           <aside className="mx-auto max-w-4xl px-4 pb-24 text-sm">
             <a className="underline" download="dates.csv" href={`data:text/csv,${encodeURIComponent(datedSample)}`}>
@@ -442,4 +459,24 @@ export const ReadingDate: Story = {
     ],
   },
   play: async ({ canvasElement }) => upload(canvasElement, datedSample),
+};
+
+export const CustomShelves: Story = {
+  args: { catalogue: true, shelves: true },
+  parameters: {
+    admitted: [
+      'personal_library',
+      'library_portability',
+      'library_import_goodreads.preview',
+      'library_label.list',
+      'library_label.assignment_list',
+      'library_label.assign',
+    ],
+  },
+  play: async ({ canvasElement }) => upload(canvasElement, shelfCsv),
+};
+
+export const WithoutLabelPermission: Story = {
+  args: { catalogue: true, shelves: true },
+  play: async ({ canvasElement }) => upload(canvasElement, shelfCsv),
 };

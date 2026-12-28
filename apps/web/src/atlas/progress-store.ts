@@ -1,5 +1,5 @@
-import { isExploration, type Exploration } from '@rezics/document/atlas';
-import { accepted, reconcile, sameExploration, type Baseline, type Journal } from './progress-model';
+import { isExploration, type Exploration, type ExplorationRun } from '@rezics/document/atlas';
+import { accepted, reconcile, removeRun, runKey, sameExploration, type Baseline, type Journal } from './progress-model';
 
 export type Cloud = {
   read: () => Promise<{ version: string; writable: boolean; exploration: Exploration } | null>;
@@ -54,6 +54,7 @@ export class ProgressStore {
   private active = 0;
   private writing = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private discards = new Set<(run?: string) => void>();
   private listeners = new Set<() => void>();
   private clients = new Set<Cloud>();
   private readonly device: Device | null;
@@ -77,6 +78,20 @@ export class ProgressStore {
     };
   };
 
+  // Only lifecycle signals cross readers. Unsubmitted text never enters this store.
+  onDiscardNotes(listener: (run?: string) => void) {
+    this.discards.add(listener);
+    return () => {
+      this.discards.delete(listener);
+    };
+  }
+
+  deleteRun(previous: Journal, run: ExplorationRun) {
+    if (this.edit(previous, removeRun(previous, run))) {
+      for (const discard of this.discards) discard(runKey(run));
+    }
+  }
+
   private publish(state: State) {
     this.state = state;
     for (const listener of this.listeners) listener();
@@ -92,6 +107,7 @@ export class ProgressStore {
         this.active++;
         this.writing = false;
         this.raw = raw;
+        if (raw === null) for (const discard of this.discards) discard();
         this.publish({ ...this.state, book, phase: 'idle' });
         return;
       }
@@ -196,6 +212,7 @@ export class ProgressStore {
       this.storage = this.device;
       this.raw = null;
       const storage = !this.storage ? 'memory' : this.account ? 'device' : 'tab';
+      for (const discard of this.discards) discard();
       this.publish({ storage, book: emptyJournal(), phase: 'idle' });
     } catch {
       this.pause('failed');
@@ -289,6 +306,7 @@ export class ProgressStore {
         );
       } else {
         const next = accepted(book, { generation, exploration: confirmed.exploration });
+        if (clear) for (const discard of this.discards) discard();
         this.save({ ...next, auto: enable && !clear }, 'synced');
       }
     } catch {

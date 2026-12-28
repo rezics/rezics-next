@@ -55,6 +55,25 @@ For example, an episode might use parts of chapters 10 and 13. If the bilingual 
 chapter 13 as chapter 7, keep that volume’s entry. Check chapter 10 before continuing if you want
 the earlier material. A source credit alone cannot tell you how far the episode got.
 
+### Add chapters from Compare to a list you already use
+
+In **Compare**, open **Chapters** and choose **Select chapters**. Choose entries from
+both editions, then **Review → Reading plan**. Keep the active pair or select the whole
+group. Use the arrows to put the chapters in reading order.
+
+1. Choose **Add to existing list**. Search by the start of the title or go to the next
+   page. Pick one of your private lists. Check the short ID if two titles match.
+2. Check the order and editions. **Repeat at end** adds another visit to the same
+   placement. You can remove a repeat before saving. Include up to 13 entries at a time.
+3. Choose **Add in this order**. Each confirmed entry stays in the list. **Open saved list**
+   returns to your list with its existing marker, marks and notes. **Start here** moves
+   the marker only when you choose a different entry.
+
+Keep the comparison open until the additions are confirmed. If the result is uncertain,
+choose **Retry original add**. If the list changed or there are still steps after a retry,
+choose **Review remaining steps**. Check the destination again before **Add remaining steps**.
+If you leave the comparison, check the end of the list before starting a new selection.
+
 ### Follow one or two characters
 
 Open **Character trail** in **Contents** and choose a character. Add a second one and

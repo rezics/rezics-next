@@ -18,16 +18,9 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import {
-  emptyRun,
-  fields,
-  markTarget,
-  removeRun,
-  saveRun,
-  selectRun,
-  type RunField,
-  type RunLabels,
-} from './progress-model';
+import { emptyRun, fields, markTarget, saveRun, selectRun, type RunField, type RunLabels } from './progress-model';
+import { currentAtlasSession } from './api';
+import type { NoteDraft, NoteEdit } from './progress-drafts';
 import type { ProgressSession } from './progress-session';
 
 export const action = 'ui-control-sm';
@@ -106,7 +99,7 @@ export function DeleteRun({ run, session: { store, book } }: RunProps) {
     <Confirm
       label={m.atlas_progress_delete()}
       description={m.atlas_progress_confirm_delete({ name: runLabel(run, book.local.runs) })}
-      accept={() => store.edit(book, removeRun(book, run))}
+      accept={() => store.deleteRun(book, run)}
     />
   );
 }
@@ -175,13 +168,24 @@ export function RunEditor({ run, session, create = false }: RunProps & { create?
   );
 }
 
-export function PrivateNote({ run, target, session: { store, book } }: RunProps & { target: string }) {
+export function PrivateNote({
+  run,
+  target,
+  session: { store, book, identity },
+  edit,
+}: RunProps & { target: string; edit?: NoteEdit }) {
   const id = useId();
   const note = run.targets.find((mark) => mark.target === target)?.note ?? '';
-  const [draft, setDraft] = useState<{ before: string; value: string } | null>(null);
+  const [local, setLocal] = useState<NoteDraft | null>(null);
+  const draft = edit ? edit.draft : local;
+  const setDraft = edit?.change ?? setLocal;
   const changed = draft && draft.before !== note;
   function save() {
     if (!draft || changed) return;
+    if (edit) {
+      const viewer = currentAtlasSession();
+      if (!viewer.ready || viewer.identity !== identity) return;
+    }
     if (store.edit(book, saveRun(book, markTarget(run, target, { note: draft.value.trim() })))) setDraft(null);
   }
   return (
@@ -192,12 +196,21 @@ export function PrivateNote({ run, target, session: { store, book } }: RunProps 
         rows={2}
         maxLength={500}
         autoComplete="off"
+        readOnly={edit?.full}
         value={draft?.value ?? note}
         onChange={(event) => setDraft({ before: draft?.before ?? note, value: event.target.value })}
       />
-      {changed ? <p role="alert">{m.atlas_progress_changed()}</p> : null}
+      {edit?.full ? <p role="status">{m.atlas_progress_note_limit()}</p> : null}
+      {changed && (
+        <div role="alert" className="text-sm wrap-anywhere">
+          <p>{m.atlas_progress_changed()}</p>
+          <p className="text-muted-foreground">{note ? m.favorites_current_note() : m.library_annotation_no_note()}</p>
+          {note && <bdi className="block whitespace-pre-wrap">{note}</bdi>}
+        </div>
+      )}
       {draft ? (
         <div className="flex flex-wrap items-center gap-2">
+          {edit && <span className="me-auto text-xs text-muted-foreground">{m.atlas_progress_unsaved()}</span>}
           <Button type="button" size="sm" className={action} onClick={save} disabled={!!changed}>
             {draft.value.trim() ? m.library_subject_save() : m.atlas_progress_remove_note()}
           </Button>

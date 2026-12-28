@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { libraryCsvRecords } from '../csv-records';
-import type { Decisions } from './decisions';
+import type { Decision, Decisions } from './decisions';
 import { GOODREADS_MAX_ROWS } from './limits';
 import type { GoodreadsRow } from './native';
 
@@ -45,7 +45,7 @@ function key(row: Fields) {
 function indexSource(
   csv: string,
   total: number,
-  onDate?: (ordinal: number, date: string | null, count: string | null) => void,
+  onRow?: (ordinal: number, read: (name: string) => string | null, row: Fields) => void,
 ) {
   const records = libraryCsvRecords(csv.replace(/^\uFEFF/u, ''), 64);
   const headers = records.next().value?.map((heading) => heading.trim().toLowerCase());
@@ -70,24 +70,41 @@ function indexSource(
     };
     const id = key(row);
     positions.set(id, positions.has(id) ? null : rows.length);
-    onDate?.(rows.length, read('date read'), read('read count'));
+    onRow?.(rows.length, read, row);
     rows.push(row);
   }
   if (rows.length !== total) throw new Error('Source changed');
   return { rows, positions };
 }
 
-// Keep source-only dates outside the portable rows, even for a resumed decision.
-// Refuse both sides of repeated evidence, including ISBN-10 and its 978 counterpart.
-export function dateSource(csv: string, total: number) {
+// Goodreads custom memberships are comma-separated inside one CSV cell. Preserve case and
+// internal spaces. Never project these values, dates or assignments into portable choices.
+function customShelves(cell: string, exclusive: string | null) {
+  if (cell.length > 4096) return [];
+  const names = cell.split(',').map((name) => name.trim());
+  if (names.length > 64 || names.some((name) => !name || name.length > 256 || /[\p{Cc}\p{Cf}]/u.test(name))) return [];
+  const reserved = new Set(['read', 'currently-reading', 'to-read', exclusive?.toLowerCase()]);
+  return [...new Set(names.filter((name) => !reserved.has(name.toLowerCase())))];
+}
+
+export function sourceEvidence(csv: string, total: number) {
+  const shelves = new Map<number, string[]>();
   const days = new Map<number, string | null>();
-  const { rows } = indexSource(csv, total, (ordinal, date, count) => {
+  const { rows } = indexSource(csv, total, (ordinal, read, row) => {
+    const cell = read('bookshelves');
+    if (cell) {
+      const names = customShelves(cell, row.exclusiveShelf);
+      if (names.length) shelves.set(ordinal, names);
+    }
+    const date = read('date read'),
+      count = read('read count');
     if (date)
       days.set(
         ordinal,
         (!count || count === '1') && /^\d{4}([/-])\d{2}\1\d{2}$/u.test(date) ? date.replaceAll('/', '-') : null,
       );
   });
+  // Hold dates on both sides of repeated evidence, including ISBN-10 and its 978 counterpart.
   const first = new Map<string, number>();
   const normalized = (value: string) => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
   if (days.size)
@@ -111,10 +128,27 @@ export function dateSource(csv: string, total: number) {
     csv,
     total,
     days,
-    matches: (row: GoodreadsRow) =>
-      row.duplicateOf === null && rows[row.ordinal] !== undefined && key(rows[row.ordinal]!) === key(row),
+    shelves,
+    author: (item: Receipt) => rows[item.ordinal]?.author,
+    matches: (item: Receipt, row: GoodreadsRow | undefined) =>
+      !!row &&
+      row.ordinal === item.ordinal &&
+      row.duplicateOf === null &&
+      !!row.rowToken &&
+      (row.match === 'exact' || row.match === 'multiple') &&
+      rows[item.ordinal] !== undefined &&
+      key(rows[item.ordinal]!) === key(row) &&
+      row.candidates.some(
+        (candidate) =>
+          candidate.id === item.targetId &&
+          candidate.label === item.edition.label &&
+          candidate.existingState === item.stateId,
+      ),
   };
 }
+
+export type SourceEvidence = ReturnType<typeof sourceEvidence>;
+export type Receipt = Extract<Decision, { kind: 'applied' | 'retained' }>;
 
 export async function compareProgress(file: File, reader: string, csv: string, total: number) {
   if (!file.size || file.size > maxBytes) throw new Error('Invalid progress size');

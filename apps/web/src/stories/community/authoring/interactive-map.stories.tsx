@@ -13,7 +13,7 @@ import { preparedPostReading } from '../post-reading-fixtures';
 
 import { town, upload } from './lantern-bay';
 
-function MapStory({ mode }: { mode: 'reading' | 'editing' | 'missing' }) {
+function MapStory({ mode }: { mode: 'reading' | 'editing' | 'missing' | 'pair' }) {
   const [map, save] = useState(town);
   const [editing, edit] = useState(mode === 'editing');
   const visit = useMemo(() => {
@@ -36,12 +36,18 @@ function MapStory({ mode }: { mode: 'reading' | 'editing' | 'missing' }) {
         ...prepared.post.body,
         doc: {
           type: 'doc',
-          content: [
-            {
+          content: (mode === 'pair' ? [map, { ...map, title: 'Lantern Bay · Morning service' }] : [map]).map(
+            (payload, i) => ({
               type: 'extensionBlock',
-              attrs: { id: 'lantern-bay', definition: mapDefinition, version: '1', payload: map, fallback: map.title },
-            },
-          ],
+              attrs: {
+                id: i ? 'morning' : 'lantern-bay',
+                definition: mapDefinition,
+                version: '1',
+                payload,
+                fallback: payload.title,
+              },
+            }),
+          ),
         },
       },
     };
@@ -60,7 +66,7 @@ function MapStory({ mode }: { mode: 'reading' | 'editing' | 'missing' }) {
       ],
     };
     return { post, image, documentMedia };
-  }, [map]);
+  }, [map, mode]);
   return (
     <PatternStory visitor="Signed Out" path="/en/threads/lantern-bay">
       <main className="mx-auto w-full max-w-4xl space-y-3 px-3 py-6">
@@ -140,3 +146,4 @@ export const MissingImage: Story = {
     await expect(canvas.queryByRole('img', { name: town.title })).toBeNull();
   },
 };
+export const TwoDepartures: Story = { args: { mode: 'pair' } };

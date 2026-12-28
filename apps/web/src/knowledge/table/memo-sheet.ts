@@ -86,14 +86,17 @@ export async function readMemoSheet(file: File): Promise<MemoFile> {
     input,
     { abortEarly: true },
   );
-  const seen = new Set<string>();
+  const entries = memos.map((raw) => {
+    const parsed = v.safeParse(entry, raw, { abortEarly: true });
+    return parsed.success ? parsed.output : undefined;
+  });
   let bytes = 0;
-  const candidates = memos.map((raw, index): Candidate => {
+  const candidates = entries.map((item, index): Candidate => {
     const number = index + 1;
+    // A native export has one saved head per memo. File order cannot resolve conflicting revisions.
+    if (!item || entries.some((other, i) => i !== index && other?.memoId === item.memoId))
+      return { number, issue: 'invalid' };
     try {
-      const item = v.parse(entry, raw, { abortEarly: true });
-      if (seen.has(item.memoId)) return { number, issue: 'invalid' };
-      seen.add(item.memoId);
       const body = parseDocument(item.body);
       const admitted = admitMemoBody(body, bytes);
       bytes += admitted.byteLength;

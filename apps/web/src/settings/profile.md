@@ -63,6 +63,27 @@ The second link is the first case where placement matters. Retyping two fields r
 A move now rearranges at most five rows in memory, with no extra reads or writes. The existing links
 patch carries the ordered pairs through advice, acknowledgement and readback.
 
+## Recommend a guide page or section
+
+On a listed public Zone, use [Find in guide](../../../../docs/zones/reading.md#find-a-passage-in-a-guide).
+Expand the result and choose **Copy link**. For a whole page use the page’s own
+copy action. In Profile, add a label under **Links** and paste the full address.
+Check **Guide page** or **Guide section**, the title and the branch path. Open
+the destination in a new tab to verify it. Choose **Save profile** and confirm
+the personal profile review. Each link occupies one of the five places.
+
+The [guide check](profile-guide-read.ts) uses the localized Main address, a Zone ID,
+a primary path and at most one section ID. It rejects aliases, list selections,
+cursors, fragments, duplicate parameters and links to another host’s Zone.
+A public navigation entry and a readable prose page are both required. Only a
+nonempty level-two heading or childless Section in the reader’s index can supply
+the requested section. An unlisted Zone can be readable by link and still be
+ineligible for a public recommendation.
+
+If the choice disappears, paste a fresh link or remove the row. An unchanged saved
+pair can still move or be removed. The saved label and URL remain public account
+data until removed. [How to distinguish two ferry landings](../../../../docs/research/product-visits/guidelinks.md)
+
 ## Feature one public note
 
 In the public reader, open the whole note and choose **Copy exact citation**.

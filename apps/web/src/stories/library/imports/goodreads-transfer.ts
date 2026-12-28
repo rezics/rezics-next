@@ -43,15 +43,32 @@ function source(ordinal: number) {
 }
 
 const rows = Array.from({ length: 163 }, (_, ordinal) => source(ordinal));
-function csv(data: string[][]) {
+function csv(data: string[][], memberships?: string[]) {
   return [
-    'Title,Author,ISBN,ISBN13,Exclusive Shelf,My Review',
-    ...data.map((fields) =>
-      [...fields, 'Private note\nnot imported'].map((field) => '"' + field.replaceAll('"', '""') + '"').join(','),
+    'Title,Author,ISBN,ISBN13,Exclusive Shelf,My Review' + (memberships ? ',Bookshelves' : ''),
+    ...data.map((fields, index) =>
+      [...fields, 'Private note\nnot imported', ...(memberships ? [memberships[index]!] : [])]
+        .map((field) => '"' + field.replaceAll('"', '""') + '"')
+        .join(','),
     ),
   ].join('\r\n');
 }
 export const transferCsv = csv(rows);
+const small = rows.slice(0, 9);
+// Same title as row one, different author. Keep row three's unmatched ISBN unique.
+small[8] = [atlas, 'Leila Haddad', '', '', 'to-read'];
+export const shelfCsv = csv(small, [
+  'read, book club, coast',
+  'to-read,  book club , book club, Loaned',
+  'book club',
+  'read',
+  'book club, Loaned',
+  '',
+  'Book Club',
+  'coast',
+  'to-read, book club',
+]);
+export const changedShelves = shelfCsv.replace('to-read,  book club , book club, Loaned', 'to-read, Loaned');
 // Move the tied printings to page twenty. Keep catalogue IDs stable across sorting.
 const order = rows.map((_, index) => index);
 [order[0], order[159]] = [159, 0];
@@ -62,8 +79,9 @@ revised[4]![1] = 'Rosa Lee and Jules Kim';
 revised[6] = revised[5]!;
 export const revisedCsv = csv(revised);
 
-export function transferFixture(interrupt: boolean): GoodreadsPort {
+export function transferFixture(interrupt: boolean, shelves = false): GoodreadsPort {
   const entries = new Map<string, string>();
+  const population = shelves ? small : rows;
   type Choice = { ordinal: number; targetId: string; state: string };
   const choices = new Map<string, Choice>();
   let lostPage = interrupt;
@@ -72,7 +90,7 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
   let corrected = false;
   function previewRow(ordinal: number): GoodreadsRow {
     const original = corrected ? order[ordinal]! : ordinal;
-    const [title, author, isbn, isbn13, shelf] = (corrected ? revised : rows)[ordinal]!;
+    const [title, author, isbn, isbn13, shelf] = (corrected ? revised : population)[ordinal]!;
     const duplicateOf =
       ordinal === 160 ? 9 : ordinal === 161 ? (corrected ? 159 : 0) : corrected && ordinal === 6 ? 5 : null;
     const id = '0192f3a0-6c1e-7b2a-9d4e-' + String(original).padStart(12, '0');
@@ -88,7 +106,10 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
       id: target,
       label: title!,
       states,
-      existingState: ordinal === 1 || (corrected && original === 3) ? 'reading' : (entries.get(target) ?? null),
+      existingState:
+        ordinal === 1 || (shelves && ordinal >= 3) || (corrected && original === 3)
+          ? 'reading'
+          : (entries.get(target) ?? null),
     }));
     return {
       ordinal,
@@ -116,7 +137,8 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
   return {
     async preview({ csv, after = -1 }) {
       if (csv.trim() === 'Title') return { kind: 'ok', value: { after, next: null, total: 0, rows: [] } };
-      if (csv !== transferCsv && csv !== revisedCsv) return { kind: 'refused', status: 422 };
+      if (shelves ? csv !== shelfCsv && csv !== changedShelves : csv !== transferCsv && csv !== revisedCsv)
+        return { kind: 'refused', status: 422 };
       if (corrected !== (csv === revisedCsv)) {
         corrected = !corrected;
         choices.clear();
@@ -126,14 +148,14 @@ export function transferFixture(interrupt: boolean): GoodreadsPort {
         return { kind: 'uncertain' };
       }
       const start = after + 1;
-      const end = Math.min(start + GOODREADS_PAGE_SIZE, rows.length);
+      const end = Math.min(start + GOODREADS_PAGE_SIZE, population.length);
       return {
         kind: 'ok',
         value: {
           after,
-          next: end < rows.length ? end - 1 : null,
-          total: rows.length,
-          rows: rows.slice(start, end).map((_, index) => previewRow(start + index)),
+          next: end < population.length ? end - 1 : null,
+          total: population.length,
+          rows: population.slice(start, end).map((_, index) => previewRow(start + index)),
         },
       };
     },

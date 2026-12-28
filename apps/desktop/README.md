@@ -99,7 +99,12 @@ Use **File → Open REZICS Link…** (Ctrl+L or Command+L) to paste a Subject or
 link into the main window. Choose **Paste** or use the usual paste shortcut. Desktop checks the text in
 the field locally and suggests **Open Subject** or **Open chapter** for a recognized address. Desktop
 does not monitor the clipboard. Only clicking Open or pressing Enter submits the address.
-Escape, Cancel or Back returns to your previous view.
+Escape, **Cancel** or **Back** dismisses the form without moving through history. If you started in
+another Web window, Desktop [returns focus to that window](../../docs/research/product-visits/backwindow.md)
+while the same page and Website session are still active. Switching away from the form, hiding the
+original window or starting another task drops that return. Desktop never searches by address or title
+for a replacement. Opening a valid link always uses the main window.
+
 If the page fails to load, try again or go back when history is available. Each Web window has its own
 Back, Forward and Reload commands. The windows share the Website session.
 

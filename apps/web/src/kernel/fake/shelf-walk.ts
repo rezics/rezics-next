@@ -5,6 +5,8 @@ export type WalkMode =
   | 'walk'
   | 'walk-retry'
   | 'walk-pages'
+  | 'walk-morning'
+  | 'walk-afternoon'
   | 'walk-large'
   | 'walk-restart'
   | 'walk-move'
@@ -65,6 +67,20 @@ export function shelfWalkFixture(mode: WalkMode) {
       ...Array.from({ length: 100 }, (_, i) => ({ ...guide, id: id(9500 + i), kind: 'digital' })),
       ...['Red spine.', 'Loose map.', 'Large print.'].map((note, i) => ({ ...original, id: id(9600 + i), note })),
     );
+  }
+  const afternoon = mode === 'walk-afternoon';
+  if (afternoon || mode === 'walk-morning') {
+    rows.push(
+      { ...blue, id: id(9710), note: 'Cloth slipcase.' },
+      { ...guide, id: id(9711), note: 'Spare key to the map drawer.', location: afternoon ? south : north },
+      ...Array.from({ length: afternoon ? 196 : 195 }, (_, i) => ({ ...guide, id: id(97000 + i), kind: 'digital' })),
+      { ...guide, id: id(9712), note: 'Loose map.' },
+      { ...guide, id: id(9713), note: 'Red ribbon.' },
+    );
+    if (afternoon) {
+      guide.revision++;
+      guide.note = 'New stamp inside the front cover.';
+    }
   }
   if (mode === 'walk-pages') {
     rows.push(...Array.from({ length: 197 }, (_, i) => ({ ...guide, id: id(9300 + i), kind: 'digital' })), {
@@ -147,6 +163,10 @@ export function shelfWalkFixture(mode: WalkMode) {
       if (partial && copy === guide) return failure;
       return { status: 200, copy };
     }
+    if (afternoon && location === north) {
+      if (offset === 0 && !reads++) failLoans = true;
+      if (offset === 200) await new Promise((resolve) => setTimeout(resolve, 1800));
+    }
     if (location === north && mode === 'walk-retry') {
       reads++;
       if (reads === 1) failLoans = true;
@@ -160,7 +180,9 @@ export function shelfWalkFixture(mode: WalkMode) {
       interrupted = true;
       return failure;
     }
-    const window = rows.filter((row) => !location || row.location === location);
+    const window = rows
+      .filter((row) => !location || row.location === location)
+      .map((row) => (afternoon && row.id === id(9710) ? { ...row, subject: null, note: null } : row));
     return {
       status: 200,
       copies: window

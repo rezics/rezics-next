@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import { reviewedSeries } from '../knowledge/series/address';
+import { profileGuideChecks } from './profile-guide-read';
 import { checkProfilePublications } from './profile-series-read';
 import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
@@ -9,6 +10,7 @@ import { operationIsAdmitted, readAdmittedResult } from '../kernel/exposure';
 import { pageHeadContext } from '../shell/head-context';
 import {
   newProfileLinks,
+  profileGuide,
   profileNote,
   showcaseId,
   showcaseTarget,
@@ -22,6 +24,7 @@ import type { ProfileLink } from './profile-model';
 async function resolveTargets(targets: ShowcaseTarget[], caller?: AbortSignal): Promise<ShowcaseResult[]> {
   const distinct = [...new Map(targets.map((target) => [targetPath(target), target])).values()];
   const client = kernelClient();
+  const checkGuide = profileGuideChecks(client, caller);
   const publications = checkProfilePublications(
     client,
     distinct.flatMap(({ kind, id }) => (kind === 'series' || kind === 'note' ? [id] : [])),
@@ -30,6 +33,7 @@ async function resolveTargets(targets: ShowcaseTarget[], caller?: AbortSignal): 
   const exposure = targets.some((target) => target.kind === 'collections') ? readAdmittedResult() : null;
   const results = await Promise.all(
     distinct.map(async ({ kind, id }): Promise<ShowcaseResult> => {
+      if (kind === 'guide') return checkGuide(id);
       if (kind === 'series' || kind === 'note') return (await publications).get(id) ?? { state: 'failed' };
       try {
         return await readWithin<ShowcaseResult>(
@@ -78,6 +82,14 @@ const targets = v.pipe(
       v.strictObject({
         kind: v.picklist(['collections', 'threads']),
         id: v.pipe(v.string(), v.regex(showcaseId)),
+      }),
+      v.strictObject({
+        kind: v.literal('guide'),
+        id: v.pipe(
+          v.string(),
+          v.maxLength(2048),
+          v.check((id) => !!profileGuide(id)),
+        ),
       }),
       v.strictObject({
         kind: v.literal('note'),

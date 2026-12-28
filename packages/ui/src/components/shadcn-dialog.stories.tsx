@@ -26,6 +26,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Command, CommandDialog, CommandInput, CommandItem, CommandList } from '@rezics/ui/shadcn/command';
 import { CoverViewer } from './cover-viewer.tsx';
+import { closeLabel } from './close-label';
 import type { CoverSummary, CoverSubject } from './cover-model.ts';
 import { waitForFocus } from '../test/focus.ts';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
@@ -77,10 +78,17 @@ export const Default: Story = {
 
 export const CloseButton: Story = {
   render: () => <NewShelf />,
-  async play({ canvasElement }) {
+  async play({ canvasElement, globals }) {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'New shelf' }));
     const dialog = await settled(await screen.findByRole('dialog'));
-    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+    const dismiss = dialog.querySelector<HTMLButtonElement>(':scope > [data-slot="dialog-close"]')!;
+    await expect(dismiss).toHaveAccessibleName(closeLabel(globals.locale));
+    await expect(within(dialog).getAllByRole('button', { name: closeLabel(globals.locale) })).toHaveLength(2);
+    if (window.matchMedia('(width < 48rem), (pointer: coarse)').matches) {
+      await expect(dismiss.offsetHeight).toBeGreaterThanOrEqual(44);
+      await expect(dismiss.offsetWidth).toBeGreaterThanOrEqual(44);
+    }
+    await userEvent.click(dismiss);
     await gone();
   },
 };
@@ -104,7 +112,7 @@ export const WithoutCloseIcon: Story = {
   async play({ canvasElement }) {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Delete shelf' }));
     const dialog = await settled(await screen.findByRole('dialog', { name: 'Delete this shelf?' }));
-    await expect(within(dialog).queryByRole('button', { name: 'Close' })).toBeNull();
+    await expect(dialog.querySelector(':scope > [data-slot="dialog-close"]')).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep shelf' }));
     await gone();
   },
@@ -258,7 +266,7 @@ const expectWithinViewport = (panel: HTMLElement) => {
 
 export const LongFormWorkflow: Story = {
   render: () => <LongProfileEdit />,
-  async play({ canvasElement }) {
+  async play({ canvasElement, globals }) {
     const trigger = within(canvasElement).getByRole('button', { name: 'Edit profile' });
     const callbackCounts = () => {
       const counts = canvasElement.querySelector<HTMLElement>('[data-testid="modal-callback-counts"]')!;
@@ -280,7 +288,7 @@ export const LongFormWorkflow: Story = {
     const lastField = within(dialog).getByLabelText(/Biography and interests/);
     await waitForFocus(firstField);
     expectReachableIn(dialog, lastField);
-    expectReachableIn(dialog, within(dialog).getByRole('button', { name: 'Close' }));
+    expectReachableIn(dialog, within(dialog).getByRole('button', { name: closeLabel(globals.locale) }));
     expectReachableIn(dialog, firstField);
     expectReachableIn(dialog, within(dialog).getByRole('button', { name: 'Review save' }));
     expectReachableIn(dialog, within(dialog).getByRole('button', { name: 'Cancel edit' }));
@@ -332,7 +340,7 @@ export const LongFormWorkflow: Story = {
     await userEvent.clear(reopenedName);
     await userEvent.type(reopenedName, 'Edited through the native input');
     await expect(reopenedName).toHaveValue('Edited through the native input');
-    await userEvent.click(within(reopened).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(reopened).getByRole('button', { name: closeLabel(globals.locale) }));
     await gone();
     expect(callbackCounts()).toEqual({ dialog: 5, confirmationClose: 2 });
     await waitForFocus(trigger);

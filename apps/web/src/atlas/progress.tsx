@@ -6,6 +6,7 @@ import { useId, useMemo, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { DeleteRun, links, PrivateNote, RunEditor, runLabel, type RunProps } from './progress-fields';
+import { useMapDrafts } from './progress-drafts';
 import { activeRun, emptyRun, markTarget, runKey, saveRun, selectRun } from './progress-model';
 import { useProgressSession } from './progress-session';
 import { ProgressStatus, storageLabel, SyncControls } from './progress-sync';
@@ -73,7 +74,8 @@ export type ExplorationControls = {
   notes: ReadonlyMap<string, string>;
   toggle: (target: string) => void;
   controls: ReactNode;
-  note: (target: string) => ReactNode;
+  note: (target: string, place?: string) => ReactNode;
+  hasDraft: (place: string) => boolean;
 };
 
 function checks(run: ExplorationRun | null) {
@@ -90,8 +92,9 @@ function checks(run: ExplorationRun | null) {
 export function useExploration(atlasId: string | null): ExplorationControls {
   const session = useProgressSession(!!atlasId);
   const run = atlasId && session ? activeRun(session.book, atlasId) : null;
+  const drafts = useMapDrafts(session, run);
   const marks = useMemo(() => checks(run), [run]);
-  if (!session || !run) return { ...marks, toggle: () => {}, controls: null, note: () => null };
+  if (!session || !run) return { ...marks, toggle: () => {}, controls: null, note: () => null, hasDraft: () => false };
   const { book, store, identity } = session;
   return {
     ...marks,
@@ -99,8 +102,15 @@ export function useExploration(atlasId: string | null): ExplorationControls {
       store.edit(book, saveRun(book, markTarget(run, target, 'toggle')));
     },
     controls: <Playthroughs key={JSON.stringify([identity, atlasId])} run={run} session={session} />,
-    note: (target) => (
-      <PrivateNote key={JSON.stringify([identity, runKey(run), target])} run={run} session={session} target={target} />
+    hasDraft: drafts.has,
+    note: (target, place = target) => (
+      <PrivateNote
+        key={JSON.stringify([identity, runKey(run), place])}
+        run={run}
+        session={session}
+        target={target}
+        edit={drafts.edit(place)}
+      />
     ),
   };
 }

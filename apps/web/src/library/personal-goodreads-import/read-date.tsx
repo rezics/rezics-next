@@ -7,16 +7,9 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useLibraryWorkspaceAdmission } from '../application';
 import type { VndbVisit } from '../personal-list-import/visit';
+import type { SourceEvidence, Receipt } from './progress-file';
 import { useGoodreadsPort } from './port';
-import {
-  readReading,
-  saveReading,
-  type DateSource,
-  type Reading,
-  type Receipt,
-  type Recovery,
-  type Result,
-} from './reading-session';
+import { readReading, saveReading, type Reading, type Recovery, type Result } from './reading-session';
 
 const operations = [
   'library_import_goodreads.preview',
@@ -27,7 +20,7 @@ const operations = [
 ] as const;
 type Props = {
   item: Receipt;
-  source: DateSource;
+  source: SourceEvidence;
   visit: VndbVisit;
   disabled: boolean;
   lock: (locked: boolean) => void;

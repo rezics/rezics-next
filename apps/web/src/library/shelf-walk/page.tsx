@@ -11,6 +11,8 @@ import { matchesCopiesRead } from '../copies-current-match';
 import type { CopiesOrigin } from '../copies-page';
 import { copiesAddress, validCopiesLocation } from '../copies-query';
 import { Checklist, Tally } from './checklist';
+import { OpenObservations, SaveObservations } from './files';
+import type { Suggestions } from './observation-file';
 import { MoveReview } from './move-review';
 import { MOVE_LIMIT, type Picked } from './move';
 import { reconcile, WALK_PAGES, withEntries, type Mark, type Position, type Sheet } from './walk';
@@ -30,6 +32,7 @@ export default function ShelfWalk({
   const locale = getLocale();
   const [text, setText] = useState('');
   const [visit, setVisit] = useState<Visit>();
+  const [suggestions, setSuggestions] = useState<Suggestions>();
   const [sheet, setSheet] = useState<Sheet>();
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'forbidden'>('loading');
   const [picks, setPicks] = useState<Picked[]>([]);
@@ -74,6 +77,8 @@ export default function ShelfWalk({
         if (!active()) return;
         if (value.sessionSubject !== viewer || !value.page.signedIn || value.page.inventoryState === 'forbidden') {
           setSheet(undefined);
+          setSuggestions(undefined);
+          setPicks([]);
           setState('forbidden');
           return;
         }
@@ -125,6 +130,7 @@ export default function ShelfWalk({
     if (!isCurrent('copy.list')) return;
     setSheet(undefined);
     setPicks([]);
+    setSuggestions(undefined);
     setText('');
     setVisit(undefined);
   }
@@ -148,44 +154,49 @@ export default function ShelfWalk({
       {!visit ? (
         <>
           <p className="max-w-prose text-sm">{m.library_walk_scope()}</p>
-          <form
-            className="max-w-lg space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              start(text);
-            }}
-          >
-            <label className="block space-y-1 text-sm font-medium">
-              {m.library_copy_location()}
-              <Input
-                ref={field}
-                autoComplete="off"
-                value={text}
-                aria-invalid={invalid}
-                onChange={(event) => setText(event.target.value)}
-              />
-            </label>
-            {invalid && <p role="alert">{m.library_copy_field_input_location_limit()}</p>}
-            <Button className="ui-control" disabled={invalid || !text.trim()} type="submit">
-              {m.library_walk_start()}
-            </Button>
-          </form>
-          {!!locations.length && (
-            <section className="space-y-2">
-              <h2 className="text-sm text-muted-foreground">{m.library_walk_locations()}</h2>
-              <div className="flex flex-wrap gap-2">
-                {locations.map((location) => (
-                  <Button
-                    key={location}
-                    className="ui-control h-auto max-w-full whitespace-pre-wrap text-start"
-                    variant="outline"
-                    onClick={() => start(location)}
-                  >
-                    <bdi className="min-w-0 wrap-anywhere">{location}</bdi>
-                  </Button>
-                ))}
-              </div>
-            </section>
+          <OpenObservations origin={origin} file={suggestions} setFile={setSuggestions} start={start} />
+          {!suggestions && (
+            <>
+              <form
+                className="max-w-lg space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  start(text);
+                }}
+              >
+                <label className="block space-y-1 text-sm font-medium">
+                  {m.library_copy_location()}
+                  <Input
+                    ref={field}
+                    autoComplete="off"
+                    value={text}
+                    aria-invalid={invalid}
+                    onChange={(event) => setText(event.target.value)}
+                  />
+                </label>
+                {invalid && <p role="alert">{m.library_copy_field_input_location_limit()}</p>}
+                <Button className="ui-control" disabled={invalid || !text.trim()} type="submit">
+                  {m.library_walk_start()}
+                </Button>
+              </form>
+              {!!locations.length && (
+                <section className="space-y-2">
+                  <h2 className="text-sm text-muted-foreground">{m.library_walk_locations()}</h2>
+                  <div className="flex flex-wrap gap-2">
+                    {locations.map((location) => (
+                      <Button
+                        key={location}
+                        className="ui-control h-auto max-w-full whitespace-pre-wrap text-start"
+                        variant="outline"
+                        onClick={() => start(location)}
+                      >
+                        <bdi className="min-w-0 wrap-anywhere">{location}</bdi>
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </>
       ) : (
@@ -195,7 +206,14 @@ export default function ShelfWalk({
             {visit.review && <> · {m.library_walk_paused()}</>}
           </h2>
           {state === 'loading' ? (
-            <p role="status">{m.candidate_loading()}</p>
+            <>
+              <p role="status">{m.candidate_loading()}</p>
+              {suggestions && (
+                <Button variant="outline" className="ui-control" onClick={reset}>
+                  {m.library_walk_end()}
+                </Button>
+              )}
+            </>
           ) : state !== 'ready' || !sheet ? (
             <div className="space-y-3">
               <p role="alert">
@@ -205,6 +223,7 @@ export default function ShelfWalk({
                 <>
                   <Tally sheet={sheet} />
                   <p className="text-sm">{m.library_walk_kept()}</p>
+                  <SaveObservations origin={origin} sheet={sheet} location={visit.location} />
                 </>
               )}
               <div className="flex flex-wrap gap-2">
@@ -247,6 +266,13 @@ export default function ShelfWalk({
             />
           ) : (
             <Checklist
+              location={visit.location}
+              suggestions={suggestions}
+              forget={() => {
+                if (!isCurrent('copy.list')) return;
+                setSuggestions(undefined);
+                heading.current?.focus();
+              }}
               picks={picks}
               pick={authorized ? pick : null}
               clear={() => setPicks([])}

@@ -40,8 +40,8 @@ In **Notes → Research table**, open the import panel and select
 **Choose memo JSON**. Read one local export of up to ten memos at a time.
 Use one review to decide which observations belong together and another
 to choose what they mean in this table. The writer sees each heading,
-capture and save time alongside its answers. The observation time starts
-as Title. All answer columns start skipped. Naming a new count property
+capture and save time alongside its answers. In an empty table the observation
+time starts as Title. All answer columns start skipped. Naming a new count property
 is a deliberate choice. A colon in an answer such as *Gate: open* stays
 inside that answer.
 
@@ -70,5 +70,6 @@ the earlier head counts gives a plausible, meaningless sum. Keep them in
 different properties or tables. An agreed form with explicit units and
 controlled fields is stronger when a group changes its method. Even a
 stable field ID cannot tell whether two people counted the same shoal.
-The writer remains responsible for that call. This transfer neither
-matches records across exports nor keeps a live connection to the memos.
+The writer remains responsible for that call. For a corrected export,
+[compare the identifying fields](updategrid.md) before changing a count.
+The table keeps no live connection to the memos.

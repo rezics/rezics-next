@@ -1,5 +1,6 @@
 import { PrivateReading } from '../plan/reading';
 import { CollectionPageTrail, memberPageLabel, useCollectionPages } from '../directory/collection-page-trail';
+import { ReadingShift } from '../editor/reading-shift';
 import { readingTarget } from '../reading-schedule';
 import { ReadingCalendar } from './collection-public-reading/reading-calendar';
 import { usePublicCollectionRestore } from './collection-public-reading/document';
@@ -1644,6 +1645,22 @@ function CollectionPageLifetime({
     }
   }
 
+  function changeNotes(notes: ReadonlyMap<string, string>) {
+    if (!isCurrent('collection_member.update') || inFlight.current || saveIntent.current !== null || transfer !== null)
+      return false;
+    const first = members.find((member) => notes.has(member.id));
+    if (!first) return false;
+    setEditedMember(first.id);
+    setMembers((current) =>
+      current.map((member) => {
+        const note = notes.get(member.id);
+        return note === undefined ? member : { ...member, note: note || null };
+      }),
+    );
+    setSavedNoteIds((current) => new Set([...current].filter((id) => !notes.has(id))));
+    return true;
+  }
+
   const visibleVisibility = page.visibility ?? page.disclosedVisibility;
   const canRemoveSelected = editing && isCurrent('collection_member.batch_remove');
   const canTransferSelected = editing && isCurrent('collection_member.transfer');
@@ -2462,6 +2479,17 @@ function CollectionPageLifetime({
                       target={(index) => draftList.current?.querySelectorAll<HTMLElement>('[data-member]')[index]}
                     />
                   ) : null}
+                  {isCurrent('collection.update') &&
+                    isCurrent('collection_member.update') &&
+                    !draftPage.filteredMembers && (
+                      <ReadingShift
+                        key={draftPage.revision}
+                        members={members}
+                        selected={selectedIds}
+                        disabled={pending || conflict || draftFrozen || transfer !== null || !!bulkOccurrenceCapture}
+                        onApply={(notes) => isCurrent('collection.update') && changeNotes(notes)}
+                      />
+                    )}
                   {canSelect ? (
                     <Button
                       type="button"
@@ -2833,25 +2861,7 @@ function CollectionPageLifetime({
                       : undefined
                   }
                   boundaryBlocked={draftChanged || conflict || session.state !== 'signed-in' || !session.subject}
-                  onNoteChange={(memberId, note) => {
-                    if (
-                      !isCurrent('collection_member.update') ||
-                      inFlight.current ||
-                      saveIntent.current !== null ||
-                      transfer !== null
-                    )
-                      return;
-                    setEditedMember(memberId);
-                    setMembers((current) =>
-                      current.map((member) => (member.id === memberId ? { ...member, note: note || null } : member)),
-                    );
-                    setSavedNoteIds((current) => {
-                      if (!current.has(memberId)) return current;
-                      const next = new Set(current);
-                      next.delete(memberId);
-                      return next;
-                    });
-                  }}
+                  onNoteChange={(memberId, note) => changeNotes(new Map([[memberId, note]]))}
                   onRemove={(memberId) => {
                     if (
                       !isCurrent('collection_member.delete') ||

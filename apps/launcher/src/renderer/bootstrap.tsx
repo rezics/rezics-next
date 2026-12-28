@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { LocaleProvider } from '@rezics/ui/locale';
 import { createRoot } from 'react-dom/client';
 import { LauncherApp } from './main';
 
@@ -8,6 +9,8 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Launcher root element is missing.');
 createRoot(root).render(
   <StrictMode>
-    <LauncherApp development={__REZICS_MOCK_LOGIN__} />
+    <LocaleProvider locale={document.documentElement.lang}>
+      <LauncherApp development={__REZICS_MOCK_LOGIN__} />
+    </LocaleProvider>
   </StrictMode>,
 );

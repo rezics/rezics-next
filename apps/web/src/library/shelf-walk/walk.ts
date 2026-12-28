@@ -6,7 +6,7 @@ export const WALK_PAGES = 20;
 export type Mark = 'here' | 'away' | 'skip';
 export type Outcome = Mark | 'loan' | 'conflict' | 'pending' | 'unknown';
 export type Position = { index: number; cursor: string | undefined };
-type Observation = { revision: number; mark: Mark | undefined; outcome: Outcome };
+type Observation = { revision: number; subject: string | undefined; mark: Mark | undefined; outcome: Outcome };
 type Page = { cursor: string | undefined; entries: Map<string, Observation> };
 export type Sheet = Position & {
   pages: Page[];
@@ -38,12 +38,13 @@ export function reconcile(previous: Sheet | undefined, position: Position, page:
   const pages = old?.pages.slice() ?? [];
   const entries = new Map<string, Observation>();
   const changed = new Set(pages[index]?.entries.keys());
-  for (const { id, revision } of copies) {
+  for (const { id, revision, subject } of copies) {
     const from = pages.findIndex((part) => part.entries.has(id));
     const last = pages[from]?.entries.get(id);
-    if (last && last.revision !== revision) changed.add(id);
+    const same = last && last.revision === revision && last.subject === subject?.id;
+    if (last && !same) changed.add(id);
     else changed.delete(id);
-    entries.set(id, { revision, mark: last?.revision === revision ? last.mark : undefined, outcome: 'unknown' });
+    entries.set(id, { revision, subject: subject?.id, mark: same ? last.mark : undefined, outcome: 'unknown' });
     // Moving across a boundary never counts a Copy twice, even if the prior page hasn't been revisited.
     if (from >= 0 && from !== index) {
       const source = pages[from]!;
