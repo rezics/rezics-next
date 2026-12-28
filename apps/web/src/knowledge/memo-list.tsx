@@ -22,6 +22,7 @@ import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { day, journalDay } from './memo-days';
 import { MemoJournal } from './memo-journal';
 import { MemoMatch, type MemoHit } from './memo-match';
+import { useTaskReview } from './memo-task-review';
 import { useMemoWindow } from './memo-window';
 import { MemoFinder } from './memo-finder';
 import { firstMemos, type MemoCriteria, type MemoPosition } from './memo-return';
@@ -218,7 +219,8 @@ type ListProps = {
   list: Exclude<MemoList, { kind: 'search' }>;
   select: (row: MemoSummary | MemoRevision, hit?: MemoHit) => void;
   toggle?: () => void;
-  reviewWeek?: ((date: string) => ReactNode) | undefined;
+  taskBlocked?: boolean;
+  reviewWeek?: ((date: string, onTasks: (rows: MemoSummary[]) => void) => ReactNode) | undefined;
   week?: boolean;
   hideExcerpts?: boolean;
   writeToday?: (() => void) | undefined;
@@ -245,6 +247,7 @@ export function MemoRows({
   toggle,
   writeToday,
   reviewWeek,
+  taskBlocked,
   week = false,
   hideExcerpts = false,
   disabled,
@@ -268,6 +271,7 @@ export function MemoRows({
   const heading = useRef<HTMLHeadingElement>(null);
   const change = (next: MemoPosition) => {
     if (!operations.current()) return;
+    if (next.filters !== address.filters) review.clear();
     remember?.(next);
     setAddress(next);
     heading.current?.focus({ preventScroll: true });
@@ -362,6 +366,16 @@ export function MemoRows({
   }
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
   const formatted = (value: string) => dates.format(new Date(value));
+  const review = useTaskReview({
+    operations,
+    enabled: timeline && searchable && !picker && !hideExcerpts && !(topic && failure),
+    blocked: !!disabled || !!taskBlocked,
+    revision: revision + reload,
+    formatted,
+    openId,
+    open: select,
+    returnFocus: () => heading.current?.focus(),
+  });
   const peers = identityPeers(
     page?.items ?? [],
     (item) => ('memoId' in item ? item.memoId : item.revisionId),
@@ -452,7 +466,7 @@ export function MemoRows({
           refresh={refresh}
           operations={operations}
           locale={locale}
-          review={reviewWeek?.(day(address.filters.from))}
+          review={reviewWeek?.(day(address.filters.from), review.choose)}
           choose={(date) => change(journalDay(address, date))}
         />
       )}
@@ -468,6 +482,7 @@ export function MemoRows({
           apply={applyFilters}
         />
       )}
+      {review.panel}
       {kind === 'trashed' && <p className="py-2 text-sm text-muted-foreground">{m.notes_workspace_recovery()}</p>}
       {scan && !page && result !== 'stale' && !(topic && failure) && (
         <div className="flex flex-wrap items-center gap-x-2 py-2 text-sm">
@@ -686,6 +701,7 @@ export function MemoRows({
                   ) : (
                     <div className="py-3">{content}</div>
                   )}
+                  {saved && review.action(saved)}
                   {matchQuery && saved && (
                     <MemoMatch
                       row={saved}

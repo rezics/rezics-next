@@ -1277,10 +1277,12 @@ export function MemoWorkspace({
                   ? firstMemos(list === 'active' && !place.active.beforeJournal ? place.active.filters : {})
                   : place[list]
               }
+              taskBlocked={dirty || blocked}
               reviewWeek={
                 operations.can('read') && operations.can('create')
-                  ? (date) => (
+                  ? (date, onTasks) => (
                       <MemoWeekReview
+                        onTasks={onTasks}
                         date={date}
                         locale={locale}
                         operations={operations}
