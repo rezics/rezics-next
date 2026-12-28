@@ -1,3 +1,4 @@
+import { ResourceDetailsDialog } from '../resource-details';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -31,6 +32,7 @@ export function MemoJournal({
 }) {
   const date = day(position.filters.from);
   const today = day(new Date().toISOString());
+  const calendar = useRef<HTMLButtonElement>(null);
   const [month, setMonth] = useState<string>();
   const [jump, setJump] = useState(date);
   const [notice, setNotice] = useState('');
@@ -57,7 +59,7 @@ export function MemoJournal({
     setBusy(false);
     setNotice('');
     setJump(value);
-    if (month) setMonth(monthOf(value));
+    if (month) setMonth(undefined);
     choose(value);
   }
 
@@ -83,6 +85,40 @@ export function MemoJournal({
     else setNotice(later ? m.notes_daily_no_later() : m.notes_daily_no_earlier());
   }
 
+  const status = (busy || notice) && (
+    <p role="status" className="px-2 py-1 text-sm text-muted-foreground">
+      {busy ? m.knowledge_navigation_preparing() : notice}
+    </p>
+  );
+  function navigation(byMonth: boolean) {
+    return (
+      <div
+        className={
+          !byMonth && review ? 'grid grid-cols-[1fr_auto_1fr] items-center gap-1' : 'flex flex-wrap justify-between'
+        }
+      >
+        <Button
+          type="button"
+          className={knowledgeControl + ' min-w-0 px-1'}
+          variant="ghost"
+          aria-disabled={busy}
+          onClick={() => void seek(false)}
+        >
+          <ChevronLeft aria-hidden /> {byMonth ? m.notes_month_earlier() : m.notes_daily_earlier()}
+        </Button>
+        {!byMonth && review}
+        <Button
+          type="button"
+          className={knowledgeControl + ' min-w-0 px-1'}
+          variant="ghost"
+          aria-disabled={busy}
+          onClick={() => void seek(true)}
+        >
+          {byMonth ? m.notes_month_later() : m.notes_daily_later()} <ChevronRight aria-hidden />
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="space-y-1">
       <span className="sr-only" role="status">
@@ -126,6 +162,8 @@ export function MemoJournal({
         <Button
           type="button"
           className={knowledgeControl + ' px-2'}
+          aria-haspopup="dialog"
+          ref={calendar}
           aria-expanded={!!month}
           variant="ghost"
           onClick={() => setMonth(month ? undefined : monthOf(date))}
@@ -133,82 +171,56 @@ export function MemoJournal({
           <CalendarDays aria-hidden /> {m.notes_month_open()}
         </Button>
       </form>
-      {month ? (
-        <MemoMonth
-          month={month}
-          browse={setMonth}
-          date={date}
-          today={today}
-          locale={locale}
-          choose={go}
-          operations={operations}
-          dayPage={dayPage}
-          unfilteredStart={!position.cursor && !position.filters.q}
-          revision={revision}
-          refresh={refresh}
-        />
-      ) : (
-        <div className="grid grid-cols-7" role="group" aria-label={full.format(new Date(date))}>
-          {Array.from({ length: 7 }, (_, i) => {
-            const label = shiftDay(end, i - 6);
-            if (label < firstDate || midnight(label) >= midnight(label, true)) return <span key={i} />;
-            const value = new Date(label);
-            return (
-              <Button
-                key={label}
-                type="button"
-                variant={label === date ? 'default' : 'ghost'}
-                className="h-auto min-h-14 min-w-0 flex-col gap-0 rounded-xl px-0 py-1 tabular-nums"
-                aria-pressed={label === date}
-                aria-label={full.format(value)}
-                title={full.format(value)}
-                onClick={() => go(label)}
-              >
-                <span className="max-w-full truncate text-xs">{weekday.format(value)}</span>
-                <span className="text-base font-semibold">{number.format(value)}</span>
-              </Button>
-            );
-          })}
-        </div>
-      )}
-      <div
-        className={
-          !month && review ? 'grid grid-cols-[1fr_auto_1fr] items-center gap-1' : 'flex flex-wrap justify-between'
-        }
+      <ResourceDetailsDialog
+        label={m.notes_month_open()}
+        triggerRef={calendar}
+        open={!!month}
+        onOpenChange={(next) => {
+          if (!next) setMonth(undefined);
+        }}
       >
-        <Button
-          type="button"
-          className={knowledgeControl + ' min-w-0 px-1'}
-          variant="ghost"
-          aria-disabled={busy}
-          onClick={() => void seek(false)}
-        >
-          <ChevronLeft aria-hidden /> {month ? m.notes_month_earlier() : m.notes_daily_earlier()}
-        </Button>
-        {!month && review}
-        <Button
-          type="button"
-          className={knowledgeControl + ' min-w-0 px-1'}
-          variant="ghost"
-          aria-disabled={busy}
-          onClick={() => void seek(true)}
-        >
-          {month ? m.notes_month_later() : m.notes_daily_later()} <ChevronRight aria-hidden />
-        </Button>
+        {month && (
+          <MemoMonth
+            month={month}
+            browse={setMonth}
+            date={date}
+            today={today}
+            locale={locale}
+            choose={go}
+            operations={operations}
+            dayPage={dayPage}
+            unfilteredStart={!position.cursor && !position.filters.q}
+            revision={revision}
+            refresh={refresh}
+          />
+        )}
+        {navigation(true)}
+        {status}
+      </ResourceDetailsDialog>
+      <div className="grid grid-cols-7" role="group" aria-label={full.format(new Date(date))}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const label = shiftDay(end, i - 6);
+          if (label < firstDate || midnight(label) >= midnight(label, true)) return <span key={i} />;
+          const value = new Date(label);
+          return (
+            <Button
+              key={label}
+              type="button"
+              variant={label === date ? 'default' : 'ghost'}
+              className="h-auto min-h-14 min-w-0 flex-col gap-0 rounded-xl px-0 py-1 tabular-nums"
+              aria-pressed={label === date}
+              aria-label={full.format(value)}
+              title={full.format(value)}
+              onClick={() => go(label)}
+            >
+              <span className="max-w-full truncate text-xs">{weekday.format(value)}</span>
+              <span className="text-base font-semibold">{number.format(value)}</span>
+            </Button>
+          );
+        })}
       </div>
-      {month && (
-        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border px-1 py-1">
-          <time className="font-semibold text-sm" dateTime={date}>
-            {full.format(new Date(date))}
-          </time>
-          {review}
-        </div>
-      )}
-      {(busy || notice) && (
-        <p role="status" className="px-2 py-1 text-sm text-muted-foreground">
-          {busy ? m.knowledge_navigation_preparing() : notice}
-        </p>
-      )}
+      {navigation(false)}
+      {!month && status}
     </div>
   );
 }

@@ -81,20 +81,20 @@ function SourceGroup({
   const disclosure = toggle && (
     <button
       type="button"
-      className={`${shellNavigationLinkClass} font-semibold ${path ? 'min-w-10 justify-center' : 'w-full justify-between'}`}
-      aria-label={title}
+      className={`${shellNavigationLinkClass} w-full justify-between ${path ? 'ps-4' : 'font-semibold'}`}
+      aria-label={path ? m.feeds_sources() + ' · ' + title : title}
       aria-expanded={expanded}
       aria-controls={contentId}
       onClick={() => toggle(section.id, !expanded)}
     >
-      {!path && heading}
+      {path ? m.feeds_sources() : heading}
       <ChevronDown aria-hidden className={`size-4 shrink-0 ${expanded ? '' : '-rotate-90 rtl:rotate-90'}`} />
     </button>
   );
   return (
     <section data-shell-navigation-group={section.id} className="min-w-0 border-t border-border/60 py-1">
-      <div className="flex min-w-0 items-center text-muted-foreground">
-        <h2 className="min-w-0 flex-1">
+      <div className="min-w-0 text-muted-foreground">
+        <h2 className="min-w-0">
           {path ? (
             <ShellPathLink
               path={path}

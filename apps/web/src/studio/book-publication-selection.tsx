@@ -4,15 +4,7 @@ import type { HostedOwnedBook } from './hosted-contract';
 import { GamebookReleaseField, GamebookReleaseError } from './gamebook-release-view';
 import { gamebookReleaseCopy } from './gamebook-release-copy';
 import { bookReleaseCopy } from './book-release-copy';
-import {
-  ChapterActions,
-  ChapterNotes,
-  PublicationChapter,
-  releaseChapters,
-  publicationPeers,
-  useChapterInspection,
-  versionLabel,
-} from './publication-chapter';
+import { ChapterActions, ChapterNotes, releaseChapters, publicationPeers, versionLabel } from './publication-chapter';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
@@ -35,7 +27,6 @@ export function BookPublicationSelection({
   manuscriptHref: string | undefined;
 }) {
   const structure = state.structure;
-  const inspect = useChapterInspection(structure);
   const rowId = useId();
   const adapter = useMemo(() => {
     if (!structure) return { outline: null, error: false };
@@ -90,7 +81,6 @@ export function BookPublicationSelection({
       <ol className="studio-book-release-entries">
         {outline.rows.map(({ placement, depth }, index) => {
           const previous = published.get(placement.occurrenceId);
-          const inspection = inspect(placement.occurrenceId);
           const namesake = adapter.peers?.get(placement.occurrenceId);
           const position = positions.get(placement.occurrenceId);
           const peer = namesake && position && namesake.position < position ? namesake : undefined;
@@ -98,7 +88,6 @@ export function BookPublicationSelection({
           const selection = selections.get(placement.occurrenceId)!;
           return (
             <li
-              ref={inspection.row}
               className="scroll-mt-20 min-w-0"
               key={placement.occurrenceId}
               style={{ marginInlineStart: `min(22%, ${Math.min(depth, 8) * 0.75}rem)` }}
@@ -152,34 +141,20 @@ export function BookPublicationSelection({
                 ) : null}
               </div>
               {target.kind === 'chapter' && owner ? (
-                <>
-                  <ChapterActions
-                    document={target.document}
-                    previous={previous}
-                    peer={peer}
-                    inspection={inspection}
-                    disabled={disabled}
-                    description={rowId + index}
-                  />
-                  {inspection.preview ? (
-                    <div className="col-span-full">
-                      <PublicationChapter
-                        owner={owner}
-                        controller={controller}
-                        scope={structure}
-                        previous={previous}
-                        comparison={
-                          inspection.preview === 'pair' && peer && position
-                            ? { peer, position, title: placement.title }
-                            : undefined
-                        }
-                        manuscriptHref={disabled ? undefined : manuscriptHref}
-                        occurrenceId={placement.occurrenceId}
-                        document={target.document}
-                      />
-                    </div>
-                  ) : null}
-                </>
+                <ChapterActions
+                  owner={owner}
+                  controller={controller}
+                  scope={structure}
+                  title={placement.title}
+                  position={position}
+                  occurrenceId={placement.occurrenceId}
+                  document={target.document}
+                  previous={previous}
+                  peer={peer}
+                  manuscriptHref={disabled ? undefined : manuscriptHref}
+                  disabled={disabled}
+                  description={rowId + index}
+                />
               ) : target.kind === 'chapter' ? (
                 <ExactVersionDetails exact={target.document} />
               ) : (

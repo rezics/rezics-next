@@ -367,7 +367,7 @@ export const GlassAlmanacReturn: Story = {
       expect(filters).toHaveTextContent(
         m.search_book_tag_required({ tag: stargazing.label + ' · ' + stargazing.scheme.label }),
       );
-      expect(canvas.queryByText(m.rw_catalogue_change(), { selector: 'summary' })).toBeNull();
+      expect(canvas.queryByRole('button', { name: m.rw_catalogue_change() })).toBeNull();
       expect(filters).toHaveTextContent(m.search_book_characters() + ' ≥ 1,000,000');
       expect(filters).toHaveTextContent(m.search_book_chapters() + ' ≥ 100');
       if (withExclusion) expect(filters).toHaveTextContent(excluded);
@@ -499,8 +499,10 @@ export const WinterTypeReturn: Story = {
     await userEvent.click(await page.findByRole('link', searchPageAction(m.search_window_next())));
     await page.findByText('Paperback');
     const mixed = router.state.location.publicHref;
-    await userEvent.click(page.getByText(m.rw_catalogue_change(), { selector: 'summary' }));
-    const choices = within(page.getByRole('navigation', { name: m.rw_catalogue_change() }));
+    await userEvent.click(page.getByRole('button', { name: m.rw_catalogue_change() }));
+    const choices = within(
+      await within(canvasElement.ownerDocument.body).findByRole('navigation', { name: m.rw_catalogue_change() }),
+    );
     const edition = choices.getByText(m.books_catalogue_edition_hint()).closest('a')!;
     edition.focus();
     await userEvent.keyboard('{Enter}');
@@ -625,11 +627,7 @@ export const BookPageReturn: Story = {
     await expect(first.querySelector(resultLink)).toBeNull();
     const moreName = searchPageAction(m.search_window_next());
     await page.findByRole('link', moreName);
-    // Storybook's Tab simulation can stall on a nested summary inside the closed coverage disclosure.
-    await userEvent.click(page.getByText(m.search_context_about()));
-    const refreshName = { name: m.search_context_refresh() };
-    const refresh = page.queryByRole('button', refreshName) ?? page.getByRole('link', refreshName);
-    refresh.focus();
+    page.getByRole('button', { name: m.search_context_about() }).focus();
     const tab = () => userEvent.tab();
     const more = await tabTo(() => page.queryByRole('link', moreName), tab);
     const cursor = new URL(more.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('cursor');

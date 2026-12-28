@@ -1,3 +1,4 @@
+import { ResourceDetailsDialog } from '../resource-details';
 import { fullDateTime } from '../threads/byline-time';
 import {
   useCallback,
@@ -1276,6 +1277,7 @@ function StudioWorkbenchVisit({
                       ref={conflictButton}
                       type="button"
                       variant="outline"
+                      aria-haspopup="dialog"
                       aria-expanded={conflictOpen}
                       onClick={() => setReviewingConflict(conflictOpen ? null : conflictKey)}
                     >
@@ -1305,17 +1307,26 @@ function StudioWorkbenchVisit({
                   ) : null}
                 </div>
               </ActionBar>
-              {conflictOpen ? (
-                <StudioRevisionConflict
-                  key={conflictKey}
-                  controller={controller}
-                  selected={selected}
-                  onCancel={() => {
-                    setReviewingConflict(null);
-                    conflictButton.current?.focus();
-                  }}
-                />
-              ) : null}
+              <ResourceDetailsDialog
+                label={conflictCopy.review}
+                triggerRef={conflictButton}
+                locale={locale}
+                open={conflictOpen}
+                onOpenChange={(open) => {
+                  if (!open) setReviewingConflict(null);
+                }}
+              >
+                {conflictOpen ? (
+                  <StudioRevisionConflict
+                    key={conflictKey}
+                    controller={controller}
+                    selected={selected}
+                    onCancel={() => {
+                      setReviewingConflict(null);
+                    }}
+                  />
+                ) : null}
+              </ResourceDetailsDialog>
               {/* Visibility never replaces the editor, its selection, undo or upload owners. */}
               <section
                 id={`${id}-canvas`}

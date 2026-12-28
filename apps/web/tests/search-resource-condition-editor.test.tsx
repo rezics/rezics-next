@@ -79,7 +79,7 @@ test('Search submits only confirmed named resources, retaining an earlier choice
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
-  const canvas = within(host);
+  const canvas = within(document.body);
   const user = userEvent.setup({ document: window.document, delay: null });
   const initial = { and: [book] } as FilterDocument;
   const labelOptions = { locale: 'en' as const };

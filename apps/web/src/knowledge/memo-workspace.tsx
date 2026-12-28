@@ -1,13 +1,12 @@
+import { ResourceDetailsDialog } from '../resource-details';
 import { firstPageCopy } from './first-page-copy';
 import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
-import { useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentChecklist, documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ToolbarButton } from '@rezics/ui/toolbar';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import {
-  Ellipsis,
   Pause,
   Check,
   CopyPlus,
@@ -97,102 +96,62 @@ function LinkSubject({ add, disabled }: { add: (id: string) => void; disabled: b
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return (
-    <div className={open ? 'min-w-0 basis-full space-y-2' : 'min-w-0'}>
+    <>
       <Button
         ref={button}
         variant="ghost"
         className={knowledgeControl}
         disabled={disabled}
+        aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
           setSelected([]);
-          setOpen(!open);
+          setOpen(true);
         }}
       >
         <Link2 aria-hidden />
         {m.knowledge_memo_link()}
       </Button>
-      {open && (
-        <div className="grid gap-2 pb-2">
-          <EntityPicker
-            inlineResults
-            label={m.knowledge_memo_lookup()}
-            placeholder={m.knowledge_memo_lookup()}
-            src={coverSrc}
-            value={selected}
-            search={searchSubjectChoices}
-            disabled={disabled}
-            onValueChange={setSelected}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              className={knowledgeControl}
-              disabled={disabled || !selected.length}
-              onClick={() => {
-                if (selected[0]) add(selected[0].id);
-              }}
-            >
-              {m.editor_link()}
-            </Button>
-            <Button
-              className={knowledgeControl}
-              variant="ghost"
-              onClick={() => {
-                setOpen(false);
-                setSelected([]);
-                button.current?.focus();
-              }}
-            >
-              {m.editor_cancel()}
-            </Button>
+      <ResourceDetailsDialog label={m.knowledge_memo_link()} triggerRef={button} open={open} onOpenChange={setOpen}>
+        {open && (
+          <div className="grid gap-2 pb-2">
+            <EntityPicker
+              inlineResults
+              label={m.knowledge_memo_lookup()}
+              placeholder={m.knowledge_memo_lookup()}
+              src={coverSrc}
+              value={selected}
+              search={searchSubjectChoices}
+              disabled={disabled}
+              onValueChange={setSelected}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                className={knowledgeControl}
+                disabled={disabled || !selected.length}
+                onClick={() => {
+                  if (selected[0]) {
+                    setOpen(false);
+                    add(selected[0].id);
+                  }
+                }}
+              >
+                {m.editor_link()}
+              </Button>
+              <Button
+                className={knowledgeControl}
+                variant="ghost"
+                onClick={() => {
+                  setOpen(false);
+                  setSelected([]);
+                }}
+              >
+                {m.editor_cancel()}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Keep each dialog and its return target mounted when the available width changes. */
-function MemoTools({ children }: { children: ReactNode }) {
-  const id = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <>
-      <ToolbarButton
-        ref={toggle}
-        icon={<Ellipsis className="size-4" />}
-        label={m.knowledge_navigation_more()}
-        aria-expanded={expanded}
-        aria-controls={id}
-        className="flex-col gap-1 px-1 text-xs leading-snug @4xl:hidden [&:has(+div:empty)]:hidden"
-        onClick={() => setExpanded((value) => !value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && expanded) {
-            event.preventDefault();
-            setExpanded(false);
-          }
-        }}
-      />
-      <div
-        id={id}
-        className={`${expanded ? 'flex' : 'hidden'} w-full flex-wrap items-center justify-between gap-x-1 @max-sm:[&>button]:px-1.5 @4xl:flex @4xl:w-auto`}
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Escape' &&
-            !event.defaultPrevented &&
-            toggle.current?.offsetWidth &&
-            event.target instanceof Node &&
-            event.currentTarget.contains(event.target)
-          ) {
-            event.preventDefault();
-            setExpanded(false);
-            toggle.current.focus();
-          }
-        }}
-      >
-        {children}
-      </div>
+        )}
+      </ResourceDetailsDialog>
     </>
   );
 }
@@ -259,6 +218,8 @@ export function MemoWorkspace({
   const [changing, setChanging] = useState(false);
   const [editor, setEditor] = useState(0);
   const [progress, setProgress] = useState<Progress>({ state: 'idle' });
+  const historyButton = useRef<HTMLButtonElement>(null);
+  const trashButton = useRef<HTMLButtonElement>(null);
   const [history, setHistory] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [list, setList] = useState<MemoState>(place.list);
@@ -917,7 +878,7 @@ export function MemoWorkspace({
               insert={startClipMemo}
             />
           )}
-          <MemoTools>
+          <div className="flex flex-wrap items-center gap-x-1 @max-sm:[&>button]:px-1.5">
             {!capture && listAvailable && operations.can('read') && operations.can('revise') && (
               <MemoTagBatch
                 locale={locale}
@@ -958,7 +919,7 @@ export function MemoWorkspace({
               canDevelop={canDevelop}
               trash={listAvailable && operations.can('restore')}
             />
-          </MemoTools>
+          </div>
         </div>
       </header>
       <div
@@ -1405,6 +1366,8 @@ export function MemoWorkspace({
                   <Button
                     className={knowledgeControl}
                     variant="ghost"
+                    ref={historyButton}
+                    aria-haspopup="dialog"
                     aria-expanded={history}
                     onClick={() => setHistory(!history)}
                   >
@@ -1417,51 +1380,68 @@ export function MemoWorkspace({
                     className={knowledgeControl}
                     variant="ghost"
                     disabled={dirty}
-                    onClick={() => setConfirm(!confirm)}
+                    ref={trashButton}
+                    aria-haspopup="dialog"
+                    aria-expanded={confirm}
+                    onClick={() => setConfirm(true)}
                   >
                     <Trash2 aria-hidden />
                     {m.knowledge_memo_move()}
                   </Button>
                 )}
               </div>
-              {confirm && actions && (
-                <div className="space-y-2 py-2">
-                  <p>{m.knowledge_memo_confirm()}</p>
-                  <Button
-                    variant="destructive"
-                    className={knowledgeControl}
-                    onClick={() =>
-                      void submit({ kind: 'trash', memoId: head.memoId, expectedVersionId: head.versionId })
+              <ResourceDetailsDialog
+                label={m.knowledge_memo_move()}
+                triggerRef={trashButton}
+                open={!!actions && confirm}
+                onOpenChange={setConfirm}
+              >
+                {confirm && actions && (
+                  <div className="space-y-2 py-2">
+                    <p>{m.knowledge_memo_confirm()}</p>
+                    <Button
+                      variant="destructive"
+                      className={knowledgeControl}
+                      onClick={() =>
+                        void submit({ kind: 'trash', memoId: head.memoId, expectedVersionId: head.versionId })
+                      }
+                    >
+                      {m.knowledge_lifecycle_trash_confirm()}
+                    </Button>
+                    <Button variant="ghost" className={knowledgeControl} onClick={() => setConfirm(false)}>
+                      {m.editor_cancel()}
+                    </Button>
+                  </div>
+                )}
+              </ResourceDetailsDialog>
+              <ResourceDetailsDialog
+                label={m.knowledge_history_heading()}
+                triggerRef={historyButton}
+                open={history}
+                onOpenChange={setHistory}
+              >
+                {history && (
+                  <MemoHistory
+                    memoId={head.memoId}
+                    currentRevisionId={head.revisionId}
+                    operations={operations}
+                    locale={locale}
+                    recover={
+                      writable && !dirty
+                        ? (old) => {
+                            if (pending.current || old.memoId !== head.memoId || !operations.current()) return;
+                            replaceBody(old.body);
+                            base.current = head.body;
+                            setHistory(false);
+                            setRecovered(true);
+                            setProgress({ state: 'idle' });
+                            moveFocus();
+                          }
+                        : undefined
                     }
-                  >
-                    {m.knowledge_lifecycle_trash_confirm()}
-                  </Button>
-                  <Button variant="ghost" className={knowledgeControl} onClick={() => setConfirm(false)}>
-                    {m.editor_cancel()}
-                  </Button>
-                </div>
-              )}
-              {history && (
-                <MemoHistory
-                  memoId={head.memoId}
-                  currentRevisionId={head.revisionId}
-                  operations={operations}
-                  locale={locale}
-                  recover={
-                    writable && !dirty
-                      ? (old) => {
-                          if (pending.current || old.memoId !== head.memoId || !operations.current()) return;
-                          replaceBody(old.body);
-                          base.current = head.body;
-                          setHistory(false);
-                          setRecovered(true);
-                          setProgress({ state: 'idle' });
-                          moveFocus();
-                        }
-                      : undefined
-                  }
-                />
-              )}
+                  />
+                )}
+              </ResourceDetailsDialog>
               {canDevelop && (
                 <div className="space-y-1 border-t border-border pt-2">
                   <Button

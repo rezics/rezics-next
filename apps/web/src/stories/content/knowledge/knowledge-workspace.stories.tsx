@@ -1011,7 +1011,7 @@ export const IndependentRecovery: Story = {
   tags: ['interaction'],
   args: { scenario: 'recovery' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const options = { locale: getLocale() };
     const title = await canvas.findByLabelText(m.knowledge_private_document_title({}, options), { selector: 'input' });
     await userEvent.clear(title);

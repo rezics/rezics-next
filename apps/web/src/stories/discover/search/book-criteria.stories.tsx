@@ -186,19 +186,22 @@ export const Namesakes: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
     await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
-    const options = page.getByText(m.search_context_about(), { selector: 'summary' });
-    const feed = await page.findByText(m.feeds_search_save(), { selector: 'a' });
-    await expect(feed).not.toBeVisible();
+    const options = page.getByRole('button', { name: m.search_context_about() });
+    await expect(options).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(options);
+    const panel = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.search_context_about() }),
+    );
+    const feed = await panel.findByText(m.feeds_search_save(), { selector: 'a' });
     await expect(feed).toBeVisible();
     const href = feed.getAttribute('href')!;
     const returnTo = new URL(href, location.origin).searchParams.get('return_to')!;
     const search = new URL(returnTo, location.origin);
     await expect(search.searchParams.get('q')).toBe('The Lantern Ferry');
     await expect(search.searchParams.get('type')).toBe('schema:Book');
-    await expect(page.getByRole('button', { name: m.search_edit_criteria() })).toBeVisible();
-    await expect(page.getByText(m.search_analysis())).toBeVisible();
-    await userEvent.click(options);
+    await expect(panel.getByRole('button', { name: m.search_edit_criteria() })).toBeVisible();
+    await expect(panel.getByText(m.search_analysis())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 
@@ -314,11 +317,12 @@ export const OriginalOpenings: Story = {
       independent.map((id) => hostedOpeningHref(id, locale)),
     );
     const previews = dialog.getAllByRole('button', { name: (name) => name.startsWith(copy.preview) });
-    await userEvent.click(previews[0]!);
-    await expect(await dialog.findByText(introductions[0]!)).toBeVisible();
-    await userEvent.click(previews[1]!);
-    await expect(await dialog.findByText(introductions[1]!)).toBeVisible();
-    await expect(dialog.queryByText(introductions[0]!)).toBeNull();
+    for (const [index, preview] of previews.entries()) {
+      await userEvent.click(preview);
+      await expect(await within(canvasElement.ownerDocument.body).findByText(introductions[index]!)).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(preview).toHaveFocus());
+    }
     await expect(links[0]!).toBeVisible();
     await expect(links[1]!).toBeVisible();
   },
@@ -337,8 +341,11 @@ export const OriginalOpeningChanged: Story = {
     await expect(previews).toHaveLength(2);
     for (const preview of previews) {
       await userEvent.click(preview);
-      await expect(await dialog.findByText(copy.previewFailed)).toBeVisible();
-      for (const text of introductions) await expect(dialog.queryByText(text)).toBeNull();
+      await expect(await within(canvasElement.ownerDocument.body).findByText(copy.previewFailed)).toBeVisible();
+      for (const text of introductions)
+        await expect(within(canvasElement.ownerDocument.body).queryByText(text)).toBeNull();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(preview).toHaveFocus());
     }
     await expect(dialog.getAllByRole('link', { name: (name) => name.startsWith(copy.read) })).toHaveLength(2);
   },

@@ -173,7 +173,7 @@ nativeTest(
     await expect(currentReview.getByText(ownerBody, { exact: true })).toBeVisible();
     await expect(currentReview.getByText(peerBody, { exact: true })).toBeVisible();
     await peerEditor.getByRole('button', { name: m.knowledge_history_compare_heads(), exact: true }).press('Enter');
-    const history = peerEditor.getByRole('region', { name: m.knowledge_history_heading(), exact: true });
+    const history = peerEditor.getByRole('dialog', { name: m.knowledge_history_comparison(), exact: true });
     const comparisonHeading = history.getByRole('heading', {
       name: m.knowledge_history_comparison(),
       level: 2,
@@ -184,6 +184,7 @@ nativeTest(
     await expect(history.getByText(ownerBody, { exact: true })).toBeVisible();
     const retained = history.getByRole('region', { name: m.knowledge_private_your_draft(), exact: true });
     await expect(retained.getByText(peerBody, { exact: true })).toBeVisible();
+    await history.getByRole('button', { name: m.knowledge_history_return(), exact: true }).click();
     await currentReview.getByRole('button', { name: m.knowledge_private_use_reviewed_head(), exact: true }).click();
     await expect(currentReview).toHaveCount(0);
     await expect(peerEditor.locator('.ProseMirror')).toHaveText(peerBody);

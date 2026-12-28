@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { BooksZoneBar } from '../books/catalogue/zone-bar';
 import type { ZoneSlotProjection } from './slots';
 import { TermIdentity } from './term-identity';
@@ -8,7 +9,6 @@ import {
   type BookFeedRead,
   type CompositionNode,
 } from '@rezics/composition';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, type ReactNode } from 'react';
 import { ZoneBookInterests } from './book-interests';
@@ -257,19 +257,11 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
                   );
                 if (!ambiguous) return choice;
                 return (
-                  <div key={key} className="min-w-0 max-w-full">
+                  <div key={key} className="flex min-w-0 max-w-full items-center">
                     {choice}
-                    <NativeDisclosure
-                      className="px-2 text-muted-foreground wrap-anywhere"
-                      label={
-                        <>
-                          {m.bd_names_ids({}, options)}
-                          <span className="sr-only"> {name}</span>
-                        </>
-                      }
-                    >
+                    <ResourceDetails label={m.bd_names_ids({}, options) + ' · ' + name} locale={locale}>
                       <TermIdentity item={term} peers={peers} locale={locale} />
-                    </NativeDisclosure>
+                    </ResourceDetails>
                   </div>
                 );
               })}

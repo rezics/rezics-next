@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { useEffect, useRef, useState } from 'react';
 import {
   sampleTrials,
@@ -54,26 +55,43 @@ function RouteResult({
   return (
     <li className="grid min-w-0 gap-1 py-1">
       <div className="flex items-start gap-1">
-        <NativeDisclosure className="min-w-0 flex-1" label={<span className="wrap-anywhere">{title}</span>}>
-          <ol className="grid max-h-56 gap-1 overflow-y-auto">
-            {route.steps.map((step, i) => (
-              <li key={i}>
-                <button
-                  className="ui-touch-target rounded text-start wrap-anywhere hover:underline"
-                  type="button"
-                  onClick={() => jump({ ...step, ...(step.optionIds[0] && { optionId: step.optionIds[0] }) })}
-                >
-                  {i + 1}. {book.title(step.occurrenceId)} · {stepTitle(book, step)}
-                </button>
-              </li>
-            ))}
-          </ol>
-          <NativeDisclosure label={copy.coordinates}>
-            <pre className="max-h-52 overflow-y-auto text-xs whitespace-pre-wrap">
-              {JSON.stringify({ route, problem }, null, 2)}
-            </pre>
-          </NativeDisclosure>
-        </NativeDisclosure>
+        <Menu
+          title={title}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control h-auto min-w-0 flex-1 justify-start text-start whitespace-normal wrap-anywhere"
+            >
+              {title}
+            </Button>
+          }
+          content={(close) => (
+            <div className="grid gap-2">
+              <ol className="grid max-h-56 gap-1 overflow-y-auto">
+                {route.steps.map((step, i) => (
+                  <li key={i}>
+                    <button
+                      className="ui-touch-target rounded text-start wrap-anywhere hover:underline"
+                      type="button"
+                      onClick={() => {
+                        close();
+                        jump({ ...step, ...(step.optionIds[0] && { optionId: step.optionIds[0] }) });
+                      }}
+                    >
+                      {i + 1}. {book.title(step.occurrenceId)} · {stepTitle(book, step)}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <NativeDisclosure label={copy.coordinates}>
+                <pre className="max-h-52 overflow-y-auto text-xs whitespace-pre-wrap">
+                  {JSON.stringify({ route, problem }, null, 2)}
+                </pre>
+              </NativeDisclosure>
+            </div>
+          )}
+        />
         <Button type="button" className="ui-control-sm" size="sm" variant="outline" onClick={() => replay(route)}>
           {copy.rerun}
         </Button>

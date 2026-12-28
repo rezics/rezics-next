@@ -14,7 +14,7 @@ import { matchCopy } from './csv-match-copy';
 import { cell } from './csv-output';
 import { memoSheetCopy } from './memo-sheet-copy';
 import type { Survey } from './memo-sheet';
-import { CsvCellEditor, MemoMapping } from './csv-review';
+import { CsvCellEditor, CsvRowEditor, MemoMapping } from './csv-review';
 import type { ResearchTable, Study } from './records';
 import { totalsCopy } from './totals-copy';
 
@@ -429,7 +429,6 @@ function ComparisonRow({
         ) : review ? (
           <strong>{existing ? labels.updates : copy.add}</strong>
         ) : (
-          !editing &&
           (!existing || changes.length > 1) && (
             <label className="flex min-h-11 items-center gap-2">
               <Checkbox
@@ -445,13 +444,34 @@ function ComparisonRow({
           )
         )}
         {!review && (
-          <Button variant="outline" className={knowledgeControl} aria-expanded={editing} onClick={edit}>
-            {editing ? m.editor_workbench_close() : copy.edit}
-          </Button>
+          <CsvRowEditor
+            label={copy.edit}
+            source={position(index)}
+            open={editing}
+            onOpenChange={(next) => {
+              if (next !== editing) edit();
+            }}
+          >
+            <>
+              <p className="col-span-full text-muted-foreground">{labels.edit}</p>
+
+              {fields.map((field) => (
+                <CsvCellEditor
+                  key={field.index}
+                  column={field.index}
+                  prompt={source ? header[field.index] : undefined}
+                  label={fieldName(field, copy)}
+                  value={draft.cells[field.index]!}
+                  original={original[field.index]!}
+                  error={errors.get(field.index)}
+                  correct={(next) => correct(field.index, next)}
+                />
+              ))}
+            </>
+          </CsvRowEditor>
         )}
       </div>
       {source &&
-        !editing &&
         fields.map((field) =>
           original[field.index] === draft.cells[field.index] ? null : (
             <p key={field.index} className="text-muted-foreground">
@@ -460,25 +480,7 @@ function ComparisonRow({
             </p>
           ),
         )}
-      {editing ? (
-        <>
-          <p className="text-muted-foreground">{labels.edit}</p>
-          <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
-            {fields.map((field) => (
-              <CsvCellEditor
-                key={field.index}
-                column={field.index}
-                prompt={source ? header[field.index] : undefined}
-                label={fieldName(field, copy)}
-                value={draft.cells[field.index]!}
-                original={original[field.index]!}
-                error={errors.get(field.index)}
-                correct={(next) => correct(field.index, next)}
-              />
-            ))}
-          </div>
-        </>
-      ) : block ? (
+      {block ? (
         <div>
           {existing && proposed.title && existing.title !== proposed.title && (
             <p>

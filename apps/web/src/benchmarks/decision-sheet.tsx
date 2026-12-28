@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQueries } from '@tanstack/react-query';
@@ -121,9 +122,20 @@ function RequirementFacts({
             >
               <bdi>{report.publisher}</bdi>
             </a>
-            <NativeDisclosure label={originName(report.origin) + ' · ' + m.candidate_source()}>
-              <Attribution report={report} publisherInHeading />
-            </NativeDisclosure>
+            <Menu
+              title={originName(report.origin) + ' · ' + m.candidate_source()}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="ui-control-sm h-auto max-w-full px-1 whitespace-normal"
+                >
+                  {originName(report.origin)} · {m.candidate_source()}
+                </Button>
+              }
+              content={<Attribution report={report} publisherInHeading />}
+            />
           </div>
           {[a, b].map((result, i) => {
             const side = i === 0 ? 'A' : 'B';

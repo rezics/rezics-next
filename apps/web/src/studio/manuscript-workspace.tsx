@@ -1,3 +1,4 @@
+import { ResourceDetailsDialog } from '../resource-details';
 import { ShareOpening } from './manuscript-opening-share';
 import { ManuscriptExport } from './manuscript-export';
 import {
@@ -327,6 +328,7 @@ function ManuscriptTools({
   const denied = useCallback(() => setEnded(true), []);
   const directOpening = Boolean(requestedDocument && requestedDocument === owner?.item.catalogueId);
   const initial = requestedDocument ? 'drafts' : entry;
+  const chaptersButton = useRef<HTMLButtonElement>(null);
   const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(initial ? {} : undefined);
   // Refresh chapter links independently of the editor's original selection, history and undo state.
   const placement = point?.selection.kind === 'chapter' ? point.selection.placement : undefined;
@@ -378,6 +380,22 @@ function ManuscriptTools({
       ? listing?.returnTo?.find?.selection
       : undefined;
   const options = { locale };
+  const chapters = owner && listing && (
+    <ManuscriptList
+      kind="chapters"
+      standalone={Boolean(initial)}
+      catalogueId={owner.item.catalogueId}
+      binding={binding}
+      current={current}
+      denied={denied}
+      returnTo={listing.returnTo}
+      open={(row) => {
+        if (!current()) return;
+        setListing({ returnTo: row });
+        setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId, documentId: row.documentId });
+      }}
+    />
+  );
   return (
     <section
       ref={ref}
@@ -552,6 +570,8 @@ function ManuscriptTools({
                 <ToolbarButton
                   label={copy.chapters}
                   icon={<Files />}
+                  ref={chaptersButton}
+                  aria-haspopup="dialog"
                   aria-expanded={Boolean(listing)}
                   onClick={() => setListing(listing ? undefined : {})}
                 />
@@ -577,22 +597,21 @@ function ManuscriptTools({
             ) : null}
             <ManuscriptExport owner={owner} title={summary?.title} binding={binding} current={current} />
           </ActionBar>
-          {listing ? (
-            <ManuscriptList
-              kind="chapters"
-              standalone={Boolean(initial)}
-              catalogueId={owner.item.catalogueId}
-              binding={binding}
-              current={current}
-              denied={denied}
-              returnTo={listing.returnTo}
-              open={(row) => {
-                if (!current()) return;
-                setListing({ returnTo: row });
-                setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId, documentId: row.documentId });
+          {initial ? (
+            chapters
+          ) : (
+            <ResourceDetailsDialog
+              label={copy.chapters}
+              locale={locale}
+              triggerRef={chaptersButton}
+              open={!!listing}
+              onOpenChange={(next) => {
+                if (!next) setListing(undefined);
               }}
-            />
-          ) : null}
+            >
+              {chapters}
+            </ResourceDetailsDialog>
+          )}
         </>
       ) : (
         <Button

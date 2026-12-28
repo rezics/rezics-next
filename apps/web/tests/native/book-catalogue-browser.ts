@@ -28,10 +28,20 @@ export function exactSearchLink(page: Page, id: string): Locator {
 export async function assertAppliedSearch(page: Page, query: string, type: BookCatalogueType): Promise<void> {
   await browserExpect(page.locator(searchResultsSelector)).toBeVisible();
   const coverage = page.locator('[data-search-page] [data-search-coverage]');
-  await browserExpect(coverage.locator('summary').first()).toBeVisible({ timeout: 20_000 });
-  if (query) await browserExpect(coverage).toContainText(query);
+  const options = coverage.locator('button').first();
+  await browserExpect(options).toBeVisible({ timeout: 20000 });
+  if (query) {
+    await options.click();
+    await browserExpect(page.locator('[data-search-criteria]')).toContainText(query);
+    await page.keyboard.press('Escape');
+    await browserExpect(options).toBeFocused();
+  }
   // Ordering resubmits the executed type even when the Filters draft has changed.
-  await browserExpect(page.locator('[data-search-order] input[name="type"]')).toHaveValue(type);
+  const sort = page.locator('button[data-search-order]');
+  await sort.click();
+  await browserExpect(page.locator('form[data-search-order-form] input[name="type"]')).toHaveValue(type);
+  await page.keyboard.press('Escape');
+  await browserExpect(sort).toBeFocused();
 }
 
 export function bookCatalogueStage(name: string, evidence: Record<string, unknown>): void {

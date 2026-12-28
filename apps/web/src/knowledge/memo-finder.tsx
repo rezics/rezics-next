@@ -1,3 +1,4 @@
+import { ResourceDetailsDialog } from '../resource-details';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListChecks, ListFilter, Pin, Search, X } from 'lucide-react';
 import { Menu } from '@rezics/ui/menu';
@@ -94,6 +95,7 @@ export function MemoFinder({
     setComposing(false);
     toggle.current?.focus();
   };
+  const criteriaPanel = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   function clear(keys?: (keyof MemoCriteria)[]) {
     close();
@@ -103,7 +105,6 @@ export function MemoFinder({
     for (const key of keys ?? []) delete next[key];
     apply(next);
   }
-  // A tag can also be chosen directly from a result while the filter form is open.
   useLayoutEffect(() => {
     setExpanded(false);
     setComposing(false);
@@ -112,7 +113,8 @@ export function MemoFinder({
   const submit = (chosen?: string) => {
     if (!current()) return;
     const field = (name: string) =>
-      root.current?.querySelector<HTMLInputElement>(`input[data-criteria=${name}]`)?.value;
+      (name === 'q' ? root : criteriaPanel).current?.querySelector<HTMLInputElement>(`input[data-criteria=${name}]`)
+        ?.value;
     const q = String(field('q') ?? filters.q ?? '').trim();
     const tag = chosen ?? memoTag(String(field('tag') ?? filters.tag ?? ''));
     const alsoTag = memoTag(field('also') ?? filters.alsoTag ?? '');
@@ -121,7 +123,7 @@ export function MemoFinder({
     if ((tag && !validMemoTag(tag)) || (alsoTag && !validMemoTag(alsoTag)))
       return setError(m.notes_workspace_tag_error());
     if (alsoTag && (!tag || tag.toLowerCase() === alsoTag.toLowerCase())) return setError(m.notes_filter_distinct());
-    if ((from && to && from > to) || root.current?.querySelector('input[type=date]:invalid'))
+    if ((from && to && from > to) || criteriaPanel.current?.querySelector('input[type=date]:invalid'))
       return setError(m.notes_workspace_date_error());
     close();
     apply({
@@ -218,11 +220,11 @@ export function MemoFinder({
           />
           <ToolbarButton
             ref={toggle}
-            variant={expanded || filters.tag || dates ? 'secondary' : 'ghost'}
+            variant={filters.tag || dates ? 'secondary' : 'ghost'}
+            aria-haspopup="dialog"
             aria-expanded={expanded}
             className="px-1"
             onClick={() => {
-              if (expanded) return close();
               setTagInput(filters.tag ?? '');
               setExpanded(true);
             }}
@@ -242,88 +244,93 @@ export function MemoFinder({
           />
         </div>
       )}
-      {!journal && expanded && (
-        <div
-          key={JSON.stringify([filters.tag, filters.alsoTag, filters.from, filters.until])}
-          className="grid min-w-0 gap-3 rounded-xl bg-muted/50 p-3 text-sm"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.stopPropagation();
-              close();
-            }
+      {!journal && (
+        <ResourceDetailsDialog
+          label={m.search_filters()}
+          triggerRef={toggle}
+          open={expanded}
+          onOpenChange={(next) => {
+            if (!next) close();
           }}
         >
-          <label className="grid gap-1">
-            {m.notes_workspace_tag()}
-            <Input
-              data-criteria="tag"
-              maxLength={96}
-              value={tagInput}
-              placeholder={tagReader ? m.notes_tag_prefix() : undefined}
-              onChange={(event) => setTagInput(event.currentTarget.value)}
-              onCompositionStart={() => setComposing(true)}
-              onCompositionEnd={() => setComposing(false)}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </label>
-          {tagReader && !composing && (
-            <MemoTagChoices
-              key={revision}
-              reader={tagReader}
-              input={tagInput}
-              choose={(label) => {
-                setTagInput(label);
-                submit(label);
-              }}
-            />
+          {expanded && (
+            <div
+              ref={criteriaPanel}
+              key={JSON.stringify([filters.tag, filters.alsoTag, filters.from, filters.until])}
+              className="grid min-w-0 gap-3 rounded-xl bg-muted/50 p-3 text-sm"
+            >
+              <label className="grid gap-1">
+                {m.notes_workspace_tag()}
+                <Input
+                  data-criteria="tag"
+                  maxLength={96}
+                  value={tagInput}
+                  placeholder={tagReader ? m.notes_tag_prefix() : undefined}
+                  onChange={(event) => setTagInput(event.currentTarget.value)}
+                  onCompositionStart={() => setComposing(true)}
+                  onCompositionEnd={() => setComposing(false)}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+              {tagReader && !composing && (
+                <MemoTagChoices
+                  key={revision}
+                  reader={tagReader}
+                  input={tagInput}
+                  choose={(label) => {
+                    setTagInput(label);
+                    submit(label);
+                  }}
+                />
+              )}
+              {(!embedded || filters.alsoTag) && (
+                <label className="grid gap-1">
+                  {m.notes_filter_also()}
+                  <Input
+                    data-criteria="also"
+                    maxLength={96}
+                    defaultValue={filters.alsoTag}
+                    placeholder={m.notes_filter_exact()}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </label>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <label className="grid min-w-0 flex-auto gap-1">
+                  {m.notes_workspace_from()}
+                  <Input
+                    type="date"
+                    data-criteria="from"
+                    min="0001-01-02"
+                    max="9999-12-30"
+                    defaultValue={day(filters.from)}
+                  />
+                </label>
+                <label className="grid min-w-0 flex-auto gap-1">
+                  {m.notes_workspace_through()}
+                  <Input
+                    type="date"
+                    data-criteria="to"
+                    min="0001-01-01"
+                    max="9999-12-30"
+                    defaultValue={day(filters.until, -1)}
+                  />
+                </label>
+              </div>
+              {error && <p role="alert">{error}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={() => submit()} className={knowledgeControl}>
+                  {m.search_apply()}
+                </Button>
+                <Button type="button" variant="ghost" onClick={close} className={knowledgeControl}>
+                  {m.editor_cancel()}
+                </Button>
+              </div>
+            </div>
           )}
-          {(!embedded || filters.alsoTag) && (
-            <label className="grid gap-1">
-              {m.notes_filter_also()}
-              <Input
-                data-criteria="also"
-                maxLength={96}
-                defaultValue={filters.alsoTag}
-                placeholder={m.notes_filter_exact()}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </label>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <label className="grid min-w-0 flex-auto gap-1">
-              {m.notes_workspace_from()}
-              <Input
-                type="date"
-                data-criteria="from"
-                min="0001-01-02"
-                max="9999-12-30"
-                defaultValue={day(filters.from)}
-              />
-            </label>
-            <label className="grid min-w-0 flex-auto gap-1">
-              {m.notes_workspace_through()}
-              <Input
-                type="date"
-                data-criteria="to"
-                min="0001-01-01"
-                max="9999-12-30"
-                defaultValue={day(filters.until, -1)}
-              />
-            </label>
-          </div>
-          {error && <p role="alert">{error}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => submit()} className={knowledgeControl}>
-              {m.search_apply()}
-            </Button>
-            <Button type="button" variant="ghost" onClick={close} className={knowledgeControl}>
-              {m.editor_cancel()}
-            </Button>
-          </div>
-        </div>
+        </ResourceDetailsDialog>
       )}
       {criteria > 0 && (
         <div className="flex flex-wrap items-center gap-1 px-1 text-sm">

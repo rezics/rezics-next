@@ -279,7 +279,10 @@ export const SponsoredUsage: Story = {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
     await userEvent.click(await page.findByText(m.benchmark_usage_title()));
-    await page.findByRole('button', { name: m.benchmark_usage_older() });
+    const usage = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.benchmark_usage_title(),
+    });
+    await within(usage).findByRole('button', { name: m.benchmark_usage_older() });
   },
 };
 

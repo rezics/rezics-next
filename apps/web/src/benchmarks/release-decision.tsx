@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { DecisionEntry } from './decision-entry';
 import {
   benchmarkReportMismatches,
@@ -5,7 +6,6 @@ import {
   type BenchmarkReport,
   type BenchmarkReportComparison,
 } from '@rezics/document/benchmark-reports';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -51,35 +51,51 @@ export function ReleasePicker({
     setLeft(right!);
     setRight(left);
   }
+  const label = current ? m.benchmark_release_change() : m.benchmark_release_compare();
   return (
-    <NativeDisclosure label={current ? m.benchmark_release_change() : m.benchmark_release_compare()}>
-      <div className="grid min-w-0 items-end gap-3 py-2 @2xl:grid-cols-[1fr_1fr_auto]">
-        <Select
-          wrap
-          label={'A · ' + m.conversation_release()}
-          options={options}
-          value={left}
-          onValueChange={(id) => (id === right ? swap() : setLeft(id))}
-        />
-        <Select
-          wrap
-          label={'B · ' + m.conversation_release()}
-          options={options}
-          value={right}
-          onValueChange={(id) => (id === left ? swap() : setRight(id))}
-        />
-        <div className={row}>
-          <Button variant="outline" className="ui-control" onClick={swap}>
-            {m.subject_compare_swap()}
-          </Button>
-          {right && (left !== current?.[0] || right !== current?.[1]) && (
-            <a className={buttonVariants({ className: 'ui-control' })} href={address(reports, [left, right])}>
-              {m.benchmark_release_compare()}
-            </a>
-          )}
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            className="ui-control-sm h-auto max-w-full justify-self-start whitespace-normal"
+          />
+        }
+      >
+        {label}
+      </DialogTrigger>
+      <DialogContent className="@container gap-3 sm:max-w-3xl">
+        <DialogTitle>{label}</DialogTitle>
+
+        <div className="grid min-w-0 items-end gap-3 py-2 @2xl:grid-cols-[1fr_1fr_auto]">
+          <Select
+            wrap
+            label={'A · ' + m.conversation_release()}
+            options={options}
+            value={left}
+            onValueChange={(id) => (id === right ? swap() : setLeft(id))}
+          />
+          <Select
+            wrap
+            label={'B · ' + m.conversation_release()}
+            options={options}
+            value={right}
+            onValueChange={(id) => (id === left ? swap() : setRight(id))}
+          />
+          <div className={row}>
+            <Button variant="outline" className="ui-control" onClick={swap}>
+              {m.subject_compare_swap()}
+            </Button>
+            {right && (left !== current?.[0] || right !== current?.[1]) && (
+              <a className={buttonVariants({ className: 'ui-control' })} href={address(reports, [left, right])}>
+                {m.benchmark_release_compare()}
+              </a>
+            )}
+          </div>
         </div>
-      </div>
-    </NativeDisclosure>
+      </DialogContent>
+    </Dialog>
   );
 }
 

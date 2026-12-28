@@ -1,3 +1,7 @@
+import { ClientOnly } from '@tanstack/react-router';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetailsDialog } from '../../resource-details';
+import { useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import type { Labels } from '../../subject/public-labels';
@@ -29,9 +33,7 @@ import { realmCatalogueSubjectHref } from '../realm-catalogue-handoff';
 import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
 
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ArrowDownUp } from 'lucide-react';
-import type { ReactNode, MouseEventHandler } from 'react';
+import { ArrowDownUp, ChevronDown } from 'lucide-react';
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
 import type { useDiscoveryPersonalResults } from '../discovery-personal-host';
@@ -81,7 +83,12 @@ export type SearchResultsRegionProps = {
   subjectRestricted?: boolean;
   standalone?: boolean;
   criteriaToolbar?:
-    | { filters: ReactNode; edit: ReactNode; feed: ReactNode; bookTagNames?: Labels | undefined }
+    | {
+        filters: ReactNode;
+        edit: (dismiss?: (then: () => void) => void) => ReactNode;
+        feed: ReactNode;
+        bookTagNames?: Labels | undefined;
+      }
     | undefined;
   share?: ReactNode;
   save?: ReactNode;
@@ -90,6 +97,59 @@ export type SearchResultsRegionProps = {
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
 };
+function SearchOrder({
+  label,
+  sort,
+  order,
+  locale,
+  className,
+  children,
+}: {
+  label: string;
+  sort: string;
+  order: string;
+  locale: string;
+  className: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <ClientOnly
+      fallback={
+        <details className={cn('relative', className)}>
+          <NativeDisclosureSummary>
+            {label} · {order}
+          </NativeDisclosureSummary>
+          <div className="absolute end-0 z-20 max-h-[60dvh] w-xl max-w-[80vw] overflow-auto rounded-xl bg-popover p-3 shadow-lg">
+            {children(() => {})}
+          </div>
+        </details>
+      }
+    >
+      <Button
+        data-search-order={sort}
+        ref={trigger}
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={cn('ui-touch-target h-auto min-h-9 max-w-full gap-1.5 px-1 whitespace-normal', className)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <ArrowDownUp aria-hidden className="size-4 shrink-0" />
+        <span className="sr-only">{label} </span>
+        {order}
+        <ChevronDown aria-hidden />
+      </Button>
+      <ResourceDetailsDialog label={label} locale={locale} triggerRef={trigger} open={open} onOpenChange={setOpen}>
+        {children(() => setOpen(false))}
+      </ResourceDetailsDialog>
+    </ClientOnly>
+  );
+}
+
 const linkClass = cn(
   buttonVariants({ variant: 'link', size: 'sm' }),
   'ui-touch-target h-auto min-h-8 justify-start p-0',
@@ -262,7 +322,7 @@ export function SearchResultsRegion({
                   locale={options.locale}
                 />
               ) : null}
-              {!coverage && criteriaToolbar?.edit}
+              {!coverage && criteriaToolbar?.edit()}
               {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
               {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
                 <ResultKindNavigation
@@ -276,43 +336,34 @@ export function SearchResultsRegion({
             </>
           }
           sort={
-            <NativeDisclosure
-              data-search-order
-              className={cn('open:basis-full', subjectRestricted ? 'me-auto' : 'sm:ms-auto')}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return;
-                if (event.currentTarget.querySelector('[role="combobox"][aria-expanded="true"]')) return;
-                event.preventDefault();
-                event.currentTarget.open = false;
-                event.currentTarget.querySelector('summary')?.focus();
-              }}
-              open={Boolean(retryState?.ratingPopulation)}
-              label={
-                <span className="inline-flex max-w-full items-center gap-1.5">
-                  <ArrowDownUp aria-hidden className="size-4 shrink-0" />
-                  <span className="sr-only">{m.search_sort_label({}, options)} </span>
-                  {sortLabel}
-                </span>
-              }
+            <SearchOrder
+              label={m.search_sort_label({}, options)}
+              sort={sort}
+              order={sortLabel}
+              locale={locale}
+              className={subjectRestricted ? 'me-auto' : 'sm:ms-auto'}
             >
-              <SearchSort
-                key={JSON.stringify([ratingViewer, data?.recovery?.status])}
-                sort={sort}
-                locale={locale}
-                query={query}
-                type={type}
-                facets={selectedFacets}
-                state={retryState}
-                viewer={ratingViewer}
-                confirmed={data?.recovery?.status === 'ready'}
-                ratingPopulations={data?.ratingPopulations}
-                ratingPopulation={retryState?.ratingPopulation}
-                ratingReadiness={unavailableOrder ? undefined : data?.ratingReadiness}
-                disabled={invalid}
-                formAction={formAction}
-                {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
-              />
-            </NativeDisclosure>
+              {(close) => (
+                <SearchSort
+                  key={JSON.stringify([ratingViewer, data?.recovery?.status])}
+                  sort={sort}
+                  locale={locale}
+                  query={query}
+                  type={type}
+                  facets={selectedFacets}
+                  state={retryState}
+                  viewer={ratingViewer}
+                  confirmed={data?.recovery?.status === 'ready'}
+                  ratingPopulations={data?.ratingPopulations}
+                  ratingPopulation={retryState?.ratingPopulation}
+                  ratingReadiness={data?.ratingReadiness}
+                  onApply={close}
+                  disabled={invalid}
+                  formAction={formAction}
+                  {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
+                />
+              )}
+            </SearchOrder>
           }
           actions={
             <>
@@ -320,14 +371,14 @@ export function SearchResultsRegion({
               {coverage ? (
                 <SearchCoverage
                   bookTagNames={criteriaToolbar?.bookTagNames}
-                  actions={
+                  actions={(dismiss) => (
                     <>
-                      {criteriaToolbar?.edit}
+                      {criteriaToolbar?.edit(dismiss)}
                       {(!standalone || criteriaToolbar) && share}
                       {save}
                       {criteriaToolbar?.feed}
                     </>
-                  }
+                  )}
                   analysis={
                     analysis &&
                     analyzeInOptions && (
@@ -353,6 +404,13 @@ export function SearchResultsRegion({
               ) : null}
             </>
           }
+        />
+      )}
+      {!fixedSearch && !unavailableOrder && retryState?.ratingPopulation && data?.ratingReadiness && (
+        <RatingReadinessMessage
+          readiness={data.ratingReadiness}
+          restartHref={hrefFor({ ...retryState, cursor: undefined })}
+          locale={locale}
         />
       )}
       {data?.staleCursorRestarted && (

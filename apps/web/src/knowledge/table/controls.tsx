@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Sigma, SlidersHorizontal, BookmarkPlus } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,7 +29,6 @@ export function ViewControls({
   save: () => void;
   totals: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const { choices, sorts, groups, summary } = describeView(view, properties, copy);
   const canClear =
     view.text || view.year || view.status || view.sort || view.presence || Object.keys(view.where).length > 0;
@@ -65,15 +64,61 @@ export function ViewControls({
           value={view.text}
           onChange={(event) => change({ ...view, text: event.target.value })}
         />
-        <Button
-          variant={open ? 'secondary' : 'outline'}
-          className={knowledgeControl}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          <SlidersHorizontal aria-hidden />
-          {copy.organize}
-        </Button>
+        <Dialog>
+          <DialogTrigger render={<Button variant="outline" className={knowledgeControl} />}>
+            <SlidersHorizontal aria-hidden />
+            {copy.organize}
+          </DialogTrigger>
+          <DialogContent className="@container gap-3 sm:max-w-3xl">
+            <DialogTitle>{copy.organize}</DialogTitle>
+
+            <div className="grid items-end gap-3 border-y border-border py-3 @md:grid-cols-2 @3xl:grid-cols-3">
+              <div className="grid grid-cols-2 items-end gap-2 @md:contents">
+                <ChoiceField<View['status']>
+                  wrap
+                  label={copy.status}
+                  value={view.status}
+                  items={[{ value: '', label: copy.all }, ...stages.map((value) => ({ value, label: copy[value] }))]}
+                  onValueChange={(status) => change({ ...view, status })}
+                />
+                <span className="ui-control inline-flex items-center justify-end text-sm text-muted-foreground tabular-nums @md:hidden">
+                  {copy.records} {resultCount} / {rows.length}
+                </span>
+              </div>
+              <FieldConditions view={view} copy={copy} properties={properties} change={change} />
+              <div className={view.sort ? 'grid grid-cols-2 items-end gap-2 @md:contents' : 'contents'}>
+                <ChoiceField<View['sort']>
+                  wrap
+                  label={m.library_sort_by()}
+                  items={sorts}
+                  value={view.sort}
+                  onValueChange={(sort) => change({ ...view, sort })}
+                />
+                {view.sort && (
+                  <ChoiceField
+                    wrap
+                    aria-label={m.character_person_sort()}
+                    items={[
+                      { value: 'asc', label: m.sort_ascending() },
+                      { value: 'desc', label: m.sort_descending() },
+                    ]}
+                    value={view.descending ? 'desc' : 'asc'}
+                    onValueChange={(value) => change({ ...view, descending: value === 'desc' })}
+                  />
+                )}
+              </div>
+              {choices.length > 0 && (
+                <ChoiceField<View['group']>
+                  wrap
+                  label={copy.group}
+                  items={groups}
+                  value={view.group}
+                  onValueChange={(group) => change({ ...view, group, board: true })}
+                />
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
         <Button data-action="totals" variant="ghost" className={knowledgeControl} onClick={totals}>
           <Sigma aria-hidden />
           {totalsCopy[getLocale()].title}
@@ -83,53 +128,6 @@ export function ViewControls({
           {copy.saveView}
         </Button>
       </div>
-      {open && (
-        <div className="grid items-end gap-3 border-y border-border py-3 @md:grid-cols-2 @3xl:grid-cols-3">
-          <div className="grid grid-cols-2 items-end gap-2 @md:contents">
-            <ChoiceField<View['status']>
-              wrap
-              label={copy.status}
-              value={view.status}
-              items={[{ value: '', label: copy.all }, ...stages.map((value) => ({ value, label: copy[value] }))]}
-              onValueChange={(status) => change({ ...view, status })}
-            />
-            <span className="ui-control inline-flex items-center justify-end text-sm text-muted-foreground tabular-nums @md:hidden">
-              {copy.records} {resultCount} / {rows.length}
-            </span>
-          </div>
-          <FieldConditions view={view} copy={copy} properties={properties} change={change} />
-          <div className={view.sort ? 'grid grid-cols-2 items-end gap-2 @md:contents' : 'contents'}>
-            <ChoiceField<View['sort']>
-              wrap
-              label={m.library_sort_by()}
-              items={sorts}
-              value={view.sort}
-              onValueChange={(sort) => change({ ...view, sort })}
-            />
-            {view.sort && (
-              <ChoiceField
-                wrap
-                aria-label={m.character_person_sort()}
-                items={[
-                  { value: 'asc', label: m.sort_ascending() },
-                  { value: 'desc', label: m.sort_descending() },
-                ]}
-                value={view.descending ? 'desc' : 'asc'}
-                onValueChange={(value) => change({ ...view, descending: value === 'desc' })}
-              />
-            )}
-          </div>
-          {choices.length > 0 && (
-            <ChoiceField<View['group']>
-              wrap
-              label={copy.group}
-              items={groups}
-              value={view.group}
-              onValueChange={(group) => change({ ...view, group, board: true })}
-            />
-          )}
-        </div>
-      )}
       {(summary || view.text) && (
         <div className="flex items-center gap-2 text-sm">
           <span className="min-w-0 text-muted-foreground">{summary}</span>

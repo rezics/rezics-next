@@ -1,6 +1,7 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { HistoryScene, type HistorySceneHost } from './history-scene-view';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
-import { Eye, EyeOff, Search } from 'lucide-react';
+import { Eye, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -188,6 +189,7 @@ export function ManuscriptList(props: Listing) {
   const heading = useRef<HTMLHeadingElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const previewRead = useRef<AbortController | null>(null);
   const { navigation } = request;
   const cursor = navigation.staged ? navigation.staged.cursor : navigation.cursor;
   useLoadingFeedback(loading, page ? 'activity' : 'cover');
@@ -198,6 +200,7 @@ export function ManuscriptList(props: Listing) {
     if (!current() || find) return;
     const { target } = request;
     const controller = new AbortController();
+    if (!documentId && target) previewRead.current = controller;
     const { signal } = controller;
     const active = () => !signal.aborted && current();
     const fail = (failure: StudioFailure) => {
@@ -325,9 +328,10 @@ export function ManuscriptList(props: Listing) {
   const chapterPreview = !documentId && request.target;
   const chapterImage = useManuscriptImages(binding, chapterPreview ? (exact ?? null) : null, current);
   function closeChapterPreview() {
+    previewRead.current?.abort();
+    setLoading(false);
     setExact(undefined);
     setError(undefined);
-    opener.current?.focus();
   }
   const listId = useId();
   if (find && props.kind === 'chapters')
@@ -545,9 +549,7 @@ export function ManuscriptList(props: Listing) {
                       matches.map((other) => other.documentId),
                     )
                   : undefined;
-              const previewLabel = expanded
-                ? m.studio_workspace_preview_close({}, options)
-                : m.studio_workspace_preview({}, options);
+              const previewLabel = m.studio_workspace_preview({}, options);
               const edit = () =>
                 props.open({
                   navigation: page.navigation,
@@ -567,6 +569,7 @@ export function ManuscriptList(props: Listing) {
                         type="button"
                         variant="ghost"
                         className="h-auto min-w-0 flex-1 justify-between gap-2 rounded-lg px-2 py-2 text-start whitespace-normal"
+                        aria-haspopup="dialog"
                         aria-expanded={expanded}
                         disabled={loading}
                         ref={item.documentId === request.focusChapter ? chapterButton : undefined}
@@ -603,67 +606,72 @@ export function ManuscriptList(props: Listing) {
                     {!ambiguous ? (
                       <ToolbarButton
                         label={previewLabel}
-                        icon={expanded ? <EyeOff /> : <Eye />}
+                        icon={<Eye />}
                         compact
                         aria-describedby={description + '-title'}
+                        aria-haspopup="dialog"
                         aria-expanded={expanded}
                         disabled={loading}
                         onClick={(event) => (expanded ? closeChapterPreview() : inspect(item, event.currentTarget))}
                       />
                     ) : null}
                   </div>
-                  {selected && loading ? <p role="status">{m.studio_workspace_reading_version({}, options)}</p> : null}
-                  {selected && error ? (
-                    <div ref={notice} tabIndex={-1} role="alert" className="studio-action-row outline-offset-4">
-                      <p>{m.studio_book_chapter_unavailable({}, options)}</p>
-                      <Button
-                        className="ui-control"
-                        variant="outline"
-                        type="button"
-                        onClick={() => load({ ...request })}
-                      >
-                        {m.own_drafts_retry_selection({}, options)}
-                      </Button>
-                      {ambiguous ? (
-                        <Button className="ui-control" type="button" onClick={edit}>
-                          {m.studio_release_edit_draft({}, options)}
-                        </Button>
+                  <Dialog
+                    open={!!expanded}
+                    onOpenChange={(next) => {
+                      if (!next) closeChapterPreview();
+                    }}
+                  >
+                    <DialogContent className="gap-3 sm:max-w-3xl" finalFocus={opener}>
+                      <DialogTitle>
+                        {previewLabel} · <bdi>{item.title}</bdi>
+                      </DialogTitle>
+                      {selected && loading ? (
+                        <p role="status">{m.studio_workspace_reading_version({}, options)}</p>
                       ) : null}
-                    </div>
-                  ) : null}
-                  {selected && exact && current() ? (
-                    <div
-                      ref={preview}
-                      tabIndex={-1}
-                      className="studio-stack mb-3 max-w-[42rem] scroll-mt-24 rounded-md bg-muted/40 p-4 outline-offset-4"
-                      onKeyDown={(event) => {
-                        if (
-                          event.key === 'Escape' &&
-                          !event.defaultPrevented &&
-                          event.currentTarget.contains(event.target as Node)
-                        ) {
-                          event.preventDefault();
-                          closeChapterPreview();
-                        }
-                      }}
-                    >
-                      {exact.headRevisionId !== exact.revisionId ? (
-                        <p role="status">{m.studio_draft_changed({}, options)}</p>
+                      {selected && error ? (
+                        <div ref={notice} tabIndex={-1} role="alert" className="studio-action-row outline-offset-4">
+                          <p>{m.studio_book_chapter_unavailable({}, options)}</p>
+                          <Button
+                            className="ui-control"
+                            variant="outline"
+                            type="button"
+                            onClick={() => load({ ...request })}
+                          >
+                            {m.own_drafts_retry_selection({}, options)}
+                          </Button>
+                          {ambiguous ? (
+                            <Button className="ui-control" type="button" onClick={edit}>
+                              {m.studio_release_edit_draft({}, options)}
+                            </Button>
+                          ) : null}
+                        </div>
                       ) : null}
-                      <Button type="button" className="ui-control w-fit" onClick={edit}>
-                        {m.studio_release_edit_draft({}, options)}
-                      </Button>
-                      <StudioDraftPreview heading="h3" title={exact.title} unsaved={false} locale={locale}>
-                        <DocumentBody
-                          renderExtension={previewStudioExtension}
-                          document={exact.body}
-                          renderImage={chapterImage}
-                          locale={locale}
-                          visitKey={exact.revisionId}
-                        />
-                      </StudioDraftPreview>
-                    </div>
-                  ) : null}
+                      {selected && exact && current() ? (
+                        <div
+                          ref={preview}
+                          tabIndex={-1}
+                          className="studio-stack mb-3 max-w-[42rem] scroll-mt-24 rounded-md bg-muted/40 p-4 outline-offset-4"
+                        >
+                          {exact.headRevisionId !== exact.revisionId ? (
+                            <p role="status">{m.studio_draft_changed({}, options)}</p>
+                          ) : null}
+                          <Button type="button" className="ui-control w-fit" onClick={edit}>
+                            {m.studio_release_edit_draft({}, options)}
+                          </Button>
+                          <StudioDraftPreview heading="h3" title={exact.title} unsaved={false} locale={locale}>
+                            <DocumentBody
+                              renderExtension={previewStudioExtension}
+                              document={exact.body}
+                              renderImage={chapterImage}
+                              locale={locale}
+                              visitKey={exact.revisionId}
+                            />
+                          </StudioDraftPreview>
+                        </div>
+                      ) : null}
+                    </DialogContent>
+                  </Dialog>
                 </li>
               );
             }

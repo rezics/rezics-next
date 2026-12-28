@@ -291,17 +291,18 @@ test('mounted Search refresh retires its page and restores focus after a sparse 
     },
   });
   expect(host.querySelector('[data-search-coverage]')?.textContent).toContain(m.search_context_catching_up());
-  const refresh = [...host.querySelectorAll('button')].find(
+  await act(async () => user.click(host.querySelector('[data-search-coverage] button')!));
+  const refresh = [...document.querySelectorAll<HTMLButtonElement>('[data-search-criteria] button')].find(
     (button) => button.textContent === m.search_context_refresh(),
   )!;
-  await act(async () => user.click(host.querySelector('[data-search-coverage] summary')!));
   refresh.focus();
   await act(async () => user.keyboard('{Enter}'));
   expect(host.querySelector('[data-search-coverage]')).toBeNull();
   expect(host.querySelector('[data-search-recovery="loading"]')).not.toBeNull();
   await settle(ready);
-  expect(host.querySelector('[data-search-coverage]')?.textContent).toContain(m.search_context_unavailable());
   expect(focusedResults()).toBe(true);
+  await act(async () => user.click(host.querySelector('[data-search-coverage] button')!));
+  expect(document.querySelector('[data-search-criteria]')?.textContent).toContain(m.search_context_unavailable());
 });
 
 function nextRouteResolution(router: TestRouter): Promise<void> {
@@ -559,7 +560,7 @@ test('result kinds stay in the filter draft until Apply and retain the independe
   const { router } = await mount(searchPageHref('en', params));
   await showKinds();
   await act(async () => user.click(host.querySelector<HTMLButtonElement>('#search-filter-entry')!));
-  const panel = host.querySelector<HTMLFormElement>('#desktop-filter-form')!;
+  const panel = document.querySelector<HTMLFormElement>('#desktop-filter-form')!;
   const typeLabel = [...panel.querySelectorAll('label')].find(
     (label) => label.textContent === m.search_subject_type(),
   )!;
