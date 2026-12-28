@@ -10,7 +10,7 @@ import type { AccessClient } from '../request/access.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { readRealmIdentityAt } from '../community/realm.ts';
+import { readRealmIdentityAt } from '../community/realm-read.ts';
 import { InvalidDocumentError, validateContentBody, type ValidatedContentDocument } from './document.ts';
 import { RevisionPreconditionError } from './command-errors.ts';
 import {

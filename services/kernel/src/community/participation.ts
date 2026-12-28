@@ -1,14 +1,6 @@
 import type { Pool } from 'pg';
-import {
-  createResourcePublicEligibility,
-  grantGroupRole,
-  requireResourceCommand,
-  ResourceAccessWriteDeniedError,
-  deadlineClient,
-  within,
-  accessCheck,
-} from './domain-ports.ts';
-import { commandTime, mintReadTime, type AuthoritativeTime, type CommandTransaction } from '../command/command.ts';
+import { createResourcePublicEligibility, deadlineClient, within, accessCheck } from './domain-ports.ts';
+import { commandTime, mintReadTime, type AuthoritativeTime } from '../command/command.ts';
 import type { Access, AccessClient, Actor, Resource } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -124,25 +116,4 @@ export function createRealmParticipationCheck(input: {
     if (readDecision) readDecision.readable = readable;
     return participates && readable;
   };
-}
-
-/** Installs the Realm's member-group role only while the Realm is protected.
- * The command must already be authorized against this exact Realm.
- */
-export async function ensureRealmMemberGrant(
-  tx: CommandTransaction,
-  input: Readonly<{ realmId: string }>,
-): Promise<void> {
-  const route = routeOf(input.realmId);
-  if (route === null) throw new ResourceAccessWriteDeniedError();
-  const resource = { route, id: input.realmId };
-  const at = requireResourceCommand(tx, resource);
-  const realm = await readActiveRealmHead(tx, { route, id: input.realmId, at });
-  if (realm?.visibility !== 'protected') return;
-  await grantGroupRole(tx, {
-    resource,
-    principal: { kind: 'realm', id: input.realmId },
-    role: 'member',
-    resourceRole: 'community.realm.member',
-  });
 }

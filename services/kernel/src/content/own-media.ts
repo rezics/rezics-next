@@ -9,7 +9,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { authoritativeTimeValue, mintReadTime, noEffect, runCommand } from '../command/command.ts';
 import { accessCheck, prepareReadDecisions } from './access-port.ts';
 import type { AccessCheck, Access, AccountActor, Actor, AccessClient, ReadDecisions } from '../request/access.ts';
-import { readRealm } from '../community/realm.ts';
+import { readRealm } from '../community/realm-read.ts';
 import { authorizedRealmMedia, realmMediaVariants } from './realm-media-read.ts';
 import { downloadMedia } from './media-download.ts';
 import type { DownloadVariant } from './media.ts';

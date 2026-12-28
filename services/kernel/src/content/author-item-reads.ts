@@ -2,7 +2,7 @@ import { limit as pageLimit, orderBy, where } from 'reylo';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import workReviews from './author-work-reviews.sql';
 import { readPublicViews } from '../access/public-views.ts';
-import { allowRealmRead } from '../community/realm.ts';
+import { allowRealmRead } from '../community/realm-read.ts';
 import { prepareRealmRead } from './boards.ts';
 import { accessCheck } from './access-port.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';

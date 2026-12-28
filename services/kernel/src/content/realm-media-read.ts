@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { createResourcePublicEligibility } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
-import { readRealm, realmReadEligibility } from '../community/realm.ts';
+import { readRealm, realmReadEligibility } from '../community/realm-read.ts';
 import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';

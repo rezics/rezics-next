@@ -9,7 +9,7 @@ import { accessCheck } from './access-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { allowRealmRead, realmReadEligibility } from '../community/realm.ts';
+import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
 import { readBoardPins, readBoardPinRevision } from './board-projection.ts';
 import {
   decodeBoardCursor,
