@@ -38568,6 +38568,119 @@
         }
       }
     },
+    "/v1/accounts/{accountId}/application-data/sync-heads": {
+      "get": {
+        "operationId": "application_data.sync_heads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "area": {
+                            "enum": [
+                              "reading-orders",
+                              "chapter-marks",
+                              "study",
+                              "passage-notes",
+                              "comparison-notes",
+                              "research-projects",
+                              "issue-marks",
+                              "shortcuts",
+                              "rank-boards",
+                              "reading-plans",
+                              "passage-bookmarks",
+                              "issue-stars",
+                              "benchmarks",
+                              "ending-guides",
+                              "reader-display",
+                              "opening-scenarios"
+                            ],
+                            "type": "string"
+                          },
+                          "generation": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "sequence": {
+                            "pattern": "^[0-9]{1,16}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "area",
+                          "generation",
+                          "sequence"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
+                    "writable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "writable",
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_472375e58092df23"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fb06f63a76570c37"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_3a825cefb762f6d0"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "app_data:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "gate:application_data",
+        "x-private-response": true
+      }
+    },
     "/v1/accounts/{accountId}/application-data/sync/{area}": {
       "get": {
         "operationId": "application_data.sync_read",
@@ -38602,7 +38715,9 @@
                 "benchmarks",
                 "ending-guides",
                 "reader-display",
-                "opening-scenarios"
+                "opening-scenarios",
+                "workspace-library",
+                "connect-library"
               ],
               "type": "string"
             }
@@ -38754,7 +38869,9 @@
                 "benchmarks",
                 "ending-guides",
                 "reader-display",
-                "opening-scenarios"
+                "opening-scenarios",
+                "workspace-library",
+                "connect-library"
               ],
               "type": "string"
             }
