@@ -298,6 +298,23 @@ async function checkedOutConnection<T>(
   }
 }
 
+/** The deadline wrapper can reject a BEGIN that PostgreSQL has already accepted.
+ * Discard the checkout on an uncertain result without queuing another query. */
+export async function beginTransaction(
+  connection: PoolClient,
+  client: Pick<PoolClient, 'query'>,
+  statement: 'BEGIN' | 'BEGIN ISOLATION LEVEL READ COMMITTED',
+): Promise<void> {
+  // An expired client can refuse dispatch synchronously before any SQL reaches the connection.
+  const pending = client.query(statement);
+  try {
+    await pending;
+  } catch (error) {
+    discardConnection(connection, error instanceof Error ? error : new Error('Transaction BEGIN failed'));
+    throw error;
+  }
+}
+
 export function discardConnection(client: PoolClient, error: Error): void {
   if (!discardBoundedReadLease(client, error)) brokenClients.set(client, error);
 }
