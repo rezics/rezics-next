@@ -70,13 +70,15 @@ async function readChapterDiscussion(link: Destination, reader: string | null, s
   };
 }
 
-/** Mounted only on an explicit reveal. Never fall back to the opening when a named reply disappears. */
+/** Mount only when the reader requests a reveal now or at a saved stop. Never fall back to the opening when a named reply disappears. */
 export function ChapterReactions({
   link,
   reader,
   returnTo,
+  onReady,
 }: {
   link: Destination;
+  onReady: () => void;
   reader: string | null;
   returnTo: string;
 }) {
@@ -102,6 +104,9 @@ export function ChapterReactions({
     );
     return () => controller.abort();
   }, [thread, post, reader, attempt, version]);
+  useEffect(() => {
+    if (result && result.version === version && result.attempt === attempt) onReady();
+  }, [result, version, attempt, onReady]);
   if (!result || result.version !== version || result.attempt !== attempt)
     return <p role="status">{m.access_loading()}</p>;
   const { source } = result;

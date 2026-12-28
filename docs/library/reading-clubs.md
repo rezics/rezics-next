@@ -41,8 +41,14 @@ Moving the deadline preserves it. A later meeting on the same book starts separa
 The date, printed chapter number, whole-book status and a mark on another edition cannot
 release the discussion.
 
-The prompt and the discussion each have their own reveal. After an exact mark, use
-**Read reactions**. **I read another edition** offers only finished chapters saved under
+The prompt and the discussion each have their own reveal. To read the reactions as soon as
+you finish, choose **Show reactions here when I finish this reading** in **Chapter discussion**.
+The guide waits for an exact saved mark on this shelf, including a matching mark that arrives by sync.
+An unsaved checkmark cannot reveal a reply. Clear the choice to cancel. It applies once on this
+visit. A different account, assignment, guide revision or linked discussion starts concealed.
+The prompt remains closed. Without this choice, select **Read reactions** after saving.
+
+**I read another edition** offers only finished chapters saved under
 a different edition or directly under the same book. The catalogue must link both placements
 to one book. A reprint in a different book does not qualify, even if the chapter is identical.
 Open both chapter links and confirm only if you reached the same stopping point.
@@ -54,7 +60,7 @@ chapter. Missing, conflicting or uncertain work links leave **Reveal reactions a
 available with the warning. If a saved reading has no work link, open it and save it again
 after the catalogue establishes the link.
 
-The guide reads the linked discussion only after the separate reveal. A missing reply
+The guide reads the linked discussion only after the requested reveal. A missing reply
 stays unavailable. **Open discussion** opens the link in another tab for the full conversation
 and replies. Voting and replying use that destination’s permissions and visibility.
 The spoiler controls guide reading order. Anyone admitted to a note or discussion can still
