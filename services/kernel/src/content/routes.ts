@@ -1557,16 +1557,17 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         detail: {
           operationId: 'post.fic',
           description:
-            'Read a protected Fic card, explicitly reveal the selected revision, or reveal its later remark separately.',
+            'Read a protected Fic card or explicitly reveal the selected revision or later remark. Only an authorized account can see a Post. Other readers receive 404.',
           'x-resource-types': ['content.post'],
           'x-exposure': 'public',
           'x-action': 'post:read',
-          security: writeSecurity,
+          'x-private-response': true,
+          security: readSecurity,
         },
       },
       async ({ params: { id }, query, actor, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new ProblemError('not_found');
         const context = { actor, deadline: job.deadline };
         return contentOperation(() =>
           admission.run('normal', job, async () => {

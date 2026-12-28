@@ -32,7 +32,9 @@ alone. They create no catalogue assertions.
 
 ## Read only on request
 
-Use authenticated `GET /v1/posts/{id}/fic` with one of these queries. Responses are private and uncached.
+Use authenticated `GET /v1/posts/{id}/fic` with one of these queries. The route shares the ordinary
+`post:read` action. Anonymous readers receive a concealed 404 before any Post lookup. An authorized
+account receives a private, uncached response.
 
 | Query | Maximum disclosure |
 | --- | --- |
