@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import type { Static } from 'typebox';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
-import type { BoardSearchInput, SubjectSearchInput } from '../../src/content/discussion-search-sources.ts';
+import type { discussionSearchInputs } from '../../src/content/discussion-search-sources.ts';
 import type { SelectionSearchPage } from '../../src/content/selection-search-schema.ts';
 import type { listSubjectCommunity } from '../../src/content/subject-community-feed.ts';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
@@ -49,7 +49,8 @@ async function project(pool: Pool, postId: string, type = openingEvent) {
 
 type World = Awaited<ReturnType<typeof realmBoardWorld>>;
 type Entries = Awaited<ReturnType<typeof listSubjectCommunity>>['entries'];
-type SubjectSearch = Static<typeof SubjectSearchInput>;
+type SearchInputs = ReturnType<typeof discussionSearchInputs>;
+type SubjectSearch = Static<SearchInputs['SubjectSearchInput']>;
 const ids = (entries: Entries) => entries.map((entry) => (entry.kind === 'quotation' ? entry.id : entry.thread.id));
 
 async function walk(world: World, path: string, bearer = world.owner.bearer, start?: string) {
@@ -71,7 +72,7 @@ async function walk(world: World, path: string, bearer = world.owner.bearer, sta
 async function searchReplies(
   world: World,
   path: string,
-  input: SubjectSearch | Static<typeof BoardSearchInput>,
+  input: SubjectSearch | Static<SearchInputs['BoardSearchInput']>,
   bearer = world.owner.bearer,
 ) {
   const matches: SelectionSearchPage['matches'] = [];

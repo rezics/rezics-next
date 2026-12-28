@@ -11,13 +11,8 @@ import {
   validateSuggestQuery,
   type SuggestionResult,
 } from '../src/search/suggestions';
-import {
-  nextSuggestion,
-  startTypeahead,
-  suggestionErrorState,
-  suggestionFailure,
-  validSuggestionText,
-} from '../src/search/typeahead';
+import { nextSuggestion, startTypeahead, suggestionErrorState, suggestionFailure } from '../src/search/typeahead';
+import { validSuggestionText } from '../src/search/contracts/suggestion-prefix';
 import { requestLanguages } from '../src/kernel/languages';
 import { subjectHref } from '../src/subject/subject-href';
 import { viewerCredential } from '../src/session/request';

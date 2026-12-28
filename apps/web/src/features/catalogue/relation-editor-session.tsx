@@ -2,7 +2,7 @@ import { ChapterAnnotations } from './chapter-annotations';
 import { partAction } from './catalogue-part-editor';
 import { RelationSignIn, RelationSubject } from './relation-visit';
 import { subjectViewHref } from '../../subject/subject-href';
-import type { SubjectFrameData } from '../pages/subject-frame-model';
+import type { SubjectFrameData } from '../pages/subject-identity-frame';
 import type { SubjectPageData } from '../pages/page-model';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import type { RelationSlot, RelationTransport } from '../../subject/relation-candidates';

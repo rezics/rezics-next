@@ -16,7 +16,7 @@ import { preparedProfileContributions } from '../src/kernel/fake/profile-contrib
 import { isRecord } from '../src/features/pages/shared';
 import { locales } from '../src/paraglide/runtime.js';
 import { useAgentReaderScope, useAgentReaderResult } from '../src/features/pages/agent-reader';
-import type { AgentReaderResult } from '../src/features/pages/agent-actions';
+import type { AgentReaderResult } from '../src/features/pages/agent-reader-read/result';
 import { m } from '../src/paraglide/messages.js';
 const { Window } = await import('happy-dom');
 
