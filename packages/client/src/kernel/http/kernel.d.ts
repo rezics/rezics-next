@@ -781,7 +781,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { accountId: string; memoId: string; };
                 query: { revisionId?: string; };
                 response: {
-                  200: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; createdAt: string; originalCapturedAt: string | null; savedAt: string; body: import('@rezics/document').DocumentSnapshot; sha256: string; subjectIds: (string | null)[]; };
+                  200: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; createdAt: string; originalCapturedAt: string | null; savedAt: string; body: import('@rezics/document').DocumentSnapshot; sha256: string; subjectSearch?: ({ terminalId: string; proof: string; } | null)[]; subjectIds: (string | null)[]; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -885,7 +885,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             "$search": {
               "post": { // knowledge_memo.search
-                body: { relations?: { memoId: string; direction: 'incoming' | 'outgoing'; }; tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
+                body: { topic?: { memoId: string; versionId: string; slot: number; proof: string; }; relations?: { memoId: string; direction: 'incoming' | 'outgoing'; }; tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
                 headers: unknown;
                 params: { accountId: string; };
                 query: unknown;
