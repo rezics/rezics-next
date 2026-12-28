@@ -204,7 +204,7 @@ export const RetryCorrection: Story = {
     await expect(canvas.queryByText(m.rwfootlocate_saved())).toBeNull();
     await expect(minutes).toHaveValue(45);
     await userEvent.click(failure.getByRole('button', { name: m.footprint_retry() }));
-    const newDuration = m.footprint_duration({ hours: '0', minutes: '45', minutes: '0' });
+    const newDuration = m.footprint_duration({ hours: '0', minutes: '45', seconds: '0' });
     await waitFor(() => {
       const updatedTimeline = within(canvas.getByRole('region', { name: m.footprint_timeline() }));
       expect(updatedTimeline.getByText(newDuration, { exact: false })).toBeVisible();
