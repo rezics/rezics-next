@@ -956,7 +956,10 @@
         "services/kernel/src/content/realm-subject-source.ts",
         "services/kernel/src/content/review-discovery-changes.ts",
         "services/kernel/src/content/read-cover-reference.sql",
-        "services/kernel/src/content/read-source-fences.sql"
+        "services/kernel/src/content/read-source-fences.sql",
+        "services/kernel/src/content/realm-community.ts",
+        "services/kernel/src/content/realm-presentation-heads.ts",
+        "services/kernel/src/content/source-fences.ts"
       ],
       "allowedDependencies": [
         "benchmark-reports",
@@ -1002,6 +1005,8 @@
         "services/kernel/src/content/config.ts",
         "services/kernel/src/content/feed-routes.ts",
         "services/kernel/src/content/operation-client.ts",
+        "services/kernel/src/content/realm-discussion-destination.ts",
+        "services/kernel/src/content/realm-discussion-home.ts",
         "services/kernel/src/content/runtime.ts",
         "services/kernel/src/content/setup.ts",
         "services/kernel/src/content/turnstile.ts",
@@ -1131,6 +1136,7 @@
       "owner": "content",
       "paths": ["services/kernel/src/community/contract/**"],
       "publicEntries": [
+        "services/kernel/src/community/contract/book-labels.ts",
         "services/kernel/src/community/contract/index.ts",
         "services/kernel/src/community/contract/literals.ts"
       ],
