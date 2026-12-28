@@ -25,3 +25,16 @@ two editors and reviewing each outline change separately.
 This comparison uses official documentation and source inspection. The
 [Studio walkthrough](../../../apps/web/src/stories/content/studio/studio-manuscript.stories.tsx)
 uses synthetic author and Book data.
+
+## The second ticket
+
+In the rendered Web story I chose **Update chapter versions**. I opened both
+texts at position 4 and checked **Use saved draft here**, leaving the same
+chapter at position 2 alone. At 5 I checked the change from *midnight* to
+*dawn*. The review showed two version pairs and the outline title *From the
+keeper’s notebook* above the saved draft named *The lighthouse log*.
+
+I confirmed once. **Back to manuscript** showed one remaining draft difference
+at 2 and two private changes against the existing publication at 4 and 5.
+All five positions, including the two parts, stayed in place. The remaining
+difference was intentional.
