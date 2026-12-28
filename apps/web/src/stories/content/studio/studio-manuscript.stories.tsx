@@ -496,6 +496,14 @@ export const ArrangeChapters: Story = {
   ),
 };
 
+const draftUpdates = prepareManuscript('draft-updates');
+export const DraftUpdates: Story = {
+  name: 'Update two chapter versions and keep a repeated passage as written',
+  render: () => (
+    <PageStory path={bookPath + '&points=publish#manuscript'} {...manuscriptPreview} prepareFixture={draftUpdates} />
+  ),
+};
+
 export const InterruptedOverview: Story = {
   name: 'Recover the manuscript list before identifying missing chapters',
   render: () => (

@@ -86,6 +86,7 @@ import {
   HostedCatalogueQuerySchema,
   HostedSelectionSchema,
   HostedChildrenQuerySchema,
+  HostedOutlinePageSchema,
   HostedOutlineQuerySchema,
   HostedNavigationQuerySchema,
   HostedOwnerInventoryQuerySchema,
@@ -491,7 +492,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: Hos
       {
         params: params(),
         query: strictContentSchema(HostedOutlineQuerySchema),
-        response: { 200: withHeaders(strictContentSchema(HostedPageSchema), responseHeaders), ...failures() },
+        response: { 200: withHeaders(strictContentSchema(HostedOutlinePageSchema), responseHeaders), ...failures() },
         detail: {
           ...authorDetail,
           operationId: 'hosted_catalogue.outline',

@@ -272,7 +272,10 @@ function slot(placement: Slot) {
     kind: placement.kind,
   };
 }
-function available(placement: OrderedHostedPlacement & { selectedLanguage?: string | null }): HostedOccurrenceView {
+function available(
+  placement: OrderedHostedPlacement & { selectedLanguage?: string | null },
+  authorOutline = false,
+): HostedOccurrenceView {
   return placement.kind === 'chapter'
     ? {
         ...slot(placement),
@@ -281,6 +284,7 @@ function available(placement: OrderedHostedPlacement & { selectedLanguage?: stri
         title: placement.title,
         target: placement.target,
         ...(placement.selectedLanguage != null ? { selectedLanguage: placement.selectedLanguage } : {}),
+        ...(authorOutline && placement.chapterRole !== undefined ? { chapterRole: placement.chapterRole } : {}),
       }
     : { ...slot(placement), kind: 'part', availability: 'available', title: placement.title, target: null };
 }
@@ -720,6 +724,7 @@ async function page(
     [mapped.anchor],
     input,
     selected.consents,
+    query.mode === 'outline',
   );
   const lastAfter = mapped.value.lastAfter;
   const nextCursor =
@@ -828,6 +833,7 @@ async function disclosePage(
   initial: AnchoredPosition[],
   languageQuery: HostedBodyLanguageQuery,
   consents: HostedPostConsents,
+  authorOutline: boolean,
 ) {
   const choices = await boundedReadWindow(placements, HOSTED_PAGE_DISCLOSURE_CONCURRENCY, async (placement) => {
     if (placement.kind !== 'chapter') return placement;
@@ -864,7 +870,7 @@ async function disclosePage(
     const targetAnchor = targetAnchors.get(placement.occurrenceId) ?? null;
     if (!targetAnchor) return unavailable(placement);
     anchors.push(targetAnchor);
-    return available(placement);
+    return available(placement, authorOutline);
   });
   return { items, anchors };
 }

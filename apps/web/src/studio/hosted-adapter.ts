@@ -56,7 +56,13 @@ export type ChapterInsertion = Omit<Change, 'change'> & {
     chapters: readonly { title: string; document: HostedDocumentTarget }[];
   };
 };
-export const chapterInsertionLimit = 20;
+export type ChapterUpdates = Omit<Change, 'change'> & {
+  change: {
+    kind: 'update-chapters';
+    updates: readonly { occurrenceId: string; before: HostedDocumentTarget; after: HostedDocumentTarget }[];
+  };
+};
+export const chapterGroupLimit = 20;
 type Attempt = {
   signature: string;
   key: string;
@@ -64,7 +70,12 @@ type Attempt = {
   command:
     | { kind: 'create'; body: HostedCreate }
     | { kind: 'bind-language'; catalogueId: string; occurrenceId: string; body: HostedBindLanguage }
-    | { kind: 'revise'; catalogueId: string; body: HostedRevise }
+    | {
+        kind: 'revise';
+        catalogueId: string;
+        body: HostedRevise;
+        reviewedLanguages?: Readonly<Record<string, string | null>>;
+      }
     | { kind: 'publish'; catalogueId: string; body: HostedPublish; reviewed: readonly HostedPlacement[] };
 };
 const stale = () => hostedFailure('stale', m.studio_reload_structure({}, { locale: getLocale() }));
@@ -276,6 +287,11 @@ export class HostedBookAdapter implements BookOrganizerPort {
             prior.kind !== item.kind ||
             prior.parentId !== item.parentId ||
             prior.title !== item.title ||
+            (command.kind === 'revise' &&
+              command.reviewedLanguages !== undefined &&
+              (prior.position !== item.position ||
+                (command.reviewedLanguages[item.occurrenceId] ?? null) !==
+                  (result.value.defaultLanguages?.[item.occurrenceId] ?? null))) ||
             (item.kind === 'chapter' && (prior.kind !== 'chapter' || !sameHostedTarget(prior.target, item.target)))
           );
         })
@@ -305,13 +321,17 @@ export class HostedBookAdapter implements BookOrganizerPort {
       return result.ok ? { ok: true, value: hostedBookStructure(result.value) } : result;
     });
 
-  private async target(document: BookDocument, signal: AbortSignal): Promise<StudioResult<HostedTarget>> {
+  private async target(
+    document: BookDocument,
+    signal: AbortSignal,
+    recheck = false,
+  ): Promise<StudioResult<HostedTarget>> {
     const catalogueId = this.book?.revision.catalogueId;
     if (!catalogueId || ('documentId' in document && !hostedChapterFor(catalogueId, document))) return invalid();
     const known = this.book?.placements.find(
       (placement) => placement.kind === 'chapter' && sameBookDocument(placement.target, document),
     );
-    if (known?.kind === 'chapter') return { ok: true, value: { ...known.target } };
+    if (!recheck && known?.kind === 'chapter') return { ok: true, value: { ...known.target } };
     const result = await this.resolveTarget(document, signal);
     if (!result.ok) return result;
     return v.is(hostedTarget, result.value) &&
@@ -321,7 +341,10 @@ export class HostedBookAdapter implements BookOrganizerPort {
       : invalid();
   }
 
-  change = (input: Change | ChapterInsertion, signal: AbortSignal): Promise<StudioResult<BookStructure>> =>
+  change = (
+    input: Change | ChapterInsertion | ChapterUpdates,
+    signal: AbortSignal,
+  ): Promise<StudioResult<BookStructure>> =>
     this.exclusive(signal, async () => {
       const signature = JSON.stringify(['revise', input]);
       const replay = this.replay(signature, input.idempotencyKey);
@@ -339,9 +362,9 @@ export class HostedBookAdapter implements BookOrganizerPort {
         const rows = bookTocRows(structure);
         let placements = [...structure.placements];
         const change = structuredClone(input.change);
-        const inserting = change.kind === 'insert' || change.kind === 'insert-chapters';
-        const selected = inserting ? null : placements.find((entry) => entry.occurrenceId === change.occurrenceId);
-        if (!inserting && !selected) return invalid();
+        const single = 'occurrenceId' in change;
+        const selected = single ? placements.find((entry) => entry.occurrenceId === change.occurrenceId) : null;
+        if (single && !selected) return invalid();
         if (change.kind === 'bind-language' || change.kind === 'remove-language') {
           if (selected?.target.kind !== 'chapter' || !this.native.bindLanguage) return invalid();
           let association: Pick<HostedBindLanguage, 'title' | 'target' | 'makeDefault'>;
@@ -383,6 +406,27 @@ export class HostedBookAdapter implements BookOrganizerPort {
             placements = placements.filter((entry) => !removed.has(entry.occurrenceId));
           } else if (change.kind === 'rename') {
             placements = placements.map((entry) => (entry === selected ? { ...entry, title: change.title } : entry));
+          } else if (change.kind === 'update-chapters') {
+            const { updates } = change;
+            if (!this.viewer || !updates.length || updates.length > chapterGroupLimit) return invalid();
+            const pending = new Map(updates.map((update) => [update.occurrenceId, update]));
+            if (pending.size !== updates.length) return invalid();
+            for (const [index, entry] of placements.entries()) {
+              const update = pending.get(entry.occurrenceId);
+              if (!update) continue;
+              const { before, after } = update;
+              if (
+                entry.target.kind !== 'chapter' ||
+                !('documentId' in before) ||
+                !sameBookDocument(entry.target.document, before) ||
+                !sameBookSource(before, after) ||
+                sameBookDocument(before, after)
+              )
+                return invalid();
+              placements[index] = { ...entry, target: { kind: 'chapter', document: after } };
+              pending.delete(entry.occurrenceId);
+            }
+            if (pending.size) return invalid();
           } else if (change.kind === 'pin') {
             if (selected?.target.kind !== 'chapter' || !sameBookSource(selected.target.document, change.document))
               return invalid();
@@ -396,7 +440,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
               if (
                 !this.viewer ||
                 !chapters.length ||
-                chapters.length > chapterInsertionLimit ||
+                chapters.length > chapterGroupLimit ||
                 placements.length + chapters.length > structure.limits.maxPlacements
               )
                 return invalid();
@@ -467,7 +511,9 @@ export class HostedBookAdapter implements BookOrganizerPort {
                 nativePlacements.push({ ...address, kind: 'chapter', target: { ...original.target } });
                 continue;
               }
-              const target = await this.target(entry.target.document, signal);
+              // A new save can already be in use elsewhere. Still check its
+              // current head before the first submission of a reviewed update.
+              const target = await this.target(entry.target.document, signal, change.kind === 'update-chapters');
               if (!target.ok) return target;
               if (original && (original.kind !== 'chapter' || !sameHostedSource(original.target, target.value)))
                 return invalid();
@@ -482,6 +528,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
             unresolved: false,
             command: {
               kind: 'revise',
+              ...(change.kind === 'update-chapters' ? { reviewedLanguages: book.defaultLanguages ?? {} } : {}),
               catalogueId: input.catalogueId,
               body: { expectedRevisionId: input.expectedRevision, placements: nativePlacements },
             },
