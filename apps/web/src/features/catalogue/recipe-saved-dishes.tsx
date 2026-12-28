@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -30,6 +30,14 @@ export function SavedDishIssue({
   onReload: (keyboard: boolean) => void;
 }) {
   const o = { locale: locale as never };
+  const reload = useRef<HTMLButtonElement>(null);
+  const wasBlocked = useRef(saved.blocked);
+  // A failed action can disappear (Forget) or become disabled (Finish).
+  useLayoutEffect(() => {
+    const button = reload.current;
+    if (!wasBlocked.current && button && !button.closest('[inert], [aria-hidden="true"]')) button.focus();
+    wasBlocked.current = saved.blocked;
+  }, [saved.blocked]);
   if (!saved.issue) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -42,6 +50,7 @@ export function SavedDishIssue({
       </p>
       {saved.blocked && (
         <Button
+          ref={reload}
           type="button"
           variant="outline"
           className="h-auto min-h-11 max-w-full whitespace-normal"

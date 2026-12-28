@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Bookmark, ChefHat } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -17,6 +17,7 @@ import {
 import { dishSummary, SavedDishIssue } from './recipe-saved-dishes';
 
 type Props = {
+  trigger: Ref<HTMLButtonElement>;
   method: Method;
   read?: ReadMethod | undefined;
   // null is a deliberate restart for this visit. Only an untouched visit can use the stored place.
@@ -32,6 +33,7 @@ type Props = {
 };
 
 export function RecipeCookMode({
+  trigger,
   method,
   read,
   position,
@@ -104,7 +106,9 @@ export function RecipeCookMode({
   const stepTitle = (ordinal: number) => m.recipe_step_title({ number: String(ordinal) }, o);
   return (
     <Dialog open={open} onOpenChange={pause}>
-      <DialogTrigger render={<Button type="button" className="min-h-11 w-full sm:w-auto" disabled={invalid} />}>
+      <DialogTrigger
+        render={<Button ref={trigger} type="button" className="min-h-11 w-full sm:w-auto" disabled={invalid} />}
+      >
         <ChefHat aria-hidden />
         {resume ? m.recipe_guide_restore({}, o) : position ? m.recipe_guide_resume({}, o) : m.recipe_guide_start({}, o)}
       </DialogTrigger>
@@ -221,7 +225,7 @@ export function RecipeCookMode({
                         <p role="status" className="wrap-anywhere">
                           {m.recipe_guide_saved({ summary: dishSummary(mark, locale) }, o)}
                         </p>
-                        {resume && !resuming && (
+                        {resume && !unchanged && !resuming && (
                           <Button
                             type="button"
                             variant="outline"
