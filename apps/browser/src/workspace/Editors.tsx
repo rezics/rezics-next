@@ -102,8 +102,8 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
         >
           <p>
             Remove “<bdi>{original.name}</bdi>” from this profile? This removes its saved links, folders, layouts,
-            notes, workflows and followed lists. Files on disk stay intact. Open tabs stay available in the first
-            remaining workspace.
+            notes, workflows and followed lists. Unfinished new notes in this workspace will also be lost. Files on disk
+            stay intact. Open tabs stay available in the first remaining workspace.
           </p>
           {modified && <p role="alert">This workspace changed. Cancel and review it again before removing it.</p>}
         </Dialog>
