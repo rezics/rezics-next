@@ -11,10 +11,10 @@ import {
 } from '@rezics/ui/shadcn/combobox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
-import { comparisonLabels, ComparisonReference } from './comparison-reference';
+import { comparisonLabels, PairReferences } from './comparison-reference';
 import type { PassageResult } from './passage-directory-read';
 import type { Comparison } from './passage-directory-return';
-import { passageId } from './study-deck';
+import { ComparisonTransfer } from './comparison-transfer';
 import { comparisonNotes, noteLimit, observationLimit, pairId, type ComparisonNote } from './comparison-notes';
 
 type Pair = ComparisonNote['pair'];
@@ -33,7 +33,7 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
   const label = m.library_comparison_find();
   const peers = rows.flatMap(({ pair }) => pair);
   return (
-    <div className="flex max-w-2xl flex-wrap items-center gap-2 text-sm">
+    <>
       <span className="flex items-center gap-2 font-medium">
         <NotebookPenIcon aria-hidden className="size-4" />
         {m.library_comparison_notes()} · {rows.length}
@@ -54,7 +54,7 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
         <ComboboxInput
           aria-label={label}
           placeholder={label}
-          className="min-w-0 flex-[1_1_14rem] bg-background max-sm:basis-full"
+          className="min-w-0 flex-[1_1_14rem] max-sm:order-last bg-background max-sm:basis-full"
         />
         <ComboboxContent>
           <ComboboxEmpty>{m.search_no_results()}</ComboboxEmpty>
@@ -63,19 +63,14 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
               <ComboboxItem key={pairId(item.pair)} value={item}>
                 <span className="grid min-w-0 gap-1 wrap-anywhere">
                   <bdi>{item.text || m.library_pair_saved()}</bdi>
-                  {item.pair.map((target, index) => (
-                    <span key={passageId(target)} className="flex min-w-0 items-baseline gap-2 text-xs">
-                      <span className="font-semibold">{index === 0 ? 'A' : 'B'}</span>
-                      <ComparisonReference target={target} peers={peers} />
-                    </span>
-                  ))}
+                  <PairReferences pair={item.pair} peers={peers} />
                 </span>
               </ComboboxItem>
             )}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-    </div>
+    </>
   );
 }
 
@@ -168,7 +163,25 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
   );
 
   const finder =
-    active && (rows ? rows.length > 0 && <FindNote rows={rows} disabled={busy || editing} change={change} /> : error);
+    active &&
+    reader &&
+    (rows ? (
+      <div className="flex max-w-3xl flex-wrap items-center gap-2 text-sm">
+        {!!rows.length && <FindNote rows={rows} disabled={busy || editing} change={change} />}
+        <ComparisonTransfer
+          key={reader}
+          reader={reader}
+          rows={rows}
+          disabled={busy || editing || !admitted}
+          check={check}
+          denied={denied}
+          refresh={setRows}
+          change={change}
+        />
+      </div>
+    ) : (
+      error
+    ));
   const personal = m.library_comparison_personal();
   const note = active && selected && rows && (
     <div
