@@ -239,6 +239,8 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
   };
   if (scenario === 'ParallelEdits' || scenario === 'ParallelRace' || scenario === 'ParallelLoss' || scenario === 'ParallelRetry')
     return parallelFixture(fixture, original, scenario);
+  if (scenario === 'MarkedWriting' || scenario === 'MarkedLater' || scenario === 'MarkedRace' || scenario === 'MarkedDrift')
+    return paragraphFixture(fixture, original, scenario);
   return scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace' || scenario === 'ParagraphRecovery' || scenario === 'ChangedHead' || scenario === 'InterruptedRecovery'
     ? paragraphFixture(fixture, original, scenario)
     : fixture;
@@ -597,3 +599,7 @@ export const ParallelEdits: Story = { args: { scenario: 'ParallelEdits' } };
 export const ParallelRace: Story = { args: { scenario: 'ParallelRace' } };
 export const ParallelLoss: Story = { args: { scenario: 'ParallelLoss' } };
 export const ParallelRetry: Story = { args: { scenario: 'ParallelRetry' } };
+export const MarkedWriting: Story = { args: { scenario: 'MarkedWriting' } };
+export const MarkedLater: Story = { args: { scenario: 'MarkedLater' } };
+export const MarkedDrift: Story = { args: { scenario: 'MarkedDrift' } };
+export const MarkedRace: Story = { args: { scenario: 'MarkedRace' } };
