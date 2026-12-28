@@ -17,7 +17,7 @@ import {
   type AuthoringLocation,
 } from '../../threads/authoring-departure';
 import { subjectHref } from '../../subject/subject-href';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import type { FactsCurrent, FactsTransport, FactDraft } from './subject-facts';
 import { factChanged, factLimit, factLocked, sealFacts, sendFacts, stageFact } from './subject-facts';
 import { ExactReview, ExcludedFact, FactField, SelectedFacts } from './subject-facts-view';

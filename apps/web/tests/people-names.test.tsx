@@ -5,7 +5,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 import { peopleNames, filterPeopleNames, peopleNamesAdvice } from '../src/features/catalogue/people-names/model';
 import { PeopleNamesEntry, type PeopleNamesReading } from '../src/features/catalogue/people-names/entry';
 import { WORK_NAMES_BYTES, supportsWorkNames } from '../src/features/catalogue/work-names/model';

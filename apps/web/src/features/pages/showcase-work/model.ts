@@ -2,7 +2,7 @@ import type { SubjectRead } from '@rezics/client';
 import { gameReaderEntry } from '../../catalogue/game-reader/model';
 import { isScreenType } from '../../catalogue/screen-profile';
 import type { RelationDefinition } from '../../../subject/relations';
-import type { Related, Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/read-contract';
 import { relationSummaryId } from '../../../subject/relation-summary';
 import { bestRank, isRecord, type Stmt } from '../shared';
 import { relationItemRows } from '../relation-item-identity';

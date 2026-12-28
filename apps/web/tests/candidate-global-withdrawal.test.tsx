@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { act } from 'react';
-import type { CandidateTransport } from '../src/subject/candidate-review';
+import type { CandidateTransport } from '../src/subject/candidates';
 import { installPostReadingDom } from './post-reading-dom';
 
 test('confirmed Global concealment retires the draft and session on continuation and before adoption', async () => {

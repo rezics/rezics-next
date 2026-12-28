@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import type { Stmt } from '../src/features/pages/shared';
-import type { Related, Subject } from '../src/subject/types';
+import type { Related, Subject } from '../src/subject/read-contract';
 import { defaultReader } from '../src/subject/reader';
 import recorded from '../src/kernel/recorded/subject-page.json';
 

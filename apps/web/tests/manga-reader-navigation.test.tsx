@@ -59,7 +59,7 @@ test('return links reject foreign, mismatched, nested or malformed windows', () 
 
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 import { defaultReader } from '../src/subject/reader';
 import {
   mangaOccurrenceFragment,

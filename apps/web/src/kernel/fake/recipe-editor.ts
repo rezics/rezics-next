@@ -17,10 +17,10 @@ import {
   selectCandidate,
   type Candidate,
   type CandidateSlot,
+  type CandidateTransport,
 } from '../../subject/candidates';
 import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { fixtureSlot } from './catalogue-actions';
-import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FakeRoute } from '../fake-modules';
 import definitions from '../recorded/definitions-release.json';
 import recording from '../recorded/subject.json';

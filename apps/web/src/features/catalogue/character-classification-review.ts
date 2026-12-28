@@ -1,5 +1,5 @@
 import type { Release } from '@rezics/definitions';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import type { ClassificationWindow } from '../pages/subject-classification-window';
 import { pageText } from '../pages/shared';
 import { previewReuse, type ReusePreview, type ReuseRefusal } from './reference-reuse';

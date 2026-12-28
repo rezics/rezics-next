@@ -1,5 +1,5 @@
 import { subjectOriginalLanguage, subjectTitleValues } from '@rezics/composition';
-import type { Subject } from './types.ts';
+import type { Subject } from './read-contract.ts';
 
 /** The property whose values are language codes. */
 export const LANGUAGE_PROPERTY = 'schema:inLanguage';

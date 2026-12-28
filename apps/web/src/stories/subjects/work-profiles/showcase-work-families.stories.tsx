@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { relationDefinitions } from '../../../subject/relations';
-import type { Related, Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/read-contract';
 import { OverviewContext, type OverviewValue } from '../../../features/pages/overview';
 import type { LinkProps } from '../../../features/pages/shared';
 import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';

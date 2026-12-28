@@ -8,8 +8,8 @@ import {
   type CandidateCommand,
   type CandidateRead,
   type CandidateViewerActions,
+  type CandidateTransport,
 } from '../../subject/candidates';
-import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FakeRoute } from '../fake-modules';
 import recording from '../recorded/subject.json';
 import definitions from '../recorded/definitions-release.json';

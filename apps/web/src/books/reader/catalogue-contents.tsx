@@ -13,7 +13,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { languageName } from '../../subject/language';
-import type { Subject } from '../../subject/types';
+import type { Subject } from '../../subject/read-contract';
 import { subjectViewHref } from '../../subject/subject-href';
 import { bookWorkReturn, hostedBookHref, parseCanonicalChapterHref } from './address';
 import { chapterRecordFragment } from './book-link';

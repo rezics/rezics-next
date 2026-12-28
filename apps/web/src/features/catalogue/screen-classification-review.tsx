@@ -1,5 +1,5 @@
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { CharacterClassifications, classificationFields } from './character-profile-classification';
 import { useCurrentReadingActive } from './editor-lifetime';
 import { screenGroups } from './screen-profile';

@@ -3,7 +3,7 @@ import type { SubjectSummary } from '../media/summary';
 import { languageName, LANGUAGE_PROPERTY } from './language';
 import { quantityPresentation } from './quantity-presentation';
 import { timePresentation } from './time-presentation';
-import type { Related } from './types';
+import type { Related } from './read-contract';
 
 type Qualifier = {
   property: { id: string; data_type: string };

@@ -1,7 +1,7 @@
 import type { CoverSummary } from '@rezics/ui/cover';
 import type { SubjectSummary } from '../../../media/summary';
 import { nativeSummary } from '../../pages/type-list-page-admission';
-import type { Subject } from '../../../subject/types';
+import type { Subject, Related } from '../../../subject/read-contract';
 import { originalLanguage } from '../../../subject/language';
 import { pageText } from '../../pages/shared';
 
@@ -78,7 +78,6 @@ export function literaryAuthorityKey(session: {
 
 // These are released identities, not names inferred from a URI or a numbered title.
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
-import type { Related } from '../../../subject/types';
 import type { Reader } from '../../../subject/reader';
 import type { ProfileRelationWindow } from '../../pages/views';
 import { isRecord, spoilerLevel, type Stmt } from '../../pages/shared';

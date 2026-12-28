@@ -44,7 +44,7 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { creditQualifierLabels, visibleCreditQualifier } from '../../subject/qualified-relations';
 import type { RelationDefinition } from '../../subject/relations';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
-import type { Related, Subject, Summary } from '../../subject/types';
+import type { Related, Subject, Summary } from '../../subject/read-contract';
 import type { PageDocument } from './render';
 import { statementDocument } from './documents';
 import * as accounts from './account';

@@ -1,6 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
-import type { Subject } from '../../../subject/types';
+import type { Subject } from '../../../subject/read-contract';
 import { originalLanguage, originalTitle } from '../../../subject/language';
 
 /** A presentation admission budget, not a claim about the native producer's enumeration bound. */

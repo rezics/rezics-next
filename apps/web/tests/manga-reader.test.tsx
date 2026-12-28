@@ -5,7 +5,7 @@ import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { defaultReader } from '../src/subject/reader';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 import { renderedDocument } from './support/rendered-document';
 import { m } from '../src/paraglide/messages.js';
 import {

@@ -1,7 +1,7 @@
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { CatalogueCurrentReading } from './editor-lifetime';
 import { CharacterClassifications } from './character-profile-classification';
 import { pageText } from '../pages/shared';

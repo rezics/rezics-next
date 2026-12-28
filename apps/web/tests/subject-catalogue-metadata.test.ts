@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import type { Related, Subject } from '../src/subject/types';
+import type { Related, Subject } from '../src/subject/read-contract';
 import { projectWorkTags } from '../src/features/catalogue/work-tag-reading/model';
 import { subjectCatalogueTagDefinitions } from '../src/features/pages/subject-catalogue-metadata/index';
 
