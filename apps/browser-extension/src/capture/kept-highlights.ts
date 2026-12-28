@@ -23,9 +23,11 @@ export function keptHighlights(name: string, picks: PickedHighlight[]): KeptHigh
   };
 }
 
+export class SelectionChanged extends Error {}
+
 export function checkSelection(previous: KeptHighlights, current?: KeptHighlights) {
   if (!current || current.revision !== previous.revision)
-    throw Error('This selection changed or was forgotten. Refresh the list.');
+    throw new SelectionChanged('This selection changed or was forgotten. Refresh the list.');
   return current;
 }
 
@@ -53,7 +55,7 @@ function validate(refs: Reference[]) {
 
 export type SelectionEntry =
   | { status: 'intact' | 'changed'; pick: PickedHighlight; note: string }
-  | { status: 'missing' | 'removed'; pick?: undefined; title?: string };
+  | { status: 'missing' | 'removed'; pick?: undefined; title?: string; label?: string };
 
 // Saved text is immutable for a clip ID. Every edit, including a note change, advances the revision.
 export function resolveHighlights(refs: Reference[], clips: Map<string, SavedClip>, saving?: PickedHighlight[]) {
@@ -78,10 +80,11 @@ export function resolveHighlights(refs: Reference[], clips: Map<string, SavedCli
         'The copy for highlight ' + (index + 1) + (clip ? ' changed.' : ' is missing.') + ' Choose highlights again.',
       );
     if (!available) return { status: 'missing' };
-    if (!mark || !text || end > text.length) return { status: 'removed', title: clip.title };
-    const exact = excerpt(text, mark);
+    if (!text || end > text.length) return { status: 'missing' };
     if (!parts.has(id)) parts.set(id, readingParts(text));
     const { label } = location(parts.get(id)!, start);
+    if (!mark) return { status: 'removed', title: clip.title, label };
+    const exact = excerpt(text, mark);
     const pick = pickedHighlight({
       id,
       title: clip.title,

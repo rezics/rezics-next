@@ -220,11 +220,23 @@ list and check the date and notes before choosing another copy.
 
 Returning to **Highlights** resets sharing choices. **Clear** or closing
 the panel drops the current picks. Saved selections remain in this browser
-and stay out of backups. They refer to the exact saved copies. Any edit to
-one of those copies, even a change to another note, can prevent reopening.
-Choose the current highlights again and save under a new name.
+and stay out of backups.
 
-If a copy changed or disappeared, choose **Show affected highlight**.
+**Recover highlights after an edit.** When you reopen the name, unchanged
+highlights start checked. **Changes** shows the original numbers of
+affected passages. An edit to one annotation means you need to check each
+highlight you want from that copy. Compare the part and character and
+expand **Current private note** if needed. A removed highlight or missing
+copy leaves a gap, even if you saved the same page again.
+
+Choose **All** to check the full order or leave out another passage.
+**Recover** opens the checked highlights with sharing choices off.
+If you already have picks, choose **Replace with** to replace them or
+**Cancel** to keep them. If another edit interrupts recovery, review
+the indicated positions again. Choose **Save selection** under a new
+name to keep your work. The original selection stays as you saved it.
+
+If a copy changes while Reading note is open, choose **Show affected highlight**.
 Remove it from the note and return to **Highlights** to choose a
 replacement. Review again before copying. You can paste a second batch
 in Notes with **Paste more**.

@@ -308,9 +308,10 @@ export function SavedSelections({
           initial={recovery.entries}
           count={count}
           open={(picks) => open('', picks)}
-          cancel={() => {
+          cancel={(message) => {
             recover(undefined);
-            requestAnimationFrame(() => trigger.current?.focus());
+            if (message) fail(message);
+            requestAnimationFrame(() => (message ? problem.current : trigger.current)?.focus());
           }}
         />
       )}
