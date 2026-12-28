@@ -8,6 +8,10 @@ the report takes you back to the corresponding year or month.
 
 - Select **Date range** under **Month** to include exact finish dates between two
   days. Start in the selected year and end in that year or a later one.
+  Under **Compare with**, choose **Another date range** to compare two periods. The
+  second period can start in any year. Set both ranges and choose **Apply**. Each
+  includes its first and last day. Overlapping dates count in both columns. A partial date
+  stays outside the totals. Each period reports its own missing dates.
 - Choose **Genre**, select a group and switch to **Author** to see who you read
   in that genre. Select the filter above the report to remove it. Switch **Chart**
   to **Table** for counts without bars. One book can have multiple tags or authors.
@@ -73,7 +77,10 @@ to this exact report. Never persist an account’s rows, book choices or cursors
 shared cache. A new visit or changed authority starts a fresh report.
 
 For a date interval use `{ year: 2026, range: { from: '2026-12-31', through: '2027-01-15' } }`.
-Omit month and comparison year. For a custom chart, take a key from a previous
+Omit month and comparison year. To compare another interval on the same Library revision,
+add `compareRange: { from: '2026-01-01', through: '2026-01-16' }`. Each interval walks its own
+year indexes, including when the periods start in the same year. Only the first requests titles
+for image review when enabled. For a custom chart, take a key from a previous
 `groups` entry and pass `filters: [{ chart: 'genre', key }]` with `chart: 'author'`.
 All active filters must match. A reason filter applies only to abandoned sessions.
 Use the exported `readingCharts` list for supported groupings. Supply `language` for

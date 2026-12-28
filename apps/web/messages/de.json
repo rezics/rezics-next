@@ -10665,6 +10665,8 @@
   "library_portrait_values": "Tabelle",
   "library_portrait_selection": "Ausgewählte Bücher",
   "library_portrait_chart_unknown": "Für dieses Diagramm sind keine Werte bekannt.",
+  "library_portrait_other_range": "Anderer Zeitraum",
+  "library_portrait_distinct_ranges": "Wähle zwei unterschiedliche Zeiträume.",
   "library_portrait_range": "Zeitraum",
   "library_portrait_from": "Von",
   "library_portrait_through": "Bis einschließlich",

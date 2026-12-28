@@ -4,6 +4,7 @@ import {
   readingCharts,
   type ReadingReview,
   type ReadingReport,
+  type ReadingRange,
   type ReadingChart,
   type ReadingFilter,
   type ReadingReportReader,
@@ -207,8 +208,9 @@ function Metrics({ value }: { value: ReadingSeries }) {
   );
 }
 
-function comparisonLabel(value: ReadingSeries, custom: boolean) {
-  if (value.cohort === 'read' && custom) return m.library_portrait_range();
+function comparisonLabel(value: ReadingSeries, report: ReadingReport) {
+  if (value.cohort === 'read' && report.compareRange) return value === report.series[0] ? 'A' : 'B';
+  if (value.cohort === 'read' && report.range) return m.library_portrait_range();
   if (value.cohort === 'read') return String(value.year);
   if (value.cohort === 'abandoned') return m.library_portrait_dnf();
   return value.cohort === 'planned' ? m.library_state_planned() : m.library_portrait_owned();
@@ -218,10 +220,8 @@ function Distribution({
   report,
   choose,
   table,
-  custom,
 }: {
   report: ReadingReport;
-  custom: boolean;
   choose: (filter: Filter) => void;
   table: boolean;
 }) {
@@ -266,8 +266,8 @@ function Distribution({
               {chartTitle(chart)}
             </th>
             {series.map((value) => (
-              <th key={comparisonLabel(value, custom)} scope="col" className="pb-2 ps-1 text-end font-medium">
-                {comparisonLabel(value, custom)}
+              <th key={comparisonLabel(value, report)} scope="col" className="pb-2 ps-1 text-end font-medium">
+                {comparisonLabel(value, report)}
                 <span className="block font-semibold text-foreground">{value.books}</span>
               </th>
             ))}
@@ -320,7 +320,7 @@ function Distribution({
               {m.library_insights_unknown()}
             </th>
             {series.map((value) => (
-              <td key={comparisonLabel(value, custom)} className="text-end">
+              <td key={comparisonLabel(value, report)} className="text-end">
                 {value.missingGroup}
               </td>
             ))}
@@ -359,8 +359,8 @@ function Distribution({
       {keys.length > 0 && <p className="text-xs text-muted-foreground">{m.library_portrait_multi()}</p>}
       {series.map((value) =>
         value.unsupported === '0' ? null : (
-          <p className="text-sm" key={comparisonLabel(value, custom)}>
-            {comparisonLabel(value, custom)} · {m.library_portrait_unsupported({ count: value.unsupported })}
+          <p className="text-sm" key={comparisonLabel(value, report)}>
+            {comparisonLabel(value, report)} · {m.library_portrait_unsupported({ count: value.unsupported })}
           </p>
         ),
       )}
@@ -419,19 +419,75 @@ function ReviewImage({
   );
 }
 
+function yearDates(year: number): ReadingRange {
+  const yyyy = String(year).padStart(4, '0');
+  return { from: yyyy + '-01-01', through: yyyy + '-12-31' };
+}
+
+function validDates({ from, through }: ReadingRange, year?: number) {
+  const start = parseJournalDateText(from);
+  return start?.day && (!year || start.year === year) && parseJournalDateText(through)?.day && from <= through;
+}
+
+function sameRange(a: ReadingRange, b: ReadingRange) {
+  return a.from === b.from && a.through === b.through;
+}
+
+function DateFields({
+  name,
+  dates,
+  change,
+  year,
+}: {
+  name: string;
+  dates: ReadingRange;
+  change: (next: ReadingRange) => void;
+  year?: number;
+}) {
+  return (
+    <fieldset className="flex min-w-0 flex-wrap items-end gap-2 text-sm">
+      <legend className="mb-1 font-medium">{name}</legend>
+      <label className="min-w-0 space-y-1">
+        {m.library_portrait_from()}
+        <Input
+          type="date"
+          min={yearDates(year ?? 1).from}
+          max={yearDates(year ?? 9999).through}
+          required
+          value={dates.from}
+          onChange={(e) => change({ ...dates, from: e.target.value })}
+        />
+      </label>
+      <label className="min-w-0 space-y-1">
+        {m.library_portrait_through()}
+        <Input
+          type="date"
+          min={dates.from}
+          max="9999-12-31"
+          required
+          value={dates.through}
+          onChange={(e) => change({ ...dates, through: e.target.value })}
+        />
+      </label>
+    </fieldset>
+  );
+}
+
+function rangeLabel(value: ReadingRange) {
+  return value.from + ' – ' + value.through;
+}
+
 export function BookPortrait({
   year,
   initialMonth,
   ...source
 }: PortraitSource & { year: number; initialMonth?: number | undefined }) {
   const [month, setMonth] = useState(initialMonth ?? 0);
-  const yyyy = String(year).padStart(4, '0');
-  const [dates, setDates] = useState({ from: yyyy + '-01-01', through: yyyy + '-12-31' });
+  const [dates, setDates] = useState(() => yearDates(year));
   const [range, applyDates] = useState(dates);
   const [custom, enableDates] = useState(false);
-  const start = parseJournalDateText(dates.from);
-  const validRange =
-    start?.day && start.year === year && parseJournalDateText(dates.through)?.day && dates.from <= dates.through;
+  const [otherDates, editOtherDates] = useState(() => yearDates(year === 1 ? 2 : year - 1));
+  const [compareRange, applyComparison] = useState(otherDates);
   const [language, applyLanguage] = useState('');
   const [languageDraft, editLanguage] = useState('');
   const languageKey = canonicalLanguageKey(languageDraft);
@@ -444,6 +500,9 @@ export function BookPortrait({
   const invalid = !/^[1-9][0-9]{0,3}$/.test(draft) || Number(draft) === year;
   const shelf = compare === 'shelves';
   const dnf = compare === 'abandoned';
+  const comparingDates = custom && compare === 'year';
+  const duplicate = comparingDates && sameRange(dates, otherDates);
+  const validRange = validDates(dates, year) && (!comparingDates || (validDates(otherDates) && !duplicate));
   const home = chart === 'home' || filters.some((item) => item.chart === 'home');
   const allowed = (key: ReadingChart, mode: Comparison) =>
     mode === 'abandoned'
@@ -462,7 +521,7 @@ export function BookPortrait({
     }
     filter((list) => [...list.filter((active) => active.chart !== item.chart), item]);
   };
-  const period = custom ? range.from + ' – ' + range.through : month ? monthName(month) + ' ' + year : String(year);
+  const period = custom ? rangeLabel(range) : month ? monthName(month) + ' ' + year : String(year);
   const returnTo = `/${getLocale()}/library/insights?year=${year}` + (month ? '&month=' + month : '');
   const diary = `/${getLocale()}${diaryReturnContext({ year, ...(month ? { month } : {}), returnTo })}`;
   return (
@@ -480,7 +539,7 @@ export function BookPortrait({
           label={m.library_insights_month()}
           items={[
             { value: '0', label: m.library_portrait_year() },
-            { value: 'range', label: m.library_portrait_range(), disabled: compare === 'year' },
+            { value: 'range', label: m.library_portrait_range() },
             ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: monthName(i + 1) })),
           ]}
           wrap
@@ -507,11 +566,11 @@ export function BookPortrait({
             value,
             label: {
               none: m.library_portrait_none(),
-              year: m.library_portrait_other(),
+              year: custom ? m.library_portrait_other_range() : m.library_portrait_other(),
               shelves: m.library_portrait_shelves(),
               abandoned: m.library_portrait_dnf(),
             }[value],
-            disabled: (custom && value === 'year') || filters.some((item) => !allowed(item.chart, value)),
+            disabled: filters.some((item) => !allowed(item.chart, value)),
           }))}
           value={compare}
           onValueChange={compareWith}
@@ -528,35 +587,29 @@ export function BookPortrait({
       </div>
       {custom && (
         <form
-          className="space-y-1"
+          className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (validRange) applyDates(dates);
+            if (!validRange) return;
+            applyDates(dates);
+            if (comparingDates) applyComparison(otherDates);
+            else if (sameRange(dates, compareRange)) {
+              const reset = yearDates(year === 1 ? 2 : year - 1);
+              editOtherDates(reset);
+              applyComparison(reset);
+            }
           }}
         >
-          <div className="flex flex-wrap items-end gap-2 text-sm">
-            <label className="space-y-1">
-              {m.library_portrait_from()}
-              <Input
-                type="date"
-                min={yyyy + '-01-01'}
-                max={yyyy + '-12-31'}
-                required
-                value={dates.from}
-                onChange={(e) => setDates({ ...dates, from: e.target.value })}
-              />
-            </label>
-            <label className="space-y-1">
-              {m.library_portrait_through()}
-              <Input
-                type="date"
-                min={dates.from}
-                max="9999-12-31"
-                required
-                value={dates.through}
-                onChange={(e) => setDates({ ...dates, through: e.target.value })}
-              />
-            </label>
+          <div className="flex flex-wrap items-end gap-3">
+            <DateFields
+              name={(comparingDates ? 'A · ' : '') + m.library_portrait_range()}
+              dates={dates}
+              change={setDates}
+              year={year}
+            />
+            {comparingDates && (
+              <DateFields name={'B · ' + m.library_portrait_other_range()} dates={otherDates} change={editOtherDates} />
+            )}
             <Button
               type="submit"
               aria-label={m.editor_apply() + ' · ' + m.library_portrait_range()}
@@ -565,6 +618,11 @@ export function BookPortrait({
               {m.editor_apply()}
             </Button>
           </div>
+          {duplicate && (
+            <p role="alert" className="text-sm">
+              {m.library_portrait_distinct_ranges()}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">{m.library_portrait_precision()}</p>
         </form>
       )}
@@ -602,7 +660,7 @@ export function BookPortrait({
           <p className="text-sm text-muted-foreground">{m.studio_book_language_key_help()}</p>
         </form>
       )}
-      {compare === 'year' && (
+      {compare === 'year' && !custom && (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
@@ -665,7 +723,9 @@ export function BookPortrait({
               : dnf
                 ? { cohorts: ['abandoned'] }
                 : compare === 'year'
-                  ? { compareYear: other }
+                  ? comparingDates
+                    ? { compareRange }
+                    : { compareYear: other }
                   : {}),
           }}
         >
@@ -676,13 +736,24 @@ export function BookPortrait({
                 {report.series.map(
                   (series) =>
                     series.cohort === 'read' && (
-                      <div key={series.year} className="space-y-2">
+                      <div key={comparisonLabel(series, report)} className="space-y-2">
                         {compare === 'year' && (
                           <h3 className="font-semibold">
-                            {month ? monthName(month) + ' ' + series.year : series.year}
+                            {report.range && report.compareRange
+                              ? comparisonLabel(series, report) +
+                                ' · ' +
+                                rangeLabel(series === value ? report.range : report.compareRange)
+                              : month
+                                ? monthName(month) + ' ' + series.year
+                                : series.year}
                           </h3>
                         )}
                         <Metrics value={series} />
+                        {custom && series.unallocatedDays !== '0' && (
+                          <p className="text-sm text-muted-foreground">
+                            {m.library_portrait_interval_missing({ count: series.unallocatedDays })}
+                          </p>
+                        )}
                         {month > 0 && series.missingMonth !== '0' && (
                           <p className="text-sm text-muted-foreground">
                             {m.library_insights_unallocated()} · {series.missingMonth}
@@ -697,7 +768,7 @@ export function BookPortrait({
                   </p>
                 )}
                 <div className="grid min-w-0 items-start gap-5 @min-[44rem]/portrait:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-                  <Distribution report={report} choose={choose} table={table} custom={custom} />
+                  <Distribution report={report} choose={choose} table={table} />
                   <div className="min-w-0 space-y-3 text-sm">
                     {report.review && value.books !== '0' && (
                       <ReviewImage
@@ -708,9 +779,6 @@ export function BookPortrait({
                         review={report.review}
                         current={source.current}
                       />
-                    )}
-                    {custom && value.unallocatedDays !== '0' && (
-                      <p>{m.library_portrait_interval_missing({ count: value.unallocatedDays })}</p>
                     )}
                     <p className="text-muted-foreground">{m.library_portrait_help()}</p>
                   </div>

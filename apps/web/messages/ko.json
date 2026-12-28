@@ -10665,6 +10665,8 @@
   "library_portrait_values": "표",
   "library_portrait_selection": "선택한 책",
   "library_portrait_chart_unknown": "이 차트에 표시할 수 있는 값이 없습니다.",
+  "library_portrait_other_range": "다른 기간",
+  "library_portrait_distinct_ranges": "서로 다른 두 기간을 선택하세요.",
   "library_portrait_range": "기간 설정",
   "library_portrait_from": "시작일",
   "library_portrait_through": "종료일(당일 포함)",

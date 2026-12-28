@@ -1,5 +1,6 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { parseJournalDateText, parseJournalDate } from '@rezics/progress';
+import { readingCheckpoint, type ReadingCheckpoint } from './reading-cursor.ts';
 import type { KernelClient } from './index.ts';
 import { isPlatformClosedError } from './platform-closed.ts';
 import {
@@ -41,6 +42,7 @@ export const readingCharts = [
 ] as const;
 export type ReadingChart = (typeof readingCharts)[number];
 export type ReadingFilter = { chart: ReadingChart; key: string };
+export type ReadingRange = { from: string; through: string };
 export type ReadingReportOptions = {
   year: number;
   month?: number;
@@ -48,7 +50,8 @@ export type ReadingReportOptions = {
   filters?: readonly ReadingFilter[];
   compareYear?: number;
   cohorts?: readonly ('planned' | 'owned' | 'abandoned')[];
-  range?: { from: string; through: string };
+  range?: ReadingRange;
+  compareRange?: ReadingRange;
   language?: string;
   reviewBooks?: boolean;
 };
@@ -78,7 +81,8 @@ export type ReadingReview = {
   selected: (included: ReadonlySet<string>) => ReadingSeries;
 };
 export type ReadingReport = {
-  range?: { from: string; through: string };
+  range?: ReadingRange;
+  compareRange?: ReadingRange;
   review?: ReadingReview;
   ownedAndFinished: string | null;
   purchasedAndFinished: string | null;
@@ -288,6 +292,19 @@ export function createReadingReport(options: ReadingReportOptions) {
   const { year, month = null, chart = 'month', compareYear, reviewBooks } = options;
   const range = options.range ? { ...options.range } : undefined;
   const language = canonicalLanguageKey(options.language) ?? undefined;
+  const other = options.compareRange ? { ...options.compareRange } : undefined;
+  const otherStart = other && parseJournalDateText(other.from);
+  const otherEnd = other && parseJournalDateText(other.through);
+  if (
+    other &&
+    (!range ||
+      !otherStart?.day ||
+      !otherEnd?.day ||
+      other.from > other.through ||
+      (other.from === range.from && other.through === range.through))
+  ) {
+    throw new RangeError('Compare two distinct exact date ranges');
+  }
   const start = range && parseJournalDateText(range.from);
   const end = range && parseJournalDateText(range.through);
   if (
@@ -357,6 +374,7 @@ export function createReadingReport(options: ReadingReportOptions) {
   };
   const queries: ReadingReportQuery[] = [{ ...selected }];
   if (compareYear !== undefined) queries.push({ ...base, year: compareYear });
+  if (otherStart) queries.push({ ...base, year: otherStart.year });
   for (const cohort of cohorts) queries.push({ ...base, cohort });
   const results: ReadingSeries[] = [];
   const finished = cohorts.includes('owned') ? new Set<string>() : null;
@@ -370,7 +388,8 @@ export function createReadingReport(options: ReadingReportOptions) {
     examined = 0n,
     active = false;
   let current = accumulator(base, chart);
-  function add(page: ReadingReportPage) {
+  let checkpoint: ReadingCheckpoint | null = null;
+  function add(page: ReadingReportPage, interval: ReadingRange | undefined) {
     current.unsupported(page.unsupported);
     for (const row of page.rows) {
       let date: number | null = null;
@@ -381,11 +400,11 @@ export function createReadingReport(options: ReadingReportOptions) {
           const day = new Date(0);
           day.setUTCFullYear(page.year, row.month - 1, row.day);
           date = day.getTime() / 86400000;
-          if (range) {
+          if (interval) {
             const value = day.toISOString().slice(0, 10);
-            if (value < range.from || value > range.through) continue;
+            if (value < interval.from || value > interval.through) continue;
           }
-        } else if (range) {
+        } else if (interval) {
           current.unknownDay();
           continue;
         }
@@ -467,14 +486,20 @@ export function createReadingReport(options: ReadingReportOptions) {
           )
         )
           throw new ReadingReportError('unavailable');
-        add(page);
+        const step = readingCheckpoint(checkpoint, query.cursor ?? null, page.next);
+        if (!step) throw new ReadingReportError('unavailable');
+        checkpoint = page.next ? step : null;
+        const primary = results.length === 0;
+        const through = primary ? end : otherEnd;
+        add(page, primary ? range : other);
         examined += BigInt(page.examined);
         if (page.next !== null) {
           query.cursor = page.next;
           return null;
         }
-        if (end && query.cohort === 'read' && query.year < end.year) {
-          queries[0] = { ...selected, year: query.year + 1 };
+        if (through && query.cohort === 'read' && query.year < through.year) {
+          // Only the primary period requests private titles for image review.
+          queries[0] = { ...(primary ? selected : base), year: query.year + 1 };
           return null;
         }
         results.push(current.finish());
@@ -490,6 +515,7 @@ export function createReadingReport(options: ReadingReportOptions) {
           chart,
           revision,
           ...(range ? { range } : {}),
+          ...(other ? { compareRange: other } : {}),
           ownedAndFinished: finished ? String(intersection) : null,
           purchasedAndFinished: finished ? String(purchased) : null,
           unknownPurchaseAndFinished: finished ? String(unanswered) : null,

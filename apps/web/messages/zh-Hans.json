@@ -10665,6 +10665,8 @@
   "library_portrait_values": "表格",
   "library_portrait_selection": "选中的书",
   "library_portrait_chart_unknown": "此图表没有已知数据。",
+  "library_portrait_other_range": "另一段日期",
+  "library_portrait_distinct_ranges": "请选择两个不同的日期范围。",
   "library_portrait_range": "日期范围",
   "library_portrait_from": "从",
   "library_portrait_through": "至（含当天）",

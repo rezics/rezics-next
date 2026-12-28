@@ -10665,6 +10665,8 @@
   "library_portrait_values": "表",
   "library_portrait_selection": "選択した本",
   "library_portrait_chart_unknown": "このグラフに表示できる既知の値はありません。",
+  "library_portrait_other_range": "別の期間",
+  "library_portrait_distinct_ranges": "異なる期間を2つ選んでください。",
   "library_portrait_range": "期間指定",
   "library_portrait_from": "開始日",
   "library_portrait_through": "終了日（当日を含む）",

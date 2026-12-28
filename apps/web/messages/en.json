@@ -10665,6 +10665,8 @@
   "library_portrait_values": "Table",
   "library_portrait_selection": "Selected books",
   "library_portrait_chart_unknown": "No known values for this chart.",
+  "library_portrait_other_range": "Another date range",
+  "library_portrait_distinct_ranges": "Choose two different date ranges.",
   "library_portrait_range": "Date range",
   "library_portrait_from": "From",
   "library_portrait_through": "Through",

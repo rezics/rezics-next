@@ -6,6 +6,7 @@ import {
   readingReportReader,
   type ReadingObservation,
   type ReadingReportPage,
+  type ReadingReportQuery,
 } from '@rezics/client/reading-report';
 import { json, recordingClient } from './recording-client.ts';
 
@@ -87,6 +88,46 @@ test('a range spans New Year, counts rereads, and intersects only matching ident
   });
   expect(report.series[1]).toMatchObject({ cohort: 'owned', books: '4', pages: null, seconds: null });
   expect(report).toMatchObject({ ownedAndFinished: '2', purchasedAndFinished: '1', unknownPurchaseAndFinished: '1' });
+});
+
+test('two intervals can start in the same year without sharing dates, titles or a cursor', async () => {
+  const range = { from: '2026-01-01', through: '2026-01-15' };
+  const compareRange = { from: '2026-12-31', through: '2027-01-01' };
+  const walk = createReadingReport({ year: 2026, range, compareRange, reviewBooks: true });
+  const signal = new AbortController().signal;
+  const reader = async (query: ReadingReportQuery) => {
+    const { year, titles } = query;
+    const rows =
+      year === 2026
+        ? [
+            row('january', { month: 1, day: 15, title: titles ? 'Book in January' : null }),
+            row('december', { month: 12, day: 31, title: titles ? 'Book in December' : null }),
+            row('uncertain', { month: 1 }),
+          ]
+        : [row('january', { month: 1, day: 1 }), row('outside', { month: 1, day: 2 })];
+    return page(rows, { year });
+  };
+  const seen: [number, string | undefined][] = [];
+  const step = () =>
+    walk.step((query) => {
+      seen.push([query.year, query.titles]);
+      return reader(query);
+    }, signal);
+  expect(await step()).toBeNull();
+  expect(await step()).toBeNull();
+  const report = await step();
+  expect(seen).toEqual([
+    [2026, 'show'],
+    [2026, undefined],
+    [2027, undefined],
+  ]);
+  expect(report?.series.map(({ books, streak, unallocatedDays }) => [books, streak, unallocatedDays])).toEqual([
+    ['1', 1, '1'],
+    ['2', 2, '1'],
+  ]);
+  expect(report?.review?.entries.map(({ label }) => label)).toEqual(['Book in January']);
+  expect(() => createReadingReport({ year: 2026, range, compareRange: range })).toThrow();
+  expect(() => createReadingReport({ year: 2026, compareRange })).toThrow();
 });
 
 test('retry resumes the failed cursor and an empty source window cannot end the report', async () => {
