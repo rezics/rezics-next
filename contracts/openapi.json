@@ -60870,6 +60870,7 @@
               "enum": [
                 "reply",
                 "mention",
+                "thread_watch",
                 "answer_change",
                 "status_change",
                 "discussion_view",
@@ -61436,6 +61437,7 @@
                       "enum": [
                         "reply",
                         "mention",
+                        "thread_watch",
                         "answer_change",
                         "status_change",
                         "discussion_view",
@@ -153064,6 +153066,13 @@
                             "properties": {
                               "availability": {
                                 "const": "available",
+                                "type": "string"
+                              },
+                              "chapterRole": {
+                                "enum": [
+                                  "main",
+                                  "bonus"
+                                ],
                                 "type": "string"
                               },
                               "kind": {
