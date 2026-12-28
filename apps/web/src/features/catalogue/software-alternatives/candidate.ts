@@ -4,7 +4,8 @@ import { pageText } from '../../pages/shared';
 import { subjectPageRealm, subjectPageTitle } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
 import { candidateContext } from '../candidate-context';
-import { releaseEvidence, releaseFileScope } from '../software-releases/file-model';
+import { releaseEvidence } from '../software-releases/file-model';
+import { releaseFileScope } from '../software-releases/file-scope';
 import {
   releaseOfSoftware,
   softwareLicense,

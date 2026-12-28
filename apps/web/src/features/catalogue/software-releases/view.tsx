@@ -14,7 +14,8 @@ import { destinationHref, SubjectLink, type Reading } from './links';
 import { ReleasePair } from './release-pair';
 import { ReleaseFiles } from './files';
 import { ReleaseDestinations } from './destinations';
-import type { FileScope, ReleaseBrowser } from './file-model';
+import type { ReleaseBrowser } from './file-model';
+import type { FileScope } from './file-scope';
 import { useReleaseHeadingFocus, useReleaseHistoryFocus } from './navigation';
 import type { SoftwareCurrent, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
 
