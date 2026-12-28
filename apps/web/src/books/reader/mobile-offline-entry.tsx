@@ -7,7 +7,8 @@ import '../../styles.css';
 import { hostedBookVisitSchema } from './address';
 import { offlineBookHref } from './offline-source';
 import { DownloadedBookChapters } from './downloaded-chapters';
-import { bridgeForNativeHost, loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
+import { bridgeForNativeHost } from './download-host';
+import { loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
 
 const root = createRoot(document.getElementById('reader')!);
 const reload = () => {

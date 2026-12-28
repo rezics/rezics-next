@@ -46,7 +46,8 @@ test('the reader restores the exact native download and lets a removal supersede
   });
 
   const { createRoot } = await import('react-dom/client');
-  const { NativeBookDownload, notifyOfflineBookChange } = await import('../src/books/reader/native-offline');
+  const { notifyOfflineBookChange } = await import('../src/books/reader/download-host');
+  const { NativeBookDownload } = await import('../src/books/reader/native-offline');
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
