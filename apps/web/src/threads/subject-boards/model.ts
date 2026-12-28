@@ -13,6 +13,7 @@ import { atlasDefinition, type AtlasReference } from '@rezics/document/atlas';
 import { atlasBlock } from '../../atlas/atlas-block';
 import type { DocumentExtensionInput } from '@rezics/editor';
 import { m } from '../../paraglide/messages.js';
+import { downloadLocalBlob } from '../../shell/local-download';
 import { classifySubjectInput } from '../../subject/pasted-reference';
 import { boardEnvelope, boardFile, boardFileLimit, boardFileVersion, reuseBoard } from './rank-file';
 
@@ -65,18 +66,19 @@ export function readInput(input: DocumentExtensionInput) {
 }
 
 export function downloadTemplate(board: SubjectBoard) {
-  downloadBoardFile(board, true);
+  downloadBoardFile(board, 'template');
 }
 
-/** Both files use the board extension contract. Only an explicit full board carries notes and placements. */
-export function downloadBoardFile(board: SubjectBoard, blank = false) {
-  const file = boardFile(board, blank, boardNames()[board.kind]);
-  const url = URL.createObjectURL(new Blob([file.content], { type: file.type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+/** The operation selects Desktop's admitted filename. Even a board named "Challenge" can be a private draft. */
+export function downloadBoardFile(board: SubjectBoard, purpose: 'editable' | 'template' | 'challenge' | 'answer') {
+  const file = boardFile(board, purpose === 'template', boardNames()[board.kind]);
+  const filename =
+    purpose === 'challenge'
+      ? m.rank_challenge_action() + '.rezics-board.json'
+      : purpose === 'answer'
+        ? m.rank_challenge_answer() + '.rezics-board.json'
+        : file.name;
+  downloadLocalBlob(new Blob([file.content], { type: file.type }), filename);
 }
 
 export async function importBoardFile(file: File): Promise<SubjectBoard> {
