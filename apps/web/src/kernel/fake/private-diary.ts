@@ -1,3 +1,4 @@
+import { readingInsightsExample } from '../../library/activity/statistics/reading-insights/story-values';
 import { watchlist, newViewing } from './film-watchlist';
 import { recordedProgressPresentation } from './library-progress-labels';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
@@ -555,6 +556,8 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const cursor = query.get('cursor');
       let rows = occurrences(state);
+      if (query.has('year') && state.scenario === 'dates-unavailable')
+        return { status: 503, code: 'dependency_unavailable', headers };
       if (query.has('year'))
         rows = rows.filter(
           (row) =>
@@ -620,6 +623,29 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: '/v1/libraryReadingInsights',
+    story: ({ request }) => {
+      if (state?.scenario !== 'undated') return;
+      const year = Number(new URL(request.url).searchParams.get('year'));
+      const failed = { status: 'failed', reason: 'dependency_unavailable' };
+      return {
+        status: 200,
+        scope: 'private_reading_insights',
+        year,
+        actions: readingInsightsExample(year).actions,
+        panels: {
+          reportedYear: { status: 'received', value: yearSummary(state, year) },
+          allTime: failed,
+          profiles: failed,
+          currentProgress: failed,
+          assessments: failed,
+        },
+        headers,
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/libraryYearlyCompletionGoal',
     story: ({ request }) => {
       if (state?.scenario !== 'undated') return;
@@ -646,13 +672,15 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/libraryReportedYearSummary',
     story: ({ request }) =>
-      state
-        ? {
-            status: 200,
-            ...yearSummary(state, Number(new URL(request.url).searchParams.get('year'))),
-            headers,
-          }
-        : undefined,
+      state?.scenario === 'dates-unavailable'
+        ? { status: 503, code: 'dependency_unavailable', headers }
+        : state
+          ? {
+              status: 200,
+              ...yearSummary(state, Number(new URL(request.url).searchParams.get('year'))),
+              headers,
+            }
+          : undefined,
   },
   {
     method: 'POST',

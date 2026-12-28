@@ -59,6 +59,8 @@ export function PrivateDiaryPage({
   const allowed = useOperation('progress_session.list');
   const shelfAllowed = useOperation('library_entry.list');
   const canOpenSession = useOperation('progress_session.read');
+  const canReadJournal = useOperation('progress_session_journal.read');
+  const canUpdateJournal = useOperation('progress_session_journal.update');
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -424,7 +426,7 @@ export function PrivateDiaryPage({
             <Button
               type="button"
               variant="outline"
-              className="ui-control"
+              className="ui-control h-auto max-w-full whitespace-normal"
               disabled={closing}
               onClick={() => void closeDiary(activeCloseRetry ? activeCloseRetry.destination : report?.href)}
             >
@@ -495,7 +497,7 @@ export function PrivateDiaryPage({
             search={diaryRouteSearch({ review: review ? undefined : 'undated', returnTo: currentReturn })}
             className={buttonVariants({ variant: 'link', className: 'ui-control whitespace-normal text-start' })}
           >
-            {review ? m.library_diary_all_time() : m.library_diary_undated()}
+            {review ? m.library_diary_undated_all() : m.library_diary_undated()}
           </Link>
         </form>
       ) : null}
@@ -507,7 +509,12 @@ export function PrivateDiaryPage({
         <ReadingWorkspace
           periodContext={
             review ? (
-              <p className="text-sm text-muted-foreground">{m.library_diary_undated_help()}</p>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>{m.library_diary_undated_scope()}</p>
+                {visiblePage && canOpenSession && canReadJournal && canUpdateJournal && !unreadable ? (
+                  <p>{m.library_diary_undated_help()}</p>
+                ) : null}
+              </div>
             ) : routeNavigationAvailable && authorizedLoad ? (
               <ReadingPeriod
                 address={address}
@@ -535,13 +542,15 @@ export function PrivateDiaryPage({
                   </div>
                   {review && page ? (
                     <>
-                      <p className="text-sm">
-                        {m.library_diary_undated_page({
-                          matches: visiblePage.occurrences.length,
-                          total: page.occurrences.length,
-                        })}
-                      </p>
-                      {unreadable ? (
+                      {!unreadable || visiblePage.occurrences.length ? (
+                        <p className="text-sm">
+                          {m.library_diary_undated_page({
+                            matches: visiblePage.occurrences.length,
+                            total: page.occurrences.length,
+                          })}
+                        </p>
+                      ) : null}
+                      {unreadable && visiblePage.occurrences.length ? (
                         <p role="status" className="text-sm">
                           {m.library_diary_undated_unavailable()}
                         </p>
@@ -565,11 +574,13 @@ export function PrivateDiaryPage({
                 {visiblePage.occurrences.length === 0 ? (
                   <EmptyState
                     title={
-                      review
-                        ? m.library_diary_undated_empty()
-                        : address.startAt
-                          ? m.library_diary_anchor_missing()
-                          : m.library_diary_page_empty()
+                      unreadable
+                        ? m.library_diary_undated_unavailable()
+                        : review
+                          ? m.library_diary_undated_empty()
+                          : address.startAt
+                            ? m.library_diary_anchor_missing()
+                            : m.library_diary_page_empty()
                     }
                     headingLevel={3}
                     density="compact"
