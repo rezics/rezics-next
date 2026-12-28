@@ -30,6 +30,13 @@ checks a placement against the chapter, holder and Context for the present reade
   retires the previous command and preview. Changing the set of stops starts a new draft.
   **Club assignment** takes its text only from the reviewed comparison. The private title,
   account, internal coordinates and progress stay out of the clipboard.
+  [Plan a meeting](plan/meeting.tsx) uses the paged Realm picker, then repeats the same
+  public placement check for up to eight selected windows. Store just one offer per current
+  browser reader in memory, with two edition choices and the assignment. Only a random
+  handle travels in history state. The manager editor checks the reader, locale and Realm,
+  consumes the handle and adds one draft at a time. The [ordinary schedule save](../../../../../docs/library/realm-clubs.md#personal-agents)
+  owns publication. For a split example use **Translations · plan a meeting in Readers Across Languages**
+  and look up `readers-realm`.
 - [The file](plan/contract.ts) contains `format: "rezics.reading-plan/1"` and one to thirteen
   ordered coordinates. A selected language needs both its tag and the publication statement.
   The browser rejects extra fields, malformed references, invalid UTF-8
@@ -43,7 +50,8 @@ checks a placement against the chapter, holder and Context for the present reade
   Never scan intervening pages or move to a similarly numbered chapter. Public readers get
   the admitted placement without another reader’s choices.
 - [Change edition](plan/change-edition.tsx) reads one inverse window at a time after explicit
-  opening. The subject stays fixed. Check the selected statement again on save. Keep the
+  opening. Each placement in that window gets its own direct link before a replacement
+  is chosen. These links cost no further reads until opened. The subject stays fixed. Check the selected statement again on save. Keep the
   curator note and any admitted episode evidence. A new holder needs its own language
   and series evidence. For a language-specific stop, only the selected candidate incurs one
   publication read. Require its own statement for the same exact tag before confirmation.

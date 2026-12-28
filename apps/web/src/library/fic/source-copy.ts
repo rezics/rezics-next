@@ -2,6 +2,10 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 export const sourceCopy = {
   en: {
+    thanks: 'Draft a thank-you',
+    greeting: 'Thank you for writing this story!',
+    personal:
+      'Add your own thoughts. Leave out names, quotes from the group and ratings. Copy only what you want to share on the original site. This draft is temporary.',
     open: 'Read on the original site',
     info: 'Opens a new tab. Your progress stays the same.',
     bad: 'Use a direct HTTPS work link without login details, a query or a fragment. You can leave it blank.',
@@ -18,6 +22,9 @@ export const sourceCopy = {
     verify: 'Check the destination again',
   },
   'zh-Hans': {
+    thanks: '起草感谢留言',
+    greeting: '谢谢你写下这个故事！',
+    personal: '请写下自己的感受，略去姓名、群聊原话和评分。只复制愿意在原站分享的内容。草稿仅临时保留。',
     open: '去原站阅读',
     info: '新标签页打开，阅读进度不变。',
     bad: '请用直达作品的 HTTPS 链接，去掉登录信息、查询参数和锚点。也可以留空。',
@@ -34,6 +41,9 @@ export const sourceCopy = {
     verify: '重新核对目的地',
   },
   'zh-Hant': {
+    thanks: '草擬感謝留言',
+    greeting: '謝謝你寫下這個故事！',
+    personal: '請寫下自己的感想，略去姓名、群組原話和評分。只複製願意在原站分享的內容。草稿僅暫時保留。',
     open: '前往原站閱讀',
     info: '在新分頁開啟，閱讀進度不變。',
     bad: '請用直達作品的 HTTPS 連結，去掉登入資訊、查詢參數和錨點。也可留空。',
@@ -50,6 +60,10 @@ export const sourceCopy = {
     verify: '重新核對目的地',
   },
   ja: {
+    thanks: 'お礼の下書き',
+    greeting: 'この物語を書いてくださってありがとうございます！',
+    personal:
+      '名前やグループの発言、評価を省き、自分の感想を書いてください。発表元で共有したい文章だけをコピーできます。下書きは一時的です。',
     open: '発表元で読む',
     info: '新しいタブで開きます。進捗は変わりません。',
     bad: 'ログイン情報、パラメーター、フラグメントのない作品の HTTPS リンクを入力するか、空欄にしてください。',
@@ -66,6 +80,10 @@ export const sourceCopy = {
     verify: '行き先を再確認',
   },
   ko: {
+    thanks: '감사 인사 초안',
+    greeting: '이 이야기를 써 주셔서 감사합니다!',
+    personal:
+      '이름, 모임에서 나온 발언, 평점은 빼고 내 감상을 적으세요. 원문 사이트에 공유할 내용만 복사하세요. 초안은 임시로 유지됩니다.',
     open: '원문 사이트에서 읽기',
     info: '새 탭에서 열려요. 진도는 바뀌지 않아요.',
     bad: '로그인 정보, 쿼리, 앵커가 없는 작품의 직접 HTTPS 링크를 쓰거나 비워 두세요.',
@@ -82,6 +100,10 @@ export const sourceCopy = {
     verify: '링크 다시 확인',
   },
   de: {
+    thanks: 'Dank entwerfen',
+    greeting: 'Danke für diese Geschichte!',
+    personal:
+      'Schreib deine eigenen Gedanken ohne Namen, Gruppenzitate oder Bewertungen. Kopiere nur das, was du auf der Originalseite teilen willst. Der Entwurf ist vorübergehend.',
     open: 'Auf der Originalseite lesen',
     info: 'Neuer Tab. Dein Fortschritt bleibt gleich.',
     bad: 'Direkten HTTPS-Link ohne Anmeldedaten, Abfrage oder Fragment eintragen oder leer lassen.',
@@ -98,6 +120,10 @@ export const sourceCopy = {
     verify: 'Ziel erneut prüfen',
   },
   fr: {
+    thanks: 'Préparer un remerciement',
+    greeting: 'Merci pour cette histoire !',
+    personal:
+      'Écrivez vos impressions sans noms, citations du groupe ni notes. Copiez seulement le texte à partager sur le site d’origine. Le brouillon est temporaire.',
     open: 'Lire sur le site d’origine',
     info: 'Nouvel onglet. Votre avancée reste intacte.',
     bad: 'Lien HTTPS direct sans identifiants, paramètres ni fragment. Facultatif.',
@@ -114,6 +140,10 @@ export const sourceCopy = {
     verify: 'Revérifier la destination',
   },
   es: {
+    thanks: 'Redactar agradecimiento',
+    greeting: '¡Gracias por escribir esta historia!',
+    personal:
+      'Añade tu opinión sin nombres, citas del grupo ni puntuaciones. Copia solo lo que quieras compartir en la web original. El borrador es temporal.',
     open: 'Leer en el sitio original',
     info: 'Nueva pestaña. Tu avance no cambia.',
     bad: 'Usa un enlace HTTPS directo sin credenciales, parámetros ni fragmento. Puedes dejarlo en blanco.',

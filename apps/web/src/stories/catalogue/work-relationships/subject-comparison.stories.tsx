@@ -22,6 +22,8 @@ import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { longSerial, prepareLongSerial } from '../../../kernel/fixtures/classic-books';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
+import { prepareReadingClub } from '../../../kernel/fake/realm-club';
+import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import {
   fieldnotes,
@@ -379,12 +381,16 @@ function observeVisit(context: PageStoryContext) {
   };
 }
 
-function editionContents(prepare: () => () => void, visitor: 'Signed Out' | 'Signed In' = 'Signed Out') {
+function editionContents(
+  prepare: () => () => void,
+  visitor: 'Signed Out' | 'Signed In' = 'Signed Out',
+  accountId: string = catalogueContributor,
+) {
   prepareLongSerial();
   return (
     <PageStory
       visitor={visitor}
-      {...(visitor === 'Signed In' && { accountId: catalogueContributor, credentialMode: 'session' as const })}
+      {...(visitor === 'Signed In' && { accountId, credentialMode: 'session' as const })}
       onReady={observeVisit}
       prepareFixture={prepare}
       audienceFixture="classic"
@@ -426,6 +432,23 @@ function prepareComparisonPlan() {
 export const ChapterSelection: Story = {
   name: 'Translations · compare one chapter with both entries numbered 3 as a member',
   render: () => editionContents(prepareComparisonPlan, 'Signed In'),
+};
+
+export const ClubMeeting: Story = {
+  name: 'Translations · plan a meeting in Readers Across Languages',
+  render: () =>
+    editionContents(
+      () => {
+        const releasePlan = prepareComparisonPlan();
+        const releaseClub = prepareReadingClub();
+        return () => {
+          releaseClub();
+          releasePlan();
+        };
+      },
+      'Signed In',
+      realmSettingsOwnerId,
+    ),
 };
 
 function extendPlan(scenario: Parameters<typeof prepareExistingPlan>[0], withdrawn = false): Story {

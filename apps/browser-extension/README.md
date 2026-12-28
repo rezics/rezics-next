@@ -128,6 +128,13 @@ window and tab in memory. Never read the page or title, strip parameters, contac
 and lost access. Cancel pending work on exit. Download only [`ficLinkFile`](../../packages/operations/src/fic-source.ts)
 via local JSON. The `rezics-fic-link-v1` record holds format and source. A request cannot confirm a disk write.
 
+**Send link to Fic** reuses the [Studio transfer](src/studio.ts) with the existing optional
+Web site grant. Recheck the source after permission and before dispatch. Poll at most 40 times
+for the mounted Fic file input in the new tab. Require the exact destination and same document
+at delivery. Supply just the validated link file in memory. A redirect, changed source or
+cancelled review cannot authorize delivery. The reader still names and saves the version.
+The simulated [Fic link story](src/stories/capture/fic-link.stories.tsx) never requests Chrome access.
+
 **Open Fic import** opens `/collections?view=fic&task=transfer` at the configured Web origin and supported
 locale. The reader selects, reviews and saves the file separately. No extension storage, new grant or
 background listener. Closing Connect leaves the file for manual removal.

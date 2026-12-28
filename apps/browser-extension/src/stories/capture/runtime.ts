@@ -41,6 +41,10 @@ export function createCapture(record: (message: string) => void, options: Option
     return false;
   }
   return {
+    async sendToFic(source, current) {
+      if (!(await current())) throw new Error('Source changed');
+      record('Fic draft · ' + source);
+    },
     readFicTab,
     readPage,
     readerSize: () => size,

@@ -53,7 +53,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Choose Link for Fic. Compare the exact JSON in the simulated download with the separate Web destination. The page and downloads are fictional. In Changed address, the source moves to chapter nine when you request the file. Review it again before downloading.',
+          'Choose Link for Fic. Send the reviewed link to the simulated Fic draft or compare the downloaded JSON. In Changed address, the source moves to chapter nine on recheck. Review it again before sending or downloading.',
       },
     },
   },

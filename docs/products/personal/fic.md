@@ -68,6 +68,11 @@ to open it as well. **Peek once** lets you look early. Saving, peeking, pausing 
 finishing send nothing to the group. Choose **Reply in this Realm** and review the text
 if you want to answer. Use **Private note** for thoughts you want to keep to yourself.
 
+For the author, open a saved version with a story link and choose **Draft a thank-you**.
+Only a greeting is filled in. Add your own thoughts, leaving out names, group remarks and
+ratings. Use **Read on the original site** to check the chapter. **Copy text** copies just
+your draft. You decide whether to paste and post it there. Leaving the record can clear it.
+
 ## Find it again
 
 **My shelf** includes paused and stopped readings. Open a version to update progress,
@@ -124,7 +129,7 @@ can explain a difference. Check these entries yourself.
 left before saving. Covered versions skip comparison and can still be selected. Cancel an
 unfinished check to go back to your choices. Run it again after edits elsewhere.
 
-A single link file from Connect opens **Keep one for later**. Check the address and
+A [direct transfer or link file from Connect](../applications/connect.md#take-a-story-link-to-fic) opens **Keep one for later**. Check the address and
 give the story a name before saving.
 
 ## Authors and source reports

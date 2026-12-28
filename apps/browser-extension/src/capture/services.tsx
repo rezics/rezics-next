@@ -1,3 +1,4 @@
+import { sendToFic } from '../studio';
 import { createContext, useContext } from 'react';
 import type { ClipTemplate } from '@rezics/web-clipper';
 import { listSelections, saveSelection, reopenSelection, forgetSelection } from './kept-highlights';
@@ -7,6 +8,7 @@ import { choices, listDiscussions, search } from './lookup';
 import { copyAnnotation, getClip, listClips, scanClips, updateClip, readSelection, listSets, writeSet } from './saved';
 
 const browser = {
+  sendToFic,
   readFicTab,
   readPage,
   readerSize: () => localStorage.getItem('connect.reader.size'),
