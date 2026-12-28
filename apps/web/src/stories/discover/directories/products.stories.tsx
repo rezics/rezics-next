@@ -4,6 +4,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
+import {
+  knowledgeCreateAccount,
+  knowledgeCreateAdmission,
+  prepareKnowledgeCreateFixture,
+} from '../../../kernel/fake/knowledge-create-entry';
+import { prepareNotebookDirectory } from '../../../kernel/fake/knowledge-notebook-directory';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
 import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
@@ -166,6 +172,41 @@ export const Member: Story = {
     <PageStory visitor="Signed In" credentialMode="session" path={productsPath} prepareFixture={privateFiles} />
   ),
 };
+
+function writingTools() {
+  const release = directories();
+  const requests = prepareStoryServerRequests();
+  const notebooks = prepareNotebookDirectory({ shared: false });
+  const writing = prepareKnowledgeCreateFixture(true);
+  return () => {
+    writing();
+    notebooks();
+    requests();
+    release();
+  };
+}
+
+export const WritingShortcuts: Story = {
+  parameters: {
+    admitted: [...knowledgeCreateAdmission, 'knowledge_notebook.owned_list', 'knowledge_notebook.metadata'],
+    docs: {
+      description: {
+        story:
+          'Choose Dialogue and New private note in Shortcuts. Open Dialogue, then use its Products menu to start a private page.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path={productsPath}
+      prepareFixture={writingTools}
+    />
+  ),
+};
+
 export const UnavailableGuides: Story = {
   render: () => <PageStory visitor="Signed Out" path={productsPath} prepareFixture={unavailableDirectory} />,
 };

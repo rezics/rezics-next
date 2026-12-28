@@ -485,6 +485,8 @@ can still reject a write independently of these limits.
 
 ## Read later
 
+[Choosing the next copy](../../docs/research/product-visits/readinginbox.md) compares two articles with the same address.
+
 In **Web clipper → New clip**, preview a passage, article or site template.
 Check **Add to Read later** before saving. Under **Saved → All clips**,
 use the bookmark with a plus beside any saved text to add it directly.

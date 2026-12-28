@@ -4,6 +4,20 @@ Open [Products](../routes/products.tsx) at `/products`. Tab moves through the
 choices. Enter opens one. Use a section shortcut to move the focus without
 adding a stop to Back. A lock marks a choice that requires sign-in.
 
+## Choose shortcuts
+
+Open **Shortcuts** on the unfiltered page. Search by product or task, add up
+to six links, move the most useful one to the top and choose **Save**. Open
+Dialogue, then use the grid next to its name to start **New private note**.
+To restore the usual menu, remove your shortcuts and save.
+
+These [shortcuts](shortcuts.tsx) belong to one browser on this site. Guests
+and each signed-in account have separate choices. Only [directory
+destinations](shortcut-links.tsx) can become links. The [store](shortcut-store.ts)
+keeps their stable addresses in order. Clearing site data clears the choices.
+The [menu comparison](../../../../docs/research/product-visits/toolpins.md)
+explains which actions belong here.
+
 ## Find a tool
 
 Choose the search field at the top or press **Ctrl+K** (**Command+K** on Mac).
@@ -11,7 +25,7 @@ With **This page** selected, enter a product, task, source or format and press
 Enter. Try **study cards**, **research table** or **CSV**. To look up published
 content, switch to the wider search.
 
-- **Writing** includes Journal, Templates, notebooks, tables and drafts.
+- **Writing** includes New private note, Journal, Templates, notebooks, tables and drafts.
 - **Reading** takes you to books, saved passages and loans. For study cards,
   open **Account bookmarks**, then choose **Study cards**. Start a
   [Reading plan](../library/collections/README.md#chapter-plans) from a work or a file.

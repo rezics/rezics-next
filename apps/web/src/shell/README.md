@@ -26,7 +26,8 @@ while private notebook documents belong to Notes. A Zone keeps its own identity 
 The private Lists page at `/collections/mine` never publishes public reading metadata.
 Product identity conveys no permission. For installed windows see [Browser installation](../../docs/installation.md).
 
-The localized name links to the product start. The Products menu offers two related starts, All products and REZICS Home.
+The localized name links to the product start. The Products menu shows [chosen shortcuts](../products/README.md#choose-shortcuts)
+first, then related starts without repeats, All products and REZICS Home.
 Use `ShellPathLink` for these exits so the router can apply departure guards and select the destination origin.
 Start links carry no document, selection or query. The directory restores focus to the chosen link on Back.
 Use `productName`, `productPaths` and [productIcons](product-icons.ts) for the same labels, links and marks elsewhere.

@@ -18,6 +18,7 @@ import {
   LockKeyhole,
   MessagesSquare,
   Newspaper,
+  NotebookPen,
   NotebookTabs,
   Rss,
   Table2,
@@ -66,6 +67,12 @@ function tasks(locale: Locale) {
   const notes = productName('notes', locale);
   return {
     writing: [
+      task('/knowledge/new', m.knowledge_private_create_kind({}, o), NotebookPen, {
+        search: { destination: 'notebook' },
+        via: notes,
+        privateAction: true,
+        terms: 'blank page first draft',
+      }),
       task(productPaths.notes, m.rw_knowledge_notebooks({}, o), NotebookTabs, {
         search: { view: 'notebooks' },
         privateAction: true,

@@ -608,9 +608,16 @@ want to include, then download the .txt file. Keep it private. In Notes, choose
 **Import & export** → **Import files**, review the text and save it as a private memo.
 Copy the comparison address from the memo into your browser to check the sources again.
 
-To keep your interpretation, sign in, state your claim and mark each source
-**Supports**, **Challenges** or **Inconclusive**. Write your conclusion and review the
-evidence. **Continue in a private note** opens a draft under the first source’s
+To compare another claim without losing this one, choose **Projects on this
+device → Save as project** and give it a name. Mark each source **Supports**,
+**Challenges** or **Inconclusive** and write your conclusion. Start a **New
+blank project** for the second claim. When you return to the first one, choose
+**Open and check sources** and review your previous assessments. On a shared
+browser, anyone using the guest profile can read guest projects. Account
+projects are separate. Clearing site data removes [local projects](../../../apps/web/src/knowledge/public-reading.md#keep-projects-on-this-device).
+
+To put your interpretation in a notebook, sign in and review the evidence.
+**Continue in a private note** opens a draft under the first source’s
 Subject. Choose an unshared notebook, check the title and references, then choose
 **Confirm location** and **Save**. Anyone you later share the notebook with can
 read the saved note.

@@ -21,6 +21,7 @@ import { TaskLinks, taskAddresses, taskSections } from './tasks';
 import { importChoices } from './import-choices';
 import { ImportLinks } from './imports';
 import { TopicGuides } from './guides';
+import { ProductShortcuts } from './shortcuts';
 import type { ProductSites } from './sites';
 
 // Group related tasks in reading order, with one link and one example per product.
@@ -233,7 +234,8 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
         }}
       />
       {showJumps && (
-        <div className="grid grid-cols-2 items-center justify-items-start gap-x-3 text-sm font-medium @min-[22rem]:flex @min-[22rem]:flex-wrap @min-[30rem]:gap-x-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium @min-[30rem]:gap-x-5">
+          {!query && <ProductShortcuts locale={locale} />}
           {groups.map((group) => (
             <a
               key={group}

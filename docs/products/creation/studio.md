@@ -139,6 +139,12 @@ book, then **Find in drafts**. Enter a word or phrase and choose **Search**. Stu
 saved chapter text, including drafts outside the outline. Use **Continue search** to read
 further. Two chapters with the same title have separate excerpts and document references.
 
+To work through a repeated phrase across chapters, choose **Review in order**.
+Use **Keep and next** for a deliberate repetition. For a correction, edit the
+passage and choose **Save draft**. Check the matches again if the chapter
+changed. [Review progress](../../../apps/web/src/studio/manuscript-contract.md#review-in-order)
+lasts for this search.
+
 Choose an excerpt to select the words in the latest draft. If the version changed, check the
 new text before editing. **Save draft** keeps your revision private. Use the back arrow to
 return to your search. Search again after a save. To put the new version in the book, open

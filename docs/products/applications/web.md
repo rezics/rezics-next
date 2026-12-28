@@ -13,6 +13,12 @@ Open **Products** at `/products` or go straight to one of these pages. Use **Hel
 links** to copy a starting address in your language. A start link opens a workspace.
 To show someone your own work, use its sharing controls.
 
+Visit **Products → Shortcuts** to put up to six links in the grid menu next
+to a workspace name. Try **My tasks**, **New private note** and **Account
+bookmarks**. Move them into the order you use them and choose **Save**.
+These choices stay in this browser on this site. Each account and the guest
+have separate menus.
+
 In **Products**, type a task in the search field with **This page** selected,
 then press Enter. Try **Journal** to write about today or
 [**My tasks**](../personal/knowledge.md#finish-a-checklist) to check off a line

@@ -11,9 +11,9 @@ See [Products](../apps/web/src/routes/products.tsx) (`/products`), [first visits
 | [Notes](products/personal/knowledge.md) `/knowledge` | Capture without a title or account. Keep selected memos in this browser | Copy them to your account or take a file. [Assemble a page](products/personal/knowledge.md#write-in-a-notebook) from up to ten saved memos before choosing a notebook |
 | [Studio](products/creation/studio.md) `/studio` | Sign in to start a private Book | In [Manuscript overview](products/creation/studio.md#manuscript-overview), resume a draft, check its placement or review a correction |
 | [Dialogue](products/personal/conversations.md) `/studio/conversations` | Select messages locally. In **Review TXT**, [find missed names](research/product-visits/residual.md) | Guests can export. Sign in to save privately, preview publication or cite a reply. Withdrawal keeps the draft |
-| [Research](knowledge/references.md) `/knowledge/research` | Check a claim against passages | Share sources or review findings for a private notebook |
+| [Research](products/personal/knowledge.md#follow-the-evidence) `/knowledge/research` | Check a claim against passages | Name a project on this device, reopen its sources or review findings for a private notebook |
 | [Compare](products/knowledge/analytics.md) `/catalogue/compare` | Find by title, ID or link | Reopen in order, trace differences or export values |
-| [Cite](products/knowledge/cite.md) `/cite` | Mark pages or times in editions or recordings | Reorder, reopen or send CSL-JSON to a reference manager |
+| [Cite](products/knowledge/cite.md) `/cite` | Mark pages or times in editions or recordings | [Reorder chapters](products/knowledge/cite.md#arrange-citations-by-chapter), review the bibliography or send CSL-JSON to a reference manager |
 | [Lists](products/personal/collections.md) `/collections` | Follow an order or start a private guide in My lists | Return to an occurrence. Preview and check saved edits |
 | [Rank](products/community/boards.md) `/rank` | Build or adapt a board | Save locally, exchange files or images, compare orders or draft a discussion |
 | [Worlds](products/knowledge/atlas.md) `/atlases` | Explore or make a private story map | Revisit a sheet, preview or share a released place at its story time |
@@ -74,6 +74,7 @@ author feeds and reading positions.
 
 In [Products](../apps/web/src/routes/products.tsx), [search by task](research/product-visits/findtool.md) or browse workspaces, **Writing**, **Reading**,
 **Community** and **Topic guides**. Filter **Imports** by source or format.
+Choose [Shortcuts](../apps/web/src/products/README.md#choose-shortcuts) to put frequent actions in the Products menu.
 Receiving tools check files and access. Products reads no shelves, drafts or subscriptions.
 
 [Compare clients and shared products](research/index/product-visits.md). [Challenge each decision](research/product-visits/replacement.md).
