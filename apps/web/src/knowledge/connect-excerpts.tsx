@@ -20,6 +20,23 @@ function find(text: string, phrase: string) {
   return starts;
 }
 
+// Changing an unfocused selection leaves the textarea at the previous occurrence.
+// Measure the wrapped prefix at the same width without stealing focus from Find.
+function locate(input: HTMLTextAreaElement, start: number, end: number) {
+  input.setSelectionRange(start, end);
+  if (!start || input.scrollHeight <= input.clientHeight) {
+    input.scrollTop = 0;
+    return;
+  }
+  const measure = input.cloneNode(false) as HTMLTextAreaElement;
+  measure.value = input.value.slice(0, start + 1);
+  measure.style.cssText = `position:absolute;visibility:hidden;width:${input.clientWidth}px;height:0;min-height:0;overflow:hidden`;
+  input.after(measure);
+  const offset = measure.scrollHeight;
+  measure.remove();
+  input.scrollTop = offset - input.clientHeight / 2;
+}
+
 // Native selection uses UTF-16. Show one-based inclusive character numbers in the note.
 function characters(text: string) {
   let count = 0;
@@ -29,7 +46,7 @@ function characters(text: string) {
 
 function context(text: string, { start, end }: Span) {
   return (
-    <p dir="auto" className="whitespace-break-spaces border-s-2 border-primary ps-3 leading-relaxed">
+    <p dir="auto" className="whitespace-normal border-s-2 border-primary ps-3 leading-relaxed">
       {start > 48 && '…'}
       {text.slice(Math.max(0, start - 48), start).replace(/^[\uDC00-\uDFFF]/, '')}
       <mark className="bg-primary text-primary-foreground">
@@ -73,14 +90,21 @@ export function ConnectExcerpts({
     findBox.current?.focus();
   }, []);
   useLayoutEffect(() => {
-    field.current?.setSelectionRange(match ?? 0, match === undefined ? 0 : match + phrase.length);
+    if (field.current) locate(field.current, match ?? 0, match === undefined ? 0 : match + phrase.length);
   }, [match, phrase]);
 
   function reveal(range: Span) {
     select(range);
     const input = field.current!;
     input.focus();
-    input.setSelectionRange(range.start, range.end);
+    locate(input, range.start, range.end);
+  }
+
+  function step(by: number) {
+    if (starts[current + by] === undefined) return;
+    move(current + by);
+    select(undefined);
+    findBox.current?.focus();
   }
 
   function add() {
@@ -118,7 +142,12 @@ export function ConnectExcerpts({
               select(undefined);
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                step(event.key === 'ArrowDown' ? 1 : -1);
+              }
+              if (event.key === 'Enter') {
                 event.preventDefault();
                 if (match !== undefined) reveal({ start: match, end: match + phrase.length });
               }
@@ -148,10 +177,7 @@ export function ConnectExcerpts({
                 title={label}
                 aria-label={label}
                 disabled={starts[current + by] === undefined}
-                onClick={() => {
-                  move(current + by);
-                  select(undefined);
-                }}
+                onClick={() => step(by)}
               >
                 {by === 1 ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
               </Button>
