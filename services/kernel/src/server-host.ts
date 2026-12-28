@@ -46,7 +46,6 @@ import { createCommerceWork } from './commerce/enqueue.ts';
 import { createWorkClient } from './work/client.ts';
 import { readContentConfig } from './content/config.ts';
 import type { ContentRuntime } from './content/runtime.ts';
-import type { NativeAuthorErasureWorkflows } from './content/operation-contract.ts';
 import { configureReceiptKeys, configuredReceiptKeys, readReceiptKeyRing } from './command/receipt-key.ts';
 import {
   createKernelCreditSearchSource,
@@ -326,13 +325,16 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
   let workClient: ReturnType<typeof createWorkClient> | undefined;
+  type NativeAuthorErasureWorkflows = NonNullable<ContentRuntime['workflows']>;
   let contentWorkflows: Promise<NativeAuthorErasureWorkflows> | undefined;
   let shelfTitleAccess: Access | undefined;
   const workflows = (): Promise<NativeAuthorErasureWorkflows> =>
     (contentWorkflows ??= (async () => {
-      // Keep Sharp and the worker implementation out of API startup. This
-      // status/enqueue adapter is loaded only if an operation route uses it.
-      const [{ createContentOperationClient }, client] = await Promise.all([import('./content/work.ts'), workClient!]);
+      // Load the client on first use. A status request never registers worker jobs.
+      const [{ createContentOperationClient }, client] = await Promise.all([
+        import('./content/operation-client.ts'),
+        workClient!,
+      ]);
       return createContentOperationClient({ pool, client, clock: defaults.clock });
     })());
   const operationWorkflows: NativeAuthorErasureWorkflows = {

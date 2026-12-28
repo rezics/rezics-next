@@ -24,6 +24,8 @@ export const CONTENT_QUEUES = {
   subjectReactionMerge: 'effects',
 } as const;
 
+export const CONTENT_OPERATION_PROGRESS = 'content.authorErasure.progress';
+
 export const MEDIA_WORK_EVENTS = {
   image: 'com.rezics.content.media.uploaded.v1',
   purge: ['com.rezics.content.media.erased.v1', 'com.rezics.content.media.rejected.v1'],

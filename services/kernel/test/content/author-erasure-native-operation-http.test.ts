@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { CONTENT_OPERATION_PROGRESS } from '../../src/content/work.ts';
-import { CONTENT_WORKFLOWS, contentWorkWorkflowId } from '../../src/content/work-contract.ts';
+import {
+  CONTENT_OPERATION_PROGRESS,
+  CONTENT_WORKFLOWS,
+  contentWorkWorkflowId,
+} from '../../src/content/work-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createAuthorErasureFixture,
