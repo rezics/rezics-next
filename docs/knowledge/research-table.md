@@ -275,23 +275,19 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 
 ## Compare and return
 
-1. Search across titles, sources, findings and answers. **Filter & sort** combines
-   an exact year and status with any property conditions. Text contains the query
-   regardless of case, choices match exactly and counts are minimums. Enter 0 to
-   find all known counts, including zero. A blank value input leaves that field unrestricted.
-2. Sort Witnesses descending. Choose Evidence under **Group by** to open the board.
-   The whole file is filtered and ordered before taking 12 results. The board groups
-   those same 12. When there are more results, each heading shows the number on this
-   page and the total matching that group. A group with zero on this page can have
-   more records on another page.
-3. Change a card with its selector, including by keyboard. Group by Status to change
-   reading progress instead. **Table** shows the same edits. A change can move a row
-   to another page or outside the filter. **Clear filters** removes filters and ordering.
-   **Undo** reverses the latest record, property or saved view change.
-4. Use **Save view** to name this comparison. Change the conditions and save another,
-   or choose a name there to update or delete it. Switch views beside search.
-   The view saved most recently opens first in the next copy. Browsing, changing
-   filters and switching layouts leave saved settings alone until you save a view.
+1. Search titles, sources, findings and answers. In **Filter & sort**, combine exact
+   year, status and choices with case-insensitive text and minimum counts. Enter 0
+   for all known counts, including zero. A blank input sets no limit.
+2. Sort Witnesses descending. **Group by → Evidence** opens a board of the same 12
+   records as **Table**, after filtering and sorting the whole file. On longer lists
+   compare page and total counts per group. Zero here can mean more on another page.
+3. Use a card selector by touch or keyboard. Group by Status to edit progress.
+   An edit in either layout can move a record off the page or out of the results.
+   **Clear filters** resets filters and order. **Undo** reverses the last record,
+   property or saved view change.
+4. Use **Save view** to name, update or delete a comparison. Switch beside search.
+   A copy opens the last view saved. Browsing and changing filters or layout leave
+   named views alone until you save.
 
 ## Find incomplete sources
 
@@ -316,29 +312,22 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 
 ## Reconcile totals
 
-1. Choose **Totals** on a table or board. Compare the number of matching
-   records with the file size. The figures cover every page of the current
-   search and filters. Checking records leaves these totals alone.
-2. Under **Summarize**, choose a count such as Witnesses, a single choice
-   such as Evidence, [a text field](#find-repeated-text) or just Records.
-   **Group by** compares those figures by Status or another choice. When an option shares a label with an empty
-   value, its number identifies the literal option.
-3. Compare the overall figure with each group. **Blank** counts unanswered
-   records. A recorded zero contributes to **Known**. A dash means no
-   recorded counts in the group. For choices, compare the frequency of
-   each option. Select an underlined number by touch or press Enter to
-   see the records behind it. A sum opens all known counts. A maximum
-   includes every tie in the current sort order.
-4. Open a title to check the source. **Discard edits** returns without a
-   change. **Apply** recalculates the figures. A correction can move a
-   record outside the group, the new maximum or the search. Use **Undo**
-   to restore it. Return to **Totals**, then **Table** or **Board** for
-   the original view and nearest remaining page.
-5. To compare with a CSV, export **Current results** and include the
-   measured property. CSV contains individual records. Keep a JSON copy
-   to preserve edits and saved views. Reopen it and choose **Totals** to
-   calculate again. The summary settings last only while the panel is open.
-   See [the passenger survey](../research/product-visits/tabletotals.md).
+1. On either layout **Totals** compares matching records across all pages with
+   the whole file. Search and filters matter. Checked rows have no effect.
+2. **Summarize** counts, choices, [text](#find-repeated-text) or Records.
+   **Group by** Status or another choice. An option number distinguishes a
+   literal choice with the same label as an empty value.
+3. Compare groups with the overall result. **Blank** counts unanswered records.
+   Zero is **Known**. A dash means no recorded counts. For choices, compare
+   option frequencies. Tap an underlined number or press Enter for its records.
+   A sum opens all known counts. A maximum shows every tie in sort order.
+4. Open a title to check the source. **Discard edits** returns unchanged.
+   **Apply** recalculates and can move a record outside its group, maximum
+   or search. **Undo** restores it. Return through **Totals** to **Table**
+   or **Board** on the nearest remaining page.
+5. For a [CSV comparison](../research/product-visits/tabletotals.md), export
+   **Current results** with the measured property. JSON keeps edits and saved
+   views. Reopen **Totals** to recalculate. Closing the panel resets its settings.
 
 ## Find repeated text
 
