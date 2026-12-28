@@ -61,10 +61,14 @@ Trace one private entry from its active slot through clear, Undo and collection.
   and up to six exact Subject reads, six outgoing relation pages, six copy pages and six session
   pages. Explicit selection replaces Everything with up to six exact status reads. Comparison
   reads a selected Subject, its optional outgoing page and work, one inverse page of four
-  editions, up to eight verification reads and up to eighteen personal pages. The maximum is
-  30 native reads. Each copy or session page selects at most six records. The Web may add one
-  queue header and one viewer-actions read. A queue page uses two header reads, one member
-  page, one viewer-actions read and up to 30 selected-book reads. No automatic refill or total.
+  editions, up to eight verification reads and up to eighteen personal pages. For each edition
+  that could still be untouched, one BASIC history probe checks the exact version index. A
+  positive answer can need one current session window on the verified parent work. Bound the
+  extra reads by twelve in Everything or an explicit selection and ten for a comparison with
+  at most five editions. The maxima are 37, 42 and 40 native reads respectively. Each copy or
+  session page selects at most six records. The Web may add one queue header and one viewer-actions
+  read. A queue page uses two header reads, one member page, one viewer-actions read and up to
+  42 selected-book reads. No automatic refill or total.
 - Growth check: exercise sparse owner pages, exact lookup and receipt replay across unrelated
   entries, editions and retained sessions. The [HTTP cases](../../test/library/full-views.test.ts)
   cover selection isolation and replay. These bounds describe source paths, without measured

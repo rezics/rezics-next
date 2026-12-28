@@ -104,6 +104,8 @@ function records(request: Request) {
       next: subjectId === japanese ? 'more-copies' : null,
       purchased: subjectId === japanese,
     });
+  if (resource === 'progressSessions')
+    return json(200, { hasVersionHistory: false, progressSessions: [], next: null });
   if (resource === 'progressSessionDiscovery')
     return json(200, {
       viewerState: 'signed_in',
@@ -159,6 +161,68 @@ test('a work keeps the recorded edition, rereads and an untouched translation se
         );
       }),
   ).toBe(true);
+});
+
+test('an edition only takes positive version evidence from the current work and keeps its own history list', async () => {
+  const reading = {
+    id: crypto.randomUUID(),
+    subjectId: work,
+    subject: summary(work),
+    versionSubjectId: english,
+    versionSubject: summary(english),
+    state: 'active',
+  };
+  const { client, sent } = recordingClient((request) => {
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname.endsWith('/progressSessions'))
+      return json(200, { hasVersionHistory: true, progressSessions: [], next: null });
+    if (pathname.endsWith('/progressSessionDiscovery') && searchParams.get('subjectId') === work)
+      return json(200, {
+        viewerState: 'signed_in',
+        progressSessions: [
+          { ...reading, id: crypto.randomUUID(), versionSubjectId: japanese, versionSubject: summary(japanese), state: 'completed' },
+          reading,
+        ],
+        next: 'older',
+      });
+    return records(request);
+  });
+  const selected = await readSelectedBooks(client, { language, subjectIds: [english] });
+  expect(selected.books[0]).toMatchObject({
+    subjectId: english, started: true, read: null, planned: true, sessions: [], sessionsNext: null,
+  });
+  const probes = sent.map((request) => new URL(request.url)).filter((url) => url.pathname.endsWith('/progressSessions'));
+  expect(probes).toHaveLength(1);
+  expect(Object.fromEntries(probes[0]!.searchParams)).toEqual({
+    subjectId: english, view: 'BASIC', checkHistory: 'VERSION', limit: '6',
+  });
+});
+
+test('an uncertain version check never certifies an edition as untouched', async () => {
+  for (const reason of ['missing', 'changed', 'unlinked', 'hidden', 'older']) {
+    const { client } = recordingClient((request) => {
+      const { pathname, searchParams } = new URL(request.url);
+      if (pathname.endsWith('/relations') && reason === 'unlinked') return json(503, {});
+      if (pathname.endsWith('/progressSessions'))
+        return json(200, {
+          ...(reason !== 'missing' && { hasVersionHistory: reason !== 'changed' }),
+          progressSessions: reason === 'changed' ? [{ subjectId: english, id: crypto.randomUUID(), state: 'active' }] : [],
+          next: null,
+        });
+      if (pathname.endsWith('/progressSessionDiscovery') && searchParams.get('subjectId') === work)
+        return json(200, {
+          viewerState: 'signed_in',
+          progressSessions: reason === 'older' ? [] : [{
+            subjectId: work, subject: summary(work), state: 'completed', versionSubjectId: english,
+            versionSubject: reason === 'hidden' ? null : summary(english),
+          }],
+          next: reason === 'older' ? 'more' : null,
+        });
+      return records(request);
+    });
+    const page = await readSelectedBooks(client, { language, subjectIds: [english] });
+    expect(page.books[0]).toMatchObject({ read: null, started: null, sessions: [] });
+  }
 });
 
 test('denied status and partial history stay unknown, and a failed work lookup keeps the exact edition', async () => {

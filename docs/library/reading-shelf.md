@@ -61,7 +61,11 @@ describes host grants, confirmation and recovery.
   an active, paused, completed or dropped status, or a retained reading session, including a
   newly opened one. Positive `read` needs a completed status or session. A negative result
   requires a known status or known absence and exhausted retained history on this Subject.
-  An older page can supply positive evidence. These fields say nothing about erased history.
+  Edition checks also ask for [history naming this version](import-goodreads.md). A positive
+  answer by itself leaves the verdict unknown. A visible session on the single verified parent
+  work can establish a start or a completion when it names this exact edition. Keep that session
+  on the work. Another translation cannot supply evidence. An older page can supply positive
+  evidence. These fields say nothing about erased history.
 - Each holding includes its revision and the owner's [purchase answer](copies.md#how-you-got-a-copy).
   `BookCandidate.purchased` uses the private summary across all owned copies of the exact Subject.
   An unanswered or unavailable result stays null unless a purchase is confirmed. Require both

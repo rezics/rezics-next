@@ -127,13 +127,18 @@ async function holdingsPage(client: KernelClient, subjectId: string, input: Wind
   return { holdings, next: data.next, ...(!input.cursor && { purchased }) };
 }
 
-async function sessionsPage(client: KernelClient, subjectId: string, input: Window) {
+async function sessionWindow(client: KernelClient, subjectId: string, input: Window) {
   const { data, status } = await client.progressSessionDiscovery.get({
     query: { subjectId, limit: historyLimit, ...(input.cursor && { cursor: input.cursor }) },
     fetch: fetchOptions(input.signal),
   });
   if (status !== 200 || !data || data.viewerState !== 'signed_in' || data.progressSessions.length > historyLimit)
     throw new BookShelfError(status);
+  return data;
+}
+
+async function sessionsPage(client: KernelClient, subjectId: string, input: Window) {
+  const data = await sessionWindow(client, subjectId, input);
   const sessions = data.progressSessions.map((row): ReadingSession => {
     if (row.subjectId !== subjectId || row.state === 'retired') throw new BookShelfError(502);
     const version = row.versionSubject;
@@ -205,6 +210,48 @@ async function readEntry(client: KernelClient, subjectId: string, signal?: Abort
   return { entryKnown: true, state: entry.state, revision: entry.revision, incarnationId: entry.incarnationId ?? null };
 }
 
+// A work session can name the edition without appearing on its direct page.
+async function editionHistory(
+  client: KernelClient,
+  { subjectId, workId }: BookIdentity,
+  direct: ReadingSession[],
+  signal?: AbortSignal,
+): Promise<'absent' | 'started' | 'completed' | null> {
+  signal?.throwIfAborted();
+  const { status, data } = await client.progressSessions.get({
+    query: { subjectId, view: 'BASIC', checkHistory: 'VERSION', limit: historyLimit },
+    fetch: fetchOptions(signal),
+  });
+  if (status !== 200 || !data) throw new BookShelfError(status);
+  // Both subject lists order by start and session ID. A changed page cannot prove absence.
+  if (
+    data.next !== null ||
+    data.progressSessions.length !== direct.length ||
+    data.progressSessions.some((row, i) =>
+      row.subjectId !== subjectId || row.id !== direct[i]?.id || row.state !== direct[i]?.state,
+    )
+  )
+    return null;
+  if (data.hasVersionHistory === false) return 'absent';
+  if (data.hasVersionHistory !== true || !workId) return null;
+
+  // The guard cannot identify the parent or the state. Only the current unique work link
+  // and an explicitly named, visible version can establish a positive. Keep its row on the work.
+  signal?.throwIfAborted();
+  const work = await sessionWindow(client, workId, signal ? { signal } : {});
+  const linked = work.progressSessions.filter(
+    (row) =>
+      row.subjectId === workId &&
+      row.subject?.id === workId &&
+      row.subject.type === 'schema:Book' &&
+      row.versionSubjectId === subjectId &&
+      row.versionSubject?.id === subjectId &&
+      row.versionSubject.type === 'bf:Instance',
+  );
+  if (linked.some((row) => row.state === 'completed')) return 'completed';
+  return linked.some((row) => row.state === 'active' || row.state === 'abandoned') ? 'started' : null;
+}
+
 async function withRecords(
   client: KernelClient,
   identity: BookIdentity,
@@ -224,16 +271,21 @@ async function withRecords(
   const started =
     !!history?.sessions.length ||
     (!!entry.state && ['in_progress', 'paused', 'dropped', 'completed'].includes(entry.state));
+  const version =
+    identity.type === 'bf:Instance' && !completed && history?.next === null
+      ? await optional(editionHistory(client, identity, history.sessions, source.signal), source)
+      : 'absent';
   const known =
     entry.entryKnown &&
     history?.next === null &&
+    version === 'absent' &&
     (entry.state === null || ['planned', 'in_progress', 'paused', 'dropped', 'completed'].includes(entry.state));
   return {
     ...identity,
     ...entry,
     planned: entry.state === 'planned',
-    read: completed ? true : known ? false : null,
-    started: started ? true : known ? false : null,
+    read: completed || version === 'completed' ? true : known ? false : null,
+    started: started || version === 'started' || version === 'completed' ? true : known ? false : null,
     owned: copies?.holdings.length ? true : copies?.next === null ? false : null,
     purchased: copies?.purchased ?? null,
     holdings: copies?.holdings ?? null,
