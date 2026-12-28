@@ -1,3 +1,4 @@
+import { FicLink } from '../catalogue/fic-link';
 import { CollectionVisitLink, SubjectVisitLink } from './collection-visit-link';
 export { PageReadError, pageReadError } from './page-read-failure';
 import { PageStreamHeadingContext } from './view-heading';
@@ -2523,6 +2524,16 @@ export function SubjectPage({
     read && (
       <div className="flex min-w-0 flex-wrap gap-2">
         {!detailTop && benchmarkEntry}
+        {!framed && !read.account && (
+          <FicLink
+            id={read.subject.id}
+            type={read.subject.type}
+            types={read.summary?.types}
+            context={read.subject.context}
+            realm={realm}
+            locale={locale}
+          />
+        )}
         <a
           href={atlasListHref({ scope: 'public', subjectId: read.subject.id })}
           className={buttonVariants({

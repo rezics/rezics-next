@@ -8,6 +8,8 @@ import type { Locale } from '../../../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { PageHeading } from '../../../../shell/page-heading';
 import { subjectHref } from '../../../../subject/subject-href';
+import { FicLink } from '../../fic-link';
+import { candidateContext } from '../../candidate-context';
 import { comparisonHref, type ComparisonSearch } from '../address';
 import { ComparisonFinder } from '../finder';
 import { storyTaskNames } from '../story-names';
@@ -237,6 +239,16 @@ export default function StoryComparison({ locale, owner, current, mode, search, 
                       editing={setEditing}
                       current={current}
                     />
+                    {record?.typeId && (
+                      <FicLink
+                        id={record.id}
+                        type={record.typeId}
+                        context={candidateContext}
+                        locale={locale}
+                        inline
+                        title={name}
+                      />
+                    )}
                     {(record || record === null) && (
                       <Remove
                         t={t}
