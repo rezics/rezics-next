@@ -200,7 +200,7 @@ export async function membershipFixture() {
     return (
       await json<{ zone: Zone }>(
         await request('POST', '/v1/zones', {
-          configuration: { ...starter, scope },
+          configuration: { ...starter, primaryLanguage: 'en', scope },
           mounts,
           visibility,
         }),

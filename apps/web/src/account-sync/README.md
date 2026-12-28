@@ -38,11 +38,18 @@ and every minute while visible. Coalesce concurrent tabs with a non-blocking
 Web Lock. A browser with every category paused skips this work. A single
 summary returns generation and sequence for existing Website areas. Compare
 that hint with the last completed pass and the marker from local saves.
-A first pass can find an earlier account store even with an empty server.
+Only a local change marker or a changed remote version schedules an idle pass.
+Mark each committed private edit against its original account, even if the
+product has closed, the area is paused or the session has since changed.
+Only a current session for that account may send it. Sign-in never enumerates
+product databases. Resuming removes the saved pause.
 
 The summary owns no user data. Never use a missing head to delete local rows.
-A clean, complete reconciliation can advance the local hint. An area with a
-new server write, racing edit or conflict is checked again. Opening a feature
+A visible pass reads one small IndexedDB row for that account. If Web Storage
+cannot mark an edit, the same row retains a separate marker for its category.
+A completed pass acknowledges only the remote and local versions it saw, in
+one transaction for all completed categories. It never clears a writer's marker.
+A racing edit, new server write or conflict still needs another pass. Opening a feature
 and **Sync now** both use the journal regardless of hints. A stable conflict
 still needs a user choice in that product or in Settings.
 

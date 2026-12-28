@@ -11,6 +11,7 @@ const zones = [pathZone, '019b37c0-182e-7000-8000-000000000491'].map((id, index)
   id,
   revision: '3',
   labels: { en: 'Aurora Shelf' },
+  primaryLanguage: 'en',
   ownerId: pathOwner,
   visibility: 'private',
   appearance: {},
@@ -119,6 +120,7 @@ export const routes: FakeRoute[] = [
         zone,
         configuration: {
           labels: zone.labels,
+          primaryLanguage: zone.primaryLanguage,
           scope: [],
           pages: zone.navigation.map(({ route }, index) => ({
             id: index ? pathPage : '6799ddbb-bc49-4343-9ffc-8850969294da',

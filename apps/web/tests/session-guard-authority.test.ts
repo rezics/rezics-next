@@ -6,7 +6,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const unavailableSession = async () => ({ state: 'unavailable', csrfToken: null, subject: null });
 mock.module('../src/session/state', () => ({
-  readSessionState: unavailableSession,
   readSessionIdentity: unavailableSession,
 }));
 

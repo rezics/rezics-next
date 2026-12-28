@@ -18,21 +18,23 @@ import { satisfies, validRange } from 'semver';
 import {
   downloadArtifact,
   hashArtifactFile,
-  installedOverlayPanel,
   maxArtifactSize,
   overlayPanelDigest,
   publishedDownload,
   readMinecraftMod,
   readOverlayPanel,
+  validFingerprint,
   type Artifact,
   type ArtifactFingerprint,
 } from './artifact.ts';
 import { Catalog, CatalogRequestError } from './catalog.ts';
 import {
   InstalledStore,
+  hasModDetails,
   overlayPanelIssue,
   replaceInstalled,
   reportPackageInstall,
+  verifiedPanel,
   verifyInstalled,
   type Installed,
 } from './installed.ts';
@@ -343,8 +345,7 @@ export class Packages {
       if (
         !target &&
         existing?.releaseId === releaseId &&
-        existing.integrity &&
-        !sameFingerprint(existing.integrity, artifact)
+        (!validFingerprint(existing.integrity) || !sameFingerprint(existing.integrity, artifact))
       ) {
         throw new Error('The published artifact no longer matches the installed Overlay release.');
       }
@@ -556,8 +557,11 @@ export class Packages {
       if (record?.source !== 'rezics' || overlayExtensionRevision(record) !== revision) {
         throw new Error('The installed Overlay extension changed. Review it again.');
       }
+      if (!validFingerprint(record.integrity)) {
+        throw new Error('The release digest is missing. Uninstall and review a fresh installation.');
+      }
       const artifact = await this.originalCatalogArtifact(record, undefined, signal);
-      if (record.integrity && !sameFingerprint(record.integrity, artifact)) {
+      if (!sameFingerprint(record.integrity, artifact)) {
         throw new Error('The published artifact no longer matches the installed Overlay release.');
       }
       const content = await stageOverlayPanel(this.fetcher, record.id, artifact, join(stage, 'panel.json'), signal);
@@ -589,6 +593,7 @@ export class Packages {
     return store.edit(async (installed, stage) => {
       const record = installed.find(({ id }) => id === packageId);
       if (!record) throw new Error('This mod is no longer installed.');
+      if (!hasModDetails(record)) throw new Error('Mod details are missing. Uninstall and review a fresh installation.');
       const path = join(stage, 'repair.jar');
       let integrity: ArtifactFingerprint;
       let mod: Awaited<ReturnType<typeof readMinecraftMod>>;
@@ -600,9 +605,6 @@ export class Packages {
         }
       } else if (localFile !== undefined) {
         const expected = record.integrity;
-        if (!expected || (expected.algorithm !== 'sha256' && expected.algorithm !== 'sha512')) {
-          throw new Error('No verified digest for this installation. Repair from the provider instead.');
-        }
         const size = await localModSize(localFile, target);
         const mismatch = 'Choose the exact original JAR. This file does not match the installed release’s digest.';
         if (size !== expected.size) throw new Error(mismatch);
@@ -619,14 +621,10 @@ export class Packages {
         await downloadArtifact(fetcher, artifact, path);
         mod = await readMinecraftMod(path, target.loader);
       }
-      if (record.integrity && !sameFingerprint(record.integrity, integrity)) {
+      if (!sameFingerprint(record.integrity, integrity)) {
         throw new Error('The original mod file does not match the installed release’s digest.');
       }
-      if (
-        (record.jarId && !mod.ids.includes(record.jarId)) ||
-        (record.jarIds &&
-          (record.jarIds.length !== mod.ids.length || record.jarIds.some((id) => !mod.ids.includes(id))))
-      ) {
+      if (record.jarIds.length !== mod.ids.length || record.jarIds.some((id) => !mod.ids.includes(id))) {
         throw new Error('The original JAR does not provide the installed mod IDs.');
       }
       return {
@@ -641,7 +639,7 @@ export function selectOverlayPanels(installed: readonly Installed[]) {
   const panels: OverlayPanel[] = [];
   for (const record of installed) {
     if (!record?.enabled || typeof record.id !== 'string') continue;
-    const panel = installedOverlayPanel(record.id, record.panel, record.panelDigest);
+    const panel = verifiedPanel(record);
     if (panel) panels.push(panel);
     if (panels.length === overlayPanelLimit) break;
   }

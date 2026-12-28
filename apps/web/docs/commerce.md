@@ -30,7 +30,10 @@ checks the single exact create/replay call at 1, 8 and 64 unrelated records; nat
 ## Purchase history
 
 The signed-in buyer's private `/orders` history requests one bounded `GET /v1/orders` cursor page
-per visit and links each captured order to its existing known-ID page.
+per visit and links each captured order to its existing known-ID page. History and access reads return the
+prepared browser subject and exact localized position or record ID with the page. An explicit API credential
+alone cannot establish browser identity. The receipt keeps the recorded currency, unit, tax, charge and
+customer presentment separate. A missing charge or presentment stays unknown even for a paid order.
 Purchase-history, receipt and owned-benefit links carry separate bounded `ordersCursor` and `entitlementsCursor`
 URL positions; each list consumes only its own opaque cursor, retries that exact page, and clears only its own
 position on restart. Optional malformed return positions are ignored. These positions never authorize use or
@@ -60,14 +63,12 @@ admission, including while its command credential is missing.
 
 ## Creator offer address recovery
 
-Malformed owned-offer cursors stop before a private read and offer an explicit first-page link. Malformed,
-repeated or conflicting edition selectors display all requested aliases and a blank edition correction form;
-submitting that GET form opens the exact chosen edition without issuing an offer command. Valid `editionId` and
-`contentEditionId` aliases, including equal aliases, retain their exact identity. Requested selectors remain
-visible during preparation and denied reads. Current read admission remains independent of CSRF; existing
-session/address retirement and captured uncertain command operands are unchanged.
-
-Edition correction starts blank so resolving an ambiguous address always requires an explicit choice.
+Malformed owned-offer cursors stop before a private read and offer an explicit first-page link.
+Publication links and the correction form both use a single `editionId`. Repeated, malformed or conflicting
+selectors show the requested values and a blank form. Submitting it requests the selected edition without
+creating an offer. The private reader and sale command name that edition `contentEditionId`.
+Requested selectors remain visible during preparation and denied reads. The editor and owned list require a
+current browser subject. A recorded owner must match it before the edition or offer is displayed.
 
 ## Creator offer drafts
 
@@ -97,8 +98,8 @@ new command keys and requires a separate action against the displayed revision. 
 an uncertain or conflicted command. Uncertain retries retain the original CSRF token as well as key and operands;
 current-origin admission and a current mutation credential remain required.
 
-Preserve trusted native command compatibility with optional preconditions internally, while both seller
-HTTP operations require the revision reviewed by the creator. No Web preflight replaces the native row lock.
+Both seller HTTP operations require the revision reviewed by the creator. The native row lock protects
+the command against intervening writes.
 
 ## Creator statements and external-payment evidence
 
@@ -123,6 +124,10 @@ list later-empty stays a separate list composition.
 Source contracts: the Commerce owner README's financial-evidence and recorded-display sections, payout route DTOs,
 the generated payout client and existing statement fixtures/pages.
 Focused recovery acceptance lives in `tests/creator-statement-current-read.test.ts` and `tests/creator-statements.test.ts`.
+
+Each statement read binds the prepared subject to the locale, list or line cursor, statement ID and return
+position where applicable. A foreign statement, mismatched line or denied line read conceals the statement.
+A temporary line outage can leave the verified statement visible with its evidence marked unavailable.
 
 Statement recovery uses the
 [shared creator read and command admission contract](#creator-read-and-command-admission); healthy reads require
@@ -155,8 +160,7 @@ The endpoint DTO owns the sanitized boundary: captured amounts and historic unkn
 preparing versus complete empty, and genuine denied/error/stale/unavailable states. There are no buyer details,
 Library telemetry, guessed current-offer links, mixed-currency totals or payout/entitlement claims. The mounted
 operation uses the existing selling gate and exact action/catalogue/website scope helpers without widening consent.
-Use the generated Client and canonical operation declaration for the transport. Standalone ambient
-declarations cannot expand the contract.
+The generated response reports partial sales through `projectionState: preparing` on a successful page.
 Named Sales Storybook states remain constructed PatternStory plus AppShell examples; ActualRoute mounts the served
 path without claiming admitted producer-owned availability.
 The later-empty Sales ready projection keeps the original incoming cursor and supplied next, so a page with

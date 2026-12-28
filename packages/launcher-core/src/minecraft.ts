@@ -326,8 +326,10 @@ export class Minecraft {
   async requiredJavaMajor(target: string | MinecraftInstallation, signal?: AbortSignal) {
     const folder = new MinecraftFolder(this.resources);
     if (typeof target !== 'string') {
-      if (target.javaMajor !== undefined) return target.javaMajor;
-      return (await readLaunchVersion(folder, target)).javaVersion.majorVersion;
+      if (!Number.isSafeInteger(target.javaMajor) || target.javaMajor < 1) {
+        throw new Error('The installed Java requirement is missing. Verify and repair the instance.');
+      }
+      return target.javaMajor;
     }
     const version = target;
     const descriptor = await this.versions
@@ -415,7 +417,10 @@ export class Minecraft {
           'The Minecraft version or loader profile is missing or damaged. Open Installation to check for a local copy.',
       });
     });
-    const requiredMajor = installation.javaMajor ?? version.javaVersion.majorVersion;
+    const requiredMajor = installation.javaMajor;
+    if (!Number.isSafeInteger(requiredMajor) || requiredMajor < 1 || requiredMajor !== version.javaVersion.majorVersion) {
+      throw new LaunchFailure(launchIssues.installation);
+    }
     const java = await this.verifyJavaRuntime(policy, requiredMajor, installation.javaRuntime).catch(
       (error: unknown) => {
         if (policy.kind === 'managed') throw error;

@@ -1,18 +1,18 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { UI_LOCALES, zonePrimaryLanguage, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
+import { UI_LOCALES, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldDescription } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 
-type Names = Pick<ZoneConfiguration, 'labels'> & { primaryLanguage: ZoneLanguage };
+type Names = Pick<ZoneConfiguration, 'labels' | 'primaryLanguage'>;
 
 /** Shared only by the Zone create form and its configuration editor. No names are synthesized. */
 export function ZoneNameFields({
   labels,
-  primaryLanguage,
+  primaryLanguage: primary,
   locale,
   disabled,
   errors,
@@ -20,7 +20,7 @@ export function ZoneNameFields({
   onChange,
 }: {
   labels: ZoneConfiguration['labels'];
-  primaryLanguage?: ZoneLanguage | undefined;
+  primaryLanguage: ZoneLanguage;
   locale: string;
   disabled: boolean;
   errors?: string[] | undefined;
@@ -29,7 +29,6 @@ export function ZoneNameFields({
   onChange: (names: Names) => void;
 }) {
   const options = { locale: locale as never };
-  const primary = zonePrimaryLanguage({ labels, ...(primaryLanguage ? { primaryLanguage } : {}) }) ?? 'en';
   const display = new Intl.DisplayNames([locale], { type: 'language' });
   const languageName = (language: string) => display.of(language) ?? language;
   const change = (next: ZoneConfiguration['labels'], language = primary) =>
@@ -64,7 +63,6 @@ export function ZoneNameFields({
       <p id="zone-name-help" className="text-sm text-muted-foreground">
         {m.zones_create_names_help({}, options)}
       </p>
-      {!primaryLanguage ? <p className="text-sm text-muted-foreground">{m.zone_name_legacy({}, options)}</p> : null}
       {descriptions && <p className="text-sm text-muted-foreground">{m.zone_name_fallback({}, options)}</p>}
       <div className="grid min-w-0 items-start gap-4 @min-[21rem]/zone-names:grid-cols-[minmax(9.75rem,1fr)_minmax(0,2fr)]">
         <Field data-invalid={!!descriptions?.['zone-primary-language']}>

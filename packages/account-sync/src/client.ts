@@ -10,6 +10,8 @@ import {
   reconcile,
   clearRemote,
   scope,
+  setSyncEnabled,
+  syncAllowed,
   ResetRequired,
   SyncAccessError,
   SyncCapacityError,
@@ -160,7 +162,7 @@ export class CompanionClient {
     const adapter = this.#adapter;
     if (!adapter || this.#linked() !== adapter.owner) return;
     try {
-      localStorage.setItem(scope(adapter), enabled ? 'enabled' : 'paused');
+      setSyncEnabled(scope(adapter), enabled);
       this.#stop();
       this.#show({ enabled, status: enabled ? 'working' : 'off', conflicts: [], cursor: undefined });
       this.#wake();
@@ -250,7 +252,7 @@ export class CompanionClient {
       this.#waitingUntil = 0;
       const adapter = this.#adapter ?? shelf(this.product, identity.owner);
       const key = scope(adapter);
-      const enabled = localStorage.getItem(key) !== 'paused';
+      const enabled = syncAllowed(key);
       if (!this.#adapter) {
         const items = await adapter.read(signal);
         signal.throwIfAborted();
@@ -264,7 +266,7 @@ export class CompanionClient {
       const transport = companionTransport(this.product.origin, identity);
       await navigator.locks.request(key, { signal }, async () => {
         signal.throwIfAborted();
-        if (localStorage.getItem(key) === 'paused' || adapter.owner !== this.#linked()) return;
+        if (!syncAllowed(key) || adapter.owner !== this.#linked()) return;
         if (command?.use === 'clear') {
           await clearRemote(adapter, transport, command.cursor, signal, command.full);
           if (!signal.aborted) this.#show({ enabled: false, status: 'off', cursor: undefined, conflicts: [] });
@@ -307,7 +309,7 @@ export class CompanionClient {
       } else if (error instanceof ResetRequired && this.#adapter) {
         try {
           const key = scope(this.#adapter);
-          localStorage.setItem(key, 'paused');
+          setSyncEnabled(key, false);
           const history = await journal(key, signal);
           await journal(key, signal, { stamp: history.stamp, rows: new Map() });
           if (!signal.aborted) this.#show({ enabled: false, status: 'reset', conflicts: [], cursor: undefined });

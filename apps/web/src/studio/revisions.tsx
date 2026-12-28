@@ -222,11 +222,7 @@ export function StudioRevisionConflict({
 export function ExactVersionDetails({ exact }: { exact: BookDocument }) {
   const options = { locale: getLocale() };
   return (
-    <ResourceDetails
-      label={m.studio_revision_exact({}, options)}
-      locale={options.locale}
-      className="studio-technical"
-    >
+    <ResourceDetails label={m.studio_revision_exact({}, options)} locale={options.locale} className="studio-technical">
       <ExactVersionFacts exact={exact} />
     </ResourceDetails>
   );
@@ -475,7 +471,7 @@ function VersionVisit({ controller, state, presentation, active = true, headingR
                   variant="outline"
                   className={control}
                   disabled={blocked}
-                  onClick={(event) => move(event, () => controller.loadVersions(), pageHeading, retryPage)}
+                  onClick={(event) => move(event, () => controller.navigateVersions('first'), pageHeading, retryPage)}
                 >
                   {m.studio_revision_first({}, options)}
                 </Button>
@@ -496,7 +492,7 @@ function VersionVisit({ controller, state, presentation, active = true, headingR
                     variant="outline"
                     className={control}
                     disabled={blocked}
-                    onClick={(event) => move(event, () => controller.loadVersions(true), pageHeading, retryPage)}
+                    onClick={(event) => move(event, () => controller.navigateVersions('next'), pageHeading, retryPage)}
                   >
                     {m.studio_revision_next({}, options)}
                   </Button>
@@ -509,7 +505,7 @@ function VersionVisit({ controller, state, presentation, active = true, headingR
               variant="outline"
               className={control}
               disabled={blocked}
-              onClick={(event) => move(event, () => controller.loadVersions(), pageHeading, retryPage)}
+              onClick={(event) => move(event, () => controller.navigateVersions('first'), pageHeading, retryPage)}
             >
               {m.studio_revision_load({}, options)}
             </Button>

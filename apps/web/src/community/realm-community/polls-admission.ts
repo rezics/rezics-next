@@ -1,11 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted, useOperationAdmission } from '../../kernel/exposure';
-import {
-  viewerExposureLifetime,
-  viewerExposureQuery,
-  type ViewerExposure,
-  type ViewerObservation,
-} from '../../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { browserObservation, type BrowserReader } from '../../reader/lifetime/index';
 
 const operation = 'thread.list_polls';
 
@@ -14,9 +10,9 @@ export function usePollDirectoryAdmission(refreshWhenActive = true) {
 }
 
 /** Recheck the browser's live session and exposure before activating a previously rendered control. */
-export function currentPollDirectoryViewer(client: QueryClient | undefined, expected?: ViewerObservation) {
+export function currentPollDirectoryViewer(client: QueryClient | undefined, expected?: BrowserReader) {
   if (!client) return;
-  const reader = viewerExposureLifetime(client).getSnapshot();
+  const reader = browserObservation(client).getSnapshot();
   if (reader.state !== 'signed-in' || (expected && reader.observation !== expected)) return;
   const { observation } = reader;
   const state = client.getQueryState<ViewerExposure>(viewerExposureQuery(observation).queryKey);

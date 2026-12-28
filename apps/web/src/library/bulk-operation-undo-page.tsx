@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { viewerExposureLifetime } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { getLocale } from '../paraglide/runtime.js';
 import { csrfHeaders } from '../threads/composer';
 import { bulkOperationRead, usePrivateReportOrigin } from './activity/statistics/private-report-current-origin';
@@ -70,8 +70,8 @@ function UndoReader({
     );
     model.current = reader;
     const watch = origin.watch(() => reader.retireEvidence());
-    const cache = viewerExposureLifetime(client).subscribeCache((event) => {
-      const snapshot = viewerExposureLifetime(client).getSnapshot();
+    const cache = browserObservation(client).subscribeCache((event) => {
+      const snapshot = browserObservation(client).getSnapshot();
       const observation = snapshot.state === 'signed-in' ? snapshot.observation : undefined;
       const key = event.query.queryKey;
       if (

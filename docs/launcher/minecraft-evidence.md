@@ -264,8 +264,7 @@ In the packaged Linux Launcher with the same official 26.3 releases, changing th
 left the installed output list usable. Changing the installed Forge list or removing the NeoForge list
 opened Installation from the launch log. Verify and repair restored the complete list and its digest.
 The selected releases and saved world bytes were preserved, and Play returned to account selection.
-The desktop transport fixture also repaired a damaged NeoForge output without a published hash and added
-the digest to an older installation record.
+The desktop transport fixture also repaired a damaged NeoForge output without a published hash.
 
 The packaged Linux Launcher changed a Minecraft 26.3 Forge 66.1.9 instance to NeoForge 26.3.0.115. While
 a nested disabled JAR was present, the picker offered a separate copy. The copy contained the selected XMCL

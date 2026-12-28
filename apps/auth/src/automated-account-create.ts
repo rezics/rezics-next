@@ -130,23 +130,6 @@ function identity(value: unknown): value is OperatorIdentity {
   );
 }
 
-/** Compatibility parser for the existing generic management projection only.
- * The automated creation loader consumes parseAutomatedCreationOperator below. */
-export function parseAutomatedOperator(body: unknown, operatorAccountId: string): OperatorRead {
-  if (
-    !record(body) ||
-    !fields(body, ['account', 'self', 'role', 'operator', 'relation', 'members', 'responsibilities']) ||
-    !identity(body.account) ||
-    body.account.id !== operatorAccountId ||
-    typeof body.self !== 'boolean' ||
-    ![null, 'owner', 'member'].includes(body.role as never) ||
-    body.operator !== null ||
-    body.relation !== null
-  )
-    return { kind: 'unavailable' };
-  return { kind: 'ready', operator: Object.freeze({ ...body.account }) };
-}
-
 /** Close the native page, including advice; a matching browser profile is no grant. */
 export function parseAutomatedCreationPage(
   body: unknown,

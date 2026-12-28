@@ -33,7 +33,7 @@ export function agentReaderSession() {
       get: (id: string) => ({
         signedIn: async () => {
           const subject = readers.get(id);
-          return { signedIn: Boolean(subject), ...(subject ? { subject } : {}), csrfToken: null };
+          return subject ? { signedIn: true, subject, csrfToken: 'csrf' } : { signedIn: false, csrfToken: null };
         },
         credential: async () => {
           const pending = nextPreparationGate;

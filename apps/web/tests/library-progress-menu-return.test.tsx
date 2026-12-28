@@ -61,7 +61,8 @@ const { within, waitFor } = await import('@testing-library/dom');
 const { createKernelClient } = await import('@rezics/client');
 const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
 const { setLibraryProgressStoryMode } = await import('../src/kernel/fake/library-progress-story');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { LibrarySections } = await import('../src/library/workspace/sections');
 const { LibraryApplicationContext } = await import('../src/library/application');
 const { libraryApplication } = await import('../src/session/library-application');
@@ -139,7 +140,7 @@ async function mount(viewer: 'read-only' | 'denied' | 'signed-out') {
   cache.setQueryData(['session'], { state: signedIn ? 'signed-in' : 'signed-out', subject, csrfToken: null });
   // Anonymous feature exposure alone never grants an account-wide destination.
   cache.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: ['reading_progress'] });
-  const lifetime = viewerExposureLifetime(cache);
+  const lifetime = browserObservation(cache);
   const release = lifetime.subscribe(() => {});
   const observed = lifetime.getSnapshot();
   if (signedIn) {

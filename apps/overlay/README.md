@@ -156,8 +156,8 @@ fixture exits the host. Launcher integration uses the same native host and a liv
 The launcher pipe is newline-delimited UTF-8 JSON. Actions, status replies and WebView commands are limited to
 16 KiB. The host sends `ready` with its registered shortcut and 32 KiB session frame limit when the WebView is
 running. Launcher then sends a session snapshot with up to eight enabled panels. Launcher replaces unpaired UTF-16 code units in
-display text before encoding the snapshot. With an older sidecar's `ready` frame, Launcher keeps the 16 KiB
-limit and sends panels that fit. The host holds a Windows process handle and checks
+display text before encoding the snapshot. It sends the whole snapshot only after confirming the selected shortcut
+and the 32 KiB limit. The host holds a Windows process handle and checks
 its creation time against the reported start time before replying with `session-status` containing the session ID
 and an `attached` boolean. Only confirmation for the current session makes the shortcut available. The WebView
 receives the session title, permitted destinations and declarative panels. The host validates actions against the
@@ -174,5 +174,5 @@ is retained for the next game session.
 If the WebView2 builder reports a runtime startup error, the host sends `webview2-unavailable` before exiting.
 When the loader can read an available runtime version, the frame includes `runtimeDetected: true`.
 Launcher offers a retry for both failures. It offers Microsoft's download when the frame has no runtime
-confirmation, including replies from older Overlay builds.
+confirmation.
 [Microsoft WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)

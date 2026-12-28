@@ -1,8 +1,5 @@
-/** Compatibility entry for sign-in navigation. The local-address policy has one implementation. */
 import { returnTarget } from '../reader/lifetime/contract';
 import { safeRecoveryReturn } from './unavailable';
-
-export { returnTarget };
 
 export const settingsReturnSections: readonly string[] = [
   '#account',

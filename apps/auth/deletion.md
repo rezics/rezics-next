@@ -33,8 +33,8 @@ stays a client-only gate.
 An authoritative identifier outside this browser bound makes the review unavailable.
 
 Each attempt retains its original account, key and descriptor. Authentication saves an unsent continuation;
-only execution dispatch's exact stored `submitted:true` proof permits sending. Older descriptors conservatively
-imply submission. Step-up compares human/target/key, refreshes advice, clears confirmation and requires another
+only execution dispatch's exact stored `submitted:true` proof permits sending. A missing dispatch hint invalidates
+the continuation. Step-up compares human/target/key, refreshes advice, clears confirmation and requires another
 explicit choice. Confirmation uses the localized phrase, trimmed, case-insensitive and NFC-normalized; execute sends the reviewed
 current handle, not that phrase. Privacy
 contact remains required. Stay preserves confirmation, feedback and focus; Leave retires receiving. Unresolved

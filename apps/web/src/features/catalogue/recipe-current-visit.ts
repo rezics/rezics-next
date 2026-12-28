@@ -48,7 +48,6 @@ const exactLocalePrefix = new RegExp(`^/(${localePattern})(?=/|$)`);
 const currentReturnKey = 'recipeReturn';
 /** Opaque overview. `return` is a shell path-redirect key and would send this editor to locale home. */
 const overviewKey = 'recipeOverview';
-const legacyReturnKey = 'return';
 
 function encodeAddress(value: string): string {
   const bytes = new TextEncoder().encode(value);
@@ -152,10 +151,8 @@ function adaptRecipeOverview(value: string, locale: string, recipe: string): str
 export function parseRecipeVisit(search: string, locale?: string, recipe?: string): RecipeVisitInput {
   if (new TextEncoder().encode(search).byteLength > recipeVisitByteLimit) return { valid: false };
   const params = new URLSearchParams(search);
-  const keys = ['context', 'realm', 'property', 'statement', 'holder', legacyReturnKey, overviewKey];
+  const keys = ['context', 'realm', 'property', 'statement', 'holder', overviewKey];
   for (const key of params.keys()) if (!keys.includes(key) || params.getAll(key).length !== 1) return { valid: false };
-  // One overview field. A legacy path-return key and the recipe field together are ambiguous.
-  if (params.has(legacyReturnKey) && params.has(overviewKey)) return { valid: false };
   const context = params.get('context') ?? candidateContext;
   if (!uuid.test(context)) return { valid: false };
   const realm = params.get('realm');
@@ -169,7 +166,7 @@ export function parseRecipeVisit(search: string, locale?: string, recipe?: strin
     (!property || !fields.has(property) || !statement || !uuid.test(statement) || !holder || !uuid.test(holder))
   )
     return { valid: false };
-  const encodedReturn = params.get(overviewKey) ?? params.get(legacyReturnKey);
+  const encodedReturn = params.get(overviewKey);
   const returnAddress = encodedReturn && encodedReturn !== 'unsupported' ? decodeAddress(encodedReturn) : undefined;
   const returnHref = returnAddress && locale && recipe ? adaptRecipeOverview(returnAddress, locale, recipe) : undefined;
   const returnUnsupported = encodedReturn === 'unsupported';
@@ -193,12 +190,6 @@ export function recipeVisitSearch(visit: RecipeVisit): string {
   if (visit.returnHref) params.set(overviewKey, encodeAddress(visit.returnHref));
   else if (visit.returnUnsupported) params.set(overviewKey, 'unsupported');
   return `?${params}`;
-}
-
-/** Canonical query for a valid legacy `return` visit. Other searches stay untouched. */
-export function canonicalRecipeVisitSearch(search: string, visit: RecipeVisit): string | undefined {
-  if (!new URLSearchParams(search).has(legacyReturnKey)) return;
-  return recipeVisitSearch(visit);
 }
 
 export function recipeCorrectionHref(

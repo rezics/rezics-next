@@ -3,13 +3,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { operationIsAdmitted, publicDiscussionExposureKey, publicDiscussionOpen } from '../../kernel/exposure';
-import {
-  viewerExposureLifetime,
-  viewerExposureQuery,
-  type ViewerExposure,
-  type ViewerObservation,
-  type ViewerExposureSnapshot,
-} from '../../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { browserObservation, type BrowserReader, type BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import { managedAddress, managedHref, sharedManagedHref, type ManagedFilters } from './managed-address';
 import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
 
@@ -20,7 +15,7 @@ type DirectoryRead = 'realm.discussion_subjects' | 'realm.discussion_classificat
 type Entry = { href: string; trail: Trail; operation: DirectoryRead };
 type History = {
   router: AnyRouter;
-  reader: ViewerExposureSnapshot;
+  reader: BrowserObservationSnapshot;
   owner: string;
   entries: Map<string, Entry>;
   subscribe: (listener: () => void) => () => void;
@@ -32,7 +27,7 @@ const empty = () => undefined;
 
 export function hasSubjectAccess(
   client: QueryClient,
-  reader: ViewerObservation,
+  reader: BrowserReader,
   operation: DirectoryRead | 'realm.discussion_search' | 'realm.discussion_links',
 ) {
   const exposure = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader).queryKey);
@@ -50,12 +45,12 @@ export function hasSubjectAccess(
 function start(
   client: QueryClient,
   router: AnyRouter,
-  reader: ViewerExposureSnapshot,
+  reader: BrowserObservationSnapshot,
   owner: string,
   publicRead: boolean,
 ) {
   histories.get(client)?.clear();
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const account = reader.state === 'signed-in' ? reader.observation : undefined;
   const exposure = account && viewerExposureQuery(account).queryKey;
   const listeners = new Set<() => void>();
@@ -118,7 +113,7 @@ function move(before: readonly string[], cursor: string | undefined, target: str
 export function useSubjectTrail(options: {
   client: QueryClient;
   router: AnyRouter;
-  reader: ViewerExposureSnapshot;
+  reader: BrowserObservationSnapshot;
   publicRead: boolean;
   owner: string;
   path: string;
@@ -203,7 +198,7 @@ export function useSubjectTrail(options: {
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
       dispose();
       const destination = toLocation.state.__TSR_key;
-      const observed = viewerExposureLifetime(client).getSnapshot();
+      const observed = browserObservation(client).getSnapshot();
       if (
         !destination ||
         destination === key ||

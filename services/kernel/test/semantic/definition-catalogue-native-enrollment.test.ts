@@ -20,7 +20,11 @@ import { newId } from '../../src/route/route.ts';
 import { createRealAccess } from './real-access.ts';
 import { createCollectionKindFixture, type CollectionKindFixture } from '../library/support/collection-kind-fixture.ts';
 import { runCommand, currentCommand } from '../../src/command/command.ts';
-import { runCatalogueBuildStep } from '../../src/semantic/definition-catalogue-publication.ts';
+import {
+  runCatalogueActivationStep,
+  runCatalogueBuildStep,
+} from '../../src/semantic/definition-catalogue-publication.ts';
+import { CATALOGUE_ACTIVATION_CHECKPOINTED } from '../../src/semantic/events.ts';
 import {
   configureCatalogueConsumerSources,
   enrollCatalogueConsumer,
@@ -314,7 +318,28 @@ test('Catalogue root closure serializes enrollment and final publication require
         ]);
       return { value: null, events: sourceChanged(first.rootDigest, 'receipt-refresh') };
     });
+    // Run the scheduler's native step after the receipts become current. Only a new authorized
+    // request may publish the head. Losing the step reply must not repeat the withdrawal.
+    const activationId = (
+      await f.database.admin.query<{ activation_id: string }>(
+        'SELECT activation_id FROM semantic.definition_catalogue_activation WHERE route=0 AND root_digest=$1',
+        [next.rootDigest],
+      )
+    ).rows[0]!.activation_id;
+    const resume = () => runCatalogueActivationStep(f.database.pool, next, activationId, () => new Date());
+    const progress = await resume();
+    expect(progress).toMatchObject({ activationId, state: 'invalidating' });
+    expect((await p.call('/v1/definitions/catalogue')).body.pin).toEqual(first);
     expect((await p.activate(next, head)).status).toBe(200);
+    expect(await resume()).toEqual(progress);
+    expect(
+      (
+        await f.database.admin.query(
+          `SELECT data FROM core.outbox WHERE partition_no=0 AND type=$1 AND data->>'activationId'=$2`,
+          [CATALOGUE_ACTIVATION_CHECKPOINTED, activationId],
+        )
+      ).rows,
+    ).toEqual([{ data: { rootDigest: next.rootDigest, activationId, position: '0' } }]);
     const acknowledgements = (
       await f.database.admin.query<{
         state: string;

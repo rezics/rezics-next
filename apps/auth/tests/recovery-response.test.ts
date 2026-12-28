@@ -29,7 +29,7 @@ test('typed commands send one fixed POST and require exact acknowledgements and 
     streamed(encoder.encode('{"success":true}'), 200, {}, [4]),
     streamed(encoder.encode('{"success":true}')),
     Response.json({ error: 'authentication_denied' }, { status: 429, headers: { 'retry-after': '37' } }),
-    Response.json({ code: 'invalid_recovery' }, { status: 401 }),
+    Response.json({ error: 'authentication_denied' }, { status: 401 }),
     Response.json({ error: 'authentication_denied' }, { status: 503 }),
     Response.json({ success: true, extra: true }),
   ];
@@ -46,7 +46,7 @@ test('typed commands send one fixed POST and require exact acknowledgements and 
     expect(await completeRecovery({ account_id: 'acct', token: 'token', new_password: 'new password' })).toMatchObject({
       ok: false,
       status: 401,
-      code: 'invalid_recovery',
+      code: 'authentication_denied',
     });
     const dependency = await completeRecovery({ account_id: 'acct', token: 'token', new_password: 'new password' });
     expect(dependency).toMatchObject({ ok: false, status: 503, code: 'authentication_denied' });

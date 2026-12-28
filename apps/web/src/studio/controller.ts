@@ -884,8 +884,6 @@ export class StudioController {
       versionCopyReview: null,
     });
   };
-  /** Compatibility entry for existing callers; First and Next both replace the single page. */
-  loadVersions = (more = false): Promise<boolean> => this.navigateVersions(more ? 'next' : 'first');
   navigateVersions = async (movement: VersionMovement | 'retry'): Promise<boolean> => {
     this.retainVersionLocale(getLocale());
     const postId = this.state.selected?.source.revision.exact.postId;
@@ -1238,7 +1236,10 @@ export class StudioController {
         });
         return false;
       }
-      if (classification && (review.authority !== 'local' || review.target.kind !== 'article' || !review.articleSnapshot?.realm))
+      if (
+        classification &&
+        (review.authority !== 'local' || review.target.kind !== 'article' || !review.articleSnapshot?.realm)
+      )
         return false;
       this.publishAttempt = {
         command: {

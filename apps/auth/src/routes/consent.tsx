@@ -70,14 +70,12 @@ function ConsentRequest({
   outcomes: ReturnType<typeof createConsentRequestReturn>;
 }) {
   const hasRequest = !invalid && !!clientId;
-  const [{ state, consent, approved, pending, message, uncertain, unattributedUncertain, history }, setDecision] =
-    useState<ConsentDecision>({
-      state: hasRequest ? 'loading' : 'not-found',
-      pending: false,
-      uncertain: false,
-      unattributedUncertain: false,
-      history: 'none',
-    });
+  const [{ state, consent, approved, pending, message, uncertain, history }, setDecision] = useState<ConsentDecision>({
+    state: hasRequest ? 'loading' : 'not-found',
+    pending: false,
+    uncertain: false,
+    history: 'none',
+  });
   const decision = useRef<ReturnType<typeof createConsentDecision> | null>(null);
   const summary = useRef<HTMLDivElement>(null);
   const alert = useRef<HTMLDivElement>(null);
@@ -202,7 +200,7 @@ function ConsentRequest({
     hasRequest &&
     !pending &&
     state !== 'loading' &&
-    (history !== 'none' || uncertain || unattributedUncertain || lookupUnavailable || state === 'signed-out') ? (
+    (history !== 'none' || uncertain || lookupUnavailable || state === 'signed-out') ? (
       <Button ref={readRetry} type="button" variant={state === 'approved' ? 'default' : 'outline'} onClick={retry}>
         {lookupUnavailable ? m.auth_consent_check_request() : m.auth_consent_review_current()}
       </Button>
@@ -267,7 +265,7 @@ function ConsentRequest({
               </>
             ) : state === 'declined' ? (
               <p role="status">
-                {uncertain || history === 'unknown' || unattributedUncertain
+                {uncertain || history === 'unknown'
                   ? m.auth_consent_declined_after_submission()
                   : m.auth_consent_declined()}
               </p>

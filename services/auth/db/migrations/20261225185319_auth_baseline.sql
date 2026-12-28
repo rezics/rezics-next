@@ -1473,9 +1473,6 @@ BEGIN
       RAISE EXCEPTION 'Auth native phase worker version refused' USING ERRCODE='55000';
     END IF;
   END IF;
-  IF TG_OP='UPDATE' AND NEW.native_phase_version<OLD.native_phase_version THEN
-    RAISE EXCEPTION 'Auth native phase downgrade refused' USING ERRCODE='55000';
-  END IF;
   RETURN NEW;
 END $$;
 
@@ -1483,8 +1480,8 @@ CREATE FUNCTION public.auth_native_phase_producer_guard() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  -- This lock crosses processes and survives a pool restart. The old native
-  -- role triggers remain responsible for original source custody and history.
+  -- This lock crosses processes and survives a pool restart. The native role
+  -- triggers enforce original source custody and history.
   PERFORM 1 FROM auth_native_phase_deployment WHERE singleton AND version=3 FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Auth native phase deployment unavailable' USING ERRCODE='55000'; END IF;
   IF NULLIF(current_setting('auth.erasure_obligation',true),'') IS NOT NULL THEN
@@ -1496,16 +1493,6 @@ BEGIN
     RAISE EXCEPTION 'Auth native phase producer version refused' USING ERRCODE='55000';
   END IF;
   IF TG_OP='DELETE' THEN RETURN OLD; END IF;
-  RETURN NEW;
-END $$;
-
-CREATE FUNCTION public.auth_native_phase_upgrade_immutable() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF OLD.native_phase_upgrade IS NOT NULL AND NEW.native_phase_upgrade IS DISTINCT FROM OLD.native_phase_upgrade THEN
-    RAISE EXCEPTION 'Auth native phase upgrade evidence is immutable' USING ERRCODE='55000';
-  END IF;
   RETURN NEW;
 END $$;
 
@@ -2837,30 +2824,35 @@ BEGIN
   RETURN NEW;
 END $$;
 
-CREATE FUNCTION public.auth_require_cursor_cutover() RETURNS trigger
+CREATE FUNCTION public.auth_assign_traversal_ordinal() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF current_setting('auth.cursor_backfill',true) IS DISTINCT FROM '2' AND NOT EXISTS
-     (SELECT 1 FROM auth_erasure_cursor_cutover WHERE singleton AND completed_at IS NOT NULL) THEN
-    RAISE EXCEPTION 'Auth cursor cutover incomplete; quiesce writers and resume deployment';
+  IF TG_OP='INSERT' THEN
+    NEW.traversal_ordinal := nextval('public.auth_traversal_ordinal');
+  ELSIF NEW.traversal_ordinal IS DISTINCT FROM OLD.traversal_ordinal THEN
+    RAISE EXCEPTION 'Auth traversal ordinal is immutable' USING ERRCODE='23514';
   END IF;
-  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
-  IF TG_TABLE_NAME IN ('user','auth_consent') THEN
-    IF TG_OP = 'INSERT' THEN NEW.traversal_ordinal := nextval('auth_traversal_ordinal'); END IF;
-    IF NEW.traversal_ordinal IS NULL THEN RAISE EXCEPTION 'Auth ordinal required'; END IF;
-  ELSE
-    IF NEW.legacy_after_account IS NOT NULL THEN RAISE EXCEPTION 'Auth cursor worker version refused'; END IF;
-    IF TG_TABLE_NAME = 'auth_client_reduction_progress' THEN
-      IF TG_OP = 'UPDATE' AND NEW.completed IS DISTINCT FROM OLD.completed
-         AND current_setting('auth.cursor_worker',true) IS DISTINCT FROM '2'
-         AND current_setting('auth.cursor_backfill',true) IS DISTINCT FROM '2' THEN
-        RAISE EXCEPTION 'Auth cursor worker version refused';
-      END IF;
-      IF NEW.legacy_page_after IS NOT NULL OR NEW.legacy_terminal_account IS NOT NULL THEN
-        RAISE EXCEPTION 'Auth cursor worker version refused';
-      END IF;
-    END IF;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION public.auth_require_reduction_finish() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Only the transaction applying this exact client change can close the acknowledged page.
+  IF OLD.completed OR NEW.terminal_ordinal IS NULL OR NEW.after_ordinal<>NEW.terminal_ordinal
+    OR NEW.page_count IS DISTINCT FROM NEW.completed_count
+    OR NOT EXISTS (
+      SELECT 1 FROM auth_kind_consent_transition t
+      WHERE t.transition_id=NULLIF(current_setting('auth.kind_consent_transition_id',true),'')::uuid
+        AND t.state='ready' AND t.transition_kind='client' AND t.client_id=NEW.client_id
+        AND t.target->>'operation'='client-reduction-finish'
+        AND t.target->>'operationId'=NEW.operation_id
+        AND t.target->'scopes'=to_jsonb(NEW.scopes)
+        AND t.target->'firstParty'=to_jsonb(NEW.first_party)
+    ) THEN
+    RAISE EXCEPTION 'Auth client reduction finish refused' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
 END $$;
@@ -3357,7 +3349,6 @@ CREATE TABLE public.auth_client (
 
 CREATE TABLE public.auth_client_coverage (
     client_id text NOT NULL,
-    legacy_after_account text,
     ready boolean DEFAULT false NOT NULL,
     ready_after timestamp with time zone DEFAULT (CURRENT_TIMESTAMP + '00:05:00'::interval) NOT NULL,
     after_ordinal bigint DEFAULT 0 NOT NULL,
@@ -3392,16 +3383,11 @@ CREATE TABLE public.auth_client_reduction_progress (
     client_id text NOT NULL,
     scopes text[] NOT NULL,
     first_party boolean NOT NULL,
-    legacy_after_account text,
-    legacy_page_after text,
-    legacy_terminal_account text,
     completed boolean DEFAULT false NOT NULL,
     after_ordinal bigint DEFAULT 0 NOT NULL,
     page_after bigint DEFAULT 0 NOT NULL,
     page_end bigint DEFAULT 0 NOT NULL,
     terminal_ordinal bigint,
-    cutover_after bigint,
-    consumer_version smallint DEFAULT 0 NOT NULL,
     page_count integer,
     completed_count integer DEFAULT 0 NOT NULL,
     current_workflow_id text,
@@ -3429,7 +3415,7 @@ CREATE TABLE public.auth_consent (
     revision bigint DEFAULT 1 NOT NULL,
     pending_scopes text[],
     pending_reference text,
-    traversal_ordinal bigint,
+    traversal_ordinal bigint NOT NULL,
     erasure_role_version smallint DEFAULT 0 NOT NULL,
     erasure_role_xid bigint,
     erasure_client_owner_id text,
@@ -3715,7 +3701,6 @@ CREATE TABLE public.auth_erasure (
     copies_published_at timestamp with time zone,
     native_role_version smallint DEFAULT 0 NOT NULL,
     native_phase_version smallint DEFAULT 3 NOT NULL,
-    native_phase_upgrade jsonb,
     source_route integer,
     original_native_id text,
     recovery_copy_pending text DEFAULT 'recovery-copy-coverage'::text NOT NULL,
@@ -3725,8 +3710,7 @@ CREATE TABLE public.auth_erasure (
     CONSTRAINT auth_erasure_inventory_coverage_check CHECK ((inventory_coverage = ANY (ARRAY['unknown'::text, 'covered'::text]))),
     CONSTRAINT auth_erasure_kernel_at_check CHECK ((octet_length(kernel_at) <= 64)),
     CONSTRAINT auth_erasure_kernel_identity CHECK ((((kernel_version IS NULL) AND (kernel_at IS NULL)) OR ((kernel_version > 0) AND (kernel_at IS NOT NULL)))),
-    CONSTRAINT auth_erasure_native_phase_upgrade_check CHECK ((octet_length((native_phase_upgrade)::text) <= 16384)),
-    CONSTRAINT auth_erasure_native_phase_version_check CHECK ((native_phase_version = ANY (ARRAY[1, 2, 3]))),
+    CONSTRAINT auth_erasure_native_phase_version_check CHECK ((native_phase_version = 3)),
     CONSTRAINT auth_erasure_native_role_version_check CHECK ((native_role_version = ANY (ARRAY[0, 1]))),
     CONSTRAINT auth_erasure_original_native_id_check CHECK ((octet_length(original_native_id) BETWEEN 1 AND 1024)),
     CONSTRAINT auth_erasure_recovery_copy_pending_check CHECK ((recovery_copy_pending = ANY (ARRAY['recovery-copy-custody'::text, 'recovery-copy-coverage'::text]))),
@@ -3736,19 +3720,6 @@ CREATE TABLE public.auth_erasure (
     CONSTRAINT auth_erasure_version_check CHECK ((version = 1)),
     CONSTRAINT auth_erasure_account_id_key UNIQUE (account_id),
     CONSTRAINT auth_erasure_pkey PRIMARY KEY (id)
-);
-
-CREATE TABLE public.auth_erasure_cursor_cutover (
-    singleton boolean DEFAULT true NOT NULL,
-    writer_version integer DEFAULT 2 NOT NULL,
-    phase text NOT NULL,
-    after_key text,
-    after_client text,
-    completed_at timestamp with time zone,
-    CONSTRAINT auth_erasure_cursor_cutover_phase_check CHECK ((phase = ANY (ARRAY['users'::text, 'consents'::text, 'coverage'::text, 'reduction'::text, 'done'::text]))),
-    CONSTRAINT auth_erasure_cursor_cutover_singleton_check CHECK (singleton),
-    CONSTRAINT auth_erasure_cursor_cutover_writer_version_check CHECK ((writer_version = 2)),
-    CONSTRAINT auth_erasure_cursor_cutover_pkey PRIMARY KEY (singleton)
 );
 
 ALTER TABLE public.auth_erasure ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
@@ -4705,7 +4676,7 @@ CREATE TABLE public."user" (
     "createdAt" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     "updatedAt" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     sessions_bounded boolean DEFAULT true NOT NULL,
-    traversal_ordinal bigint,
+    traversal_ordinal bigint NOT NULL,
     erasure_role_version smallint DEFAULT 0 NOT NULL,
     erasure_role_xid bigint,
     connect_subject_seed uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -4803,7 +4774,7 @@ CREATE INDEX auth_email_change_maintenance ON public.auth_email_change (account_
 
 CREATE INDEX auth_erasure_copy_pending ON public.auth_erasure (revision, id) WHERE (copies_published_at IS NULL);
 
-CREATE INDEX auth_erasure_pending ON public.auth_erasure (revision, id) WHERE ((native_completed_at IS NULL) OR (native_role_version = 0) OR (native_phase_version < 3) OR (phase < 102));
+CREATE INDEX auth_erasure_pending ON public.auth_erasure (revision, id) WHERE ((native_completed_at IS NULL) OR (native_role_version = 0) OR (phase < 102));
 
 CREATE INDEX auth_installation_owner ON public.auth_installation (account_id, id);
 
@@ -5247,7 +5218,6 @@ CREATE INDEX verification_latest_idx ON public.verification (identifier, "create
 
 -- Initial state
 INSERT INTO public.auth_copy_coverage (version) VALUES (1);
-INSERT INTO public.auth_erasure_cursor_cutover (phase, completed_at) VALUES ('done', now());
 INSERT INTO public.auth_native_phase_deployment (version) VALUES (3);
 INSERT INTO public.auth_native_role_deployment (version) VALUES (1);
 INSERT INTO public.auth_signing_generation (upgrade_after) VALUES (statement_timestamp());
@@ -5292,8 +5262,8 @@ CREATE TRIGGER auth_browser_binding_admit BEFORE INSERT OR UPDATE ON public.auth
 CREATE TRIGGER auth_cap_temporary_session BEFORE UPDATE OF "expiresAt" ON public.session
     FOR EACH ROW EXECUTE FUNCTION public.auth_cap_temporary_session();
 
-CREATE TRIGGER auth_consent_cursor_version BEFORE INSERT OR DELETE OR UPDATE ON public.auth_consent
-    FOR EACH ROW EXECUTE FUNCTION public.auth_require_cursor_cutover();
+CREATE TRIGGER auth_consent_ordinal_guard BEFORE INSERT OR UPDATE OF traversal_ordinal ON public.auth_consent
+    FOR EACH ROW EXECUTE FUNCTION public.auth_assign_traversal_ordinal();
 
 CREATE TRIGGER auth_consent_revision BEFORE UPDATE ON public.auth_consent
     FOR EACH ROW EXECUTE FUNCTION public.auth_consent_revision();
@@ -5306,9 +5276,6 @@ CREATE TRIGGER auth_copy_result_immutable BEFORE UPDATE ON public.auth_copy_work
 
 CREATE TRIGGER auth_copy_role_guard BEFORE DELETE OR UPDATE ON public.auth_copy_role
     FOR EACH ROW EXECUTE FUNCTION public.auth_copy_role_guard();
-
-CREATE TRIGGER auth_coverage_cursor_version BEFORE INSERT OR DELETE OR UPDATE ON public.auth_client_coverage
-    FOR EACH ROW EXECUTE FUNCTION public.auth_require_cursor_cutover();
 
 CREATE TRIGGER auth_credential_stage_immutable BEFORE UPDATE ON public.auth_effect_receipt
     FOR EACH ROW EXECUTE FUNCTION public.auth_credential_stage_immutable();
@@ -5379,9 +5346,6 @@ CREATE TRIGGER auth_native_phase_producer_guard BEFORE INSERT OR DELETE OR UPDAT
 CREATE TRIGGER auth_native_phase_producer_guard BEFORE INSERT OR DELETE OR UPDATE ON public.auth_workflow_request
     FOR EACH ROW EXECUTE FUNCTION public.auth_native_phase_producer_guard();
 
-CREATE TRIGGER auth_native_phase_upgrade_immutable BEFORE UPDATE ON public.auth_erasure
-    FOR EACH ROW EXECUTE FUNCTION public.auth_native_phase_upgrade_immutable();
-
 CREATE TRIGGER auth_native_registration_identity BEFORE UPDATE ON public.auth_registration_stage
     FOR EACH ROW EXECUTE FUNCTION public.auth_native_registration_identity();
 
@@ -5406,8 +5370,9 @@ CREATE TRIGGER auth_recovery_kit_admission BEFORE INSERT OR UPDATE ON public.aut
 CREATE TRIGGER auth_recovery_mail_admission BEFORE INSERT OR UPDATE ON public.auth_recovery_mail
     FOR EACH ROW EXECUTE FUNCTION public.auth_authenticator_owner_admission();
 
-CREATE TRIGGER auth_reduction_cursor_version BEFORE INSERT OR DELETE OR UPDATE ON public.auth_client_reduction_progress
-    FOR EACH ROW EXECUTE FUNCTION public.auth_require_cursor_cutover();
+CREATE TRIGGER auth_reduction_finish_guard BEFORE UPDATE OF completed ON public.auth_client_reduction_progress
+    FOR EACH ROW WHEN (OLD.completed IS DISTINCT FROM NEW.completed)
+    EXECUTE FUNCTION public.auth_require_reduction_finish();
 
 CREATE TRIGGER auth_restore_cut_immutable BEFORE UPDATE ON public.auth_restore_generation
     FOR EACH ROW EXECUTE FUNCTION public.auth_restore_cut_immutable();
@@ -5463,8 +5428,8 @@ CREATE TRIGGER auth_session_revocation_result_immutable BEFORE UPDATE ON public.
 CREATE TRIGGER auth_signup_passkey_admit BEFORE INSERT OR UPDATE ON public.auth_signup_passkey
     FOR EACH ROW EXECUTE FUNCTION public.auth_signup_admission();
 
-CREATE TRIGGER auth_user_cursor_version BEFORE INSERT OR DELETE OR UPDATE ON public."user"
-    FOR EACH ROW EXECUTE FUNCTION public.auth_require_cursor_cutover();
+CREATE TRIGGER auth_user_ordinal_guard BEFORE INSERT OR UPDATE OF traversal_ordinal ON public."user"
+    FOR EACH ROW EXECUTE FUNCTION public.auth_assign_traversal_ordinal();
 
 CREATE TRIGGER auth_vault_review_admit BEFORE INSERT OR UPDATE ON public.auth_vault_review
     FOR EACH ROW EXECUTE FUNCTION public.auth_session_child_admission();

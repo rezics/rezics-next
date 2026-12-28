@@ -134,7 +134,7 @@ share the native `/signin` attempt budget. Errors use fixed codes.
 | `POST /signin/passkey` | `{ response, client_id, scope }` and ceremony cookie; verifies an assertion. Protected accounts continue with [installation proof](#installation-and-approval). Only completed sign-in returns the session proof and cookie. |
 | `POST /passkeys/register/options` | Session cookie and `{}`; returns `PublicKeyCredentialCreationOptionsJSON` plus a ceremony cookie. |
 | `POST /passkeys/register` | Session and ceremony cookies and `{ response, name? }`; verifies, stages, approves and applies `add-passkey`, returning 201 `{ id, name, created_at }`. Names contain 1–128 characters after trimming; absent names are null. |
-| `GET /passkeys` | Session cookie; returns `{ passkeys: [{ id, name, created_at, last_used_at }] }` for this person only, limited to 32. `last_used_at` is null before the first sign-in. |
+| `GET /passkeys` | Session cookie; returns `{ passkeys: [{ id, name, created_at, last_used_at }], truncated }` for this person only. Return up to 32 rows. A 33rd row sets `truncated` to true. `last_used_at` is null before the first sign-in. |
 | `POST /passkeys/remove` | Session cookie and `{ id }`; stages, approves and applies `remove-passkey`, with a committed credential floor receipt and bounded session revocation, returning `{ success: true }`. |
 
 ## Rename or register a passkey

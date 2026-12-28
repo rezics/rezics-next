@@ -1,3 +1,4 @@
+import { preparedFixture } from './fixtures/minecraft-installation.ts';
 import type { MinecraftPreparation } from '@rezics/launcher-contract';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -112,7 +113,7 @@ test('publishes preparation changes and cancels the exact queued job before shar
     entered.resolve();
     await release.promise;
     job.signal.throwIfAborted();
-    return { versionId: selection.version };
+    return preparedFixture(selection.version);
   });
   const events: MinecraftPreparation[] = [];
   const cancelled = Promise.withResolvers<MinecraftPreparation>();
@@ -180,7 +181,7 @@ test('recovers committed installs and repairs and lists only unfinished work aft
   const launcher = restart();
   const game = await launcher.createMinecraft({ name: 'Recovery', loader: 'vanilla' });
   const path = join(directory, 'instances', game.id, 'minecraft-preparation.json');
-  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue({ versionId: 'verified', javaMajor: 21 });
+  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue(preparedFixture('verified'));
   try {
     await launcher.prepareMinecraft(game.id);
     const install = (await launcher.readMinecraftPreparation(game.id))!;
@@ -226,7 +227,7 @@ test('waits for the active Minecraft process and cancels only the requested prep
   const playing = await launcher.createMinecraft({ name: 'Playing', loader: 'vanilla' });
   const discarded = await launcher.createMinecraft({ name: 'Cancelled from queue', loader: 'vanilla' });
   const repairing = await launcher.createMinecraft({ name: 'Repair after play', loader: 'vanilla' });
-  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue({ versionId: 'fixture', javaMajor: 21 });
+  const prepare = spyOn(Minecraft.prototype, 'prepare').mockResolvedValue(preparedFixture('fixture'));
   let child: ChildProcess | undefined;
   const start = spyOn(Minecraft.prototype, 'start').mockImplementation(async (_game, _install, _settings, observe) => {
     child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'pipe', 'pipe'] });

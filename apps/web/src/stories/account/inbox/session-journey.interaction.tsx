@@ -65,7 +65,7 @@ function SessionTransportExample() {
         ...existing,
         signedIn: async () => {
           const read = ++journey.sessionReads;
-          if (read === 1) return false;
+          if (read === 1) return { signedIn: false, csrfToken: null };
           if (read === 2) {
             await new Promise<void>((resolve) => {
               releaseHeldRead = resolve;

@@ -65,7 +65,7 @@ export function projectZoneDirectoryEntry(row: ZoneHead): DirectoryEntry | undef
   return {
     id,
     labels,
-    ...(primaryLanguage === undefined ? {} : { primaryLanguage }),
+    primaryLanguage,
     ...(Object.keys(introductions).length > 0 ? { introductions } : {}),
     sections,
   };

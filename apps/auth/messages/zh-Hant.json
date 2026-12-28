@@ -200,7 +200,6 @@
   "auth_consent_history_first": "先前尚未確定的結果",
   "auth_consent_history_latest": "最近一次審核的結果",
   "auth_consent_history_refused": "最近一次授權遭到拒絕。這次拒絕無法確定先前未知的結果。",
-  "auth_consent_history_unattributed": "先前一次提交的結果尚未確定。此頁面無法確定是哪個帳號提交的。",
   "auth_consent_history_unknown": "先前的核准結果未知，可能已經生效。審閱目前權限無法確定該結果。",
   "auth_consent_loading": "正在載入權限…",
   "auth_consent_lookup_limit": "無法據此判斷先前的核准是否生效，也無法確定當時使用了哪個帳戶。",

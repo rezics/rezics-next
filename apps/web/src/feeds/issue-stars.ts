@@ -7,15 +7,14 @@ import { editMarks, issueKey, lookupMarks, MarksUnavailable, readJournal, withMa
 import { positionKey } from './position-key';
 
 type Reference = { accountId: string; threadId: string };
-type Star = Reference & { savedAt: number | null };
-type LocalStar = Star & { order: number };
+type Star = Reference & { savedAt: number };
 
-const scope = (reader: string, author: string) => positionKey(JSON.stringify([reader, author]));
 const journal = (reader: string) => ['stars', positionKey(reader)];
 const membership = (reader: string, id: string) => [...journal(reader), id];
-const index = (reader: string, author: string, order: number) => ['later', scope(reader, author), -order];
-const sequence = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const byAuthor = (reader: string, author: string) => ['star-order', positionKey(JSON.stringify([reader, author]))];
+const index = (reader: string, id: string, star: Star) => [...byAuthor(reader, star.accountId), -star.savedAt, id];
+const timestamp = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && Number.isFinite(new Date(value).getTime());
 const size = 5;
 
 function valid(reader: string, id: string, value: unknown): value is Star {
@@ -24,17 +23,8 @@ function valid(reader: string, id: string, value: unknown): value is Star {
     isPublicationScopeId(star?.accountId) &&
     isPublicationScopeId(star?.threadId) &&
     issueKey(reader, star.accountId, star.threadId) === id &&
-    (star.savedAt === null ||
-      (sequence(star.savedAt) && star.savedAt > 0 && Number.isFinite(new Date(star.savedAt).getTime())))
-  );
-}
-
-function stored(reader: string, id: string, value: unknown): value is LocalStar {
-  return (
-    valid(reader, id, value) &&
-    'order' in value &&
-    sequence(value.order) &&
-    (value.savedAt === null || value.order === value.savedAt)
+    timestamp(star.savedAt) &&
+    Object.keys(star).length === 3
   );
 }
 
@@ -52,70 +42,23 @@ function decode(reader: string, id: string, value: string): Star | undefined {
   }
 }
 
-function replace(
-  rows: IDBObjectStore,
-  reader: string,
-  id: string,
-  prior: LocalStar | undefined,
-  next: LocalStar | undefined,
-) {
-  if (prior) rows.delete([...index(reader, prior.accountId, prior.order), id]);
+function replace(rows: IDBObjectStore, reader: string, id: string, prior: Star | undefined, next: Star | undefined) {
+  if (prior) rows.delete(index(reader, id, prior));
   if (!next) return rows.delete(membership(reader, id));
   rows.put(next, membership(reader, id));
-  rows.put({ threadId: next.threadId, order: next.order }, [...index(reader, next.accountId, next.order), id]);
-}
-
-// Earlier saves have a reader-specific membership and a separate reverse lookup.
-// Require both halves before moving either. Never enumerate the browser's stars.
-function takeEarlier(rows: IDBObjectStore, reader: string, ref: Reference, done: (order?: number) => void) {
-  const key = ['star', issueKey(reader, ref.accountId, ref.threadId)];
-  const before = rows.get(key);
-  before.onsuccess = () => {
-    const order: unknown = before.result;
-    if (order === undefined) return done();
-    if (!sequence(order) || !order) return rows.transaction.abort();
-    const reverse = index(reader, ref.accountId, order);
-    const entry = rows.get(reverse);
-    entry.onsuccess = () => {
-      if (entry.result?.threadId !== ref.threadId || entry.result.order !== order) return rows.transaction.abort();
-      rows.delete(key);
-      rows.delete(reverse);
-      done(order);
-    };
-  };
+  rows.put({ threadId: next.threadId, savedAt: next.savedAt }, index(reader, id, next));
 }
 
 export async function readStars(db: IDBDatabase, reader: string, refs: Reference[], signal: AbortSignal) {
-  if (!refs.length) return [];
-  const flags: boolean[] = [];
-  let adopted = false;
-  const ok = await editMarks(
-    db,
-    (rows) => {
-      refs.forEach(({ accountId, threadId }, i) => {
-        const id = issueKey(reader, accountId, threadId);
-        const prior = rows.get(membership(reader, id));
-        prior.onsuccess = () => {
-          if (prior.result !== undefined) {
-            if (!stored(reader, id, prior.result)) return rows.transaction.abort();
-            flags[i] = true;
-            return;
-          }
-          takeEarlier(rows, reader, { accountId, threadId }, (order) => {
-            flags[i] = order !== undefined;
-            if (order === undefined) return;
-            replace(rows, reader, id, undefined, { accountId, threadId, savedAt: null, order });
-            adopted = true;
-          });
-        };
-      });
-    },
-    signal,
-  );
   signal.throwIfAborted();
-  if (!ok) throw new MarksUnavailable();
-  if (adopted && isPublicationScopeId(reader)) syncChanged(reader, 'issue-stars');
-  return flags;
+  const ids = refs.map(({ accountId, threadId }) => issueKey(reader, accountId, threadId));
+  const stars = await lookupMarks<unknown>(db, ids, (rows, id) => rows.get(membership(reader, id)));
+  signal.throwIfAborted();
+  return stars.map((star, i) => {
+    if (star === undefined) return false;
+    if (!valid(reader, ids[i]!, star)) throw new MarksUnavailable();
+    return true;
+  });
 }
 
 // Repeated saves cannot move an issue past a paging boundary.
@@ -133,10 +76,9 @@ export async function setIssueStar(
     const prior = rows.get(membership(reader, id));
     prior.onsuccess = () => {
       const existing: unknown = prior.result;
-      if (!current() || (existing !== undefined && !stored(reader, id, existing))) return rows.transaction.abort();
+      if (!current() || (existing !== undefined && !valid(reader, id, existing))) return rows.transaction.abort();
       if (starred === (existing !== undefined)) return;
-      const savedAt = Date.now();
-      replace(rows, reader, id, existing, starred ? { accountId, threadId, savedAt, order: savedAt } : undefined);
+      replace(rows, reader, id, existing, starred ? { accountId, threadId, savedAt: Date.now() } : undefined);
       changed = true;
     };
   });
@@ -151,17 +93,13 @@ export function issueStarAdapter(owner: string): SyncAdapter {
     describe(id, value) {
       const star = decode(owner, id, value);
       if (!star) return '';
-      const label = [m.feeds_queue_starred(), shortenIdentifier(id)];
-      if (star.savedAt !== null)
-        label.push(
-          new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(star.savedAt),
-        );
-      return label.join(' · ');
+      const when = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+      return [m.feeds_queue_starred(), shortenIdentifier(id), when.format(star.savedAt)].join(' · ');
     },
     owner,
     read: (signal) =>
       readJournal(journal(owner), signal, (id, value) => {
-        if (!stored(owner, id, value)) throw new MarksUnavailable();
+        if (!valid(owner, id, value)) throw new MarksUnavailable();
         return encode(value);
       }),
     async apply(id, expected, next, signal) {
@@ -177,23 +115,11 @@ export function issueStarAdapter(owner: string): SyncAdapter {
               const existing: unknown = prior.result;
               if (
                 signal.aborted ||
-                (existing !== undefined && !stored(owner, id, existing)) ||
+                (existing !== undefined && !valid(owner, id, existing)) ||
                 (existing === undefined ? null : encode(existing)) !== expected
               )
                 return rows.transaction.abort();
-              if (!star) {
-                replace(rows, owner, id, existing, undefined);
-                return;
-              }
-              // A downloaded star can coincide with an older local save. Consolidate
-              // its matching index pair without publishing anything from that pair.
-              const save = (earlier?: number) =>
-                replace(rows, owner, id, existing, {
-                  ...star,
-                  order: star.savedAt ?? earlier ?? (existing?.savedAt === null ? existing.order : 0),
-                });
-              if (existing) save();
-              else takeEarlier(rows, owner, star, save);
+              replace(rows, owner, id, existing, star);
             };
           },
           signal,
@@ -205,7 +131,7 @@ export function issueStarAdapter(owner: string): SyncAdapter {
       const a = decode(owner, id, local);
       const b = decode(owner, id, remote);
       if (!a || !b) return;
-      return (a.savedAt ?? 0) >= (b.savedAt ?? 0) ? local : remote;
+      return a.savedAt >= b.savedAt ? local : remote;
     },
   };
 }
@@ -213,7 +139,7 @@ export function issueStarAdapter(owner: string): SyncAdapter {
 export async function savedReferences(db: IDBDatabase, reader: string, authors: string[], cursor: string | undefined) {
   const before: [number, string] | null = cursor ? JSON.parse(cursor) : null;
   const pages = await lookupMarks(db, authors, (rows, author) => {
-    const prefix = ['later', scope(reader, author)];
+    const prefix = byAuthor(reader, author);
     const start = before ? [...prefix, -before[0], before[1]] : prefix;
     return rows.getAll(IDBKeyRange.bound(start, [...prefix, []], true, true), size + 1);
   });
@@ -221,13 +147,13 @@ export async function savedReferences(db: IDBDatabase, reader: string, authors: 
     .flatMap((page, i) =>
       page.map((value) => {
         const accountId = authors[i]!;
-        if (!sequence(value?.order) || !isPublicationScopeId(value.threadId)) throw new MarksUnavailable();
+        if (!timestamp(value?.savedAt) || !isPublicationScopeId(value.threadId)) throw new MarksUnavailable();
         const threadId: string = value.threadId;
-        return { accountId, threadId, order: value.order as number, key: issueKey(reader, accountId, threadId) };
+        return { accountId, threadId, savedAt: value.savedAt as number, key: issueKey(reader, accountId, threadId) };
       }),
     )
-    .sort((a, b) => b.order - a.order || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    .sort((a, b) => b.savedAt - a.savedAt || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const items = refs.slice(0, size);
   const last = items.at(-1);
-  return { items, next: refs.length > size && last ? JSON.stringify([last.order, last.key]) : null };
+  return { items, next: refs.length > size && last ? JSON.stringify([last.savedAt, last.key]) : null };
 }

@@ -16,6 +16,7 @@ const wrongIdentity = id(14);
 const failed = id(15);
 const unlabelled = id(16);
 const noHome = id(17);
+const noLanguage = id(18);
 const avatar = { id: id(32), format: 'webp' as const, width: 32, height: 32 };
 
 test('a confirmed follow change refreshes shell and Work rating sources for the acting viewer', () => {
@@ -52,12 +53,13 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
   const requested: string[] = [];
   const records = {
     [catalogue]: { labels: { en: 'Formerly Games', ja: 'ゲーム資料室' }, primaryLanguage: 'en', avatar },
-    [zones]: { labels: { en: 'Zone atlas' }, primaryLanguage: 'en' },
+    [zones]: { labels: { en: 'Zone atlas', fr: '📚'.repeat(80) }, primaryLanguage: 'en' },
     [realms]: { labels: { ja: '交流の案内' }, primaryLanguage: null },
-    [unlisted]: { labels: { en: 'Withheld from the public sidebar' }, visibility: 'unlisted' },
-    [wrongIdentity]: { id: id(98), labels: { en: 'Another Zone' } },
-    [unlabelled]: { labels: {} },
-    [noHome]: { labels: { en: 'Withheld Home' }, navigation: [] },
+    [unlisted]: { labels: { en: 'Withheld from the public sidebar' }, primaryLanguage: 'en', visibility: 'unlisted' },
+    [wrongIdentity]: { id: id(98), labels: { en: 'Another Zone' }, primaryLanguage: 'en' },
+    [unlabelled]: { labels: {}, primaryLanguage: null },
+    [noHome]: { labels: { en: 'Withheld Home' }, primaryLanguage: 'en', navigation: [] },
+    [noLanguage]: { labels: { ja: '未指定の言語' } },
   };
   const client = createKernelClient('https://kernel.test', {
     fetch: anonymousZoneFetch((async (input, init) => {
@@ -85,7 +87,7 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
       });
     }) as typeof fetch),
   });
-  const ordered = [catalogue, failed, zones, wrongIdentity, realms, unlisted, unlabelled, noHome];
+  const ordered = [catalogue, failed, zones, wrongIdentity, realms, unlisted, unlabelled, noHome, noLanguage];
   expect(await loadShellGuestZones(client, ordered, 'ja')).toEqual([
     {
       id: catalogue,

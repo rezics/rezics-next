@@ -51,6 +51,7 @@ export const examples = new Map<string, Site>([
     platformZoneId,
     {
       configuration: catalogueIndexZoneConfiguration({
+        primaryLanguage: 'en',
         source: {
           type: 'schema:VideoGame',
           scope: 'game/all',
@@ -120,7 +121,7 @@ export function readExample(id: string, input: ZonePageRequest) {
   const zone: ZonePublic = {
     id,
     labels: configuration.labels,
-    primaryLanguage: configuration.primaryLanguage ?? null,
+    primaryLanguage: configuration.primaryLanguage,
     navigation: configuration.pages.map(({ route }) => ({ route })),
     visibility: 'public',
     revision: '1',

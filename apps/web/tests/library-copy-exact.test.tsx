@@ -28,7 +28,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, RouterProvider, Outlet } =
   await import('@tanstack/react-router');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQueryKey } = await import('../src/session/browser-state');
 const { copiesAddress } = await import('../src/library/copies-query');
 const { loansAddress, loansReadQuery } = await import('../src/library/loans-query');
@@ -114,7 +115,7 @@ async function mount(initialId = selected, fromInventory = false, holdings: Copy
   const viewer = (subject: string) =>
     client.setQueryData(sessionQueryKey, { state: 'signed-in', subject, csrfToken: `csrf-${subject}` });
   viewer('A');
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const admit = () => {
     const snapshot = exposure.getSnapshot();
     if (snapshot.state === 'signed-in') {

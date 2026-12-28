@@ -19,6 +19,8 @@ Global is a separately named destination that drops the earlier correction inten
 overview; an explicit recipe-local property/statement/holder locator selects only a newly disclosed exact occurrence,
 never an equal value or row index. Malformed, duplicate, incomplete or foreign address fields are invalid. The local
 address is capped at 8 KiB and contains no public payload, evidence, native advice, credentials or candidate tokens.
+The editor receives the public address in `recipeOverview`. The return to the Subject uses `recipeReturn`
+for the selected row and its focus origin.
 A reading refresh retires unsent evidence comparison even when its draft is unchanged; a changed or withheld source
 locks fresh submission while sealed uncertain commands keep their original bodies. Recorded proposal success remains
 visible if its subsequent current read fails. A recipe editor return carries one canonical same-locale public Subject

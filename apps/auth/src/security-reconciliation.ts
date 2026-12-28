@@ -1,12 +1,7 @@
 import { privateAuthRead } from './private-auth-read';
 import { waitForSecurityAction } from './security-target-operation';
 import { createServerFn } from '@tanstack/react-start';
-import {
-  DEVICE_AUTHORIZATION_CLIENT_ID,
-  isNamedDevice,
-  securityActionResponseByteBudgets,
-  securityResponseLimits,
-} from '@rezics/auth-contract';
+import { securityActionResponseByteBudgets, securityResponseLimits } from '@rezics/auth-contract';
 import { readJsonBounded } from './private-auth-json';
 import { readNativeAccountSessionAuthority } from './account-session';
 import { parseSecurityPage, readNativeSecurityPage, type SecurityPageEnvelope } from './security-inventory';
@@ -44,9 +39,6 @@ function record(value: unknown): value is Record<string, unknown> {
 function text(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
-function date(value: unknown): value is string {
-  return text(value) && Number.isFinite(Date.parse(value));
-}
 function target(value: unknown): SecurityTarget {
   if (
     !record(value) ||
@@ -59,55 +51,6 @@ function target(value: unknown): SecurityTarget {
   )
     throw new Error('Invalid security target');
   return value as SecurityTarget;
-}
-
-// Reject the entire inventory on malformed/duplicate rows; dropping rows could fabricate absence.
-export function parseSecuritySessions(body: unknown): SecuritySession[] | null {
-  if (!record(body) || !Array.isArray(body.sessions) || body.sessions.length > 64) return null;
-  const rows: SecuritySession[] = [];
-  const seen = new Set<string>();
-  for (const row of body.sessions) {
-    if (
-      !record(row) ||
-      !text(row.id) ||
-      seen.has(row.id) ||
-      !text(row.client_id) ||
-      !date(row.created_at) ||
-      !date(row.expires_at) ||
-      typeof row.current !== 'boolean' ||
-      (row.device !== undefined &&
-        (row.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID || row.current || !isNamedDevice(row.device))) ||
-      (row.user_agent !== null && typeof row.user_agent !== 'string') ||
-      (row.client_display_name !== undefined &&
-        row.client_display_name !== null &&
-        typeof row.client_display_name !== 'string')
-    )
-      return null;
-    seen.add(row.id);
-    rows.push({
-      id: row.id,
-      client_id: row.client_id,
-      created_at: row.created_at,
-      expires_at: row.expires_at,
-      current: row.current,
-      user_agent: row.user_agent,
-      ...(row.device && { device: { name: row.device.name, scopes: [...row.device.scopes] } }),
-      ...(typeof row.client_display_name === 'string' ? { client_display_name: row.client_display_name } : {}),
-    });
-  }
-  if (rows.filter((row) => row.current).length > 1) return null;
-  return rows;
-}
-
-export { parseSecurityPasskeys } from './security-inventory';
-
-export function targetPresence(rows: { id: string }[], id: string, limit: number) {
-  // Native lists are capped, not paginated. A full window cannot prove absence.
-  return rows.some((row) => row.id === id)
-    ? ('present' as const)
-    : rows.length < limit
-      ? ('absent' as const)
-      : ('unknown' as const);
 }
 
 function exactFields(value: unknown, fields: string[]): value is Record<string, unknown> {

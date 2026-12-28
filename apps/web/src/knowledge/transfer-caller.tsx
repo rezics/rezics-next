@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOperationAdmission } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
 import { websiteSignInHref } from '../session/return-target';
@@ -15,7 +16,11 @@ import {
   readKnowledgeNavigationVisit,
 } from './private-server';
 import { KnowledgeTransferEntry, type PrivateTransferState } from './transfer-panel';
-import { admitKnowledgePublicProvenance, knowledgePublicDisclosure, type KnowledgePublicReusePreview } from './public-read';
+import {
+  admitKnowledgePublicProvenance,
+  knowledgePublicDisclosure,
+  type KnowledgePublicReusePreview,
+} from './public-read';
 import { parseReferenceManifest } from './reference-model';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
 import type { KnowledgeTransferOperations } from './transfer-visit';
@@ -69,7 +74,7 @@ export function KnowledgeTransferCaller({
     sessionSource.snapshot,
     sessionSource.serverSnapshot,
   );
-  const exposureSource = viewerExposureLifetime(client);
+  const exposureSource = browserObservation(client);
   const exposure = useSyncExternalStore(
     exposureSource.subscribe,
     exposureSource.getSnapshot,

@@ -50,7 +50,7 @@ const submit = async (host: HTMLElement, value: string) => {
     send(host);
   });
 };
-const refused = () => Response.json({ code: 'rate_limited' }, { status: 429 });
+const refused = () => Response.json({ error: 'authentication_denied' }, { status: 429 });
 
 test('cached completion drops credentials, aborts reads, rejects late writes and retries only advice before deliberate fresh work', async () => {
   const page = await setup(true);

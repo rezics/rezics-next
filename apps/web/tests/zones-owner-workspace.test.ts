@@ -23,6 +23,7 @@ import type { SessionEnv } from '../src/session/client';
 
 const command = (): CreateCommand => ({
   starter: 'book',
+  primaryLanguage: 'en',
   labels: copyStarter('book')!.labels,
   key: crypto.randomUUID(),
 });
@@ -94,7 +95,7 @@ test('My Zones list trash and starter creation are a real owner-to-reader produc
     path: '/v1/zones',
     key: input.key,
     body: {
-      configuration: { ...copyStarter('book'), labels: input.labels },
+      configuration: { ...copyStarter('book'), labels: input.labels, primaryLanguage: input.primaryLanguage },
       mounts: [],
       visibility: 'private',
     },
@@ -156,7 +157,10 @@ test('Current actor, Source/feature denial, expiry, write fences, CAS and valida
   const malformed = command();
   malformed.labels.en = '';
   malformed.labels.ja = '<script>';
-  expect(invalidLabels(malformed.labels)).toEqual(['/configuration/labels/en', '/configuration/labels/ja']);
+  expect(invalidLabels(malformed.labels, malformed.primaryLanguage)).toEqual([
+    '/configuration/labels/en',
+    '/configuration/labels/ja',
+  ]);
   const api = zonesFixture();
   expect(await api.create(malformed)).toMatchObject({ kind: 'invalid' });
   expect(api.calls).toHaveLength(0);

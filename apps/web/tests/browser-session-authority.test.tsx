@@ -29,8 +29,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/session/state', () => ({
-  readSessionIdentity: () => sessionReader(),
-  readSessionState: async () => {
+  readSessionIdentity: async () => {
     sessionReads += 1;
     return sessionReader();
   },

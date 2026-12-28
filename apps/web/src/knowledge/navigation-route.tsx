@@ -4,7 +4,8 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Plus } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useOperationAdmission } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { readerSessionSource } from '../reader/lifetime';
@@ -61,7 +62,7 @@ export function KnowledgeNavigationRoute({
   const session = useSession();
   const source = readerSessionSource(client);
   const sessionRevision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const exposure = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const owned = useOperationAdmission('knowledge_notebook.owned_list');
   const search = useOperationAdmission('knowledge_notebook.search');

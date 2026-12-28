@@ -51,7 +51,8 @@ test('only the admitted online chapter can submit or recover its exact report un
   const { HostedBookReader } = await import('../src/books/reader/hosted-book-reader');
   const { ChapterActions } = await import('../src/books/reader/reading-actions');
   const { parseCanonicalChapterHref } = await import('../src/books/reader/address');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['session'], anonymous);
@@ -200,7 +201,7 @@ test('only the admitted online chapter can submit or recover its exact report un
     });
     expect(control(m.report_more())).toBeUndefined();
     await mount('session');
-    const viewer = viewerExposureLifetime(client).getSnapshot();
+    const viewer = browserObservation(client).getSnapshot();
     if (viewer.state !== 'signed-in') throw new Error('Missing reader session');
     const exposure = viewerExposureQuery(viewer.observation);
     await act(async () => {

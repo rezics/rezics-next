@@ -220,10 +220,19 @@ export async function studioWorkbenchFixture(
       const station = stations[index % stations.length]!;
       const postId = id(500 + index);
       const title = `Day ${day} · ${station}`;
-      const current = await revision(postId, title, `At ${station.toLowerCase()} on the ${day === 1 ? 'first' : 'return'} journey, we stopped to measure the tide.`);
+      const current = await revision(
+        postId,
+        title,
+        `At ${station.toLowerCase()} on the ${day === 1 ? 'first' : 'return'} journey, we stopped to measure the tide.`,
+      );
       saved.set(postId, { revision: current, visibility: 'draft', permissions: { edit: true, publish: false } });
       revisions.set(postId, [current]);
-      placements.push({ occurrenceId: id(600 + index), parentOccurrenceId: id(123), title, target: { kind: 'chapter', document: current.exact } });
+      placements.push({
+        occurrenceId: id(600 + index),
+        parentOccurrenceId: id(123),
+        title,
+        target: { kind: 'chapter', document: current.exact },
+      });
     }
     structure = { ...structure, placements };
   }
@@ -365,7 +374,7 @@ export async function studioWorkbenchFixture(
   const controller = new StudioController(input, port, profile === 'book' ? bookPort : undefined);
   const disconnect = controller.connect();
   if (scenario === 'comparison') {
-    await controller.loadVersions();
+    await controller.navigateVersions('first');
     await controller.inspectVersion(revisions.get(id(101))![1]!.exact);
   }
   if (scenario === 'dirty' || scenario === 'working-preview-dirty') {

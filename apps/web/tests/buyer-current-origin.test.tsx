@@ -23,6 +23,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
 const scoped = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const orders = await import('../src/checkout/orders');
 const entitlements = await import('../src/checkout/entitlements');
 const reconciliation = await import('../src/checkout/order-reconcile');
@@ -124,7 +125,7 @@ const settle = async <T,>(work: ReturnType<typeof deferred<T>>, value: T) => {
 async function mount(render: () => ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(['session'], viewer());
-  const lifetime = scoped.viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   const exposureKey = () => {
     const snapshot = lifetime.getSnapshot();

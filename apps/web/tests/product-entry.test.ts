@@ -130,6 +130,7 @@ test('a Zone address rechecks anonymous Home disclosure and stops before a rate-
     visibility: 'public',
     revision: '1',
     labels: {},
+    primaryLanguage: null,
     appearance: {},
     navigation: [{ route: '' }],
   };
@@ -340,7 +341,15 @@ test('a dedicated Zone must still have a public Home on a direct visit to its su
     const transport = (async () => {
       reads++;
       return Response.json({
-        zone: { id: zoneId, visibility, revision: '1', labels: {}, appearance: {}, navigation: [{ route: '' }] },
+        zone: {
+          id: zoneId,
+          visibility,
+          revision: '1',
+          labels: {},
+          primaryLanguage: null,
+          appearance: {},
+          navigation: [{ route: '' }],
+        },
       });
     }) as typeof fetch;
     return createKernelClient(env.KERNEL_ORIGIN, { fetch: decorate!(transport) });

@@ -87,6 +87,7 @@ test('page turns distinguish equal path tails and skip a withheld Home and paren
     revision: '3',
     appearance: {},
     labels: { en: 'Club' },
+    primaryLanguage: 'en' as const,
     navigation: [{ route: 'garden/visit' }, { route: 'map' }, { route: 'workshop/visit' }],
   };
   const footer = (route: string, visibility: 'public' | 'unlisted' | 'private' = 'public') =>

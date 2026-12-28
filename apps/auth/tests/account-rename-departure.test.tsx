@@ -26,7 +26,7 @@ const previous = new Map(
 );
 for (const [name, value] of Object.entries(globals))
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { readRenameContinuation, saveRenameContinuation, RENAME_PROFILE } = await import('../src/account-rename');
+const { readRenameContinuationState, saveRenameContinuation, RENAME_PROFILE } = await import('../src/account-rename');
 const { createBrowserHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
@@ -174,7 +174,7 @@ test('Leave clears an unsent invalid draft before navigation', async () => {
   const { navigation } = await startNavigation(ui.router, '/next');
   await flush(() => document.body.querySelector<HTMLButtonElement>('[data-leave]')!.click());
   await flush(() => navigation);
-  expect(readRenameContinuation()).toBeNull();
+  expect(readRenameContinuationState()).toEqual({ kind: 'absent' });
   await flush(() => ui.router.navigate({ to: '/account/rename' } as never));
   await tick();
   expect(ui.host.querySelector<HTMLInputElement>('#rename-handle')!.value).toBe('');
@@ -194,12 +194,13 @@ test('Leave preserves the identity of an unresolved dispatched rename', async ()
   await setHandle(ui.host, 'after');
   await confirm(ui.host);
   await submit(ui.host);
-  const saved = readRenameContinuation();
+  const saved = readRenameContinuationState();
+  if (saved.kind !== 'valid') throw new Error('Expected the pending rename');
   const { navigation } = await startNavigation(ui.router, '/next');
   expect(document.body.textContent).toContain(m.auth_rename_departure_pending());
   await flush(() => document.body.querySelector<HTMLButtonElement>('[data-leave]')!.click());
   await flush(() => navigation);
-  expect(readRenameContinuation()).toEqual(saved);
+  expect(readRenameContinuationState()).toEqual(saved);
   completion.resolve({ kind: 'renamed', target: target('account', 'after') });
   await flush(() => Promise.resolve());
   expect(ui.host.textContent).toContain('Next');
@@ -255,7 +256,8 @@ for (const boundary of ['current advice', 'storage'] as const)
     const leaving = await startNavigation(ui.router, '/next');
     await flush(() => document.body.querySelector<HTMLButtonElement>('[data-leave]')!.click());
     await flush(() => leaving.navigation);
-    if (boundary === 'current advice') expect(readRenameContinuation()).toEqual(selected);
+    if (boundary === 'current advice')
+      expect(readRenameContinuationState()).toEqual({ kind: 'valid', value: selected });
     else {
       await flush(() => ui.router.navigate({ to: '/account/rename' } as never));
       expect(ui.host.querySelector('form')).toBeNull();

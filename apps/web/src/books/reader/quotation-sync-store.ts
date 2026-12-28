@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import * as v from 'valibot';
-import { SyncCapacityError, syncLimits, type SyncAdapter } from '../../account-sync';
+import { SyncCapacityError, syncChanged, syncLimits, type SyncAdapter } from '../../account-sync';
 import { readingAddressSchema } from './checkpoint-api';
 import {
   devicePassageKey,
@@ -107,7 +107,7 @@ export function quotationLibrary(owner: string, current: () => boolean) {
     expected: string | null,
     next: string | null,
     signal: AbortSignal,
-    source?: DevicePassageBookmark,
+    edit?: { kind: 'add'; source: DevicePassageBookmark } | { kind: 'remove' },
   ) {
     const before = expected === null ? null : decode(id, expected);
     const after = next === null ? null : decode(id, next);
@@ -116,6 +116,7 @@ export function quotationLibrary(owner: string, current: () => boolean) {
     const book = [...prefix, copy.address.catalogueId];
     const key = [...book, id];
     const result = await access<boolean | 'full'>(signal, 'readwrite', (store, finish) => {
+      const source = edit?.kind === 'add' ? edit.source : undefined;
       const local = source && store.get(devicePassageKey(owner, copy.address.catalogueId));
       const prior = store.get(key);
       const total = !before && store.count(range(prefix));
@@ -134,6 +135,8 @@ export function quotationLibrary(owner: string, current: () => boolean) {
         if (total && (total.result >= maximum || count.result >= devicePassageLimit)) return finish('full');
         if (after) store.put(after, key);
         else store.delete(key);
+        // Closing the disclosure can retire its caller while this transaction is committing.
+        if (edit) store.transaction.addEventListener('complete', () => syncChanged(owner, area), { once: true });
         finish(true);
       };
     });
@@ -155,10 +158,10 @@ export function quotationLibrary(owner: string, current: () => boolean) {
     list,
     add(source: DevicePassageBookmark, signal: AbortSignal) {
       const copy = v.parse(record, { name: source.name, address: source.address });
-      return change(identity(copy), null, JSON.stringify(copy), signal, source);
+      return change(identity(copy), null, JSON.stringify(copy), signal, { kind: 'add', source });
     },
     remove({ id, ...copy }: SavedQuotation, signal: AbortSignal) {
-      return change(id, JSON.stringify(copy), null, signal);
+      return change(id, JSON.stringify(copy), null, signal, { kind: 'remove' });
     },
   };
 }

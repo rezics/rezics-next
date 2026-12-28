@@ -113,6 +113,7 @@ for (const storageChange of ['replaced', 'missing', 'malformed'] as const)
     if (storageChange === 'replaced') {
       expect(
         storePendingAccountOperationStepUp({
+          submitted: false,
           kind: 'organization',
           accountId: 'replacement-account',
           operationKey: original.operationKey,

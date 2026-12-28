@@ -40,7 +40,6 @@ test('failed edge reads recover through exact retry, retire confirmed keys and r
     }),
   }));
   mock.module('../src/library/follow-actions', () => ({
-    readFollowState: async () => ({ state: 'unavailable' }),
     readCurrentFollowState: async () => {
       throw new Error('read interrupted');
     },

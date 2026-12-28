@@ -1,5 +1,4 @@
 import { describe, expect, mock, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -15,8 +14,7 @@ mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => new Request('https://site.test'),
   setResponseHeader: () => {},
 }));
-const { loadCreatorStatement, loadCreatorStatements, statementSearch, statementDetailSearch } =
-  await import('../src/checkout/creator-statements');
+const { statementSearch, statementDetailSearch } = await import('../src/checkout/creator-statements');
 const { CreatorStatementPage } = await import('../src/checkout/creator-statement-page');
 const { CreatorStatementsPage, StatementAmount, StatementPayment } =
   await import('../src/checkout/creator-statements-page');
@@ -25,20 +23,6 @@ const { m } = await import('../src/paraglide/messages.js');
 
 const statement = creatorStatementFixture;
 const line = creatorLineFixture;
-const request = () =>
-  new Request('https://site.test/en/creator/statements', { headers: { authorization: 'Bearer exact-current-viewer' } });
-function fixture(respond: (request: Request) => Response | Promise<Response>) {
-  const calls: Request[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      const call = new Request(input, init);
-      calls.push(call);
-      return respond(call);
-    }) as typeof fetch,
-  });
-  return { client, calls };
-}
-
 async function render(page: ReactElement): Promise<string> {
   const root = createRootRoute({ component: () => page });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
@@ -100,157 +84,15 @@ describe('Creators can inspect private royalty statements, source lines and exte
     }
   });
 
-  test('owner-self list and selected detail use exact typed routes, current credentials and bounded signed pages', async () => {
-    const api = fixture((call) => {
-      const url = new URL(call.url);
-      if (url.pathname.endsWith('/lines')) return Response.json({ lines: [line], next: 'signed-lines' });
-      if (url.pathname.endsWith(statement.id)) return Response.json({ statement });
-      return Response.json({
-        payoutStatements: [statement, { ...statement, currency: 'jpy' }],
-        next: 'signed-statements',
-      });
-    });
-    const list = await loadCreatorStatements(
-      api.client,
-      request(),
-      {},
-      statementSearch({ cursor: 'signed/page+1', creatorAccountId: 'another-account' }),
-    );
-    expect(list.kind).toBe('ready');
-    const detail = await loadCreatorStatement(api.client, request(), {}, { id: statement.id, cursor: 'signed/line+2' });
-    expect(detail).toEqual({ kind: 'ready', statement, lines: { kind: 'ready', lines: [line], next: 'signed-lines' } });
-    expect(api.calls.map((call) => new URL(call.url).pathname)).toEqual([
-      '/v1/payoutStatements',
-      `/v1/payoutStatements/${statement.id}`,
-      `/v1/payoutStatements/${statement.id}/lines`,
-    ]);
-    expect(api.calls.map((call) => Object.fromEntries(new URL(call.url).searchParams))).toEqual([
-      { limit: '20', cursor: 'signed/page+1' },
-      {},
-      { limit: '20', cursor: 'signed/line+2' },
-    ]);
-    expect(
-      api.calls.every(
-        (call) => call.method === 'GET' && call.headers.get('authorization') === 'Bearer exact-current-viewer',
-      ),
-    ).toBe(true);
-    expect(JSON.stringify(detail)).not.toContain('Bearer');
-  });
-
-  test('a server session supplies its current credential and never serializes it into statement data', async () => {
-    let credentials = 0;
-    const sessionEnv = {
-      AUTH_ISSUER: 'https://auth.test',
-      API_RESOURCE: 'https://api.test',
-      WEBSITE_SCOPES: 'openid',
-      WEBSITE_CLIENT_ID: 'web',
-      WEBSITE_CLIENT_KEY: 'server-only',
-      SESSIONS: {
-        idFromName: (id: string) => id,
-        get: () => ({
-          credential: async () => {
-            credentials++;
-            return {
-              status: 'active',
-              subject: statement.creatorAccountId,
-              accessToken: 'private-token',
-              csrfToken: 'private-csrf',
-            };
-          },
-        }),
-      },
-    };
-    const api = fixture(() => Response.json({ payoutStatements: [statement], next: null }));
-    const data = await loadCreatorStatements(
-      api.client,
-      new Request('https://site.test/en/creator/statements', {
-        headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-      }),
-      sessionEnv as never,
-      {},
-    );
-    expect(credentials).toBe(1);
-    expect(api.calls[0]!.headers.get('authorization')).toBe('Bearer private-token');
-    expect(data.kind).toBe('ready');
-    expect(JSON.stringify(data)).not.toMatch(/private-token|private-csrf|server-only/);
-  });
-
-  test('missing credentials and native same-route another-account denials disclose no statement or source rows', async () => {
-    const api = fixture(() => Response.json({ code: 'not_found' }, { status: 404 }));
-    expect(await loadCreatorStatements(api.client, new Request('https://site.test'), {}, {})).toEqual({
-      kind: 'denied',
-    });
-    expect(api.calls).toHaveLength(0);
-    expect(await loadCreatorStatement(api.client, request(), {}, { id: statement.id })).toEqual({ kind: 'denied' });
-    expect(api.calls).toHaveLength(1);
-    const changedPermission = fixture((call) =>
-      new URL(call.url).pathname.endsWith('/lines')
-        ? Response.json({ code: 'not_found' }, { status: 404 })
-        : Response.json({ statement }),
-    );
-    expect(await loadCreatorStatement(changedPermission.client, request(), {}, { id: statement.id })).toEqual({
-      kind: 'denied',
-    });
-  });
-
-  test('empty, stale, invalid, unavailable and incomplete evidence stay distinct without fabricated zero amounts', async () => {
-    for (const [status, kind] of [
-      [400, 'error'],
-      [409, 'stale'],
-      [503, 'unavailable'],
-    ] as const) {
-      const code = status === 400 ? 'invalid_cursor' : status === 409 ? 'stale_cursor' : 'overloaded';
-      const api = fixture(() => Response.json({ code }, { status }));
-      expect(await loadCreatorStatements(api.client, request(), {}, {})).toEqual({ kind });
-    }
-    const empty = fixture(() => Response.json({ payoutStatements: [], next: null }));
-    expect(await loadCreatorStatements(empty.client, request(), {}, {})).toEqual({
-      kind: 'ready',
-      payoutStatements: [],
-      next: null,
-    });
-    const invalid = fixture(() =>
-      Response.json({ payoutStatements: [{ ...statement, creatorShareMinor: null }], next: null }),
-    );
-    expect(await loadCreatorStatements(invalid.client, request(), {}, {})).toEqual({ kind: 'unavailable' });
-    const failedLines = fixture((call) =>
-      new URL(call.url).pathname.endsWith('/lines')
-        ? Response.json({ code: 'overloaded' }, { status: 503 })
-        : Response.json({ statement }),
-    );
-    expect(await loadCreatorStatement(failedLines.client, request(), {}, { id: statement.id })).toEqual({
-      kind: 'ready',
-      statement,
-      lines: { kind: 'unavailable' },
-    });
-    const mixedLines = fixture((call) =>
-      new URL(call.url).pathname.endsWith('/lines')
-        ? Response.json({ lines: [{ ...line, currency: 'eur' }], next: null })
-        : Response.json({ statement }),
-    );
-    expect(await loadCreatorStatement(mixedLines.client, request(), {}, { id: statement.id })).toEqual({
-      kind: 'ready',
-      statement,
-      lines: { kind: 'unavailable' },
+  test('statement addresses carry only the signed position and distinguish an invalid return hint', () => {
+    expect(statementSearch({ cursor: 'signed/page+1', creatorAccountId: 'another-account' })).toEqual({
+      cursor: 'signed/page+1',
     });
     expect(statementSearch({ cursor: 'x'.repeat(4097) })).toEqual({ cursorMalformed: true });
     expect(statementDetailSearch({ from: ['untrusted'], cursor: 'signed/line+/=' })).toEqual({
       cursor: 'signed/line+/=',
       fromMalformed: true,
     });
-  });
-
-  test('malformed statement positions do not prepare or issue a native read', async () => {
-    const api = fixture(() => Response.json({}));
-    expect(await loadCreatorStatements(api.client, request(), {}, { cursor: 'x'.repeat(4097) })).toEqual({
-      kind: 'unavailable',
-    });
-    expect(
-      await loadCreatorStatement(api.client, request(), {}, { id: statement.id, cursor: 'x'.repeat(4097) }),
-    ).toEqual({
-      kind: 'unavailable',
-    });
-    expect(api.calls).toHaveLength(0);
   });
 
   test('pages preserve currencies, negative adjustments, exact provenance and external payment meaning', async () => {

@@ -9,7 +9,8 @@ const doc = (text: string) => ({
   content: [{ type: 'Text', props: { id: 'node-1', text } }],
 });
 type Page = { id: string; route: string; document: unknown };
-const configuration = (pages: Page[]) => ({ labels: { en: 'Zone' }, scope: [], pages }) as never;
+const configuration = (pages: Page[]) =>
+  ({ primaryLanguage: 'en', labels: { en: 'Zone' }, scope: [], pages }) as never;
 const head = (revision: string, pages: Page[], withholding: unknown = {}) =>
   ({ revision, configuration: configuration(pages), mounts: [], withholding }) as unknown as ZoneHead;
 

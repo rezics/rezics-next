@@ -91,7 +91,7 @@ import {
 } from 'react';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { useOperationAdmission } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -101,7 +101,7 @@ import {
   useAuthoringDeparture,
   type AuthoringLocation,
 } from '../threads/authoring-departure';
-import { readerSessionSource } from '../reader/lifetime/index';
+import { browserObservation, readerSessionSource } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { websiteSignInHref } from '../session/return-target';
 import { sessionRecoverySignInHref } from '../session/unavailable';
@@ -4675,7 +4675,7 @@ export function KnowledgePrivatePage({
     sessionSource.snapshot,
     sessionSource.serverSnapshot,
   );
-  const exposureLifetime = viewerExposureLifetime(queryClient);
+  const exposureLifetime = browserObservation(queryClient);
   const exposureSnapshot = useSyncExternalStore(
     exposureLifetime.subscribe,
     exposureLifetime.getSnapshot,

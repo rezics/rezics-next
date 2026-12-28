@@ -39,6 +39,10 @@ type Credential =
   | { status: 'unavailable'; csrfToken?: string };
 type EndResult = { allowed: false } | { allowed: true; idToken?: string };
 
+export type SessionPresence =
+  | { signedIn: true; subject: string; csrfToken: string }
+  | { signedIn: false; csrfToken: null };
+
 export class SessionStore extends DurableObject<SessionEnv> {
   private refreshing: Promise<Credential> | undefined;
   private ending = false;
@@ -83,18 +87,12 @@ export class SessionStore extends DurableObject<SessionEnv> {
   }
 
   // Pages need only the session's lifetime, never an access token or a refresh.
-  async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> {
+  async signedIn(): Promise<SessionPresence> {
     const record = await this.ctx.storage.get<StoredRecord>('record');
-    const signedIn =
-      !this.ending &&
-      record?.kind === 'session' &&
-      record.expiresAt > Date.now() &&
-      typeof record.csrfToken === 'string';
-    return {
-      signedIn,
-      ...(signedIn && record?.kind === 'session' ? { subject: record.subject } : {}),
-      csrfToken: signedIn && record?.kind === 'session' ? record.csrfToken : null,
-    };
+    if (this.ending || record?.kind !== 'session' || !(record.expiresAt > Date.now())) {
+      return { signedIn: false, csrfToken: null };
+    }
+    return { signedIn: true, subject: record.subject, csrfToken: record.csrfToken };
   }
 
   // A storage input gate does not span the token endpoint fetch. All callers share

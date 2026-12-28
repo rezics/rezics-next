@@ -5,12 +5,10 @@ import { join, resolve } from 'node:path';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import {
   evaluateAdmission,
-  insertSourceDestination,
   normalizeApiOrigin,
   preflightSourceDestination,
   readSourceDestination,
   reviewSourceDestination,
-  sourceHasHistory,
 } from '../src/runtime/source-destination.ts';
 import { staged } from './support/run-captures.ts';
 
@@ -43,12 +41,6 @@ function history(path: string, source = 'wikidata') {
   const acknowledged = session.store.database.query('SELECT record_key FROM run_acknowledged').all();
   session.close();
   return { pending, acknowledged };
-}
-
-function dropDestination(path: string) {
-  const database = new Database(path);
-  database.exec('DROP TABLE IF EXISTS source_destinations');
-  database.close();
 }
 
 test('origin parser normalizes equivalent HTTPS origins and rejects credentials, path and http', () => {
@@ -109,13 +101,11 @@ test('unrelated sources in one database are admitted independently', () => {
   }
 });
 
-test('legacy history without a destination row is unbound until explicit insert', () => {
+test('existing history without a destination row cannot be bound by admission', () => {
   const dir = directory();
   try {
     const before = history(dir.state);
-    dropDestination(dir.state);
     const database = new Database(dir.state, { readonly: true, create: false });
-    expect(sourceHasHistory(database, 'wikidata')).toBe(true);
     expect(readSourceDestination(database, 'wikidata')).toBeNull();
     expect(evaluateAdmission(database, 'wikidata', originA)).toEqual({ kind: 'unbound' });
     const review = reviewSourceDestination(database, 'wikidata', originA);
@@ -127,11 +117,7 @@ test('legacy history without a destination row is unbound until explicit insert'
     const session = new ImportSession(dir.state);
     expect(session.admit('wikidata', originA)).toMatchObject({ kind: 'unbound' });
     expect(session.readOwner('wikidata')).toBeNull();
-    insertSourceDestination(session.store.database, 'wikidata', originA, 'operator-declared');
-    expect(readSourceDestination(session.store.database, 'wikidata')).toMatchObject({
-      origin: originA,
-      provenance: 'operator-declared',
-    });
+    expect(readSourceDestination(session.store.database, 'wikidata')).toBeNull();
     expect(session.store.database.query('SELECT bytes FROM run_envelopes').all()).toEqual(before.pending);
     expect(session.store.database.query('SELECT record_key FROM run_acknowledged').all()).toEqual(before.acknowledged);
     session.close();
@@ -166,7 +152,6 @@ test('missing and corrupt databases are distinct from unbound history', async ()
   const dir = directory();
   try {
     const empty = new Database(':memory:');
-    expect(sourceHasHistory(empty, 'wikidata')).toBe(false);
     expect(evaluateAdmission(empty, 'wikidata', originA)).toBe('first-use');
     empty.close();
 

@@ -32,7 +32,7 @@ test('a person registers through real credential effects, replays a lost respons
     const other = await f.person();
     await f.register(await f.login(other));
     const list = await f.request('/passkeys', undefined, previous);
-    expect(await list.json()).toEqual({ passkeys: [{ ...registered.passkey, last_used_at: null }] });
+    expect(await list.json()).toEqual({ passkeys: [{ ...registered.passkey, last_used_at: null }], truncated: false });
     const challenge = await f.request('/signin/passkey/options', {}, previous);
     const options = await challenge.json();
     expect(options.userVerification).toBe('required');

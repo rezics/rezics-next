@@ -14,7 +14,7 @@ import {
   planReads,
   platformRegistry,
   type CompositionDocument,
-  type ZoneStarter,
+  type ZoneConfiguration,
 } from '@rezics/composition';
 import bookZone from '../../../../packages/definitions/presentation/book/zone.json';
 import { fromPlainText } from '@rezics/document';
@@ -2120,7 +2120,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     expect((current.body.collection as CollectionView).revision).toBeGreaterThan(curated.source.revision);
     const memberSource = { kind: 'collection', id: curated.source.id } as const;
     const document = originalListDocument(job.filter, job.type);
-    const configuration = structuredClone(bookZone) as ZoneStarter;
+    const configuration: ZoneConfiguration = { ...structuredClone(bookZone), primaryLanguage: 'en' };
     expect(configuration.scope).toContain('book/all');
     configuration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document }];
     await enableZoneSources();

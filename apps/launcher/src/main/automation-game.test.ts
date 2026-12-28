@@ -31,7 +31,10 @@ test.skipIf(process.platform === 'win32')(
 
     try {
       await cli('start-game', 'fixture', /start the terminal host with serve/);
-      await writeFile(join(dataDir, 'overlay-preferences.json'), JSON.stringify({ shortcut: 'ctrl-shift-f10' }));
+      await writeFile(
+        join(dataDir, 'overlay-preferences.json'),
+        JSON.stringify({ enabled: true, shortcut: 'ctrl-shift-f10' }),
+      );
       expect(await cli('overlay-preferences')).toEqual({ enabled: true, shortcut: 'ctrl-shift-f10' });
       const preferences = join(root, 'overlay-preferences-request.json');
       await writeFile(preferences, JSON.stringify({ enabled: 'false' }));
@@ -50,7 +53,7 @@ import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 appendFileSync(${JSON.stringify(sidecarLog)}, 'started\\n');
 const send = (message) => console.log(JSON.stringify({ v: 1, ...message }));
-send({ type: 'ready', shortcut: process.argv[3] });
+send({ type: 'ready', sessionFrameLimit: 32768, shortcut: process.argv[3] ?? 'ctrl-shift-space' });
 createInterface({ input: process.stdin }).on('line', (line) => {
   const { sessionId } = JSON.parse(line).session;
   send({ type: 'session-status', sessionId, attached: true });

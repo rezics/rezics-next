@@ -1,6 +1,5 @@
 import type { PoolClient } from 'pg';
 import type { Promotion } from '../economy/promotion-contract.ts';
-import type { AssetSaleLedgerConfig } from '../economy/storage/asset-sale.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type {
   Approval,
@@ -13,7 +12,7 @@ import type {
   SubscriptionPage,
 } from './asset-shop-contract.ts';
 import { benefitKey, fingerprint, type Item } from './asset-shop-model.ts';
-import { periodState, walletSubscriptions, type WalletPeriod } from './subscription-wallet.ts';
+import { periodState, walletSubscriptions, type SubscriptionLedger, type WalletPeriod } from './subscription-wallet.ts';
 
 export const subscriptionProduct = 'asset-shop';
 type Offer = ShopPage['orders'][number]['offer'];
@@ -40,13 +39,13 @@ function missing(): never {
 const clock = async (tx: PoolClient) => (await tx.query<{ now: Date }>('SELECT clock_timestamp() AS now')).rows[0]!.now;
 
 export function assetSubscriptions(
-  config: AssetSaleLedgerConfig,
+  ledger: SubscriptionLedger,
   inventory: Inventory,
   binding: string,
   selling: (tx: PoolClient, account: string) => Promise<void>,
 ) {
-  const periods = walletSubscriptions<Terms>(subscriptionProduct, config);
-  const { bookId, assetId } = config;
+  const periods = walletSubscriptions<Terms>(subscriptionProduct, ledger);
+  const { bookId, assetId } = ledger;
   const { feeBps, plans = [] } = inventory;
   const product = subscriptionProduct;
   const stock = new Map(inventory.offers.map((offer) => [offer.id, offer]));

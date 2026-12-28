@@ -21,7 +21,8 @@ const { OrdersPage } = await import('../src/checkout/orders-page');
 const { EntitlementsPage } = await import('../src/checkout/entitlements-page');
 const { OrdersCurrent } = await import('../src/checkout/orders-current');
 const { EntitlementsCurrent } = await import('../src/checkout/entitlements-current');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, locales, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();
@@ -159,7 +160,7 @@ test('Current list recovery follows exact private address and retires without an
     return work.promise;
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const viewer = (subject: string, csrfToken = `csrf-${subject}`) => ({ state: 'signed-in', subject, csrfToken });
   client.setQueryData(['session'], viewer('A'));
   client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });

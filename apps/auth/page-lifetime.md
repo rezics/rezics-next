@@ -91,16 +91,14 @@ zero I/O. For advice, preflight and readback see [request counts](work-bounds.md
 
 ## Operation keys and private state
 
-The canonical writer stores `{signature,key}`, where `signature` is JSON for `[actor,operation]` and the 16-byte
-generated key is 32 lowercase hexadecimal characters. Actor and delete-target IDs keep their existing 4,096-code-unit
-admission bound; organization handles keep the normalized 3–64 ASCII-character contract. The native workflow accepts
-opaque operation keys from 1 to 128 code units, so restoration also admits older nonempty keys through 128 without
-requiring the generated 32-character spelling. For deletion, an empty-operand envelope contributes 72 code units;
-each of the two maximum IDs contributes at most seven after nested JSON string escaping (six inner escaped code units
-plus the outer signature-string backslash), and a retained key contributes at most six per code unit. The exact cap
-is `72 + 7 × (4,096 + 4,096) + 6 × 128 = 58,184`. The organization envelope with its 64-character handle is
-`139 + 7 × 4,096 + 6 × 128 = 29,579`, so deletion sets the shared limit. Both generic storage readers check this raw
-UTF-16 length before JSON parsing. A malformed, oversized or unsupported record is unresolved, preserved exactly,
+The writer and reader use one `{signature,key}` shape. The signature serializes the acting account
+and canonical operation as a pair. The 16-byte key has exactly 32 lowercase hexadecimal characters.
+Actor and delete-target IDs each admit up to 4,096 code units. A normalized organization
+handle has 3–64 ASCII characters. The empty deletion envelope uses 72 code units. Escaping
+each ID twice uses up to seven units per input unit, so the largest deletion record uses
+`72 + 7 × (4,096 + 4,096) + 32 = 57,448` units. The organization envelope uses at most
+`139 + 7 × 4,096 + 32 = 28,843`. Check the shared deletion bound before JSON parsing.
+A malformed, oversized or unsupported record is unresolved, preserved exactly,
 and cannot fall through to a new key or command. A valid retained descriptor keeps its exact key; storage absence or
 actual browser-storage unavailability follows the existing mounted memory fallback.
 

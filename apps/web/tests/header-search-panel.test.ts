@@ -376,7 +376,10 @@ test('recent history is bounded and isolated per account and guest, rejects corr
   const key = recentHistoryKey(alice);
   values.set(
     key,
-    JSON.stringify([{ query: 'hidden', visitedAt: 1, scope: { kind: 'unsupported', name: 'Old scope' } }]),
+    JSON.stringify({
+      entries: [{ query: 'hidden', visitedAt: 1, scope: { kind: 'unsupported', name: 'Unknown scope' } }],
+      removed: [],
+    }),
   );
   expect(readRecentHistory(storage, alice)).toEqual([]);
 });

@@ -14,7 +14,7 @@ import failed from '../recorded/order-failed.json';
 import type { AcquisitionProblem } from '../../checkout/offer-recovery';
 import type { OrderMoney } from '../../checkout/order';
 
-// Constructed receipt examples, not retroactive financial authority for the older recordings.
+// Synthetic receipt operands belong to these stories only. No charge or unit is inferred from a live offer.
 export const receiptStoryMoney: OrderMoney = {
   currency: 'usd',
   unitAmountMinor: 1200,
@@ -22,12 +22,21 @@ export const receiptStoryMoney: OrderMoney = {
   amountTaxMinor: 96,
   moneyUnit: { system: 'stripe-api', exponent: 2, factsVersion: 'stripe-money-v1' },
   taxBehavior: 'exclusive',
+  recordedPresentment: null,
   recordedCharge: {
     currency: 'usd',
     moneyUnit: { system: 'stripe-api', exponent: 2, factsVersion: 'stripe-money-v1' },
     amountTotalMinor: 1296,
     amountTaxMinor: 96,
   },
+};
+export const receiptUnknownTotals: OrderMoney = {
+  ...receiptStoryMoney,
+  moneyUnit: null,
+  taxBehavior: null,
+  amountTaxMinor: null,
+  recordedCharge: null,
+  recordedPresentment: null,
 };
 let receiptMoney = false;
 export function setReceiptMoneyStory(enabled: boolean) {
@@ -252,6 +261,7 @@ export const routes: FakeRoute[] = [
                 ...receiptStoryMoney,
                 offerRevision: 1,
                 contentEdition: null,
+                contentPost: null,
                 recordedCharge: order.settlement === 'paid' ? receiptStoryMoney.recordedCharge : null,
                 amountTaxMinor: order.settlement === 'paid' ? receiptStoryMoney.amountTaxMinor : null,
               }),
@@ -352,14 +362,15 @@ export const routes: FakeRoute[] = [
         ...recording,
         order: purchaseSubject({
           ...localized,
-          ...(mappedOrder ? { contentEdition: fixedEditionTerms } : {}),
+          contentEdition: mappedOrder ? fixedEditionTerms : null,
+          contentPost: null,
           ...(receiptMoney || interrupted
             ? {
                 ...receiptStoryMoney,
                 amountTaxMinor: localized.settlement === 'paid' ? receiptStoryMoney.amountTaxMinor : null,
                 recordedCharge: localized.settlement === 'paid' ? receiptStoryMoney.recordedCharge : null,
               }
-            : {}),
+            : receiptUnknownTotals),
         }),
       };
     },

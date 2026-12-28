@@ -24,7 +24,7 @@ const directory = resolve(values.output);
 
 async function demo(pool: Pool) {
   const { assetSaleFixture } = await import('../test/economy/fixtures/asset-sale-native.ts');
-  const { createAssetShop } = await import('../src/commerce/asset-shop.ts');
+  const { createAssetShop } = await import('../src/composition/asset-shop.ts');
   const { GLOBAL_CONTEXT } = await import('../src/access/gates/catalogue.ts');
   const { config, buyerId, creatorA, creatorB, ledger } = await assetSaleFixture(pool);
   const { assetId } = config;

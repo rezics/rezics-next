@@ -9,15 +9,15 @@ import type { KernelClient } from '@rezics/client';
 type NativeOrder = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['orders']>['get']>>['data']>['order'];
 export type OrderMoney = Pick<
   NativeOrder,
-  'currency' | 'unitAmountMinor' | 'taxCode' | 'amountTaxMinor' | 'moneyUnit' | 'taxBehavior' | 'recordedCharge'
-> & {
-  /** Absent on historical responses; never inferred from integration money. */
-  recordedPresentment?: {
-    currency: string;
-    moneyUnit: NonNullable<NativeOrder['moneyUnit']>;
-    amountTotalMinor: number;
-  } | null;
-};
+  | 'currency'
+  | 'unitAmountMinor'
+  | 'taxCode'
+  | 'amountTaxMinor'
+  | 'moneyUnit'
+  | 'taxBehavior'
+  | 'recordedCharge'
+  | 'recordedPresentment'
+>;
 
 export type Settlement = 'failed' | 'paid' | 'pending' | 'unknown';
 export type CurrentEntitlement = { kind: 'current'; active: boolean } | { kind: 'none' | 'unavailable' | 'refresh' };
@@ -32,8 +32,7 @@ export type OrderPageData = {
   createdAt: string;
   subject: SubjectCoverData;
   benefit?: CapturedBenefit;
-  /** Missing legacy display data remains unknown; the default BFF always supplies the native money fields. */
-  money?: OrderMoney;
+  money: OrderMoney;
   /** Current associated native entitlement covers this exact captured benefit. Final use reauthorizes in Content. */
   canUseBenefit?: boolean;
   creatorName?: string | undefined;

@@ -36,7 +36,10 @@ const env = {
           ? { status: 'active', accessToken: session.token, subject: session.subject, csrfToken }
           : { status: session.status, csrfToken };
       },
-      signedIn: async () => ({ signedIn: session.status === 'active', csrfToken }),
+      signedIn: async () =>
+        session.status === 'active'
+          ? { signedIn: true, subject: session.subject, csrfToken }
+          : { signedIn: false, csrfToken: null },
     }),
   } as unknown as SessionEnv['SESSIONS'],
 };

@@ -409,7 +409,7 @@ export function NewOrganizationPage({
         accountId,
         operationKey,
         operation,
-        ...(submitted ? { submitted: true } : {}),
+        submitted,
       })
     ) {
       setMessage(m.auth_account_operation_failure());
@@ -424,6 +424,7 @@ export function NewOrganizationPage({
       operationKey,
       operation,
       returnTo: '/organizations/new',
+      submitted,
     };
     recordReturn({ type: 'approval', priorUncertainty });
     let executionDispatched = false;
@@ -500,7 +501,7 @@ export function NewOrganizationPage({
           accountId,
           operationKey,
           operation,
-          ...(submitted || executionDispatched ? { submitted: true } : {}),
+          submitted: submitted || executionDispatched,
         })
       ) {
         setMessage(m.auth_account_operation_failure());

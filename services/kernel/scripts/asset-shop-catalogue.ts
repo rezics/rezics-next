@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AssetSaleLedgerConfig } from '../src/economy/storage/asset-sale.ts';
+import type { AssetSaleLedgerConfig } from '../src/economy/asset-sale-contract.ts';
 import type { Approval, Inventory } from '../src/commerce/asset-shop-contract.ts';
-import { digest, loadStock } from '../src/commerce/asset-shop-model.ts';
+import { digest } from '../src/commerce/asset-shop-model.ts';
+import { loadStock } from '../src/commerce/asset-shop-stock.ts';
 
 function chime() {
   const rate = 48000;

@@ -154,7 +154,8 @@ test('current native actions govern create/add/reorder; review precedes sending 
   const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
   const { sessionQuery } = await import('../src/session/query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
   const edits = await import('../src/library/collections/editor/collection-edit');
   const suggestions = await import('../src/threads/content-subject-search');
@@ -162,7 +163,7 @@ test('current native actions govern create/add/reorder; review precedes sending 
     defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } },
   });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'original-csrf' });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stop = lifetime.subscribe(() => {});
   const snapshot = lifetime.getSnapshot();
   if (snapshot.state !== 'signed-in') throw new Error('Missing viewer observation');

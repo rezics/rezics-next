@@ -174,9 +174,13 @@ configured, verified origin.
 Resolve a credential only when the request uses it. This includes [media](media.md), checkout start,
 order reads and [private purchase history](commerce.md#purchase-history).
 
-After hydration, the shell reads session presence, lifetime and CSRF token once through the private browser session query,
-without refreshing tokens or contacting Auth. The root and public home, Realm and discussion renders do not read session or preference cookies. Missing, invalid, expired or unreadable sessions render as signed
-out without changing the cookie. Media requests, checkout start and order reads resolve before calling the kernel, so
+After hydration, the shell checks the private session once without refreshing credentials or contacting Auth.
+The root and public home, Realm and discussion renders do not read session or preference cookies.
+The [Website session reader](../src/session/state.ts) shares one result per request. An active session
+must supply its account ID and CSRF token. No valid cookie or an expired session means signed out.
+An incomplete response or failed store read means unavailable. Keep the cookie and let the reader retry.
+
+Media requests, checkout start and order reads resolve before calling the kernel, so
 unreachable Auth returns 502 even for downloads that otherwise conceal upstream errors. An explicit
 `Authorization` header skips credential resolution; an unsafe request with a session cookie still validates its token.
 Unsafe requests carrying that cookie require `Origin` to equal the serving request origin and be registered.

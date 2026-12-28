@@ -1,4 +1,4 @@
-import type { ZoneStarter } from '@rezics/composition';
+import type { ZoneConfiguration } from '@rezics/composition';
 import bookStarter from '../../../../../packages/definitions/presentation/book/zone.json';
 import type { DynamicCollectionsDriver } from '../../../../../specs/dynamic-collections-driver.ts';
 import { json, requestKey } from './native-conformance.ts';
@@ -6,8 +6,9 @@ import { json, requestKey } from './native-conformance.ts';
 type Request = DynamicCollectionsDriver['request'];
 type Occurrence = { id: string; subjectId: string; note: string };
 
-const configuration = (): ZoneStarter => ({
+const configuration = (): ZoneConfiguration => ({
   labels: structuredClone(bookStarter.labels),
+  primaryLanguage: 'en',
   pages: [
     {
       id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
@@ -83,7 +84,7 @@ export async function createNativeZoneCollectionFixture(
 export async function removeCollectionMount(request: Request, zoneId: string, collectionId: string) {
   const current = await json<{
     zone: { revision: string | number };
-    configuration: ZoneStarter;
+    configuration: ZoneConfiguration;
     mounts: string[];
   }>(await request('owner', { method: 'GET', path: `/v1/zones/${zoneId}/configuration` }));
   if (!current.mounts.includes(collectionId))

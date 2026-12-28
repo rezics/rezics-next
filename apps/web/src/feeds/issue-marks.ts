@@ -86,44 +86,19 @@ export function editMarks(db: IDBDatabase, edit: (rows: IDBObjectStore) => void,
   });
 }
 
-// Only a fresh native read can attribute an old, unindexed fingerprint. Never
-// use an incoming sync ID to look up or delete one of those bare keys.
+// Opening the queue never writes marks. Only an explicit read decision can start a baseline.
 export async function readMarks(db: IDBDatabase, reader: string, items: Admitted[], signal: AbortSignal) {
-  if (!items.length) return [];
-  const marks: ReadMark[] = [];
-  let adopted = false;
-  const ok = await editMarks(
-    db,
-    (rows) => {
-      items.forEach((item, index) => {
-        if (!confirmed(reader, item)) throw new MarksUnavailable();
-        const key = markKey(reader, item.key);
-        const prior = rows.get(item.key);
-        const scoped = rows.get(key);
-        scoped.onsuccess = () => {
-          const older: unknown = prior.result;
-          const current: unknown = scoped.result;
-          if ((older !== undefined && !validMark(older)) || (current !== undefined && !validMark(current)))
-            return rows.transaction.abort();
-          // Prefer an explicit revision over an unknown baseline. An indexed
-          // revision already reviewed on another device stays authoritative.
-          const mark = typeof current === 'string' ? current : (older ?? current);
-          marks[index] = mark;
-          if (older === undefined) return;
-          if (mark !== current) {
-            rows.put(mark, key);
-            adopted = true;
-          }
-          rows.delete(item.key);
-        };
-      });
-    },
-    signal,
-  );
   signal.throwIfAborted();
-  if (!ok) throw new MarksUnavailable();
-  if (adopted && isPublicationScopeId(reader)) syncChanged(reader, 'issue-marks');
-  return marks;
+  const ids = items.map((item) => {
+    if (!confirmed(reader, item)) throw new MarksUnavailable();
+    return item.key;
+  });
+  const marks = await lookupMarks<unknown>(db, ids, (rows, id) => rows.get(markKey(reader, id)));
+  signal.throwIfAborted();
+  return marks.map((mark): ReadMark => {
+    if (mark !== undefined && !validMark(mark)) throw new MarksUnavailable();
+    return mark;
+  });
 }
 
 export function writeMarks(current: () => boolean, edit: (rows: IDBObjectStore) => void) {
@@ -249,6 +224,7 @@ export function lookupMarks<T>(
   inputs: string[],
   lookup: (rows: IDBObjectStore, input: string) => IDBRequest<T>,
 ) {
+  if (!inputs.length) return Promise.resolve<T[]>([]);
   const rows = db.transaction(store).objectStore(store);
   return Promise.all(
     inputs.map(

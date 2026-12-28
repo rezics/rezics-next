@@ -129,7 +129,8 @@ const { useSession } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const subject = { id: id(1), type: 'schema:Book', label: 'Reader' };
 const canonical = subjectHref(subject, 'en').href;
@@ -336,7 +337,7 @@ afterAll(async () => {
 });
 
 function scopedKey() {
-  const snapshot = viewerExposureLifetime(client).getSnapshot();
+  const snapshot = browserObservation(client).getSnapshot();
   if (snapshot.state !== 'signed-in') throw new Error('Expected an enrolled observation');
   return viewerExposureQuery(snapshot.observation).queryKey;
 }

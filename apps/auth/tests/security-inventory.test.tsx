@@ -253,7 +253,7 @@ test('fixed Security readers apply the public byte caps before parsing and retir
     const page = { viewer: { account_id: id, session_id: 'session', client_id: id },
       actions: { change_password: 'step-up-required', register_passkey: 'step-up-required', revoke_other_sessions: 'step-up-required' },
       sessions: { kind: 'unavailable' }, passkeys: { kind: 'unavailable' } };
-    const passkeys = { passkeys: [{ id, name: '', created_at: date, last_used_at: date }] };
+    const passkeys = { truncated: false, passkeys: [{ id, name: '', created_at: date, last_used_at: date }] };
     const registration = { kind: 'already-signed-in', viewer: { account_id: id }, requirements: {
       handle: { minLength: 3, maxLength: 64 }, email: { maxLength: 254 },
       password: { minLength: 10, maxLength: Number.MAX_SAFE_INTEGER },
@@ -275,15 +275,18 @@ test('fixed Security readers apply the public byte caps before parsing and retir
     globalThis.fetch = async (input, init) => { const path = new URL(String(input)).pathname; calls.push(path);
       if (init.headers.Cookie !== 'fixture=session' || init.cache !== 'no-store' || init.redirect !== 'manual') throw new Error('private transport changed');
       if (init.signal !== signal) throw new Error('BFF signal not forwarded'); return response(path); };
-    const { loadSecurityPage, loadPasskeyInventory } = await import('./src/security-inventory.ts');
+    const { loadSecurityPage, parseSecurityPasskeys } = await import('./src/security-inventory.ts');
     const { readRegistrationPage } = await import('./src/registration-page.ts');
     const { loadPasswordChangeLimits, reviewPasskeyRegistration } = await import('./src/security.ts');
     expect((await loadSecurityPage()).kind).toBe('ready');
-    expect((await loadPasskeyInventory()).ok).toBe(true);
+    const full = Array.from({length: 32}, (_, i) => ({...passkeys.passkeys[0], id: String(i)}));
+    expect(parseSecurityPasskeys({passkeys: full, truncated: false})?.truncated).toBe(false);
+    expect(parseSecurityPasskeys({passkeys: full, truncated: true})?.truncated).toBe(true);
+    expect(parseSecurityPasskeys({passkeys: full})).toBeNull();
     expect((await readRegistrationPage()).kind).toBe('already-signed-in');
     expect(await loadPasswordChangeLimits()).toEqual({ minLength: 10, maxLength: Number.MAX_SAFE_INTEGER });
     expect((await reviewPasskeyRegistration(id)).kind).toBe('ready');
-    expect(calls).toEqual(['/security-page', '/passkeys', '/registration-page', '/registration-page', '/session', '/passkeys', '/session']);
+    expect(calls).toEqual(['/security-page', '/registration-page', '/registration-page', '/session', '/passkeys', '/session']);
     for (const failure of ['overflow', 'unreadable', 'different']) {
       for (const stage of failure === 'different' ? [2] : [1, 2]) {
         mode = failure; target = '/session'; failSession = stage; sessionReads = 0; calls.length = 0;
@@ -293,11 +296,10 @@ test('fixed Security readers apply the public byte caps before parsing and retir
     }
     failSession = 0;
     const parse = JSON.parse; let parses = 0; JSON.parse = (...args) => { parses++; return parse(...args); };
-    for (const [path, read] of [['/security-page', loadSecurityPage], ['/passkeys', loadPasskeyInventory],
+    for (const [path, read] of [['/security-page', loadSecurityPage],
       ['/registration-page', readRegistrationPage], ['/registration-page', loadPasswordChangeLimits]]) {
       mode = 'overflow'; target = path; const before = parses, result = await read(); expect(parses).toBe(before);
       if (path === '/security-page') expect(result.kind).toBe('unavailable');
-      else if (path === '/passkeys') expect(result).toEqual({ ok: false });
       else if (result !== null && result.kind !== 'unavailable') throw new Error('registration overflow must be unavailable');
     }
     JSON.parse = parse;

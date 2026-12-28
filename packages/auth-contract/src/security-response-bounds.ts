@@ -82,7 +82,7 @@ const registrationPage = object({
 /** Exact byte allowances for Security page, passkey list and registration advice. */
 export const securityFixedResponseByteBudgets = Object.freeze({
   securityPage,
-  passkeys: object({ passkeys: array(l.passkeys, passkey) }),
+  passkeys: object({ passkeys: array(l.passkeys, passkey), truncated: 5 }),
   registrationPage,
 });
 

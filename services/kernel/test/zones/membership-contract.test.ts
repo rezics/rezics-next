@@ -157,7 +157,7 @@ test('Zone cursors bind viewer Zone and query and direct targets require members
 
 test('unsupported saved scope is rejected at admission before enumeration', async () => {
   const result = await f.request('POST', '/v1/zones', {
-    configuration: { ...starter, scope: ['unknown/unindexed'] },
+    configuration: { ...starter, primaryLanguage: 'en', scope: ['unknown/unindexed'] },
     mounts: [],
     visibility: 'public',
   });

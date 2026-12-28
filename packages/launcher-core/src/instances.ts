@@ -1,7 +1,6 @@
 import {
-  defaultFabricVersion,
+  minecraftLoaderVersion,
   parseInstallSource,
-  defaultMinecraftVersion,
   rezicsSubjectIdPattern,
   type ArchivedInstance,
   type ArchivedMinecraftInstance,
@@ -72,17 +71,12 @@ export type MinecraftInstance = Omit<Instance, 'kind' | 'minecraft' | 'openSourc
   minecraft: NonNullable<Instance['minecraft']>;
   installation?: MinecraftInstallation;
   lastPreparationId?: string;
-  lastUpgradeId?: string;
   archiveGeneration?: string;
 };
 
 export type StoredInstance = LocalInstance | MinecraftInstance;
 
-type LegacyMinecraftInstance = Omit<MinecraftInstance, 'minecraft'> & {
-  minecraft: { version: typeof defaultMinecraftVersion; loader: 'fabric'; prepared: boolean; fabricVersion?: never };
-};
-
-function resolveStoredInstance(record: StoredInstance | LegacyMinecraftInstance): StoredInstance {
+function resolveStoredInstance(record: StoredInstance): StoredInstance {
   if (record.kind !== 'minecraft') {
     if (record.installSource !== undefined) {
       try {
@@ -95,11 +89,13 @@ function resolveStoredInstance(record: StoredInstance | LegacyMinecraftInstance)
     return record;
   }
   const { minecraft } = record;
-  if (minecraft.loader !== 'fabric') return { ...record, minecraft };
-  if (minecraft.fabricVersion === undefined && minecraft.version !== defaultMinecraftVersion) {
-    throw new Error('This Minecraft instance has no selected Fabric loader version.');
+  if (minecraft.loader !== 'vanilla') {
+    const loader = minecraftLoaderVersion(minecraft);
+    if (typeof loader !== 'string' || !loader.trim()) {
+      throw new Error('This Minecraft instance has no selected loader version.');
+    }
   }
-  return { ...record, minecraft: { ...minecraft, fabricVersion: minecraft.fabricVersion ?? defaultFabricVersion } };
+  return record;
 }
 
 export function instanceView(record: StoredInstance): Instance {
@@ -521,7 +517,7 @@ export class Instances {
     if (!(await fileInfo(home))?.isDirectory()) return;
     const metadata = join(home, 'instance.json');
     if (!(await fileInfo(metadata))?.isFile()) return;
-    const record = await readJson<StoredInstance | LegacyMinecraftInstance>(metadata);
+    const record = await readJson<StoredInstance>(metadata);
     if (record?.id === id) return resolveStoredInstance(record);
   }
 

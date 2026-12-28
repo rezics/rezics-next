@@ -1,54 +1,36 @@
 # Open, inspect and navigate a story
 
-[Storybook catalogue](../storybook.md)
-
-Use the [catalogue](../storybook.md) to locate a journey. Keep its canonical story ID when sharing a URL.
+Share the canonical ID from the [Storybook catalogue](../storybook.md).
 
 ## Preview navigation
 
-For complete-page review, mount the application's actual route tree, shell and providers with fixed, coherent data
-at existing request or provider seams. `PageStory` keeps product links, queries, fragments and browser Back/Forward
-in the application's memory router. A supported destination such as Rezics Home can load inside the active canvas
-while the browser stays at the Storybook URL. Use this for destinations that belong to the same reader journey.
-Populate each reachable fixture destination, including covers and domain relationships. Contract-shaped synthetic
-fixtures are allowed and labelled; recorded responses and native execution remain different evidence.
+Use `PageStory` with the real route tree, shell and providers. Supply coherent data at request or
+provider boundaries, including covers and relationships for reachable destinations. Distinguish labelled
+synthetic fixtures, recorded responses and native execution.
 
-Use the preview for ordinary Back and Forward visits, including focus return. To review a draft's Stay and
-Leave choices, follow a routed link while the draft is dirty. The preview bridge calls `go` on memory history,
-which can bypass navigation blockers. For guarded Back, Forward or unload, use an independent Web visit with
-browser history and the preview bridge disabled. Record the trigger and history type alongside the outcome.
-On Stay, check that the draft, history key, index and forward destination survive.
+| Review | Where to follow the action |
+| --- | --- |
+| Same journey | Use product links in the canvas. Memory history preserves queries, fragments and Back/Forward while the Storybook URL stays fixed. Check focus on return. |
+| Unsaved draft | Use a routed link for Stay and Leave. The preview bridge calls `go`, which can bypass blockers. For guarded Back, Forward or unload, use Web with browser history and the bridge disabled. Record trigger and history type. Stay must preserve draft, history key, index and forward destination. |
+| Language | Set the starting locale in the toolbar. Change language on the page and check Back. On Navigation API browsers, the router and guards approve the document URL before the preview updates memory history, switches frame locale and remounts the route with the recording and query client intact. |
+| Another story | This starts a new fixture and interaction. Use [Links](https://storybook.js.org/addons/@storybook/addon-links) in story controls or an opt-in adapter. Use `LinkTo` or `linkTo`, opt in with `withLinks`, or use `hrefTo` for anchors. Preserve opening in a new tab. Match named destinations against `/index.json`. |
 
-The toolbar sets the starting language. An in-page language change goes through the real router and its draft
-guards. On browsers with the Navigation API, the preview accepts the approved document URL into memory history,
-switches the frame locale and remounts the routed surface. The recording and query client survive that change.
-Use the real page's language control and verify the destination, including Back, in the same canvas.
+For example, `/?path=/story/pages-discovery-home--signed-out` shares a reference. To exercise Zone → Home,
+navigate to the Home route inside `PageStory`.
 
-For a jump to a separately maintained example, link to its canonical story. A story jump starts the target story's
-fixture and interaction setup. Use `LinkTo` or `linkTo` for a preview control, `withLinks` for elements explicitly
-annotated in a story, or `hrefTo` to supply an anchor URL. Preserve opening in a new tab.
-[Storybook Links addon](https://storybook.js.org/addons/@storybook/addon-links)
-
-A Zone reference example can point to `/?path=/story/pages-discovery-home--signed-out` as a catalogue link. A
-Zone-to-Home navigation test uses the Home route within `PageStory`. Keep story selection in story controls or an
-opt-in preview adapter. Match named destinations explicitly and verify each target in `/index.json`.
-
-Ordinary review entries open in their named state and leave navigation, viewport and theme to the reviewer.
-Keep automated multi-tab, history and viewport walks in separately named interaction stories or the verifier;
-loading a review entry must not run through other pages before settling. The same canonical review URL supports
-manual phone/desktop and theme changes.
+Open ordinary review stories directly in their named state. Leave navigation, theme and viewport to the
+reviewer on one canonical URL. Put automatic multi-tab, history or size changes in separate interaction
+stories or the verifier.
 
 ## Agent access
 
-For a complete reader task, expand **Journeys** in Web or search
-[All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs) from Overview.
-Run `bun run guide journeys` for the same topics, tasks, ordered steps and links. Use a topic ID to
-open its guide, or search by task, Chinese terms, story ID or a pasted link. Each story starts with its own sample
-data. Stay in one preview to follow a write through to its result. Back returns to the filtered task.
+Use Web’s **Journeys** or [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs).
+`bun run guide journeys` searches the same ordered tasks by topic ID, task, Chinese terms, story ID or URL.
+Back restores the filtered task. Each story has its own data, so follow a write and its result in one preview.
 
-[Large collections](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs) collects the
-tasks with an explicit [capacity boundary](../feature-design.md#research-and-capacity). Use
-`bun run guide capacity` to find the same examples, the first omitted item and the expected outcome.
+[Large collections](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs) and
+`bun run guide capacity` show the [first omitted item](../feature-design.md#research-and-capacity)
+and expected outcome.
 
 ```sh
 bun run guide journeys library
@@ -62,8 +44,8 @@ bun run guide capacity
 bun run guide capacity ratings --path apps/web/src/features/pages/review-section.tsx
 ```
 
-Describe the intended effect in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
-or search the same choices from the repository root. Start with the task before browsing package exports.
+Find the intended effect in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
+or search from the repository root.
 
 ```sh
 bun run guide
@@ -74,22 +56,18 @@ bun run guide ViewMenu
 bun run guide LibraryRailGroup
 ```
 
-A comparison links to the rule, alternatives, public entries and example IDs. A caller shows the
-decision in context. A null caller identifies a package example without a product use. A path alone
-finds recorded examples in the same directory. A query that only finds an import identifies a place to
-investigate. Use `bun scripts/storybook/ui-inventory.ts` for the
-[full inventory](../../../packages/ui/docs/maintenance.md#inventory-and-local-review).
-A package entry gives the source and a companion file when available. A task gives example IDs, usage and
-the source of Web compositions. Check the target catalogue’s `index.json` for visible IDs, including stories
-without an extracted API. The [Web guide](../../../apps/web/.storybook/README.md#ui-library) explains how to
-maintain these links.
+A comparison gives the rule, alternatives, public entries and example IDs. Inspect real callers.
+A null caller means package example only. A path finds directory examples. An import alone gives a lead.
+Tasks identify Web compositions and usage. Entries identify source and companion files.
+Check `/index.json` for all visible IDs, including stories without extracted APIs.
+See the [Web guide](../../../apps/web/.storybook/README.md#ui-library) and
+[full inventory](../../../packages/ui/docs/maintenance.md#inventory-and-local-review)
+(`bun scripts/storybook/ui-inventory.ts`).
 
-Use your worktree's local Storybook for uncommitted changes. Storybook 11 supplies the `component-docs`,
-`write-stories`, `test-stories` and `ui-review` skills. Read the installed skill for the task and apply it to the
-repository's catalogue and fixture conventions. The CLI and MCP expose the same workflows. From `apps/web` or
-`packages/ui`, run the installed CLI to discover the available commands and options.
-[Storybook 11](https://storybook.js.org/blog/storybook-11/),
-[agent setup](https://storybook.js.org/docs/ai/connect).
+For edits, use the worktree catalogue. From `apps/web` or `packages/ui`, read the installed
+[Storybook 11](https://storybook.js.org/blog/storybook-11/) skill for `component-docs`, `write-stories`,
+`test-stories` or `ui-review`. Apply local fixture conventions with the CLI or
+[MCP](https://storybook.js.org/docs/ai/connect).
 
 ```sh
 ./node_modules/.bin/storybook skills write-stories
@@ -99,30 +77,27 @@ repository's catalogue and fixture conventions. The CLI and MCP expose the same 
 ./node_modules/.bin/storybook tools test run --changed
 ```
 
-Use `docs show` or `docs show-story` with returned IDs to inspect APIs and usage. Check that change discovery
-includes the affected stories. Use `stories find-by-component` or a targeted file when changes to a fixture, token
-or shared helper cannot be traced automatically. Tests can run by story ID or file. Follow the repository's
-browser verification workflow for recorded acceptance.
+Inspect returned IDs with `docs show` and `docs show-story`. Check change discovery, especially for shared
+tokens, helpers and fixtures. Use `stories find-by-component` or target an ID or file directly.
+Use the repository browser workflow for acceptance. Web and Account Web Vitest cover both widths.
+The Test panel and CLI select one project per config. To switch from `desktop1280`, set
+`STORYBOOK_TEST_VIEWPORT=phone390` before starting the preview or CLI. UI and Editor support this too.
 
-Direct Vitest runs in Web and Account Web cover both browser widths. The Storybook Test panel and CLI target one project per config directory
-and default to `desktop1280`. Set `STORYBOOK_TEST_VIEWPORT=phone390` before launching the preview or running
-the CLI to select the phone project. The shared UI and Editor test configuration accepts the same selection.
+### Inspect a capture
 
-Use `stories preview` on a running worktree catalogue for a direct canvas link. Use `review create` to group
-affected components and their page callers for human review. Give these commands the exact worktree server port.
-Use a browser to verify the actual rendered state. Prefer `apps/web/scripts/screenshots.ts` for retained captures.
-A published catalogue may serve read-only documentation through `@storybook/mcp`.
+Use the exact server port for `stories preview` (canvas link) or `review create` (components and callers).
+A published catalogue can offer read-only docs via `@storybook/mcp`. Inspect actual renders in a browser.
 
-For a focused local capture, pass the running Web Storybook origin and an indexed story ID. The receipt records
-the observed viewport, PNG dimensions and render outcome for each capture. With `--origin` and `--receipt`,
-each successful visit retains both the visible screen after interaction (`*.screen.png`) and the full page.
-The visible screen preserves scroll position, fixed navigation and overlays before full-page preparation.
-Use [interface review](../interface-review.md) to compare matching views.
+The [Web capture tool](../../../apps/web/scripts/screenshots.ts) takes an indexed story ID. With
+`--origin` and `--receipt`, each success saves the visible screen after interaction (`*.screen.png`) before
+full-page preparation, then the full page. The screen preserves scroll, overlays and fixed navigation.
+[Compare](../interface-review.md) matching views. The receipt records origin, viewport, dimensions and
+outcome. Record Git revision separately.
 
-Routed Web captures wait for the router’s loading placeholder to clear. A successful render can still
-show a partial page. If the decision depends on later content, use a passive `play` to await the exact
-heading, item or action in that fixture. Leave the action for the reviewer. For intentional route loading
-use the [prepared shell examples](../../../apps/web/src/stories/site-shell/recovery/prepared-route-states.stories.tsx).
+Capture waits for the router placeholder to clear. For late content, use a passive `play` to await the
+specific item, heading or control. Leave activation to the reviewer. Use
+[prepared shells](../../../apps/web/src/stories/site-shell/recovery/prepared-route-states.stories.tsx)
+for intentional loading states.
 
 ```sh
 bun run --cwd apps/web screenshots --operator --origin http://127.0.0.1:16497 \
@@ -130,34 +105,26 @@ bun run --cwd apps/web screenshots --operator --origin http://127.0.0.1:16497 \
   --width 390 --width 1280 --receipt --out .temp/review/library
 ```
 
-Share a loopback server only when reviewing the same source. For edits, point at the server running from
-the edited worktree. Record its revision separately. The receipt identifies the origin, not its Git state.
-Use a fresh output directory per run and select the locale and theme explicitly to avoid the full matrix.
-On Linux, live commands wait up to eight minutes for the same port before starting Chromium. Each command
-uses one page at a time. Keep batches small so the next owner can start. Separate ports run independently.
-Check the exit status, failures and unmatched selectors before inspecting images. Diagnostic PNGs preserve
-failed renders for investigation. Only review successful captures and exercise the mounted story separately.
+Share a server only for identical source. Use fresh output directories and explicit locale and theme.
+Linux waits up to eight minutes for a busy port, one page at a time. Keep batches short. Different ports
+run independently. Inspect exit, failures and unmatched selectors. Failed PNGs are diagnostic. Exercise
+the mounted story separately.
 
-Use the full Web catalogue for canonical review links. For joint Zone review, keep stories, fixtures and assets in one
-integration worktree with one full Web process. A scoped configuration can shorten an isolated check. Reuse preview
-annotations, assets and request stubs, then verify canonical links in the full index.
-For Zone visual review, capture the named routed story in Storybook at desktop and phone sizes. Inspect the page
-and its navigation at both sizes before sharing the captures.
+### Run a catalogue
 
-The full index includes all configured stories and docs. Vite transforms preview modules on demand. Track indexing,
-first canvas load, manifest extraction and static build costs separately. `task storybook` defaults to manual review
-for the Web catalogue. It keeps native Controls, the full index and Vite live updates while skipping Storybook's
-background dependency crawl for Git change status. Use `STORYBOOK_REVIEW=0 task storybook` to enable that crawl.
-[Vite dev server](https://vite.dev/guide/why)
+For joint Zone review, serve stories, assets and fixtures from one integrated Web worktree. Capture routed
+desktop and phone views and check navigation in both. A scoped config can reuse annotations, stubs and
+assets for an isolated check. Verify canonical links against the full index.
 
-Web Storybook development prebundles explicit browser dependencies. Web and Account Web each serve translation
-calls from their own generated message modules.
-When changing a prebundle dependency, verify a cold preview alongside the index and check the server log for
-dependency-triggered reloads.
+Measure indexing, first canvas, manifest extraction and static build separately. [Vite](https://vite.dev/guide/why)
+transforms preview modules on demand. Web’s `task storybook` keeps Controls, the full index and live updates.
+Use `STORYBOOK_REVIEW=0 task storybook` to include Git dependency crawling. After changing explicit browser
+prebundles, check the cold preview, index and log for dependency reloads. Web and Account Web generate
+messages separately.
 
-Start each catalogue from the worktree root on its own unused exact loopback port. The servers default to
-`127.0.0.1` without a tunnel. When composing custom ports, set Web's `STORYBOOK_UI_URL`,
-`STORYBOOK_LAUNCHER_URL`, `STORYBOOK_VAULT_URL`, `STORYBOOK_ACCOUNT_URL` and `STORYBOOK_BROWSER_URL` to the corresponding origins in the same worktree. Web also works on its own.
+Use one unused exact loopback port per catalogue from the worktree root. Defaults bind `127.0.0.1`
+without a tunnel. Web runs alone or composes local origins via `STORYBOOK_UI_URL`, `STORYBOOK_LAUNCHER_URL`,
+`STORYBOOK_VAULT_URL`, `STORYBOOK_ACCOUNT_URL` and `STORYBOOK_BROWSER_URL`.
 
 ```sh
 CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --host 127.0.0.1 --port 16497 --exact-port --ci
@@ -173,37 +140,35 @@ CACHE_DIR="$PWD/.temp/storybook-cache/account" bun run --cwd apps/auth storybook
 CACHE_DIR="$PWD/.temp/storybook-cache/browser" bun run --cwd apps/browser-extension storybook --port 16502 --exact-port --ci
 ```
 
-All six catalogues configure `@storybook/addon-mcp`. Connect using Streamable HTTP to the same worktree catalogue's
-`/mcp`, for example `http://127.0.0.1:16497/mcp`. Initialize, list tools and read their installed descriptions.
-Check each readiness boundary on that server. CLI startup establishes listening and `/index.json` lists
-the canonical stories. Call `docs-list` with `withStoryIds: true`, then pass the returned IDs to `docs-show`
-and `docs-show-story`. Check the component props and a story example. Use `storybookId: "local"` when the
-tool exposes it. The focused regression is `apps/web/tests/storybook-local-manifest.test.ts`.
+### Verify agent access
 
-All six catalogues use Storybook's native React docgen server with TypeScript 7.1 or newer. Development
-resolves metadata on demand. The JSON manifest endpoints return 404 during development. Inspect the local
-debugger at `/manifests/components.html` or follow the references in a static build's `manifests/components.json`
-and `manifests/docs.json`. The full manifest format is owned by Storybook. Keep one source of API documentation
-for a shared component ID and follow [component API ownership](publication.md#component-api-ownership).
-[TypeScript integration](https://storybook.js.org/docs/configure/integration/typescript) and
-[Storybook manifests](https://storybook.js.org/docs/ai/reference/manifests).
+All six catalogues expose `@storybook/addon-mcp` over Streamable HTTP at `/mcp`
+(e.g. `http://127.0.0.1:16497/mcp`). Check each stage on that server.
+
+1. Confirm CLI startup and canonical IDs in `/index.json`. Initialize MCP, list tools and read their descriptions.
+2. Pass `withStoryIds: true` to `docs-list` and the returned IDs to `docs-show` and `docs-show-story`.
+   Use `storybookId: "local"` when supported. Inspect props and one example.
+   See [manifest coverage](../../../apps/web/tests/storybook-local-manifest.test.ts).
+3. Native React [docgen](https://storybook.js.org/docs/configure/integration/typescript) with TypeScript 7.1+
+   resolves metadata on demand. Use `/manifests/components.html` in development, where JSON returns 404.
+   For static builds follow Storybook’s [manifest](https://storybook.js.org/docs/ai/reference/manifests)
+   references in `manifests/components.json` and `manifests/docs.json`.
+   Keep [one API source](publication.md#component-api-ownership) per shared ID.
 
 Keep one server per catalogue, one outstanding request per endpoint and matching MCP, story and source identities.
 Use a different unused port for a separate check. Keep owned handles, logs, endpoints and terminal results in `.temp/`.
 After a read timeout, inspect the terminal error and existing server log before another request. An empty response
 leaves readiness unknown. JSON-RPC errors and `isError: true` are tool failures even with HTTP 200.
 
-The default web preview uses `connectedStoryProviders` from `apps/web/src/stories/support/connected-story.tsx`.
-It supplies a missing QueryClient for connected regions such as local search history and imported subject scores.
-Each selected story owns its fallback client, retains it during rerenders and clears it on unmount or story change.
-Existing ancestor providers are reused; nested providers such as `PageStory`, `PatternStory` and per-story clients
-keep control of their prepared data and deliberate error states. The fallback does not catch errors or replace
-kernel responses. Locale, theme and viewport remain globals on the same canonical story IDs.
+### Connected stories
 
-The focused provider regression composes the actual named stories with these default providers, without a native
-service: `bun test apps/web/tests/story-provider-composition.test.tsx`. This covers rendered local history and
-imported score content, independent story clients and preservation of story-owned clients.
+[connectedStoryProviders](../../../apps/web/src/stories/support/connected-story.tsx) supplies a missing
+QueryClient per Web story, retains it across rerenders and clears it on unmount or story change.
+It reuses ancestors and respects nested `PageStory`, `PatternStory` and story clients, including prepared
+errors. Kernel responses pass through unchanged. Locale, theme and viewport stay globals.
+`bun test apps/web/tests/story-provider-composition.test.tsx` covers local history, imported scores,
+isolation and story-owned clients without a native service.
 
-Web, Account Web, Launcher, UI and Editor pin the same Storybook and addon release. They also pin Vitest and its Playwright provider
-to the same stable version within addon-vitest's peer range. Local MCP initialization and manifest reads do not
-establish compatibility of browser story tests.
+Web, Account Web, Launcher, UI and Editor pin matching Storybook and addon releases and a shared Vitest
+and Playwright provider version within addon-vitest’s peer range. Browser test compatibility requires
+separate evidence from MCP and manifests.

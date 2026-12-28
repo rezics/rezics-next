@@ -13,7 +13,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useId, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import type { OperationAdmission } from '../../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { browserObservation } from '../../reader/lifetime/index';
 import { m } from '../../paraglide/messages.js';
 import { usePageFind } from '../../search/header-search/page-find';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -57,7 +58,7 @@ export function RealmCommunityPolls({
     lifetime?.current ?? standaloneCurrent,
     serverCurrent,
   );
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const reader = useSyncExternalStore(exposure.subscribe, exposure.getSnapshot, exposure.getServerSnapshot);
   const observation = reader.state === 'signed-in' ? reader.observation : undefined;
   const subject =

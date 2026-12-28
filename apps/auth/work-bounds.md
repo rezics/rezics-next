@@ -43,7 +43,7 @@ Recovery and step-up each make one Auth request per submit. Passkey sign-up send
 
 ## Passkey list
 
-- **Touches:** native `GET /security-page`, with current viewer/advice, at most 64 sessions and 32 passkeys and explicit truncation; direct `GET /passkeys` reviews without completeness stay potentially truncated at 32.
+- **Touches:** native `GET /security-page`, with current viewer/advice, at most 64 sessions and 32 passkeys and explicit truncation; direct `GET /passkeys` reads up to 33 rows and reports truncation only when more than 32 exist.
 - **Bound:** one bounded native Security read; 0 browser-to-kernel requests; missing/truncated rows do not establish causal enrollment settlement.
 
 ## Adding a passkey

@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../src/kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../src/kernel/viewer-exposure';
+import { browserObservation } from '../../src/reader/lifetime/index';
 import { LibraryApplicationContext } from '../../src/library/application';
 import { libraryApplication } from '../../src/session/library-application';
 
 export function shelfApplication(client: QueryClient, admitted: string[]) {
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   const viewer = lifetime.getSnapshot();
   if (viewer.state !== 'signed-in') throw new Error('Expected a signed-in shelf viewer');

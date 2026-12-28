@@ -29,6 +29,7 @@ const CLEANUP_TIMEOUT = 5_000;
 const READY_TIMEOUT = 60_000;
 let placed = false;
 let cleanupRegistered = false;
+const pendingRemovals = new Set<Promise<void>>();
 
 function interrupt(code: number): void {
   cleanupOwned();
@@ -87,12 +88,31 @@ function cleanupOwned(): void {
 export async function databaseCheck(command: string[], action: () => Promise<number>): Promise<number> {
   const { stackRun } = await import('../../../scripts/stack-run.ts');
   return stackRun({ label: 'auth check', root: resolve(directory, '../..'), cwd: directory, command }, async () => {
+    const { reportDockerSettlement, retainOriginalAndCleanupFailure, settleDockerAttempt } =
+      await import('../../../scripts/compiler-database.ts');
     placed = true;
     registerCleanup();
+    let status: number | undefined;
+    let failure: unknown;
     try {
-      return await action();
+      try {
+        status = await action();
+      } catch (error) {
+        failure = error;
+      }
+      // The fixture hook only requests removal. Wait for its child before attempting recovery by owner.
+      await Promise.all(pendingRemovals);
+      const owner = String(process.pid);
+      const result = settleDockerAttempt(OWNER_LABEL, owner, [{ name: OWNER_LABEL, value: owner }]);
+      reportDockerSettlement(result, 'Auth check');
+      if (result.status === 'unsettled') {
+        if (status === undefined) throw retainOriginalAndCleanupFailure(failure, result.error, 'Auth check');
+        if (status === 0) throw result.error;
+        console.error('Auth check cleanup failed', result.error);
+      }
+      if (status === undefined) throw failure;
+      return status;
     } finally {
-      cleanupOwned();
       unregisterCleanup();
       placed = false;
     }
@@ -142,17 +162,27 @@ export function run(
   return result.stdout.trim();
 }
 
-// Removal waits on the daemon. Under a full suite that wait exceeds the default
-// hook budget, and a non-zero `docker rm -f` (already gone, or removal already
-// in progress) then fails the hook. Issue the removal in its own session so the
-// caller can return; a later check still collects a fixture whose owner has exited.
-function removeContainerResources(args: string[]): void {
-  const child = spawn('docker', args, { cwd: directory, detached: true, stdio: 'ignore' });
-  child.unref();
-}
-
+// Keep per-test hooks independent of daemon latency. The enclosing check owns final settlement.
 function removeContainer(id: string): void {
-  removeContainerResources(['rm', '-f', '-v', id]);
+  const child = spawn('docker', ['rm', '-f', '-v', id], {
+    cwd: directory,
+    detached: true,
+    stdio: 'ignore',
+    ...(placed && { timeout: DEFAULT_RUN_TIMEOUT, killSignal: 'SIGKILL' as const }),
+  });
+  if (!placed) {
+    child.unref();
+    return;
+  }
+  const pending = new Promise<void>((resolve) => {
+    child.once('error', (error) => console.error('Auth database removal failed', error));
+    child.once('close', (code, signal) => {
+      if (code !== 0) console.error('Auth database removal exited with', code ?? signal);
+      resolve();
+    });
+  });
+  pendingRemovals.add(pending);
+  void pending.then(() => pendingRemovals.delete(pending));
 }
 
 export function migrate(url: string, migrationsDirectory = 'db/migrations'): void {
