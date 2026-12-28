@@ -33,7 +33,7 @@ const targets = [
   '/my/zones/new',
 ];
 const creationPaths = targets.slice(4);
-const privatePaths = ['/my/contexts', '/my/zones', '/my/contexts/new', '/my/zones/new'];
+const memberPaths = ['/my/contexts', '/my/zones', '/my/contexts/new', '/my/zones/new'];
 const gates = {
   'provider_review.list': '/imports/review',
   'subject.create': '/catalogue/new',
@@ -64,7 +64,7 @@ test('Atlas browsing lives in More while creation has its own localized destinat
   ]);
 });
 
-test('desktop and phone offer the same admitted creation journeys; Global discussions render without JavaScript', () => {
+test('desktop and phone share the Create menu and Global discussions render without JavaScript', () => {
   let hydrated = false;
   let admitted: string[] | undefined;
   const hydration = spyOn(React, 'useSyncExternalStore').mockImplementation((_, client, server) =>
@@ -74,59 +74,63 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
     exposure.operationIsAdmitted(id, admitted),
   );
   const access = spyOn(viewer, 'useSession').mockReturnValue({ state: 'signed-in', subject: 'reader', csrfToken: null });
-  const ui = (session: NavigationSession, phone = false) => (
-    <NavigationProvider contributions={contributions}>
-      {phone ? (
-        <PhoneCreationLinks pathname={context.pathname} session={session} />
-      ) : (
-        <NavigationLinks context={context} session={session} desktop label="Navigation" />
-      )}
-    </NavigationProvider>
-  );
-  const paths = (session: NavigationSession, phone = false) => {
-    const markup = renderToString(ui(session, phone));
-    expect(markup.includes('href="/en/atlases/new"')).toBe(hydrated && session === 'signed-in');
-    return [...markup.matchAll(/href="\/en([^"?]*)"/g)]
+  const navigation = (session: NavigationSession) =>
+    renderToString(
+      <NavigationProvider contributions={contributions}>
+        <NavigationLinks context={context} session={session} placement="global-sidebar" desktop label="Navigation" />
+        {session === 'signed-in' && (
+          <NavigationLinks context={context} session={session} placement="account-tools" label="Account tools" />
+        )}
+      </NavigationProvider>,
+    );
+  const creation = (session: NavigationSession, returnTo = context.pathname) =>
+    renderToString(
+      <NavigationProvider contributions={contributions}>
+        <PhoneCreationLinks pathname={returnTo.split('?')[0]!} session={session} returnTo={returnTo} />
+      </NavigationProvider>,
+    );
+  const paths = (markup: string) =>
+    [...markup.matchAll(/href="\/en([^"?]*)"/g)]
       .map((match) => match[1]!)
       .filter((path) => targets.includes(path));
-  };
   const assert = (session: NavigationSession, expected: string[]) => {
-    expect(paths(session)).toEqual(expected);
-    expect(paths(session, true)).toEqual(expected.filter((path) => creationPaths.includes(path)));
+    const menu = creation(session);
+    expect(menu.includes('href="/en/atlases/new"')).toBe(hydrated && session === 'signed-in');
+    expect(paths(navigation(session))).toEqual(expected.filter((path) => !creationPaths.includes(path)));
+    expect(paths(menu)).toEqual(expected.filter((path) => creationPaths.includes(path)));
+    return menu;
   };
   try {
-    const guest = renderToString(ui('signed-out', true));
+    const guest = assert('signed-out', ['/discussions']);
     expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio"');
     expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio%3Fsection%3Dcreate"');
     expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio%3Fbooks%3Dnew"');
     expect(guest).not.toContain('href="/en/studio');
+    // Guests can pick a Zone starter before login. Create only offers explicit sign-in destinations.
+    expect(guest).not.toContain('%2Fen%2Fmy%2Fzones%2Fnew');
     expect(access).not.toHaveBeenCalled();
     expect(operation).not.toHaveBeenCalled();
-    for (const session of ['unknown', 'signed-out', 'signed-in'] as const) assert(session, ['/discussions']);
-    expect(renderToString(ui('unknown'))).toContain('href="/en/discussions" aria-current="page"');
+    assert('unknown', ['/discussions']);
+    assert('signed-in', ['/discussions', '/my/zones/new']);
+    expect(navigation('unknown')).toContain('href="/en/discussions" aria-current="page"');
     hydrated = true;
     admitted = ['provider_review.list', 'subject.create', 'realm.create', 'collections'];
     for (const session of ['unknown', 'signed-out', 'unavailable'] as const) assert(session, ['/discussions']);
     admitted = undefined;
-    assert('signed-in', ['/discussions', ...privatePaths]);
+    assert('signed-in', ['/discussions', ...memberPaths]);
     admitted = [];
-    assert('signed-in', ['/discussions', ...privatePaths]);
+    assert('signed-in', ['/discussions', ...memberPaths]);
     for (const [id, destination] of Object.entries(gates)) {
       admitted = [id];
       assert(
         'signed-in',
-        targets.filter((path) => path === '/discussions' || privatePaths.includes(path) || path === destination),
+        targets.filter((path) => path === '/discussions' || memberPaths.includes(path) || path === destination),
       );
     }
     admitted = Object.keys(gates);
     assert('signed-in', targets);
 
-    const menu = (returnTo: string) =>
-      renderToString(
-        <NavigationProvider contributions={contributions}>
-          <PhoneCreationLinks pathname={returnTo.split('?')[0]!} session="signed-in" returnTo={returnTo} />
-        </NavigationProvider>,
-      );
+    const menu = (returnTo: string) => creation('signed-in', returnTo);
     const discussion = `/en/discussions/new/${PAGE_GLOBAL_CONTEXT}?returnTo=`;
     const listing = '/en/discussions?sort=hot&cursor=next%2Fpage';
     expect(menu(listing)).toContain(discussion + encodeURIComponent(listing));
