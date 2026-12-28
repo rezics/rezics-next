@@ -2,7 +2,7 @@
 
 [Current contract](../../../apps/web/src/library/continue/study.md#review-log)
 
-**Use the local log to choose what to rehearse.** A question missed twice this
+**Use the saved log to choose what to rehearse.** A question missed twice this
 morning deserves attention even if another has ten misses from years ago.
 Keep **Practice missed cards** on the schedule for readers who want to work
 from all their counters, including people who never enable the log.
@@ -63,14 +63,35 @@ These were synthetic English desktop and phone-width visits with a controlled
 device clock, local browser storage and simulated catalogue access. The reader's
 private deck owns the log. The publication still controls what can be shown.
 
+## When a retry hides the week's only miss
+
+An [Anki learner](https://forums.ankiweb.net/t/filtered-deck-for-recent-frequently-failed-cards/6091)
+wanted to rework the ten questions missed most often each weekend. Their hundreds
+of daily reviews could fill the REZICS log in a day. [Anki's search](https://docs.ankiweb.net/manual/searching#answered)
+finds cards marked **Again** in seven days with `rated:7:1`. Finding a single
+miss and ranking by the number of misses answer different questions.
+
+For the mounted [Study cards story](../../../apps/web/src/stories/library/shelf/library-page-states.stories.tsx),
+I seeded a local deck with one **Again** and 255 other cards recalled that day.
+On desktop and phone, revealing the first answer and choosing **Recalled** saved
+grade 257. **Last 7 days** then showed 256 grades and zero misses. **This question
+only** showed one grade and zero misses. The card still counted two reviews and
+one miss. **Practice all missed cards** reopened that question without grading it.
+Undo restored the dated miss. Both logs held 256 entries.
+
+The length and oldest date cannot tell us what was lost. Compare each current
+card with the whole log before applying a date filter. A grade retained outside
+the week already has a date. A miss counted only on a card could belong to any
+week. Never assign it to the date of a later success.
+
 ## A decision that changes with the goal
 
 A learner imports a card showing six reviews and two misses. Those misses
 could both be from yesterday or from last spring. Even a precise next due time
-cannot settle that. The transfer carries the schedule and counters. Recording
-on this device starts with zero observed choices. A question edited in place
-shows the current wording, so a local record cannot establish the wording at
-the time of an answer either.
+cannot settle that. A [file transfer](../../../apps/web/src/library/continue/study.md#transfer-cards)
+carries the schedule and counters. Replacing the card removes its old log entries.
+A question edited in place shows the current wording, so a saved grade cannot
+establish the wording at the time of an answer either.
 
 For a tutor who needs every first attempt over a term, **do not use this log**.
 One high-volume weekend can displace the start of the term. Removing a card

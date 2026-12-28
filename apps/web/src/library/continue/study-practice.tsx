@@ -18,8 +18,20 @@ export function round(remaining: string[], selection?: Practice['selection']): P
 
 type Controls = { busy: boolean; move: (next?: Practice) => void };
 
-export function PracticeStart({ cards, busy, move }: Controls & { cards: StudyCard[] }) {
+export function PracticeStart({
+  cards,
+  busy,
+  move,
+  logMatches,
+}: {
+  cards: StudyCard[];
+  busy: boolean;
+  move: (next: Practice) => void;
+  logMatches?: number;
+}) {
   const missed = cards.filter((card) => card.misses > 0);
+  // The log already offers practice for its matches. Only add a choice if totals reach other cards.
+  if (logMatches !== undefined && missed.length <= logMatches) return null;
   if (!missed.length) return <p className="text-muted-foreground">{m.study_practice_empty()}</p>;
   return (
     <Button
@@ -32,7 +44,9 @@ export function PracticeStart({ cards, busy, move }: Controls & { cards: StudyCa
         move(round(missed.map((card) => passageId(card.target))));
       }}
     >
-      {m.study_practice_start({ count: missed.length })}
+      {logMatches === undefined
+        ? m.study_practice_start({ count: missed.length })
+        : m.study_log_totals({ count: missed.length })}
     </Button>
   );
 }
