@@ -42,10 +42,10 @@ it, choose **Delete** and confirm. The bookmark and any saved pair stay.
 - Account denial closes the private view. Copy unsaved changes before
   leaving or reloading. If another tab changed the note, copy your edits
   before discarding the draft and reopening the current version.
-- By default, clearing site data removes the notes. To keep your explanations
-  across devices, open **Passage notes → Sync with account** and choose
-  **Enable sync** in each trusted browser. This includes existing notes and
-  their original references. Wait for **Synced** before switching devices.
+- Your account’s notes and their original references sync by default.
+  Open **Passage notes** to pause or resume on this device. Clearing site
+  data loses any local edits still waiting for sync. Wait for **Synced**
+  before switching devices.
   [File transfer](#transfer-passage-notes) remains available without sync.
 - Later edits and deletions also sync. If both copies changed, use **Review
   changes** to choose which version of that note to keep. Bookmark names,

@@ -229,18 +229,21 @@ CJK text spacing and line breaking. **Reset display choices** restores 18 px
 serif and the other standard settings for the active layout. The page theme
 still follows Shell Appearance.
 
-By default these choices belong to the browser. To use one layout across books,
-sign in and enable **Reader display → Sync with account** on each device.
-Start with the account’s settings or the standard layout. Enabling sync alone
-never uploads the browser layout. To adopt it, select **Use this browser’s layout**,
-review the differences and choose **Copy to account**. Only those choices change.
-The option appears when the layouts differ.
+When signed in, each setting uses this account’s choice if available.
+The remaining settings [keep this browser’s appearance](../../../../../docs/research/product-visits/accountreading.md).
+For example, if you use 17 px serif on a phone and only set a narrow width
+in your account, the phone keeps 17 px serif at the narrower width.
 
-For example, keep 17 px serif on a phone while using 20 px sans serif on a
-desktop. Enabling the desktop account layout on the phone leaves the phone’s
-own settings intact. **Stop on this device** restores 17 px serif here. Guests,
-other accounts without their own opt-in, offline downloads and interactive
-story visits use the browser layout.
+**Reader display** syncs account settings by default. A change to one
+control saves that setting for this account. Signing in alone never copies
+the browser layout. To use it elsewhere, choose **Use this browser’s layout**,
+review the listed differences and choose **Copy to account**. Cancel leaves
+both layouts alone.
+
+Stopping sync here switches to the browser layout. You can inspect any
+account settings saved on this device. Changes to the browser layout stay
+here, even when you resume sync. Guest reading, offline downloads and
+interactive story visits use the browser layout.
 
 The [account layout](display-account.tsx) keeps each choice separately.
 If the phone changes size to 22 offline and desktop changes the width, both
