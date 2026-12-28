@@ -248,6 +248,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
   const saved = readWorkspaceState(checkpoint);
   let state: WorkspaceState = saved ?? { version: 1 };
   let current: BrowserWindow | undefined;
+  let linkSource: BrowserWindow | undefined;
   let actions:
     | {
         websiteUrl(): string;
@@ -255,7 +256,8 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         retry(): void;
         recoveryDownloads(): void;
         leaveRecovery(): void;
-        setLinkEntry(visible: boolean): void;
+        showLinkEntry(source?: BrowserWindow): void;
+        cancelLinkEntry(): void;
         paste(): void;
         openLink(input: unknown): boolean;
         visibleWebsite(): Electron.WebContents | undefined;
@@ -330,7 +332,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     fromShell(event) && args.length === 1 ? (actions?.openLink(args[0]) ?? false) : false,
   );
   ipcMain.handle(cancelLinkChannel, (event, ...args: unknown[]) => {
-    if (fromShell(event) && args.length === 0) actions?.setLinkEntry(false);
+    if (fromShell(event) && args.length === 0) actions?.cancelLinkEntry();
   });
 
   function navigateWindow(focused: Electron.BaseWindow | undefined, command: 'back' | 'forward' | 'reload') {
@@ -438,10 +440,30 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
   }
 
   // Independent workspaces can outlive the shell. Only shell commands need to reopen it.
-  function mainFileActions() {
-    if (!current) createWindow(origins.webOrigin);
-    else current.show();
-    return actions;
+  function inMainWindow(run: (host: NonNullable<typeof actions>) => void) {
+    const existing = current;
+    if (!existing) createWindow(origins.webOrigin);
+    // Prepare the form before showing the shell so the covered editor never takes focus.
+    if (actions) run(actions);
+    existing?.show();
+  }
+
+  function forgetLinkSource() {
+    linkSource = undefined;
+  }
+
+  function canReturnTo(source?: Electron.BaseWindow | null): source is BrowserWindow {
+    if (!(source instanceof BrowserWindow) || source === current || source.isDestroyed()) return false;
+    const page = source.webContents;
+    return (
+      source.isVisible() &&
+      !source.isMinimized() &&
+      productContents.has(page) &&
+      admittedPages.has(page) &&
+      !page.isDestroyed() &&
+      !page.isLoadingMainFrame() &&
+      isTrustedNavigation(page.getURL(), websiteOnly)
+    );
   }
 
   const pinTitles = new Map<string, string>();
@@ -504,7 +526,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         id,
         label,
         submenu: [
-          { id: 'open-pin', label: words.open, click: () => void mainFileActions()?.openPin(pin) },
+          { id: 'open-pin', label: words.open, click: () => inMainWindow((host) => void host.openPin(pin)) },
           {
             id: 'remove-pin',
             label: words.unpin,
@@ -531,7 +553,11 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
             id: 'open-link',
             label: words.openLink,
             accelerator: 'CmdOrCtrl+L',
-            click: () => mainFileActions()?.setLinkEntry(true),
+            click: (_item, focused = BrowserWindow.getFocusedWindow() ?? undefined) => {
+              // Showing the main window can change focus before the form opens.
+              const source = canReturnTo(focused) && focused.isFocused() ? focused : undefined;
+              inMainWindow((host) => host.showLinkEntry(source));
+            },
           },
           {
             id: 'pin-subject',
@@ -542,7 +568,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
           },
           { id: 'pinned-subjects', label: words.pinned, enabled: pins.length !== 0, submenu: pins },
           ...(offlineBooks.available
-            ? [{ label: words.downloads, click: () => void mainFileActions()?.openDownloads() }]
+            ? [{ label: words.downloads, click: () => inMainWindow((host) => void host.openDownloads()) }]
             : []),
           {
             label: words.collection,
@@ -674,6 +700,16 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     });
     guardProductContents(popup.webContents, popup);
     guardDeparture(popup, popup.webContents);
+    const forget = () => {
+      if (linkSource === popup) forgetLinkSource();
+    };
+    popup.on('closed', forget);
+    popup.on('hide', forget);
+    popup.on('minimize', forget);
+    popup.webContents.on('render-process-gone', forget);
+    popup.webContents.on('did-start-navigation', (event) => {
+      if (event.isMainFrame) forget();
+    });
     return popup;
   }
 
@@ -791,12 +827,13 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     let linkEntry = false;
     let recovery = false;
     let navigationIntent = 0;
-    const updateVisibleView = () => {
+    const updateVisibleView = (returnTo?: BrowserWindow) => {
       const offline = offlineBooks.localView;
       view.setVisible(!offline && !linkEntry && !recovery);
       offline?.setVisible(!linkEntry);
       if (!window.isFocused()) return;
-      if (offline?.getVisible()) offline.webContents.focus();
+      if (returnTo) returnTo.focus();
+      else if (offline?.getVisible()) offline.webContents.focus();
       else if (view.getVisible()) contents.focus();
       else window.webContents.focus();
     };
@@ -826,11 +863,15 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         canGoBack: contents.navigationHistory.canGoBack(),
       });
     };
-    const setLinkEntry = (visible: boolean) => {
-      if (visible === linkEntry) return;
-      linkEntry = visible;
-      updateVisibleView();
+    const closeLinkEntry = (returnTo?: BrowserWindow) => {
+      if (!linkEntry) return;
+      linkEntry = false;
+      forgetLinkSource();
+      updateVisibleView(returnTo);
       syncShell();
+    };
+    const cancelLinkEntry = () => {
+      closeLinkEntry(window.webContents.isFocused() && canReturnTo(linkSource) ? linkSource : undefined);
     };
     const showRecovery = () => {
       if (openingWorkspace) rememberLanguage(window, openingWorkspace.href);
@@ -966,7 +1007,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       cancelChapterCheck();
       const visit = pin ? { pin, restoring } : undefined;
       pinnedNavigation = visit;
-      if (!restoring) setLinkEntry(false);
+      if (!restoring) closeLinkEntry();
       void contents.loadURL(href).catch(() => {
         if (visit && pinnedNavigation === visit && !contents.isDestroyed()) {
           clearPinTitle(visit.pin);
@@ -997,6 +1038,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     offlineBooks.attach({
       window,
       readerNavigated,
+      sessionChanged: forgetLinkSource,
       hosted: contents,
       changed() {
         fit();
@@ -1009,6 +1051,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     const openPin = async (pin: WorkspacePin, restoring = false) => {
       if (!hasPin(pin)) return;
       if (!restoring) {
+        forgetLinkSource();
         cancelChapterCheck();
         navigationIntent++;
         offlineBooks.cancelOpen();
@@ -1047,7 +1090,15 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         if (openingWorkspace && recovery && !linkEntry && !offlineBooks.localView && offlineBooks.available)
           void actions?.openDownloads();
       },
-      setLinkEntry,
+      showLinkEntry(source) {
+        // Repeating the shortcut in the form itself keeps the original destination.
+        if (source) linkSource = source;
+        if (linkEntry) return;
+        linkEntry = true;
+        updateVisibleView();
+        syncShell();
+      },
+      cancelLinkEntry,
       paste() {
         if (linkEntry && window.isFocused() && window.webContents.isFocused()) window.webContents.paste();
       },
@@ -1066,6 +1117,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       },
       openPin,
       async openDownloads() {
+        forgetLinkSource();
         cancelPinCheck();
         cancelChapterCheck();
         const ticket = ++navigationIntent;
@@ -1073,7 +1125,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
         pinNotice(window, wordsFor(window).noDownloads);
       },
       back: () => {
-        if (linkEntry) return setLinkEntry(false);
+        if (linkEntry) return cancelLinkEntry();
         const history = activeContents().navigationHistory;
         if (history.canGoBack()) history.goBack();
         else if (offlineBooks.localView && (recovery || admittedPages.has(contents))) offlineBooks.close();
@@ -1104,12 +1156,15 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       offlineBooks.checkExpiration();
       updateVisibleView();
     });
+    window.on('blur', forgetLinkSource);
+    window.on('hide', forgetLinkSource);
     window.on('close', () => {
       saveGeometry();
       clearTimeout(checkpointTimer);
       persist();
     });
     window.on('closed', () => {
+      forgetLinkSource();
       cancelPinCheck();
       cancelChapterCheck();
       offlineBooks.detach();

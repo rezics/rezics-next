@@ -31,6 +31,7 @@ type Attachment = {
   hosted: Electron.WebContents;
   changed: () => void;
   readerNavigated: () => void;
+  sessionChanged: () => void;
   retired: () => void;
   retryOnline: (chapter?: string) => void;
 };
@@ -113,6 +114,8 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
   }
 
   function scopeChanged() {
+    attached?.sessionChanged();
+    if (!available) return;
     expiresAt = null;
     clearTimeout(expirationTimer);
     expirationTimer = undefined;
@@ -250,8 +253,9 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
     return scope;
   }
 
+  // Shell interactions also belong to the Website session when downloads are unavailable.
+  webSession.cookies.on('changed', cookieChanged);
   if (available) {
-    webSession.cookies.on('changed', cookieChanged);
     powerMonitor.on('resume', checkExpiration);
     ipcMain.handle(offlineBookPreviewChannel, async (event, ...args: unknown[]) => {
       const href = chapterArgument(args);
