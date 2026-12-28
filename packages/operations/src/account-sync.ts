@@ -10,6 +10,10 @@ export const syncAreas = [
   'shortcuts',
   'rank-boards',
   'reading-plans',
+  'passage-bookmarks',
+  'issue-stars',
+  'benchmarks',
+  'ending-guides',
 ] as const;
 export type SyncArea = (typeof syncAreas)[number];
 export const syncLimits = {
