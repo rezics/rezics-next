@@ -32,16 +32,36 @@ The background uses the installed [regional basemap](../../../../../tools/geo-ba
 attribution. Map movement selects a released region by viewport. An uncovered viewport can still show native
 result geometry, and the list remains available when the renderer fails.
 
-Nearby uses the map center or asks the browser once after the reader chooses **Use device location**.
-Device coordinates live in the POST body for that query. The client keeps them out of the route, copied links,
-browser storage, browser query cache, basemap, and saved subscriptions. A late fix is ignored after a viewer or
-visit change. The map may center on an admitted result. Nearby selection stays local and leaving Nearby restores
-the original visit. A failed nearby search requires another explicit center or device choice.
-Show the requested radius beside the results even when the reader changes the next radius. Changing the
-selector alone never requests device location or relabels a previous result.
-Area subscriptions open their own native surface from an
-exact administrative area. The hosted Android WebView uses its system location prompt after the same control.
-Electron uses the same map-center and text queries under its current location policy.
+## Nearby
+
+**Search around map center** fixes the current center, radius, applied text and layer for one local visit.
+A camera change, selecting a result or editing the radius selector leaves that query intact. Another
+explicit search starts at page one. **Exit nearby search** restores the underlying map visit.
+See [finding the next place](../../../../../docs/research/product-visits/moreplaces.md).
+
+Ask for up to 30 results. Only the returned continuation says there is another page. A short page
+can still have one. Request one page per action and replace its pins and list together. Keep at most 32
+previous positions with exact selected version IDs in memory. Read the previous page again and restore
+focus to the selected row only if the same version is present and focus is still on the results heading.
+**First page** reaches the start even after older positions have dropped out of the trail.
+
+A failed read leaves the attempted position available for an explicit retry. In a sparse window the
+[Geo reader](../../../../../services/kernel/src/geo/reader.ts) can reach its scan limit before proving
+another readable result or exhaustion. Retrying can still fail. A rejected or repeated continuation
+offers a fresh first page at the same center. Denial retires the visit. Never infer a total from the
+number returned or automatically fetch until a page fills.
+
+**Use device location** asks the browser once. Device coordinates live in the POST body for that query.
+Discard any continuation and keep only whether there was more, alongside the displayed page and radius.
+A failed device search needs another explicit choice. Keep both kinds of Nearby visit out of the route,
+copied links, browser storage, browser query cache and saved subscriptions. Ignore late fixes after a viewer
+or visit change. The basemap may follow admitted results. Never send it the device fix.
+
+Area subscriptions open their own native surface from an exact administrative area. The hosted Android
+WebView uses its system location prompt after the same control. Electron uses the same map-center and
+text queries under its current location policy.
+
+## Evidence and review
 
 Location source links use the current place record whose geometry version matches the selected placement.
 The [place importer](../../../../../services/importer/src/on-demand/wikidata-place.ts) pins the item revision.

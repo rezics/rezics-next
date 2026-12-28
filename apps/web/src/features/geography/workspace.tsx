@@ -486,7 +486,9 @@ export function GeographyWorkspace({
       arrival === selected.id &&
       search.selected === arrival &&
       !visible.nearby &&
-      (active === document.body || (active?.id === 'main-content' && active.contains(target)));
+      (active === document.body ||
+        active?.id === resultsId ||
+        (active?.id === 'main-content' && active.contains(target)));
     const resumed = visible.nearby && visible.nearby.kind === 'map' && active?.id === resultsId;
     if (selected.id !== focusSelection.current && !returning && !resumed) return;
     focusSelection.current = undefined;
