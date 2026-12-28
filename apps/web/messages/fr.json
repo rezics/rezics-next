@@ -8008,6 +8008,7 @@
   "knowledge_successor_send": "Transmettre ce manuel",
   "knowledge_successor_stale": "L’accès ou la source a pu changer. Rouvrez le manuel pour vérifier.",
   "knowledge_successor_wait": "Téléchargement demandé. Envoyez le fichier en privé à cet éditeur. Demandez-lui de choisir ici « Accepter un manuel » et de renvoyer l’accusé après avoir enregistré une modification.",
+  "knowledge_table_record_updated": "Fiche mise à jour",
   "knowledge_table_repeated_rows": "Lignes avec doublons",
   "knowledge_table_repeated_scope": "Chaque groupe compte toutes les lignes de texte identique non vide, y compris la première. Les espaces et la casse comptent.",
   "knowledge_transfer_cancel": "Annuler la copie",

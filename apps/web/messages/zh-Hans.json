@@ -8008,6 +8008,7 @@
   "knowledge_successor_send": "交接这本手册",
   "knowledge_successor_stale": "权限或原件可能已变动。请重新打开手册检查。",
   "knowledge_successor_wait": "已请求下载。请私下将文件交给此编辑，让对方在这里选择“接收手册”，保存更新后交还回执。",
+  "knowledge_table_record_updated": "已更新",
   "knowledge_table_repeated_rows": "值重复的记录",
   "knowledge_table_repeated_scope": "每组分别统计。非空文字完全相同时，第一条也计入重复记录。区分大小写和空格。",
   "knowledge_transfer_cancel": "取消复制",

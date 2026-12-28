@@ -8008,6 +8008,7 @@
   "knowledge_successor_send": "Hand off this manual",
   "knowledge_successor_stale": "Access or the source may have changed. Reopen the manual and check again.",
   "knowledge_successor_wait": "Download requested. Send the file privately to this editor. Ask them to choose “Accept a manual” here and return their acknowledgement after saving an update.",
+  "knowledge_table_record_updated": "Updated",
   "knowledge_table_repeated_rows": "Rows with repeats",
   "knowledge_table_repeated_scope": "Each group counts every row sharing the same nonblank text, including the first. Case and spaces matter.",
   "knowledge_transfer_cancel": "Cancel copy",
