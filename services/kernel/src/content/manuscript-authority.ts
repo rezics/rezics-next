@@ -26,7 +26,7 @@ import type { HostedCommandContext, HostedDependencies } from './hosted-chapters
 import birth from './manuscript-authority-birth.sql';
 import opening from './manuscript-authority-opening.sql';
 import type { ReadContext } from './model.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 
 type Dependencies = Pick<HostedDependencies, 'pool' | 'access'>;
 type Opening = Awaited<ReturnType<typeof opening.run>>[number];

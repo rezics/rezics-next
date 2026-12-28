@@ -24,8 +24,8 @@ import {
 import { subjectReadEligibility } from './eligibility.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
-import { readFences, type SourceFenceTuple } from '../content/index.ts';
-import { sourceTuple } from './fences.ts';
+import type { SourceFenceTuple } from '../content/index.ts';
+import { readProjectionFences, sourceTuple } from './fences.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { factDataTypes, resolveItem, type FactRow, type Statement } from './item.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
@@ -1548,7 +1548,7 @@ async function installProjectionBuildOn(
 ): Promise<BuildRow> {
   const input = projectionBuildInput(meaning, observation, expected, privacyPosition, build);
   const created = (
-    await client.query<Pick<BuildRow, 'build_id' | 'generation' | 'route'>>(startProjectionWithHeadsSql, [
+    await client.query<Pick<BuildRow, 'build_id' | 'generation' | 'route'>>(startProjectionWithHeadsSql(), [
       ...startBuild['~standard'].query.encode(input),
       JSON.stringify(projectionHeads(heads)),
     ])
@@ -2373,9 +2373,7 @@ async function produceProjection(
       const result = await inSnapshot(config.pool, deadline, async (client) => {
         const owner = await readPartition(client, home);
         if (!owner || owner.writeState !== 'active') return null;
-        const fences = [] as Awaited<ReturnType<typeof readFences>>[number][];
-        for (let offset = 0; offset < values.length; offset += 100)
-          fences.push(...(await readFences(client, values.slice(offset, offset + 100))));
+        const fences = await readProjectionFences(client, values);
         const privacy = await nativeSourceQuery(client, readPrivacyHead, { partition_no: home });
         if (!privacy) return null;
         return { owner, fences, privacy };

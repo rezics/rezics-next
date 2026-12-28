@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
+import { loadCsf } from 'storybook/internal/csf-tools';
 import webPackage from '../package.json';
 import { cleanupAll, ownNodeProcess, withCleanup, type ProcessCustody } from './support/server-custody.ts';
 
@@ -47,11 +48,10 @@ async function unusedPort() {
 }
 
 test('Standalone catalogues supply local MCP docs and story examples', async () => {
-  for (const { workspace, title, source, overviewHeading, prop, port } of [
+  for (const { workspace, title, overviewHeading, prop, port } of [
     {
       workspace: 'packages/ui',
       title: 'Media/Cover',
-      source: '/components/cover.stories.tsx',
       overviewHeading: 'UI Library',
       prop: 'subject',
       port: await unusedPort(),
@@ -59,7 +59,6 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
     {
       workspace: 'apps/launcher',
       title: 'Library/Installed Games',
-      source: '/renderer/installed-games.stories.tsx',
       overviewHeading: 'Explore Launcher',
       prop: 'development',
       port: await unusedPort(),
@@ -67,7 +66,6 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
     {
       workspace: 'apps/vault',
       title: 'Items/Logins',
-      source: '/stories/logins.stories.tsx',
       overviewHeading: 'Explore Vault',
       prop: 'scenario',
       port: await unusedPort(),
@@ -75,7 +73,6 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
     {
       workspace: 'apps/auth',
       title: 'Account/Account Site/Account Home',
-      source: '/stories/account/account-site/account-home.stories.tsx',
       overviewHeading: 'Explore Account Web',
       prop: 'identity',
       port: await unusedPort(),
@@ -83,7 +80,6 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
     {
       workspace: 'apps/browser-extension',
       title: 'Connect/Side panel',
-      source: '/stories/side-panel.stories.tsx',
       overviewHeading: 'REZICS Browser',
       prop: 'entry',
       port: await unusedPort(),
@@ -91,7 +87,6 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
     {
       workspace: 'apps/web',
       title: 'Discover/Search/Search Refinement',
-      source: '/stories/discover/search/search-refinement.stories.tsx',
       overviewHeading: 'Review and share a state',
       prop: 'query',
       port: await unusedPort(),
@@ -181,7 +176,11 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
       }
       const entries = Object.values(index.entries);
       const selected = entries.find((entry) => entry.type === 'story' && entry.title === title);
-      expect(selected?.importPath).toEndWith(source);
+      if (!selected) throw new Error(`${workspace} has no story for ${title}`);
+      const fileName = resolve(root, workspace, selected.importPath);
+      const csf = loadCsf(readFileSync(fileName, 'utf8'), { fileName, makeTitle: (title) => title }).parse();
+      expect(csf._meta?.title, fileName).toBe(title);
+      expect(Object.values(csf._stories).map((story) => story.id), fileName).toContain(selected.id);
       let requestId = 0;
       let session: string | null = null;
       async function rpc(method: string, params: unknown, name: string) {
@@ -221,7 +220,7 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
         expect(tool?.inputSchema).toBeDefined();
       }
       // Native docgen serves development metadata on demand. Only static builds expose the JSON indexes.
-      const componentId = selected!.id.split('--')[0]!;
+      const componentId = selected.id.split('--')[0]!;
       const text = (result: Reply['result']) =>
         result.content
           ?.filter((item) => item.type === 'text')
@@ -231,7 +230,7 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
         await rpc('tools/call', { name: 'docs-list', arguments: { withStoryIds: true } }, 'docs-list.txt'),
       );
       expect(listed).toContain(componentId);
-      expect(listed).toContain(selected!.id);
+      expect(listed).toContain(selected.id);
       const overviewId = 'overview--docs';
       expect(index.entries[overviewId]).toMatchObject({ type: 'docs', title: 'Overview' });
       expect(listed).toContain(overviewId);
@@ -261,11 +260,11 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
       const story = text(
         await rpc(
           'tools/call',
-          { name: 'docs-show-story', arguments: { storyId: selected!.id, ...scope('docs-show-story') } },
+          { name: 'docs-show-story', arguments: { storyId: selected.id, ...scope('docs-show-story') } },
           'docs-show-story.txt',
         ),
       );
-      expect(story).toContain(selected!.name);
+      expect(story).toContain(selected.name);
       expect(story).toMatch(/```[^\n]*\n[\s\S]+?```/);
       stages.push('local MCP component and story selected');
     }, [

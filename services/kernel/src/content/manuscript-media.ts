@@ -11,7 +11,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { InvalidMediaClaimError, MediaUnavailableError, type MediaDependencies } from './media.ts';
 import { commandAccessContext, shareAdmittedAccount } from './access-port.ts';
 import { prepareManuscriptOwner } from './manuscript-authority.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 
 const maxImages = 32;

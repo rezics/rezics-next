@@ -8,8 +8,7 @@ import {
   occurrenceParams,
   ownerParams,
   ownerReadParams,
-  headers,
-  responseHeaders,
+  hostedHeaders,
   failures,
   gamebookFailure,
   readDetail,
@@ -22,7 +21,7 @@ import {
 } from './hosted-chapter-http.ts';
 import { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
 import { manuscriptRoutes } from './manuscript-routes.ts';
-import { HostedLanguageOccurrenceQuerySchema } from './hosted-chapter-language-schemas.ts';
+import { hostedChapterLanguageSchemas } from './hosted-chapter-language-schemas.ts';
 import {
   createHostedCatalogue,
   reviseHostedCatalogue,
@@ -96,6 +95,8 @@ import {
 
 /** Mounted once by the ordinary Content HTTP composition; publication and client generation stay in their owners. */
 export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: HostedCommandDependencies) {
+  const { headers, responseHeaders } = hostedHeaders();
+  const { HostedLanguageOccurrenceQuerySchema } = hostedChapterLanguageSchemas();
   const moveDependencies = Object.assign(Object.create(deps) as HostedVersionDraftMoveCommandDependencies, {
     versionAdapter: createHostedVersionDraftMoveNativeAdapter(),
   });

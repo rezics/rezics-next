@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import { bookDetailLabelKeys, bookDetailLabelSql } from './book-detail-label.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
@@ -69,7 +70,10 @@ const currentBookCards = `FROM unnest($1::integer[], $2::uuid[]) requested(route
     AND c.publication_release=${activeRelease} AND c.published->>'profileRevision'='${profileRevision}'
     AND c.published->'variants' ? $3::text`;
 
-const currentSummary = `WITH packet AS MATERIALIZED (
+function currentSummarySql() {
+  return memoizedValue(
+    currentSummarySql,
+    () => `WITH packet AS MATERIALIZED (
   SELECT requested.route,requested.id,(c.published->'variants'->$3::text) - 'result' AS variant
   ${currentBookCards}
 ), inputs AS MATERIALIZED (
@@ -86,19 +90,24 @@ const currentSummary = `WITH packet AS MATERIALIZED (
 SELECT inputs.variant,cardinality(inputs.partitions) AS home_count,closing.*
 FROM inputs
 CROSS JOIN LATERAL (${bookSummaryClosingInputsSql({
-  partitions: 'inputs.partitions',
-  routes:
-    'array_remove(ARRAY[inputs.route,get_byte(uuid_send(inputs.edition),10)*256+get_byte(uuid_send(inputs.edition),11)],NULL)',
-  ids: 'array_remove(ARRAY[inputs.id,inputs.edition],NULL)',
-  lookahead: 'NULL::uuid',
-  representatives: `CASE WHEN inputs.variant#>'{summaryInputs,representatives}' <> 'null'::jsonb
+      partitions: 'inputs.partitions',
+      routes:
+        'array_remove(ARRAY[inputs.route,get_byte(uuid_send(inputs.edition),10)*256+get_byte(uuid_send(inputs.edition),11)],NULL)',
+      ids: 'array_remove(ARRAY[inputs.id,inputs.edition],NULL)',
+      lookahead: 'NULL::uuid',
+      representatives: `CASE WHEN inputs.variant#>'{summaryInputs,representatives}' <> 'null'::jsonb
     THEN jsonb_build_array(jsonb_build_object('route',inputs.route,'id',inputs.id,'partition_no',inputs.route/16))
     ELSE '[]'::jsonb END`,
-})}) closing`;
+    })}) closing`,
+  );
+}
 
 // Observe Access's wall deadline after all live closing inputs are materialized.
 // Media and Source Fence dependencies use the regular Access formula.
-const currentSummaryWithAccess = `WITH closed AS MATERIALIZED (${currentSummary}), selected AS MATERIALIZED (
+function currentSummaryWithAccessSql() {
+  return memoizedValue(
+    currentSummaryWithAccessSql,
+    () => `WITH closed AS MATERIALIZED (${currentSummarySql()}), selected AS MATERIALIZED (
 SELECT closed.*,
   CASE WHEN variant#>'{summaryInputs,representatives}'='[]'::jsonb
     AND EXISTS (
@@ -117,7 +126,9 @@ SELECT selected.*,
       '$4',
     )}
   END AS "accessObservation"
-FROM selected`;
+FROM selected`,
+  );
+}
 
 type SummaryRow = BookSummaryClosingRow & {
   currentLabels?: Record<string, string> | null;
@@ -158,7 +169,7 @@ export async function readPublishedBookSummary(
             rows: [row],
           } = await bounded.query<SummaryRow>({
             name: 'semantic_book_card_summary_with_access_v2',
-            text: currentSummaryWithAccess,
+            text: currentSummaryWithAccessSql(),
             values: [...values, databaseDeadline, ...bookDetailLabelKeys(original, languages)],
           });
           return { row, ...(row?.accessObservation && { observation: row.accessObservation }) };
@@ -169,7 +180,7 @@ export async function readPublishedBookSummary(
       rows: [row],
     } = await client.query<SummaryRow>({
       name: 'semantic_book_card_summary_with_inputs_v1',
-      text: currentSummary,
+      text: currentSummarySql(),
       values,
     });
     return close(row);

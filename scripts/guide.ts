@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadManifest, MANIFEST_PATH, ownedModulesForPaths } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
+import { acceptanceReferences } from './acceptance-references.ts';
 import { findJourneys } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
 
@@ -73,8 +74,17 @@ function ownerContext(path: string, all: boolean) {
       return source && dirname(source) === parent ? [{ task, rule, name, source }] : [];
     }),
   );
+  // A source archive can still resolve ownership without Git history.
+  let referencedBy;
+  try {
+    const references = directory ? [] : acceptanceReferences(root, [file]);
+    if (references.length) referencedBy = references.map(({ inventory, line, rows }) => ({ inventory, line, rows }));
+  } catch {
+    referencedBy = 'Unavailable outside a readable Git checkout.';
+  }
   return {
     path: file,
+    referencedBy,
     documents: [...documents],
     handbook: handbook(documents, file),
     growth: 'docs/architecture.md#bounded-operations',
@@ -152,9 +162,7 @@ if (import.meta.main) {
   });
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
-    console.log(
-      'List tasks without arguments. Use --path for owner documents, handbook links, growth rules and examples.',
-    );
+    console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
     console.log('Use --all for the full entry and dependency lists of large modules.');
     console.log('bun run guide journeys [topic or story ID]');
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');
