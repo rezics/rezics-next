@@ -3,7 +3,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowLeft, ClipboardPaste } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardPaste } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { KnowledgeDestinationReview } from './authoring-controls';
@@ -21,6 +21,7 @@ type NewNote = {
 };
 type SavedNote = { target: RevisionTarget };
 type Append = {
+  draft: DocumentSnapshot;
   defaultTitle?: never;
   check: () => Promise<'shared' | 'location' | 'failed' | undefined>;
 };
@@ -33,6 +34,8 @@ type Props = {
 
 export function PasteConnectClips(props: Props) {
   const [open, setOpen] = useState(false);
+  const [addedId, setAddedId] = useState<string>();
+  const added = props.check && addedId && props.draft.doc.content?.at(-1)?.attrs?.id === addedId;
   const opener = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useLayoutEffect(() => {
@@ -53,11 +56,16 @@ export function PasteConnectClips(props: Props) {
         title={m.knowledge_clip_open()}
         disabled={props.disabled}
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setAddedId(undefined);
+          setOpen(true);
+        }}
       >
-        <ClipboardPaste aria-hidden />
+        {added ? <Check aria-hidden /> : <ClipboardPaste aria-hidden className={props.check ? 'max-sm:hidden' : undefined} />}
+        {props.check && !added && <span aria-hidden className="sm:hidden">Connect</span>}
         <span className={props.check ? 'max-sm:sr-only' : undefined}>{m.knowledge_clip_open()}</span>
       </Button>
+      {props.check && <span role="status" className="sr-only">{added ? m.knowledge_memo_append_added() : ''}</span>}
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
@@ -70,7 +78,9 @@ export function PasteConnectClips(props: Props) {
         {open && (
           <Review
             {...props}
-            done={() => {
+            done={(body) => {
+              const id = body.doc.content?.at(-1)?.attrs?.id;
+              if (typeof id === 'string') setAddedId(id);
               returning.current = true;
               setOpen(false);
             }}
@@ -161,7 +171,7 @@ function Source({ clip, index, update }: { clip: ReviewedClip; index: number; up
   );
 }
 
-function Review(props: Props & { done: () => void }) {
+function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
   const { locale, title, check, target } = props;
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -211,7 +221,7 @@ function Review(props: Props & { done: () => void }) {
     const result = props.insert(preview.body, preview.title);
     if (result === 'draft') return setError(m.knowledge_memo_append_changed());
     if (result === 'large') return setError(m.knowledge_memo_insert_large());
-    props.done();
+    props.done(preview.body);
   }
 
   function choose() {
@@ -302,6 +312,9 @@ function Review(props: Props & { done: () => void }) {
               subjectIds={props.subjectIds}
               showSubject
             />
+          )}
+          {check && !props.target && (
+            <p>{m.knowledge_private_document_title()} · <bdi>{title || '—'}</bdi></p>
           )}
           <p>{check ? revisionAudience(locale).guard : m.knowledge_memo_insert_access()}</p>
           {busy && <p role="status">{m.knowledge_navigation_preparing()}</p>}
