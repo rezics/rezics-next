@@ -289,8 +289,21 @@ export const searchSets = [
   ...interrupted,
 ];
 
+const firstSignal = journalText.indexOf(observation);
+const nextSignal = journalText.indexOf(observation, firstSignal + observation.length);
 export const weeklyHighlights: SavedClip[] = [
-  { ...log, id: 'jetty', captured: '2026-08-10T11:27:00Z', site: 'Coast survey', author: 'Mina Park' },
+  {
+    ...log,
+    id: 'jetty',
+    captured: '2026-08-10T11:27:00Z',
+    site: 'Coast survey',
+    author: 'Mina Park',
+    highlights: [
+      { start: firstSignal, end: firstSignal + observation.length, note: 'First ferry.' },
+      { start: nextSignal, end: nextSignal + observation.length, note: 'Nets came in.' },
+      ...log.highlights!,
+    ],
+  },
   ...highlighted,
 ];
 

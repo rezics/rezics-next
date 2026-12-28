@@ -174,7 +174,7 @@ export const ReadingNote: Story = {
     docs: {
       description: {
         story:
-          'Choose Highlights. Check Channel log, go to the next page and check the evening recording. Open Reading note and compare the citation, full address and private note choices.',
+          'Choose Highlights. Check all three Channel log passages, go to the next page and check the evening recording. In Reading note, include the last signal’s note and move it up twice. Compare Reading order and Undo with the Markdown preview.',
       },
     },
   },
