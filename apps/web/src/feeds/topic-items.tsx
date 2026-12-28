@@ -8,7 +8,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { discoverySearchHref } from '../search/search-params';
 import { subjectHref } from '../subject/subject-href';
 import { zoneRouteHref, zoneSubjectHref } from '../zones/visit';
-import { bookSearch, topicSelection, zoneListSelection, type ListSelection, type TopicBook } from './topics';
+import { topicSelection, zoneListSelection } from './topic-selection';
+import { bookSearch, type ListSelection, type TopicBook } from './topics';
 
 export function topicHref(topic: ListSelection, locale: string) {
   const { zone } = topic;

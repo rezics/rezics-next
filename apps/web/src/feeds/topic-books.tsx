@@ -13,7 +13,7 @@ import { useFeedContinuity } from './continuity';
 import { savedFeedPosition } from './reading-place';
 import { additionalTopicTerms } from './interest-label';
 import { firstPosition, targetPosition, type Position } from './feed-trail';
-import { TopicAction } from './topic-editor';
+import { TopicAction } from './topic-action';
 import { Books, topicHref } from './topic-items';
 import { topicKey, topicQuery, type SavedList, type TopicPage } from './topics';
 
