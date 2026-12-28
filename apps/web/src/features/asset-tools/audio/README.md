@@ -54,6 +54,35 @@ An exact match can be intentional dual mono. The count says nothing about the si
 of a difference, the source recording or the equipment. Mono has no pair to compare. If every
 decoded sample is zero, the player says so for either format. A quiet nonzero signal can also look flat.
 
+## Compare two files
+
+In [Two exports with the same name and the same channel counts](../../../stories/catalogue/files-and-evidence/audio-channels.stories.tsx),
+each WAV has one unequal left/right pair. **A vs B** compares left with left and right with right.
+The left channels agree. The right channels first differ in frame 48,000. Frames start at 1.
+The time shows the start of the millisecond containing that frame. Rounding up to 1.000 s
+would put this last difference outside the clip.
+
+Choose **Select around 0.999 s** in B. The selection covers up to half a second on either side
+of the earliest difference, bounded by that clip. Only B pauses and moves. Finish any pending
+time edit or press Escape before using this action. Choose the side to hear and press **Play**.
+Repeat in A. Neither selections nor playback settings affect the comparison.
+
+The [workspace](../workspace.tsx) needs two loaded local files. It shows one reading above
+the pair on wide screens and beside each picker when the panes stack. Replacing either file,
+even under the same name, withdraws the reading and cancels the scan. Cancelling the picker
+retains the pair. A rejected file suppresses comparison until a valid replacement loads.
+If comparison fails, both loaded clips remain playable.
+
+The [scan](signal.ts) starts at the first frame of both decoded buffers. It reports each
+channel's first unequal sample, earliest first. A match requires
+equal lengths and exact equality throughout. Even a silent extra frame counts. When the shorter
+clip matches throughout, the selection action points to its end. Mono and stereo have different
+layouts and cannot be compared. The player never aligns the recordings or mixes them for this check.
+
+Browser [decoding and resampling](https://www.w3.org/TR/webaudio-1.0/#dom-baseaudiocontext-decodeaudiodata)
+can move the first difference. Equal decoded samples cannot establish file identity, origin
+or removal of tags. Inspect metadata separately.
+
 ## Listen in mono
 
 For a [short stereo insert](../../../../../../docs/products/creation/assets.md#listen-for-a-missing-part-in-mono),
@@ -96,6 +125,13 @@ Analysis and playback share a buffer decoded at 48 kHz. The displayed rate descr
 The [waveform pass](signal.ts) compares at most 14,400,000 pairs of finite sample values for
 exact equality before rounding for display. It keeps only the count. Replacing the file clears
 the previous reading even when the names match.
+
+Two maximum stereo buffers hold about 220 MiB of samples before browser overhead. Comparing
+them takes at most 28,800,000 sample comparisons. The scan reuses two 16,384-sample arrays
+(128 KiB total) through [copyFromChannel](https://www.w3.org/TR/webaudio-1.0/#dom-audiobuffer-copyfromchannel).
+It checks elapsed time between blocks and yields after about 4 ms of work. Playback can acquire
+the buffer between turns, so the scan holds no channel views across turns.
+
 Peak is a sample peak relative to full scale. Up to 1200 bins per channel retain both polarities,
 including short transients. Timing follows the playback context, with a periodic UI update independent
 of the audio clock. Closing the player disconnects the source, closes the context, clears timers

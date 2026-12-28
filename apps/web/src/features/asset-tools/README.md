@@ -21,7 +21,7 @@ supply neither pane with a file.
 | [model](model/README.md) | Orbit a GLB, self-contained glTF, OBJ, STL or PLY. Compare materials and wireframes, inspect geometry, scrub a clip or save a PNG. |
 | [particles](particles/README.md) | Start from a preset, move the emitter and step through the simulation. Save a settings file, a still or a sprite sheet. |
 | [image](image/README.md) | Inspect a pixel or channel, tile a texture, play a regular sprite grid and export one frame. |
-| [audio](audio/README.md) | [Check a mono mix](audio/README.md#listen-in-mono), [hear one side in both ears](audio/README.md#play-one-side-in-both-ears), loop a passage or [leave time to answer](audio/README.md#leave-time-to-answer). |
+| [audio](audio/README.md) | [Find the first difference between two exports](audio/README.md#compare-two-files), [check a mono mix](audio/README.md#listen-in-mono), [hear one side in both ears](audio/README.md#play-one-side-in-both-ears), loop a passage or [leave time to answer](audio/README.md#leave-time-to-answer). |
 
 Only a single file is accepted in each pane. The limit is 32 MiB per file, or 64 KiB for a versioned
 particle profile. Each reader also enforces its own format and resource limits. Browser codec support
