@@ -34,6 +34,8 @@ libraryProfiles:
           label: '頁'
           countForms:
             other: '頁'
+        second: '有聲書播放時間'
+        percent: '百分比'
     copyKinds:
       physical: '實體'
       digital: '數位'
@@ -56,6 +58,8 @@ libraryProfiles:
           label: '頁'
           countForms:
             other: '頁'
+        second: '有聲書播放時間'
+        percent: '百分比'
     copyKinds:
       physical: '實體'
       digital: '數位'

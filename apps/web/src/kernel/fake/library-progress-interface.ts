@@ -7,6 +7,7 @@ import type { KernelRecording } from '../fake';
 /** Constructed native responses for the mounted Progress interface, not API acceptance evidence. */
 export type ProgressInterfaceScenario =
   | 'units'
+  | 'audiobook'
   | 'clear'
   | 'refresh'
   | 'unknown'
@@ -42,10 +43,44 @@ const chapter = presentation('chapter', '24');
 const volume = presentation('volume', '6');
 
 function initialSession(scenario: ProgressInterfaceScenario): Session {
-  const measures: NativeMeasure[] = [
-    { unit: 'chapter', amount: '10', total: '24', presentation: chapter },
-    { unit: 'volume', amount: '2', total: '6', presentation: volume },
-  ];
+  const listening = scenario === 'audiobook';
+  const measures: NativeMeasure[] = listening
+    ? [
+        {
+          unit: 'second',
+          amount: '3723',
+          total: '18000',
+          presentation: recordedProgressPresentation(
+            'scalar_amount',
+            'second',
+            'en',
+            {
+              state: 'supported',
+              inputRules: { min: '0', step: '1', total: 'optional' },
+            },
+            'book.reading',
+          ),
+        },
+        {
+          unit: 'percent',
+          amount: '20.68',
+          total: null,
+          presentation: recordedProgressPresentation(
+            'scalar_amount',
+            'percent',
+            'en',
+            {
+              state: 'supported',
+              inputRules: { min: '0', max: '100', step: '0.01', total: 'forbidden' },
+            },
+            'book.reading',
+          ),
+        },
+      ]
+    : [
+        { unit: 'chapter', amount: '10', total: '24', presentation: chapter },
+        { unit: 'volume', amount: '2', total: '6', presentation: volume },
+      ];
   if (scenario === 'unknown') {
     measures.push({
       unit: 'historic-leaf-x',
@@ -59,9 +94,9 @@ function initialSession(scenario: ProgressInterfaceScenario): Session {
     subjectId: progressInterfaceSubjectId,
     versionSubjectId: versionId,
     mode: 'scalar_amount',
-    unit: 'chapter',
-    amount: '10',
-    total: '24',
+    unit: measures[0]!.unit,
+    amount: measures[0]!.amount,
+    total: measures[0]!.total,
     locator: null,
     position: null,
     completedUnitCount: 0,
@@ -70,8 +105,10 @@ function initialSession(scenario: ProgressInterfaceScenario): Session {
     startedAt: '2026-10-18T09:30:00.000Z',
     completedAt: null,
     subject: { id: progressInterfaceSubjectId, type: 'schema:Book', label: 'The Glass Observatory' },
-    versionSubject: { id: versionId, type: 'schema:Book', label: 'English edition · revised 2025' },
-    presentation: chapter,
+    versionSubject: listening
+      ? { id: versionId, type: 'bf:Instance', label: 'English audiobook · unabridged, 2025' }
+      : { id: versionId, type: 'schema:Book', label: 'English edition · revised 2025' },
+    presentation: measures[0]!.presentation,
     measures,
   };
 }
@@ -100,7 +137,10 @@ export function setProgressInterfaceScenario(scenario?: ProgressInterfaceScenari
               id: `${progressInterfaceSessionId}:2`,
               revision: 2,
               createdAt: '2026-10-19T18:00:00.000Z',
-              intent: { measureId: 'chapter', amount: '8' },
+              intent:
+                scenario === 'audiobook'
+                  ? { measureId: 'second', amount: '3600' }
+                  : { measureId: 'chapter', amount: '8' },
             },
           ],
           replays: new Map(),
@@ -170,6 +210,7 @@ function localized(session: Session, request: Request): Session {
       measure.unit,
       request,
       measure.presentation.recording,
+      session.unit === 'second' ? 'book.reading' : 'fixture.reading',
     );
     if (measure.unit === result.unit) result.presentation = measure.presentation;
   }

@@ -87,7 +87,7 @@ function nextDrafts(measures: IndependentMeasure[], drafts: MeasureDraft[], rema
   return measures.map((measure) => {
     const draft = drafts.find((item) => item.unit === measure.unit);
     if (draft && pending.has(measure.unit)) return draft;
-    return { unit: measure.unit, text: measure.amount ?? '', clear: false };
+    return draftFor(measure);
   });
 }
 

@@ -80,6 +80,8 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { within, userEvent } = await import('storybook/test');
 const { ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
+const { progressFormChoices } = await import('../src/library/activity/progress/progress-profile');
+const { bundledRelease } = await import('@rezics/definitions/bundled');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
@@ -565,6 +567,36 @@ test('start offers only declared modes and units, applying total policy as the p
     expect(start.queryByRole('textbox', { name: m.library_progress_total() })).toBeNull();
     await act(async () => h.user.click(start.getByRole('radio', { name: m.library_progress_mode_cursor() })));
     expect(await labels()).toEqual(['Position']);
+  } finally {
+    await h.close();
+  }
+});
+
+test('a listening session retains the exact edition, whole duration and independent percent on retry', async () => {
+  const initial = page();
+  initial.selectedSubject = { ...subject(1), type: 'bf:Instance', types: ['bf:Instance'] };
+  initial.progressChoices = progressFormChoices(bundledRelease, 'bf:Instance', 'en');
+  const h = await mount(initial);
+  try {
+    const start = within(h.host.querySelector('[data-progress-start]') as unknown as HTMLElement);
+    const unit = () => start.getByRole('combobox', { name: m.library_progress_unit() });
+    await act(async () => h.user.type(h.total(), '250'));
+    await chooseSelect(unit(), 'Audiobook time');
+    expect(h.total().value).toBe('');
+    await act(async () => h.user.type(h.total(), '5:00:00'));
+    await act(async () => h.user.click(start.getByRole('checkbox', { name: m.library_audio_add_percent() })));
+    const first = await h.start('start');
+    expect(first.data).toEqual({
+      subjectId: initial.subjectId,
+      mode: 'scalar_amount',
+      unit: 'second',
+      total: '18000',
+      additionalMeasures: [{ unit: 'percent' }],
+      idempotencyKey: initial.idempotencyKey,
+    });
+    await settle(() => first.work.reject(new Error('response lost')));
+    await h.submit('start');
+    expect(commands[1]!.data).toEqual(first.data);
   } finally {
     await h.close();
   }

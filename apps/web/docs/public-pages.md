@@ -213,9 +213,11 @@ Development adds only the dev server's exact WebSocket origin to `connect-src` f
 nonce while streaming HTML. It never adds a nonce to unmarked content. Production has no WebSocket allowance
 asset-marker rewriting. Public-cache nonce replacement applies in both environments. Neither environment permits script `unsafe-inline`, `unsafe-eval` or wildcard hosts.
 
-Pages also send `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
-`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()` and
-`Cross-Origin-Opener-Policy: same-origin`. HTTPS pages send
+Pages also send `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`
+and `Cross-Origin-Opener-Policy: same-origin`. Routed pages send
+`Permissions-Policy: camera=(self), microphone=(), geolocation=(self), payment=(), usb=()`.
+Client navigation preserves the first document's policy. [Check ISBN](../../../docs/library/copies.md#check-a-book-by-isbn)
+and Geography request device access only on demand. Standalone documents keep `camera=()`. HTTPS pages send
 `Strict-Transport-Security: max-age=31536000; includeSubDomains`; HTTP pages do not. HSTS deliberately excludes
 `preload`, since preloading is hard to undo.
 

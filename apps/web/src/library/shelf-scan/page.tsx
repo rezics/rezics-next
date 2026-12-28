@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeftIcon, ArrowRightIcon, ScanBarcodeIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, SearchIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -15,6 +15,7 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import type { CopiesOrigin, CopyForm } from '../copies-page';
 import { Editions, type Receipt } from './edition';
+import { useIsbnCamera } from './camera';
 
 type Visit = { isbn: string; result?: BookIsbnLookup; offset?: number };
 type Recent = { isbn: string; receipt?: Receipt };
@@ -35,12 +36,22 @@ export default function ShelfScan({
   const [visit, setVisit] = useState<Visit>();
   const [recent, setRecent] = useState<Recent[]>([]);
   const saved = useRef(false);
+  const camera = useIsbnCamera(
+    () => isCurrent('copy.list'),
+    (isbn) => {
+      setText(isbn);
+      setVisit(undefined);
+    },
+  );
   const locale = getLocale();
   const result = visit?.result;
   const invalid = result?.state === 'invalid';
   useLayoutEffect(() => {
     field.current?.focus();
   }, []);
+  useLayoutEffect(() => {
+    if (camera.captured) field.current?.focus();
+  }, [camera.captured]);
   useEffect(() => {
     if (!visit || visit.result || !isCurrent('copy.list')) return;
     const controller = new AbortController();
@@ -57,6 +68,7 @@ export default function ShelfScan({
   }, [visit, isCurrent, locale]);
   function check(value: string) {
     if (!isCurrent('copy.list')) return;
+    camera.stop();
     const isbn = value.length <= BOOK_ISBN_INPUT_LIMIT && catalogueIsbn(value);
     setText(isbn || value);
     setVisit(isbn ? { isbn } : { isbn: '', result: { state: 'invalid' } });
@@ -68,6 +80,7 @@ export default function ShelfScan({
   }
   function next(receipt?: Receipt) {
     if (!isCurrent('copy.list')) return;
+    camera.stop();
     if (receipt) saved.current = true;
     if (visit?.isbn)
       setRecent((previous) => [{ isbn: visit.isbn, ...(receipt ? { receipt } : {}) }, ...previous].slice(0, 12));
@@ -120,7 +133,9 @@ export default function ShelfScan({
             enterKeyHint="search"
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? id + '-error' : undefined}
+            onFocus={camera.stopIfActive}
             onPaste={(event) => {
+              camera.stop();
               const pasted = event.clipboardData.getData('text/plain');
               if (pasted.length > BOOK_ISBN_INPUT_LIMIT || /[\r\n]/.test(pasted.trim())) {
                 event.preventDefault();
@@ -129,12 +144,13 @@ export default function ShelfScan({
               }
             }}
             onChange={(event) => {
+              camera.stop();
               setText(event.target.value);
               setVisit(undefined);
             }}
           />
           <Button className="ui-control" type="submit" disabled={!text.trim()}>
-            <ScanBarcodeIcon aria-hidden="true" />
+            <SearchIcon aria-hidden="true" />
             {m.library_scan_lookup()}
           </Button>
         </div>
@@ -143,9 +159,10 @@ export default function ShelfScan({
             {m.cite_intake_isbn()}
           </p>
         )}
+        {camera.control}
       </form>
       {visit && !invalid ? (
-        <div className="space-y-3">
+        <div className="space-y-3" onFocusCapture={camera.stopIfActive} onPointerDownCapture={camera.stopIfActive}>
           <div className="flex items-center justify-between gap-x-3 border-t pt-2">
             <span role="status" className="text-sm font-medium">
               {!result

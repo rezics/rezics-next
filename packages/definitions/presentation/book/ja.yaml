@@ -34,6 +34,8 @@ libraryProfiles:
           label: 'ページ'
           countForms:
             other: 'ページ'
+        second: 'オーディオブックの再生時間'
+        percent: 'パーセント'
     copyKinds:
       physical: '物理'
       digital: 'デジタル'
@@ -56,6 +58,8 @@ libraryProfiles:
           label: 'ページ'
           countForms:
             other: 'ページ'
+        second: 'オーディオブックの再生時間'
+        percent: 'パーセント'
     copyKinds:
       physical: '物理'
       digital: 'デジタル'

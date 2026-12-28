@@ -40,6 +40,8 @@ libraryProfiles:
             one: 'página'
             other: 'páginas'
             many: 'páginas'
+        second: 'Tiempo de audiolibro'
+        percent: 'porcentaje'
     copyKinds:
       physical: 'Físico'
       digital: 'Digital'
@@ -64,6 +66,8 @@ libraryProfiles:
             one: 'página'
             other: 'páginas'
             many: 'páginas'
+        second: 'Tiempo de audiolibro'
+        percent: 'porcentaje'
     copyKinds:
       physical: 'Físico'
       digital: 'Digital'

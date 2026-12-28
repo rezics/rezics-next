@@ -28,6 +28,25 @@ The measure array is an owner-only projection of the existing session row. The p
 session columns; additional values are stored with that row and share its owner, profile pin, history, revision and
 terminal deletion. No separate measure store or cleanup phase is introduced.
 
+## Listening and percent
+
+The [released Book and Edition profiles](../../packages/definitions/catalogue/book.yaml) keep
+`page` first. Both `book.reading` and `book.edition` also admit these scalar measures.
+
+- `second` has dimension `elapsed_seconds`. Record a nonnegative whole number of seconds
+  from the start of the audiobook. The optional total is the duration in seconds.
+  Web accepts whole seconds or hours, minutes and seconds, including times beyond 24 hours.
+  The displayed position is independent of playback speed and time spent reading in Footprints.
+- `percent` has dimension `percent`. Record zero through 100 with up to two fractional digits.
+  The profile forbids a total for this unit. A value of 100 leaves the finish decision with the reader.
+
+In Library Progress, choose the book with its edition as the version, or select the edition directly.
+Choose **Audiobook time** and optionally **Also track percent separately** to keep both values on one
+new session. Existing sessions retain their accepted units. A [reader position](reader-position.md)
+can propose changes only on the selected edition and a matching supported measure.
+Web parses one local file with a 64 KiB bound. Preview and cancellation need no provider call or
+additional session read. Saving uses at most two existing record commands per reviewed attempt.
+
 ## Native API contract
 
 Existing single-measure calls keep their request and response shape. The `measures` result property is omitted for
@@ -120,7 +139,7 @@ acknowledgement is lost. Missing `KernelClient.progressSessions({ sessionId }).$
 descriptors are shown as supplied; Web does not invent labels or a new profile.
 
 On the session page, **Update progress** keeps the work and edition with one field per supported unit.
-Show the previously saved value and total next to the field. Offer +1 only for a valid whole amount with
+Show the previously saved value and total next to the field. Offer +1 only for a non-clock whole amount with
 step 1, within the supplied limits. It edits the draft only. Clearing addresses one unit, preserves the
 other drafts and can be cancelled before review. Keep zero distinct from no recorded value. The separate
 [episode checklist](episode-progress.md#web-checklist-integration-and-focused-scenarios) opens only

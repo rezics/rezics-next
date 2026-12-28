@@ -38,6 +38,8 @@ libraryProfiles:
           label: '쪽'
           countForms:
             other: '쪽'
+        second: '오디오북 재생 시간'
+        percent: '퍼센트'
     copyKinds:
       physical: '실물'
       digital: '디지털'
@@ -60,6 +62,8 @@ libraryProfiles:
           label: '쪽'
           countForms:
             other: '쪽'
+        second: '오디오북 재생 시간'
+        percent: '퍼센트'
     copyKinds:
       physical: '실물'
       digital: '디지털'
