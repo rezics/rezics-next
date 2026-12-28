@@ -57,6 +57,11 @@ repeated spaces. It excludes old revisions, Trash, notebooks and linked Subject 
 a limited range at a time. If more remains, a page without matches tells you only about that range.
 Continue with the same filters or narrow the dates. Start again after edits to see earlier matches.
 
+An item in a saved checklist can still be open under a checked parent. Search by
+[checklist status](../research/product-visits/checklist.md) to find the memo that
+needs attention. Checking off the last item changes which results contain the memo,
+even if the words and capture time stay the same.
+
 A book link points from the memo to an existing Subject. The link gives the book and its readers no access to
 the memo. If the book becomes unavailable, keep the text readable and let the owner remove the unavailable
 link. A link can become visible again when the owner regains access. No memo appears on a public Subject page,

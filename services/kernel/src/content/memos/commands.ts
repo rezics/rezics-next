@@ -1,4 +1,4 @@
-import type { DocumentNode } from '@rezics/document';
+import { documentChecklist } from '@rezics/document';
 import { createHmac } from 'node:crypto';
 import {
   authoritativeTimeValue,
@@ -61,21 +61,6 @@ type Locked = {
   tags: string[];
 };
 
-/** Visit canonical children only. List markers in prose and node-like values in attributes are data. */
-function memoChecklist(doc: DocumentNode) {
-  let total = 0;
-  let open = 0;
-  function visit(node: DocumentNode) {
-    if (node.type === 'taskItem') {
-      total++;
-      if (node.attrs?.checked !== true) open++;
-    }
-    node.content?.forEach(visit);
-  }
-  visit(doc);
-  return { total, open };
-}
-
 function memoBody(input: unknown) {
   const { snapshot, canonicalBytes, sha256, searchText } = validateContentBody(input);
   const text = searchText.trim();
@@ -88,7 +73,7 @@ function memoBody(input: unknown) {
   if (Buffer.byteLength(folded) > MEMO_TEXT_BYTES) throw new DocumentTooLargeError();
   return {
     folded,
-    checklist: memoChecklist(snapshot.doc),
+    checklist: documentChecklist(snapshot.doc),
     revision: { body: Buffer.from(canonicalBytes), digest: Buffer.from(sha256, 'hex'), excerpt },
   };
 }
