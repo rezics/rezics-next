@@ -24,17 +24,16 @@ export function HighlightReview({
   const [choices, choose] = useState(new Map<string, SourceChoice>());
   const [notes, include] = useState(new Set<string>());
   const [error, fail] = useState(false);
-  const [version, retry] = useState(0);
   const output = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLOListElement>(null);
   const groups = Map.groupBy(picks, (pick) => pick.id);
   const ids = [...groups.keys()];
-  const [initial] = useState(ids);
+  const [requested, request] = useState(ids);
   const sources = records && readingNote(groups, records, choices, notes);
 
   useEffect(() => {
     let active = true;
-    void readSelection(initial).then(
+    void readSelection(requested).then(
       (snapshot) => {
         if (active) show(snapshot);
       },
@@ -45,7 +44,7 @@ export function HighlightReview({
     return () => {
       active = false;
     };
-  }, [initial, readSelection, version]);
+  }, [requested, readSelection]);
 
   async function verify() {
     try {
@@ -73,7 +72,16 @@ export function HighlightReview({
     const remaining = picks.filter((item) => item.key !== pick.key);
     change(remaining);
     if (!remaining.length) back();
-    else requestAnimationFrame(() => rows.current?.querySelector('h2')?.focus());
+    else {
+      const index = [...groups.values()].flat().indexOf(pick);
+      requestAnimationFrame(() => {
+        const list = rows.current;
+        const next =
+          list?.querySelector<HTMLButtonElement>('[data-stale]') ??
+          list?.querySelectorAll('blockquote')[Math.min(index, remaining.length - 1)];
+        next?.focus();
+      });
+    }
   }
 
   return (
@@ -116,7 +124,7 @@ export function HighlightReview({
             onClick={() => {
               show(undefined);
               fail(false);
-              retry(version + 1);
+              request(ids);
             }}
           >
             Retry
@@ -127,10 +135,20 @@ export function HighlightReview({
       ) : (
         <>
           {!sources && (
-            <p role="alert">
-              A saved copy changed or is missing. Remove the affected selections, then choose any replacements in
-              Highlights.
-            </p>
+            <div className="stack items-start">
+              <p role="alert">
+                A saved copy changed or is missing. Remove the affected selections, then choose any replacements in
+                Highlights.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ui-control-sm"
+                onClick={() => rows.current?.querySelector<HTMLButtonElement>('[data-stale]')?.focus()}
+              >
+                Show affected highlight <ArrowDown aria-hidden />
+              </Button>
+            </div>
           )}
           <div className="clip-composition">
             <ol className="clip-order" ref={rows}>
@@ -215,13 +233,14 @@ export function HighlightReview({
                               variant="ghost"
                               className="ui-touch-target"
                               size="icon-sm"
+                              data-stale={mark ? undefined : true}
                               aria-label={'Remove from note · Source ' + (index + 1) + ' · ' + pick.label}
                               onClick={() => remove(pick)}
                             >
                               <X />
                             </Button>
                           </div>
-                          <blockquote dir="auto" tabIndex={0} className="clip-passage whitespace-pre-wrap">
+                          <blockquote dir="auto" tabIndex={0} className="clip-passage scroll-mt-24 whitespace-pre-wrap">
                             {pick.exact}
                           </blockquote>
                           {!mark && <p>{clip ? 'Changed since selection' : 'Missing from this device'}</p>}

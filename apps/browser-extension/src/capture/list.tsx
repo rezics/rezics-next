@@ -121,10 +121,11 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const filtered = !!(filters.progress || filters.mode || filters.annotated || filters.tag?.trim());
   const entries = result?.entries ?? [];
   const picked = new Set(picks.map((mark) => mark.key));
-  const otherPages =
-    picks.length - entries.filter((item) => item.highlight && picked.has(pickedHighlight(item).key)).length;
-  const visible = highlights ? 0 : entries.filter(({ id }) => selected.has(id)).length;
-  const hidden = ids.length - visible;
+  const count = highlights ? picks.length : ids.length;
+  const visible = entries.filter((item) =>
+    item.highlight ? picked.has(pickedHighlight(item).key) : selected.has(item.id),
+  ).length;
+  const hidden = count - visible;
   const combined = ids.length + entries.length - visible;
 
   useEffect(() => {
@@ -505,18 +506,34 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           />
         </div>
         <div className="stack clip-results">
-          {highlights && !!picks.length && (
+          {!!count && (
             <SelectionBar
-              ariaLabel="Selected highlights"
-              count={picks.length}
+              ariaLabel={highlights ? 'Selected highlights' : 'Selected clips'}
+              count={count}
               label={(count) => (
                 <>
                   <strong>{count} selected</strong>
-                  {!!otherPages && !loading && <small>{otherPages} elsewhere</small>}
+                  {!!hidden && !loading && (
+                    <small>
+                      {hidden} {highlights ? 'elsewhere' : 'selected elsewhere'}
+                    </small>
+                  )}
                 </>
               )}
               statusMessage={
-                picks.length === setLimit && <small>Limit reached. Remove a highlight to choose another.</small>
+                highlights
+                  ? count === setLimit && <small>Limit reached. Remove a highlight to choose another.</small>
+                  : (set || ids.length === setLimit) && (
+                      <>
+                        {set && (
+                          <strong dir="auto">
+                            {set.name}
+                            {!unchanged(selection) && ' · Unsaved changes'}
+                          </strong>
+                        )}
+                        {ids.length === setLimit && <small>Selection full. Remove a clip to add another.</small>}
+                      </>
+                    )
               }
               bottomOffset="auto"
               actions={null}
@@ -527,55 +544,19 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                   className="ui-control-sm"
                   ref={reviewButton}
                   onClick={() => {
+                    if (!highlights) return start(selection);
                     select(undefined);
                     compose(true);
                     window.scrollTo(0, 0);
                   }}
                 >
-                  Reading note <ArrowRight aria-hidden />
+                  {highlights ? 'Reading note' : 'Review'} <ArrowRight aria-hidden />
                 </Button>
               }
               cancelLabel="Clear"
               onCancel={() => {
-                pick([]);
-                search.current?.focus();
-              }}
-            />
-          )}
-          {!highlights && !!ids.length && (
-            <SelectionBar
-              ariaLabel="Selected clips"
-              count={ids.length}
-              label={(count) => (
-                <>
-                  <strong>{count} selected</strong>
-                  {!!hidden && !loading && <small>{hidden} selected elsewhere</small>}
-                </>
-              )}
-              statusMessage={
-                (set || ids.length === setLimit) && (
-                  <>
-                    {set && (
-                      <strong dir="auto">
-                        {set.name}
-                        {!unchanged(selection) && ' · Unsaved changes'}
-                      </strong>
-                    )}
-                    {ids.length === setLimit && <small>Selection full. Remove a clip to add another.</small>}
-                  </>
-                )
-              }
-              bottomOffset="auto"
-              actions={null}
-              moreLabel="More actions"
-              primaryAction={
-                <Button size="sm" className="ui-control-sm" ref={reviewButton} onClick={() => start(selection)}>
-                  Review <ArrowRight aria-hidden />
-                </Button>
-              }
-              cancelLabel="Clear"
-              onCancel={() => {
-                choose([]);
+                if (highlights) pick([]);
+                else choose([]);
                 search.current?.focus();
               }}
             />

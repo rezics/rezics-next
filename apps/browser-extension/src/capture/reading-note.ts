@@ -4,13 +4,17 @@ import type { ClipExportSource } from './clip-export';
 import type { Entry, SavedClip } from './saved';
 
 export function pickedHighlight(item: Entry) {
-  const mark = item.highlight!;
+  const { start, end, exact, label, revision } = item.highlight!;
   return {
     id: item.id,
     title: item.title,
     host: item.host,
-    ...mark,
-    key: JSON.stringify([item.id, mark.revision, mark.start, mark.end]),
+    start,
+    end,
+    exact,
+    label,
+    revision,
+    key: JSON.stringify([item.id, revision, start, end]),
   };
 }
 export type PickedHighlight = ReturnType<typeof pickedHighlight>;
