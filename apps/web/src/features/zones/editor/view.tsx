@@ -329,7 +329,7 @@ export function ZoneConfigurationEditor({
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
   const pages = draft?.configuration.pages ?? [];
-  const openReferences = useRef<() => void>(null);
+  const openReferences = useRef<(scope: 'fix' | 'guest') => void>(null);
   const review = useMemo(
     () => (saved && draft ? reviewGuide(saved, draft.configuration.pages, locale) : undefined),
     [saved, draft, locale],
@@ -1182,7 +1182,7 @@ export function ZoneConfigurationEditor({
                   ref={openReferences}
                   key={state.generation + ':references:' + page.id}
                   review={review}
-                  zoneId={saved.zone.id}
+                  saved={saved}
                   locale={locale}
                   guideChecks={!dirty ? state.guideChecks : undefined}
                   onCheck={multiGuide && !dirty && state.preview?.kind !== 'changed' ? () => checkGuide() : undefined}
@@ -1641,7 +1641,7 @@ export function ZoneConfigurationEditor({
                         variant="link"
                         className="ui-control h-auto px-0 text-start whitespace-normal"
                         disabled={disabled}
-                        onClick={() => openReferences.current?.()}
+                        onClick={() => openReferences.current?.('fix')}
                       >
                         {m.zone_links_issues({ count: review.issues.length })}
                       </Button>
@@ -1806,7 +1806,7 @@ export function ZoneConfigurationEditor({
                     disabled={disabled}
                     guideChecks={state.guideChecks}
                     linkSummary={linkSummary}
-                    onReview={() => openReferences.current?.()}
+                    onReview={() => openReferences.current?.('guest')}
                     onCheck={checkGuide}
                     onSelect={(index) => {
                       if (!currentDraft()) return;
