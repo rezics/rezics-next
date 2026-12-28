@@ -13309,6 +13309,7 @@
   "music_sheet_description": "In diesem Tab gespeichert. Öffne eine Aufnahme, um ihre Veröffentlichungen zu finden.",
   "music_sheet_different": "Gleicher Titel, andere Aufnahme als bei Einsatz {number}",
   "music_sheet_empty": "Wähle „Im Tab merken“ bei einer Szene, um sie hier einzutragen.",
+  "music_sheet_find": "„Erneut versuchen“ prüft die gespeicherten Seiten. Findest du den Einsatz auf einer anderen Seite, wähle dort „Einsatz aktualisieren“.",
   "music_sheet_full": "Entferne einen Einsatz, um Platz für einen weiteren zu schaffen.",
   "music_sheet_keep": "Im Tab merken",
   "music_sheet_kept": "Gemerkt",

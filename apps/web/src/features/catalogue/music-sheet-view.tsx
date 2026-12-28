@@ -79,6 +79,11 @@ export function KeepCue({ sheet, point, locale, description, read }: Mark) {
           </>
         )}
       </Button>
+      {kept && !changed && sheet.notice === number && (
+        <p className="basis-full text-sm sm:ms-32" role="status">
+          {m.music_sheet_moved({ number }, o)}
+        </p>
+      )}
       {open && saved && (
         <Relocation
           id={panel}
@@ -121,7 +126,11 @@ function Relocation({
     };
   }, [saved]);
   const place = (cue: CuePoint) =>
-    cue.inbound ? m.music_sheet_recording_page({ page: cue.page }, o) : m.music_sheet_work_page({ page: cue.page }, o);
+    saved.inbound === point.inbound
+      ? m.library_window_number({ page: cue.page }, o)
+      : cue.inbound
+        ? m.music_sheet_recording_page({ page: cue.page }, o)
+        : m.music_sheet_work_page({ page: cue.page }, o);
   return (
     <div
       id={id}
@@ -144,7 +153,7 @@ function Relocation({
           ref={first}
           className="ui-control"
           aria-describedby={description + ' ' + id + '-prompt'}
-          disabled={busy}
+          aria-disabled={busy || undefined}
           onClick={async () => {
             if (pending.current) return;
             const check = new AbortController();
@@ -192,6 +201,7 @@ function Review({ scope, sheet, read, render }: Props) {
             : sheet.points.length === sheetLimit
               ? m.music_sheet_full({}, o)
               : null}
+        {missing && <p>{m.music_sheet_find({}, o)}</p>}
       </div>
       {missing && (
         <Button
@@ -300,16 +310,10 @@ export function CueSheet(props: Props) {
           {sheet.points.length}/{sheetLimit}
         </span>
       </Button>
-      {sheet.notice === 'failed' ? (
+      {sheet.notice === 'failed' && (
         <p className="basis-full text-sm" role="alert">
           {m.music_sheet_move_failed({}, o)}
         </p>
-      ) : (
-        sheet.notice && (
-          <p className="basis-full text-sm" role="status">
-            {m.music_sheet_moved({ number: sheet.notice }, o)}
-          </p>
-        )
       )}
       {sheet.blocked && (
         <p role="alert" className="text-sm">

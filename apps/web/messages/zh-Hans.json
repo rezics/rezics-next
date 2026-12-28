@@ -13309,6 +13309,7 @@
   "music_sheet_description": "仅保存在此标签页。打开录音即可查看发行版本。",
   "music_sheet_different": "与用乐 {number} 同名，录音不同",
   "music_sheet_empty": "在场景旁选择“存到此标签页”即可添加到这里。",
+  "music_sheet_find": "重试会检查已保存的页面。若在其他页面找到这条署名，请选择旁边的“更新用乐”。",
   "music_sheet_full": "请先移除一项，再添加新的用乐。",
   "music_sheet_keep": "存到此标签页",
   "music_sheet_kept": "已保存",

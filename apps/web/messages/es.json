@@ -13309,6 +13309,7 @@
   "music_sheet_description": "Se guarda en esta pestaña. Abre una grabación para ver sus ediciones.",
   "music_sheet_different": "Mismo título, distinta grabación que en la escena {number}",
   "music_sheet_empty": "Elige «Guardar en la pestaña» junto a una escena para añadirla aquí.",
+  "music_sheet_find": "Reintentar comprueba las páginas guardadas. Si encuentras el crédito en otra página, elige «Actualizar escena» junto a él.",
   "music_sheet_full": "Quita una escena para añadir otra.",
   "music_sheet_keep": "Guardar en la pestaña",
   "music_sheet_kept": "Guardada",

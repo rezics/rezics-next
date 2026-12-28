@@ -13309,6 +13309,7 @@
   "music_sheet_description": "이 탭에만 저장됩니다. 녹음을 열어 수록 음반을 확인하세요.",
   "music_sheet_different": "장면 {number}과 제목은 같지만 다른 녹음",
   "music_sheet_empty": "장면 옆에서 ‘탭에 저장’을 선택하면 여기에 추가됩니다.",
+  "music_sheet_find": "다시 시도하면 저장된 페이지를 확인합니다. 다른 곳에서 크레딧을 찾으면 옆에 있는 장면 업데이트 버튼을 선택하세요.",
   "music_sheet_full": "다른 장면을 추가하려면 장면 하나를 제거하세요.",
   "music_sheet_keep": "탭에 저장",
   "music_sheet_kept": "저장됨",

@@ -273,6 +273,13 @@ function Reading(props: Scope) {
   const failed = snapshot.failure ?? (here && !here.section.ok ? here.section.status : undefined);
   const changed = retired || failed === 409 || failed === 400;
   const retryable = cue && !changed && !!page?.failed;
+  const failedMove = retired && sheet.notice === 'failed';
+  const restart = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!failedMove) return;
+    restart.current?.focus({ preventScroll: true });
+    restart.current?.scrollIntoView({ block: 'center' });
+  }, [failedMove]);
   useEffect(() => {
     const target = restore.current;
     if (busy || !target || !region.current) return;
@@ -423,7 +430,7 @@ function Reading(props: Scope) {
             onValueChange={(key) => {
               const next = choices.find((c) => c.key === key);
               if (next && key !== selected.key) {
-                sheet.choose(undefined);
+                sheet.reset();
                 setSelected(next);
                 void visit.load('relations', { stream: next.key });
               }
@@ -491,7 +498,7 @@ function Reading(props: Scope) {
             inbound={selected.inbound}
             returning={!!resume?.focus && resume.reading === here?.reading}
             onMove={() => {
-              sheet.choose(undefined);
+              sheet.reset();
               restore.current = { stream: selected.key };
             }}
             render={(row, selected) => (
@@ -550,7 +557,9 @@ function Reading(props: Scope) {
         </>
       ) : (
         <div role="alert" className="space-y-2">
-          <p>{cue && changed ? m.subject_relation_changed({}, o) : m.subject_relation_unavailable({}, o)}</p>
+          {!failedMove && (
+            <p>{cue && changed ? m.subject_relation_changed({}, o) : m.subject_relation_unavailable({}, o)}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             {retryable && (
               <Button
@@ -563,9 +572,11 @@ function Reading(props: Scope) {
               </Button>
             )}
             <Button
+              ref={restart}
               className="ui-control"
               variant="outline"
               onClick={() => {
+                sheet.reset();
                 if (cue) restore.current = { stream: selected.key };
                 retireReading(undefined);
                 void visit.load('relations', { stream: selected.key });
