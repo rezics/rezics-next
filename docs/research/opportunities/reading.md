@@ -586,3 +586,20 @@ you later stopped. It should stay out. Open the right version and check
 the scene at the source before correcting progress. Pausing does not cancel
 an external subscription. Prefer a phone note or [MyFableVault](https://myfablevault.com/chapter-tracking)
 if they recover the next chapter with less work.
+
+## Check a reprint against the shelf at home
+
+### Recognize a story after its title changes
+
+**Combine.** A [collector](https://hballoon.hatenablog.com/entry/2006/09/03/235527) identified three changed titles in volume
+six of a manga collection. One former title also named a different story
+in volume three. The [publisher's contents](https://www.shogakukan.co.jp/pr/fzenshu/lineup/doraemon/) offer another place
+to check.
+
+For a book with indexed chapters, save the story that would justify buying
+a reprint to a private list. At home open [My lists → Details → Compare editions](../../products/personal/collections.md#pick-up-a-story-in-your-edition)
+on that entry. Follow another placement to the exact chapter. Check the
+opening against your own copy. Try again with the identically named
+story. The comparison follows a shared chapter record. A title match
+alone cannot establish it. Keep the printed contents when records are
+missing or when a different translation matters.

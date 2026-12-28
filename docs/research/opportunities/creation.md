@@ -415,3 +415,20 @@ Could Mara know that? An editor can decide to describe a visible action
 instead. **Back** restores the previous place. No automated viewpoint
 judgment is made. Try another scene against [VS Code](https://code.visualstudio.com/docs/editing/codebasics#compare-files).
 Stop if either slip survives or if the dialogue gets changed by mistake.
+
+## Prepare an annotated reading lesson
+
+### Find a word whose characters each have a pronunciation
+
+**Direct.** A [teacher writing a Chinese story](https://note.com/tkwangluo/n/n87b9f956bc8b) found that
+pinyin could conceal an earlier use from Word search. A [novelist](https://kakuyomu.jp/users/k-d-k-w-yoro/news/16818622174338753407)
+reported putting readings on later appearances by mistake. Try a passage where
+渡 and 船 have separate readings and another where 渡船 appears without them.
+
+While writing a different chapter in Studio, open [Reference → Find in drafts](../../../apps/web/src/studio/manuscript-contract.md#find-a-passage-while-writing)
+and search for 渡船. Continue past the first results. Read both passages in
+context. Check the planned lesson order yourself. **Write** resumes the current
+chapter. Next lesson, compare a word split across two paragraphs. It should
+stay out. The reference search omits the pronunciations. Editable search
+still stops at a ruby boundary. Skip this step if a known lesson and a
+single character suffice.

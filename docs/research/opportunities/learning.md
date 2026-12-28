@@ -565,3 +565,18 @@ saved side agrees, open **Surrounding text** and check the original
 heading. Keep both copies if needed. Compare against the offline copy
 even without a warning when the date matters. A match on one side can
 survive a change in meaning. Stop if a dated local copy is quicker.
+
+### Follow up on two sources that still disagree
+
+**Combine.** A [community directory](https://everythingmorgantown.org/how-it-works/)
+documents two live pages giving 3:25 and 3:30 as closing time. Its
+[operator](https://everythingmorgantown.org/about/) pays the running costs.
+Automated link checks cannot settle the discrepancy.
+
+Try a [Research table](../../knowledge/research-table.md#keep-a-working-table)
+with one full URL per row. In the [source example](../../../examples/opportunities/README.md#recheck-the-sources-behind-a-decision)
+keep the competing facts in Finding. Mark both for review. Give one a date.
+Tomorrow check **Next checks** and **Set a date**. Can a substitute recover
+both pages after one title changes? Confirm the fact directly with the
+responsible party before changing a public listing. Keep [Calc](https://help.libreoffice.org/latest/en-US/text/scalc/01/func_today.html)
+when the desk needs automatic overdue highlighting.

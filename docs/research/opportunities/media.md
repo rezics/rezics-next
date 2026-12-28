@@ -884,3 +884,22 @@ Distinguish what this return displaced from another similar backup.
 Verify progress in the game. Repeat with a new build. Do not use a live
 player save. Stop on any wrong target or if [Ludusavi](https://github.com/mtkennerly/ludusavi/blob/master/docs/help/redirects.md)
 and named copies suffice. An unrecorded overwrite is outside this trial.
+
+## Correct a printed track list
+
+### Keep the right track order on the right release
+
+**Combine.** [Iceage](https://iceage.bandcamp.com/album/shake-the-feeling-outtakes-rarities-2015-2021) reported a CD delay over the printed list.
+The download deliberately excludes tracks 5 and 9. [Oluja](https://oluja.bandcamp.com/album/the-emperor) describes
+a wrong printed sequence on a disc that plays correctly.
+
+For a catalogue copied from an incorrect sleeve, check the physical disc first.
+With proposal access, open [Edit work parts](../../catalogue/relationships.md#work-parts)
+on that release. On the same page move position 5 to 6. Review the named
+member still at 6. Include its move to 5 and check the hint clears.
+Two members can intentionally share a position. Another page or pressing
+can hide a conflict. Review the evidence and both proposals separately.
+
+Next batch, [compare the two releases](../../catalogue/music.md#compare-two-track-lists).
+Check the shorter download still omits the song. Keep the band's notice
+alone if it answers the question.
