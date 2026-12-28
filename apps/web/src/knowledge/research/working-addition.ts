@@ -42,33 +42,43 @@ export type Addition = { existing: Source[]; added: Source[] };
 
 // Recheck the combined set before changing anything. Keep an old, unavailable
 // position unavailable until its owner retries it. A new refusal cancels the batch.
-export async function confirmAddition(local: Source[], selected: Source[], keepWriting: boolean): Promise<Addition> {
+export async function confirmAddition(
+  local: Source[],
+  selected: Source[],
+  keepWriting: boolean,
+): Promise<Addition | 'recheck'> {
   if (
     !selected.length ||
     selected.length + local.length > sharedSourceLimit ||
     selected.some((row, i) => !canAddReading(local, row) || duplicate(selected.slice(0, i), row.request))
   )
-    return { existing: local, added: [] };
+    return 'recheck';
 
-  let failed = false;
-  const checked = await Promise.all(
-    [...local, ...selected].map(async (row): Promise<Source> => {
-      if (!row.document) return row;
-      const fresh = await checkWorkingSource(row);
-      if (fresh.document && knowledgePublicDisclosure(fresh.document) === knowledgePublicDisclosure(row.document))
-        return fresh;
-      failed = true;
-      // Keep the author's words legible without applying a verdict to changed evidence.
-      const { finding, ...rest } = fresh;
-      return finding ? { ...rest, previousFinding: finding } : rest;
-    }),
-  );
+  const batch = [...local, ...selected];
+  const checked = await Promise.all(batch.map((row) => (row.document ? checkWorkingSource(row) : row)));
+  const changed = checked.map((fresh, i) => {
+    const before = batch[i]!.document;
+    return (
+      !!before && (!fresh.document || knowledgePublicDisclosure(fresh.document) !== knowledgePublicDisclosure(before))
+    );
+  });
   const existing = checked.slice(0, local.length);
-  const added = failed
-    ? []
-    : checked.slice(local.length).map((row): Source => ({
-        ...(keepWriting ? priorReading(row) : { request: row.request, comment: '' }),
-        document: row.document!,
-      }));
+  if (changed.some(Boolean)) {
+    // A lost file reading can be checked again in the dialog. A lost local
+    // reading must retire in the workbench, including its previous disclosure.
+    if (!changed.slice(0, local.length).some(Boolean)) return 'recheck';
+    return {
+      existing: existing.map((row, i) => {
+        if (!changed[i] || !row.finding) return row;
+        const { finding, ...rest } = row;
+        return { ...rest, previousFinding: finding };
+      }),
+      added: [],
+    };
+  }
+  const added = checked.slice(local.length).map((row): Source => ({
+    ...(keepWriting ? priorReading(row) : { request: row.request, comment: '' }),
+    document: row.document!,
+  }));
   return { existing, added };
 }

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
@@ -9,16 +10,19 @@ import { passages, sourceHref, type Source } from './evidence';
 import { findingLabels } from './source';
 import { relatedReading, canAddReading } from './working-addition';
 import { additionLabels } from './addition-labels';
+import { replacementLabels } from './replacement-labels';
 import { workingLabels } from './working-labels';
 
 export function WorkingChoices({
   rows,
+  peers,
   local,
   selected,
   toggle,
   busy,
 }: {
   rows: Source[];
+  peers: string[];
   local?: Source[] | undefined;
   selected: number[];
   toggle: (index: number, checked: boolean) => void;
@@ -26,17 +30,30 @@ export function WorkingChoices({
 }) {
   const locale = getLocale();
   const copy = additionLabels[locale];
-  const peers = [...rows, ...(local ?? [])].flatMap(({ request }) => (request.revisionId ? [request.revisionId] : []));
   const labels = findingLabels();
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const excerpts = useMemo(
+    () =>
+      local &&
+      rows.map(({ document, request }) => {
+        if (!document) return;
+        const options = passages(document);
+        const block = request.citation?.blockId;
+        return block ? options.find((item) => item.id === block)?.text : options[0]?.text;
+      }),
+    [local, rows],
+  );
   const count = (local?.length ?? 0) + selected.length;
   return (
     <>
       {local && (
         <div className="border-t border-border pt-3">
-          <p className="font-semibold" role="status">
-            {copy.choose} · {count} / {sharedSourceLimit}
-          </p>
+          <div className="flex flex-wrap justify-between gap-x-3">
+            <h4 className="font-semibold">{copy.choose}</h4>
+            <p role="status" className="tabular-nums">
+              {replacementLabels[locale].active} · {count} / {sharedSourceLimit}
+            </p>
+          </div>
           <p className="text-muted-foreground">{count >= sharedSourceLimit ? copy.full : copy.keep}</p>
         </div>
       )}
@@ -47,7 +64,6 @@ export function WorkingChoices({
           const match = local && relatedReading(local, row);
           const other = match && local[match.index]!;
           const checked = selected.includes(i);
-          const options = local && document ? passages(document) : [];
           const title = (
             <span className="min-w-0 font-medium">
               [{i + 1}]{' '}
@@ -98,7 +114,7 @@ export function WorkingChoices({
                       </bdi>
                     </>
                   )}
-                  {other.document && other.finding && <> · {labels[other.finding]}</>}
+                  {other.document && other.finding && match.kind === 'duplicate' && <> · {labels[other.finding]}</>}
                 </p>
               )}
               {failure && (
@@ -106,9 +122,7 @@ export function WorkingChoices({
                   {failure === 'missing' ? m.research_missing() : m.research_report_unchecked()}
                 </p>
               )}
-              {local && (
-                <PassagePreview text={block ? options.find((item) => item.id === block)?.text : options[0]?.text} />
-              )}
+              <PassagePreview text={excerpts?.[i]} />
               {previousFinding && (
                 <p>
                   {workingLabels[locale].previous} · {labels[previousFinding]}

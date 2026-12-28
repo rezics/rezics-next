@@ -414,10 +414,23 @@ warning unchanged. Make another copy to keep later edits.
 2. **Check exact sources** reads each address anonymously. A matching title, a different
    publication or the latest version cannot stand in for a missing reading. An unavailable
    row keeps its address and your writing. It has no excerpt or public citation.
-3. **Cancel** keeps the current comparison. **Replace comparison** discards it and its undo
-   history. **Resume comparison** opens into an empty workspace. The comparison starts in
-   edit mode with no public selection. No access, notebook location or save travels with it.
-4. Read each passage and choose an assessment again. **Previous assessment** preserves the
+3. To [add a counterexample](../../../../docs/research/product-visits/claimjoin.md), select
+   readings to add to your current comparison. Check the numbered matches. Another passage
+   of the same revision, a whole revision and a corrected revision can each take a separate
+   place. The same document, revision and passage already has a place. A conflicting
+   publication or digest cannot replace that reading. Unavailable entries cannot be added.
+4. **Add selected sources** keeps the claim, conclusion and current assessments. Only the
+   selected readings come across, in file order, up to four readings total. Choose whether
+   to include their reasons and previous assessments. A new assessment is still required
+   to use each addition in a private draft. **Undo addition** removes the batch before
+   another source edit or review. A previous **Undo removal** remains available when there
+   is room and the removed passage is absent.
+5. **Cancel** leaves your work intact. To use the whole file instead, clear your choices.
+   **Replace comparison** discards current writing and undo history. **Resume comparison**
+   opens into an empty workspace. Both start in edit mode with no public selection. An
+   addition keeps only explicit public choices for retained sources. Select each new
+   citation separately for public output.
+6. Read each passage and choose an assessment again. **Previous assessment** preserves the
    old judgment for comparison. It cannot substitute for a new assessment in the note or
    supply a report observation. Retry an unavailable pin or remove it explicitly.
    **Check versions and review** still checks for changes before continuing in a note.
@@ -427,9 +440,13 @@ It reads back the same format before offering a copy. Each of up to four distinc
 has its own canonical relative address. The claim, reasons and conclusion use the
 [editor limits](research/draft.ts). Duplicate keys, extra fields and incomplete addresses
 reject the file as a unit. No titles, bodies, credentials, review outcomes or selected
-exports are captured. Before replacement, checking costs at most four exact reads alongside
-the original comparison, up to eight admitted 2 MiB bodies in all. Closing the preview
-retires pending results. No automatic storage or background refresh follows.
+exports are captured. Preview costs up to four exact reads alongside the original comparison.
+[Addition](research/working-addition.ts) checks the selected file readings and currently
+available local readings once more, at most four reads together. Each body is bounded at
+2 MiB. A new failure or changed disclosure cancels the batch. If only a file reading changed,
+check the file again in the same dialog. If a local reading changed, return to the comparison
+with its old judgment shown as a previous assessment. Closing
+the preview retires pending results. No automatic storage or background refresh follows.
 
 ### Add a section to an existing note
 
