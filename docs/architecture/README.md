@@ -29,6 +29,16 @@ to compare a new service boundary with the existing local operation.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
    owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
+After publication, [worktree closeout](../../CONTRIBUTING.md#worktree-lifecycle) compares added and
+edited production sources with the previous Origin tip. It reports newly written imports of private
+entries and forbidden dependencies, including type imports. Follow the source line with
+`bun run guide --path <target>` for the owning contract. Advice uses the published source paths,
+aliases and package exports, even when the primary checkout has local edits.
+
+This lookup reads up to 256 changed JS/TS sources and 8 MiB of Git objects in one batch. An
+unavailable lookup leaves publication intact. Use the comparison with a [captured base](#commands-and-exit-codes)
+to investigate wider changes such as cycles, changed package exports or rules affecting unchanged callers.
+
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the
 [three dependencies](bindings.md#benchmarks) for the concrete entries.
