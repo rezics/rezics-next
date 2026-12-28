@@ -14,8 +14,8 @@ import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
-import { bangumiResponses } from './list-import-bangumi-http.ts';
-import { metadataReview, metadataView, metadataOutcome } from './list-import-metadata-http.ts';
+import { bangumiImportSchemas } from './list-import-bangumi-http.ts';
+import { importMetadataSchemas } from './list-import-metadata-http.ts';
 import { bangumiReviewActions, createBangumiImport } from './list-import-bangumi.ts';
 import {
   BANGUMI_LIMITS,
@@ -115,6 +115,8 @@ export function bangumiImportRoutes(
     clock: KernelClock;
   },
 ) {
+  const { metadataReview, metadataView, metadataOutcome } = importMetadataSchemas();
+  const bangumiResponses = bangumiImportSchemas();
   const engine = () => {
     const access = deps.access();
     return createBangumiImport({
