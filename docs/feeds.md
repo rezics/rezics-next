@@ -205,8 +205,23 @@ only to admitted results. A different revision starts at the first current hit.
 The discussion link opens the thread as usual.
 [Why distinguish two mentions?](research/product-visits/allpassages.md)
 
-A sparse search of 300 posts by one author still requires 60 full native page
-reads across 20 explicit steps. Starred checks five references per step.
+On an empty page with more to check, a search scoped to one available writer
+offers **Continue to first result** alongside the ordinary page controls.
+Run up to three more queue pages in order. Each page rechecks the directory,
+account, native visibility and current local marks. Stop at the first page with
+results, even when it has only one. Stop on a missing or renamed writer, partial
+page, failed read, cursor drift or exhaustion. When a writer is unavailable,
+further star references can still exist. Offer retry without claiming that
+the page has no matches. Keep the bounded trail for every completed page.
+
+**Stop**, hiding the tab or going offline interrupts the current page. **Try again** checks that page alone. A changed filter starts over with
+the submitted search. Never continue on a timer, on Back or in another tab.
+
+One press costs at most three directory reads and nine list reads (45 openings).
+**Starred** checks up to 15 saved references in order, using at most three recent
+pages and 15 exact reads. The first page of a sparse 300-post search plus seven
+deliberate continuations can cover all 60 full native pages. A single page
+remains available at every gap. [Why stop after three?](research/product-visits/sparseissue.md)
 
 Keep the submitted phrase, selection and one prior queue position in the same
 in-memory return as the result page. Each position has its own bounded trail.
