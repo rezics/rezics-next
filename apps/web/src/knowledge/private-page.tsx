@@ -163,6 +163,7 @@ import {
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel, type KnowledgePublicationOperations } from './publication-panel';
+import { NoteAutosave, useAutosaveDestination } from './note-autosave';
 import { BodyArrival } from './body-arrival';
 import { KnowledgeNavigationReturnLink, knowledgeNavigationReturn } from './navigation-return-link';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
@@ -927,6 +928,9 @@ function PrivateKnowledgeEditor({
   const [revisionIntent, setRevisionIntent] = useState<RevisionIntent | null>(null);
   // Keep the restriction through Undo/Redo, conflicts, recovery and successive saves of this visit.
   const [privateRevision, setPrivateRevision] = useState(false);
+  const [autosave, setAutosave] = useState(true);
+  // Restored or reconciled writing requires one deliberate revision, even after another edit.
+  const [explicitSave, setExplicitSave] = useState(false);
   const [saveReview, setSaveReview] = useState<DocumentDraft | null>(null);
   const [revisionState, setRevisionState] = useState('idle');
   const [revisionReceipt, setRevisionReceipt] = useState<KnowledgeRevisionReceipt | null>(null);
@@ -1091,6 +1095,15 @@ function PrivateKnowledgeEditor({
     restoreAdmission: access.restore ?? 'unavailable',
     onRetire: retire,
   });
+  const autosaveDestination = useAutosaveDestination(
+    head && head.sha256 && head.accountId === access.viewer && !access.collaborationRole &&
+      access.metadata === 'available' && access.read === 'available' && access.revise === 'available' &&
+      lifecycle.editing && readState === 'ready' && !privateRevision ? head : null,
+    operations.readNotebook,
+    access.viewer,
+    access.csrfToken,
+    retire,
+  );
   notebookIntentRef.current = notebookIntent;
   documentIntentRef.current = documentIntent;
   revisionIntentRef.current = revisionIntent;
@@ -1462,7 +1475,12 @@ function PrivateKnowledgeEditor({
         } else {
           if (expected === result.head.revisionId) {
             setHead(result.head);
-            if (!editorPendingRef.current && sameDraft(draftRef.current, submitted)) setDraft(copyDraft(result.head));
+            // Keep the live editor snapshot and undo stack. Adopt server normalization only
+            // if nothing has been typed since this exact submission.
+            if (!editorPendingRef.current && sameDraft(draftRef.current, submitted)) {
+              const confirmed = copyDraft(result.head);
+              if (!sameDraft(confirmed, submitted)) setDraft(confirmed);
+            }
             setReviewHead(null);
             setRequiresHeadReview(false);
             setAcknowledgedDraft(null);
@@ -1982,7 +2000,7 @@ function PrivateKnowledgeEditor({
     event?.preventDefault();
     if (commandInFlight.current || publicationBusy || transferLocked || !active.current || revisionIntentRef.current)
       return;
-    if (section && (sectionFailed || readBusyRef.current || draftRef.current !== draft)) return;
+    if (readBusyRef.current || (section && (sectionFailed || draftRef.current !== draft))) return;
     if (privateRevision && !destination) {
       if (draft && draftRef.current === draft && !editorPendingRef.current) setSaveReview(draft);
       return;
@@ -1992,10 +2010,11 @@ function PrivateKnowledgeEditor({
       if (active.current) refuseSection();
       return;
     }
-    const intent = startRevisionIntent(destination);
+    const intent = startRevisionIntent(destination ?? liveDestination);
     setSaveReview(null);
     if (!intent) return;
     setVersionRestored(false);
+    setExplicitSave(false);
     setRevisionReceipt(null);
     setAcknowledgedDraft(null);
     setReadbackState('idle');
@@ -2050,6 +2069,8 @@ function PrivateKnowledgeEditor({
           revisionIntentRef.current = null;
         }
         if (result.state === 'conflict' && result.reason === 'notebook_shared' && intent.unsharedDestination) {
+          // A grant can arrive between opening this page and the first automatic write.
+          setPrivateRevision(true);
           setRevisionState('shared');
           setUnresolved(false);
           return;
@@ -2077,7 +2098,7 @@ function PrivateKnowledgeEditor({
     } finally {
       commandInFlight.current = false;
       if (active.current) setPending(false);
-      if (intent.unsharedDestination && !readBusyRef.current) focusRevisionResult();
+      if (privateRevision && intent.unsharedDestination && !readBusyRef.current) focusRevisionResult();
     }
   }
 
@@ -2095,6 +2116,7 @@ function PrivateKnowledgeEditor({
     if (!reviewHead || !active.current || readBusyRef.current || publicationBusy) return;
     setParallelChanged(false);
     returnToDocument();
+    setExplicitSave(true);
     setHead(reviewHead);
     setReviewHead(null);
     setRequiresHeadReview(false);
@@ -2105,6 +2127,7 @@ function PrivateKnowledgeEditor({
   }
 
   function discardDraft() {
+    setExplicitSave(false);
     setSection(null);
     setVersionRestored(false);
     setEditorPending(false);
@@ -2150,10 +2173,12 @@ function PrivateKnowledgeEditor({
       hasDocumentContent(documentDraft.body) ||
       !!selectedNotebook ||
       editorPending);
+  const savedDraft = useMemo(() => acknowledgedDraft ?? (head && copyDraft(head)), [acknowledgedDraft, head]);
+  const changed = !sameDraft(draft, savedDraft);
   const resumeDirty =
     (address.kind === 'resume' || !!createdAddress) &&
     !!head &&
-    (!sameDraft(draft, acknowledgedDraft ?? copyDraft(head)) || editorPending);
+    (changed || editorPending);
   const commandUnresolved = unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
   const memoPassage = useMemoPassage();
   const hasInstructions = !!handover.trim();
@@ -3021,18 +3046,30 @@ function PrivateKnowledgeEditor({
     );
   }
 
-  const dirty = !sameDraft(draft, acknowledgedDraft ?? copyDraft(head));
+  const dirty = changed;
+  const ordinaryWriting =
+    !explicitSave && !privateRevision && !section && !versionRestored && !requiresHeadReview &&
+    draft.language === head.language && draft.licence === head.licence &&
+    JSON.stringify(draft.subjectIds) === JSON.stringify(head.subjectIds) &&
+    JSON.stringify(draft.references) === JSON.stringify(head.references ?? []);
+  const liveDestination = ordinaryWriting ? autosaveDestination : undefined;
   const revisionBusy = pending && revisionState === 'pending';
   function draftStatus() {
-    if (revisionBusy) return m.knowledge_private_saving({}, options);
+    if (revisionBusy) {
+      if (revisionIntent && (editorPending || !sameDraft(draft, intentDraft(revisionIntent))))
+        return m.knowledge_autosave_more({}, options);
+      return m.knowledge_private_saving({}, options);
+    }
     if (revisionIntent || requiresHeadReview) return null;
     if (editingReference) return m.knowledge_reference_edit({}, options);
-    if (editorPending) return m.studio_workspace_snapshot_pending({}, options);
+    if (editorPending) return liveDestination ? m.knowledge_workspace_unsaved({}, options) : m.studio_workspace_snapshot_pending({}, options);
     if (dirty && versionRestored === 'file') return m.noterescue_applied({}, options);
     if (dirty && versionRestored === 'paragraph') return m.revisiondesk_applied({}, options);
     if (dirty && versionRestored) return m.studio_workspace_restored({}, options);
+    if (dirty && liveDestination) return m.knowledge_workspace_unsaved({}, options);
     if (dirty && revisionReceipt) return m.knowledge_private_new_edits({}, options);
     if (dirty) return m.knowledge_workspace_unsaved({}, options);
+    if (revisionReceipt && liveDestination && readbackState === 'preparing') return m.knowledge_autosave_checking({}, options);
     if (revisionReceipt && readbackState === 'ready') return m.knowledge_private_readback_confirmed({}, options);
     return acknowledgedDraft ? null : m.knowledge_private_current_head({}, options);
   }
@@ -3073,6 +3110,7 @@ function PrivateKnowledgeEditor({
     referenceIssues(draft).length === 0 &&
     !!draft.title.trim() &&
     dirty &&
+    !readBusy &&
     !pending &&
     !publicationBusy &&
     !requiresHeadReview &&
@@ -3178,6 +3216,7 @@ function PrivateKnowledgeEditor({
             finish();
             recoveredBlock.current = id;
             setJump(null);
+            setExplicitSave(true);
             setVersionRestored('paragraph');
             setPreview(true);
             return true;
@@ -3208,6 +3247,7 @@ function PrivateKnowledgeEditor({
       subjectIds: [...restored.subjectIds],
     });
     setEditorGeneration((version) => version + 1);
+    setExplicitSave(true);
     setVersionRestored(true);
     return true;
   }
@@ -3441,6 +3481,18 @@ function PrivateKnowledgeEditor({
               className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${(versionRestored === 'paragraph' || versionRestored === 'file') ? 'max-sm:basis-full' : ''}`}
             >
               {fromPassage && returnLink}
+              {liveDestination && !showRevisionFailure && !readbackIssue && (
+                <NoteAutosave
+                  label={m.knowledge_autosave({}, options)}
+                  enabled={autosave}
+                  toggle={setAutosave}
+                  draft={dirty ? draft : null}
+                  ready={canSave}
+                  save={() => {
+                    if (currentPassage()) void submitRevision(undefined, liveDestination);
+                  }}
+                />
+              )}
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
                 <Button
                   type="button"
@@ -3515,6 +3567,7 @@ function PrivateKnowledgeEditor({
                       setJump(null);
                       setDraft({ ...draft, ...writing });
                       setEditorGeneration(version => version + 1);
+                      setExplicitSave(true);
                       setVersionRestored('file');
                       setPreview(true);
                       return true;
@@ -3581,6 +3634,7 @@ function PrivateKnowledgeEditor({
                       const next = withPageReference(head, anchor, id, label);
                       if (!next) return false;
                       recoveredBlock.current = anchor;
+                      setExplicitSave(true);
                       setDraft({...draft,...next});
                       setEditorGeneration(version => version + 1);
                       setPreview(true);
@@ -3617,7 +3671,9 @@ function PrivateKnowledgeEditor({
                   </Button>
                 )}
                 <Button type="submit" className={controlClass} disabled={!canSave || (privateRevision && !target)}>
-                  {revisionBusy ? m.knowledge_private_saving({}, options) : m.knowledge_private_save({}, options)}
+                  {liveDestination
+                    ? m.knowledge_autosave_now({}, options)
+                    : revisionBusy ? m.knowledge_private_saving({}, options) : m.knowledge_private_save({}, options)}
                 </Button>
               </div>
             )}
@@ -3705,7 +3761,7 @@ function PrivateKnowledgeEditor({
           {head.publicOrigin && !access.collaborationRole && !requiresHeadReview && !readBusy ? (
             <PrivateSourceComparison key={head.revisionId} source={head.publicOrigin} locale={locale} />
           ) : null}
-          {revisionReceipt && readbackState !== 'ready' ? (
+          {revisionReceipt && readbackState !== 'ready' && !(liveDestination && readbackState === 'preparing') ? (
             <section ref={saveIssue} tabIndex={-1} className="min-w-0 space-y-3" aria-live="polite">
               <p role="status">
                 {readbackState === 'preparing'
@@ -3930,6 +3986,7 @@ function PrivateKnowledgeEditor({
                 localSource={localSource}
                 referenceReturn={jump?.panel === 'knowledge-references' && returnControl}
                 disabled={formLocked || !!section}
+                keepWriting={revisionBusy && !!revisionIntent?.unsharedDestination && !privateRevision && !section}
                 onChange={(next) => {
                   if (versionRestored === 'paragraph' || versionRestored === 'file') setVersionRestored(false);
                   setDraft(next);
@@ -4128,6 +4185,7 @@ function DocumentDraftFields({
   locale,
   draft,
   disabled,
+  keepWriting = false,
   onChange,
   anchorSubjectId,
   citation,
@@ -4154,6 +4212,7 @@ function DocumentDraftFields({
   locale: string;
   draft: DocumentDraft;
   disabled: boolean;
+  keepWriting?: boolean;
   onChange: (draft: DocumentDraft) => void;
   inspect?: ReferenceInspector | undefined;
   localSource?: LocalReferenceSource | undefined;
@@ -4213,7 +4272,7 @@ function DocumentDraftFields({
           event.currentTarget.select();
       }}
       autoComplete="off"
-      disabled={disabled}
+      disabled={disabled && !keepWriting}
       onChange={(event) => {
         lastEdit.current = null;
         onChange({ ...draft, title: event.currentTarget.value });
@@ -4239,7 +4298,7 @@ function DocumentDraftFields({
           <bdi className="min-w-0 whitespace-pre-wrap wrap-anywhere">
             {draft.title || m.knowledge_private_default_document({}, options)}
           </bdi>
-          {!disabled && <Pencil className="mt-1.5 size-4 shrink-0 text-muted-foreground" />}
+          {(!disabled || keepWriting) && <Pencil className="mt-1.5 size-4 shrink-0 text-muted-foreground" />}
         </span>
       </PageHeading>
       <div className="min-w-0 space-y-2">
@@ -4301,7 +4360,7 @@ function DocumentDraftFields({
             : {})}
           {...(draft.language ? { lang: draft.language } : {})}
           toolbar="always"
-          disabled={disabled || referencePending}
+          disabled={(disabled && !keepWriting) || referencePending}
           className="knowledge-writing min-w-0 [overflow-wrap:anywhere]"
         />
       </div>
