@@ -80,6 +80,16 @@
   @apply scroll-mt-6 focus:text-destination focus:outline-none;
 }
 
+/* The task reader wraps its text for the disabled checkbox. Match the
+   spacing of ordinary list paragraphs in the shared document styles. */
+.preview .rezics-document li[data-type='taskItem'] > div > p {
+  margin-block: 0.25em;
+}
+
+.preview .rezics-document li[data-type='taskItem'] > div > :is(ul, ol) {
+  margin-block: 0;
+}
+
 .preview:has(.preview-pages) {
   padding-block-start: 0;
 }

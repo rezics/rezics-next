@@ -109,7 +109,7 @@ export function SourceEditor({
           highlightActiveLineGutter(),
           placeholder('Start writing Markdown…'),
           EditorView.updateListener.of((update) => {
-            onTask(activeTask(update.state));
+            if (update.state !== update.startState) onTask(activeTask(update.state));
             if (update.docChanged || update.selectionSet) {
               const state = update.state;
               setTarget(null);
@@ -338,9 +338,8 @@ export function SourceEditor({
                 <ManuscriptPreview
                   panel={panel}
                   position={reading}
-                  doc={view.state.doc}
+                  state={view.state}
                   visit={session.visit}
-                  caret={view.state.selection.main.head}
                   target={target?.doc === view.state.doc ? target : null}
                   onMissing={fallback}
                   onLinks={onLinks}

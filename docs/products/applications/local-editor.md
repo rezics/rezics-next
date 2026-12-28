@@ -21,6 +21,31 @@ keep the whole manuscript on your computer.
 In a narrow window, open **File** for **New**, **Open**, **File links** and **Save As**.
 **Save** stays on the toolbar.
 
+## Write lists and tasks
+
+In **Source**, put the cursor at the end of `- [x] Charge recorder`.
+Press **Enter** and type `Pack the cable`. The new task starts unchecked
+at the same indentation. **Live Preview** shows both states. Its boxes
+are read-only. Use **Source** to make changes.
+
+- Place the cursor anywhere on the task's first line, with no selection.
+  Choose **Task** (the square beside **Proof**) or press **Ctrl+Shift+Enter**
+  (**Command+Shift+Enter** on macOS) to check or reopen it. The button's
+  accessible name is **Toggle task**. It stays pressed for a completed task.
+- Press **Enter** on a new, empty item to clear the marker and indentation
+  and return to prose. **Shift+Enter** inserts a line break without a new
+  marker. **Tab** and **Shift+Tab** move focus between controls.
+- Press **Ctrl+Z** to undo one continuation, exit or toggle and **Ctrl+Y**
+  to redo it. On macOS use **Command+Z** and **Command+Shift+Z**. Save as
+  usual to keep the changes.
+
+Start a task with `-`, `*` or `+`, a space, `[ ]`, `[x]` or `[X]`,
+then a space and the task text. Plain bullets continue too. Numbered
+items such as `09) Set up` continue with `10) ` and leave later numbers
+alone. Brackets in numbered items, escaped markers and code examples
+stay literal. If a link definition could make `[x]` a link, edit the
+brackets by hand.
+
 ## Read a linked file
 
 Keep your draft open while you check another Markdown file. For example,
@@ -459,6 +484,17 @@ the two immutable documents.
 32,768 UTF-16 units when opening and recounts only touched lines on edits.
 While any remain, Source scrolls horizontally to keep jumps visible past very
 long paragraphs. Live Preview still wraps.
+
+[List commands](../../../apps/local-editor/src/source-lists.ts) use the
+incremental Markdown syntax tree and the current line. They leave ordinary
+typing available while the parser catches up or if that line exceeds
+32,768 UTF-16 units. The guard for possible `[x]:` link definitions counts
+matching lines on open and updates the count on changed lines. The
+[task reader](../../../packages/document/src/markdown.ts) interprets the
+preview range. Brackets can remain visible in an excerpt missing its opening
+context, or when a list starting at zero requires the plain reader.
+See [the field checklist](../../research/product-visits/taskline.md)
+for the editing choices and limits.
 
 For a [chapter proof](../../../apps/local-editor/src/proof-selection.ts), the
 [outline parser](../../../packages/document/src/markdown-outline.ts) reads the whole
