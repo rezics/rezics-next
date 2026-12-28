@@ -16,6 +16,7 @@ import { m } from '../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { classifySubjectInput } from '../../subject/pasted-reference';
 import { boardEnvelope, boardFile, boardFileLimit, boardFileVersion, reuseBoard } from './rank-file';
+import { readAnswer, type AnswerEntries } from './challenge-answer';
 
 export { reuseBoard };
 
@@ -70,18 +71,23 @@ export function downloadTemplate(board: SubjectBoard) {
 }
 
 /** The operation selects Desktop's admitted filename. Even a board named "Challenge" can be a private draft. */
-export function downloadBoardFile(board: SubjectBoard, purpose: 'editable' | 'template' | 'challenge' | 'answer') {
+export function downloadBoardFile(
+  board: SubjectBoard,
+  purpose: 'editable' | 'template' | 'challenge' | { answer: AnswerEntries },
+) {
   const file = boardFile(board, purpose === 'template', boardNames()[board.kind]);
   const filename =
     purpose === 'challenge'
       ? m.rank_challenge_action() + '.rezics-board.json'
-      : purpose === 'answer'
+      : typeof purpose === 'object'
         ? m.rank_challenge_answer() + '.rezics-board.json'
         : file.name;
-  downloadLocalBlob(new Blob([file.content], { type: file.type }), filename);
+  const content =
+    typeof purpose === 'object' ? JSON.stringify({ ...boardInput(board), answer: purpose.answer }) : file.content;
+  downloadLocalBlob(new Blob([content], { type: file.type }), filename);
 }
 
-export async function importBoardFile(file: File): Promise<SubjectBoard> {
+export async function importBoardFile(file: File, answers = false) {
   if (file.size > boardFileLimit) throw new Error('Board exceeds size limit');
   const data: unknown = JSON.parse(await file.text());
   if (
@@ -95,5 +101,8 @@ export async function importBoardFile(file: File): Promise<SubjectBoard> {
     !isSubjectBoard(data.payload)
   )
     throw new Error('Invalid template');
-  return reuseBoard(data.payload, false);
+  return {
+    board: reuseBoard(data.payload, false),
+    answer: answers && 'answer' in data ? readAnswer(data.payload, data.answer) : undefined,
+  };
 }

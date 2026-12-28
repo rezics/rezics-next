@@ -189,6 +189,13 @@ Try **Book updates** in **Feeds**. **Sources** shows which works supply the upda
 Each publication can contribute one recent chapter. **Newest** sorts each batch or page
 separately, so a recent chapter can appear after an older release.
 
+Choose the [unmarked count](../../research/product-visits/feedchapters.md) to
+find the first chapter in this list without a read mark for its current text.
+**Other version read** means you marked a different version here. Marks belong
+to this account and browser. Reading or opening a notification never sets one.
+Choose **Watched replies** for unread replies to discussions you watch.
+Reading a chapter leaves those notifications alone.
+
 To include a particular group of authors, duplicate the preset. Keep Books on **Following**.
 Add Authors under **Sources**, choose **Collection** next to Authors and select your collection.
 Check the two sources before saving. Edit your [follows](../community/follows.md) to change

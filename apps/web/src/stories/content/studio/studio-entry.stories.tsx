@@ -40,13 +40,25 @@ const books: HostedOwnerInventory = {
 };
 
 function prepareStudio(
-  scenario: 'correction' | 'complete' | 'library' | 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable',
+  scenario:
+    | 'correction'
+    | 'complete'
+    | 'library'
+    | 'series'
+    | 'empty'
+    | 'partial'
+    | 'unavailable'
+    | 'drafts-unavailable',
 ) {
   return () => {
     const releaseDrafts = prepareOwnDrafts(scenario === 'empty' ? 'empty' : 'inventory')();
     const releaseManuscript = prepareManuscript(
       scenario === 'empty' || scenario === 'correction' ? scenario : 'returning-author',
-      { allowNewBook: scenario !== 'empty', library: scenario === 'library' },
+      {
+        allowNewBook: scenario !== 'empty',
+        library: scenario === 'library' || scenario === 'series',
+        series: scenario === 'series',
+      },
     )();
     const previous = globalThis.fetch;
     let failed = false;
@@ -182,7 +194,7 @@ function prepareStudio(
               failed = true;
               return Promise.resolve(Response.json({ code: 'unavailable' }, { status: 503 }));
             }
-            if (scenario === 'library') return previous(input, init);
+            if (scenario === 'library' || scenario === 'series') return previous(input, init);
             // Reuse the live fixture revision after creating a book or changing its outline.
             return previous(input, init).then(async (response) => {
               if (!response.ok || scenario === 'empty') return response;
@@ -213,6 +225,7 @@ const correction = prepareStudio('correction');
 const empty = prepareStudio('empty');
 const partial = prepareStudio('partial');
 const library = prepareStudio('library');
+const series = prepareStudio('series');
 const unavailable = prepareStudio('unavailable');
 const draftsUnavailable = prepareStudio('drafts-unavailable');
 
@@ -387,6 +400,10 @@ export const Works: Story = { name: 'My books', render: () => <StudioPage path="
 export const LargeLibrary: Story = {
   name: 'Find a book beyond an empty page',
   render: () => <StudioPage path="/studio?books=1" fixture={library} />,
+};
+export const FindManuscript: Story = {
+  name: 'Return to the older of two private books with the same title',
+  render: () => <StudioPage path="/studio?books=1" fixture={series} />,
 };
 export const PartialWorks: Story = {
   name: 'Partial book list',

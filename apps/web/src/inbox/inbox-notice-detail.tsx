@@ -58,7 +58,9 @@ export function inboxNoticeDetailHref(noticeId: string, { selection, kind, curso
 function destinationLabel(notice: NoticeInboxItem) {
   switch (notice.actions.open?.kind) {
     case 'thread_post':
-      return notice.kind === 'reply' ? m.inbox_notice_open_reply() : m.inbox_notice_open_post();
+      return notice.kind === 'reply' || notice.kind === 'thread_watch'
+        ? m.inbox_notice_open_reply()
+        : m.inbox_notice_open_post();
     case 'thread':
       return m.inbox_notice_open_discussion();
     case 'report_outcome':

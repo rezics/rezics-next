@@ -6,18 +6,20 @@ import type { CheckpointWork } from './hosted-checkpoint-source';
 export const orderLimit = 8;
 
 type Edition = Extract<ChapterWindow, { state: 'ready' }>['edition'];
-// This is a locator for a fresh, private read. No titles, links, chapter content or saved passages survive a visit.
-export type ReadingPick = {
+// A device choice has no cursor or checkpoint revision. Resolve it directly within today's admitted catalogue.
+export type ChapterCoordinate = {
   subjectId: string;
-  revision: string;
   catalogueId: string;
   language: string | undefined;
   expected: Edition;
-  direction: 'next' | 'previous';
-  cursor: string | undefined;
   occurrence: string;
   body: string;
 };
+export type ReadingPick = ChapterCoordinate &
+  (
+    | { direction: 'exact'; revision?: never; cursor?: never }
+    | { direction: 'next' | 'previous'; revision: string; cursor: string | undefined }
+  );
 export type ReadingOrder = {
   items: readonly ReadingPick[];
   mode: 'browse' | 'choose' | 'review';
@@ -25,10 +27,9 @@ export type ReadingOrder = {
 };
 export const emptyOrder: ReadingOrder = { items: [], mode: 'browse' };
 
-export function samePick(a: ReadingPick, b: ReadingPick) {
+export function samePick(a: ChapterCoordinate, b: ChapterCoordinate) {
   return (
     a.subjectId === b.subjectId &&
-    a.revision === b.revision &&
     a.catalogueId === b.catalogueId &&
     a.language === b.language &&
     a.expected.release === b.expected.release &&
@@ -40,7 +41,14 @@ export function samePick(a: ReadingPick, b: ReadingPick) {
 
 export function windowKey(pick: ReadingPick) {
   const { subjectId, revision, expected, direction, cursor } = pick;
-  return JSON.stringify([subjectId, revision, expected.release, expected.structure, direction, cursor]);
+  return JSON.stringify([
+    subjectId,
+    revision,
+    expected.release,
+    expected.structure,
+    direction,
+    direction === 'exact' ? pick.occurrence : cursor,
+  ]);
 }
 
 export type Admission =
@@ -56,7 +64,10 @@ export async function orderWindow(
   const { subjectId, revision, expected, direction, cursor } = pick;
   try {
     return await readChapterWindow({
-      data: { viewer, locale, subjectId, revision, expected, direction, ...(cursor && { cursor }), withWork: true },
+      data:
+        direction === 'exact'
+          ? { viewer, locale, subjectId, expected, direction, occurrence: pick.occurrence, withWork: true }
+          : { viewer, locale, subjectId, revision, expected, direction, ...(cursor && { cursor }), withWork: true },
       headers: csrfHeaders(),
       signal,
     });

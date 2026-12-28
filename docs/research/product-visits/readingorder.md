@@ -30,5 +30,5 @@ Try **Continue → Saved chapters → Catch up → Choose chapters**. Put the Fr
 revision between seven and five, then open seven. If the revision disappears
 before the next turn, stop on seven. The reader can retry a failed lookup or
 return to the order to remove an unavailable choice. Opening five deliberately
-still leaves four saved. Use a permanent list elsewhere if the order needs to
-survive closing the tab or move to another device.
+still leaves four saved. [Keep an order on this device](savedorder.md) for
+another visit. The device copy does not sync to another browser.

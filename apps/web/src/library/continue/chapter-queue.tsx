@@ -16,6 +16,8 @@ import type { AvailableChapter } from './hosted-checkpoint-comparison';
 import { orderLimit, samePick, type ReadingOrder, type ReadingPick } from './reading-order';
 import { readingOrderCopy } from './reading-order-copy';
 import { ReadingOrderPanel } from './reading-order-panel';
+import { ReadingOrderSaves } from './reading-order-saves';
+import { deviceOrderCopy } from './reading-order-device-copy';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointItem } from './hosted-checkpoint-source';
 
 type WindowPosition = { direction: 'next' | 'previous'; cursor: string | undefined; trail: PageTrail };
@@ -27,7 +29,7 @@ type Place = {
 type Places = Map<string, Place>;
 export type ChapterQueueReturn = {
   subjectId: string;
-  revision: string;
+  revision: string | undefined;
   occurrence: string;
   places: Places;
   order?: ReadingOrder;
@@ -103,9 +105,15 @@ export function ChapterQueue({
   };
   const { order, changeOrder } = props.owner;
   const copy = readingOrderCopy[props.locale];
+  const device = deviceOrderCopy[props.locale];
+  const [showSaves, setShowSaves] = useState(false);
+  const [opened, setOpened] = useState('');
+  const [reviewKey, setReviewKey] = useState(0);
+  const trigger = useRef<HTMLButtonElement>(null);
   const choosing = order.mode === 'choose';
   const reviewing = order.mode === 'review' && order.items.length > 0;
   const changeMode = (mode: ReadingOrder['mode']) => {
+    setOpened('');
     changeOrder({ ...order, mode });
     list.current?.focus({ preventScroll: true });
     list.current?.scrollIntoView({ block: 'start' });
@@ -126,73 +134,117 @@ export function ChapterQueue({
     >
       <div className="flex flex-wrap items-center gap-2">
         {reviewing && (
-          <h3 className="me-auto font-semibold">
+          <h3 className="me-auto basis-full font-semibold @md/checkpoints:basis-auto">
             {copy.title} · {order.items.length}/{orderLimit}
           </h3>
         )}
-        <Button
-          {...control}
-          variant={choosing ? 'secondary' : 'outline'}
-          aria-pressed={choosing}
-          onClick={() => changeMode(choosing ? 'browse' : 'choose')}
-        >
-          {choosing && <Check aria-hidden />}
-          {copy.choose}
-        </Button>
-        {review}
+        {!showSaves && (items.length > 0 || reviewing) && (
+          <Button
+            {...control}
+            variant={choosing ? 'secondary' : 'outline'}
+            aria-pressed={choosing}
+            onClick={() => changeMode(choosing ? 'browse' : 'choose')}
+          >
+            {choosing && <Check aria-hidden />}
+            {copy.choose}
+          </Button>
+        )}
+        {!showSaves && review}
+        {!showSaves && (
+          <Button
+            {...control}
+            ref={trigger}
+            variant={reviewing ? 'outline' : 'ghost'}
+            onClick={() => {
+              setOpened('');
+              setShowSaves(true);
+            }}
+          >
+            {reviewing ? device.keep : device.list}
+          </Button>
+        )}
+        {showSaves && (
+          <ReadingOrderSaves
+            owner={props.owner}
+            locale={props.locale}
+            recheck={() => setReviewKey((key) => key + 1)}
+            close={() => {
+              setShowSaves(false);
+              requestAnimationFrame(() => trigger.current?.focus());
+            }}
+            open={(chapters, name) => {
+              setShowSaves(false);
+              setReviewKey((key) => key + 1);
+              setOpened(name);
+              changeOrder({ items: chapters, mode: 'review' });
+              list.current?.focus({ preventScroll: true });
+              list.current?.scrollIntoView({ block: 'start' });
+            }}
+          />
+        )}
       </div>
-      <p className="text-muted-foreground">
-        {reviewing ? copy.help : choosing ? copy.hint : m.chapterqueue_hint({}, options)}
-      </p>
-      {reviewing ? (
-        <ReadingOrderPanel
-          owner={props.owner}
-          locale={props.locale}
-          onOpen={(href, pick) =>
-            props.owner.startOrder(href, {
-              places,
-              subjectId: pick.subjectId,
-              revision: pick.revision,
-              occurrence: pick.occurrence,
-              order: { ...order, opened: pick },
-            })
-          }
-        />
-      ) : (
-        <>
-          <ul className="grid gap-x-8 lg:grid-cols-2">
-            {items.slice(start, start + 2).map((item, index) =>
-              item.availability === 'available' ? (
-                <Work key={saveKey(item)} {...props} places={places} item={item} />
-              ) : (
-                <li key={index} className="border-b py-3 text-muted-foreground">
-                  {m.book_reader_checkpoint_withheld({}, options)}
-                </li>
-              ),
-            )}
-          </ul>
-          {(items.length > 2 || review) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {review}
-              {start > 0 && (
-                <Button {...control} onClick={() => move(-2)}>
-                  {m.chapterqueue_previous({}, options)}
-                </Button>
-              )}
-              {items.length > 2 && (
-                <span className="text-muted-foreground tabular-nums">
-                  {start + 1}–{Math.min(items.length, start + 2)} / {items.length}
-                </span>
-              )}
-              {start + 2 < items.length && (
-                <Button {...control} onClick={() => move(2)}>
-                  {m.chapterqueue_more({}, options)}
-                </Button>
-              )}
-            </div>
-          )}
-        </>
+      {reviewing && opened && (
+        <p role="status">
+          <bdi className="font-medium">{opened}</bdi> · {device.opened}
+        </p>
       )}
+      {!showSaves && (reviewing || items.length > 0) && (
+        <p className="text-muted-foreground">
+          {reviewing ? copy.help : choosing ? copy.hint : m.chapterqueue_hint({}, options)}
+        </p>
+      )}
+      <fieldset disabled={showSaves} hidden={showSaves && !reviewing} className="min-w-0">
+        {reviewing ? (
+          <ReadingOrderPanel
+            key={reviewKey}
+            owner={props.owner}
+            locale={props.locale}
+            onOpen={(href, pick) =>
+              props.owner.startOrder(href, {
+                places,
+                subjectId: pick.subjectId,
+                revision: pick.revision,
+                occurrence: pick.occurrence,
+                order: { ...order, opened: pick },
+              })
+            }
+          />
+        ) : (
+          <>
+            <ul className="grid gap-x-8 lg:grid-cols-2">
+              {items.slice(start, start + 2).map((item, index) =>
+                item.availability === 'available' ? (
+                  <Work key={saveKey(item)} {...props} places={places} item={item} />
+                ) : (
+                  <li key={index} className="border-b py-3 text-muted-foreground">
+                    {m.book_reader_checkpoint_withheld({}, options)}
+                  </li>
+                ),
+              )}
+            </ul>
+            {(items.length > 2 || review) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {review}
+                {start > 0 && (
+                  <Button {...control} onClick={() => move(-2)}>
+                    {m.chapterqueue_previous({}, options)}
+                  </Button>
+                )}
+                {items.length > 2 && (
+                  <span className="text-muted-foreground tabular-nums">
+                    {start + 1}–{Math.min(items.length, start + 2)} / {items.length}
+                  </span>
+                )}
+                {start + 2 < items.length && (
+                  <Button {...control} onClick={() => move(2)}>
+                    {m.chapterqueue_more({}, options)}
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </fieldset>
     </div>
   );
 }

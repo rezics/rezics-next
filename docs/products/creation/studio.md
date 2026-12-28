@@ -73,12 +73,29 @@ left in the 512-position outline editor. This needs a fully visible draft outlin
 If a draft or the outline changes, refresh and review the versions again. If confirmation
 is interrupted, retry the same operation while the review is open.
 
+## Find a book in Works
+
+In **Works**, enter part of a saved title. Under **All openings**,
+choose **Private draft** or **Published** to narrow the list. **Private opening update**
+finds published openings with newer private edits. Check the outline release separately.
+
+1. **Search more books** keeps the title and opening filter as you move to the next
+   group. Each group spans up to five pages, including empty ones. The numbers above
+   the results cover that group only. If indexing is incomplete, more books may
+   appear later. **Retry this page** resumes an interrupted search.
+2. For [three books with the same title](../../research/product-visits/findmanuscript.md),
+   compare dates and the short references. Choose **Chapter drafts** on the right
+   book, or use **Organize → Manuscript overview** to compare saved and released chapters.
+3. Choose **Works** in the manuscript navigation. In the same tab and session, the
+   list reads that group again and marks the book **Last selected** if it still matches.
+   Use **Previous books** to look earlier. **Clear search** returns to ordinary browsing.
+
 ## Pick up where you left off
 
 In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,
 then **Resume editing here** to return to the passage you edited. If the outline changed,
-reselect the placement in the table of contents before replacing it. In longer lists under
-**Works** and **Chapter drafts**, filter titles on the page and continue to the next page to look further.
+reselect the placement in the table of contents before replacing it. Inside **Chapter
+drafts**, filter titles on this page or choose **Find in drafts** for saved text across pages.
 
 If a save is interrupted, keep the editor open. Copy your writing for safekeeping and choose
 **Retry the same operation**. If another session saved a different version, choose **Compare with
@@ -170,6 +187,27 @@ Choose an excerpt to select the words in the latest draft. If the version change
 new text before editing. **Save draft** keeps your revision private. Use the back arrow to
 return to your search. Search again after a save. To put the new version in the book, open
 the chapter from the table of contents and review the outline change.
+
+### Check a pasted citation
+
+After rearranging a [Cite project](../knowledge/cite.md#check-pasted-citations-after-revising-a-list),
+open **Chapter drafts** for the book. In **Find in drafts**, choose **Compare Cite projects**.
+Select the earlier project under **Before** and the revised one under **After**.
+
+1. Check **Same number, different source** against both bibliographies. Choose
+   **Find in drafts** beside an earlier marker such as `[1, p. 10]`.
+2. Read the excerpts. The original entry might now use `[2, p. 10]`, while another
+   printing has taken number 1. Open an excerpt or choose **Review in order**.
+   Expand the comparison above the chapter to see both IDs while you write.
+   Keep a correct use or an ordinary label. Edit and save each correction yourself.
+3. Return to the results and choose **Compare Cite projects** to inspect the next
+   marker. Both files stay available for this search. Leave the search or choose
+   **Close comparison** to set them aside.
+
+Studio looks for the whole marker, ignoring case. Different spacing, another page,
+text split across blocks and unsaved edits can escape this search. Try a shorter
+phrase for a long marker. The files describe saved lists. Verify current sources
+in Cite before updating your bibliography.
 
 ## Return to a chapter
 

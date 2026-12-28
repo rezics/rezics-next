@@ -73,12 +73,20 @@ REZICS [configures eligibility per publication place](../../../services/kernel/s
 One Realm can accept answers on questions, another on any discussion, and Global can
 leave answers off. A Realm needs no fields to use this feature.
 
+Within the release selection, [check outstanding questions](../product-visits/questiondesk.md).
+Distinguish questions with no replies from ones with a discussion but no
+visible acceptance. After choosing an answer, return to the same selection.
+A watcher can [go straight to replies](../product-visits/replydesk.md)
+even if the latest page of other notifications contains none.
+
 Try two hardbacks with the same title. Follow the [accepted reply](../product-visits/editionanswer.md)
 from one printing. Its permalink identifies the reply revision even if the
 chosen answer changes. The original printing can help the same reader
 [choose an edition to correct](../product-visits/correctionchoice.md). Check the
 ISBN or publication date before opening the editor. An accepted explanation
-alone cannot update either catalogue record.
+alone cannot update either catalogue record. [Follow the proposal](../product-visits/decisiontrail.md)
+to see whether the decision changed the displayed value and to reopen the
+evidence from the right printing.
 
 Order by activity to find an old report with a new visible reply. Distinguish **no visible
 replies**, **replies without a visible answer** and an **accepted answer**. Choosing questions

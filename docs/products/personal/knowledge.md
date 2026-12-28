@@ -167,17 +167,13 @@ blank fields only.
 
 ## Write a weekly note
 
-Choose the last day in **Journal**, then **Review week**. This includes that
-day and the six days before it. Search or move to another page to find up to
-ten memos. Open **Selected memos and dates** to check them or remove one.
+In **Journal → Review week**, choose up to ten memos from the selected day
+and six preceding days. Check **Selected memos and dates**. Preview the text
+oldest first. **Edit selection** keeps choices. Closing clears them.
 
-**Preview draft** shows the plain text with the oldest entry first. If a
-memo changed, review its latest version or remove it. **Edit selection**
-takes you back to the same choices. Closing the review clears them.
-
-Finish any open draft before choosing **Open in editor**. Write your
-reflection and **Save** it as a new private memo. The originals stay in
-place. Their tags, pins and links stay with them.
+Finish your draft before [planning next week](../../research/product-visits/weekplan.md).
+Choose open tasks to copy as checkboxes. Review changed sources or omit them.
+**Open in editor** and **Save** create a separate private memo.
 
 ## Find a thought again
 
@@ -399,6 +395,9 @@ the menu named after your current view, such as **Recent memos**. You can
 leave the title as **Untitled note**. Before leaving, save or
 [keep a draft file](#finish-a-new-page-later).
 
+No Subject yet? Before choosing a location, [save a private memo](../../../apps/web/src/knowledge/writing.md#save-an-unfiled-page-as-a-memo).
+Review the title as a heading and check the text. You can file a copy later.
+
 To start with a particular memo, finish any open or paused edits, open the
 saved memo and choose **Write in a notebook** → **Review this memo**.
 Check the save time. **Edit selection** lets you add more memos.
@@ -466,6 +465,13 @@ while a sentence saves. Wait until the latest change has saved before leaving.
 Choose **Save now** to save immediately. Turning off **Autosave** lasts for
 this visit. Save changes to references, restored drafts and shared pages
 yourself. Saving a private revision leaves the published version alone.
+
+### Keep edits from two tabs
+
+After another save, [choose edits](../../../apps/web/src/knowledge/history-recovery.md#when-another-writer-saves-first).
+For separate words in one sentence, try **Keep both changes**. For the same
+word, choose one version. **Use in draft** previews the result. Undo or
+edit before **Save revision**. A newer save requires review again.
 
 ### Bring a Markdown page into a notebook
 

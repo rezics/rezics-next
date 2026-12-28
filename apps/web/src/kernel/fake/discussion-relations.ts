@@ -114,19 +114,38 @@ const similar = [
   ),
 ];
 export const previewReport = similar[1]!;
+function readerQuestion(n: number, title: string, opening: string, reply?: string) {
+  const item = report(n, title, opening, reply);
+  return { ...item, thread: { ...item.thread, question: true as const } };
+}
+const waiting = readerQuestion(
+  11,
+  'Can I keep the footnotes in an export?',
+  'The preview includes notes but the downloaded file ends after the last paragraph.',
+);
+const suggested = readerQuestion(
+  13,
+  'Can I preserve paragraph breaks?',
+  'Two paragraphs became one after translation. Is there a setting for this?',
+  'Try keeping a blank line between them.',
+);
 const releaseReports = [latestReport, originalReport, ...related];
 const reports = [...releaseReports, ...similar];
 function lookup(threadId?: string | null) {
+  if (active?.scenario === 'questions' && threadId === waiting.thread.id) return waiting;
+  if (active?.scenario === 'questions' && threadId === suggested.thread.id) return suggested;
   if (active && threadId === previewReport.thread.id) return active.preview;
   return reports.find(({ thread }) => thread.id === threadId);
 }
 const accepted = originalReport.replies[0]!;
 type Report = typeof originalReport;
 type Link = { from: Report; to: Report; linkId: string; related: boolean };
-type Scenario = 'manager' | 'guest' | 'related' | 'lost' | 'compare' | 'changed' | 'withdrawn';
+type Scenario = 'questions' | 'manager' | 'guest' | 'related' | 'lost' | 'compare' | 'changed' | 'withdrawn';
 type Visit = {
   scenario: Scenario;
   inspections: number;
+  selectionId: string | null;
+  solved: boolean;
   preview?: Report;
   links: Link[];
   assignments: Map<Report, { revision: number; choices: string[] }>;
@@ -145,6 +164,8 @@ export function prepareReleaseReports(scenario: Scenario) {
     preview,
     scenario,
     inspections: 0,
+    selectionId: null,
+    solved: scenario !== 'questions',
     links: related.map((to, index) => ({ from: originalReport, to, linkId: id(700 + index), related: true })),
     assignments: new Map(
       reports.map((item) => [
@@ -159,6 +180,10 @@ export function prepareReleaseReports(scenario: Scenario) {
     moderator: scenario === 'manager',
     loseSave: scenario === 'lost',
   };
+  if (scenario === 'questions') {
+    visit.links = [];
+    for (const item of [waiting, suggested]) visit.assignments.set(item, { revision: 1, choices: [openReport] });
+  }
   if (scenario === 'guest' || scenario === 'related') {
     visit.links.unshift({ from: latestReport, to: originalReport, linkId: id(710), related: false });
     visit.locks.set(latestReport, { version: id(711), reason: 'concluded' });
@@ -226,12 +251,13 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
     };
   } else if (!query.has('fieldsOnly')) {
     const compare = ['compare', 'changed', 'withdrawn'].includes(visit.scenario);
-    for (const item of compare ? [similar[0], visit.preview] : releaseReports) {
+    const source = visit.scenario === 'questions' ? [latestReport, originalReport, waiting, suggested] : releaseReports;
+    for (const item of compare ? [similar[0], visit.preview] : source) {
       if (!item) continue;
       const { id, title, boardId, authorId, publishedAt, firstPost } = item.thread;
       const { choices } = visit.assignments.get(item)!;
       const question = item.thread.question === true;
-      const answered = item === originalReport;
+      const answered = item === originalReport && visit.solved;
       const last = item.replies.at(-1);
       const replyStatus = answered ? 'answered' : last ? 'unaccepted' : 'no-replies';
       if (query.has('replyStatus') && query.get('replyStatus') !== replyStatus) continue;
@@ -267,7 +293,7 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
     const start = after ? page.discussions.findIndex((row) => row.id === after) + 1 : 0;
     if (after && !start) return invalidCursor;
     const rows = page.discussions;
-    const end = start + (compare ? 1 : 4);
+    const end = start + (compare ? 1 : visit.scenario === 'questions' ? 2 : 4);
     page.discussions = rows.slice(start, end);
     if (end < rows.length) page.nextCursor = rows[end - 1]!.id;
   }
@@ -351,6 +377,36 @@ function changeLink(visit: Visit, source: Report, body: DiscussionLinkInput) {
 
 const realm = '/v1/realms/' + realmId;
 export const routes: FakeRoute[] = [
+  ...['GET', 'PUT'].map((method): FakeRoute => ({
+    method,
+    path: '/v1/threads/' + originalReport.thread.id + '/accepted-answer',
+    story: async ({ request }) => {
+      const visit = active;
+      if (visit?.scenario !== 'questions') return;
+      const { authorId, firstPost } = originalReport.thread;
+      if (!request.headers.has('authorization') || storyAccountId() !== authorId) return denied;
+      const answer = { postId: accepted.id, revisionId: accepted.revisionId };
+      if (method === 'GET')
+        return {
+          status: 200,
+          selectionId: visit.selectionId,
+          answer: visit.solved ? answer : null,
+          canChange: true,
+          writerOpening: { revisionId: firstPost.revisionId, securityRevision: firstPost.securityRevision },
+        };
+      const change = (await request.json()) as { expectedSelectionId: string | null; answer: typeof answer | null };
+      if (
+        visit.selectionId !== change.expectedSelectionId ||
+        (change.answer !== null &&
+          (change.answer.postId !== answer.postId || change.answer.revisionId !== answer.revisionId))
+      )
+        return { status: 412, code: 'stale' };
+      visit.solved = !!change.answer;
+      visit.selectionId = crypto.randomUUID();
+      return { status: 204 };
+    },
+  })),
+
   {
     method: 'GET',
     path: new RegExp(`^${realm}/(discussionClassifications|publicDiscussionClassifications)$`),
@@ -502,7 +558,9 @@ export const routes: FakeRoute[] = [
         count: { kind: 'exact', value: replies.length },
         lastActivityAt: replies.at(-1)?.createdAt ?? null,
       };
-      if (item === originalReport)
+      if (active.scenario === 'questions' && viewer === originalReport.thread.authorId && item === originalReport)
+        page.answerSelectionEnabled = true;
+      if (item === originalReport && active.solved)
         page.acceptedAnswer = {
           postId: accepted.id,
           revisionId: accepted.revisionId,

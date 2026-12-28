@@ -7,7 +7,8 @@ import {
 } from '@rezics/document';
 import { pastedChapter } from '../books/reader/address';
 import { browserPublicOrigin } from '../shell/origin';
-import type { MemoReceipt } from './memo';
+import type { PageWriting } from './first-page-file';
+import { memoChange, type MemoReceipt } from './memo';
 import type { MemoSelection } from './memo-export';
 import { searchableMemoText } from './memo-selection';
 import type { NotebookMemoReader } from './memo-source';
@@ -15,10 +16,10 @@ import type { NotebookMemoReader } from './memo-source';
 export const firstPageLimit = 10;
 export type MemoSection = { selection: MemoSelection; body: DocumentSnapshot };
 
-function copy(node: DocumentNode, origin: string): DocumentNode {
+function copy(node: DocumentNode, origin: string, freshIds = true): DocumentNode {
   return {
     ...node,
-    ...(identifiableNodeNames.has(node.type) && { attrs: { ...node.attrs, id: crypto.randomUUID() } }),
+    ...(freshIds && identifiableNodeNames.has(node.type) && { attrs: { ...node.attrs, id: crypto.randomUUID() } }),
     ...(node.marks && {
       marks: node.marks.flatMap((mark) => {
         if (mark.type !== 'link') return [mark];
@@ -28,8 +29,45 @@ function copy(node: DocumentNode, origin: string): DocumentNode {
         return chapter && href === origin + chapter ? [{ type: 'link', attrs: { href } }] : [];
       }),
     }),
-    ...(node.content && { content: node.content.map((child) => copy(child, origin)) }),
+    ...(node.content && { content: node.content.map((child) => copy(child, origin, freshIds)) }),
   };
+}
+
+// Text accepts some nodes that a later Write in a notebook would refuse to reopen.
+function visible(node: DocumentNode): boolean {
+  return (
+    !['horizontalRule', 'footnoteDefinition', 'footnoteReference', 'mention', 'ruby'].includes(node.type) &&
+    node.attrs?.conceal !== true &&
+    !node.marks?.some((mark) => mark.type === 'spoiler') &&
+    (!node.text || !/[\r\0\uD800-\uDFFF]/u.test(node.text)) &&
+    (!node.content || node.content.every(visible))
+  );
+}
+
+/** Rehearse the return to a page. Refuse a conversion that would remove any part of the writing. */
+export function firstPageMemo(draft: PageWriting) {
+  if (draft.references.length || draft.subjectIds.length || draft.body.profile !== 'blocks') return;
+  try {
+    const page = normalizeDocument({ ...draft.body, profile: 'text' });
+    const { title } = draft;
+    const doc = copy(page.doc, browserPublicOrigin(), false);
+    if (!visible(doc) || serializeDocument({ ...page, profile: 'blocks', doc }) !== serializeDocument(draft.body))
+      return;
+    const heading: DocumentNode = {
+      type: 'heading',
+      attrs: { id: crypto.randomUUID(), level: 1 },
+      content: [{ type: 'text', text: title }],
+    };
+    if (title && (!title.trim() || !visible(heading))) return;
+    const body = title
+      ? normalizeDocument({ ...page, doc: { ...page.doc, content: [heading, ...(page.doc.content ?? [])] } })
+      : page;
+    const change = memoChange({ kind: 'create', body });
+    if (change.kind === 'create') return change;
+  } catch {
+    // The Text schema and the memo limit apply to the complete copy, including its heading.
+    return;
+  }
 }
 
 /** Resolve only chosen heads. Hold at most one page of editable blocks, with fresh block IDs. */

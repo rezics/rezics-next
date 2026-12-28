@@ -1,6 +1,7 @@
 import { sameResource } from '@rezics/operations/resource';
 import { CopyReadingChoices, CopyReadingContext, CopyReadingNote, type ReadingDraft } from './collection-copy-reading';
 import { guideWindow, type GuideReview } from './collection-guide-review';
+import { GuideQuestion, guideQuestions, sameGuidePair } from './collection-guide-question';
 import { GuideChoices } from './collection-guide-choices';
 import { guideLabels } from './collection-guide-labels';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -44,6 +45,7 @@ type Props = {
   sourceReady: boolean;
   isSourceCurrent: () => boolean;
   onRefresh?: () => Promise<boolean>;
+  onGuideTitle?: (title: string | null) => void;
   onDraftChange?: (state: 'idle' | 'draft' | 'pending') => void;
 };
 
@@ -58,6 +60,7 @@ type Review = {
   window: SourceWindow;
   selection: CollectionCopySelection;
   preview: CollectionCopyPreview;
+  questions?: ReadonlyMap<string, string>;
   credential: string;
   csrfToken: string;
 };
@@ -79,6 +82,7 @@ function PrivateCopyVisit({
   sourceReady,
   isSourceCurrent,
   onRefresh: refreshList,
+  onGuideTitle,
   onDraftChange,
 }: Props & { owner: ReturnType<typeof useCollectionOwnerCurrent> }) {
   const locale = getLocale();
@@ -119,6 +123,8 @@ function PrivateCopyVisit({
   const [expanded, setExpanded] = useState(false);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const [review, setReview] = useState<Review>();
+  const latestReview = useRef(review);
+  latestReview.current = review;
   const [episode, setEpisode] = useState<CommandEpisode>();
   const [previewing, setPreviewing] = useState(false);
   const [issue, setIssue] = useState<CollectionCopyFailure['state']>();
@@ -193,6 +199,11 @@ function PrivateCopyVisit({
       reloadButton.current?.focus();
     }
   }, [issue, refreshing, sourceVisible]);
+  // A failed comparison supersedes the attribution from the older plan read.
+  useLayoutEffect(() => {
+    if (issue === 'changed') onGuideTitle?.(null);
+    else if (guide) onGuideTitle?.(guide.sourceTitle);
+  }, [guide, issue, onGuideTitle]);
   const observedPlan = useRef(listRevision);
   useLayoutEffect(() => {
     if (!planId || observedPlan.current === listRevision) return;
@@ -205,7 +216,7 @@ function PrivateCopyVisit({
   }, [listRevision, planId, guide, episode]);
 
   const onRefresh = planId ? loadGuide : refreshList;
-  async function loadGuide(cursor?: string) {
+  async function loadGuide(cursor?: string, checkId?: string) {
     const viewer = owner.subject;
     const csrfToken = owner.credential();
     if (!planId || !viewer || !csrfToken || !canWrite() || !sourceCurrent(sourceWindow)) return false;
@@ -214,13 +225,15 @@ function PrivateCopyVisit({
       headers: { 'X-CSRF-Token': csrfToken },
     }).catch(() => null);
     if (!sourceCurrent(sourceWindow) || !owner.isCurrent() || owner.credential() !== csrfToken) return false;
-    if (result?.state !== 'ready') {
+    if (checkId && (retainedCommand.current || latestReview.current !== review || !canWrite())) return false;
+    if (result?.state !== 'ready' || (checkId && (!guide || !sameGuidePair(guide, result.page, checkId)))) {
       setGuide(undefined);
       setGuideFailed(true);
       setReview(undefined);
       setIssue('changed');
       return false;
     }
+    if (checkId) return true;
     setGuideFailed(false);
     setLaterPage(!!cursor);
     setGuide(guideWindow(result.page, guideFailed || issue === 'changed' ? undefined : guide, drafts));
@@ -333,6 +346,7 @@ function PrivateCopyVisit({
         setReview({
           window: sourceWindow,
           selection: ordered,
+          ...(guide ? { questions: guideQuestions(guide, ordered) } : {}),
           preview: result.preview,
           credential: result.credential,
           csrfToken,
@@ -515,6 +529,8 @@ function PrivateCopyVisit({
                     const row = rows.find((row) => row.id === id)!;
                     const draft = drafts.get(id)!;
                     const original = guide?.readings.find((item) => item.current?.id === id);
+                    const question = currentReview.questions?.get(id);
+                    const editNote = (note: string) => changeDraft(id, { ...draft, note });
                     const occurrence = planId ? guideText.draft + ' ' + (index + 1) : undefined;
                     return (
                       <li key={id} className="py-3 wrap-anywhere">
@@ -539,13 +555,25 @@ function PrivateCopyVisit({
                               draft={planId ? { ...draft, position: row.position } : draft}
                             />
                           </div>
-                          <CopyReadingNote
-                            draft={draft}
-                            occurrence={occurrence}
-                            position={row.position}
-                            submitted={submitted}
-                            change={(note) => changeDraft(id, { ...draft, note })}
-                          />
+                          <div className="min-w-0">
+                            <CopyReadingNote
+                              draft={draft}
+                              occurrence={occurrence}
+                              position={row.position}
+                              submitted={submitted}
+                              change={editNote}
+                            />
+                            {expanded && guide && occurrence && question && (
+                              <GuideQuestion
+                                occurrence={occurrence}
+                                question={question}
+                                note={draft.note}
+                                change={editNote}
+                                checkPair={() => loadGuide(undefined, id)}
+                                currentQuestion={() => guideQuestions(guide, currentReview.selection).get(id)}
+                              />
+                            )}
+                          </div>
                         </div>
                       </li>
                     );

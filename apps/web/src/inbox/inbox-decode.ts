@@ -389,7 +389,7 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
       return false;
   } else if (target.status !== undefined) return false;
   if (value.kind === 'discussion_view' && value.summary !== 'new match for a saved view') return false;
-  if (target.place && value.kind !== 'reply' && !discussion) return false;
+  if (target.place && value.kind !== 'reply' && value.kind !== 'thread_watch' && !discussion) return false;
   if (discussion && open?.kind !== 'thread_post') return false;
   if (value.kind === 'reply' && open !== null && open.kind !== 'thread_post') return false;
   if (value.threadId !== target.threadId || value.postId !== target.postId) {
@@ -501,6 +501,7 @@ export function isInboxKindFilter(value: unknown): value is InboxKindFilter {
   return (
     value === 'reply' ||
     value === 'mention' ||
+    value === 'thread_watch' ||
     value === 'moderation_decision' ||
     value === 'answer_change' ||
     value === 'status_change' ||
@@ -624,7 +625,11 @@ export function decodeInboxPage(value: unknown, accountId?: string): NoticePage 
   if (!validPageViewer(viewer, accountId)) throw new InboxReadError({ status: 200 });
   const kind = isInboxKindFilter(value.kind) ? value.kind : undefined;
   const items = value.items.map((item) => {
-    if (!validNotice(item, accountId ?? viewer.accountId) || (kind !== undefined && item.kind !== kind))
+    if (
+      !validNotice(item, accountId ?? viewer.accountId) ||
+      (kind !== undefined && item.kind !== kind) ||
+      (kind === 'thread_watch' && item.actions.open?.kind !== 'thread_post')
+    )
       throw new InboxReadError({ status: 200 });
     return projectNativeNotice(item);
   });

@@ -250,7 +250,9 @@ explicit action. [Local session operations](../../apps/web/src/library/collectio
 hold up to 12 across guides in this browser. Each stores the guide and entry IDs,
 target family and ID, guide and item titles, chapter, day, completion and up to
 500 characters of personal text. Anyone using the browser can see them. Clearing
-site data loses them. Never put these answers in a guide, prompt, link or calendar.
+site data loses them. Keep these answers out of guides, prompts, links and calendars.
+A reader can [reuse their question](guide-adaptation.md#reuse-a-saved-question) in a separate private
+draft by explicitly adding the text to their own note.
 
 **Saved readings** lists snapshots by saved day, even before today. Check one
 exact public occurrence on request. A missing reading leaves its local copy
@@ -329,47 +331,9 @@ blank. During [guide adaptation](../research/product-visits/guidecopy.md), the r
 1,000 characters per selected item. These become ordinary notes on the new Collection and follow its
 audience if shared later. A fresh selection never imports a prompt, personal record or earlier note.
 
-The Web preview pairs each current reading with the student's draft. On a refused revision, reload the
-source and compare the new page with the selections in this visit. Keep the draft with the exact occurrence
-and typed target. Show changes to its page position or note. An unmatched selection blocks creation until
-the reader removes it. Keep their own text available for recovery without showing the earlier source note.
-Preview again before creating.
-
-**[Review guide changes](../research/product-visits/guideupdate.md)** opens on a saved private
-adaptation. Each new copy records its source revision and up to ten ordered pairs of original
-and destination occurrence IDs. Separate internal digests detect changes to a source note
-and its disclosed destination without saving the wording. Review reports `destinationChanged`
-even when the resource and note still match. A renumbered display or translated label alone
-leaves the locator unchanged. Plans with only guide attribution keep their link. Never infer a pairing from a book,
-question, title or position.
-
-Show surviving readings in current guide order with their original selection numbers. Compare
-the current prompt with the reader's latest saved note. Indicate a changed prompt and any
-reversal among surviving readings. A removed or withheld reading has no current title, source
-note, identifier or replacement. Keep a separately readable personal note in the old plan.
-If the reader removed their own occurrence, the public reading can be chosen again with a
-blank note. Other readings come from a separate window within the same review. Follow its
-continuation even on an empty window. A partial selection cannot establish when they appeared.
-
-Choosing a matching occurrence carries the reader's note into the new preview. Combine up to
-ten choices in the guide's native order and edit them before creating a **new private list**.
-The old list, including its own order and extra entries, stays intact. The comparison never
-writes to either side. Reopening the new list starts a comparison against its own selection.
-
-Preview and fresh confirmation use the current anonymous and reader disclosure for the exact source revision and
-selected rows. Confirmation verifies the preview against a fresh bounded source observation before entering the
-destination transaction. A copy retains the admitted destination with each new occurrence.
-An unavailable placement requires a new selection. An independently readable location can
-survive lost adaptation evidence without carrying the old rationale. Withdrawal before
-that observation refuses the copy. The ordinary creation transaction writes
-the private Collection, new occurrences and their correspondence together. A replay under current creation authority recovers
-the original result from the same credentials, operands and key.
-
-Only the destination curator's current point read can show the source link and its current title, after anonymous source
-disclosure is checked again. The optional review requires the curator's own private destination.
-Recheck reader and anonymous source access and live member disclosure. Bind continuation to
-both revisions. Source withdrawal conceals the attribution and leaves the independent Collection
-and its editable members with their owner.
+[Check the selection](guide-adaptation.md#check-the-selection) before making a copy.
+When the guide changes, [review the readings](guide-adaptation.md#review-a-revised-guide)
+against the private copy. A new selection creates a separate list and preserves the first copy.
 
 ### Preview, publish and discover
 

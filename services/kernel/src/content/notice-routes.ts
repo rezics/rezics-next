@@ -47,6 +47,7 @@ const inboxKind = t.Optional(
   t.Union([
     t.Literal('reply'),
     t.Literal('mention'),
+    t.Literal('thread_watch'),
     t.Literal('answer_change'),
     t.Literal('status_change'),
     t.Literal('discussion_view'),

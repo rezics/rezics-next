@@ -1,3 +1,4 @@
+import { wikiFollowUp } from './wiki-follow-up';
 import { SourceValue } from './source-value';
 import { valueExplanationHref } from './value-explanation';
 import { valueCitations } from './value-evidence';
@@ -104,6 +105,7 @@ function ProposalLink({
   locale,
   pageHref,
   pending,
+  compare,
   signIn,
   address,
   revision,
@@ -113,12 +115,17 @@ function ProposalLink({
   locale: string;
   address: CurrentCandidateAddress;
   pending?: boolean;
+  compare?: boolean;
   signIn?: string | undefined;
   revision: number;
   onReviewCandidate?: ((address: CurrentCandidateAddress, href: string, revision: number) => boolean) | undefined;
 }) {
   const o = { locale: locale as never };
-  const text = pending ? m.changes_review_current({}, o) : m.changes_view_proposal({}, o);
+  const text = compare
+    ? wikiFollowUp(locale).compare
+    : pending
+      ? m.changes_review_current({}, o)
+      : m.changes_view_proposal({}, o);
   const linkClass = `${actionClassName} inline-flex items-center text-sm text-primary underline underline-offset-4`;
   if (signIn)
     return (
@@ -272,6 +279,7 @@ export function ChangeExplanation({
     <ProposalLink
       locale={locale}
       pageHref={pageHref}
+      compare={isGlobal && detail.edition != null}
       pending={proposal.kind === 'candidate' && decision === null}
       signIn={signIn}
       address={{

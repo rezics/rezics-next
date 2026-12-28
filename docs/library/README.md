@@ -17,6 +17,7 @@ decision below.
 | Which work, edition or platform does someone hold? | [Copies, condition and personal assets](copies.md), [loans](loans.md), [Inventory](../inventory.md) |
 | What puts a work in Everything, a status list or Liked? | [Built-in membership](collections.md#built-in-membership), [labels](labels.md), [Liked](liked.md), [owner queries](owner-queries.md) |
 | Can a list show the same item twice? | [Collections and occurrences](collections.md), [presentation and editing](collection-presentation.md), [dynamic membership](dynamic-collections.md), [Collection Source](collection-source.md) |
+| How does a reader keep a question when a guide changes? | [Matching readings and reviewing the private copy](guide-adaptation.md) |
 | Can a guest search inside a shared Collection? | [Search within one list](../search/sources.md#search-within-one-collection), [source selection](collection-source.md#scoped-subject-search-integration) and [guest acceptance](../areas/search.capabilities.md#guest-collection-search) |
 | What can someone else see? | [Record visibility and public statuses](visibility.md), [filtering and disclosure](collections.md#indexed-filtering-and-disclosure), [private follow counts](private-follow-counts.md) |
 | How does a reader return to a page, retry a change or Undo it? | [Visits and actions](visits.md), [Continue](continue.md), [pins](pins.md), [bulk actions](bulk.md) |

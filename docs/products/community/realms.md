@@ -95,15 +95,32 @@ available, **Show discussions missing a field** finds reports that still need a 
 Follow a linked label under a result to change just that field. An approval beside a
 label means a manager confirmed the link on this version of the opening.
 
-Choose **Questions only** to narrow the list. Look for **No visible replies** to find
-someone still waiting for a response. Where the Realm allows [accepted answers](posts.md),
-distinguish suggestions awaiting an answer from a discussion with a selected answer.
-Follow the answer to the version that was chosen. A workaround can answer a question
-while the bug remains open.
-
 Order the results by newest or oldest opening, or by recent activity to see an older
 report with a new reply. For a conversation you have already started reading, follow
 **Resume reading** where available. The list can flag unread activity without marking it read.
+
+### Work through questions
+
+In **Realm classifications**, choose **Questions · No visible accepted answer** to
+see questions that may still need help. If you already picked a reply or answer
+filter, choose **Questions only** to keep that filter. Switching between the
+following lists starts at the first page and keeps your section, linked subject,
+opening search and sort order.
+
+- **No visible replies** finds people waiting for a first response.
+- **Replies, no accepted answer** lets you check suggestions before adding your own.
+- **Answered** lets you follow the answer to the version that was chosen. A
+  workaround can answer a question while the bug remains open.
+- **All questions** clears the reply and answer filters.
+
+Where [accepted answers](posts.md) are unavailable, start with **Questions · No
+visible replies**. Choose **With visible replies** to review conversations in progress.
+
+Open a question to read the discussion. Reply or select an answer when available.
+Expand **Other questions in this list** near the title to check the same page again.
+Choose another question, follow **Next page** when offered, or use **Back to question
+list**. A new reply or an accepted answer can move a question out of the list.
+A page with no other questions can still have a next page.
 
 ### Find a phrase and return to a list
 

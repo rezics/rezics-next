@@ -268,10 +268,28 @@ destination. The handoff requires the same button to still hold focus in the cur
 and moving focus while waiting leave the reader in control. Following the link takes a separate activation.
 [Interaction research](../../../../docs/research/communities/notifications.md)
 
+## Watched replies
+
+[Watched replies](./watched-replies.ts) uses the [native Inbox selection](../../../../services/kernel/src/content/inbox-contract.md#private-inbox-operations)
+with `kind=thread_watch` and either All or Unread. It shows delivered replies,
+including those that predate a later unwatch. Direct reply and mention notices
+for the same post have independent identities. No read of today’s watch inventory
+or post body is needed. Keep the Inbox unread summary account-wide.
+
+Open the first available unread watch reply on this page. On return, re-admit
+the filter and cursor, expand the current conversation and focus that notice.
+Use the exact post action from this page, current Global or Realm context and
+short post references for ties within one second. Offer the next unread reply
+in that conversation in displayed order. **Next discussion** reveals the next
+group with an unread reply on this page. Neither action acknowledges anything.
+Use the native continuation for older deliveries. Never compose a page count
+into a total or permit a through mark in this filter.
+[Why separate watch delivery?](../../../../docs/research/product-visits/replydesk.md)
+
 ## Scanning and filtering notices
 
 Inbox owns one notification list. All and Unread form a connected group with exactly one active choice.
-Activating the selected choice leaves it selected. Narrow either selection to Reply, Mention or Moderation.
+Activating the selected choice leaves it selected. Narrow either selection by delivery kind.
 Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/inbox-contract.md)
 across the full Inbox so an older outcome remains findable even after it has been read.
 Keep the applied choice and existing rows visible while the first page of a new filter loads. Show foreground

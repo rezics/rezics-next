@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -9,33 +9,49 @@ import { downloadLocalBlob } from '../../../shell/local-download';
 import { productName } from '../../../shell/product-navigation';
 import { chapterMarkers } from './chapters';
 import { comparePassages } from './history';
+import { markerCopy } from './marker-copy';
 import { openProject, type Row } from './project';
 import { line } from './render';
 
 type Copy = { name: string; project: Awaited<ReturnType<typeof openProject>> };
 type Slot = Copy | 'loading' | 'invalid' | undefined;
 
-export function ProjectReview({ locale, close }: { locale: Locale; close: () => void }) {
+type Passage = NonNullable<ReturnType<typeof comparePassages>['pairs'][number]['before']>;
+export type ProjectMarker = {
+  before: Copy;
+  after: Copy;
+  original: Passage & { marker: NonNullable<Passage['marker']> };
+  revised: Passage | undefined;
+  redirected: string | undefined;
+};
+
+type Locate = {
+  current: ProjectMarker | undefined;
+  back: string;
+  action: (item: ProjectMarker) => ReactNode;
+};
+
+export function ProjectReview({ locale, close, locate }: { locale: Locale; close: () => void; locate?: Locate }) {
   const o = { locale };
-  const [before, setBefore] = useState<Slot>();
-  const [after, setAfter] = useState<Slot>();
+  const [before, setBefore] = useState<Slot>(locate?.current?.before);
+  const [after, setAfter] = useState<Slot>(locate?.current?.after);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'start' });
   }, []);
   return (
-    <section className="mx-auto grid max-w-4xl gap-4">
+    <section className="mx-auto grid w-full min-w-0 max-w-4xl gap-4 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold tracking-tight outline-none">
-          {m.cite_history_compare({}, o)}
+          {locate ? markerCopy[locale].title : m.cite_history_compare({}, o)}
         </h2>
         <Button type="button" variant="ghost" className="ui-control" onClick={close}>
           <ArrowLeft aria-hidden />
-          {m.access_review_edit({}, o)}
+          {locate?.back ?? m.access_review_edit({}, o)}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{m.cite_history_local({}, o)}</p>
+      <p className="text-sm text-muted-foreground">{locate ? markerCopy[locale].files : m.cite_history_local({}, o)}</p>
       <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
         <FileChoice label={m.collection_review_before({}, o)} slot={before} set={setBefore} locale={locale} />
         <FileChoice label={m.collection_review_after({}, o)} slot={after} set={setAfter} locale={locale} />
@@ -45,6 +61,7 @@ export function ProjectReview({ locale, close }: { locale: Locale; close: () => 
           before={before}
           after={after}
           locale={locale}
+          locate={locate}
           swap={() => {
             setBefore(after);
             setAfter(before);
@@ -123,7 +140,19 @@ export function projectCredits(row: Row, locale: Locale) {
     .join('\n');
 }
 
-function Review({ before, after, locale, swap }: { before: Copy; after: Copy; locale: Locale; swap: () => void }) {
+function Review({
+  before,
+  after,
+  locale,
+  swap,
+  locate,
+}: {
+  before: Copy;
+  after: Copy;
+  locale: Locale;
+  swap: () => void;
+  locate: Locate | undefined;
+}) {
   const o = { locale };
   const [failed, setFailed] = useState(false);
   const { reassigned, pairs } = comparePassages(
@@ -192,7 +221,7 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
           names: projectCredits(row, locale),
         },
     );
-    return { id, title, sides, pending: before?.review || after?.review };
+    return { id, title, sides, pending: before?.review || after?.review, original: before, revised: after };
   });
   const changed = entries.filter((entry) => entry.title || entry.pending);
   const same = entries.filter((entry) => !entry.title && !entry.pending);
@@ -237,7 +266,7 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
   function rows(items: typeof entries) {
     return (
       <ul className="divide-y">
-        {items.map(({ id, title, sides }, index) => (
+        {items.map(({ id, title, sides, original, revised }, index) => (
           <li className="space-y-2 py-3" key={index}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               {title && <h4 className="font-semibold">{title}</h4>}
@@ -262,6 +291,16 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
                           <bdi>{side.names}</bdi>
                         </p>
                       )}
+                      {i === 0 &&
+                        locate &&
+                        original?.marker &&
+                        locate.action({
+                          before,
+                          after,
+                          original: { ...original, marker: original.marker },
+                          revised,
+                          redirected: reassigned.find((entry) => entry.before === original.id)?.after,
+                        })}
                     </div>
                   ),
               )}
@@ -284,7 +323,8 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
         </Button>
       </div>
       {failed && <p role="alert">{m.literary_reader_citation_download_failed({}, o)}</p>}
-      <p>{scope}</p>
+      <p>{locate ? markerCopy[locale].scope : scope}</p>
+      {!locate && <p className="text-muted-foreground">{markerCopy[locale].studio}</p>}
       {ordered && (
         <NativeDisclosure open={layoutChanged} label={m.cite_draft_order({}, o)}>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">

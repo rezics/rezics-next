@@ -5,6 +5,7 @@ import { isPostPlacement } from '@rezics/definitions/about-post';
 import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { introductionChoices } from './introduction-choices';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { WikiCitation } from '../features/catalogue/wiki-citation';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
@@ -909,6 +910,21 @@ function CandidateReviewLive({
     </section>
   );
 
+  function comparisonNotice() {
+    if (!readOnlyComparison) return m.candidate_action_denied({}, options);
+    if (!candidate) return null;
+    if (candidate.decision === 'accepted') return m.changes_accepted_detail({}, options);
+    if (candidate.decision === 'rejected') return m.changes_rejected_detail({}, options);
+    if (candidate.decision === 'abstained') return m.changes_abstained_detail({}, options);
+    return m.candidate_read_only_comparison({}, options);
+  }
+  const notice =
+    actionDenied &&
+    (actionObservationRequired
+      ? current && !actionProjectionUnavailable && !actionFailure
+      : current?.actions && !actionReadUnavailable) &&
+    comparisonNotice();
+
   const panel = (
     <CandidateReviewPanel
       locale={locale}
@@ -935,20 +951,7 @@ function CandidateReviewLive({
               </Button>
             </div>
           )}
-          {!actionObservationRequired && current?.actions && !actionReadUnavailable && actionDenied && (
-            <p role="status">
-              {readOnlyComparison
-                ? m.candidate_read_only_comparison({}, options)
-                : m.candidate_action_denied({}, options)}
-            </p>
-          )}
-          {actionObservationRequired && current && !actionProjectionUnavailable && !actionFailure && actionDenied && (
-            <p role="status">
-              {readOnlyComparison
-                ? m.candidate_read_only_comparison({}, options)
-                : m.candidate_action_denied({}, options)}
-            </p>
-          )}
+          {notice && <p role="status">{notice}</p>}
         </>
       }
     >
@@ -1833,7 +1836,11 @@ function StatementReferences({ statement, names, related, locale }: EvidenceProp
       references={statement.references}
       locale={locale}
       label={(id) => pageText(names[id], locale)}
-      value={(part) => <CandidateValue snak={part} related={related} locale={locale} />}
+      value={(part) => (
+        <WikiCitation snak={part} locale={locale}>
+          <CandidateValue snak={part} related={related} locale={locale} />
+        </WikiCitation>
+      )}
     />
   );
 }

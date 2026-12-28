@@ -49,17 +49,27 @@ const slot = {
   parentId: v.nullable(hostedId),
   position: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
 };
+const visibleChapter = v.strictObject({
+  ...slot,
+  kind: v.literal('chapter'),
+  availability: v.literal('available'),
+  title,
+  target: hostedTargetSchema,
+  selectedLanguage: v.exactOptional(v.nullable(language)),
+});
 const occurrence = v.union([
   v.strictObject({ ...slot, kind: v.picklist(['part', 'chapter']), availability: v.literal('unavailable') }),
   v.strictObject({ ...slot, kind: v.literal('part'), availability: v.literal('available'), title, target: v.null() }),
-  v.strictObject({
-    ...slot,
-    kind: v.literal('chapter'),
-    availability: v.literal('available'),
-    title,
-    target: hostedTargetSchema,
-    selectedLanguage: v.exactOptional(v.nullable(language)),
-  }),
+  visibleChapter,
+]);
+// The author-only outline can include a serial role. Project it out before
+// returning the reader shape, without widening public page decoders.
+const outlineRow = v.union([
+  occurrence,
+  v.pipe(
+    v.strictObject({ ...visibleChapter.entries, chapterRole: v.picklist(['main', 'bonus']) }),
+    v.transform(({ chapterRole: _role, ...chapter }) => chapter),
+  ),
 ]);
 const revision = {
   catalogueId: hostedId,
@@ -86,6 +96,10 @@ const pageSchema = v.strictObject({
   ...revision,
   items: v.pipe(v.array(occurrence), v.maxLength(20)),
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
+});
+const authorOutlineSchema = v.strictObject({
+  ...pageSchema.entries,
+  items: v.pipe(v.array(outlineRow), v.maxLength(20)),
 });
 const previousPageSchema = v.strictObject({
   ...pageSchema.entries,
@@ -226,6 +240,12 @@ export function createHostedCatalogueApi(
     const page = result.output;
     return page.items.every((row) => validRow(row, page.catalogueId)) ? page : null;
   };
+  const decodeOutline = (data: unknown): HostedPage | null => {
+    const page = v.safeParse(authorOutlineSchema, data);
+    return page.success && page.output.items.every((row) => validRow(row, page.output.catalogueId))
+      ? page.output
+      : null;
+  };
   const decodePage = (data: unknown): HostedPage | null => decodeNavigation(data, false);
   const decodeMetadata = (data: unknown): HostedMetadata | null => {
     const result = v.safeParse(metadataSchema, data);
@@ -307,7 +327,8 @@ export function createHostedCatalogueApi(
       ),
     children: (id, query) =>
       read(() => client.hostedCatalogues({ id }).children.get({ ...options, query }), decodePage),
-    outline: (id, query) => read(() => client.hostedCatalogues({ id }).outline.get({ ...options, query }), decodePage),
+    outline: (id, query) =>
+      read(() => client.hostedCatalogues({ id }).outline.get({ ...options, query }), decodeOutline),
     metadata: (id, occurrenceId, query) =>
       read(
         () =>

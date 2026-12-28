@@ -1,4 +1,4 @@
-import type { DocumentNode } from '@rezics/document';
+import { Passage } from './writing-passage';
 import { revisionAudience } from './revision-audience';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -28,25 +28,6 @@ type Props = {
   apply: (writing: Writing, first: string | undefined, guarded: boolean) => boolean;
 };
 type Review = { file: WritingFile; rows: ReturnType<typeof reviewWriting> };
-
-// Only admitted text is shown. No document components, links or resource lookups in file review.
-function Passage({ parts, run }: { parts: DocumentNode[]; run: number }) {
-  return parts.map((part, index) => {
-    const has = (type: string) => part.marks?.some((mark) => mark.type === type);
-    let words: React.ReactNode = part.text;
-    if (has('bold')) words = <strong>{words}</strong>;
-    if (has('italic')) words = <em>{words}</em>;
-    if (has('code')) words = <code>{words}</code>;
-    return (
-      <span
-        key={index}
-        className={index === run ? 'bg-muted underline decoration-dotted underline-offset-4' : undefined}
-      >
-        {words}
-      </span>
-    );
-  });
-}
 
 export function DraftRecovery(props: Props) {
   const options = { locale: props.locale as never };

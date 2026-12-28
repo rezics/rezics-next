@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
-import { reviewedSeries } from '../knowledge/series/address';
+import { reviewedSeries, shelfName } from '../knowledge/series/address';
 import { parseGuideAddress } from '../paths/guide-address';
 import { checkProfilePublications } from './profile-series-read';
 import { kernelClient } from '../kernel/client';
@@ -120,6 +120,46 @@ export const readProfileShowcase = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     return resolveTargets(data, getRequest().signal);
+  });
+
+// Resolve only a published, unambiguous recommendation. The notebook reader
+// still has to check each publication before showing its contents.
+export const readNamedNotebook = createServerFn({ method: 'POST' })
+  .validator((value: string) => {
+    const name = shelfName(value);
+    if (!name) throw new Error('Invalid notebook name');
+    return name;
+  })
+  .handler(async ({ data: { handle, label } }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const result = await readWithin(
+      (signal) =>
+        kernelClient().accounts.get({
+          query: { handle },
+          fetch: { signal, cache: 'no-store', redirect: 'manual', credentials: 'omit' },
+        }),
+      getRequest().signal,
+      4000,
+    );
+    if (result.status !== 200 || result.error || result.data?.accounts.length !== 1) return null;
+    const profile = result.data.accounts[0];
+    if (
+      !profile ||
+      profile.state !== 'active' ||
+      !('links' in profile) ||
+      !Array.isArray(profile.links) ||
+      profile.links.length > 5 ||
+      !profile.handle ||
+      !shelfName('@' + profile.handle + '/' + label)
+    )
+      return null;
+    if (profile.movedTo === undefined ? profile.handle !== handle : profile.movedTo !== profile.handle) return null;
+    const matches = profile.links.filter((link) => link.label === label);
+    if (matches.length !== 1) return null;
+    const target = showcaseTarget(matches[0]!.url, pageHeadContext('/').origin);
+    return target && target !== 'invalid' && target.kind === 'series'
+      ? { order: target.id, handle: profile.handle, account: profile.id }
+      : null;
   });
 
 /** Unchanged pairs are already public. Their withdrawal must not block edits to other rows. */

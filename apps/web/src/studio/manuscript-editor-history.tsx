@@ -343,14 +343,14 @@ export function ManuscriptList(props: Listing) {
           load({ navigation: page?.navigation ?? navigation });
           returningToList.current = true;
         }}
-        open={(selection) => {
+        open={(selection, citation) => {
           const { documentId, revisionId } = selection.hit.item;
           props.open({
             documentId,
             revisionId,
             navigation: page?.navigation ?? navigation,
             filter,
-            find: { query: selection.results.query, selection },
+            find: { query: selection.results.query, selection, citation },
           });
         }}
       />

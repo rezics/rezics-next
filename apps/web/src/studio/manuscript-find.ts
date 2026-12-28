@@ -1,4 +1,5 @@
 import { findSnapshotPassages, type EditorPassage } from '@rezics/editor';
+import type { ProjectMarker } from '../features/catalogue/cite/project-review';
 import { readWithin } from '../kernel/read-deadline';
 import type { StudioResult } from './contract';
 import { sameHostedTarget } from './hosted-contract';
@@ -33,6 +34,7 @@ export type DraftResults = {
 };
 export type DraftReturn = {
   query: string;
+  citation?: ProjectMarker | undefined;
   pending?: DraftResults;
   selection?: { hit: DraftHit; results: DraftResults };
 };

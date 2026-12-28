@@ -1,4 +1,6 @@
 import { ListToolbar } from '@rezics/ui/toolbar';
+import { ChapterStatus, useChapterStatus } from './chapter-status';
+import type { ChapterMark } from '../library/continue/chapter-marks';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
@@ -392,10 +394,12 @@ function activityLabel(item: Activity) {
 
 function Entry({
   item,
+  mark,
   boundary,
   followingOnly,
 }: {
   item: Activity;
+  mark?: ChapterMark | undefined;
   boundary: string | undefined;
   followingOnly: boolean;
 }) {
@@ -446,6 +450,15 @@ function Entry({
             </>
           )}
         </span>
+        {chapter && mark && (
+          <span className={mark === 'changed' ? 'font-semibold text-foreground' : undefined}>
+            {mark === 'read'
+              ? m.chapterqueue_read()
+              : mark === 'changed'
+                ? m.chapterqueue_changed()
+                : m.library_progress_episodes_unmarked()}
+          </span>
+        )}
         {dateOnly ? (
           <time className="ms-auto" dateTime={item.at}>
             {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(item.at))}
@@ -532,6 +545,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     denied,
     readHead,
     onRefused,
+    viewer,
   } = useFeed(feed, sources ? 'sources' : continuous ? 'continuous' : 'pages', resume?.[tab]);
   const prior = resume?.scope === scope ? resume : undefined;
   const [selection, setSelection] = useState<{ scope: string; order: ActivityOrder | 'default' }>();
@@ -571,6 +585,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const entries = visibleGroups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
   const bookUpdates = !sources && feed.sources.includes('books') && feed.events.includes('updates');
+  const marks = useChapterStatus(bookUpdates ? viewer : undefined, entries);
   const showChapterLimit = bookUpdates && (!!last?.next?.books?.length || entries.some((entry) => entry.chapter));
   const displayOrder = !tuning.active && order === 'default' ? 'new' : order;
   const batch = continuous && (next || visibleGroups.length > 1) ? batchContext(displayOrder) : undefined;
@@ -840,6 +855,19 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           {batch?.note} {showChapterLimit && m.feeds_book_scope()}
         </p>
       )}
+      {showChapterLimit && viewer && (
+        <ChapterStatus
+          entries={entries}
+          marks={marks}
+          locate={(item) => {
+            const link = Array.from(list.current?.querySelectorAll<HTMLAnchorElement>('[data-entry] h2 a') ?? []).find(
+              (row) => row.getAttribute('href') === item.href,
+            );
+            link?.focus({ preventScroll: true });
+            link?.scrollIntoView({ block: 'center' });
+          }}
+        />
+      )}
       {continuous && previous && !stalled ? (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {previousFailed && (
@@ -904,6 +932,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
                   key={item.id}
                   item={item}
                   boundary={group > 0 && index === 0 ? batch?.label : undefined}
+                  mark={marks?.get(item.href)}
                   followingOnly={!feed.collectionSources?.length}
                 />
               )),

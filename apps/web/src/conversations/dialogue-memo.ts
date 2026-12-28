@@ -6,6 +6,8 @@ import { useMemoAccess } from '../knowledge/memo-access';
 import { memoOwner, openSavedMemo } from '../knowledge/memo-return';
 import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { failure } from './common';
+import { checkedAnswer, keepAnswer, type Answer, type SavedSource } from './draft-answer';
 import { dialogueMemoCopy } from './dialogue-memo-copy';
 
 export type MemoSection = { heading: string; body: string };
@@ -36,12 +38,15 @@ function create(title: string, lead: string, sections: MemoSection[]) {
   return memoChange({ kind: 'create', body });
 }
 
-type Attempt = { owner: string; title: string } & ({ intent: MemoIntent } | { memoId: string });
+type Attempt = { owner: string; title: string; answer?: Answer | undefined } & (
+  | { intent: MemoIntent }
+  | { memoId: string }
+);
 
 /** Keep the exact write above both review steps, even if the writer closes the dialog. */
-export function useDialogueMemo() {
+export function useDialogueMemo(source?: SavedSource) {
   const router = useRouter();
-  const { access, owner, retired, client, value, locale } = useMemoAccess(false);
+  const { access, owner, retired, client, value, locale, viewer } = useMemoAccess(false);
   const [attempt, remember] = useState<Attempt>();
   const [busy, wait] = useState(false);
   const [error, report] = useState('');
@@ -60,7 +65,7 @@ export function useDialogueMemo() {
   if (!access || owner === retired || !access.can('create') || !access.can('read')) return;
   const copy = dialogueMemoCopy[locale];
 
-  async function send(draft?: { title: string; lead: string; sections: MemoSection[] }) {
+  async function send(draft?: { title: string; lead: string; sections: MemoSection[]; answer?: Answer | undefined }) {
     if (sending.current || !access?.current() || !access.can('create') || saved) return;
     sending.current = true;
     wait(true);
@@ -75,18 +80,27 @@ export function useDialogueMemo() {
         } catch {
           return report(copy.large);
         }
+        if (draft.answer) {
+          if (!viewer || !source || draft.answer.id !== source.id || draft.answer.revisionId !== source.revisionId)
+            return report(failure('stale'));
+          const result = await checkedAnswer(viewer, draft.answer);
+          if (!mounted.current || !access.current()) return;
+          if (!result.ok) return report(failure(result.reason));
+        }
         const prepared = await access.prepare();
         if (!mounted.current || !access.current()) return;
         if (prepared.state !== 'ready') return report(m.knowledge_private_unavailable());
         request = {
           owner,
           title: draft.title.trim(),
+          answer: draft.answer,
           intent: { change, binding: { ...prepared.binding, idempotencyKey: crypto.randomUUID() } },
         };
       }
       const result = await access.write(request.intent);
       if (!mounted.current || !access.current()) return;
       if (result.state === 'acknowledged') {
+        if (request.answer) keepAnswer(client, access.current, result.receipt, request.answer);
         remember({ owner, title: request.title, memoId: result.receipt.memoId });
       } else if (retry || result.state === 'uncertain') {
         remember(request);
@@ -99,6 +113,7 @@ export function useDialogueMemo() {
     }
   }
   return {
+    source,
     busy,
     error,
     copy,

@@ -114,7 +114,7 @@ function projectionTarget(context: InboxPostContext | undefined, kind: NoticeKin
         threadId: context.threadId,
         postId: context.postId,
         ...(context.publishedByDelegate ? { publishedByDelegate: true } : {}),
-        ...(['reply', 'answer_change', 'status_change', 'discussion_view'].includes(kind)
+        ...(['reply', 'thread_watch', 'answer_change', 'status_change', 'discussion_view'].includes(kind)
           ? { place: context.place }
           : {}),
         boardId: context.boardId,

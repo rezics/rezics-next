@@ -3,9 +3,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { LockKeyhole } from 'lucide-react';
+import { Check, GitBranch, LockKeyhole } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { answerCopy } from './draft-answer-copy';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { field, help, row } from './common';
 import type { DialogueMemo } from './dialogue-memo';
@@ -46,6 +48,19 @@ export function MemoReview({
   const [title, rename] = useState(() => m.conversation_title());
   const [lead, write] = useState('');
   const [omitted, omit] = useState(new Set<number>());
+  const [turn, keep] = useState<number>();
+  const shortcuts = answerCopy[getLocale()];
+  const selected = turn && !omitted.has(turn) ? conversation.messages[turn - 1] : undefined;
+  const answer =
+    memo.source && turn && selected
+      ? {
+          id: memo.source.id,
+          revisionId: memo.source.revisionId,
+          turn,
+          messageId: selected.id,
+          parentId: selected.parentId,
+        }
+      : undefined;
   const [page, move] = useState(1);
   const list = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -82,6 +97,16 @@ export function MemoReview({
         />
       </label>
       <p className={help}>{copy.hint}</p>
+      {memo.source && (
+        <p className={help}>
+          {shortcuts.hint}{' '}
+          {answer && (
+            <strong role="status">
+              {m.conversation_message()} #{answer.turn}
+            </strong>
+          )}
+        </p>
+      )}
       <ul ref={list} className="max-h-[36dvh] min-w-0 divide-y overflow-y-auto overscroll-contain px-1">
         {rows.slice((page - 1) * pageSize, page * pageSize).map(({ source, heading, body }) => (
           <li key={source} className="grid min-w-0 gap-1 py-2">
@@ -95,15 +120,32 @@ export function MemoReview({
                   const next = new Set(omitted);
                   if (checked) next.delete(source);
                   else next.add(source);
+                  if (!checked && source === turn) keep(undefined);
                   omit(next);
                 }}
               />
               <span className={omitted.has(source) ? 'text-muted-foreground line-through' : ''}>{heading}</span>
             </label>
             {!omitted.has(source) && (
-              <p className="ps-6 whitespace-pre-wrap">
-                <bdi>{body}</bdi>
-              </p>
+              <div className="grid min-w-0 justify-items-start gap-1 ps-6">
+                <p className="whitespace-pre-wrap">
+                  <bdi>{body}</bdi>
+                </p>
+                {memo.source && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="ui-control-sm"
+                    disabled={busy}
+                    variant={turn === source ? 'secondary' : 'ghost'}
+                    aria-pressed={turn === source}
+                    onClick={() => keep(turn === source ? undefined : source)}
+                  >
+                    {turn === source ? <Check aria-hidden /> : <GitBranch aria-hidden />}
+                    {shortcuts.keep} #{source}
+                  </Button>
+                )}
+              </div>
             )}
           </li>
         ))}
@@ -132,7 +174,7 @@ export function MemoReview({
           type="button"
           className="ui-control shrink"
           disabled={busy || !sections.length || !title.trim()}
-          onClick={() => void memo.send({ title, lead, sections })}
+          onClick={() => void memo.send({ title, lead, sections, answer })}
         >
           <LockKeyhole aria-hidden />
           {m.library_report_memo_save()}

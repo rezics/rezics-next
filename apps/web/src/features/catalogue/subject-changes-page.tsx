@@ -271,6 +271,7 @@ export function SubjectChangesPage({
     detailState?.kind === 'ready' && detailState.detail.id === page?.id && detailState.detail.revision === selected
       ? detailState.detail
       : undefined;
+  const edition = selected === undefined ? page?.edition : detail?.edition;
   const revisionHref = page && detail ? subjectRevisionHref(page, locale, detail) : undefined;
   const permalink = !exact ? revisionHref : undefined;
   const listTop = useRef<HTMLDivElement>(null);
@@ -444,6 +445,7 @@ export function SubjectChangesPage({
               aria-label={m.changes_title({}, o)}
               className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm"
             >
+              {edition && <span className="w-full font-medium wrap-anywhere">{edition}</span>}
               <a className={currentLinkClassName} href={page.href}>
                 {m.changes_current({}, o)}
               </a>

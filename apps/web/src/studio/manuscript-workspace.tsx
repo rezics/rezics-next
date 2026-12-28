@@ -400,6 +400,7 @@ function ManuscriptTools({
           owner={owner}
           selection={active}
           hit={found?.hit}
+          citation={found && listing?.returnTo?.find?.citation}
           revisionPass={
             found?.results.review && active.kind === 'chapter' && !point
               ? {
@@ -414,7 +415,12 @@ function ManuscriptTools({
                         documentId,
                         revisionId,
                         navigation: initialVersionNavigation(),
-                        find: { query: pending.query, pending, ...(hit && { selection: { hit, results: pending } }) },
+                        find: {
+                          query: pending.query,
+                          citation: listing?.returnTo?.find?.citation,
+                          pending,
+                          ...(hit && { selection: { hit, results: pending } }),
+                        },
                       },
                     });
                     if (!open || !hit) setSelection(undefined);
@@ -467,7 +473,7 @@ function ManuscriptTools({
                   returnTo: {
                     documentId: row.documentId,
                     revisionId: revisionId ?? row.revisionId,
-                    ...(row.find && { find: { query: row.find.query } }),
+                    ...(row.find && { find: { query: row.find.query, citation: row.find.citation } }),
                     navigation: initialVersionNavigation(),
                   },
                 });

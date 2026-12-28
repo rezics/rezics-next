@@ -59,7 +59,7 @@ review offers the next page and previously visited positions. An empty page can
 still lead to more physical copies. **Count so far** includes distinct Copies
 observed across the linked pages, each with its last observed loan outcome.
 The page line gives the size of the current result. Earlier pages can change.
-Revisit one to refresh it. A mark survives only for the same ID and revision.
+Revisit one to refresh it. A mark survives only for the same ID, revision and Subject identity.
 A changed or departed row offers an explicit location read when permitted.
 
 A failed request leaves the count intact. Retry the requested page or return to
@@ -100,11 +100,39 @@ An unconfirmed suggestion never enters a new download.
 
 The [file reader](../../apps/web/src/library/shelf-walk/observation-file.ts)
 accepts one strict UTF-8 JSON document up to 256 KiB with 1–2,000 distinct
-observations. Local fingerprints bind the account and location, then the Copy
-ID, revision and visible Subject. They help compare records. They cannot
-authenticate the file or protect it from someone who can read it. Only the
-reviewed location goes into the ordinary shelf query. No file data supplies
-a cursor or a Copy lookup. [A shelf after lunch](../research/product-visits/shelffile.md)
+observations. Keep the file private and delete it when finished. It carries
+matching codes scoped to the account and exact location, one for the Copy ID
+and visible Subject together and another that also checks the revision.
+These codes cannot authenticate or encrypt the file. Only the reviewed location
+goes into the ordinary shelf query. No file data supplies a cursor or a Copy
+lookup. [A shelf after lunch](../research/product-visits/shelffile.md)
+
+### Find changes since the last shelf check
+
+An updated Copy on the same shelf shows **Record changed since the file was saved**.
+Check its current description before deciding how to mark it. A file saved
+with revision codes alone still offers exact suggestions. Save a fresh count
+to compare locations on your next visit.
+
+1. After reopening the file, choose **Review and pause → Compare all locations**.
+   On an empty page, choose **Compare all locations** directly.
+2. **File matches** counts saved copies found in the current owned physical
+   inventory, including records that changed. This count says nothing about
+   physical presence. The list shows changed records and current locations
+   that differ from the original shelf. Check the binding, Copy ID and loan.
+3. Choose **Continue comparing** to review the next group. Retry a failed read.
+   If the inventory order breaks, start the comparison again. An unresolved
+   entry can be unavailable or outside this inventory. It proves no loss.
+4. **Return to shelf** stops the comparison and rereads the paused page.
+   Resume the check and mark what you observe. Comparing never selects
+   anything for a move, edits a loan or adds to the shelf count.
+
+Each [comparison](../../apps/web/src/library/shelf-walk/compare-locations.tsx)
+starts with a fresh inventory request across locations. It stops at the first
+page of exceptions, all matches, the end of the list or 20 pages of up to 100
+records each. It retains only matched codes, recent page positions and the
+current exceptions, with one loan batch for those rows. Returning drops that
+comparison. [Three copies with the same title](../research/product-visits/shelfresume.md)
 
 ## Move checked copies
 

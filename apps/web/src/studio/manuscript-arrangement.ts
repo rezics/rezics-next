@@ -4,7 +4,7 @@ import { m } from '../paraglide/messages.js';
 import { bookTocIndex } from './book-toc';
 import { sameBookDocument, type StudioFailure } from './contract';
 import { hostedBookNative } from './hosted-actions';
-import { chapterInsertionLimit, HostedBookAdapter, type ChapterInsertion } from './hosted-adapter';
+import { chapterGroupLimit, HostedBookAdapter, type ChapterInsertion } from './hosted-adapter';
 import { hostedFailure } from './hosted-native';
 import type { ManuscriptItem } from './manuscript-contract';
 import { Changed, Denied, type ReleaseComparison } from './release-comparison';
@@ -15,10 +15,15 @@ export type Arrangement = {
   before: string | null;
 };
 
+export function canReviseOutline(audit: ReleaseComparison) {
+  if (!audit.complete || audit.draft.rows.size > 512) return false;
+  for (const { item } of audit.draft.rows.values()) if (item.availability !== 'available') return false;
+  return true;
+}
+
 export function availablePlaces(audit: ReleaseComparison) {
-  if (!audit.complete || audit.draft.rows.size >= 512) return 0;
-  for (const { item } of audit.draft.rows.values()) if (item.availability !== 'available') return 0;
-  return Math.min(chapterInsertionLimit, 512 - audit.draft.rows.size);
+  if (!canReviseOutline(audit)) return 0;
+  return Math.min(chapterGroupLimit, 512 - audit.draft.rows.size);
 }
 
 export function validPlacementTitle(title: string) {
@@ -36,7 +41,7 @@ function refused(error: StudioFailure): never {
 export async function openArrangement(audit: ReleaseComparison, signal: AbortSignal) {
   const { visit, locale, state } = audit;
   const { catalogueId, headRevisionId } = state.owner;
-  if (!availablePlaces(audit)) throw new Changed();
+  if (!canReviseOutline(audit)) throw new Changed();
   await audit.verify(signal);
   const editor = new HostedBookAdapter(
     hostedBookNative,
@@ -79,6 +84,7 @@ export async function openArrangement(audit: ReleaseComparison, signal: AbortSig
       (item.kind === 'chapter' &&
         (p.target.kind !== 'chapter' ||
           !sameBookDocument(p.target.document, item.target) ||
+          p.chapterRole !== item.chapterRole ||
           (p.defaultLanguage ?? null) !== (item.selectedLanguage ?? null)))
     )
       throw new Changed();

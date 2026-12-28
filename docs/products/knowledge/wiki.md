@@ -16,8 +16,8 @@ you have the same edition.
 3. Sign in and choose **Propose correction** beside the fact in **Details**. Check the current
    value, enter the correction and cite the source. If the imprint gives only a year, use
    that precision.
-4. Review the comparison and submit. Follow the proposal in **History**. If you submitted
-   the wrong evidence, look for **Withdraw contribution** on the receipt.
+4. Review the comparison and submit. [Check the decision](#check-a-proposal-after-review).
+   If you submitted the wrong evidence, look for **Withdraw contribution** on the receipt.
 
 An editor can accept a proposal before selecting it for display. **Global** is the shared
 selection. A community can use its own editorial **Context** to follow Global, choose another
@@ -60,6 +60,28 @@ separate Wiki decision.
 If the reply becomes unavailable, check again or remove the added citation and use
 another source. Your draft stays open. A submitted citation still points to that
 version, even if readers can no longer open it.
+
+## Check a proposal after review
+
+Open **Proposal status** on the receipt. Save that revision link, or open **History**
+on the edition and choose the proposal. Check the binding, date, language and ISBN
+under the title when available. They describe the edition as it appears today.
+
+If you see **Awaiting a review decision**, check again later. Follow a linked
+decision to see the revision that recorded it. A reviewer can accept a page count
+of 356 while Global still shows 352. Look for **Global currently shows this proposal**
+to confirm that the displayed statement is yours. Another statement can have the
+same number. **Reload current values** checks again.
+
+- Choose **Compare the proposal and its sources** to see the proposed value beside
+  the current one if you have access. Under the proposed value, **Open cited post
+  version** takes you to the original evidence in a new tab. A later edit may
+  describe another printing. A withdrawn version may be unavailable. Choose
+  **Return to changes** in the comparison to revisit the record.
+- Choose **Why this value** beside 352 to see the [sources](sources.md#check-the-support-for-a-claim)
+  for the count readers see. **Current facts** takes you to that edition.
+
+A citation supports the value beside it. History does not disclose the reviewer’s reasons.
 
 ## Update a book count
 

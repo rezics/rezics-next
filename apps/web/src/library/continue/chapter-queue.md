@@ -37,8 +37,8 @@ returns to the last chapter you opened. Only an explicit mark changes read
 status. Use **Choose chapters** to edit the selection and press it again
 to restore the ordinary mark controls.
 
-Keep this order in the same tab. Reloading or leaving the reading visit
-clears it. The [choices](reading-order.ts) retain only the saved work and
+The default order is temporary. Reloading or leaving the reading visit
+clears the tab’s copy. The [choices](reading-order.ts) retain only the saved work and
 revision, current release and structure, language, window and exact chapter
 identity. Each [review](reading-order-panel.tsx) groups matching windows
 and resolves two at a time. An ending checks just the next choice.
@@ -51,6 +51,35 @@ Each explicit move replaces the direct reader entry in the existing
 [return path](hosted-checkpoint-return.ts). A different route cannot
 inherit the sequence. Neither the list nor any passage goes in the address.
 [Why separate the order from progress?](../../../../../docs/research/product-visits/readingorder.md)
+
+## Keep an order for another day
+
+From **Reading order**, choose **Save on device**, give the order a short
+name and choose **Save a new order**. Use a trusted browser. This account
+can keep eight orders of up to eight chapters here. Clearing the site’s
+data removes them. Names and chapter references are local to the browser
+profile and can be recovered by someone with access to that profile.
+
+On another visit, open **Catch up → Saved orders** and choose **Open**.
+Review the order before opening any chapter. Two chapters from the same
+book may both be unavailable after an edit while the translation between
+them still opens. Choose again where needed. Reordering and removing steps
+change only the tab. To keep the edits, use **Save on device** and confirm
+**Replace** beside the intended name or save under a new name. **Rename**
+keeps the chapters. **Remove** deletes only the named device copy.
+
+The [device copy](reading-order-device.ts) stores a name and ordered
+coordinates under the reader’s account key. It keeps no text, chapter
+labels, links, marks, requested page, checkpoint revision or private passage.
+Save and replacement verify every choice. Reopening uses the current private
+save’s catalogue and language and an [exact read](chapter-queue-read.ts)
+of the selected occurrence in the same release and structure. Compare the
+body’s source, revision and digest before offering a link. Moving the saved
+passage within that book can leave the order usable. A mismatch stops at
+that step. Check two choices at a time, without a cursor or intervening scan.
+Check the local version and commit one replacement in a single transaction.
+If another tab changed the orders, refresh before editing.
+[Why keep chapter coordinates?](../../../../../docs/research/product-visits/savedorder.md)
 
 ## Returning to a search
 

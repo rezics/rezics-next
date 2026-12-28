@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronRight, ListChecks } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronRight, ListChecks } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
+import { markerCopy } from '../features/catalogue/cite/marker-copy';
 import { m } from '../paraglide/messages.js';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { draftPage, findDraftText, type DraftResults, type DraftReturn } from './manuscript-find';
@@ -12,6 +13,7 @@ import { startReview } from './manuscript-find-pass';
 import { passCopy } from './manuscript-find-pass-copy';
 import { findCopy } from './manuscript-find-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { MarkerComparison, MarkerContext } from './manuscript-marker';
 
 export function ManuscriptFind({
   binding,
@@ -30,27 +32,40 @@ export function ManuscriptFind({
   resume: DraftReturn;
   reference?: { writingId: string | undefined; help: string };
   close: () => void;
-  open: (selection: NonNullable<DraftReturn['selection']>) => void;
+  open: (selection: NonNullable<DraftReturn['selection']>, citation?: DraftReturn['citation']) => void;
 }) {
   const { locale } = binding;
   const options = { locale };
   const copy = findCopy[locale];
   const pass = passCopy[locale];
   const [text, setText] = useState(resume.query);
+  const [citation, setCitation] = useState(resume.citation);
+  const [comparing, setComparing] = useState(false);
   const [reordered, setReordered] = useState(Boolean(resume.query && !resume.selection && !resume.pending));
   const [page, setPage] = useState(resume.pending ?? resume.selection?.results);
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController>(null);
   const field = useRef<HTMLInputElement>(null);
+  const compare = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<'compare' | 'marker'>(null);
+  const context = useRef<HTMLDivElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   useLoadingFeedback(busy, 'activity');
   const inReference = !!reference;
   useLayoutEffect(() => {
     // A stale reference can remount this form after the author resumed typing.
-    if (!inReference || document.activeElement === document.body) (selected.current ?? field.current)?.focus();
-    return () => controller.current?.abort();
-  }, [inReference]);
+    if (!comparing && (!inReference || document.activeElement === document.body)) {
+      if (returnTo.current === 'marker') {
+        // Keep the results in view without opening the phone keyboard.
+        context.current?.focus({ preventScroll: true });
+        context.current?.scrollIntoView({ block: 'start' });
+      } else if (returnTo.current === 'compare') compare.current?.focus();
+      else (selected.current ?? field.current)?.focus();
+      returnTo.current = null;
+    }
+  }, [inReference, comparing]);
+  useLayoutEffect(() => () => controller.current?.abort(), []);
   const query = text.trim();
   function cancel() {
     controller.current?.abort();
@@ -78,6 +93,26 @@ export function ManuscriptFind({
     (hit) => [hit.item.title],
   );
   const changed = page?.issue === 'changed' || reordered;
+  if (comparing)
+    return (
+      <MarkerComparison
+        locale={locale}
+        citation={citation}
+        back={() => {
+          returnTo.current = 'compare';
+          setComparing(false);
+        }}
+        choose={(item, same) => {
+          if (!current()) return;
+          returnTo.current = 'marker';
+          setComparing(false);
+          if (same && page && !changed) return;
+          setCitation(item);
+          setText(item.original.marker.text);
+          void run(draftPage(item.original.marker.text));
+        }}
+      />
+    );
   return (
     <section
       className={reference ? 'studio-stack studio-reference-find' : 'studio-stack border-t pt-3'}
@@ -98,7 +133,9 @@ export function ManuscriptFind({
           onClick={close}
         />
       </div>
-      {!reviewing && (!reference || !page) && <p className="studio-help">{reference?.help ?? copy.help}</p>}
+      {!citation && !reviewing && (!reference || !page) && (
+        <p className="studio-help">{reference?.help ?? copy.help}</p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -121,6 +158,7 @@ export function ManuscriptFind({
               onChange={(event) => {
                 cancel();
                 setReordered(false);
+                setCitation(undefined);
                 setText(event.currentTarget.value);
                 setPage(undefined);
               }}
@@ -147,6 +185,43 @@ export function ManuscriptFind({
           }
         />
       </form>
+      {!reference && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            ref={compare}
+            type="button"
+            variant="outline"
+            className="ui-control"
+            disabled={busy}
+            onClick={() => setComparing(true)}
+          >
+            <ArrowLeftRight aria-hidden />
+            {markerCopy[locale].title}
+          </Button>
+          {citation && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control"
+              onClick={() => {
+                cancel();
+                setCitation(undefined);
+                setReordered(false);
+                setText('');
+                setPage(undefined);
+                field.current?.focus();
+              }}
+            >
+              {m.creator_review_close_comparison({}, options)}
+            </Button>
+          )}
+        </div>
+      )}
+      {citation && (
+        <div ref={context} tabIndex={-1} className="min-w-0 scroll-mt-36 outline-none">
+          <MarkerContext locale={locale} citation={citation} />
+        </div>
+      )}
       <p className="studio-help scroll-mt-24 empty:hidden" role="status" aria-busy={busy} ref={status} tabIndex={-1}>
         {changed
           ? copy.changed
@@ -175,7 +250,11 @@ export function ManuscriptFind({
                         : null
                       : !page.next
                         ? ' · ' +
-                          (!page.hits.length && !page.previous.length ? m.search_no_results({}, options) : copy.done)
+                          (!page.hits.length && !page.previous.length
+                            ? m.search_no_results({}, options)
+                            : citation
+                              ? markerCopy[locale].match
+                              : copy.done)
                         : null}
               </>
             )}
@@ -191,7 +270,7 @@ export function ManuscriptFind({
                 onClick={() => {
                   if (!current()) return;
                   const results = reviewing ? page : startReview(page);
-                  open({ hit: results.hits[0]!, results });
+                  open({ hit: results.hits[0]!, results }, citation);
                 }}
               >
                 <ListChecks />
@@ -238,7 +317,7 @@ export function ManuscriptFind({
                       onClick={() => {
                         if (!current()) return;
                         cancel();
-                        open({ hit, results: page });
+                        open({ hit, results: page }, citation);
                       }}
                     >
                       <span className="sr-only">

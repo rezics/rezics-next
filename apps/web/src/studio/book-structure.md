@@ -40,6 +40,42 @@ reject the entire read. No prefix becomes an empty or editable tree. An empty te
 Command recovery reads the acknowledged exact revision through the same operation. Release verification stays
 separate from the draft and still checks the source structure revision.
 
+## Update chapter versions together
+
+After revising several drafts, open **Manuscript overview** and finish loading the lists.
+Choose **Update chapter versions** to see every place where the selected text differs
+from its saved draft. The number counts positions, so the same chapter may appear twice.
+
+1. Search by title or position. Choose **Compare draft with outline** on the intended
+   row. Check the change summary and use **Read both versions** for the full chapters.
+2. Check **Use saved draft here** below the comparison. Repeat for up to 20 positions
+   across pages and searches. Leave a repeated chapter unchecked to keep that version.
+3. Choose **Review updates**. Check the numbers, outline titles, saved versions and
+   excerpts. Each excerpt shows the first visible text change when there is one.
+   **Change selection** returns to the list with your choices.
+4. **Update private outline** saves the selected versions together. **Back to manuscript**
+   rereads the lists. Chapter drafts, opening visibility and published chapters stay as
+   they were. See [two updates and a deliberate exception](../../../../docs/research/product-visits/draftplacements.md).
+
+The [overview](manuscript-overview.tsx) uses the same complete outline as **Add saved chapters**.
+All positions must be visible, including parts, with at most 512 in total. An outline with
+512 positions still accepts version changes. For larger or partially hidden outlines,
+open a saved draft at the intended position to review one change.
+
+**Main chapter** and **Bonus chapter** identify the [serial role](../../../../services/kernel/src/content/hosted-authoring.md#canonical-draft-initialization)
+of a particular occurrence when one is assigned. Two uses of the same chapter can have
+different roles. Changing versions, adding chapters, renaming or rearranging the outline
+keeps each role with its occurrence, even when the position number changes. A new position starts without
+a role. Studio checks the roles again on the saved outline before confirming an edit.
+
+The [review](manuscript-overview-updates.tsx) retains the checked revision pairs and
+short excerpts for this visit. The [adapter](hosted-adapter.ts) verifies each prior pin,
+rechecks each selected save and submits one conditional private revision. A new draft save
+after that check cannot replace the reviewed version. Surviving occurrences keep their
+labels, order, source and [language associations](../../../../services/kernel/src/content/hosted-chapter-languages.ts).
+Refresh and review again if the draft or outline changed. After an uncertain result, use
+**Recover original edit** to retry the exact request and check its receipt.
+
 ## Book outline index
 
 Book organization memoizes one index for the loaded structure revision, derived from the existing admitted

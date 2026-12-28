@@ -103,6 +103,7 @@ export type BookPlacement = Readonly<{
   parentOccurrenceId: string | null;
   title: string;
   defaultLanguage?: string;
+  chapterRole?: 'main' | 'bonus';
   target: { kind: 'part' } | { kind: 'chapter'; document: BookDocument };
 }>;
 export type BookStructure = Readonly<{

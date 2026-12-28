@@ -90,7 +90,7 @@ export function useProfileShowcase(
 
   const rows = targets.map((target): Row => {
     if (!target || target === 'invalid') return target;
-    // A visitor opens the exact order. Only the notebook reader may resolve its contents.
+    // Only the notebook reader may resolve an order or show its contents.
     if (mode === 'visitor' && target.kind === 'series')
       return { target, result: { state: 'public', title: seriesCount(target.id) } };
     const index = paths.indexOf(targetPath(target));

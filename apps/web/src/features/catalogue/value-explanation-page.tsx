@@ -12,6 +12,7 @@ import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { m } from '../../paraglide/messages.js';
 import { matchesValueRevision, type ValuePage, type ValueRead, type ValueTransport } from './value-explanation';
 import { subjectRevisionHref } from './subject-changes-navigation';
+import { WikiCitation } from './wiki-citation';
 import { ChangeExplanation } from './subject-changes-explanation';
 import { useValueEvidence } from './value-evidence';
 import { useEvidenceFocus } from './source-field-index';
@@ -24,14 +25,21 @@ type PendingValueAction = ValueAction & { token: number; document: Document; ret
 
 const useFocusLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
-function Part({ snak, page, locale }: { snak: Snak; page: ValuePage; locale: string }) {
+function Part({ snak, page, locale, citation }: { snak: Snak; page: ValuePage; locale: string; citation?: boolean }) {
+  const value = <ExplanationValue snak={snak} page={page} locale={locale} />;
   const label = page.labels[snak.property.id];
   return (
     <div className="min-w-0 max-w-full space-y-1 whitespace-normal [overflow-wrap:anywhere]">
       <p lang={label?.lang} className="text-sm text-muted-foreground">
         {label?.text || m.subject_value_unlabelled({}, { locale: locale as never })}
       </p>
-      <ExplanationValue snak={snak} page={page} locale={locale} />
+      {citation ? (
+        <WikiCitation snak={snak} locale={locale}>
+          {value}
+        </WikiCitation>
+      ) : (
+        value
+      )}
     </div>
   );
 }
@@ -277,6 +285,7 @@ export function ValueExplanationPage({
               {page.typeLabel.text}
             </p>
           )}
+          {page.edition && <p className="w-full text-sm font-medium wrap-anywhere">{page.edition}</p>}
         </div>
       )}
       {embedded ? (
@@ -367,7 +376,7 @@ export function ValueExplanationPage({
                           <ContentItemFrame as="div" className="min-w-0 space-y-3 border-s-2 border-border ps-4">
                             {reference.parts.length
                               ? reference.parts.map((part, partIndex) => (
-                                  <Part key={partIndex} snak={part} page={page} locale={locale} />
+                                  <Part key={partIndex} citation snak={part} page={page} locale={locale} />
                                 ))
                               : m.value_reference_unavailable({}, o)}
                           </ContentItemFrame>

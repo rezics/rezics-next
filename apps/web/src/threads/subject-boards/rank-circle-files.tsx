@@ -39,13 +39,13 @@ export function CircleFiles({ sources, update, name }: Props) {
     const issues: string[] = [];
     for (const file of batch) {
       try {
-        const board = await importBoardFile(file);
+        const { board, answer: details } = await importBoardFile(file, true);
         if (!node.isConnected) return;
         if (!challengeFormat(board)) {
           issues.push(file.name + ' · ' + m.rank_challenge_format());
           continue;
         }
-        const answer = contribution(board, file.name, next.at(-1)!.id + 1);
+        const answer = contribution(board, file.name, next.at(-1)!.id + 1, details);
         const copy = next.find((source) => source.signature === answer.signature);
         if (copy) issues.push(file.name + ' · ' + m.rank_circle_duplicate({ source: sourceName(copy) }));
         else next.push(answer);

@@ -37,4 +37,4 @@ export {
 export { settingsCommandKeyHeader } from '../command-headers';
 export { withProfileDeadline } from '../profile-request-deadline';
 export { usePreferenceRetry } from '../preference-failure-retry';
-export { admitProfileLinks } from '../profile-showcase-read';
+export { admitProfileLinks, readNamedNotebook } from '../profile-showcase-read';

@@ -34,6 +34,32 @@ Do this once per acknowledged group. Keep the current window for edits and
 read retries. Inside Journal, refresh the selected day for imports. On exit,
 return to the chosen archive page and search its skipped windows again.
 
+### Start a private memo from Connect
+
+In Notes or on bare `/knowledge/new`, an account that can create memos can use
+**Paste from Connect** without a notebook. The compact toolbar labels the action
+**Connect**. Paste the complete **Copy Markdown**
+preview from a clip or a [Reading note](../../../browser-extension/README.md#reading-note).
+[Choose passages](#write-from-connect) by occurrence across sources. The same review
+keeps the pasted order, citations and positions. A withheld name stays **Source 3**
+if that is what the third source supplied. Opt in separately to each annotation
+and full source URL. Check the words themselves for private links.
+
+**Preview draft** shows the number of selected sources and the writing.
+**Open in editor** starts a fresh, untitled Text memo from those exact words.
+The [projection](connect-clips.ts) must round-trip as plain text and fit the
+2 MiB snapshot limit. Markdown and addresses remain literal. No source lookup,
+Subject link, notebook permission or write occurs on confirmation.
+
+With unsaved work, confirm **Set aside draft and open memo** to keep that work
+[on this page](#pause-a-draft). The [composer](memo-workspace.tsx) keeps its
+tags, pin and edit position with the prior draft. A clean editor leaves an
+existing paused draft alone. With both slots occupied, save the open memo or
+resolve the paused draft first. Finish any pending save or readback before
+switching. Edit the new text, **Save**, then **Continue writing** to resume.
+
+[Compare clipping workflows and repeat the interrupted save](../../../../docs/research/product-visits/clipsmemo.md).
+
 ### Pause a draft
 
 [Set aside](memo-pause.tsx) holds one extra validated snapshot in the
@@ -212,6 +238,26 @@ brackets remain prose. Hidden or unsupported material blocks the whole
 source, including previews of changed versions. Keep checklist conversion
 local to this [weekly account](../../../../docs/research/product-visits/weekchecks.md).
 
+**Plan next week** appears when a chosen memo has open tasks. Finish or
+pause any open draft before starting a plan. The
+[planner](memo-week-planner.tsx) shows twelve at a time. Use the source
+date, first line, task number and parent to distinguish repeated wording.
+Select each task yourself, including open children of completed parents.
+Add your own focus for the next seven dates after the reviewed week.
+**Preview draft** shows exactly which tasks will become independent
+checkboxes. **Edit selection** keeps your writing. **Back to memos**
+lets you change sources. Discarding the plan clears these choices.
+
+[Composition](memo-week-plan.ts) groups the full text of each selected
+task and its own continuation lines by original capture time. It gives
+each a fresh unchecked box. Parent and child tasks are separate choices.
+Surrounding notes stay in the source. The same visibility, size and
+version checks apply. If a source changes, review its latest version.
+Choices from that source clear while the others and your focus remain.
+**Open in editor** lets you edit, check and save a new private memo today.
+The date range in the title schedules nothing. Completing a copy leaves
+the original untouched. See [the planning decision](../../../../docs/research/product-visits/weekplan.md).
+
 The writer can review while a draft is open. Only a clean, available editor
 can take the copy. Transfer creates no save, tag, pin, import date or link.
 See the [seven-day comparison](../../../../docs/research/product-visits/journal.md)
@@ -314,6 +360,29 @@ See [return and cost decisions](../../../../docs/research/product-visits/vaultre
 and [source limits](../../../../docs/research/product-visits/vaultimport.md).
 [Backup restore](../../../../docs/knowledge/references.md#restore-authoring-files)
 has separate grants and a different file format.
+
+### Save an unfiled page as a memo
+
+In **New private note**, write before choosing a notebook. With private memo
+creation access, choose **Save as private memo**, check the complete copy
+and choose **Save**. The title becomes the first heading. No Subject is required.
+The [page review](first-page-memo.tsx) uses the current personal account.
+**Open in Notes** reads the saved memo when read access is available. From
+there, **Write in a notebook** can bring the whole memo onto a new page.
+Give that page its own title when filing it.
+
+The [conversion](first-page-blocks.ts) keeps the formatting, task states and
+canonical Reader chapter links that survive the return trip. It accepts a
+complete Text memo of up to 2 MiB with the page’s default language and licence.
+Keep the draft open if references, extra Subjects, hidden content, other links
+or special blocks prevent the transfer. Choose a notebook or keep a supported
+[draft file](#finish-an-unfiled-page-later) instead.
+
+If the save is unconfirmed, **Retry this save** repeats only the reviewed
+version in this visit. Check Recent memos before starting again after a reload.
+The receipt covers that version alone. New typing stays on this page.
+**Save a new copy** creates a separate memo. To change the original, edit it
+in Notes. See the [first save visit](../../../../docs/research/product-visits/firstsave.md).
 
 ### Finish an unfiled page later
 

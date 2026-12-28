@@ -1,6 +1,6 @@
 # Which question follows the second reading next month?
 
-[Current contract](../../library/collections.md#select-from-another-public-collection)
+[Current contract](../../library/guide-adaptation.md#review-a-revised-guide)
 
 Keep the seminar plan as a private list. When the curator changes the
 guide, compare the readings you chose and make a new plan from the ones

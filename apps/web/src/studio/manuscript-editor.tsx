@@ -48,7 +48,8 @@ import { ShellPathLink } from '../shell/path-link';
 import { hostedOwnerBookHref, hostedOwnerBookSearch } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptView } from './manuscript-contract';
-import type { DraftHit } from './manuscript-find';
+import type { DraftHit, DraftReturn } from './manuscript-find';
+import { MarkerContext } from './manuscript-marker';
 import { useDraftReview, type ReviewRoute } from './manuscript-find-review';
 import { findCopy } from './manuscript-find-copy';
 import { useManuscriptProgress } from './manuscript-progress';
@@ -96,6 +97,7 @@ type Props = {
   onNavigationChange?: ((structure: BookStructure | null) => void) | undefined;
   selection: ManuscriptSelection;
   hit?: DraftHit | undefined;
+  citation?: DraftReturn['citation'];
   revisionPass?: ReviewRoute | undefined;
   current: () => boolean;
   onBack: (refresh: boolean, revisionId?: string, documentId?: string) => void;
@@ -202,6 +204,7 @@ function Editor({
   visit,
   binding,
   hit,
+  citation,
   revisionPass,
   selection,
   structure,
@@ -1001,6 +1004,7 @@ function Editor({
                     onClick={togglePreview}
                   />
                 </ActionBar>
+                {citation && !previewing && <MarkerContext locale={locale} citation={citation} compact />}
                 <div className="studio-manuscript-state studio-help">
                   {placementContext}
                   {!saved && !previewing && <ManuscriptIntake state={state} visit={visit} locale={locale} />}

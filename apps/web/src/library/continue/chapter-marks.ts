@@ -41,6 +41,35 @@ export async function chapterMarks(
   signal: AbortSignal,
   change?: { chapter: MarkTarget; read: boolean; current?: () => boolean },
 ): Promise<ChapterMarks | null> {
+  return readWindow(
+    chapters.map((chapter) => ({ scope, chapter, key: chapter.occurrence })),
+    signal,
+    change && { ...change, scope },
+  );
+}
+
+// A feed can contain the same occurrence ID in two editions. Keep the
+// result under its full reader address while using the usual mark keys.
+export function chapterWindowMarks(
+  viewer: string,
+  entries: { href: string; subject: string; catalogue: string; selection: BookSelection }[],
+  signal: AbortSignal,
+) {
+  return readWindow(
+    entries.map(({ href, subject, catalogue, selection }) => ({
+      key: href,
+      scope: chapterMarkScope(viewer, subject, catalogue, selection.bodyLanguage),
+      chapter: chapterMarkTarget(selection),
+    })),
+    signal,
+  );
+}
+
+async function readWindow(
+  entries: { scope: string[]; chapter: MarkTarget; key: string }[],
+  signal: AbortSignal,
+  change?: { scope: string[]; chapter: MarkTarget; read: boolean; current?: () => boolean },
+): Promise<ChapterMarks | null> {
   try {
     const db = await connect();
     try {
@@ -64,15 +93,19 @@ export async function chapterMarks(
         tx.onabort = () => finish(null);
         tx.oncomplete = () => finish(signal.aborted ? null : marks);
         if (change) {
-          const key = [...scope, change.chapter.occurrence, change.chapter.body];
+          const key = [...change.scope, change.chapter.occurrence, change.chapter.body];
           if (change.read) store.put(true, key);
           else store.delete(key);
         }
-        for (const { occurrence, body } of chapters) {
+        for (const {
+          scope,
+          key,
+          chapter: { occurrence, body },
+        } of entries) {
           const prefix = [...scope, occurrence];
           const exact = store.getKey([...prefix, body]);
           const any = store.getKey(IDBKeyRange.bound(prefix, [...prefix, []], false, true));
-          any.onsuccess = () => marks.set(occurrence, exact.result ? 'read' : any.result ? 'changed' : 'unmarked');
+          any.onsuccess = () => marks.set(key, exact.result ? 'read' : any.result ? 'changed' : 'unmarked');
         }
       });
     } finally {

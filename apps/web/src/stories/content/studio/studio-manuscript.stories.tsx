@@ -124,6 +124,7 @@ const fixtures = {
   saved: prepareManuscript('saved'),
   placed: prepareManuscript('placed'),
   returning: prepareManuscript('placed'),
+  citations: prepareManuscript('pasted-citations'),
   published: prepareManuscript('published'),
   update: prepareManuscript('opening-update'),
   firstReferences: prepareManuscript('first-references'),
@@ -145,7 +146,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
   return (
     <PageStory
       path={
-        scenario === 'many' || scenario === 'conflict'
+        scenario === 'many' || scenario === 'conflict' || scenario === 'citations'
           ? bookPath + '&chapter=drafts'
           : scenario === 'firstSave' || scenario === 'interrupted'
             ? bookPath + '&chapter=new'
@@ -282,6 +283,11 @@ export const NewBook: Story = {
 export const ManyChapters: Story = {
   name: 'Return from page two of drafts',
   render: () => <ManuscriptPage scenario="many" />,
+};
+
+export const PastedCitations: Story = {
+  name: 'Find pasted citations after two printings trade numbers',
+  render: () => <ManuscriptPage scenario="citations" />,
 };
 
 const parallelChapter = prepareManuscript('parallel');
@@ -493,6 +499,14 @@ export const ArrangeChapters: Story = {
   name: 'Place saved chapters together in one of two parts with the same name',
   render: () => (
     <PageStory path={bookPath + '&points=publish#manuscript'} {...manuscriptPreview} prepareFixture={arrangeChapters} />
+  ),
+};
+
+const draftUpdates = prepareManuscript('draft-updates');
+export const DraftUpdates: Story = {
+  name: 'Update two chapter versions and keep a repeated passage as written',
+  render: () => (
+    <PageStory path={bookPath + '&points=publish#manuscript'} {...manuscriptPreview} prepareFixture={draftUpdates} />
   ),
 };
 

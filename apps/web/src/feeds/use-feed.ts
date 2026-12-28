@@ -193,6 +193,7 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
 
   return {
     query,
+    viewer: current ? subject : undefined,
     enabled: current,
     unavailable: query.isError || query.data === null || stale,
     denied: query.data === null,

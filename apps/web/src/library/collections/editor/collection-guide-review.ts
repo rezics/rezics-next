@@ -10,6 +10,7 @@ export type GuideReading = {
 };
 
 export type GuideReview = {
+  sourceTitle: string;
   planRevision: number;
   copiedRevision: number;
   currentRevision: number;

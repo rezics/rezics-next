@@ -5,11 +5,10 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import { readCopiesCurrent } from '../copies-actions';
-import { LIBRARY_PAGE_LIMIT } from '../reads';
-import { matchesCopiesRead } from '../copies-current-match';
+import { readPhysicalPage } from './read';
+import { CompareLocations } from './compare-locations';
 import type { CopiesOrigin } from '../copies-page';
-import { copiesAddress, validCopiesLocation } from '../copies-query';
+import { validCopiesLocation } from '../copies-query';
 import { Checklist, Tally } from './checklist';
 import { OpenObservations, SaveObservations } from './files';
 import type { Suggestions } from './observation-file';
@@ -36,6 +35,7 @@ export default function ShelfWalk({
   const [sheet, setSheet] = useState<Sheet>();
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'forbidden'>('loading');
   const [picks, setPicks] = useState<Picked[]>([]);
+  const [comparing, setComparing] = useState(false);
   const [moving, setMoving] = useState(false);
   const authorized = isCurrent('copy.get') && isCurrent('copy.update');
   const pick = useCallback(
@@ -66,34 +66,19 @@ export default function ShelfWalk({
     if (!visit || !viewer || !isCurrent('copy.list')) return;
     const controller = new AbortController();
     const active = () => !controller.signal.aborted && isCurrent('copy.list');
-    const data = { location: visit.location, kind: 'physical', status: 'owned', cursor: visit.cursor };
-    const address = copiesAddress(data, locale);
-    if (address.issue) {
-      setState('failed');
-      return;
-    }
-    void readCopiesCurrent({ data, signal: controller.signal })
-      .then((value) => {
+    void readPhysicalPage({ viewer, isCurrent }, controller.signal, visit.cursor, visit.location)
+      .then((page) => {
         if (!active()) return;
-        if (value.sessionSubject !== viewer || !value.page.signedIn || value.page.inventoryState === 'forbidden') {
-          setSheet(undefined);
-          setSuggestions(undefined);
-          setPicks([]);
-          setState('forbidden');
+        if (page === 'forbidden') {
+          forbidden();
           return;
         }
-        const { copies } = value.page;
-        if (
-          !matchesCopiesRead(value, viewer, address) ||
-          value.page.inventoryState ||
-          copies.length > LIBRARY_PAGE_LIMIT ||
-          new Set(copies.map((copy) => copy.id)).size !== copies.length
-        ) {
+        if (page === 'failed') {
           setState('failed');
           return;
         }
         if (visit.index === WALK_PAGES) setPicks([]);
-        setSheet((old) => reconcile(old, visit, value.page));
+        setSheet((old) => reconcile(old, visit, page));
         setState('ready');
       })
       .catch(() => {
@@ -125,6 +110,13 @@ export default function ShelfWalk({
   }
   function start(location: string) {
     read({ location, cursor: undefined, index: 0, review: false });
+  }
+  function forbidden() {
+    setComparing(false);
+    setSheet(undefined);
+    setSuggestions(undefined);
+    setPicks([]);
+    setState('forbidden');
   }
   function reset() {
     if (!isCurrent('copy.list')) return;
@@ -248,6 +240,17 @@ export default function ShelfWalk({
                 </Button>
               </div>
             </div>
+          ) : comparing && suggestions ? (
+            <CompareLocations
+              origin={origin}
+              file={suggestions}
+              forbidden={forbidden}
+              close={() => {
+                if (!isCurrent('copy.list')) return;
+                setComparing(false);
+                read(visit);
+              }}
+            />
           ) : moving && authorized ? (
             <MoveReview
               origin={origin}
@@ -268,6 +271,11 @@ export default function ShelfWalk({
             <Checklist
               location={visit.location}
               suggestions={suggestions}
+              compare={(current) => {
+                if (!isCurrent('copy.list')) return;
+                setSheet(current);
+                setComparing(true);
+              }}
               forget={() => {
                 if (!isCurrent('copy.list')) return;
                 setSuggestions(undefined);

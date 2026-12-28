@@ -1,5 +1,6 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pageText, type Stmt } from '../pages/shared';
+import { editionCorrectionFacts } from '../../subject/reader';
 import { originalLanguage } from '../../subject/language';
 import { candidateContext } from '../../subject/candidates';
 import { subjectHref } from '../../subject/subject-href';
@@ -30,6 +31,7 @@ export type ChangesPage = {
   id: string;
   title: ReturnType<typeof pageText>;
   typeLabel: ReturnType<typeof pageText>;
+  edition?: string | null;
   type?: string;
   summary?: SubjectSummary;
   href: string;
@@ -62,6 +64,7 @@ export type ChangeDetail = {
   id: string;
   revision: number;
   summary: ChangeSummary;
+  edition?: string | null;
   publicField?: {
     values: { snak: SourceFact['snak']; statement?: string; proposed: boolean }[];
     related: Related;
@@ -278,6 +281,7 @@ export async function readSubjectChanges(
         id,
         title,
         type: current.data.subject.type,
+        edition: editionCorrectionFacts(current.data, locale),
         summary:
           current.data.summary?.id === id
             ? {
@@ -416,6 +420,9 @@ export async function readSubjectChange(
     if (detail.kind !== 'ready') return detail;
     if (detail.detail.id !== id || detail.detail.revision !== revision)
       return { kind: 'unavailable', currentOperations };
+    // Refresh the printing alongside the public field. A failed reread must not keep the list's old ISBN.
+    if (current.status === 200 && current.data)
+      detail.detail.edition = editionCorrectionFacts(current.data, options.locale ?? 'en');
     if ('property' in detail.detail.summary) {
       const definitions = await options.definitions?.catch(() => undefined);
       const publicField =

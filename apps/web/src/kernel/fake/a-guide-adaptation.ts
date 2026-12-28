@@ -18,8 +18,10 @@ const second = { ...exactCollectionShare.duplicate, note: 'How does the narrator
 const replacement = { ...second, note: 'Compare the box with the hat. Who can see inside each drawing?' };
 const previous = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7bc7';
 export const previousPath = '/collections/' + previous;
-type ReturnScenario = 'month' | 'access' | 'empty' | 'later' | 'lost' | 'revised' | 'private';
-type Scenario = ReturnScenario | 'previous' | 'changed' | 'withdrawn' | 'interrupted' | 'ready';
+const scheduled = (row: typeof first) => ({ ...row, note: '[readalong 2027-01-12] Chapter 2\n' + row.note });
+export const preparationPath = guidePath + '/members/' + second.id;
+type ReturnScenario = 'prepared' | 'hidden' | 'month' | 'access' | 'empty' | 'later' | 'lost' | 'revised' | 'private';
+type Scenario = ReturnScenario | 'preparation' | 'previous' | 'changed' | 'withdrawn' | 'interrupted' | 'ready';
 type Copy = { memberIds: string[]; notes?: { memberId: string; note: string }[] };
 let visit:
   | {
@@ -39,7 +41,7 @@ export function prepareAdaptation(scenario: Scenario) {
   };
 }
 export const returnsToPlan = (scenario: Scenario) =>
-  !['changed', 'withdrawn', 'interrupted', 'ready'].includes(scenario);
+  !['preparation', 'changed', 'withdrawn', 'interrupted', 'ready'].includes(scenario);
 const extra = {
   ...first,
   id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9eb',
@@ -50,8 +52,11 @@ const savedQuestions = [
   'What does Lina see inside my box?',
   'Ask about the final journey.',
 ];
-const current = () =>
-  visit?.scenario === 'empty'
+const current = () => {
+  if (visit?.scenario === 'preparation') return [scheduled(first), scheduled(second)];
+  if (visit?.scenario === 'prepared' || visit?.scenario === 'hidden')
+    return [scheduled(replacement), extra, scheduled(first)];
+  return visit?.scenario === 'empty'
     ? []
     : visit && returnsToPlan(visit.scenario) && visit.scenario !== 'previous'
       ? visit.revised
@@ -60,16 +65,19 @@ const current = () =>
       : visit?.revised
         ? [replacement, ...(visit.scenario === 'withdrawn' ? [] : [first])]
         : [first, second];
+};
 const source = () => ({
   ...guide,
   revision:
-    visit && returnsToPlan(visit.scenario) && visit.scenario !== 'previous'
-      ? visit.revised
-        ? 9
-        : 8
-      : visit?.revised
-        ? 2
-        : 1,
+    visit?.scenario === 'preparation'
+      ? 3
+      : visit && returnsToPlan(visit.scenario) && visit.scenario !== 'previous'
+        ? visit.revised
+          ? 9
+          : 8
+        : visit?.revised
+          ? 2
+          : 1,
   memberCount: current().length,
 });
 function compare(request: Request, copy?: Copy) {
@@ -78,6 +86,7 @@ function compare(request: Request, copy?: Copy) {
   if (visit?.scenario === 'private') return;
   if (!visit || !query.has('reviewCopy')) return link;
   visit.compareReads = (visit.compareReads ?? 0) + 1;
+  if (visit.scenario === 'hidden' && visit.compareReads >= 3) return;
   if (visit.scenario === 'access' && visit.compareReads === 1) return;
   const ids = copy?.memberIds ?? [first.id, second.id, exactCollectionShare.absentId];
   const page = current();
@@ -127,6 +136,12 @@ const earlier = {
   copiedFrom: { id: guide.id, title: guide.title },
 };
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1' + preparationPath,
+    story: () =>
+      visit?.scenario === 'preparation' ? { status: 200, collection: source(), member: scheduled(second) } : undefined,
+  },
   {
     method: 'GET',
     path: '/v1' + previousPath,

@@ -17,7 +17,7 @@ import { researchTextLimits, type Finding } from './draft';
 import { replacementLabels } from './replacement-labels';
 import { workingLabels } from './working-labels';
 import { getLocale } from '../../paraglide/runtime.js';
-import { exactSource, passages, sourceHref } from './evidence';
+import { exactSource, passages, sourceHref, type Source } from './evidence';
 
 export function findingLabels(): Record<Finding, string> {
   return { supports: m.research_supports(), challenges: m.research_challenges(), unclear: m.research_unclear() };
@@ -329,39 +329,7 @@ export function ResearchSource({
             )}
           </div>
         ) : (
-          <div className="space-y-3">
-            {document && (
-              <div role="group" aria-label={m.research_assessment()} className="space-y-1">
-                <p className="text-sm font-medium">{m.research_assessment()}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {(Object.keys(labels) as Finding[]).map((key) => (
-                    <Button
-                      type="button"
-                      key={key}
-                      aria-pressed={finding === key}
-                      variant={finding === key ? 'default' : 'outline'}
-                      className={knowledgeControl}
-                      onClick={() => onAssess(key)}
-                    >
-                      {labels[key]}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {(document || comment) && (
-              <label className="grid gap-1.5 text-sm font-medium">
-                {m.research_comment()}
-                <Textarea
-                  rows={2}
-                  className="min-h-16 font-normal"
-                  maxLength={researchTextLimits.comment}
-                  value={comment}
-                  onChange={(e) => onComment(e.target.value)}
-                />
-              </label>
-            )}
-          </div>
+          <AssessmentEditor source={source} onAssess={onAssess} onComment={onComment} />
         ))}
       {document && review && <VersionTrail {...trail} />}
       {!review && (document || source.failure) && (
@@ -375,5 +343,48 @@ export function ResearchSource({
         </Button>
       )}
     </article>
+  );
+}
+
+export function AssessmentEditor({
+  source: { document, finding, comment },
+  onAssess,
+  onComment,
+}: Pick<Props, 'onAssess' | 'onComment'> & { source: Source }) {
+  const labels = findingLabels();
+  return (
+    <div className="space-y-3">
+      {document && (
+        <div role="group" aria-label={m.research_assessment()} className="space-y-1">
+          <p className="text-sm font-medium">{m.research_assessment()}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(labels) as Finding[]).map((key) => (
+              <Button
+                type="button"
+                key={key}
+                aria-pressed={finding === key}
+                variant={finding === key ? 'default' : 'outline'}
+                className={knowledgeControl}
+                onClick={() => onAssess(key)}
+              >
+                {labels[key]}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {(document || comment) && (
+        <label className="grid gap-1.5 text-sm font-medium">
+          {m.research_comment()}
+          <Textarea
+            rows={2}
+            className="min-h-16 font-normal"
+            maxLength={researchTextLimits.comment}
+            value={comment}
+            onChange={(e) => onComment(e.target.value)}
+          />
+        </label>
+      )}
+    </div>
   );
 }

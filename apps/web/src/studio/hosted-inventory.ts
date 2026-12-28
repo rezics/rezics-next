@@ -1,7 +1,7 @@
 import { m } from '../paraglide/messages.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { initialVersionNavigation, admitVersionAddress } from './version-navigation';
-import type { StudioFailure } from './contract';
+import type { StudioFailure, StudioResult } from './contract';
 import {
   sameHostedViewer,
   type HostedBookNative,
@@ -176,6 +176,29 @@ export class HostedInventoryVisit {
       if (this.request === request) this.request = null;
     }
   };
+
+  /** Read a search window under this visit's admission, leaving ordinary paging in place. */
+  async readWorks(cursor: string | null, signal: AbortSignal): Promise<StudioResult<HostedOwnerInventory>> {
+    const state = this.state;
+    const binding = this.binding;
+    if (!this.isCurrent() || state.kind !== 'ready' || !binding) throw new Error('Inventory closed');
+    const result = await this.native.listOwn(this.accountId, cursor, signal, binding);
+    if (signal.aborted || !this.isCurrent() || this.state !== state) throw new Error('Inventory changed');
+    if (result.ok) {
+      const { viewer, scope } = result.value;
+      if (
+        !sameHostedViewer(viewer, binding.viewer) ||
+        scope.kind !== binding.scope.kind ||
+        scope.route !== binding.scope.route
+      ) {
+        this.retire();
+        throw new Error('Inventory binding changed');
+      }
+    } else if (result.error.kind !== 'unavailable' && result.error.kind !== 'stale') {
+      this.update({ kind: 'failed', cursor, error: result.error });
+    }
+    return result;
+  }
 
   hasPrevious = () => this.navigation.predecessors.at(-1) != null;
 

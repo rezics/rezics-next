@@ -447,6 +447,39 @@ text, publication titles, session data and public choices are excluded. The
 edits and compares versions inside the same IndexedDB transaction as the write.
 Closing the visit retires pending work. An unnamed comparison never autosaves.
 
+### Review publication changes in a project
+
+Opening a project checks its saved addresses. To compare them with what readers see
+today, choose **Review publication changes** beside the saved project name.
+The [project review](research/project-review.tsx) lists all four positions when full.
+Select any row to inspect it. The first different publication opens initially.
+[Compare a 12% finding with the corrected 2% result](../../../../docs/research/product-visits/papershift.md).
+
+- A different publication can have the same visible passage text. Research compares
+  the text previews at the cited block ID. Formatting, hidden text and changes
+  elsewhere are outside that comparison. Follow a title to read the publication.
+  A missing match gives no evidence about where the passage went.
+- **Keep cited version** leaves your citation and reasoning together. Reassess it
+  if needed. **Review replacement** opens both versions and lets you choose the
+  current passage before switching. A passage citation needs a passage in return.
+  **Use this version** checks the selected address and current publication again.
+  The new source starts with no judgment or reasoning. To recover the old choice
+  during this visit, use **Edit comparison** and **Review previous version**.
+- A failed current check leaves the version unknown. A failed exact check withholds
+  that reading. **Review again** starts a fresh check. **Edit comparison** returns
+  to individual retries and project controls.
+- Choose **Revisit conclusion** to read or revise it alongside all the assessments.
+  **Check versions and review** checks the sources again before output. The citation
+  and writing changes save automatically to the project. The review marks expire
+  on leaving or checking again. Keeping a citation never silences a later change.
+
+Opening still reads up to four exact addresses. Previously a single switch ended
+the review. Now the same [version checks](research/evidence.ts) cost at most eight
+additional public reads for the set. Selecting rows, keeping a citation and choosing
+a passage from an open preview require no reads. A switch adds one preview and two
+confirmation reads. Other rows retain their original check time. A refusal exits
+to the [existing recovery path](#replace-a-revised-source).
+
 ### Resume an unfinished comparison
 
 With private note writing access, open **Private working file** from comparison or review.

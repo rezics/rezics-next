@@ -36,12 +36,13 @@ export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export const DEFAULT_INBOX_SELECTION: InboxSelection = 'all';
 export type InboxKindFilter = Extract<
   NoticeCandidate['kind'],
-  'reply' | 'mention' | 'moderation_decision' | 'answer_change' | 'status_change' | 'discussion_view'
+  'reply' | 'mention' | 'thread_watch' | 'moderation_decision' | 'answer_change' | 'status_change' | 'discussion_view'
 >;
 // Literal predicates keep the partial recipient indexes usable with generic plans.
 const kindPredicates: Record<InboxKindFilter, ReturnType<typeof pg>> = {
   reply: pg`AND n.kind='reply'`,
   mention: pg`AND n.kind='mention'`,
+  thread_watch: pg`AND n.kind='thread_watch'`,
   answer_change: pg`AND n.kind='answer_change'`,
   status_change: pg`AND n.kind='status_change'`,
   discussion_view: pg`AND n.kind='discussion_view'`,

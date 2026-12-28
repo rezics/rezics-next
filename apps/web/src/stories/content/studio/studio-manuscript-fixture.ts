@@ -87,6 +87,7 @@ type Scenario =
   | 'scene-denied'
   | 'scene-stale'
   | 'returning-author'
+  | 'pasted-citations'
   | 'parallel'
   | 'conflict'
   | 'first-save-changed'
@@ -112,6 +113,7 @@ type Scenario =
   | 'serial'
   | 'serial-desk'
   | 'arrange'
+  | 'draft-updates'
   | 'release-audit'
   | 'release-partial'
   | 'release'
@@ -155,7 +157,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const desk = scenario === 'serial-desk';
   const comparing = scenario === 'release-audit' || partial || desk;
   const serial = scenario === 'serial' || comparing;
-  const arranging = scenario === 'arrange';
+  const updating = scenario === 'draft-updates';
+  const arranging = scenario === 'arrange' || updating;
   const released = scenario === 'release' || serial || renamed || arranging;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
@@ -686,7 +689,25 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
   }
 
-  if (scenario === 'many' || scenario === 'returning-author' || arranging) {
+  if (scenario === 'pasted-citations') {
+    for (const [index, text] of [
+      'The pocket edition lists a different first crossing [1, p. 10]. The station map marks platform [1].',
+      [
+        'The hardback shows an overnight crossing [1, p. 10].',
+        'Its route map shows the south bank [1, p. 45]. The footbridge appears twice [1, p. 10].',
+        'The pocket edition lists fewer boats [2, p. 10]. The full timetable is reproduced elsewhere [1].',
+      ].join('\n'),
+    ].entries()) {
+      await save(id(330 + index), {
+        title: 'Crossing times',
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+        body: fromPlainText(text, 'blocks'),
+      });
+    }
+  }
+
+  if (scenario === 'many' || scenario === 'returning-author' || (arranging && !updating)) {
     for (let day = 1; day <= 22; day++) {
       await save(id(300 + day), {
         title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
@@ -710,7 +731,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
   }
 
-  if (scenario === 'returning-author' || arranging) {
+  if (scenario === 'returning-author' || (arranging && !updating)) {
     for (const [index, text] of [
       'Mara waited for the last bus up the hill. Behind her, someone was taking down the timetable.',
       [
@@ -828,10 +849,30 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       0,
       items.length,
       { ...part, position: 0, occurrenceId: id(90) },
-      { ...chapter, parentId: id(90), occurrenceId: id(74) },
+      { ...chapter, parentId: id(90), occurrenceId: id(74), ...(updating ? { chapterRole: 'main' as const } : {}) },
       { ...part, position: 1, occurrenceId: id(91) },
-      { ...chapter, parentId: id(91), occurrenceId: id(75) },
+      { ...chapter, parentId: id(91), occurrenceId: id(75), ...(updating ? { chapterRole: 'bonus' as const } : {}) },
     );
+    if (updating) {
+      const title = 'The lighthouse log';
+      const log = (hour: string) =>
+        save(id(76), {
+          title,
+          body: exportText('The last ferry docked at ' + hour + '.'),
+          licence: 'LicenseRef-rezics-terms',
+          subjectIds: [],
+        });
+      await log('midnight');
+      items.push({
+        ...chapter,
+        title: 'From the keeper’s notebook',
+        parentId: id(91),
+        position: 1,
+        occurrenceId: id(77),
+        target: target(versions.get(id(76))![0]!),
+      });
+      await log('dawn');
+    }
     freeze([...items]);
     await save(id(73), {
       title: chapter.title,
@@ -1578,7 +1619,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   };
 }
 
-export function prepareManuscript(scenario: Scenario, { allowNewBook = false, library = false } = {}) {
+export function prepareManuscript(scenario: Scenario, { allowNewBook = false, library = false, series = false } = {}) {
   return () => {
     const respond = manuscriptResponses(scenario);
     // A returning writer can start a separate book without replacing the original or its chapters.
@@ -1588,7 +1629,16 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false, li
     const prefixes = [inventory, cataloguePath(catalogueId), manuscripts];
     if (additional) prefixes.push(cataloguePath(newId));
     const shelves = new Map<string, ReturnType<typeof manuscriptResponses>>();
-    if (library) {
+    if (series) {
+      // Real manuscript routes for every row. The last three books share a title and creation time.
+      for (let index = 100; index > 0; index--) {
+        const offset = (index + 1) * 10_000;
+        const title =
+          index <= 2 ? opening.title : index === 92 ? 'The Last Ferry · Autumn' : 'The coast road · ' + index;
+        shelves.set(bookId(offset), manuscriptResponses(index === 2 ? 'published' : 'saved', offset, title));
+        prefixes.push(cataloguePath(bookId(offset)));
+      }
+    } else if (library) {
       for (let index = 0; index < 20; index++) {
         const title =
           index < 2
@@ -1625,15 +1675,25 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false, li
           if (library) {
             if (request.method === 'GET' && pathname === inventory) {
               const cursor = url.searchParams.get('cursor');
-              if (cursor === 'middle') return Response.json({ ...binding, items: [], nextCursor: 'older' });
-              if (!cursor) {
+              const addresses = series ? [null, 'middle', 'autumn', 'summer', 'spring', 'winter'] : [null, 'middle'];
+              const pageIndex = addresses.indexOf(cursor);
+              if (pageIndex >= 0) {
+                const nextCursor = addresses[pageIndex + 1] ?? 'older';
+                if (cursor === 'middle') return Response.json({ ...binding, items: [], nextCursor });
+                const start = Math.max(0, pageIndex - 1) * 20;
+                url.searchParams.delete('cursor');
+                const before = Array.from(shelves.values()).slice(start, start + 20);
                 const rows = await Promise.all(
-                  Array.from(shelves.values(), async (handler) => {
-                    const page = await (await handler)(request);
+                  before.map(async (handler) => {
+                    const page = await (await handler)(new Request(url, request));
                     return ((await page.json()) as HostedOwnerInventory).items[0]!;
                   }),
                 );
-                return Response.json({ ...binding, items: rows, nextCursor: 'middle' });
+                return Response.json({ ...binding, items: rows, nextCursor });
+              }
+              if (series && cursor === 'older' && unavailable) {
+                unavailable = false;
+                return Response.json({}, { status: 503 });
               }
               if (cursor !== 'older') return missing();
               url.searchParams.delete('cursor');

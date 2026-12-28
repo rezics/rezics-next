@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
-import type { AnyRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import type { SavedChapterExit } from '../../library/continue/hosted-checkpoint-return';
 import type { PassageExit } from '../../library/continue/passage-directory-return';
 import { websiteSignInHref } from '../../session/return-target';
@@ -60,6 +60,7 @@ import { passageBookmarkChapterOf } from './passage-bookmarks';
 import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen, type PassageOrigin } from './passage-reopen';
+import { reportPassage } from './report-passage';
 import { PassageDestination } from './passage-destination';
 import { contentsEstimate } from './estimates';
 import type { NativeHostedBookAdmissionSource } from './native-source';
@@ -408,6 +409,18 @@ export function HostedBookVisitView({
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
   const visit = useAdmittedVisit(prepared, session, reload, responseVersion);
+  // A failed public chapter lookup can omit returnViewer. Only offer Back in that case.
+  const failedReader =
+    visit.state === 'not-found' ||
+    visit.state === 'unavailable' ||
+    visit.state === 'denied' ||
+    (visit.state === 'changed' && visit !== retiredVisit)
+      ? session.read()
+      : undefined;
+  const memo = reportPassage(
+    useRouter({ warn: false }),
+    hostedBookSessionSubject(visit) ?? (failedReader?.state === 'signed-in' ? failedReader.subject : undefined),
+  );
   const passageOwner =
     visit.state === 'ready' && visit.admission.viewer.kind === 'session'
       ? JSON.stringify([visit.admission.publication.id, locale, visit.admission.viewer.subject, session.snapshot()])
@@ -714,7 +727,7 @@ export function HostedBookVisitView({
     </a>
   ) : null;
   const openingGeneration = session.snapshot();
-  const savedReturnLink =
+  const libraryReturnLink =
     savedExit && hostedBookSessionSubject(visit) ? (
       <a
         className={linkClass}
@@ -746,6 +759,14 @@ export function HostedBookVisitView({
         </span>
       </a>
     ) : null;
+  const savedReturnLink = memo ? (
+    <button type="button" className={linkClass} onClick={memo.go}>
+      <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+      <span className={exitLabel}>{m.knowledge_memo_insert_back({}, options)}</span>
+    </button>
+  ) : (
+    libraryReturnLink
+  );
   const search = location?.search ?? (visit.state === 'ready' ? hostedBookSearch(visit.address) : undefined);
   const catalogueId = visit.state === 'ready' ? visit.address.publication.id : location?.catalogueId;
   const contents = search && (search.view === 'contents' || (search.view === undefined && !search.occurrence));
@@ -1127,7 +1148,7 @@ export function HostedBookVisitView({
                       <HostedBookCheckpoint
                         ending={ending}
                         returnToList={savedExit?.preview === false ? savedExit.go : undefined}
-                        fromChapterStart={location?.search.start === 'chapter'}
+                        fromChapterStart={!!memo || location?.search.start === 'chapter'}
                         onSaved={savedExit?.saved}
                         subjectId={subjectId}
                         viewer={viewer.subject}
@@ -1152,6 +1173,7 @@ export function HostedBookVisitView({
                         position={position}
                         isCurrent={isCurrent}
                         take={(back) =>
+                          memo?.take(page) ??
                           coordinates.passage.take(passageOwner, page, back) ??
                           (savedExit?.preview === 'passages' ? savedExit.take(page) : undefined)
                         }

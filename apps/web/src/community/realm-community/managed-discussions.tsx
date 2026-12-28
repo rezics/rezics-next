@@ -55,6 +55,7 @@ import {
 } from './managed-address';
 import { DiscussionViews } from './discussion-views';
 import type { RealmDiscussionAccess } from '../realm-home-actions';
+import { QuestionStages } from './question-queue';
 import { ManagedStart } from './managed-start';
 import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
@@ -111,13 +112,13 @@ function Conditions({
   if (query.query) list.push({ key: 'query', title: m.rcm_search_term({ text: query.query }), href: remove('query') });
   if (query.questionsOnly)
     list.push({ key: 'questions', title: m.board_discussion_questions_only(), href: remove('questionsOnly') });
-  if (query.replyStatus)
+  if (query.replyStatus && (summary || !query.questionsOnly))
     list.push({
       key: 'reply-status',
       title: replyLabel(query.replyStatus, page.supportsAnswerStatus),
       href: remove('replyStatus'),
     });
-  if (query.answerStatus)
+  if (query.answerStatus && (summary || !query.questionsOnly))
     list.push({
       key: 'status',
       title: query.answerStatus === 'accepted' ? m.rcm_accepted() : m.rcm_unaccepted(),
@@ -373,6 +374,7 @@ function Results({
           <BrowseFieldsLink path={path} />
         </div>
       </div>
+      <QuestionStages path={path} query={query} answers={page.supportsAnswerStatus} />
       <ManagedSearch path={path} filters={query} submit={submit} />
       <Conditions path={path} page={page} query={query} labels={labels} />
       {page.coverage === 'incomplete' ? (

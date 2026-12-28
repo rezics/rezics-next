@@ -30,7 +30,7 @@ export function PassageDestination({
   position: ReaderPassagePosition;
   locale: Locale;
   isCurrent: () => boolean;
-  take: (back: (origin: PassageOrigin) => void) => DevicePassageAddress | undefined;
+  take: (back: (origin: PassageOrigin) => void) => DevicePassageAddress | 'unavailable' | undefined;
   title: string;
   returnTo: (origin: PassageOrigin) => void;
 }) {
@@ -43,6 +43,7 @@ export function PassageDestination({
       // Measure only after the return control has taken its place in the sticky reading bar.
       const address = take((from) => flushSync(() => setOrigin(from)));
       if (!address) return;
+      if (address === 'unavailable') return setMissing(true);
       void revealPassage(position, address, status.current).then((state) => {
         if (state !== 'retired' && isCurrent()) setMissing(state === 'unavailable');
       });

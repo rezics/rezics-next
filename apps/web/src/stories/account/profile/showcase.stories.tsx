@@ -63,7 +63,19 @@ function publicationLinks(mode: PublicationVisit) {
 
 type GuideVisit = 'guide' | 'removed' | 'unlisted' | 'retryGuide';
 function showcase(
-  mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty' | 'notebook' | 'gap' | PublicationVisit | GuideVisit,
+  mode:
+    | 'edit'
+    | 'guest'
+    | 'withdrawn'
+    | 'interrupted'
+    | 'empty'
+    | 'notebook'
+    | 'gap'
+    | 'reorder'
+    | 'retired'
+    | 'ambiguous'
+    | PublicationVisit
+    | GuideVisit,
 ) {
   const release = conflictingSourcesFixture(mode === 'gap' ? 'withdrawn' : 'steady').prepare();
   let links = mode === 'empty' ? [] : mode === 'edit' ? [{ label: 'Website', url: 'https://example.test' }] : choices;
@@ -86,7 +98,8 @@ function showcase(
   if (mode === 'publication' || mode === 'versions' || mode === 'lost' || mode === 'retry')
     links = publicationLinks(mode);
   let reads = 0;
-  if (mode === 'notebook' || mode === 'gap') {
+  let nextOrder: typeof links | undefined;
+  if (mode === 'notebook' || mode === 'gap' || mode === 'reorder' || mode === 'ambiguous' || mode === 'retired') {
     const locale = getLocale();
     const requests = [researchReports[0]!, paper, researchReports[1]!].map(
       ({ documentId, revisionId, publicationId, sha256 }) => ({
@@ -97,6 +110,12 @@ function showcase(
       }),
     );
     links = [home, { label: 'River readings', url: 'https://rezics.com' + seriesHref(locale, requests)! }];
+    if (mode === 'retired') nextOrder = [home];
+    if (mode === 'reorder')
+      nextOrder = [
+        home,
+        { label: 'River readings', url: 'https://rezics.com' + seriesHref(locale, requests.slice(1))! },
+      ];
   }
   let failed = false;
   const original = globalThis.fetch;
@@ -104,6 +123,27 @@ function showcase(
     const request = new Request(input, init);
     const { origin, pathname } = new URL(request.url);
     if (origin !== storyKernelOrigin) return original(input, init);
+    if (
+      request.method === 'GET' &&
+      pathname === '/v1/accounts' &&
+      new URL(request.url).searchParams.get('handle') === 'reader'
+    ) {
+      if (request.headers.has('authorization')) return new Response(null, { status: 403 });
+      const published = mode === 'ambiguous' ? [...links, { ...home, label: 'River readings' }] : links;
+      const response = Response.json({
+        accounts: [
+          {
+            id: 'story-viewer',
+            state: 'active',
+            handle: 'reader',
+            links: published,
+            ...(mode === 'retired' ? { handle: 'newreader', movedTo: 'newreader' } : {}),
+          },
+        ],
+      });
+      if (nextOrder) links = nextOrder;
+      return response;
+    }
     if (request.method === 'GET' && pathname === '/v1/knowledge/documents/' + knowledgeDocumentId) {
       reads++;
       if (mode === 'lost' && reads > 2) return Response.json({ code: 'not_found' }, { status: 404 });
@@ -176,6 +216,21 @@ export const Notebook: Story = {
 };
 export const NotebookGap: Story = {
   render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('gap')} />,
+};
+export const NotebookRevised: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('reorder')} />,
+};
+export const NotebookAmbiguous: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('ambiguous')} />,
+};
+export const NotebookRetired: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/knowledge/series?shelf=%40reader%2FRiver+readings"
+      prepareFixture={() => showcase('retired')}
+    />
+  ),
 };
 
 function publicationVisit(mode: PublicationVisit): Story {

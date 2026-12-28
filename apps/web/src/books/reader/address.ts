@@ -166,7 +166,7 @@ export function exactChapter(search: HostedBookSearch) {
   };
 }
 
-export function parseCanonicalChapterHref(href: string) {
+function chapterVisit(href: string) {
   if (href.length > 1024) return;
   const query = href.indexOf('?');
   if (query < 0) return;
@@ -177,8 +177,22 @@ export function parseCanonicalChapterHref(href: string) {
     catalogueId: path[2],
     search: parseSearch(href.slice(query)),
   });
-  if (!visit.success) return;
-  const { catalogueId, locale, search } = visit.output;
+  if (visit.success) return visit.output;
+}
+
+// A book update carries the Subject needed for the reader's local mark.
+// This additional context is never part of a transferable chapter citation.
+export function chapterUpdateTarget(href: string) {
+  const visit = chapterVisit(href);
+  if (!visit || !visit.search.subject || visit.search.view !== 'chapter') return;
+  const chapter = exactChapter(visit.search);
+  if (chapter) return { subject: visit.search.subject, catalogue: visit.catalogueId, selection: chapter.selection };
+}
+
+export function parseCanonicalChapterHref(href: string) {
+  const visit = chapterVisit(href);
+  if (!visit) return;
+  const { catalogueId, locale, search } = visit;
   const chapter = exactChapter(search);
   if (chapter && href === hostedBookHref(catalogueId, locale, chapter.search)) {
     // Rebuilding a reader address must preserve canonical parameter order
