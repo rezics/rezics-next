@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from
 import { flushSync } from 'react-dom';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { catalogueEntries } from '../../features/catalogue/catalogue-entry';
-import { IsbnEditionRow } from '../../features/catalogue/encyclopedia-isbn';
+import { IsbnEditionRow } from '../../features/catalogue/isbn-edition-row';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useSearchComposer } from '../../search/header-search/filter-region';

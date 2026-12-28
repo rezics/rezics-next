@@ -3771,6 +3771,7 @@
       "publicEntries": [
         "apps/web/src/features/catalogue/type-directory.ts",
         "apps/web/src/features/catalogue/isbn-edition-facts.tsx",
+        "apps/web/src/features/catalogue/isbn-edition-row.tsx",
         "apps/web/src/features/catalogue/definition-publication/actions.ts",
         "apps/web/src/features/catalogue/definition-publication/workspace.tsx",
         "apps/web/src/features/catalogue/work-reading-port.tsx",
