@@ -225,10 +225,27 @@ Download before leaving or refreshing. Both files include both versions and fami
 Add the original, A and B once each per recipe. A different name or revision does not create a
 new slot. Each addition freezes the displayed recipe, revision, serving counts, version and selected
 rows. Changes to the cooking checklist leave this snapshot alone. **Remove dish** splits any
-totals the dish contributes to and leaves other dishes' checks intact. Opening another file
-appends distinct slots. A repeated slot, invalid file or excessive selection leaves the whole
-list unchanged. Treat files as unverified personal copies. They never grant access or change
-a recipe, family version or cooking checklist.
+totals the dish contributes to and leaves other dishes' checks intact. Treat files as unverified personal
+copies. They never grant access or change a recipe, family version or cooking checklist.
+
+#### Compare two shopping files
+
+**Open JSON** restores a valid list when yours is empty. With dishes already listed, opening
+a [second shopper's file](../research/product-visits/secondshop.md) starts a review. Nothing
+is selected. Open a dish's check count to inspect its ingredients before adding it. Select any
+new dishes you want with their checks. Dishes linked by totals come together. If any dish in
+that set is already listed, skip the linked set. Other dishes can still be added.
+
+For a shared dish, select individual changes to mark purchases or put items back on the list.
+Neither file establishes which check is newer. Both copies must match on every field described
+under [omitted ingredients](#add-omitted-ingredients), with exactly the same retained uses in
+order. If either copy includes a total for this dish, keep the existing checks. Split the total
+in its own list first if you want to compare individual purchases.
+
+**Apply selection** rechecks the original list and the [limits](#review-a-shopping-total)
+on the full result. If it is too large, deselect dishes and try again. Checks alone can still
+fit at eight dishes. Invalid files, stale comparisons and **Cancel** leave your list intact.
+Open the file again to restart. Your filter stays in effect. **Save JSON** to keep the result.
 
 #### Add omitted ingredients
 
