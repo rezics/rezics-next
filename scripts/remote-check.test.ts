@@ -3857,7 +3857,7 @@ test('rsync connection errors retry on another host before the command runs', as
 
 test('transport retries reconsider recovered hosts when the last untried host is pressure-paused', async () => {
   const { env, events } = scenario({
-    a: { available: 9e9, rsyncFailures: 1, rsyncFailureCode: 30 },
+    a: { available: 9e9, rsyncFailures: 1, rsyncFailureCode: 30, pressurePausedOnPinnedProbe: true },
     b: { available: 8e9, rsyncFailures: 1, rsyncFailureCode: 255 },
     c: { pressurePaused: true },
   });
@@ -3870,16 +3870,18 @@ test('transport retries reconsider recovered hosts when the last untried host is
     expect(await run.child.exited, stderr).toBe(0);
     expect(stderr).toContain('retrying transport failure on a with code 30');
     expect(stderr).toContain('retrying transport failure on b with code 255');
+    expect(stderr).toContain('rehoming before command start from a to b');
+    expect(stderr.match(/retrying transport failure/g)).toHaveLength(2);
     expect(
       events()
         .filter((event) => event.kind === 'rsync' && event.step === 'workspace upload')
         .map((event) => String(event.destination).split(':')[0]),
-    ).toEqual(['ops@a.test', 'ops@b.test', 'ops@a.test']);
+    ).toEqual(['ops@a.test', 'ops@b.test', 'ops@a.test', 'ops@b.test']);
     expect(
       events()
         .filter((event) => event.kind === 'run')
         .map((event) => event.address),
-    ).toEqual(['ops@a.test']);
+    ).toEqual(['ops@b.test']);
     expect(slotMarkers(env, 'a')).toEqual([]);
     expect(slotMarkers(env, 'b')).toEqual([]);
     expect(slotMarkers(env, 'c')).toEqual([]);
