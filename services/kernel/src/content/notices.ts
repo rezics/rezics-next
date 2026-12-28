@@ -1,6 +1,7 @@
 import { jsonParameter } from '../database/json.ts';
 import type { Pool, PoolClient } from 'pg';
 import { systemClock, type KernelClock } from '../clock.ts';
+import type { Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
@@ -30,6 +31,16 @@ import {
 } from './conversation-mute-store.ts';
 
 export type { GeoNoticeContext } from './geo-notice-contract.ts';
+
+export type GeoNoticeDisclosure = (
+  actor: Actor,
+  sourceId: string,
+  deadline: number,
+  context: GeoNoticeContext,
+) => Promise<Readonly<{
+  transition: 'entered' | 'left' | 'published';
+  target: Readonly<{ kind: 'subject' | 'thread'; id: string }>;
+}> | null>;
 
 export const NOTICE_WRITE_LIMIT = 100;
 export const NOTICE_PAGE_SIZE = 1000;

@@ -1,9 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { KernelClock } from '../clock.ts';
 import { deadlineClient } from './access-port.ts';
-import type { GeoNoticeContext } from '../content/geo-notice-contract.ts';
-import type { GeoNoticeDisclosure } from '../content/notice-disclosure.ts';
-import { finalizeGeoNotice } from '../content/notices.ts';
+import { finalizeGeoNotice, type GeoNoticeContext, type GeoNoticeDisclosure } from '../content/notices.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Actor } from '../request/access.ts';
 import { derivedId, routeOf } from '../route/route.ts';

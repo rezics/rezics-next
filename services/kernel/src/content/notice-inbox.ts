@@ -11,9 +11,9 @@ import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { withNoticeInboxReadConnection } from './notice-inbox-read-connection.ts';
+import type { GeoNoticeDisclosure } from './notices.ts';
 import {
   discloseNoticeCandidates,
-  type GeoNoticeDisclosure,
   type NoticeActor,
   type NoticeCandidate,
   type NoticeOpenAction,
