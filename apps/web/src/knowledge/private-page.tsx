@@ -157,6 +157,8 @@ import { KnowledgeNavigationReturnLink, knowledgeNavigationReturn } from './navi
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { focusPassage } from './scroll-to-passage';
 import type { ParagraphRecovery } from './history-paragraph';
+import { ParallelReview } from './parallel-review';
+import { sameReviewedSave } from './parallel-writing';
 import { KnowledgeHistoryPanel } from './history-panel';
 import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
 import { referenceRepairNavigationContext } from './reference-repair-selection';
@@ -874,8 +876,11 @@ function PrivateKnowledgeEditor({
   };
   const [editorGeneration, setEditorGeneration] = useState(0);
   const [draft, renderDraft] = useState<DocumentDraft | null>(null);
+  const [previousWriting, setPreviousWriting] = useState<{ base: KnowledgePrivateHead; draft: DocumentDraft } | null>(null);
+  const [parallelChanged, setParallelChanged] = useState(false);
   const draftRef = useRef(draft);
   const setDraft = (next: DocumentDraft | null) => {
+    setPreviousWriting(null);
     draftRef.current = next;
     renderDraft(next);
   };
@@ -1843,6 +1848,7 @@ function PrivateKnowledgeEditor({
       binding,
     });
     revisionIntentRef.current = next;
+    setPreviousWriting(null);
     setRevisionIntent(next);
     return next;
   }
@@ -1922,6 +1928,7 @@ function PrivateKnowledgeEditor({
 
   function acceptReviewedHead() {
     if (!reviewHead || !active.current || readBusyRef.current || publicationBusy) return;
+    setParallelChanged(false);
     returnToDocument();
     setHead(reviewHead);
     setReviewHead(null);
@@ -3284,6 +3291,26 @@ function PrivateKnowledgeEditor({
               {readbackState === 'review' ? <FailureNotice state="conflict" locale={locale} /> : null}
             </section>
           ) : null}
+          {previousWriting && !requiresHeadReview && (
+            <div className="flex flex-wrap items-center gap-x-3 text-sm">
+              <p role="status">{m.knowledge_parallel_applied({}, options)}</p>
+              <Button type="button" variant="link" className={controlClass}
+                disabled={!canRestoreDraft || pending}
+                onClick={() => {
+                  if (!canRestoreDraft || !currentPassage()) return;
+                  setHead(previousWriting.base);
+                  setReviewHead(head);
+                  setRequiresHeadReview(true);
+                  setRevisionState('conflict');
+                  setDraft(previousWriting.draft);
+                  setEditorGeneration(value => value + 1);
+                  setPreview(false);
+                  recoveredBlock.current = '';
+                }}>
+                {m.knowledge_parallel_undo({}, options)}
+              </Button>
+            </div>
+          )}
           {requiresHeadReview && reviewHead ? (
             <section
               className="min-w-0 space-y-4 border-t border-border pt-5"
@@ -3297,6 +3324,64 @@ function PrivateKnowledgeEditor({
               >
                 {m.knowledge_private_review_current_head({}, options)}
               </h2>
+              {parallelChanged && <p role="alert">{m.knowledge_parallel_changed({}, options)}</p>}
+              {revisionState === 'conflict' && access.compare === 'available' && operations.history &&
+                head.sha256 && reviewHead.sha256 && head.revisionId !== reviewHead.revisionId &&
+                !formLocked && !readBusy && !publicationBusy && !editorPending && !pending && (
+                  <ParallelReview
+                    key={reviewHead.revisionId}
+                    base={head}
+                    draft={draft}
+                    saved={reviewHead}
+                    locale={locale}
+                    apply={async (writing, current) => {
+                      const address = resumeAddress();
+                      const valid = () => current() && currentPassage();
+                      if (!address || !valid() || !operations.history) return false;
+                      const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
+                      const pair = { leftRevisionId: head.revisionId, rightRevisionId: reviewHead.revisionId };
+                      const checked = await operations.history.compare(address, pair, expected);
+                      if (!valid()) return false;
+                      if (checked.state !== 'ready') {
+                        if (checked.state === 'denied' || checked.state === 'retired' || checked.state === 'signed-out')
+                          retire(checked.state);
+                        else if (access.collaborationRole && checked.state === 'not-found') retire('denied');
+                        return false;
+                      }
+                      if (checked.comparison.documentId !== head.documentId ||
+                        !sameReviewedSave(head, checked.comparison.left) ||
+                        !sameReviewedSave(reviewHead, checked.comparison.right)) return false;
+                      const read = await operations.read(address, expected);
+                      if (!valid()) return false;
+                      const result = admitVisitRead(read, access, address);
+                      if (result.state !== 'ready') {
+                        if (result.state === 'denied' || result.state === 'retired' || result.state === 'signed-out')
+                          retire(result.state);
+                        else if (result.state === 'not-found') {
+                          if (access.collaborationRole) retire('denied');
+                          else setReadState('not-found');
+                        }
+                        return false;
+                      }
+                      if (result.head.revisionId !== reviewHead.revisionId) {
+                        setBinding(result.binding);
+                        setReviewHead(result.head);
+                        setParallelChanged(true);
+                        recoveredBlock.current = '';
+                        return true;
+                      }
+                      if (!sameReviewedSave(reviewHead, result.head)) return false;
+                      setBinding(result.binding);
+                      acceptReviewedHead();
+                      setDraft({ ...copyDraft(result.head), ...writing });
+                      setPreviousWriting({ base: head, draft });
+                      setEditorGeneration(value => value + 1);
+                      setPreview(true);
+                      recoveredBlock.current = '';
+                      return true;
+                    }}
+                  />
+                )}
               <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                 <div className="min-w-0 space-y-2">
                   <h3 className="font-medium">{m.knowledge_private_native_version({}, options)}</h3>
@@ -3339,6 +3424,7 @@ function PrivateKnowledgeEditor({
               </p>
               <Button
                 type="button"
+                variant="outline"
                 aria-describedby="knowledge-draft-choice"
                 className={controlClass}
                 disabled={readBusy || publicationBusy}
