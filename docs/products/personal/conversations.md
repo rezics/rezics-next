@@ -128,8 +128,14 @@ Check the selected count. Leave out earlier messages by clearing their checkboxe
    unless you turn on **Match case**. Use the arrows or Enter and Shift+Enter to
    move between occurrences. **TXT #2 · Original #4** means the second message in
    the file came from message four. The search includes pasted code and typed URLs.
-4. Use **Back** to change a replacement or pick another reply. **Download TXT** takes
-   the displayed text as `transcript.txt`. It leaves your draft and any publication unchanged.
+4. For a shorter handout, choose **Choose exchanges**. Check the original numbers
+   beside each question and answer. You can search again or change pages without
+   losing checked exchanges. **Selected only** shows what you picked. Shared
+   questions appear once. Only messages already in this review are available.
+5. Choose **Review TXT** to check the shorter file in conversation order. **Back**
+   lets you change your choices. **Full TXT** discards them and restores the original
+   preview. **Download TXT** saves the displayed text as `transcript.txt`. Your
+   draft, import selection and any publication stay unchanged.
 
 Search never changes the file. Replacements still match case. If a name survives in a
 different spelling, review it before adding a separate replacement. Other identifying

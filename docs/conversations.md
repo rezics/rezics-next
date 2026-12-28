@@ -290,6 +290,24 @@ the source numbers and byte count. Only the displayed text becomes the UTF-8 dow
 Closing the review cancels pending work. Each reopening uses the current selection and
 edits. No account command, publication permission or public address participates.
 
+### Choose exchanges for TXT
+
+[Two non-adjacent interviews](research/product-visits/transcriptpick.md) can share an
+answer’s wording. **Choose exchanges** starts at the matching source number with
+nothing checked. The [picker](../apps/web/src/conversations/transcript-choices.tsx)
+resolves the nearest human on each agent’s parent path in source order. Include
+the question only if already in the enclosing selection. Never substitute a
+directed reply or an earlier question for an excluded one. Unpaired turns stand
+alone. Picks refer to source IDs. A shared question remains until its last
+chosen answer is removed.
+
+Search only the prepared bodies, once per turn per query, using the file offsets
+to exclude generated headings. Show five rows per page. Filtering leaves choices
+intact. Reproject the union in source order with the same worker and replacement
+rules. Only offer the current preview’s bytes. Returning to the picker allows
+revision. Full TXT discards the subset. Closing or changing the underlying inputs
+retires the picker and pending work without changing any draft or import selection.
+
 ### Find a remaining spelling
 
 [Find in TXT](research/product-visits/residual.md) searches only the prepared string.
