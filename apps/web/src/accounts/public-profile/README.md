@@ -53,6 +53,13 @@ switches govern the lists independently. Withhold withdrawn rows, retry an inter
 keep the other choices usable. Each destination makes its own access decision. A published URL
 cannot establish a credit or grant access. External hosts receive no preview request.
 
+A [guide link](../../settings/profile.md#recommend-a-guide-page-or-section) opens
+the chosen primary route and exact section, when specified. The path distinguishes
+headings that repeat across pages. Each visit checks current public navigation
+and the guest reader’s section index. A missing section hides that recommendation
+even if the parent page still opens. The address follows the current text at that
+path and node ID. Reusing both can change what a reader sees.
+
 A [single public note](../../settings/profile.md#feature-one-public-note) opens
 the cited publication in its original locale. The profile shows the checked
 title and identifies the version as fixed. Identical labels and titles can
@@ -71,7 +78,9 @@ to check the exact publications and retain gaps for withdrawn ones.
 One batch checks at most five destinations, including one
 shared guest exposure read when collections are present. Each collection or thread
 has a four-second deadline. Individual notes share one four-second deadline and are read sequentially.
-Only titles and outcomes return to the view. Reordering and label edits reuse that reading.
+Guide links share one anonymous page read per distinct localized route in the batch,
+each with a four-second deadline. No sibling scan or continuation. Only titles,
+public path context and outcomes return to the view. Reordering and label edits reuse that reading.
 A new visit or deliberate retry reads again. No account history, collection members or thread
 replies are enumerated.
 
