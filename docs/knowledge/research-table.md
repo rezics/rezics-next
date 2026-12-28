@@ -65,6 +65,34 @@ choices also changes their sort and board order. Keep choices that records or fi
 still use. Remove references from saved views before deleting a property. Review the
 number of affected records before removing its answers across the file.
 
+## Build a board from saved notes
+
+1. Open or create a table. Choose **Board** if you want cards. With access
+   to your notebooks, outlines and private pages, choose **Import rows →
+   Saved notes**. Choose a notebook and select up to ten pages within the
+   available space. You can switch notebooks while keeping your selection.
+2. Compare the opening words and **Source details** for
+   [two notes with the same title](../research/product-visits/tableintake.md).
+   You can pick each page once. If a record already links to that page,
+   even in a hidden row, skip the page or confirm another record.
+3. Copy the notebook name to **Source or page** or an existing text property,
+   or skip it. **Copy opening excerpt** fills Finding with the first visible
+   text run, up to 280 characters. Leave it off to write your own finding.
+   **Preview** shows the proposed numbers, titles and exact revision links.
+   An ellipsis marks a shortened suggestion. Edit the fields, including
+   any custom questions. Return to **Saved notes** to pick more pages.
+   Editing a field keeps the mapping fixed for the rest of this batch.
+4. Check the destination. **Add records** copies the proposed fields and private
+   revision IDs together. Copied text stays in the table and can appear in
+   exports even if you omit the references or later lose notebook access.
+   If a page changed or became unavailable, nothing is added. Select it again
+   to review a fresh proposal or continue with the remaining drafts.
+5. The first page shows the new records with filters and sorting cleared.
+   Board grouping and named views survive. Open a record to
+   [check the exact revision](#check-the-source-of-a-finding). **Undo** restores
+   the previous records, view, page and checks. New numbers stay retired.
+   For a saved table, wait for **Saved** after adding or undoing.
+
 ## Bring in answers from memos
 
 1. In Notes, download a [memo JSON export](../../apps/web/src/knowledge/memo-portability.md)
@@ -403,8 +431,8 @@ Record numbers belong to one file. Replacement never merges records.
   [target](references.md#reference-and-mathematical-meaning) of kind `document`
   or `revision`. The latter requires the revision UUID and digest. A block ID
   fits 256 UTF-8 bytes after JSON escaping, excluding quotes. Longer block IDs
-  cannot be selected for this file. No resolved titles or passages travel with
-  the locator. The notebook and document must still exist at the original address.
+  cannot be selected for this file. The locator contains no titles or passages. Text copied
+  into fields travels separately. The notebook and document must still exist at the original address.
 - Optional `properties` holds up to four definitions with distinct keys `p1` through
   `p4`, distinct names (48 units) and type `text`, `count` or `choice`. Choices have
   2–6 distinct ordered `options` (32 units each). Names and options are trimmed and
@@ -493,7 +521,7 @@ one position to one group, even when all 200 pairs repeat. Each displayed
 conflict lists up to four positions per side. Apply repeats the comparison,
 checks every selection and validates the full candidate. The source file
 stays local. Only applied edits enter the working table and its chosen storage.
-Import never looks up a notebook.
+CSV import never looks up a notebook.
 
 The [checked export](../../apps/web/src/knowledge/table/csv-export.tsx) resolves
 the same local selection against at most 200 stored records and compares it
@@ -510,6 +538,12 @@ bytes per text unit the data and framing fit under 1.5 MiB. Preview mounts
 four records at once. Duplicate headings, NUL and malformed Unicode block
 delivery. The check for possible formulas includes headings and later pages.
 It is a warning heuristic. CSV cannot enforce spreadsheet cell types.
+
+[Saved notes](../../apps/web/src/knowledge/table/note-intake.tsx) reads one
+current page per pick and rechecks at most ten selected heads sequentially
+before adding. It retains short text projections and identities. Changing
+reader admission retires the preview. Only an explicit pick supplies a read
+address. Existing rows contribute at most 200 local comparisons per pick.
 
 Opening, filtering and editing a row never resolve file references. The
 [private inspection](../../apps/web/src/knowledge/table/note-access.ts) sends

@@ -11,6 +11,9 @@ import { csvCopy } from './csv-copy';
 import { mappedKey } from './csv-match';
 import { matchCopy } from './csv-match-copy';
 import { memoSheetCopy } from './memo-sheet-copy';
+import { useNoteAccess } from './note-access';
+import { NoteIntake } from './note-intake';
+import { intakeCopy } from './intake-copy';
 import { MemoSheetPicker } from './memo-sheet-picker';
 import { readMemoSheet, type MemoFile, type Survey } from './memo-sheet';
 import { CsvReconcile } from './csv-reconcile';
@@ -23,6 +26,8 @@ type Props = {
   table: ResearchTable;
   cancel: () => void;
   reconcile: (table: ResearchTable, message: string) => void;
+  destination: 'account' | 'device' | 'temporary';
+  addNotes: (table: ResearchTable, message: string) => void;
   append: (table: ResearchTable, count: number) => void;
 };
 
@@ -30,6 +35,9 @@ export function CsvImport(props: Props) {
   const { table, copy, cancel } = props;
   const words = csvCopy[getLocale()];
   const memo = memoSheetCopy[getLocale()];
+  const { key, access } = useNoteAccess();
+  const intake = intakeCopy[getLocale()];
+  const [picking, setPicking] = useState<string>();
   const [file, setFile] = useState<Sheet>();
   const [notes, setNotes] = useState<MemoFile>();
   const [chosen, setChosen] = useState<Survey[]>();
@@ -41,7 +49,7 @@ export function CsvImport(props: Props) {
   const memoButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!reading) (failed === memo.bad ? memoButton : csvButton).current?.focus();
-  }, [reading, failed, memo.bad, notes]);
+  }, [reading, failed, memo.bad, notes, picking]);
   useTableDeparture(!!file || !!notes, copy);
 
   async function open(input: HTMLInputElement, format: 'csv' | 'memo') {
@@ -60,6 +68,18 @@ export function CsvImport(props: Props) {
     }
   }
 
+  if (picking) {
+    if (picking !== key || !access?.browse)
+      return (
+        <section className="space-y-3 text-sm">
+          <p role="alert">{m.knowledge_navigation_denied()}</p>
+          <Button className={knowledgeControl} onClick={cancel}>
+            {m.editor_cancel()}
+          </Button>
+        </section>
+      );
+    return <NoteIntake {...props} access={access} browse={access.browse} cancel={() => setPicking(undefined)} />;
+  }
   if (file) return <Mapping {...props} file={file} />;
   if (notes && chosen?.length) {
     return (
@@ -85,6 +105,14 @@ export function CsvImport(props: Props) {
           {words.room} · {available(table)}
         </p>
       </div>
+      {access?.browse && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border pb-4">
+          <Button className={knowledgeControl} disabled={reading || !available(table)} onClick={() => setPicking(key)}>
+            {intake.action}
+          </Button>
+          <p className="flex-[1_1_16rem]">{available(table) ? intake.hint : copy.full}</p>
+        </div>
+      )}
       <div className="grid gap-5 @2xl:grid-cols-2">
         <div className="space-y-2">
           <input
