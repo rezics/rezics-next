@@ -319,22 +319,23 @@ An exact link alone cannot establish screen reader support.
 
 ### Alternate two reading layouts on one device
 
-**Gap.** [A reader alternating three Kindle books](https://www.reddit.com/r/kindle/comments/16bqruq/)
+**Direct.** [A reader alternating three Kindle books](https://www.reddit.com/r/kindle/comments/16bqruq/)
 keeps changing font size. [A learner alternating Japanese and Spanish](https://www.reddit.com/r/kobo/comments/1xae1yy/does_kobo_save_a_font_size_per_book/)
 needs larger type for Japanese. [Other readers prefer a single setting](https://www.reddit.com/r/BookFusion/comments/1q002y8).
 [Syosetu](https://syosetu.com/helpcenter/helppage/helppageid/98)
-also carries display choices across works. REZICS provides
-[Reading appearance](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
-in Tools. Try a dense serial and a dialogue-heavy one. Change the width or spacing.
-An account choice can follow the reader to another device. Pausing sync here gives
-this browser its own layout. Neither keeps a different layout per book.
+also carries display choices across works.
 
-Alternate the two works twice. If one setting suffices for both in the hosted reader,
-drop the idea. Otherwise compare manual changes with
-[KOReader](https://koreader.rocks/user_guide/#L1-formattingyourbook) on permitted files.
-Compare a [manually selected theme](https://www.reddit.com/r/kindle/comments/nq4xj1)
-before storing any reading history for this. A reader preferring a narrow phone layout
-already has a device setting.
+In [Reading appearance](../../products/applications/reader.md#switch-layouts-between-books),
+choose **Second layout** in one tab for large type and **Main layout** in another
+for denser text. Reopen the second chapter. Check that resetting its settings leaves
+the main layout intact. The selection belongs to a tab and the second layout to a
+browser. Only the [main layout](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
+can use account settings.
+
+Compare with a [manually selected Kindle theme](https://www.reddit.com/r/kindle/comments/nq4xj1)
+over two switches. If one setting suffices, drop the idea. For automatic recall per book
+try [KOReader](https://koreader.rocks/user_guide/#L1-formattingyourbook) on permitted files.
+That distinct need remains open here.
 
 ## Complete a reading challenge
 

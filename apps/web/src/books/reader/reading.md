@@ -229,6 +229,14 @@ CJK text spacing and line breaking. **Reset display choices** restores 18 px
 serif and the other standard settings for the active layout. The page theme
 still follows Shell Appearance.
 
+Choose **Second layout** to keep another set of display choices in this browser.
+It starts with the standard settings. The tab remembers which layout to use, including
+across chapter changes. Two tabs can select different layouts. Tabs using the same
+browser layout share its changes. The [two browser records](display-values.ts) use the
+same eight fields. Tab storage holds only the choice of layout. Neither stores a book
+identifier, passage or account detail. If storage is blocked the visit can still switch.
+
+Choose **Main layout** to return to the original choices and the account controls.
 When signed in, each setting uses this account’s choice if available.
 The remaining settings [keep this browser’s appearance](../../../../../docs/research/product-visits/accountreading.md).
 For example, if you use 17 px serif on a phone and only set a narrow width
@@ -237,8 +245,8 @@ in your account, the phone keeps 17 px serif at the narrower width.
 **Reader display** syncs account settings by default. A change to one
 control saves that setting for this account. Signing in alone never copies
 the browser layout. To use it elsewhere, choose **Use this browser’s layout**,
-review the listed differences and choose **Copy to account**. Cancel leaves
-both layouts alone.
+review the listed differences and choose **Copy to account**. Cancel leaves the
+choices alone. The second layout never participates in copying, inheritance or sync.
 
 Stopping sync here switches to the browser layout. You can inspect any
 account settings saved on this device. Changes to the browser layout stay

@@ -7,9 +7,11 @@ import './display-settings.css';
 
 import {
   bookDisplayStorageKey,
+  bookDisplayTabKey,
   bookTextSizes,
   defaultBookDisplay,
   parseBookDisplay,
+  secondBookDisplayKey,
   type BookDisplay,
 } from './display-values';
 export {
@@ -32,15 +34,15 @@ export const ReaderDisplayContext = createContext<{
   controls: (device: DisplayLayout) => ReactNode;
 } | null>(null);
 
-export function useBookDisplay() {
+function useBrowserLayout(key: string): DisplayLayout {
   const [display, setDisplay] = useState<BookDisplay>(() => ({ ...defaultBookDisplay }));
   const [storageAvailable, setStorageAvailable] = useState(true);
   const current = useRef(display);
   useEffect(() => {
     function load(event?: StorageEvent) {
-      if (event?.key && event.key !== bookDisplayStorageKey) return;
+      if (event?.key && event.key !== key) return;
       try {
-        const loaded = parseBookDisplay(window.localStorage.getItem(bookDisplayStorageKey));
+        const loaded = parseBookDisplay(window.localStorage.getItem(key));
         current.current = loaded;
         setDisplay(loaded);
         setStorageAvailable(true);
@@ -51,26 +53,55 @@ export function useBookDisplay() {
     load();
     window.addEventListener('storage', load);
     return () => window.removeEventListener('storage', load);
-  }, []);
+  }, [key]);
   const change = (patch: Partial<BookDisplay>) => {
     const next = { ...current.current, ...patch };
     current.current = next;
     setDisplay(next);
     try {
-      window.localStorage.setItem(bookDisplayStorageKey, JSON.stringify({ version: 1, ...next }));
+      window.localStorage.setItem(key, JSON.stringify({ version: 1, ...next }));
       setStorageAvailable(true);
     } catch {
       setStorageAvailable(false);
     }
   };
+  return { display, change, storageAvailable };
+}
+
+export function useBookDisplay() {
+  const device = useBrowserLayout(bookDisplayStorageKey);
+  const alternate = useBrowserLayout(secondBookDisplayKey);
   const account = useContext(ReaderDisplayContext);
-  const device = { display, change, storageAvailable };
+  const [second, setSecond] = useState(false);
+  const [tabError, setTabError] = useState(false);
+  useEffect(() => {
+    try {
+      setSecond(window.sessionStorage.getItem(bookDisplayTabKey) === 'second');
+    } catch {
+      // The original layout remains usable even without tab storage.
+    }
+  }, []);
+  function selectLayout(next: boolean) {
+    setSecond(next);
+    try {
+      if (next) window.sessionStorage.setItem(bookDisplayTabKey, 'second');
+      else window.sessionStorage.removeItem(bookDisplayTabKey);
+      setTabError(false);
+    } catch {
+      setTabError(true);
+    }
+  }
+
+  // The second layout is local. Only the main browser layout can supply defaults or be copied.
+  const synced = account?.layout;
+  const main = synced ? { ...synced, display: { ...device.display, ...synced.display } } : device;
   return {
-    ...(account?.layout ?? device),
-    // A browser choice is a display fallback, never a new account preference.
-    display: account?.layout ? { ...device.display, ...account.layout.display } : device.display,
-    shared: !!account?.layout,
+    ...(second ? alternate : main),
+    shared: !second && !!synced,
     sync: account?.controls(device),
+    second,
+    selectLayout,
+    tabError,
   };
 }
 
@@ -97,6 +128,9 @@ export function BookDisplaySettings({
   storageAvailable,
   shared,
   sync,
+  second,
+  selectLayout,
+  tabError,
   locale,
 }: DisplayOwner & { locale: string }) {
   const options = { locale: locale as never };
@@ -136,7 +170,36 @@ export function BookDisplaySettings({
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/appearance:rotate-180" />
       </NativeDisclosureSummary>
       <div className="grid min-w-0 gap-4 border-t px-2 pt-4 sm:grid-cols-2">
-        {sync}
+        <div className="min-w-0 space-y-2 sm:col-span-2">
+          <div role="group" aria-label={m.book_reader_layout_tab({}, options)} className="flex flex-wrap gap-1">
+            {[false, true].map((isSecond) => (
+              <Button
+                key={String(isSecond)}
+                type="button"
+                size="sm"
+                variant={second === isSecond ? 'default' : 'outline'}
+                className={`${control} h-auto max-w-full whitespace-normal`}
+                aria-pressed={second === isSecond}
+                onClick={() => selectLayout(isSecond)}
+              >
+                {isSecond ? m.book_reader_layout_second({}, options) : m.book_reader_layout_main({}, options)}
+              </Button>
+            ))}
+          </div>
+          {second && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {storageAvailable
+                ? m.book_reader_layout_scope({}, options)
+                : m.book_reader_display_unavailable({}, options)}
+            </p>
+          )}
+          {tabError && storageAvailable && (
+            <p role="status" className="text-sm">
+              {m.book_reader_layout_unavailable({}, options)}
+            </p>
+          )}
+          {sync && <div hidden={second}>{sync}</div>}
+        </div>
         <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-medium">{m.book_reader_display_size({}, options)}</legend>
           <div className="flex flex-wrap items-center gap-3">
@@ -214,7 +277,7 @@ export function BookDisplaySettings({
           >
             {m.book_reader_display_reset({}, options)}
           </Button>
-          {(!storageAvailable || !shared) && (
+          {!second && (!storageAvailable || !shared) && (
             <p role={storageAvailable ? undefined : 'status'} className="text-sm text-muted-foreground">
               {storageAvailable
                 ? m.book_reader_display_local({}, options)
