@@ -6431,6 +6431,8 @@
   "game_reader_package_match": "La version {version} du jeu répond au critère",
   "game_reader_package_mismatch": "La version {version} du jeu ne répond pas au critère",
   "game_reader_package_next": "Choisissez un autre module ici ou sur une autre page.",
+  "game_reader_package_prerequisite_changed": "Le prérequis consulté a changé ou n’est plus disponible.",
+  "game_reader_package_prerequisite_missing": "Un élément requis est indisponible.",
   "game_reader_package_remove": "Retirer de la comparaison",
   "game_reader_package_shared": "Langue aussi indiquée par",
   "game_reader_package_uncertain": "Version du jeu à vérifier",

@@ -6431,6 +6431,8 @@
   "game_reader_package_match": "Game version {version} meets the requirement",
   "game_reader_package_mismatch": "Game version {version} falls outside the requirement",
   "game_reader_package_next": "Choose another package here or on a different page.",
+  "game_reader_package_prerequisite_changed": "The requirement you opened has changed or is no longer available.",
+  "game_reader_package_prerequisite_missing": "A required item is unavailable.",
   "game_reader_package_remove": "Remove from comparison",
   "game_reader_package_shared": "Also listed by",
   "game_reader_package_uncertain": "Game version match unknown",
