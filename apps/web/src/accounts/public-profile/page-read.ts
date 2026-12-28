@@ -16,7 +16,7 @@ import { plannedAccountProfileSource } from '../../features/pages/account-profil
 import { subjectTabs } from '../../features/pages/views';
 import { readPageAuthors } from '../../identity/read';
 import { keepSearch } from '../../subject/subject-href';
-import { profileActivityAddress } from './activity-search/model';
+import { activityFields, hasActivitySearch } from './activity-search/fields';
 import { profileAuthor } from './book-credits';
 import { readBookCredits } from './book-credits-read';
 import { readPublicRealms } from './read';
@@ -28,7 +28,7 @@ export type AccountView = View | 'realms';
 function overviewFallback(locale: string, handle: string, view: AccountView, search = ''): string {
   const href = agentPath(locale, handle);
   const removed = ['cursor', 'viewUnavailable'];
-  if (view === 'posts' || view === 'discussion') removed.push('activity', 'searchCursor', 'q');
+  if (view === 'posts' || view === 'discussion') removed.push(...activityFields);
   if (view === 'posts' || view === 'discussion' || view === 'reviews') removed.push('order');
   const fragmentAt = search.indexOf('#');
   const query = fragmentAt < 0 ? search : search.slice(0, fragmentAt);
@@ -38,7 +38,9 @@ function overviewFallback(locale: string, handle: string, view: AccountView, sea
   for (const parameter of parameters) {
     // Decode names as URL query parameters, including escaped names and duplicate cursors.
     // Keep retained parameters verbatim so unrelated selections are not normalized.
-    if (parameter && !removed.some((key) => new URLSearchParams(parameter).has(key))) retained.push(parameter);
+    if (!parameter) continue;
+    const entry = new URLSearchParams(parameter);
+    if (!removed.some((key) => entry.has(key))) retained.push(parameter);
   }
   retained.push('viewUnavailable=1');
   return keepSearch(href, retained.join('&'), fragment);
@@ -143,11 +145,12 @@ export async function loadPublicAccountJourney(
       identity && identity.state !== 'deleted' && 'handle' in identity && (operatorHandle || displayName)
         ? { id: identity.id, handle: operatorHandle, displayName }
         : undefined;
-    const searching = (view === 'posts' || view === 'discussion') && profileActivityAddress(view, search ?? '').active;
+    const activity = view === 'posts' || view === 'discussion';
+    const contributionParams = activity || view === 'reviews' ? new URLSearchParams(search) : undefined;
     const oldest =
-      !searching &&
-      (view === 'posts' || view === 'reviews' || view === 'discussion') &&
-      new URLSearchParams(search).get('order') === 'oldest';
+      contributionParams !== undefined &&
+      (!activity || !hasActivitySearch(contributionParams)) &&
+      contributionParams.get('order') === 'oldest';
     const page =
       compositionView && (cursor || oldest)
         ? await publicAccountRead(client, (client) => continueAgentList(client, result.page, cursor, oldest), signal)
@@ -155,7 +158,7 @@ export async function loadPublicAccountJourney(
     signal?.throwIfAborted();
     const publicOverview = hideUnavailableOperatorIds(shown.page, shown.page.account.id);
     const publicPage = hideUnavailableOperatorIds(page, shown.page.account.id);
-    const params = new URLSearchParams(search);
+    const params = contributionParams ?? new URLSearchParams(search);
     const selected = params.getAll('booksBy');
     const author = !view && selected.length === 1 ? profileAuthor(publicOverview) : undefined;
     const bookCredits =
