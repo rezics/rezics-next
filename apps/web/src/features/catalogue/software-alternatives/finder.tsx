@@ -343,6 +343,7 @@ export default function Finder(props: Props) {
         ) : (
           <Decision
             list={list}
+            startWithList={props.direct && list.chosen?.release !== id}
             locale={locale}
             licenseLabel={props.licenseLabel}
             viewer={props.viewer}

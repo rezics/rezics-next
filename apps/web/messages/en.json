@@ -17746,6 +17746,7 @@
   "software_choice_remove": "Remove",
   "software_choice_replace": "Replace my choice",
   "software_choice_requirements": "Requirements changed. Review this file.",
+  "software_choice_review": "Review file choice",
   "software_choice_saved": "Previous choice",
   "software_choice_scope": "Keep up to four releases in this tab.",
   "software_choice_selected": "Chosen file",
