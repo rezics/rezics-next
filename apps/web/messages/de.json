@@ -21956,5 +21956,18 @@
   "rating_visibility": "Sichtbarkeit der Bewertung",
   "rating_keep_visibility": "Sichtbarkeit beibehalten (neue Bewertungen sind privat)",
   "rating_public_loading": "Öffentliche Bewertungen werden geladen…",
-  "rating_public_unavailable": "Öffentliche Bewertungen sind nicht verfügbar."
+  "rating_public_unavailable": "Öffentliche Bewertungen sind nicht verfügbar.",
+  "feeds_lettersdesk_choose": "Autoren wählen",
+  "feeds_lettersdesk_hint": "Wähle Autoren für diese Leseliste. Neue Abos bleiben unter Autoren-Updates. Deine Follows und E-Mails bleiben unverändert.",
+  "feeds_lettersdesk_subscribed": "Deine Abos",
+  "feeds_lettersdesk_empty": "Keine weiteren gefolgten Autoren auf dieser Seite.",
+  "feeds_lettersdesk_subscribe": "{count} abonnieren und lesen",
+  "feeds_lettersdesk_begin": "Leseliste öffnen ({count})",
+  "feeds_lettersdesk_title": "Als Nächstes",
+  "feeds_lettersdesk_add": "Zu „Als Nächstes“ hinzufügen",
+  "feeds_lettersdesk_remove": "Aus „Als Nächstes“ entfernen",
+  "feeds_lettersdesk_session": "Nur für diese Leseliste, in Auswahlreihenfolge. Ein Autorenwechsel oder Neuladen leert die Liste.",
+  "feeds_lettersdesk_except": "Beiträge mit Stern oder unter „Als Nächstes“ sind nicht vorausgewählt. Nur ausgewählte Beiträge werden als gelesen markiert.",
+  "feeds_lettersdesk_outside": "Zuletzt geöffnet · Außerhalb dieser Ergebnisse",
+  "feeds_lettersdesk_opened": "Zuletzt geöffnet"
 }

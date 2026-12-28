@@ -21956,5 +21956,18 @@
   "rating_visibility": "評分可見範圍",
   "rating_keep_visibility": "保留目前的可見範圍（新評分預設為私人）",
   "rating_public_loading": "正在載入公開評分…",
-  "rating_public_unavailable": "無法查看公開評分。"
+  "rating_public_unavailable": "無法查看公開評分。",
+  "feeds_lettersdesk_choose": "選擇作者",
+  "feeds_lettersdesk_hint": "選擇這次想讀的作者。新訂閱會保留在作者動態中，不影響追蹤或電子郵件設定。",
+  "feeds_lettersdesk_subscribed": "我的訂閱",
+  "feeds_lettersdesk_empty": "本頁沒有其他已追蹤的作者。",
+  "feeds_lettersdesk_subscribe": "訂閱 {count} 位並閱讀",
+  "feeds_lettersdesk_begin": "開啟佇列（{count}）",
+  "feeds_lettersdesk_title": "接著讀",
+  "feeds_lettersdesk_add": "加入接著讀",
+  "feeds_lettersdesk_remove": "從接著讀移除",
+  "feeds_lettersdesk_session": "僅限本次佇列，依選取順序排列。切換作者或重新載入頁面會清空清單。",
+  "feeds_lettersdesk_except": "星號和接著讀中的貼文預設不勾選。只有勾選的貼文會標為已讀。",
+  "feeds_lettersdesk_outside": "上次開啟 · 不在目前結果中",
+  "feeds_lettersdesk_opened": "上次開啟"
 }

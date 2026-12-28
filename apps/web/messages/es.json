@@ -21956,5 +21956,18 @@
   "rating_visibility": "Visibilidad de la valoración",
   "rating_keep_visibility": "Mantener la visibilidad actual (privada para nuevas valoraciones)",
   "rating_public_loading": "Cargando valoraciones públicas…",
-  "rating_public_unavailable": "Las valoraciones públicas no están disponibles."
+  "rating_public_unavailable": "Las valoraciones públicas no están disponibles.",
+  "feeds_lettersdesk_choose": "Elegir autores",
+  "feeds_lettersdesk_hint": "Elige autores para esta cola. Las nuevas suscripciones se guardan en Novedades de autores. No se modifican tus seguimientos ni tu correo.",
+  "feeds_lettersdesk_subscribed": "Tus suscripciones",
+  "feeds_lettersdesk_empty": "No sigues a más autores en esta página.",
+  "feeds_lettersdesk_subscribe": "Suscribirme a {count} y leer",
+  "feeds_lettersdesk_begin": "Abrir cola ({count})",
+  "feeds_lettersdesk_title": "A continuación",
+  "feeds_lettersdesk_add": "Añadir a «A continuación»",
+  "feeds_lettersdesk_remove": "Quitar de «A continuación»",
+  "feeds_lettersdesk_session": "En orden de selección para esta cola. Cambiar de autores o recargar la página vacía la lista.",
+  "feeds_lettersdesk_except": "Las publicaciones con estrella y las de «A continuación» empiezan sin seleccionar. Solo se marcarán como leídas las seleccionadas.",
+  "feeds_lettersdesk_outside": "Última publicación abierta · Fuera de estos resultados",
+  "feeds_lettersdesk_opened": "Última publicación abierta"
 }

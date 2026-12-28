@@ -21956,5 +21956,18 @@
   "rating_visibility": "평가 공개 범위",
   "rating_keep_visibility": "현재 공개 범위 유지(새 평가는 비공개)",
   "rating_public_loading": "공개 평가를 불러오는 중…",
-  "rating_public_unavailable": "공개 평가를 볼 수 없습니다."
+  "rating_public_unavailable": "공개 평가를 볼 수 없습니다.",
+  "feeds_lettersdesk_choose": "작가 선택",
+  "feeds_lettersdesk_hint": "이 목록에서 읽을 작가를 고르세요. 새 구독은 작가 소식에 남습니다. 팔로우와 이메일은 바뀌지 않습니다.",
+  "feeds_lettersdesk_subscribed": "내 구독",
+  "feeds_lettersdesk_empty": "이 페이지에 팔로우하는 다른 작가가 없습니다.",
+  "feeds_lettersdesk_subscribe": "{count}명 구독하고 읽기",
+  "feeds_lettersdesk_begin": "목록 열기({count})",
+  "feeds_lettersdesk_title": "다음에 읽기",
+  "feeds_lettersdesk_add": "다음에 읽기에 추가",
+  "feeds_lettersdesk_remove": "다음에 읽기에서 삭제",
+  "feeds_lettersdesk_session": "이 목록에서 고른 순서대로 표시합니다. 작가를 바꾸거나 새로고침하면 목록이 지워집니다.",
+  "feeds_lettersdesk_except": "별표와 다음에 읽기 글은 처음에는 선택되지 않습니다. 선택한 글만 읽음으로 표시합니다.",
+  "feeds_lettersdesk_outside": "마지막으로 연 글 · 이 결과에 없음",
+  "feeds_lettersdesk_opened": "마지막으로 연 글"
 }

@@ -93,10 +93,30 @@ The author picker opens the full archive, including unsubscribe for an unavailab
 
 ### Reading queue
 
+[Choose authors](../apps/web/src/feeds/choose-writers.tsx) combines current subscriptions
+with paged Following accounts from Channels. Resolve handles from account IDs.
+Allow selections across pages. Confirm the number of new subscriptions and add them
+in one versioned preferences write within the existing limit of 16. Preserve every
+unselected subscription and saved place. An existing subset needs no write. Apply
+the chosen subset in subscription order before the queue merges or searches posts.
+
+**Up next** holds up to eight exact post references in pick order across queue pages,
+searches and filters. Recheck the current directory, author list and opening on each
+step, including Back. Keep an unavailable step removable without displaying old text.
+Opening, stepping and removing leave read marks, stars and places alone. Retain the
+sequence and search position in the router return for the same reader, locale,
+history entry and ordered subscriptions. Changing author groups or reloading the
+page starts fresh. [Why a short list?](research/product-visits/lettersdesk.md)
+
+On return, match the exact post key. If it left the results, check it independently
+within the author scope and show it separately under **Last opened**. Keep it out
+of page selection and cursor calculations. If access fails, offer retry without a
+cached title or excerpt.
+
 [Reading queue](../apps/web/src/feeds/reading-queue.tsx) combines the current subscriptions
 oldest first. Open a discussion and return to the same selection. **Mark read** changes
 only that post. In **Unread**, **Select page** offers up to 15 actual openings for review. Start
-with unread, unstarred posts checked. Commit only the final checked keys in one
+with unread posts checked except stars and **Up next**. Commit only the final checked keys in one
 transaction after confirming the count. Leaving the page discards the selection.
 Keep changed rows in place for individual reversal. Reapply the filter on the next
 read. **Read** finds marked posts again for **Mark unread**. Opening a post, moving a

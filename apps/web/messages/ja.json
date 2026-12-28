@@ -21956,5 +21956,18 @@
   "rating_visibility": "評価の公開範囲",
   "rating_keep_visibility": "現在の公開範囲を維持（新規は非公開）",
   "rating_public_loading": "公開評価を読み込んでいます…",
-  "rating_public_unavailable": "公開評価を表示できません。"
+  "rating_public_unavailable": "公開評価を表示できません。",
+  "feeds_lettersdesk_choose": "著者を選ぶ",
+  "feeds_lettersdesk_hint": "今回読む著者を選びます。新しい購読は著者の更新情報に残ります。フォローやメールには影響しません。",
+  "feeds_lettersdesk_subscribed": "購読中",
+  "feeds_lettersdesk_empty": "このページにほかのフォロー中の著者はいません。",
+  "feeds_lettersdesk_subscribe": "{count} 人を購読して読む",
+  "feeds_lettersdesk_begin": "キューを開く（{count}）",
+  "feeds_lettersdesk_title": "次に読む",
+  "feeds_lettersdesk_add": "「次に読む」に追加",
+  "feeds_lettersdesk_remove": "「次に読む」から削除",
+  "feeds_lettersdesk_session": "このキューで選んだ順に並びます。著者の変更や再読み込みでリストが消えます。",
+  "feeds_lettersdesk_except": "スター付きと「次に読む」の投稿は初めは未選択です。チェックした投稿だけが既読になります。",
+  "feeds_lettersdesk_outside": "最後に開いた投稿 · 今回の結果に含まれません",
+  "feeds_lettersdesk_opened": "最後に開いた投稿"
 }

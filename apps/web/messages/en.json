@@ -21956,5 +21956,18 @@
   "rating_visibility": "Rating visibility",
   "rating_keep_visibility": "Keep current visibility (private for new ratings)",
   "rating_public_loading": "Loading public ratings…",
-  "rating_public_unavailable": "Public ratings are unavailable."
+  "rating_public_unavailable": "Public ratings are unavailable.",
+  "feeds_lettersdesk_choose": "Choose authors",
+  "feeds_lettersdesk_hint": "Pick authors for this queue. New subscriptions stay in Author updates. Your follows and email won’t change.",
+  "feeds_lettersdesk_subscribed": "Your subscriptions",
+  "feeds_lettersdesk_empty": "No other followed authors on this page.",
+  "feeds_lettersdesk_subscribe": "Subscribe to {count} and read",
+  "feeds_lettersdesk_begin": "Open queue ({count})",
+  "feeds_lettersdesk_title": "Up next",
+  "feeds_lettersdesk_add": "Add to Up next",
+  "feeds_lettersdesk_remove": "Remove from Up next",
+  "feeds_lettersdesk_session": "Read in the order you choose. The list clears on reload or when you switch authors.",
+  "feeds_lettersdesk_except": "Stars and Up next start unchecked. Only checked posts will be marked read.",
+  "feeds_lettersdesk_outside": "Last opened · Outside these results",
+  "feeds_lettersdesk_opened": "Last opened"
 }

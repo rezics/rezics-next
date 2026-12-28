@@ -15,6 +15,11 @@ Check the handle, especially when two writers use the same name. **Subscribe** k
 writer’s original posts here. Use **Find account** to add another. You can subscribe to up to
 16 authors. This sends no email.
 
+To read several writers together, open **Choose authors**. Pick from your subscriptions
+and the accounts you follow. Check the number of new subscriptions before confirming.
+This opens **Unread** for just those writers. Your other subscriptions stay in place.
+Choose **All authors** to include them again.
+
 Choose **Catch up** from the author menu or return to **Author updates**. You’ll see up
 to two writers at a time. Open the next post after your saved place, or the first post
 if you haven’t chosen a place yet. Use Back to return. Choose **Save my place** beside
@@ -36,6 +41,17 @@ with the oldest available posts across your subscriptions, including posts befor
 your saved places. Open a title, go Back and choose **Mark read**. The row stays
 there so you can undo it. Next time, find it under **Read**. Choose **Mark unread**
 to put it back. Neither action moves your saved place.
+
+Choose **Up next** beside up to eight posts in the order you want to read them.
+You can switch pages or filters as you pick. Open **Up next** at the bottom of the queue,
+then open the title to read the full post. Go Back to the same step. **Previous**
+and **Next** move between previews. **Remove** takes a post off this list.
+None of these steps mark a post read.
+
+Choose **Back to queue** to return to your filter and search. If a post you
+opened has left the results, look above them for **Last opened**. Changing the
+author group, leaving this queue or reloading the page clears **Up next**.
+Star anything you want to find another day.
 
 Choose **Changed** to review posts edited since you marked them read in this
 browser. Choose a writer in **Search options** and press **Search** to check
@@ -86,7 +102,7 @@ leaves your marks and saved places alone. **Refresh** restarts the search.
 **Back to queue** restores the list and page where you started searching.
 
 To catch up on several posts, open **Unread** and choose **Select page**. Check the titles and handles.
-Unread posts start checked unless starred. Clear anything you want to leave unread.
+Unread posts start checked except stars and posts in **Up next**. Clear anything you want to leave unread.
 Confirm the count at the bottom or cancel. The next page needs its own selection.
 
 Stars and read marks are separate for each account in this browser. They survive a reload
