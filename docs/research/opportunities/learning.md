@@ -181,6 +181,8 @@ Links follow edits. Missing links cannot flag a change. [Instrumentl](https://he
 offers a team library. [Grantable](https://grantable.co/pricing) lists a free plan and a $50/month
 Starter plan for a broader workflow.
 
+Use [`review.ts corrections`](../../../examples/agents/README.md#review-a-week-a-source-or-a-correction) for a read-only pass.
+
 ### Recall why a supervisor changed direction
 
 **Direct.** [Doctoral students](https://www.reddit.com/r/PhD/comments/1r2vaaz/)
@@ -492,7 +494,7 @@ stay behind and omitted targets may leave readable names. Keep a
 
 ### Keep my first impression without restoring a wrong quotation
 
-**Combine.** [A 微信读书 user](https://sspai.com/post/91586) separates
+**Direct.** [A 微信读书 user](https://sspai.com/post/91586) separates
 quotations from personal responses and revises the latter before writing.
 [Another reader](https://forum-zh.obsidian.md/t/topic/27520) reports losing
 additions on refresh. In an unshared notebook put an invented transcription
@@ -573,7 +575,7 @@ survive a change in meaning. Stop if a dated local copy is quicker.
 
 ### Follow up on two sources that still disagree
 
-**Combine.** A [community directory](https://everythingmorgantown.org/how-it-works/)
+**Direct.** A [community directory](https://everythingmorgantown.org/how-it-works/)
 documents two live pages giving 3:25 and 3:30 as closing time. Its
 [operator](https://everythingmorgantown.org/about/) pays the running costs.
 Automated link checks cannot settle the discrepancy.
@@ -584,4 +586,6 @@ keep the competing facts in Finding. Mark both for review. Give one a date.
 Tomorrow check **Next checks** and **Set a date**. Can a substitute recover
 both pages after one title changes? Confirm the fact directly with the
 responsible party before changing a public listing. Keep [Calc](https://help.libreoffice.org/latest/en-US/text/scalc/01/func_today.html)
-when the desk needs automatic overdue highlighting.
+when the desk needs continuously updated highlighting.
+
+With the [`sources`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, surface overdue and unscheduled references on the chosen date. Confirm the disputed fact with the venue.

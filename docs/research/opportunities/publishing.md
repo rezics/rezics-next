@@ -65,6 +65,8 @@ and duplicate labels. Copy the cells without headers to a Word table and
 Review each paragraph. The author still judges the wording.
 Keep Word for delivery unless another book exposes a repeated conversion error.
 
+With the [`descriptions`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, validate the two text columns and emit tab-separated paragraphs. Check the image and final Word file.
+
 ### Keep a Japanese name and its intended reading together
 
 **Direct.** [A novelist](https://syosetu.com/bbstopic/top/topicid/4248/) could add a reading
@@ -130,7 +132,7 @@ Without prior evidence, a match cannot establish approval. Relink in InDesign.
 
 ### Remember which museum still needs a publication copy
 
-**Combine.** [Troyes museums](https://musees-troyes.com/wp-content/uploads/2025/02/conditions-reproduction.pdf#page=1)
+**Direct.** [Troyes museums](https://musees-troyes.com/wp-content/uploads/2025/02/conditions-reproduction.pdf#page=1)
 describe a publication copy for print and page details for web use.
 [Musée Wittert](https://www.wittert.uliege.be/cms/c_11785659/fr/wittert-commander-/-publier-une-reproduction)
 distinguishes several uses. A press coordinator can record each confirmed promise in
@@ -139,6 +141,8 @@ and format. Record dispatch only after sending separately. Reopen at the web lau
 with the print copy already sent. Would a press avoid paying twice for overseas mail?
 Keep flagged email if it identifies the same outstanding request as quickly. Notes does
 not verify delivery.
+
+With the [`dispatch`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, list publication promises without a recorded dispatch. Verify consent and actual delivery.
 
 ## Check a correction in context
 
@@ -193,7 +197,7 @@ spreadsheet if that settles the question. Use a typeset proof for illustrated sp
 
 ### Decide which print size to bring back
 
-**Combine.** [One artist's convention guide](https://kimposed.com/blogs/behind-the-scenes/artist-alley-tips-for-your-first-con)
+**Direct.** [One artist's convention guide](https://kimposed.com/blogs/behind-the-scenes/artist-alley-tips-for-your-first-con)
 recommends a tally by print. [GoodsBar](https://goodsbar.shop/en/resources/artist-alley-checklist/)
 includes closing stock in event preparation. [Conventory](https://www.conventory.com/)
 lists a $45 annual offer for sales and inventory tracking. A retrospective tally has a
@@ -202,7 +206,7 @@ smaller job.
 Try a [private table](../../knowledge/research-table.md#ask-a-question-about-each-source)
 after the show. Enter one design and size per row. Record the event in Source and
 counts for Packed, Sold, Given away and Returned. Put exceptions in Finding. Check
-the four figures against the physical stock by hand. With twelve packed, seven sales,
+the calculated balance against the physical stock. With twelve packed, seven sales,
 one gift and three returned, find the missing print before choosing how many to bring.
 A torn display print can explain the difference.
 
@@ -210,6 +214,8 @@ At the next event, compare [the same size across dates](../../knowledge/research
 Check zero sales separately from missing tallies. Keep point of sale, receipts and
 stock changes with the artist's existing process. Stop if the second entry costs more
 time than reviewing that system's report.
+
+With the [`stock`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, calculate the unaccounted stock per row. Explain damage or losses before ordering.
 
 ## Before sending a sticker sheet to print
 
@@ -255,6 +261,8 @@ Count time spent coding and checking the next sample against [LibreOffice Compar
 Keep the publisher's normal process if formatting takes longer than the review.
 The comparison provides neither anonymous assessment nor a quality score.
 
+With the [`excerpts`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, convert paired rows to Dialogue Markdown. Check prompt differences before assessing translations.
+
 ## Check the scope of a typesetting quote
 
 ### Count a submitted passage with two pricing rules
@@ -278,7 +286,7 @@ a clean copy and checking twice saves no revision.
 
 ### Check a shared rule in both books
 
-**Combine.** [Onyx Path](https://theonyxpath.com/its-in-the-cards-monday-meeting-notes/)
+**Direct.** [Onyx Path](https://theonyxpath.com/its-in-the-cards-monday-meeting-notes/)
 describes corrections that failed to reach finished files. Changing a
 [DriveThruRPG print file](https://help.drivethrupartners.com/hc/en-us/articles/12780799946647-Publishing-Partner-Conduct-Guidelines)
 can pause sales of that format and require another proof. In a private
@@ -290,6 +298,8 @@ fields by **Missing** and choose [Any missing](../../knowledge/research-table.md
 **All missing** hides that failure. Keep assigned checks or
 [InDesign comments](https://helpx.adobe.com/indesign/desktop/collaborate-and-review/share-and-collaborate/import-pdf-comments.html)
 if they catch it as quickly.
+
+With the [`proof`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, find a missing second proof in either book. Inspect the actual pages.
 
 ### Catch a duplicate comic page under the right filename
 
@@ -320,6 +330,8 @@ entry leaves the old name intact. Filter to Print and
 [export Current results](../../knowledge/research-table.md#send-selected-columns)
 with Title alone. Verify all 13 credits on the proof. Stop on any disclosure
 or if the original export is as easy to reconcile.
+
+With the [`credits`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, build a names-only draft from explicit print choices in the latest return. Review consent and proof.
 
 ### Catch a seventh chapbook poem in a collection
 
@@ -374,6 +386,8 @@ two returns but neither now matches. Check XL against the list of planned
 sizes. A missing tester creates no blank record. Ask the designer to check
 fit separately. Stay with the existing call sheet if it finds both needs.
 
+With the [`gauge`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare returns against the entire size plan. Separate untried sizes from outdated samples. Judge fit.
+
 ## Choose a replacement material
 
 ### Check whether the next fabric keeps the pattern visible
@@ -412,7 +426,7 @@ attendance. Keep a layout-aware indexing tool for pagination.
 
 ### Verify a missing bonus after the buyer corrects the show
 
-**Combine.** In a [Taiwan Doujin Center exchange](https://www.doujin.com.tw/books/info/8509), one buyer
+**Direct.** In a [Taiwan Doujin Center exchange](https://www.doujin.com.tw/books/info/8509), one buyer
 corrected the show from CWT34 to CWT33. The seller explained that
 the earlier bundle included a folder. The discussion does not
 establish that a replacement changed hands.
@@ -424,3 +438,5 @@ to compare what the offer promised with what the buyer reports.
 Check the show before filling a blank. Both buyers report a card.
 Only A warrants a folder check. Keep the original thread if it
 settles that question just as quickly.
+
+With the [`claims`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare promised and reported bundles. Verify the show and actual receipt.

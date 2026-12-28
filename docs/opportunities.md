@@ -2,6 +2,10 @@
 
 **[Browse every case by person and task](research/index/opportunities.md)** or
 **[open a searchable Research table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)**.
+[Follow the handoffs](research/index/handoffs.md) to see which steps an agent can now finish and
+where a person still needs to make a choice. Try [cross-volume checks](../examples/opportunities/writing.md#check-terms)
+or [compare local files](../examples/opportunities/worksheets.md).
+
 Start with a group already doing the work. What can the next person recover after a
 version, deadline or audience changes? [Try a small example](../examples/opportunities/README.md)
 with material you control.
@@ -30,7 +34,7 @@ reason to stop. The label describes the **specific task** in this revision.
 | Fit | What a practitioner can try |
 | --- | --- |
 | **Direct** | Follow an existing action to the stated result with eligible records and access. |
-| **Combine** | Carry a decision between tools, a template or another person. Check what must be copied or decided by hand. |
+| **Combine** | Use the linked tools together. Check the file, external action or transfer still required after automation. |
 | **Gap** | Try the part that works. A named missing step prevents the full result. |
 | **Gated** | Check the owning decision before considering a trial. Public availability is closed or undecided for the requested operation. |
 

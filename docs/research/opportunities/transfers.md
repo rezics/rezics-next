@@ -338,6 +338,8 @@ with the pictures reversed and record “blue then red”. Only the text can
 reveal the swap. Inspect the preview before ordering. Keep screenshots if
 they work as quickly. Neither method restores a layout automatically.
 
+With the [`album`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare selected photo sequences by stop code. Review the recreated layout before ordering.
+
 ## Check what an old shelf meant
 
 ### Recover a favourite after clearing out the print copy

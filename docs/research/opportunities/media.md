@@ -27,6 +27,8 @@ Repeat the series around a special or film and note the episode ranges. Link the
 A club might sponsor updates each season. Give a newcomer only that link.
 Can they resume at the intended episode without treating the list as viewing history?
 
+With the [`orders`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, derive both orders from one list of occurrences. Choose the intended chronology before saving.
+
 ### Trace a franchise across formats
 
 **Direct.** A [Chinese community extension](https://bgm.tv/m/topic/group/437784)
@@ -427,7 +429,7 @@ when cover images or more than 200 records matter. A negative result covers this
 
 ### Find the copy still missing its inserts
 
-**Combine.** [Collectors want a list of missing parts](https://www.reddit.com/r/gamecollecting/comments/febc07).
+**Direct.** [Collectors want a list of missing parts](https://www.reddit.com/r/gamecollecting/comments/febc07).
 One [Dreamcast collector](https://www.reddit.com/r/dreamcast/comments/rgrq3q) wanted the paper
 spine strips. [Game Collection Master](https://booth.pm/ja/items/9329812) advertises a
 ¥980 spreadsheet recording boxes, manuals and strips.
@@ -438,6 +440,8 @@ Put the release in Source. Add one choice per part with Present, Missing and Unv
 Filter by missing manual and open the exact Copy before ordering. Return to the table
 by hand when it arrives. An [insert might never have been supplied](https://www.reddit.com/r/SegaSaturn/comments/15bf0vr).
 Check two regional issues. Stay with the collector's existing sheet if the second entry adds work.
+
+With the [`inserts`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, list every missing or unverified insert per copy. Check the regional packaging.
 
 ### Locate the badge that is still available to trade
 
@@ -689,6 +693,8 @@ outside the table. [Export only confirmed fix titles](../../knowledge/research-t
 to the editor. Recheck after a new delivery. Stop on any false claim,
 spoiler or extra work over [the usual rerun](https://support.testrail.com/hc/en-us/articles/16081372340628-Rerunning-test-cases).
 
+With the [`retests`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, match issue and build and extract only baseline titles with a unique pass. Review evidence before announcing.
+
 ### Keep the ending artwork out of a game demo
 
 **Direct.** [A studio](https://itch.io/post/10283062) removed an unintended
@@ -776,7 +782,7 @@ Repeat at the next fair. Stop on a false credit or if
 
 ### Check whether one actor can voice two recurring roles
 
-**Combine.** [Dubbing director Yova Turnes](https://www.doblajevideojuegos.es/blog/entrevista-a-yova-turnes-director-de-doblajevideojuegos-en-la-revista-fase-extra/)
+**Direct.** [Dubbing director Yova Turnes](https://www.doblajevideojuegos.es/blog/entrevista-a-yova-turnes-director-de-doblajevideojuegos-en-la-revista-fase-extra/)
 describes keeping one actor's roles apart in a scene. [André Rinaldi](https://www.wdnbr.com/2023/06/as-dificuldades-da-direcao-para-dublagem.html)
 reads ahead in manga while waiting for episodes.
 
@@ -827,7 +833,7 @@ if the extra handoff saves no corrections. Check the actual host separately.
 
 ### Count reprints when a card back changes
 
-**Combine.** [Another Gate’s designers](https://note.com/anothergatetcg/n/n7792ea3650db#16a0f889-054b-467a-8382-53c558f20393) reported around twenty
+**Direct.** [Another Gate’s designers](https://note.com/anothergatetcg/n/n7792ea3650db#16a0f889-054b-467a-8382-53c558f20393) reported around twenty
 cards to revise. [A designer](https://www.reddit.com/r/BoardgameDesign/comments/1r145ip/comment/o4xqyg0/) gives identical copies one code.
 In [Research table](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
 start with the last physically checked deck. Use Source for the design code.
@@ -835,15 +841,17 @@ Record front, back and number of copies. Two cards called Ferry have
 codes `007` and `7`. Print two of the former and one of the latter.
 
 Next time change the back of `007` and increase `7` to two. Compare by
-Source. Two changes mean **three** double-sided prints. Check the unchanged
-quantity of `007` in **Edit record**. Verify sleeves before applying. Applying
+Source. Two changes mean **three** double-sided prints. The report includes the unchanged
+quantity of `007`. Check it in **Edit record**. Verify sleeves before applying. Applying
 early hides a missed replacement on the next import. Keep layout and proofing
 in the design tool. In the [practice deck](../../../examples/opportunities/follow-up/README.md#a-deck-with-a-changed-back),
 a later blank back needs confirmation. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
 
+With the [`reprints`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compute print and removal quantities for changed faces and counts. Check sleeves before updating stock.
+
 ### Reset one game box for a second campaign
 
-**Combine.** [Players have bought a second box](https://www.reddit.com/r/Gloomhaven/comments/1iuheni/comment/mfjuj6w/) to avoid repeated
+**Direct.** [Players have bought a second box](https://www.reddit.com/r/Gloomhaven/comments/1iuheni/comment/mfjuj6w/) to avoid repeated
 sorting. [Others like the shortage](https://www.reddit.com/r/Gloomhaven/comments/1socfjn/comment/ogs7yhl/) when a party holds the cards.
 Try this only for independent campaigns. Number each piece. Record the
 intended location for each campaign and a third text field for its last
@@ -855,6 +863,8 @@ Ivo then buys the salve and packs the rope by mistake. Compare Packed
 against A. Give the salve to Rin and put the rope back. Comparing A
 and B alone misses the rope. Stop if numbered bags work as well or if
 maintaining the locations would mean duplicating the whole campaign.
+
+With the [`campaign`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare packed positions against one chosen campaign. Verify actual contents and any intended shortage.
 
 ## Choose a recording to keep
 
@@ -927,6 +937,8 @@ can hide a conflict. Review the evidence and both proposals separately.
 Next batch, [compare the two releases](../../catalogue/music.md#compare-two-track-lists).
 Check the shorter download still omits the song. Keep the band's notice
 alone if it answers the question.
+
+With the [`tracks`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, preview all moves on one pressing and identify remaining collisions. Verify intentional ties on the disc.
 
 ## Recover a listening queue
 

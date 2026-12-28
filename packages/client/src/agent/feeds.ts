@@ -62,6 +62,12 @@ function card({ id, source, key, occurredAt, summary, destination }: FeedItem) {
     source,
     kind: key.kind,
     occurredAt,
+    ...(source === 'following' &&
+    (destination.kind === 'post' || destination.kind === 'thread') &&
+    'createdAt' in summary &&
+    typeof summary.createdAt === 'string'
+      ? { createdAt: summary.createdAt }
+      : {}),
     title: preview('label' in summary ? (summary.label?.value ?? null) : destination.title, 160),
     destination: {
       kind: destination.kind,

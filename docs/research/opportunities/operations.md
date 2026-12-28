@@ -123,6 +123,10 @@ on name alone. The proposal awaits review. Prefer
 [OpenRefine](https://openrefine.org/docs/manual/wikibase/reconciling)
 for bulk Wikibase matching.
 
+With the [`bands`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare supplied identifiers by stable archive code. Read all available relation pages and resolve namesakes.
+
+Use [`review.ts claims`](../../../examples/agents/README.md#review-a-week-a-source-or-a-correction) for a read-only pass.
+
 ### Flag a source change for the next editor
 
 **Direct.** A [MusicBrainz API user](https://community.metabrainz.org/t/is-it-possible-to-get-an-updated-at-field-for-an-entity/778726)
@@ -297,16 +301,18 @@ answers as quickly.
 
 ### Test a street photograph's date against two buildings
 
-**Combine.** [Gwulo's study of Pedder Street](https://gwulo.com/media/19490)
+**Direct.** [Gwulo's study of Pedder Street](https://gwulo.com/media/19490)
 uses buildings completed in 1924 and a hotel fire in early 1926 to
 narrow the date of a Hong Kong photograph. In a Worlds draft use your own
 street sketch from a published Post map. Set one marker's **Visible from**
 to 1924 and a second's **Visible through** to 1925. In
 [Preview → Compare reader views](../../../apps/web/src/atlas/studio.md#compare-reader-views)
 choose **Markers**. Clear **Only visibility changes**. Compare 1923 with
-1925, then 1925 with 1926. A historian must judge the overlap.
+1925, then 1925 with 1926. A historian checks the building identities behind the bounds.
 Try a second photograph with an unknown demolition date. Stop on a
 false exact year or if [Gwulo's map](https://gwulo.com/node/61708) suffices.
+
+With the [`years`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, intersect supplied date intervals without inventing missing bounds. Establish the identity of each building.
 
 ### Match two distances on one sign to the right trails
 
@@ -354,6 +360,8 @@ Repeated records for the same date need human review. Keep the
 [library's own process](https://libguides.uark.edu/almaprimo/missing) if it already follows each disappearance.
 The table cannot decide when a library should replace the book.
 
+With the [`searches`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, match barcode and loss date. Treat another loss as a new search. Verify branch and shelf.
+
 ### Identify a tape segment after two interviews swap endings
 
 **Combine.** [Pittsburgh's coordinator](https://saaers.wordpress.com/2024/10/22/revealing-voices-oral-history-digitization-and-access-a-challenge-worth-tackling/) describes 304 cassettes
@@ -372,6 +380,8 @@ and their preceding text. If the headings changed places, choose the
 correct passage before updating. Listen again. Stop if the vendor's
 quality sheet is faster or if the pieces lack stable identifiers.
 Keep files and access decisions with the archive.
+
+With the [`tape`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare both assignment and play position by side and segment. Listen for continuity.
 
 ## Match a physical change to a list
 
@@ -393,6 +403,8 @@ Verify orders and live offers in the seller tools. Compare again two days
 later. Can another clerk spot a blank quantity and a reused code?
 Keep [Calc](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html?DbPAR=CALC&System=WIN) with text keys if it handles the same exceptions as quickly.
 
+With the [`listings`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare shelf quantities against a seller report without applying it. Check live listings and orders.
+
 ### Rewrite directions around a moved museum stop
 
 **Combine.** [VoiceMap](https://docs.voicemap.me/tour-publishers/indoor-tours/) puts indoor directions and the optional
@@ -408,3 +420,5 @@ Its note keeps the original wording. Check both scripts. A now offers C,
 C leads to B and B leads to D. Walk the route. Keep the [publisher’s test
 sheet](https://docs.voicemap.me/tour-publishers/testing/) if it catches those three edits as quickly. A successful return
 to the entry cannot establish that a room is accessible.
+
+With the [`directions`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compute the changed successor for each collection occurrence. Check both scripts and walk the route.

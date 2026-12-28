@@ -1,10 +1,10 @@
 # A private research table in Notes
 
 Open **Research table** from [Notes](../products/personal/knowledge.md).
+[Run local checks](../../examples/opportunities/worksheets.md) on a backup or spreadsheet.
 Choose a name under **My tables** to continue, or use **New table** to start a project.
 **Temporary table** lets you work without saving a project. Add a record, define
-a property, import rows or open a JSON backup. Opening a file always starts a
-temporary copy. To keep the work, choose a destination and confirm the name.
+a property, import rows or open a JSON backup. A file opens as a temporary copy. Choose a location and name to keep it.
 
 ## Keep a working table
 
@@ -28,8 +28,7 @@ temporary copy. To keep the work, choose a destination and confirm the name.
    in any location are independent. Check the name and location before confirming
    deletion. It removes the entire table permanently.
 
-This browser remembers the account list when storage allows. Elsewhere open
-**In my account** and check the ID. Offline edits to an open account table
+Account lists may be cached. Elsewhere check the ID in **In my account**. Offline edits to an open account table
 stay in this tab. Reconnect and wait for **Saved** or keep a device copy or
 a private [JSON backup](#keep-the-whole-table) before closing.
 

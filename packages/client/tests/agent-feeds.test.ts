@@ -165,7 +165,7 @@ test('private Following advances a sparse page once and preserves the exact repl
     summary: {
       id: postId,
       threadId,
-      createdAt: asOf,
+      createdAt: '2026-01-01T00:00:00.000Z',
       title: 'Night Train',
       excerpt: 'Where was the first edition printed?',
       viewerReaction: 'upvote',
@@ -210,6 +210,7 @@ test('private Following advances a sparse page once and preserves the exact repl
         source: 'following',
         kind: 'post',
         occurredAt: asOf,
+        createdAt: reply.summary.createdAt,
         title: reply.summary.title,
         excerpt: reply.summary.excerpt,
         destination,

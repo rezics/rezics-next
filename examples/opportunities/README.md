@@ -7,6 +7,10 @@ up to four editable properties and saved views. Start with a blank file or pract
 [revising a list](#correct-a-list-after-someone-leaves) with fictional records.
 No account, public catalogue entry or particular source site is needed to open a file.
 
+For repeat work, [run a worksheet](worksheets.md), [prepare an author review](writing.md)
+or [inspect saved exports](exports/README.md). The [task directory](../../docs/research/index/handoffs.md)
+identifies the decision that remains with the person doing the work.
+
 ## Open a starter
 
 Download the raw JSON for one example. In **Products → Imports**, search for the filename,

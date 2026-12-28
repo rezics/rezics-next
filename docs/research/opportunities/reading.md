@@ -321,7 +321,7 @@ Do not assume a friends-only audience or list an unwanted work to get a rating c
 
 ### Track advance review commitments
 
-**Combine.** [Advance readers ask for a tracking template](https://www.reddit.com/r/NetGalleyCommunity/comments/1w7r3vd/tracking_your_netgalley_arcs_give_me_your_tips/).
+**Direct.** [Advance readers ask for a tracking template](https://www.reddit.com/r/NetGalleyCommunity/comments/1w7r3vd/tracking_your_netgalley_arcs_give_me_your_tips/).
 [One had 36 hours until publication](https://www.reddit.com/r/NetGalleyCommunity/comments/1ssp6wz)
 and a month until archive. [NetGalley](https://netgalley.zendesk.com/hc/en-us/articles/44391810194327-Is-there-a-deadline-to-read-and-review-books-on-NetGalley)
 distinguishes file expiry, archive and preferred posting time. It sets no general
@@ -338,6 +338,8 @@ Compare two weeks with the reader's existing approval dashboard.
 [ShelfControl](https://www.shelfcontrolapp.com/) advertises tracking by format and daily
 workload. A reader managing several outlets might only need the dates.
 Stop if they need automatic scheduling, embargo checks or submission.
+
+With the [`dates`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, separate overdue, due, future and undated commitments. Confirm which promises changed.
 
 ## Keep a place inside a chapter
 
@@ -380,7 +382,7 @@ That distinct need remains open here.
 
 ### Check a reading bingo card
 
-**Combine.** [A reader built a card tracker](https://www.reddit.com/r/Fantasy/comments/1u4s821)
+**Direct.** [A reader built a card tracker](https://www.reddit.com/r/Fantasy/comments/1u4s821)
 with spare books and repeat-author warnings. The [2026 challenge](https://www.reddit.com/r/Fantasy/comments/1s9n3e6/official_rfantasy_2026_book_bingo_challenge/)
 allows exceptions for some pairs. A [StoryGraph host](https://app.thestorygraph.com/reading_challenges/20581b14-1e2a-44ba-9103-fc907ce38ad0)
 leaves reuse across prompts to the reader. Ask which rule the club uses.
@@ -394,6 +396,8 @@ Codes are local judgements. Use the host's process to submit a card.
 At the next swap, catch one accidental repeat and preserve one permitted pair.
 If players need the illustrated card, multiple authors per pick or automatic
 eligibility checks, compare the specialist tracker before building anything more.
+
+With the [`card`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, check all 25 squares, work and author codes, excluding spares. Judge permitted repeats.
 
 ## Choose the next serial
 
