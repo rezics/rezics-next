@@ -8,7 +8,7 @@ import { csrfHeaders } from '../../../threads/composer';
 import { m } from '../../../paraglide/messages.js';
 import { SourceConceptView } from '../../pages/source-concept-view';
 import { readSubjectConcept } from './actions';
-import type { ConceptWorksRoutePatch, ConceptWorksRouteState } from '../concept-works/view';
+import type { ConceptWorksRoutePatch, ConceptWorksRouteState } from '../concept-works/contract';
 import type { ConceptHierarchyAddress, ConceptVisitDescriptor } from '../../pages/source-concept-reading/navigation';
 import { conceptGlobalVisitHref, type ConceptPublicVisit } from './public-visit';
 
