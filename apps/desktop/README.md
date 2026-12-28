@@ -129,9 +129,11 @@ Collection ItemList uses JSON-LD. The following transfers use JSON.
   The editor also supports [portable writing and raw recovery](../web/src/threads/portable-writing.ts).
 - [Dialogue](../web/src/conversations/download.ts) uses a fixed name for a conversation and a separate
   name for each reviewed side of a comparison.
-- [Cite projects and CSL-JSON](../web/src/features/catalogue/cite/workspace.tsx). Rank uses fixed
-  [challenge and answer labels](../web/src/threads/subject-boards/challenge-model.ts) and a fixed
-  [template filename](../web/src/threads/subject-boards/rank-file.ts). Never match an arbitrary board title.
+- [Cite projects and CSL-JSON](../web/src/features/catalogue/cite/workspace.tsx).
+- Rank suggests `editable.rezics-board.json` for a [reviewed board](../web/src/threads/subject-boards/README.md#editable-board-files)
+  and `template.rezics-board.json` for a blank template. [Challenge and answer downloads](../web/src/threads/subject-boards/model.ts)
+  use the fixed labels for each Web locale. Never match an arbitrary board title. Reopen the chosen
+  JSON file in Rank. Use Web in a browser for PNG.
 
 The dialog suggests the filename and requests overwrite confirmation. Cancellation releases the
 window for another attempt. Web owns the preview, bytes and import checks. In a packaged client,
