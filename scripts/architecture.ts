@@ -1275,6 +1275,10 @@ function stableEdge(edge: ImportEdge, target: string): string {
   return `${edge.kind} import ${JSON.stringify(edge.specifier)} #${edge.ordinal} => ${target}`;
 }
 
+function dependencyEdge(edge: ImportEdge, target: string, reason?: string) {
+  return stableEdge(edge, reason ? `${target} (${reason})` : target);
+}
+
 function packageExportTargetMap(root: string, manifest: ArchitectureManifest): Map<string, Set<string>> {
   const targets = new Map<string, Set<string>>();
   for (const sourceRoot of manifest.sourceRoots) {
@@ -1565,7 +1569,7 @@ export function auditArchitecture(
             sourceModule.id,
             rule,
             source,
-            stableEdge(edge, reason ? `${target} (${reason})` : target),
+            dependencyEdge(edge, target, reason),
             `${sourceModule.id} -> ${targetModule.id}`,
           );
         }
@@ -1690,6 +1694,93 @@ function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[])
   return blobs;
 }
 
+function directImportReview(
+  root: string,
+  manifest: ArchitectureManifest,
+  imports: Map<string, ImportEdge[]>,
+  files: KnownFiles,
+  baseline?: BoundaryBaseline,
+) {
+  const generated = architectureTargets(manifest, []);
+  const targets = {
+    has(file: string) {
+      return generated.has(file) || (files.has(file) && isProductionPath(file, manifest));
+    },
+  };
+  const packages = packageRoots(root, manifest);
+  const exports = packageExportTargetMap(root, manifest);
+  const recorded = baseline && baselineKeys(baseline);
+  const issues: string[] = [];
+  const retained: string[] = [];
+  const outsideRoots: string[] = [];
+  for (const [file, entries] of imports) {
+    const [source, second] = moduleForFile(file, manifest);
+    if (!source || second) continue;
+    for (const edge of entries) {
+      const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
+      if (!resolved.length) {
+        for (const path of resolveSpecifier(root, file, edge.specifier, packages, files)) {
+          if (CODE_EXTENSIONS.has(extname(path)) && !targets.has(path))
+            outsideRoots.push(`${file}:${edge.line} — ${path} is outside production roots`);
+        }
+      }
+      for (const target of resolved) {
+        const [destination, other] = moduleForFile(target, manifest);
+        if (!destination || other) continue;
+        const problems = dependencyIssues(source, destination, edge.specifier, target, exports);
+        if (!problems.length) continue;
+        const label = `${file}:${edge.line} — ${source.id} -> ${destination.id} via ${target}`;
+        const open: string[] = [];
+        // An exception for one rule does not cover a second problem on the same import.
+        for (const [rule, reason] of problems) {
+          const detail = reason ?? 'private entry';
+          const key = dependencyEdge(edge, target, reason);
+          if (recorded?.has(`${source.id}\n${baselineKey({ rule, file, edge: key })}`))
+            retained.push(`${label} (${detail})`);
+          else open.push(detail);
+        }
+        if (open.length) issues.push(`${label} (${open.join(', ')})`);
+      }
+    }
+  }
+  return { issues, retained, outsideRoots };
+}
+
+/** Read one working file and resolve just its direct imports, including uncommitted neighbors. */
+export function sourceImportReview(root: string, manifest: ArchitectureManifest, file: string, all = false) {
+  if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
+  const source = lstatSync(join(root, file));
+  if (!source.isFile() || source.size > 8 * 1024 * 1024) throw new Error('Expected a source file up to 8 MiB.');
+  const { imports, errors } = collectImports(readText(join(root, file)), file);
+  if (errors.length) throw new Error('Incomplete import list.');
+  if (!imports.length) return;
+  const files = {
+    has(path: string) {
+      if (path.startsWith('../') || path.split('/').some((part) => part.startsWith('.') || part === 'node_modules'))
+        return false;
+      return lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
+    },
+  };
+  const { issues, retained, outsideRoots } = directImportReview(
+    root,
+    manifest,
+    new Map([[file, imports]]),
+    files,
+    loadBaseline(root),
+  );
+  if (!issues.length && !retained.length && !outsideRoots.length) return;
+  const limit = all ? Infinity : 4;
+  return {
+    review: issues.length ? issues.slice(0, limit) : undefined,
+    recordedExceptions: retained.length ? retained.slice(0, limit) : undefined,
+    checkWhetherShipped: outsideRoots.length ? outsideRoots.slice(0, limit) : undefined,
+    more:
+      Math.max(issues.length, retained.length, outsideRoots.length) > limit
+        ? 'Use --all for every direct import finding.'
+        : undefined,
+  };
+}
+
 /** Inspect newly written direct imports from Git. A build-only dependency can legitimately sit outside the graph. */
 export function reviewPublishedImports(
   root: string,
@@ -1700,10 +1791,8 @@ export function reviewPublishedImports(
   env: NodeJS.ProcessEnv,
   maxFiles = Infinity,
 ): { issues: string[]; outsideRoots: string[] } {
-  const issues: string[] = [];
-  const outsideRoots: string[] = [];
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
-  if (!files.length) return { issues, outsideRoots };
+  if (!files.length) return { issues: [], outsideRoots: [] };
   if (files.length > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
   // Bound the source bytes retained at once even for a multi-workspace publication.
@@ -1726,7 +1815,7 @@ export function reviewPublishedImports(
       if (added.length) additions.set(file, added);
     }
   }
-  if (!additions.size) return { issues, outsideRoots };
+  if (!additions.size) return { issues: [], outsideRoots: [] };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
     env,
@@ -1743,45 +1832,11 @@ export function reviewPublishedImports(
     env,
     inputs.map((path) => tip + ':' + path),
   );
-  const generated = architectureTargets(manifest, []);
-  const targets = {
-    has(file: string) {
-      return generated.has(file) || (tracked.has(file) && isProductionPath(file, manifest));
-    },
-  };
-
-  return withSnapshot(
+  const { issues, outsideRoots } = withSnapshot(
     (file) => config.get(tip + ':' + slash(relative(root, file))) ?? null,
-    () => {
-      const packages = packageRoots(root, manifest);
-      const exports = packageExportTargetMap(root, manifest);
-      for (const [file, added] of additions) {
-        const [source, second] = moduleForFile(file, manifest);
-        if (!source || second) continue;
-        for (const edge of added) {
-          const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
-          if (!resolved.length) {
-            for (const path of resolveSpecifier(root, file, edge.specifier, packages, tracked)) {
-              if (CODE_EXTENSIONS.has(extname(path)) && !targets.has(path)) {
-                outsideRoots.push(`${file}:${edge.line} — ${path} is outside production roots`);
-              }
-            }
-          }
-          for (const target of resolved) {
-            const [destination, other] = moduleForFile(target, manifest);
-            if (!destination || other) continue;
-            const problems = dependencyIssues(source, destination, edge.specifier, target, exports);
-            if (!problems.length) continue;
-            const reasons = problems.map(([, reason]) => reason ?? 'private entry');
-            issues.push(
-              `${file}:${edge.line} — ${source.id} -> ${destination.id} via ${target} (${reasons.join(', ')})`,
-            );
-          }
-        }
-      }
-      return { issues, outsideRoots };
-    },
+    () => directImportReview(root, manifest, additions, tracked),
   );
+  return { issues, outsideRoots };
 }
 
 function auditArchitectureBase(
