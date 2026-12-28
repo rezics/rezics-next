@@ -80,7 +80,12 @@ export function SavedDishList({
                 variant="outline"
                 className="min-h-11"
                 aria-describedby={label + index}
-                onClick={() => saved.replace(item.recipe)}
+                onClick={(event) => {
+                  if (!saved.replace(item.recipe) || event.detail !== 0) return;
+                  const list = event.currentTarget.closest('details');
+                  const remaining = saved.items.length > 1 ? list : list?.parentElement?.closest('details');
+                  remaining?.querySelector('summary')?.focus();
+                }}
               >
                 {m.recipe_guide_forget({}, o)}
               </Button>

@@ -113,7 +113,7 @@ export function useSavedDishes(owner: string | null) {
     }
   }, [key]);
   function replace(recipe: string, dish?: SavedDish) {
-    if (!key) return;
+    if (!key) return false;
     const next = items.filter((item) => item.recipe !== recipe);
     if (dish) next.unshift(dish);
     try {
@@ -123,8 +123,10 @@ export function useSavedDishes(owner: string | null) {
       else sessionStorage.removeItem(key);
       setItems(next);
       setFailed(false);
+      return true;
     } catch {
       setFailed(true);
+      return false;
     }
   }
   return { items, replace, failed, enabled: !!key };

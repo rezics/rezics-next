@@ -209,7 +209,9 @@ export function RecipeCookMode({
                           type="button"
                           variant="link"
                           className="min-h-11 px-0"
-                          onClick={() => saved.replace(method.recipe)}
+                          onClick={(event) => {
+                            if (saved.replace(method.recipe) && event.detail === 0) toggle.current?.focus();
+                          }}
                         >
                           {m.recipe_guide_clear({}, o)}
                         </Button>
