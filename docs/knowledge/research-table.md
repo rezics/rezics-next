@@ -210,8 +210,11 @@ number of affected records before removing its answers across the file.
    the table. Missing records and notebook references stay intact. Updates
    work in a full table. For a new row, map Title and choose **Add record**
    for all mapped fields.
-6. **Review changes** shows your picks. **Apply selected changes** returns to
-   the unfiltered table. **Undo** restores rows, view, page and selection,
+6. **Review changes** shows your picks. Under each update, **Kept from table
+   (blank in CSV)** lists any mapped blanks that keep saved values. If the
+   review spans pages, **Rows with blank cells** lists these fields across
+   all selected updates. **Apply selected changes** returns to the
+   unfiltered table. **Undo** restores rows, view, page and selection,
    retiring new numbers. Choose **Keep a copy → Include private IDs** for
    notebook references. See [station by survey day](../research/product-visits/pairedkey.md).
 

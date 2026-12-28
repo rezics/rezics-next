@@ -79,8 +79,8 @@ export function CsvReconcile({
   const top = useRef<HTMLHeadingElement>(null);
   const compare = () => compareSheet(table, drafts, fields, keyFields, copy, words.line);
   const { comparisons, absent, incomplete } = compare();
-  const retained = sources || review ? [] : retainedCsvRows(comparisons, drafts, fields);
   const selected = comparisons.filter((item) => choices.has(item.index));
+  const retained = sources ? [] : retainedCsvRows(review ? selected : comparisons, drafts, fields);
   const additions = selected.filter((item) => !item.existing).length;
   const room = available(table);
   const blocked = (item: Comparison) => !!item.block || (!!sources && !item.existing && !room);
@@ -127,6 +127,19 @@ export function CsvReconcile({
       (sources ? m.notes_month_count({ count: selected.length }) : words.action) + ' · ' + counts(selected),
     );
   }
+
+  const blankRows = retained.length > 0 && (
+    <ComparisonList label={labels.blankRows} rows={retained} hint={labels.blankRowsHint}>
+      {({ index, id, blanks }) => (
+        <li key={index} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-[9rem_1fr]">
+          <strong>
+            CSV {index + 1} · #{id}
+          </strong>
+          <BlankColumns blanks={blanks} header={file.header} copy={copy} />
+        </li>
+      )}
+    </ComparisonList>
+  );
 
   return (
     <>
@@ -176,34 +189,7 @@ export function CsvReconcile({
             {incomplete.length > 0 && (
               <TableOnly label={labels.incomplete} rows={incomplete} keyFields={keyFields} copy={copy} />
             )}
-            {!!retained.length && (
-              <ComparisonList label={labels.blankRows} rows={retained} hint={labels.blankRowsHint}>
-                {({ index, id, blanks }) => (
-                  <li key={index} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-[9rem_1fr]">
-                    <strong>
-                      CSV {index + 1} · #{id}
-                    </strong>
-                    <div className="space-y-1">
-                      {blanks.map((field) => (
-                        <p key={field.index}>
-                          <span className="text-muted-foreground">
-                            {labels.blankColumn} {field.index + 1}
-                            {file.header[field.index] && (
-                              <>
-                                {' '}
-                                · <bdi>{file.header[field.index]}</bdi>
-                              </>
-                            )}
-                          </span>
-                          {' → '}
-                          <bdi>{fieldName(field, copy)}</bdi>
-                        </p>
-                      ))}
-                    </div>
-                  </li>
-                )}
-              </ComparisonList>
-            )}
+            {blankRows}
             {!!same && (
               <label className="flex min-h-11 items-center gap-2">
                 <Checkbox
@@ -240,6 +226,7 @@ export function CsvReconcile({
           )}
           {words.room} · {room}
         </span>
+        {review && pages > 1 && blankRows}
       </div>
       {failed && <p role="alert">{memo?.bad ?? words.bad}</p>}
       <div className="divide-y divide-border border-y border-border">
@@ -255,6 +242,7 @@ export function CsvReconcile({
               source={sources?.[index]}
               header={file.header}
               canAdd={!sources || additions < room || choices.has(index)}
+              blanks={review ? retained.find((row) => row.index === index)?.blanks : undefined}
               chosen={choices.get(index) ?? []}
               choose={(columns) => {
                 const next = new Map(choices);
@@ -394,6 +382,29 @@ function ComparisonList<T>({
   );
 }
 
+function BlankColumns({ blanks, header, copy }: { blanks: Field[]; header: string[]; copy: TableCopy }) {
+  const labels = matchCopy[getLocale()];
+  return (
+    <div className="space-y-1">
+      {blanks.map((field) => (
+        <p key={field.index}>
+          <span className="text-muted-foreground">
+            {labels.blankColumn} {field.index + 1}
+            {header[field.index] && (
+              <>
+                {' '}
+                · <bdi>{header[field.index]}</bdi>
+              </>
+            )}
+          </span>
+          {' → '}
+          <bdi>{fieldName(field, copy)}</bdi>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function ComparisonRow({
   table,
   copy,
@@ -407,6 +418,7 @@ function ComparisonRow({
   header,
   canAdd,
   review,
+  blanks,
   chosen,
   choose,
   editing,
@@ -425,6 +437,7 @@ function ComparisonRow({
   header: string[];
   canAdd: boolean;
   review: boolean;
+  blanks: Field[] | undefined;
   chosen: readonly number[];
   choose: (columns: number[]) => void;
   editing: boolean;
@@ -608,6 +621,14 @@ function ComparisonRow({
             </div>
           );
         })
+      )}
+      {blanks && (
+        <div className="grid items-baseline gap-x-3 border-t border-border py-1 @xl:grid-cols-3">
+          <strong>{labels.keptFromTable}</strong>
+          <div className="@xl:col-span-2">
+            <BlankColumns blanks={blanks} header={header} copy={copy} />
+          </div>
+        </div>
       )}
     </article>
   );
