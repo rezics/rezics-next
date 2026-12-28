@@ -105,9 +105,38 @@ function placedService(databaseUnit, read, usage, listener) {
   };
 }
 
+// Multiple io.stat rows can describe stacked devices. Keep one stable row per arm
+// and retain only its block I/O charges, never the device or the raw accounting.
+function postgresIoReader(read, unit) {
+  let device;
+  return () => {
+    let row;
+    try {
+      row = read(join(unit, 'io.stat')).trim();
+    } catch {
+      return null;
+    }
+    if (/[\r\n]/.test(row)) return null;
+    const [id, ...fields] = row.split(/\s+/);
+    if (!/^\d+:\d+$/.test(id) || (device !== undefined && device !== id)) return null;
+    const counters = {};
+    for (const field of fields) {
+      const pair = /^(\w+)=(\d+)$/.exec(field);
+      if (!pair) return null;
+      const [, key, value] = pair;
+      if (!['rbytes', 'wbytes', 'rios', 'wios'].includes(key)) continue;
+      if (Object.hasOwn(counters, key) || !Number.isSafeInteger(Number(value))) return null;
+      counters[key] = Number(value);
+    }
+    if (Object.keys(counters).length !== 4) return null;
+    device = id;
+    return counters;
+  };
+}
+
 // Read the verified run's cumulative service, including exited children.
 // A listener's process ticks omit the issuer, workers and both databases.
-export function capacityService(listener) {
+export function capacityService(listener, observePostgresIo = false) {
   const database = process.env.KERNEL_DATABASE_CONTAINER;
   if (!/^[a-f0-9]{64}$/.test(database ?? '')) return;
   const current = readFileSync('/proc/self/cgroup', 'utf8').trim();
@@ -145,6 +174,7 @@ export function capacityService(listener) {
       ]),
     );
   const placement = placedService(postgres, read, usage, listener);
+  const readPostgresIo = observePostgresIo ? postgresIoReader(read, postgres) : undefined;
   return () => {
     const cpuUs = { total: usage('.'), application: usage(match[2]), postgres: usage(postgres) };
     // The whole check competes for the same 8 GiB. A high-water reading alone
@@ -158,7 +188,9 @@ export function capacityService(listener) {
       scheduling: scheduling(),
       ...(inCheckGroup && { sharedCpu: sharedCpu(read, match[2], postgres) }),
     };
-    return { cpuUs, resources, ...(placement && { placement: placement() }) };
+    const sample = { cpuUs, resources, ...(placement && { placement: placement() }) };
+    if (readPostgresIo) resources.postgresIo = readPostgresIo();
+    return sample;
   };
 }
 
@@ -346,7 +378,7 @@ export async function nativeCapacity({
     page: { consumer: 'semantic_subject_page_publication' },
   };
   const samples = [];
-  const service = capacityService(pid);
+  const service = capacityService(pid, process.env.REZICS_CAPACITY_PG_IO === '1');
   if (process.env.REZICS_CAPACITY_CPU_PROFILE && !service) throw new Error('Missing placed CPU counters');
   let observer;
   const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
