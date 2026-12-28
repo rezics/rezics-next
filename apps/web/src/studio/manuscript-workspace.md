@@ -245,6 +245,13 @@ the option text to edit its source. **References** lists the conditions that rea
 chapter or use a value it changes. Select a condition to reach its exact rule in an option or an
 alternative passage. An appendix can intentionally have no incoming choice.
 
+Open **Choice coverage** from a trial or the inspector to find an answer you have yet to try.
+Review how you get there. **Try choice** repeats the earlier answers and takes the selected
+option. With a group of answers, **Revisit decision** takes you back to choose the combination.
+Use **Return to original** to restore your previous trial, then check coverage again.
+**Routes to endings** separates paths even when they reach the same chapter. Compare
+**Stops and loops** if the ending you expected is missing. The sample can miss other paths.
+
 **Sample routes** replays recorded paths first and then tries a limited set of paths from the trial
 opening. Check the coverage and any limits shown alongside the results. A warning means the sample
 encountered a problem or missed an exit. You can replay the inputs and try a different path.

@@ -60,9 +60,11 @@ export function CoverageView({
         </Button>
       </div>
       <div className="grid gap-1">
-        <p className="font-medium tabular-nums">
-          {copy.tried} · {tried}/{tried + alternatives.length}
-        </p>
+        {tried + alternatives.length > 0 && (
+          <p className="font-medium tabular-nums">
+            {copy.tried} · {tried}/{tried + alternatives.length}
+          </p>
+        )}
         {coverage.truncated && (
           <p role="status" className="font-semibold">
             {trial.incomplete}
@@ -87,6 +89,7 @@ export function CoverageView({
         ))}
       </div>
       {!alternatives.length && <p>{copy.empty}</p>}
+      {!rows.length && group !== 'alternatives' && <p role="status">{copy.noRoutes}</p>}
       {rows.length > pageSize && (
         <h3 ref={heading} tabIndex={-1} className="font-medium">
           {copy[group]} · {start + 1}–{Math.min(rows.length, start + pageSize)} / {rows.length}
@@ -98,7 +101,7 @@ export function CoverageView({
           const id = item.occurrenceId;
           const prefix = item.route.steps.slice(0, step);
           const last = prefix.at(-1);
-          const trace = prefix.map((s) => stepTitle(book, s));
+          const trace = prefix.map((s) => coverage.numbered.get(s) ?? stepTitle(book, s));
           const answer = 'answer' in item ? item.answer : null;
           const action = answer ? (answer.single ? copy.try : copy.revisit) : trial.rerun;
           const title =
@@ -114,7 +117,9 @@ export function CoverageView({
           const context = answer
             ? choices.option + ' ' + answer.number
             : 'recorded' in item && item.recorded
-              ? copy.checked
+              ? item.reason
+                ? trial.captured
+                : copy.checked
               : copy.sample;
           return (
             <li

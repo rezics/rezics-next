@@ -213,10 +213,10 @@ function BranchComparison({ play, restoreOriginal }: Pick<PlayProps, 'play' | 'r
           {first && other && (
             <div>
               <p className="font-medium">
-                {copy.step} {shared + 1} · {book.title(first.occurrenceId)}
+                {copy.step} {shared + 1} · {original.book.title(first.occurrenceId)}
               </p>
               <p>
-                {copy.original} · <bdi>{stepTitle(book, first)}</bdi>
+                {copy.original} · <bdi>{stepTitle(original.book, first)}</bdi>
               </p>
               <p>
                 {copy.currentPath} · <bdi>{stepTitle(book, other)}</bdi>
