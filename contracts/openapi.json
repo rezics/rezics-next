@@ -417590,6 +417590,7 @@
                           "id",
                           "revision",
                           "labels",
+                          "primaryLanguage",
                           "visibility",
                           "appearance",
                           "navigation",
@@ -418039,6 +418040,7 @@
                     },
                     "required": [
                       "labels",
+                      "primaryLanguage",
                       "pages",
                       "scope"
                     ],
@@ -418403,6 +418405,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -418842,6 +418845,7 @@
                         "required": [
                           "id",
                           "labels",
+                          "primaryLanguage",
                           "sections"
                         ],
                         "type": "object"
@@ -419254,6 +419258,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -419642,6 +419647,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation"
@@ -420985,6 +420991,7 @@
                       },
                       "required": [
                         "labels",
+                        "primaryLanguage",
                         "pages",
                         "scope"
                       ],
@@ -421322,6 +421329,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -421787,6 +421795,7 @@
                     },
                     "required": [
                       "labels",
+                      "primaryLanguage",
                       "pages",
                       "scope"
                     ],
@@ -422142,6 +422151,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -423359,6 +423369,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -423811,6 +423822,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -425050,6 +425062,7 @@
                             "id",
                             "revision",
                             "labels",
+                            "primaryLanguage",
                             "visibility",
                             "appearance",
                             "navigation"
@@ -426588,6 +426601,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -427029,6 +427043,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
@@ -427484,6 +427499,7 @@
                         "id",
                         "revision",
                         "labels",
+                        "primaryLanguage",
                         "visibility",
                         "appearance",
                         "navigation",
