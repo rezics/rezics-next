@@ -1,3 +1,4 @@
+import type { FollowInlineReference } from './reference-quick';
 import { flushSync } from 'react-dom';
 import { FactPreview } from './fact-preview';
 import { factCitation, parseFactCitation } from './fact-citation';
@@ -88,6 +89,7 @@ export function KnowledgeReferenceAuthoring({
   inspect,
   localSource,
   onEditingChange,
+  followInline,
   citation,
 }: {
   citation?: string | undefined;
@@ -98,6 +100,7 @@ export function KnowledgeReferenceAuthoring({
   inspect?: ReferenceInspector | undefined;
   localSource?: LocalReferenceSource | undefined;
   onEditingChange: (editing: boolean) => void;
+  followInline?: React.RefObject<FollowInlineReference | null>;
 }) {
   const copy = referenceCopy(locale);
   const heading = useId();
@@ -861,6 +864,7 @@ export function KnowledgeReferenceAuthoring({
         {draft.references.length > 0 && (
           <KnowledgeReferenceList
             openInNewTab
+            followInline={followInline}
             linkToPublicFact
             body={draft.body}
             references={draft.references}

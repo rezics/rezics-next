@@ -8,6 +8,7 @@ import { isKnowledgeId, privateDocumentHref } from './private-knowledge';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
 import {
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useId,
@@ -34,6 +35,7 @@ import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance }
 import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue, knowledgeLink } from './workspace';
 import { m } from '../paraglide/messages.js';
 import { PassagePreview } from './passage-preview';
+import type { FollowInlineReference } from './reference-quick';
 import { referenceCopy } from './reference-copy';
 import {
   componentReferenceId,
@@ -249,6 +251,7 @@ export function KnowledgeReferenceList({
   locale,
   inspect = publicInspector,
   privateTargets = false,
+  followInline,
   localNotebookId,
   inspectable = true,
   openInNewTab = false,
@@ -266,6 +269,7 @@ export function KnowledgeReferenceList({
   locale: string;
   inspect?: ReferenceInspector | undefined;
   privateTargets?: boolean;
+  followInline?: RefObject<FollowInlineReference | null> | undefined;
   localNotebookId?: string | undefined;
   inspectable?: boolean | 'facts';
   openInNewTab?: boolean;
@@ -356,6 +360,11 @@ export function KnowledgeReferenceList({
     setNotebookId('');
     void read(item, notebook);
   }
+  useImperativeHandle(followInline ?? null, (): FollowInlineReference => (event, id) => {
+    if (!privateTargets || !localNotebookId || inspectable !== true || copyLocked) return;
+    const item = references.find((row) => row.id === id && row.target?.kind === 'document');
+    if (item) openInspection(event, item, localNotebookId);
+  });
   function currentInspection(generation: number, context: InspectionContext) {
     return (
       current.current.active &&

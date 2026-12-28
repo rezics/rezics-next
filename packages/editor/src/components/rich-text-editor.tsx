@@ -95,6 +95,7 @@ import {
   type EditorExtensionRenderer,
   type EditorExtensionTools,
 } from './editor-extension-commands.ts';
+import { EditorInlineQuery, type InlineQueryOptions } from './editor-inline-query.tsx';
 import { ExtensionTools, type ExtensionShortcutHandler } from './editor-extension-tools.tsx';
 import { EditorUploadControls, EditorUploadLocation } from './editor-upload-controls.tsx';
 import type { DocumentImageRenderer, DocumentMediaRenderer } from './document-media.tsx';
@@ -177,6 +178,7 @@ export interface RichTextEditorProps {
   renderExtension?: EditorExtensionRenderer;
   renderExtensionTools?: (tools: EditorExtensionTools) => ReactNode;
   extensionShortcuts?: readonly string[];
+  inlineQuery?: InlineQueryOptions;
   resolveExtensionPaste?: (text: string) => DocumentExtensionInput | null;
   mediaVisitKey?: unknown;
   lookupMention?: MentionSource;
@@ -378,6 +380,7 @@ export function RichTextEditor({
   renderExtension,
   renderExtensionTools,
   extensionShortcuts,
+  inlineQuery,
   resolveExtensionPaste,
   mediaVisitKey,
   onUploadState,
@@ -551,6 +554,7 @@ export function RichTextEditor({
   if (!Object.is(mediaSource.current, mediaVisitKey)) mediaRevision.current++;
   mediaSource.current = mediaVisitKey;
   const mediaAdmission = useRef<() => boolean>(() => false);
+  const inlineShortcut = useRef<ExtensionShortcutHandler | null>(null);
   const extensionShortcut = useRef<ExtensionShortcutHandler | null>(null);
   const extensionPaste = useRef(resolveExtensionPaste);
   extensionPaste.current = resolvedPreferences.pasteMode === 'plain' ? undefined : resolveExtensionPaste;
@@ -716,7 +720,7 @@ export function RichTextEditor({
             return false;
           },
         },
-        handleTextInput: (...args) => extensionShortcut.current?.(...args) ?? false,
+        handleTextInput: (...args) => inlineShortcut.current?.(...args) || extensionShortcut.current?.(...args) || false,
         handlePaste: (view, event) => {
           const files = Array.from(event.clipboardData?.files ?? []);
           if (!files.length) {
@@ -1464,6 +1468,9 @@ export function RichTextEditor({
         handleShortcut={extensionShortcut}
       />
     ) : null;
+  const inlineMenu = editor && editable && inlineQuery && value.profile === 'blocks' ? (
+    <EditorInlineQuery key={visit} editor={editor} options={inlineQuery} isCurrent={isCurrent} shortcut={inlineShortcut} />
+  ) : null;
   const imageControl =
     editor && editable && upload && availableCommands([imageCommand], editor).length > 0 ? (
       <Button
@@ -1719,9 +1726,10 @@ export function RichTextEditor({
             </div>
           </div>
         </>
-      ) : imageControl || extensionTools || (!readOnly && actions) ? (
+      ) : imageControl || inlineMenu || extensionTools || (!readOnly && actions) ? (
         <div className="mt-3 flex w-full min-w-0 flex-wrap items-center gap-2">
           {imageControl}
+          {inlineMenu}
           {extensionTools}
           {!readOnly && actions ? (
             <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 overflow-x-auto sm:ms-auto sm:w-auto sm:flex-1 sm:justify-end">

@@ -49,3 +49,5 @@ export type {
   EditorExtensionRenderer,
   EditorExtensionTools,
 } from './components/editor-extension-commands.ts';
+
+export type { InlineQuery } from './components/editor-inline-query.tsx';

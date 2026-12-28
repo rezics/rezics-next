@@ -21,6 +21,8 @@ import {
 } from '../../../knowledge/private-page';
 import { KnowledgeNavigationReturnLink, useKnowledgeNavigationReturn } from '../../../knowledge/navigation-return-link';
 import { KnowledgeNotebookCollaborationPanel } from '../../../knowledge/notebook-collaboration-panel';
+import { savedLinkExample } from './saved-link-example';
+import { admitTitlePage } from '../../../knowledge/title-read';
 import { backlinkExample } from './backlinks-example';
 import { bodyExample, type BodyScenario } from './body-example';
 import { titleExample, type TitleScenario } from './title-example';
@@ -98,6 +100,7 @@ type Scenario =
   | 'closedHistory'
   | 'deniedHistory'
   | 'choosePassage'
+  | 'quickLink'
   | 'backlinks'
   | 'linked'
   | 'branches'
@@ -168,7 +171,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     ],
     [longDocumentId, { ...base, documentId: longDocumentId, title: longTitle, body: knowledgeLongStudyBody }],
   ]);
-  if (scenario === 'choosePassage') {
+  if (scenario === 'choosePassage' || scenario === 'quickLink') {
     for (const [index, documentId] of [secondDocumentId, longDocumentId].entries()) {
       const pier = index === 0 ? 'South' : 'North';
       heads.set(documentId, {
@@ -321,9 +324,15 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     scenario === 'interrupted' || scenario === 'renamed' || scenario === 'revoked'
       ? titleExample(scenario, heads, base, structureRevisionId)
       : undefined;
+  const withDigest = async (head: KnowledgePrivateHead) => ({
+    ...head, sha256: await quotationSha256(serializeDocument(head.body)),
+  });
   const operations: KnowledgePrivateOperations = {
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential }),
-    read: async (address) => ({ state: 'ready', viewer, csrfToken, credential, head: bodies?.open(address.documentId) ?? heads.get(address.documentId)! }),
+    read: async (address) => {
+      const head = bodies?.open(address.documentId) ?? heads.get(address.documentId)!;
+      return { state: 'ready', viewer, csrfToken, credential, head: scenario === 'quickLink' ? await withDigest(head) : head };
+    },
     listNotebooks: async () => ({
       state: 'ready',
       page: {
@@ -355,7 +364,27 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
           ? { findTitles: bodies.findTitles, findBodies: bodies.findBodies }
           : {},
     } satisfies Pick<KnowledgePrivateOperations, 'referenceSearch'> : {}),
-    ...(linked || scenario === 'choosePassage' || citationSearch
+    ...(scenario === 'quickLink' ? {
+      referenceSearch: (id, binding) =>
+        id === notebookId && binding.viewer === viewer && binding.csrfToken === csrfToken ? {
+          findTitles: async (request) => admitTitlePage(200, {
+            notebookId, structureRevisionId, titleRevisionId: structureRevisionId, parentPlacementId: null,
+            titlePrefix: request.titlePrefix, next: null,
+            placements: [...heads.values()].map((head, index) => ({
+              placementId: '0192f3a0-6c1e-7b2a-9d4e-00000000004' + index,
+              documentId: head.documentId, title: head.title, parentPlacementId: null, ancestors: [],
+            })).filter(row => row.title.toLowerCase().startsWith(request.titlePrefix.toLowerCase())),
+          }, notebookId, request),
+        } : {},
+      backlinks: {
+        readNotebooks: async () => ({ state: 'ready', page: { kind: 'owned', notebooks: [], next: null } }),
+        read: async (address, request) => {
+          const saved = await Promise.all([...heads.values()].map(withDigest));
+          return savedLinkExample(saved.find(head => head.documentId === address.documentId)!, request, saved);
+        },
+      },
+    } satisfies Pick<KnowledgePrivateOperations, 'referenceSearch' | 'backlinks'> : {}),
+    ...(linked || scenario === 'quickLink' || scenario === 'choosePassage' || citationSearch
       ? ({
           inspectReference: async ({ target, notebookId: requested }, binding) => {
             if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
@@ -637,6 +666,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
                   history: 'denied',
                   compare: 'denied',
                 }
+              : scenario === 'quickLink' ? { ...access, backlinks: 'available', publication: 'denied', publicationPreview: 'denied' }
               : scenario === 'backlinks' && params.documentId === knowledgeDocumentId
                 ? { ...access, backlinks: 'available' }
                 : scenario === 'closedHistory'
@@ -768,6 +798,12 @@ export const FindPageAccessEnded: Story = { args: { scenario: 'revoked' } };
 // South pier loses passage access on confirmation. In North pier compare both gate entries.
 export const ChoosePassage: Story = { args: { scenario: 'choosePassage' } };
 export const BacklinkVisit: Story = { args: { scenario: 'backlinks' } };
+export const QuickLink: Story = {
+  args: { scenario: 'quickLink' },
+  parameters: { docs: { description: {
+    story: 'In the middle of a sentence type [[Shift. Review the two identically titled reports. Choose North pier, add your own link text and apply. Undo and redo, then save. Read from the inline link. Open the same report from Browse documents and find the live link back to the saved page.',
+  } } },
+};
 export const LinkedNotes: Story = { args: { scenario: 'linked' } };
 export const Notebook: Story = { args: { scenario: 'notebook' } };
 export const CollaboratorList: Story = {
