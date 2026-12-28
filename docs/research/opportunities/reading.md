@@ -157,7 +157,10 @@ and verify the scene in both copies. For a split chapter,
 Choose **Review → Reading plan → All selected (3)**. The default pair omits one part.
 Check the order before
 [Club assignment](../../products/personal/collections.md#plan-a-reading-club) → **Copy text**.
-Add page numbers by hand to the copied line and [club table](../../../examples/opportunities/club.research-table.json).
+Add page numbers by hand. For one host and two editions use
+[one date for both stops](../../../examples/opportunities/README.md#one-host-and-two-editions).
+[Separate rows](../../../examples/opportunities/club.research-table.json) allow
+independent preparation. Check both dates again before handing them over.
 
 Have a manager set two [Realm meetings](../../products/community/realms.md#plan-a-reading-in-a-realm).
 Choose one edition per meeting. Fit both stops into **Reading assignment** within 300 characters.

@@ -19,6 +19,7 @@ property for your own decision. The example files are in English in every locale
 | Starter | One row | What to check when you return |
 | --- | --- | --- |
 | [Fic log](fic-log.research-table.json) | Compare this standalone sheet with [Fic](../../docs/products/personal/fic.md). Give one reading of one version your own title. Use Source or page for a clean work link if appropriate. Note who recommended it in your own words. Set **Reading** and the last chapter you actually finished. | In **Waiting for updates**, move one reading from Caught up to Finished. Use Year only for a known finish. For a reread, add a new row. **Finishes by year** lists readings, including rereads. The two tools use separate files. |
+| [Two-edition host](host-blank.research-table.json) | Use one record per meeting. Put the common scene in Source or page. Give each edition a labelled stop. | [Move the meeting](#hand-over-the-second-meeting) once. Export the one date, both stops and the scene with the meeting title. Keep private preparation out. |
 | [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
 | [Review dates](review-dates.research-table.json) | Give one event a row. Use a book code in Title, an outlet code in Source or page and a day in `YYYY-MM-DD` when known. | [Compare two outlets](#check-a-review-promise). A file can expire before a requested review window. Confirm instructions before changing any agreement. |
 | [Bingo](bingo.research-table.json) | Start with A1–E5. Add a short prompt, a book and edition in Source or page and consistent work and author codes. Use Finding for exceptions. Give a second candidate the same square title and set Pick to Spare. | Choose **On the card**. Under [Totals](../../docs/knowledge/research-table.md#find-repeated-text), check **Rows with repeats** separately for Title, Work code and Author code. Check blanks too. A repeated author can be allowed. Verify the rules before replacing a pick. |
@@ -43,6 +44,27 @@ A substitute host needs the new date and two stopping points. A private
 question in **Finding** should stay with the first host. This example needs
 only a temporary table. The [group trial](../../docs/research/product-visits/opportunitytrials.md#change-the-date-and-the-host)
 also checks the actual copies and permissions.
+
+### One host and two editions
+
+Open the [two-meeting example](host.research-table.json) in an empty temporary
+table. Each record holds both editions. For another book use the
+[blank host table](host-blank.research-table.json).
+
+1. In **Next meetings**, change only the second **Meeting day** from 14 March
+   to `2027-03-21`. The first stays on 7 March. **Before sharing** catches
+   an empty date, scene or stop. A wrong page can still pass.
+2. Check #2 only. Choose **Export selected**. Leave Title checked, remove
+   Year and add Source or page, Meeting day, Edition A through and Edition B through.
+   Check for one row with five columns. Look for the private question before sending.
+3. Give another person [just that row](host-check.csv). Can they identify the
+   agreed date and last scene? Blue ends at chapter 5. Stop Gold after the bell
+   on page 67 of chapter 7. Page 68 gives the next scene away.
+
+### Preparing each edition separately
+
+Use this option for independent preparation states or more editions. Repeat the
+handoff with one row per edition. Allow time for a second check of the dates.
 
 1. Open [Club](club.research-table.json). Choose **Import rows → Choose CSV, TSV or TXT**.
    Use the [two meetings](club.csv), check the seven column assignments and

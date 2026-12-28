@@ -92,14 +92,18 @@ through a chapter in Gold. Use the same final scene in both editions as the answ
 For an actual split chapter, [one club names the page and closing line](https://community.wanikani.com/t/%E5%A4%9C%E3%82%AB%E3%83%95%E3%82%A7-chapter-2-beginner-book-club/56435).
 Compare a pinned message and the [ReadNext export](https://www.readnextguide.com/tools/book-club-edition-planner/)
 with the [club table handoff](../../../examples/opportunities/README.md#hand-over-the-second-meeting).
-Give the alternatives one row per meeting with both locators and a single date.
+Give each method one row per meeting with both locators and a single date.
+Try the [two-meeting file](../../../examples/opportunities/host.research-table.json)
+first. Ask the substitute to decide from just [one exported row](../../../examples/opportunities/host-check.csv).
 For a group on [StoryGraph](https://roadmap.thestorygraph.com/es/changelog/buddy-reads-and-readalongs-are-now-one-),
 use a discussion with the verified stops. Let a [co-host](https://roadmap.thestorygraph.com/changelog/bigger-buddy-reads-community-reads-)
 revise the date. Try the same revision in one chat message. The host's ability
 to edit is common to both comparisons. Charge the time for checking both books
 to every method that needs it.
-Use a Web browser for the CSV handoff. The four practice rows supply a page
-boundary. For the live exercise bring two readable indexed editions.
+Use a Web browser for the CSV handoff. For the live exercise bring two readable indexed editions.
+
+Only use the [four-row alternative](../../../examples/opportunities/README.md#preparing-each-edition-separately)
+when someone needs to track preparation by edition.
 In the local example I changed Gold first. **Before sharing** was empty while
 Blue still showed the old date. Checking both rows caught the mismatch. The
 download with five selected columns left both private questions out.
