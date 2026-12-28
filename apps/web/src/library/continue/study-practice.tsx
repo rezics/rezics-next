@@ -8,7 +8,7 @@ export type Practice = {
   total: number;
   selection?: { kind: 'due' | 'all' | 'missed'; keys: string[] } | undefined;
 };
-export type PracticeReturn = { round: Practice; version: string | null };
+export type PracticeReturn = { round: Practice | undefined; held: ReadonlySet<string>; version: string | null };
 
 export function round(remaining: string[], selection?: Practice['selection']): Practice {
   return { remaining, total: remaining.length, revisit: [], selection };
