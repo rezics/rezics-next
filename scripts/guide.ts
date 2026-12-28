@@ -87,7 +87,14 @@ function ownerContext(path: string, all: boolean) {
   let referencedBy;
   try {
     const references = directory ? [] : acceptanceReferences(root, [file]);
-    if (references.length) referencedBy = references.map(({ inventory, line, rows }) => ({ inventory, line, rows }));
+    if (references.length)
+      referencedBy = references.map(({ inventory, line, rows, stories }) => ({
+        inventory,
+        line,
+        rows,
+        stories: all ? stories : stories?.slice(0, 12),
+        ...(!all && stories && stories.length > 12 && { more: 'Use --all for every cited story export.' }),
+      }));
   } catch {
     referencedBy = 'Unavailable outside a readable Git checkout.';
   }
@@ -210,7 +217,7 @@ if (import.meta.main) {
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
-    console.log('Use --all for the full entry and dependency lists of large modules.');
+    console.log('Use --all for all cited story exports, module entries and dependencies.');
     console.log('bun run guide journeys [topic, task or story ID]');
     console.log('bun run guide capacity [topic, task or story ID] [--path <caller>]');
     console.log('bun run guide journeys time loop');

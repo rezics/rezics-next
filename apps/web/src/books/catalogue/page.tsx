@@ -2,7 +2,7 @@ import { BookInterests } from '../../feeds/book-discovery';
 import type { SiteZone } from '../../zones/site-entry';
 import { BooksZoneBar } from './zone-bar';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -44,9 +44,16 @@ function BookSearch({
   const queryField = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState(choices[0]?.type);
   const selectedLabel = choices.find((choice) => choice.type === kind)?.label;
-  const [exact, setExact] = useState(!!lookup.initialIsbn);
+  const [draftKind, setDraftKind] = useState<'empty' | 'title' | 'isbn'>(lookup.initialIsbn ? 'isbn' : 'empty');
   const { query, edit, submit, results } = useBookLookup({ ...lookup, locale, guest, titles: !!kind });
-  const isbnOnly = !kind || exact;
+  const onDraftChange = useCallback(
+    (draft: string, input: HTMLInputElement | null) => {
+      setDraftKind(lookup.readIsbn && catalogueIsbn(draft) !== undefined ? 'isbn' : draft.trim() ? 'title' : 'empty');
+      edit(input ? draft : null);
+    },
+    [lookup.readIsbn, edit],
+  );
+  const isbnOnly = !kind || draftKind === 'isbn';
   const scopeLabel = isbnOnly
     ? 'ISBN'
     : kind === 'schema:BookSeries'
@@ -76,10 +83,7 @@ function BookSearch({
                   active: false,
                   onSelect: () => setKind(choice.type),
                 })),
-          onDraftChange(draft: string, input: HTMLInputElement | null) {
-            setExact(!!lookup.readIsbn && catalogueIsbn(draft) !== undefined);
-            edit(input ? draft : null);
-          },
+          onDraftChange,
           onSubmit(text: string) {
             if (submit(text)) return;
             const field = queryField.current;
@@ -89,7 +93,7 @@ function BookSearch({
           },
         },
       }),
-      [locale, label, scopeLabel, choices, kind, isbnOnly, query, submit, edit, lookup.readIsbn],
+      [locale, label, scopeLabel, choices, kind, isbnOnly, query, submit, onDraftChange],
     ),
   );
   useLayoutEffect(() => {
@@ -126,11 +130,7 @@ function BookSearch({
                 type="search"
                 ref={queryField}
                 defaultValue={query}
-                onChange={(event) => {
-                  const draft = event.currentTarget.value;
-                  setExact(!!lookup.readIsbn && catalogueIsbn(draft) !== undefined);
-                  edit(draft);
-                }}
+                onChange={(event) => onDraftChange(event.currentTarget.value, event.currentTarget)}
               />
             </Field>
             {kind && (
@@ -170,8 +170,12 @@ function BookSearch({
         )}
       </form>
       {results}
-      {sample && kind === 'schema:Book' && !query.trim() && !results && !exact && (
-        <BookSample locale={locale} label={selectedLabel!} />
+      {sample && kind === 'schema:Book' && !lookup.initialIsbn && (
+        <BookSample
+          locale={locale}
+          label={selectedLabel!}
+          visible={draftKind === 'empty' && !query.trim() && !results}
+        />
       )}
     </>
   );
