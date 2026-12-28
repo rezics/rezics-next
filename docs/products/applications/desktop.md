@@ -161,6 +161,11 @@ When a publisher allows a CC0 chapter to be kept, choose **Download chapter**.
 **File → Downloaded Chapters** reopens or removes individual copies. Each verified
 account can keep up to eight chapters per site. Signed-out downloads have a separate list.
 
+In the list or the open chapter, choose **More actions → Remove download**.
+Check the language and version. Press **Escape** to cancel or choose
+**Remove download** again to remove that copy from the current library.
+Other libraries and online progress stay unchanged.
+
 Keep each translation you need before disconnecting. An offline copy covers the selected
 chapter and language. It cannot supply the rest of the book or override an online refusal.
 
@@ -175,6 +180,7 @@ and once more at the first local page. If Desktop asks whether to leave the
 Web page behind the reader, **Stay** keeps both open. You can return to the
 note and finish saving.
 
-When you reconnect, choose **Retry this reading**. On a downloaded chapter,
+Reconnecting leaves the Desktop reader open. To try the Website, choose
+**Retry this reading**. On a downloaded chapter,
 look under **More actions**. If that exact chapter was missing, retry returns
 to the original link. A different download opens its own chapter.

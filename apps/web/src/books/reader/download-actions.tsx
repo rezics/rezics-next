@@ -11,7 +11,8 @@ import { downloadChoices } from './download-choices';
 import {
   bridgeForNativeHost,
   isDesktopDownload,
-  notifyOfflineBookChange,
+  removeReviewedDownload,
+  watchDownloadScope,
   readDownloadedChapters,
   subscribeOfflineBookChanges,
   type NativeOfflineBookBridge,
@@ -32,7 +33,7 @@ export function DownloadActions({
   children,
 }: {
   bridge: NativeOfflineBookBridge;
-  chapter: DownloadedChapter;
+  chapter: DownloadedChapter | Choice;
   locale: Locale;
   describedBy?: string;
   onBusy: (busy: boolean) => void;
@@ -42,7 +43,7 @@ export function DownloadActions({
   const session = readerSessionSource(useContext(QueryClientContext));
   const { href, publicationTitle, chapterTitle } = chapter;
   const [state, setState] = useState<State>();
-  const [choice, setChoice] = useState<Choice>();
+  const [verified, setVerified] = useState<Choice>();
   const pending = useRef<AbortController | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -63,12 +64,14 @@ export function DownloadActions({
       pending.current?.abort();
       pending.current = null;
       setState(undefined);
-      setChoice(undefined);
+      setVerified(undefined);
     };
     const stopSession = session.subscribe(reset);
-    const stopScope = bridge.onScopeChanged?.(reset);
+    const stopScope = watchDownloadScope(bridge, reset);
     const stop = subscribeOfflineBookChanges((change) => {
-      if (change.href === href) reset();
+      if (change.href !== href) return;
+      if (change.kind === 'removed' && document.activeElement === confirm.current) onFocusAfterRemoval();
+      reset();
     });
     return () => {
       pending.current?.abort();
@@ -83,7 +86,7 @@ export function DownloadActions({
     pending.current?.abort();
     pending.current = null;
     setState(undefined);
-    setChoice(undefined);
+    setVerified(undefined);
   }
 
   async function check(commit: boolean) {
@@ -96,7 +99,10 @@ export function DownloadActions({
       const result = await readWithin(() => bridge.listExactChapters!(), signal, 5_000);
       if (signal.aborted) return;
       const chapters = readDownloadedChapters(result);
-      if (!chapters) return setState('unavailable');
+      if (!chapters) {
+        cancel.current?.focus();
+        return setState('unavailable');
+      }
       const current = downloadChoices(chapters, locale).find((row) => row.href === href);
       if (
         !current ||
@@ -108,17 +114,14 @@ export function DownloadActions({
         return setState('changed');
       }
       if (!commit) {
-        setChoice(current);
+        setVerified(current);
         return setState('ready');
       }
       // After dispatch the native operation cannot be cancelled.
       setState('removing');
       onBusy(true);
       try {
-        await bridge.removeExactChapter({ href });
-        if (signal.aborted || bridgeForNativeHost() !== bridge) return;
-        if (document.activeElement === confirm.current) onFocusAfterRemoval();
-        notifyOfflineBookChange({ kind: 'removed', href });
+        await removeReviewedDownload(bridge, href);
       } catch {
         if (!signal.aborted) setState('failed');
       } finally {
@@ -153,12 +156,13 @@ export function DownloadActions({
     );
 
   const busy = state === 'removing';
+  const choice = verified ?? ('pins' in chapter ? chapter : downloadChoices([chapter], locale)[0]);
   return (
     <div
       role="group"
       aria-labelledby={id}
       aria-describedby={id + '-scope'}
-      className="grid w-full min-w-0 gap-2 rounded-lg bg-muted p-3 text-sm wrap-anywhere"
+      className="grid w-full min-w-0 gap-2 rounded-lg bg-muted px-2 py-3 text-sm wrap-anywhere sm:px-3"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || busy) return;
         event.preventDefault();
@@ -167,14 +171,20 @@ export function DownloadActions({
       }}
     >
       <div id={id} className="grid min-w-0 gap-0.5">
-        <strong><bdi>{chapterTitle}</bdi></strong>
+        <strong>
+          <bdi>{chapterTitle}</bdi>
+        </strong>
         <span className="flex flex-wrap gap-x-2">
           <bdi>{publicationTitle}</bdi>
           {choice && (
             <>
               <bdi>{choice.language}</bdi>
-              <bdi>{m.book_reader_offline_version({ id: choice.version ?? shortenIdentifier(choice.release) }, options)}</bdi>
-              {choice.pins.map((pin) => <bdi key={pin}>{pin}</bdi>)}
+              <bdi>
+                {m.book_reader_offline_version({ id: choice.version ?? shortenIdentifier(choice.release) }, options)}
+              </bdi>
+              {choice.pins.map((pin) => (
+                <bdi key={pin}>{pin}</bdi>
+              ))}
             </>
           )}
         </span>
@@ -202,15 +212,24 @@ export function DownloadActions({
           {m.action_cancel({}, options)}
         </Button>
         {state === 'unavailable' ? (
-          <Button type="button" variant="outline" className="ui-control" onClick={() => { cancel.current?.focus(); void check(false); }}>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              cancel.current?.focus();
+              void check(false);
+            }}
+          >
             {m.library_progress_retry({}, options)}
           </Button>
-        ) : choice && state !== 'changed' ? (
+        ) : verified && state !== 'changed' && state !== 'reading' ? (
           <Button
             ref={confirm}
             type="button"
             variant="destructive"
-            className="ui-control"
+            className="ui-control aria-disabled:opacity-50"
+            aria-describedby={id + ' ' + id + '-scope'}
             aria-disabled={busy || state === 'checking'}
             onClick={() => void check(true)}
           >

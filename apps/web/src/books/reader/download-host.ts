@@ -72,3 +72,27 @@ export function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
 export function isDesktopDownload(bridge: NativeOfflineBookBridge) {
   return (window as NativeBookWindow).RezicsDesktopOfflineBook === bridge;
 }
+
+export function watchDownloadScope(bridge: NativeOfflineBookBridge, changed: () => void) {
+  if (isDesktopDownload(bridge)) return bridge.onScopeChanged?.(changed);
+}
+
+// A list and an open chapter can both offer the same copy. Once dispatched, its removal
+// outlives the review controls, but must never retire an entry in a replacement library.
+const removing = new Set<string>();
+
+export async function removeReviewedDownload(bridge: NativeOfflineBookBridge, href: string) {
+  if (!bridge.removeExactChapter || removing.has(href)) throw new Error('Download removal unavailable');
+  let current = true;
+  const stop = watchDownloadScope(bridge, () => {
+    current = false;
+  });
+  removing.add(href);
+  try {
+    await bridge.removeExactChapter({ href });
+    if (current && bridgeForNativeHost() === bridge) notifyOfflineBookChange({ kind: 'removed', href });
+  } finally {
+    removing.delete(href);
+    stop?.();
+  }
+}

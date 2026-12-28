@@ -44,6 +44,10 @@ CC0 chapter. Open **Tools → Downloaded chapters** to check what is on this dev
 You can keep up to eight chapters per site. Remove one to make room for another.
 Downloading the exact same version again updates its existing copy.
 
+From a downloaded chapter or its row, choose **More actions → Remove download**.
+Check the title, language and version. Choose **Cancel** to keep the copy
+or **Remove download** again to confirm.
+
 The Android app shares its downloaded chapters across readers of that site on this
 device. Each reader can keep a separate position. Removing a chapter clears **all**
 device positions for that copy. After reconnecting, review any difference between
