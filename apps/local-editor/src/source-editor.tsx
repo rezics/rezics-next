@@ -23,6 +23,7 @@ import type { MoveRequest } from './scene-move.ts';
 import type { FileLink } from './file-links.ts';
 import { JumpHistory } from './jump-history.tsx';
 import { FindDialog } from './find-dialog.tsx';
+import { activeTask, sourceLists, toggleTask } from './source-lists.ts';
 import { sourceWrapping } from './source-wrapping.ts';
 import { lineAnchor, type ManuscriptNavigation, type Place, type PreviewPosition } from './manuscript-navigation.ts';
 
@@ -37,6 +38,7 @@ function keepNavigationLocal(event: MouseEvent<HTMLElement>) {
 
 export type ManuscriptControls = {
   focusOutline: () => void;
+  toggleTask: () => void;
   focusView: () => void;
   rememberPreview: () => void;
   covered: () => boolean;
@@ -54,6 +56,7 @@ export function SourceEditor({
   historyOpen,
   links,
   onLinks,
+  onTask,
   move,
   onMove,
   cancelDialog,
@@ -68,6 +71,7 @@ export function SourceEditor({
   finding: boolean;
   historyOpen: boolean;
   links: FileLink[] | 'all' | null;
+  onTask: (checked: boolean | null) => void;
   onLinks: (links: FileLink[]) => void;
   move?: MoveRequest;
   onMove: (request: MoveRequest) => void;
@@ -97,6 +101,7 @@ export function SourceEditor({
           markdownBuffer(initial),
           sceneHistory,
           readOnly.current.of([]),
+          sourceLists,
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': 'Markdown source' }),
           sourceWrapping,
@@ -104,6 +109,7 @@ export function SourceEditor({
           highlightActiveLineGutter(),
           placeholder('Start writing Markdown…'),
           EditorView.updateListener.of((update) => {
+            onTask(activeTask(update.state));
             if (update.docChanged || update.selectionSet) {
               const state = update.state;
               setTarget(null);
@@ -124,10 +130,11 @@ export function SourceEditor({
         ],
       }),
     });
+    onTask(activeTask(editor.state));
     setView(editor);
     editor.focus();
     return () => editor.destroy();
-  }, [session, render, navigation]);
+  }, [session, render, navigation, onTask]);
 
   useLayoutEffect(() => {
     view?.dispatch({
@@ -222,6 +229,9 @@ export function SourceEditor({
 
   useImperativeHandle(ref, () => ({
     apply,
+    toggleTask: () => {
+      if (view && view.dom.getClientRects().length && toggleTask(view)) view.focus();
+    },
     focusOutline: () => outline.current?.focus(),
     focusView,
     rememberPreview: () => {
