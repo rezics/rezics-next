@@ -17,6 +17,7 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
   const reader = { id: 1, subject: 'owner', csrfToken: 'csrf', current: () => true, snapshot: {} };
   const reads: FavoriteListRead[] = [];
   let delay: Promise<void> | undefined;
+  let withdrawn = false;
   mock.module('../src/kernel/exposure', () => ({ useOperationAdmission: () => 'denied' }));
   mock.module('../src/favorites/current', () => ({
     favoritesKey: ['favorites'],
@@ -40,7 +41,7 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
               updatedAt: stamp,
               audience: 'private',
               note: last ? 'translation' : 'earlier',
-              target: { family: 'thread', id: last ? 'b' : 'a', title: last ? 'Second' : 'First' },
+              target: withdrawn ? null : { family: 'thread', id: last ? 'b' : 'a', title: last ? 'Second' : 'First' },
             },
           ],
         },
@@ -104,9 +105,19 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
     expect(filter().value).toBe('translation');
     expect(history.location.href).toContain('cursor=later');
     expect(JSON.stringify(history.location)).not.toContain('translation');
+    const [key, page] = queryClient.getQueriesData({ queryKey: ['favorites'], type: 'active' })[0]!;
     await act(async () => host.querySelector<HTMLAnchorElement>('a[data-saved-source]')!.click());
     await settle(() => host.textContent === 'Source');
+    // Reproduce a fast Back before eviction without depending on the zero-delay GC timer.
+    queryClient.removeQueries({ queryKey: key, exact: true });
+    queryClient.setQueryData(key, page);
+    const returning = Promise.withResolvers<void>();
+    delay = returning.promise;
     await act(async () => history.back());
+    await settle(() => reads.length === 3 && button(m.favorites_previous())?.disabled === true);
+    expect(host.querySelector('a[data-saved-source]')).toBeNull();
+    expect(host.textContent).not.toContain('Second');
+    returning.resolve();
     await settle(() => button(m.favorites_previous())?.disabled === false);
     expect(document.activeElement).toBe(host.querySelector('a[data-saved-source]'));
     expect(filter().value).toBe('translation');
@@ -127,6 +138,28 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
     manage.focus();
     pending.resolve();
     await settle(() => button(m.favorites_previous())?.disabled === false);
+    expect(document.activeElement).toBe(manage);
+    // An in-place refresh keeps its link, but a paused read must still block same-tab navigation.
+    window.dispatchEvent(new window.Event('offline'));
+    try {
+      await act(async () => queryClient.invalidateQueries({ queryKey: key }));
+      await settle(() => button(m.favorites_previous())?.disabled === true);
+      expect(reads).toHaveLength(5);
+      await act(async () => host.querySelector<HTMLAnchorElement>('a[data-saved-source]')!.click());
+      expect(history.location.href).toContain('cursor=later');
+      withdrawn = true;
+    } finally {
+      await act(async () => {
+        window.dispatchEvent(new window.Event('online'));
+      });
+    }
+    await settle(() => button(m.favorites_previous())?.disabled === false);
+    expect(reads).toHaveLength(6);
+    expect(reads.at(-1)?.cursor).toBe('later');
+    expect(host.querySelector('a[data-saved-source]')).toBeNull();
+    expect(host.textContent).not.toContain('Second');
+    expect(host.querySelector('[data-favorite-id="b"]')?.textContent).toContain('translation');
+    expect(filter().value).toBe('translation');
     expect(document.activeElement).toBe(manage);
   } finally {
     await act(async () => root.unmount());
