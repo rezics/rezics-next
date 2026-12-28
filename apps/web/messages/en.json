@@ -13350,6 +13350,8 @@
   "music_disctrack_next": "Search up to {count} more pages",
   "music_disctrack_time": "Recording duration",
   "music_disctrack_unknown": "Recording duration unavailable",
+  "music_trackback_leave": "Opening the edition ends this comparison.",
+  "music_trackback_open": "Open this track in the edition",
   "music_trackorder_choose": "Check another edition and choose it for comparison.",
   "music_trackorder_collision": "Same title, different recording IDs",
   "music_trackorder_empty": "No visible tracks on at least one edition. Missing recordings cannot be confirmed.",

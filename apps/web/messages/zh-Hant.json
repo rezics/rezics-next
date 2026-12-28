@@ -13350,6 +13350,8 @@
   "music_disctrack_next": "繼續搜尋，最多 {count} 頁",
   "music_disctrack_time": "錄音長度",
   "music_disctrack_unknown": "錄音長度未知",
+  "music_trackback_leave": "開啟此版本會結束本次比較。",
+  "music_trackback_open": "在此版本中開啟曲目",
   "music_trackorder_choose": "查看另一個版本並選取它進行比較。",
   "music_trackorder_collision": "曲名相同，錄音 ID 不同",
   "music_trackorder_empty": "至少一個版本沒有可見曲目，無法確認缺少哪些錄音。",

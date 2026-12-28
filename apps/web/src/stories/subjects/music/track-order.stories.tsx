@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { folio, prepareShortWindows, prepareTrackOrder } from '../../../kernel/fake/track-order';
+import { folio, prepareEvidenceRetry, prepareShortWindows, prepareTrackOrder } from '../../../kernel/fake/track-order';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
@@ -38,6 +38,18 @@ export const Unnumbered: StoryObj<typeof meta> = {
       description: {
         story:
           'Check RI-07 and RI-07-D. Find Behind the fold across five short windows on the reissue. Its position, duration and source are unknown. Compare both appearances of The glass kiln with a sleeve timing near 4 min 40 sec.',
+      },
+    },
+  },
+};
+
+export const EvidenceRetry: StoryObj<typeof meta> = {
+  beforeEach: prepareEvidenceRetry,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Compare RI-07 with RI-07-D. Find lens, continue on B and check A 1 and B 21. Open the checked title on B, retry its unavailable source and return to compare with B 2.',
       },
     },
   },

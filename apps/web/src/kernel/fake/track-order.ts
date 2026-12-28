@@ -60,6 +60,15 @@ function edition(index: number, number: string, tracks: (typeof lens)[]) {
 }
 let interrupted = false;
 let shortWindows = false;
+let lateReads = 0;
+export function prepareEvidenceRetry() {
+  interrupted = false;
+  // The reissue continuation and the track check succeed. The first source inspection fails.
+  lateReads = 3;
+  return () => {
+    lateReads = 0;
+  };
+}
 export function prepareShortWindows() {
   interrupted = false;
   shortWindows = true;
@@ -91,7 +100,10 @@ export const routes = catalogue({
   cover: () => null,
   listing(subject, query) {
     if (shortWindows && query.get('property') === 'schema:track' && subject.id === id(11)) return { limit: 5 };
-    if (interrupted && subject.id === id(11) && query.get('property') === 'schema:track' && query.has('cursor')) {
+    if (subject.id !== id(11) || query.get('property') !== 'schema:track' || !query.has('cursor')) return;
+    const failEvidence = lateReads === 1;
+    if (lateReads > 0) lateReads -= 1;
+    if (interrupted || failEvidence) {
       interrupted = false;
       return { status: 503 };
     }

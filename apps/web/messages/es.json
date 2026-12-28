@@ -13350,6 +13350,8 @@
   "music_disctrack_next": "Buscar en hasta {count} páginas más",
   "music_disctrack_time": "Duración de la grabación",
   "music_disctrack_unknown": "Duración de la grabación no disponible",
+  "music_trackback_leave": "Al abrir la edición termina esta comparación.",
+  "music_trackback_open": "Abrir esta pista en la edición",
   "music_trackorder_choose": "Comprueba otra edición y selecciónala para comparar.",
   "music_trackorder_collision": "Mismo título, distintos ID de grabación",
   "music_trackorder_empty": "Alguna edición no tiene pistas visibles. No se puede confirmar qué grabaciones faltan.",

@@ -13350,6 +13350,8 @@
   "music_disctrack_next": "继续搜索，最多 {count} 页",
   "music_disctrack_time": "录音时长",
   "music_disctrack_unknown": "录音时长未知",
+  "music_trackback_leave": "打开此版本将结束本次比较。",
+  "music_trackback_open": "在此版本中打开曲目",
   "music_trackorder_choose": "查看另一个版本并选择它进行比较。",
   "music_trackorder_collision": "曲名相同，录音 ID 不同",
   "music_trackorder_empty": "至少一个版本没有可见曲目，无法确认缺少哪些录音。",

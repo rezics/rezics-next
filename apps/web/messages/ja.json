@@ -13350,6 +13350,8 @@
   "music_disctrack_next": "さらに最大{count}ページを検索",
   "music_disctrack_time": "録音の長さ",
   "music_disctrack_unknown": "録音の長さは不明です",
+  "music_trackback_leave": "この版を開くと比較が終了します。",
+  "music_trackback_open": "この版で曲目を開く",
   "music_trackorder_choose": "別の版を確認して比較対象に選んでください。",
   "music_trackorder_collision": "同名の別録音 ID",
   "music_trackorder_empty": "曲目が表示されない版があるため、未収録の録音は確認できません。",
