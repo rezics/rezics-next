@@ -413,7 +413,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                   </strong>{' '}
                   {paused ? (
                     <span className="tabular-nums">
-                      {paused.progress.choices.size} of {paused.progress.changes.length} chosen
+                      Paused · {paused.progress.choices.size} of {paused.progress.changes.length} chosen
                     </span>
                   ) : session.reviewed ? (
                     'Save a Copy to keep your current draft.'
@@ -430,7 +430,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1 max-[27rem]:[&>button]:px-2">
               <Button
                 className="ui-control-sm"
                 size="sm"
@@ -449,15 +449,22 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 size="sm"
                 variant="ghost"
                 disabled={busy}
+                title={paused ? 'Discard comparison choices and keep editing' : undefined}
                 onClick={() => {
                   session.keepBuffer();
                   render();
                   manuscript.current?.focusView();
                 }}
               >
-                Keep Editing
+                {paused ? 'End review' : 'Keep Editing'}
               </Button>
-              <Button className="ui-control-sm" size="sm" disabled={busy} onClick={() => run(() => session.saveAs())}>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant={paused ? 'outline' : 'default'}
+                disabled={busy}
+                onClick={() => run(() => session.saveAs())}
+              >
                 Save a Copy…
               </Button>
             </div>

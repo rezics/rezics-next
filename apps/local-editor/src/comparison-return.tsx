@@ -11,7 +11,7 @@ export type Progress = {
   position: number;
 };
 export type PausedComparison = FileComparison & { progress: Progress };
-export type Review = FileComparison & { progress?: Progress; restarted?: boolean };
+export type Review = FileComparison & { progress?: Progress; restarted?: 'draft' | 'disk' | 'both' };
 
 // Do not mount the previous passages or enable a choice until the same
 // open file has been checked. Applying still requires its own later check.
@@ -42,9 +42,13 @@ export function ComparisonReturn({
       if (check.signal.aborted) return;
       const latest = session.comparison();
       if (!latest) return setState('resolved');
-      const resume = sameDisk && session.isCurrent(paused) && latest.saved === paused.saved;
+      const sameDraft = latest.saved === paused.saved && latest.edits === paused.edits;
       opening.current = true;
-      onReady(resume ? { ...latest, progress: paused.progress } : { ...latest, restarted: true });
+      if (sameDisk && sameDraft && session.isCurrent(paused)) {
+        onReady({ ...latest, progress: paused.progress });
+      } else {
+        onReady({ ...latest, restarted: sameDraft ? 'disk' : sameDisk ? 'draft' : 'both' });
+      }
     }
     void read().catch(() => {
       if (!check.signal.aborted) setState('failed');
