@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { createKernelClient, type RatingQuestionDirectory, type RatingQuestionDirectoryQuery } from '@rezics/client';
 import type { Account, Method } from '../../../../specs/community-driver.ts';
+import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import type { Access, Actor } from '../../src/request/access.ts';
@@ -292,14 +293,24 @@ test('selected question pages requalify the caller and lifecycle after native so
     expect(combined.next).toBeNull();
 
     const globalCaller = await actor(fixture.member);
-    const globalAccess = afterSecondPreparation(system.access, 'definitions:read', async () => {
-      await system.database.pool.query(`UPDATE access.account SET state = 'suspended' WHERE account_id = $1`, [
-        fixture.member.id,
-      ]);
+    const afterLast = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+    expect(await page(system.access, globalCaller, undefined, afterLast)).toMatchObject({
+      ratingQuestions: [],
+      after: null,
+      hasMore: false,
     });
-    await expect(
-      page(globalAccess, globalCaller, undefined, 'ffffffff-ffff-ffff-ffff-ffffffffffff'),
-    ).rejects.toMatchObject({ code: 'not_found' });
+    // Authentication has already captured the account. Change the authority checked on the final Global read.
+    let deniedAtRecheck = false;
+    const globalAccess = afterSecondPreparation(system.access, 'definitions:read', async () => {
+      const denial = await system.database.admin.query(
+        `INSERT INTO access.resource_denial (route, resource_id, subject_id, action, reason, valid, transaction_id)
+         VALUES ($1, $2, $3, 'definitions:read', 'resource', '(,)'::tstzrange, $4)`,
+        [GLOBAL_CONTEXT.route, GLOBAL_CONTEXT.id, fixture.member.id, randomUUID()],
+      );
+      deniedAtRecheck = denial.rowCount === 1;
+    });
+    await expect(page(globalAccess, globalCaller, undefined, afterLast)).rejects.toMatchObject({ code: 'not_found' });
+    expect(deniedAtRecheck).toBe(true);
   } finally {
     await driver.close();
     await closeCommunityDrivers();
