@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test';
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
 import { clientAuthority, completeDeletedClientReductionOwner } from '../src/account-workflows.ts';
 import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
-import { requireErasureCursorVersion } from '../src/erasure-cursor-cutover.ts';
 import type { TrustedAccessPorts } from '../src/index.ts';
 import { capture, costOf } from '../../kernel/test/support/growth.ts';
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
@@ -21,10 +19,6 @@ test('coverage and reduction resume bounded ordinal pages after an owner disappe
     const db = await openAuthGrowthDatabase(fixture.url);
     try {
       installNativeRoleProducer(db.pool);
-      const marker = (await db.admin.query('SELECT * FROM auth_erasure_cursor_cutover WHERE singleton')).rows[0];
-      expect(marker).toMatchObject({ writer_version: 2, phase: 'done', after_key: null, after_client: null });
-      expect(marker.completed_at).toBeInstanceOf(Date);
-
       // Insert in reverse key order so an account-ID seek cannot impersonate an ordinal seek.
       await db.admin.query(
         `INSERT INTO "user" (id,name,"emailVerified")
@@ -38,9 +32,6 @@ test('coverage and reduction resume bounded ordinal pages after an owner disappe
         `INSERT INTO auth_client_coverage(client_id,after_ordinal,ready_after)
          SELECT 'live',traversal_ordinal,now() FROM "user" WHERE id=$1`,
         [id(101)],
-      );
-      await expect(db.admin.query("UPDATE auth_client_coverage SET legacy_after_account='old-worker'")).rejects.toThrow(
-        'version refused',
       );
       const removed = await db.admin.query('DELETE FROM "user" WHERE id=$1 RETURNING traversal_ordinal', [id(101)]);
       await db.admin.query(`INSERT INTO "user"(id,name,"emailVerified") VALUES ('aaa-late','',false)`);
@@ -96,7 +87,7 @@ test('coverage and reduction resume bounded ordinal pages after an owner disappe
   expect(new Set(samples.map((cost) => cost.rows)).size).toBe(1);
 }, 180000);
 
-test('DBOS refuses an old recovered worker and persists only ordinal page boundaries', async () => {
+test('reduction replays the acknowledged ordinal page and only its authorized writer can finish', async () => {
   const fixture = testDatabase();
   const pool = new Pool({ connectionString: fixture.url });
   try {
@@ -118,62 +109,21 @@ test('DBOS refuses an old recovered worker and persists only ordinal page bounda
       scopes: [],
       firstParty: false,
     });
-    await expect(pool.query('UPDATE auth_client_reduction_progress SET completed=true')).rejects.toThrow(
-      'version refused',
-    );
-    const run = DBOS.registerWorkflow(
-      async (version: number) => {
-        return DBOS.runStep(
-          async () => {
-            const connection = await pool.connect();
-            try {
-              await requireErasureCursorVersion(connection, version);
-            } finally {
-              connection.release();
-            }
-            return authority.internal.clientReductionPage({
-              clientId: 'worker',
-              operationId: 'operation',
-              after: '',
-              limit: 1,
-            });
-          },
-          { name: 'ordinal-page', retriesAllowed: false },
-        );
-      },
-      { name: 'cursor-worker' },
-    );
-    DBOS.setConfig({
-      name: 'auth-cursor-test',
-      systemDatabaseUrl: fixture.url,
-      systemDatabaseSchemaName: 'auth_dbos',
-      logLevel: 'warn',
-    });
-    await DBOS.launch();
-    const old = await DBOS.startWorkflow(run, { workflowID: 'old-worker' })(1);
-    await expect(old.getResult()).rejects.toThrow('version refused');
-    const recovered = await DBOS.rewindWorkflow('old-worker', { startStep: 0 });
-    await expect(recovered.getResult()).rejects.toThrow('version refused');
-    const current = await DBOS.startWorkflow(run, { workflowID: 'current-worker' })(2);
-    const page = await current.getResult();
+    const readPage = (after: string) =>
+      authority.internal.clientReductionPage({ clientId: 'worker', operationId: 'operation', after, limit: 1 });
+    await expect(readPage('z-first')).rejects.toThrow('Denied');
+    const page = await readPage('');
     expect(page.items).toEqual(['z-first']);
     expect(page.next).toMatch(/^\d+$/);
     // A returned boundary cannot skip an owner that has not acknowledged.
-    await expect(
-      authority.internal.clientReductionPage({
-        clientId: 'worker',
-        operationId: 'operation',
-        after: page.next!,
-        limit: 1,
-      }),
-    ).rejects.toThrow();
+    await expect(readPage(page.next!)).rejects.toThrow();
+    await expect(pool.query("UPDATE auth_consent SET traversal_ordinal=0 WHERE account_id='z-first'")).rejects.toThrow(
+      'Auth traversal ordinal is immutable',
+    );
     expect(await acknowledgeDeleted('z-first')).toBe(true);
-    const last = await authority.internal.clientReductionPage({
-      clientId: 'worker',
-      operationId: 'operation',
-      after: page.next!,
-      limit: 1,
-    });
+    // The original step may run again after committing its owner and losing the reply.
+    expect(await readPage('')).toEqual({ items: [], next: page.next });
+    const last = await readPage(page.next!);
     expect(last).toEqual({ items: ['a-second'], next: null });
     await expect(
       authority.internal.finishClientReduction({
@@ -184,6 +134,10 @@ test('DBOS refuses an old recovered worker and persists only ordinal page bounda
       }),
     ).rejects.toThrow();
     expect(await acknowledgeDeleted('a-second')).toBe(true);
+    // Even a fully acknowledged page cannot be closed independently of its client transition.
+    await expect(pool.query('UPDATE auth_client_reduction_progress SET completed=true')).rejects.toThrow(
+      'Auth client reduction finish refused',
+    );
     await authority.internal.finishClientReduction({
       clientId: 'worker',
       operationId: 'operation',
@@ -196,7 +150,6 @@ test('DBOS refuses an old recovered worker and persists only ordinal page bounda
     expect(JSON.stringify(saved)).not.toContain('z-first');
     expect(JSON.stringify(saved)).not.toContain('a-second');
   } finally {
-    await DBOS.shutdown({ deregister: true });
     await pool.end();
     fixture.close();
   }

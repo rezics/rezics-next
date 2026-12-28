@@ -15,7 +15,6 @@ import {
 } from './erasure-role-upgrade.ts';
 import { NATIVE_CREATION_PARTY_PRODUCERS } from './creation-party-context.ts';
 import { nativeCreationCoverageComplete, nativeCreationRolesAbsent } from './erasure-coverage.ts';
-import { requireErasureCursorVersion } from './erasure-cursor-cutover.ts';
 import { recoveryCopyRoles, recoveryCopyPendingCode, type RecoveryCopyPending } from './recovery-copy-source.ts';
 import type { EmailChangeDelivery, EmailChangeDeliveryKey } from './email-change-delivery.ts';
 import { readEmailChangeDeliveryPage, removeEmailChangeDelivery } from './email-change.ts';
@@ -293,7 +292,6 @@ async function transaction<T>(pool: Pool, action: (connection: PoolClient) => Pr
   try {
     await connection.query('BEGIN');
     await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['auth-kind-consent-frontier']);
-    await requireErasureCursorVersion(connection);
     await requireNativePhaseVersion(connection);
     const result = await action(connection);
     await connection.query('COMMIT');
@@ -755,7 +753,7 @@ export async function nativeErasurePage(
         await checkpoint(connection, row, { client: client.client_id, clientPhase: 0 });
         return answer('more', 'client');
       }
-      await requireErasureCursorVersion(connection, undefined, row.client_id);
+      await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-client:${row.client_id}`]);
       const clientPhase = nativeClientPhases[row.client_phase];
       const store = clientPhase && {
         ...nativeErasureStores.find((store) => store.table === clientPhase.table)!,
@@ -773,7 +771,7 @@ export async function nativeErasurePage(
       }
       if (row.client_phase !== NATIVE_CLIENT_CONSENT_PHASE && row.client_phase < NATIVE_CLIENT_PHASE_END)
         throw new Error('Auth native client phase cursor unavailable');
-      // Client consent is indexed by its independent ordinal after deployed v2.
+      // Consent retains its own ordinal until the delayed drain removes it.
       const consents =
         row.client_phase === NATIVE_CLIENT_CONSENT_PHASE
           ? (

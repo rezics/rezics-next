@@ -15,9 +15,6 @@ import {
   authorizeUnprotectedRequest,
   captureWorkflowRequest,
   readRequestCreationContext,
-  requestPartyScope,
-  REQUEST_PARTY_COLUMNS,
-  type RequestParties,
 } from './workflow-request-parties.ts';
 import {
   creationContextUnavailable,
@@ -69,7 +66,7 @@ import { bindAuthSdkMaintenance, unbindAuthSdkMaintenance } from './sdk-retireme
 import { AUTH_WORKFLOW_APPLICATION } from './contract/index.ts';
 import { installWorkflowRequestRetention } from './adapters/request-retention.ts';
 import { coordinateMembership } from './membership-workflows.ts';
-import { completeDeletedClientReductionOwner } from './account-workflows.ts';
+import { completeDeletedClientReductionOwner, isReductionOrdinal } from './account-workflows.ts';
 import {
   answerRevocation,
   REVOKE_SESSIONS_STEP,
@@ -279,16 +276,6 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       // cannot manufacture complete role coverage from an actor-only callback.
       version: actors === undefined || (context === undefined && !selfRegistration) ? 0 : 1,
     };
-  }
-  async function requestScope(id: string, _input: AccountOperation, _context?: Context): Promise<CopyRole[]> {
-    const row = (
-      await database.query<RequestParties>(
-        `SELECT ${REQUEST_PARTY_COLUMNS} FROM auth_workflow_request WHERE workflow_id=$1`,
-        [id],
-      )
-    ).rows[0];
-    if (!row) denied();
-    return requestPartyScope(row);
   }
   let started = false;
   let launched = false;
@@ -550,7 +537,6 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
   let registration: (input: RegistrationInput) => Promise<{ accountId: string; expired?: true }>;
   let operation: (input: AccountOperation) => Promise<{ accountId: string } | OperatorSuspension>;
   type ReductionInput = Extract<AccountOperation, { kind: 'client-reduction' }> & {
-    cursorVersion?: number;
     operationId?: string;
     after?: string;
   };
@@ -1209,11 +1195,19 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
     );
     clientReduction = DBOS.registerWorkflow(
       async (input: ReductionInput): Promise<ReductionResult> => {
-        // Refuse recovered account-id pages before replaying cached owner lists or fences.
-        const { cursorVersion, ...request } = input;
-        if (cursorVersion !== 2) throw new Error('Auth cursor worker version refused');
+        // An initial request has no cursor. A continuation always names the original operation and page.
+        if (input.operationId === undefined) {
+          if (input.after !== undefined) throw new Error('Invalid client reduction boundary');
+          await beginReduction(input);
+        } else if (
+          typeof input.operationId !== 'string' ||
+          !input.operationId ||
+          !isReductionOrdinal(input.after) ||
+          input.after === '0'
+        ) {
+          throw new Error('Invalid client reduction boundary');
+        }
         const operationId = input.operationId ?? required(DBOS.workflowID);
-        if (!input.operationId) await beginReduction(request);
         const batch = await reductionPage(input.clientId, operationId, input.after ?? '');
         if (batch.next !== null) {
           // Each durable workflow has one bounded page. It schedules, but does
@@ -1578,34 +1572,14 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
         client_id: string;
         completed: boolean;
         page_after: string;
-        cutover_after: string | null;
         current_workflow_id: string | null;
       }>(
-        'SELECT client_id,completed,page_after,cutover_after,current_workflow_id FROM auth_client_reduction_progress WHERE operation_id=$1',
+        'SELECT client_id,completed,page_after,current_workflow_id FROM auth_client_reduction_progress WHERE operation_id=$1',
         [id],
       )
     ).rows[0];
     if (progress?.completed) return { clientId: progress.client_id };
-    if (progress?.cutover_after !== null && progress?.cutover_after !== undefined) {
-      const request = required(
-        (
-          await database.query<{ request: ReductionInput }>(
-            'SELECT request FROM auth_workflow_request WHERE workflow_id=$1',
-            [id],
-          )
-        ).rows[0],
-      ).request;
-      // Old DBOS IDs and cached pages cannot be translated in place. Deduplicate
-      // a replacement from the deployment snapshot, not the moving page boundary.
-      const operationId = id;
-      id = `${id}:cursor-v2`;
-      await writer().enqueue(
-        'accounts.client-reduction',
-        id,
-        { ...request, operationId, after: progress.cutover_after, cursorVersion: 2 },
-        await requestScope(operationId, request),
-      );
-    } else if (progress?.current_workflow_id) id = progress.current_workflow_id;
+    if (progress?.current_workflow_id) id = progress.current_workflow_id;
     else if (progress?.page_after && progress.page_after !== '0') throw new Error('Auth native child locator missing');
     while (true) {
       const status = await DBOS.getWorkflowStatus(id);
@@ -1975,7 +1949,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       const actors = await nativeActors(context);
       const source = await readRequestCreationContext(access, context, operation);
       const id = workflowId(`client-reduction:${key}`);
-      await writer().enqueue('accounts.client-reduction', id, { ...operation, cursorVersion: 2 }, (connection) =>
+      await writer().enqueue('accounts.client-reduction', id, operation, (connection) =>
         captureWorkflowRequest(connection, {
           workflowId: id,
           input: operation,

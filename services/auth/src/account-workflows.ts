@@ -1,7 +1,6 @@
 import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
-import { AUTH_CURSOR_VERSION, requireErasureCursorVersion } from './erasure-cursor-cutover.ts';
 import { checkoutNativeRoleTransaction } from './erasure-coverage.ts';
 import type { AuthService, InvalidationReceipt, TrustedAccessPorts } from './index.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -18,10 +17,16 @@ type Progress = {
   terminal_ordinal: string | null;
   completed: boolean;
   page_after: string;
-  consumer_version: number;
   page_count: number | null;
   completed_count: number;
 };
+
+// PostgreSQL returns int8 as text. Bound the decimal input before comparing it with a saved page.
+export function isReductionOrdinal(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= 9_223_372_036_854_775_807n
+  );
+}
 
 type LockedProgress = Progress & { locator: string };
 const reductionProgress = 'SELECT *,ctid::text AS locator FROM auth_client_reduction_progress WHERE operation_id=$1';
@@ -91,7 +96,7 @@ export async function completeDeletedClientReductionOwner(
   const connection = await pool.connect();
   try {
     await connection.query('BEGIN');
-    await requireErasureCursorVersion(connection, AUTH_CURSOR_VERSION, input.clientId);
+    await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-client:${input.clientId}`]);
     if (obligationId) await admitNativeReduction(connection, input.clientId, input.operationId, obligationId);
     const row = (await connection.query<LockedProgress>(lockOpenReductionProgress, [input.operationId])).rows[0];
     if (!row || row.client_id !== input.clientId) deny();
@@ -296,7 +301,6 @@ export function clientAuthority(
            SELECT pg_advisory_xact_lock(hashtextextended('auth-kind-consent-frontier',0))
          )
          SELECT pg_advisory_xact_lock(hashtextextended($1,0)),
-           set_config('auth.cursor_worker','2',true),
            CASE WHEN $2 THEN set_config('auth.native_role_producer','1',true) END,
            CASE WHEN $2 THEN set_config('auth.native_phase_producer','3',true) END
          FROM frontier`,
@@ -361,7 +365,7 @@ export function clientAuthority(
     const row = await progress(connection, input.clientId, input.operationId);
     same(row, input);
     if (row.completed) return row;
-    if (row.terminal_ordinal === null || (row.consumer_version === 1 && row.page_count !== row.completed_count)) deny();
+    if (row.terminal_ordinal === null || row.page_count !== row.completed_count) deny();
     if (row.after_ordinal !== row.terminal_ordinal) {
       const pending = await connection.query(
         `SELECT 1 FROM auth_consent WHERE client_id=$1 AND traversal_ordinal>$2
@@ -411,11 +415,10 @@ export function clientAuthority(
           await admitReductionStart(connection, { ...input, scopes: granted });
         },
         async apply(connection) {
-          await connection.query("SELECT set_config('auth.cursor_worker','2',true)");
           await admitNative(connection, input.clientId);
           await admitReductionStart(connection, { ...input, scopes: granted });
           await connection.query(
-            `INSERT INTO auth_client_reduction_progress (operation_id,client_id,scopes,first_party,consumer_version) VALUES ($1,$2,$3,$4,1)
+            `INSERT INTO auth_client_reduction_progress (operation_id,client_id,scopes,first_party) VALUES ($1,$2,$3,$4)
            ON CONFLICT (operation_id) DO NOTHING`,
             [input.operationId, input.clientId, granted, input.firstParty],
           );
@@ -439,8 +442,8 @@ export function clientAuthority(
       return transaction(input.clientId, async (connection) => {
         const row = await progress(connection, input.clientId, input.operationId, true);
         const after = input.after === '' ? '0' : input.after;
-        if (!/^(0|[1-9][0-9]*)$/.test(after)) deny();
-        if (row.consumer_version === 1 && row.page_after === after && row.page_count !== null) {
+        if (!isReductionOrdinal(after)) deny();
+        if (row.page_after === after && row.page_count !== null) {
           // The workflow can replay this step after some owners committed.
           // Keep the original boundary and acknowledgement counts on replay.
           const pending = await connection.query<{ account_id: string }>(
@@ -465,13 +468,7 @@ export function clientAuthority(
           );
           if (pending.rowCount) deny();
         }
-        if (
-          row.consumer_version === 1 &&
-          row.page_count !== null &&
-          after === row.page_end &&
-          row.completed_count !== row.page_count
-        )
-          deny();
+        if (row.page_count !== null && after === row.page_end && row.completed_count !== row.page_count) deny();
         const rows = (
           await connection.query<{ account_id: string; traversal_ordinal: string }>(
             `WITH RECURSIVE batches(batch_no,boundary,items) AS (
@@ -579,7 +576,6 @@ export function clientAuthority(
           await admitReductionFinish(connection, input);
         },
         async apply(connection) {
-          await connection.query("SELECT set_config('auth.cursor_worker','2',true)");
           await admitNative(connection, input.clientId);
           const row = await admitReductionFinish(connection, input);
           if (row.completed) return;
@@ -610,7 +606,7 @@ export function clientAuthority(
           input.operationId,
         ])
       ).rows[0];
-      if (!row || row.completed || row.consumer_version !== 1) return false;
+      if (!row || row.completed) return false;
       // The current original page determines every source command key. Never
       // reconstruct a page from history or start a different operation.
       const next = (
