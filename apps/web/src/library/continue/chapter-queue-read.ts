@@ -23,16 +23,28 @@ import {
 } from './hosted-checkpoint-source';
 import { readWorkLabels } from './hosted-checkpoint-read';
 
-const input = v.strictObject({
+const identity = {
   viewer: hostedId,
   subjectId: hostedId,
-  revision: hostedCheckpointRevisionSchema,
   locale: v.picklist(locales),
-  expected: v.exactOptional(v.strictObject({ release: hostedId, structure: hostedId })),
-  direction: v.picklist(['previous', 'next']),
-  cursor: v.exactOptional(hostedCheckpointCursorSchema),
   withWork: v.exactOptional(v.literal(true)),
-});
+};
+const publicationKey = v.strictObject({ release: hostedId, structure: hostedId });
+const input = v.union([
+  v.strictObject({
+    ...identity,
+    revision: hostedCheckpointRevisionSchema,
+    expected: v.exactOptional(publicationKey),
+    direction: v.picklist(['previous', 'next']),
+    cursor: v.exactOptional(hostedCheckpointCursorSchema),
+  }),
+  v.strictObject({
+    ...identity,
+    direction: v.literal('exact'),
+    expected: publicationKey,
+    occurrence: hostedId,
+  }),
+]);
 
 export type QueueChapter = { occurrence: string; body: string; title: string; href: string };
 export type ChapterWindow =
@@ -50,7 +62,7 @@ export type ChapterWindow =
       nextCursor: string | null;
     };
 
-/** The saved occurrence anchors both directions. No client-supplied catalogue or chapter can replace it. */
+/** The reader's private save supplies the catalogue and language even for an exact device choice. */
 export const readChapterWindow = createServerFn({ method: 'POST' })
   .validator((value: unknown) => v.parse(input, value))
   .handler(async ({ data }): Promise<ChapterWindow> => {
@@ -62,12 +74,16 @@ export const readChapterWindow = createServerFn({ method: 'POST' })
     const authorization = viewerCredential(request);
     if (!authorization || sessionSubject(request) !== data.viewer) return { state: 'denied' };
     if (!hasKernelOrigin()) return { state: 'unavailable' };
-    const { subjectId, locale, direction, cursor } = data;
+    const { subjectId, locale, direction } = data;
     const client = kernelClient(locale, authorization);
     const result = await readHostedCheckpoint(client, authorization, subjectId, request.signal);
     if (result.state !== 'ready') return { state: result.state };
     const checkpoint = result.value;
-    if (checkpoint.state !== 'saved' || checkpoint.subjectId !== subjectId || checkpoint.revision !== data.revision)
+    if (
+      checkpoint.state !== 'saved' ||
+      checkpoint.subjectId !== subjectId ||
+      (direction !== 'exact' && checkpoint.revision !== data.revision)
+    )
       return { state: 'stale' };
     if (checkpoint.resume.availability !== 'available') return { state: 'denied' };
     const { catalogueId, occurrenceId, bodyLanguage, publicationRevisionId } = checkpoint.address;
@@ -111,34 +127,61 @@ export const readChapterWindow = createServerFn({ method: 'POST' })
     const revised = !sameBookBody(selected.body, checkpointBody(checkpoint.address));
     if (revised && publication.releaseRevisionId === publicationRevisionId) return { state: 'changed' };
 
-    const page = await api.navigate(catalogueId, occurrenceId, {
-      ...query,
-      revisionId: current.value.revisionId,
-      direction,
-      limit: '5',
-      ...(cursor && { cursor }),
-    });
-    if (page.state !== 'ready') return page;
-    const version = bookPublicationFromNative(page.value);
-    const { items, nextCursor } = page.value;
-    const seen = new Set([occurrenceId]);
-    if (
-      !version ||
-      !samePublication(publication, version) ||
-      items.length > 5 ||
-      nextCursor === cursor ||
-      nextCursor === ''
-    )
-      return { state: 'changed' };
-    for (const row of items) {
+    let items: HostedOccurrence[] = [];
+    let nextCursor: string | null = null;
+    if (direction === 'exact') {
+      // A device order never retains a cursor. Both the anchor and this placement must still be admitted.
+      if (data.occurrence !== occurrenceId) {
+        const result = await api.metadata(catalogueId, data.occurrence, {
+          ...query,
+          revisionId: current.value.revisionId,
+        });
+        if (result.state !== 'ready') return result;
+        const version = bookPublicationFromNative(result.value);
+        const row = result.value.occurrence;
+        if (
+          !version ||
+          !samePublication(publication, version) ||
+          row.occurrenceId !== data.occurrence ||
+          row.kind !== 'chapter' ||
+          row.parentId === occurrenceId ||
+          origin.parentId === row.occurrenceId
+        )
+          return { state: 'changed' };
+        if (!chapter(row)) return { state: 'denied' };
+        items = [row];
+      }
+    } else {
+      const { cursor } = data;
+      const page = await api.navigate(catalogueId, occurrenceId, {
+        ...query,
+        revisionId: current.value.revisionId,
+        direction,
+        limit: '5',
+        ...(cursor && { cursor }),
+      });
+      if (page.state !== 'ready') return page;
+      const version = bookPublicationFromNative(page.value);
+      ({ items, nextCursor } = page.value);
+      const seen = new Set([occurrenceId]);
       if (
-        row.kind !== 'chapter' ||
-        seen.has(row.occurrenceId) ||
-        row.parentId === occurrenceId ||
-        row.occurrenceId === origin.parentId
+        !version ||
+        !samePublication(publication, version) ||
+        items.length > 5 ||
+        nextCursor === cursor ||
+        nextCursor === ''
       )
         return { state: 'changed' };
-      seen.add(row.occurrenceId);
+      for (const row of items) {
+        if (
+          row.kind !== 'chapter' ||
+          seen.has(row.occurrenceId) ||
+          row.parentId === occurrenceId ||
+          row.occurrenceId === origin.parentId
+        )
+          return { state: 'changed' };
+        seen.add(row.occurrenceId);
+      }
     }
     const head = await api.catalogue(catalogueId, { kind: 'publication' });
     if (head.state !== 'ready') return head;
