@@ -176,7 +176,7 @@ function readCapture({ createdAt, originalCapturedAt }: Record<string, unknown>)
   return { createdAt, originalCapturedAt };
 }
 
-function memoFilters(value: unknown): MemoFilters {
+export function memoFilters(value: unknown): MemoFilters {
   if (!record(value)) throw new Error('Invalid memo filters');
   const { q, tag, pinned, tasks, from, until, order } = value;
   if (
