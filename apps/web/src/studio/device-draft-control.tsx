@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { getLocale } from '../paraglide/runtime.js';
 import {
   admitDeviceDraftViewer,
   deviceDraftViewerMatches,
@@ -13,7 +14,8 @@ import type { DeviceDraftEntry, DeviceDraftScope } from './device-draft';
 import { openGrantedStudioDeviceDraft, quarantineStudioDeviceDraft } from './device-draft-vault';
 import { fetchStudioDeviceRead } from './device-draft-transport';
 import { canStoreDeviceDraft, DeviceDraftVisit, type DeviceDraftStatus } from './device-draft-visit';
-import { DeviceDraftVersions, deviceDraftCopy as copy } from './device-draft-versions';
+import { deviceDraftCopy } from './device-draft-copy';
+import { DeviceDraftVersions } from './device-draft-versions';
 import { deviceDraftOfflineHref, prepareDeviceDraftOffline } from './device-draft-offline-link';
 
 export type StudioDeviceDraftViewer = Readonly<{ accountId: string; authnEpoch: number }>;
@@ -91,6 +93,8 @@ function DeviceDraftSelection({
   }, [accountId, authorizationEpoch, controller, denied, offlineAttempt, postId, visit]);
 
   if (!granted && !visit) return null;
+  const copy = deviceDraftCopy[getLocale()];
+  const actionClass = 'ui-control h-auto min-h-10 w-fit max-w-full whitespace-normal py-2';
   const offlineStatus =
     offlineAvailable && offlinePreparation !== 'ready'
       ? offlinePreparation === 'failed'
@@ -185,9 +189,11 @@ function DeviceDraftSelection({
 
   return (
     <section data-slot="studio-device-draft" className="studio-stack" aria-labelledby={id}>
-      <h3 id={id}>{copy.heading}</h3>
+      <h3 id={id} className="font-semibold">
+        {copy.heading}
+      </h3>
       {!visit && !shown ? (
-        <Button className="ui-control w-fit" variant="outline" onClick={() => setShown(true)}>
+        <Button className={actionClass} variant="outline" onClick={() => setShown(true)}>
           {copy.unlock}
         </Button>
       ) : null}
@@ -198,21 +204,25 @@ function DeviceDraftSelection({
             id={id + '-key'}
             type="password"
             name="passphrase"
+            aria-describedby={id + '-help'}
             required
             minLength={12}
             maxLength={512}
             autoComplete="off"
             disabled={status === 'opening'}
           />
-          <p className="studio-help">{copy.passphraseHelp}</p>
-          <Button type="submit" className="ui-control w-fit" variant="outline" disabled={status === 'opening'}>
+          <p id={id + '-help'} className="studio-help">
+            {copy.passphraseHelp}
+          </p>
+          <Button type="submit" className={actionClass} variant="outline" disabled={status === 'opening'}>
             {copy.unlock}
           </Button>
         </form>
       ) : null}
       {displayedStatus ? <p role="status">{copy[displayedStatus]}</p> : null}
+      {entry && visit && !denied ? <p className="studio-help">{copy.scope}</p> : null}
       {visit && (status === 'unavailable' || status === 'offline') ? (
-        <Button className="ui-control w-fit" variant="outline" onClick={visit.retry}>
+        <Button className={actionClass} variant="outline" onClick={visit.retry}>
           {copy.retry}
         </Button>
       ) : null}
@@ -226,7 +236,7 @@ function DeviceDraftSelection({
           ) : null}
           {offlinePreparation === 'failed' ? (
             <Button
-              className="ui-control w-fit"
+              className={actionClass}
               variant="outline"
               onClick={() => {
                 setOfflinePreparation('preparing');
