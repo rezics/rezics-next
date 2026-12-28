@@ -69,6 +69,17 @@ Try again with a key handover after “Lock the gate.” In **Choose edits to ke
 [keep both new instructions](../product-visits/keepend.md) together. Can you correct
 the south call separately? If both writers added an ending, compare them by hand.
 
+To [add two steps for the south ramp](../product-visits/keepmiddle.md),
+check blocks 4 and 5 of the current save. Insert both steps between the
+opening time and the call. Did the north supervisor’s radio call survive?
+If another writer filled that same gap, check the order by hand.
+
+In **Prepare handover**, type a reminder for Lia. Close it to check the log.
+Save a gate correction, try returning to the notebook and choose **Stay**.
+[**Resume handover**](../product-visits/handoverstay.md) keeps the reminder in this visit.
+Check which *Shift manual* you opened. Insert the reminder in the draft
+and save a revision. Who can read it now?
+
 For the offline copy, [take both files called *Index*](field-notes.md#prepare-the-next-trip).
 In Local Editor, select *flood tide* in the parent and follow the second file.
 Does returning restore the words you selected?
@@ -119,28 +130,10 @@ After the save conflict, choose **Review pages**. Check `/walk-back`, apply
 the entrance correction and preview the French footbridge instructions
 before saving privately. Moving an earlier page still needs manual recovery.
 
-In [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim), check three sources, link two publicly and try leaving.
-**Stay** keeps the third. With writing access, [preview a report](../product-visits/evidencefile.md) for two sources with one observation.
-Why is the conclusion unavailable? Recheck all three and import the report as a memo.
-What would the public link omit?
-
-Did peak flow fall at least 10%? Compare four papers. Save a [private working file](../product-visits/researchresume.md).
-Paper 2 corrects 12% to 2%. Choose **Check versions and review**,
-then [**Review replacement**](../product-visits/newfinding.md). **Use this version** keeps the paper second.
-Reassess the claim. Can you cite both figures with all four places full?
-Reopen the file after a source disappears. **Check exact sources**.
-Which reasons and excerpts survive?
-
-With all four readings available, [add the finding to your paper](../product-visits/claimsection.md).
-Choose **Check versions and review → Add to existing note**. In an unshared
-notebook you own, find *Wetland restoration and flood risk*. Check the
-ending and all four citations before **Add section to draft**. Does the
-paper keep its title and link to the survey protocol? Try **Undo section**
-before editing. Saving the revision needs a separate review.
-
-Two reports cite the same review. Follow its link to October and [compare the citation](../product-visits/papertrail.md).
-With two places free, **Add both sources**. Follow **[3] Cites [4]** back.
-Did either report cite October directly?
+Did peak flow fall at least 10%? In **Research**, [trace two reports](research-claims.md#trace-the-citation)
+to the same review. The original paper said 12%. After a correction to 2%,
+[reconsider the claim](research-claims.md#reconsider-the-claim) and [add a finding](research-claims.md#keep-the-paper-you-started)
+to the paper you started. What belongs in a [public source list](research-claims.md#choose-what-to-share)?
 
 In **Notes → Research table**, prepare [Friday’s handout](weekly-review.md).
 Who still needs an interviewer? Save that question for next week.
