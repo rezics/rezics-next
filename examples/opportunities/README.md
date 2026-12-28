@@ -168,14 +168,16 @@ Use [three invented conversations](assignment.json) in
 You can do this signed out. The input contains extra replies and a question that must
 stay out of the handouts. Keep it separate. The tool label, dates and assignments are fictional.
 
-1. Open **Chart A · Count**. Choose **Select all messages → Review TXT → Choose exchanges**.
+1. Open **Chart A · Count**. Choose **Select all messages → Review TXT** privately.
+   The first preview contains the excluded reply. **Choose exchanges** starts empty.
    Select #1 + #2 and review the two messages again. Check the file before using
    **Download TXT**. Save it as `sheet-17.txt`. The reply says six more people signed in.
 2. Close the preview. Choose **All conversations → Discard changes**. This keeps the other
    conversations available. In **Chart B · Change**, repeat with #1 + #3. Save as `sheet-04.txt`.
    The reply says 25%. In each saved file, the answer is **#2**.
 3. Return to **Discussion · Cause**. Leave only **Include #2** checked. Use **Review TXT**.
-   The reply is now **#1** and the previous message is marked **[omitted]**. Save as
+   The reply is now **#1**. The previous message has an omission marker,
+   **[omitted]** in English. Save as
    `sheet-23.txt`. Check for the word `Private` in all three files. It should be absent.
 4. Open [AI use](ai-use.research-table.json) in a temporary table. Choose **Import rows →
    Choose CSV file** and [three sample decisions](assignment.csv). Preview and add once.
@@ -295,6 +297,20 @@ Download the [shortlist](panel/shortlist.rezics-board.json) and the five files i
 Open the shortlist in Rank. In **Challenge → Group comparison**, add all five returns.
 Keep your own answer off. Compare two places with three. A tie can disagree with a
 preference even when nobody prefers the opposite order.
+
+Close the comparison. Use a second set of returns, keeping the fifth answer.
+
+| Second meeting | C | D |
+| --- | --- | --- |
+| [Return 1](panel/second-round/return-1.rezics-board.json) | 3 | 3 |
+| [Return 2](panel/second-round/return-2.rezics-board.json) | 3 | 3 |
+| [Return 3](panel/second-round/return-3.rezics-board.json) | 1 | 1 |
+| [Return 4](panel/second-round/return-4.rezics-board.json) | 1 | 1 |
+| [Return 5](panel/return-5.rezics-board.json) | 2 | 2 |
+
+Check that just five answers are included. Choose **Differences only**.
+Only A and B remain. Turn the filter off and compare C against D to see
+five ties. Each talk has exactly the same set of scores as before.
 
 ## Try a repeated observation
 

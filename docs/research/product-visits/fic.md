@@ -16,16 +16,30 @@ before inviting anyone. The four invented records contain no group posts. Use th
 group exercise below to check the sender and audience.
 
 Work with readers who already exchange recommendations. Use invented names and stories.
-Let each reader try both their usual routine and Fic. Swap the order for half the readers.
+Have a manager add an ordinary reader to both protected Realms. Check actual
+[membership](../../products/community/realms.md) and choose someone without other
+access for the leave test. Ownership alone does not add a reader to **My Realms**.
+Let each reader try their usual routine and Fic. Swap the order for half the readers.
 Do not inspect private chat history. Let readers operate their own devices.
+
+Also try changing just the reader's index. Leave both groups in chat. Keep one
+neutral entry per sender and a private note. Where forwarding is permitted,
+[Telegram Saved Messages](https://telegram.org/blog/new-saved-messages-and-9-more?setln=en)
+can group saved messages by their original chat. Use only the invented exercise.
+If this works as well, a reader can benefit without both groups moving.
 
 1. A friend offers a story meant for after chapter eight. Keep it without reading its title.
 2. Finish episode eight of the adaptation. Decide whether the original is now safe to reveal.
 3. Finish the intended chapter of the right edition. Retrieve the suggestion. Read the friend's
    separate message after chapter three of the fic. Keep a private opinion.
-4. Pick the right sender when two groups suggest the same version. Find the original exchange
-   and explain who could see a reply. A reply is optional.
-5. Leave one group. Find the private record and the other recommendation again.
+4. Have both groups suggest the same version. On the second Post choose
+   **Save this recommendation → Match to a version on my shelf → Link to this version**.
+   Use a neutral version code or wait for the reveal. Saving twice can make two
+   versions. Find the intended sender, reopen the original exchange and explain
+   who could see a reply. A reply is optional.
+5. Leave one group. Check the former group's access separately from finding the
+   private record and the other recommendation. A correctly refused Post and
+   a lost personal note are different outcomes.
 
 Record success, time to reach the intended discussion, wrong destinations, unexpected disclosures
 and misunderstood audiences. Separate a fast wrong answer from a successful retrieval.

@@ -22,9 +22,11 @@ count. Try another cohort only if at least two of the three return voluntarily a
 each avoid a mistake or spend less total time for the same correct result. Otherwise investigate
 the step that lost them. Small numbers here decide what to explore next.
 
-With consent, keep anonymous task counts and elapsed minutes in a private
-[trial table](../../../examples/opportunities/trial.research-table.json). Record whether a
-person elected to continue, declined or had no second task. Ask the budget owner which
+With consent, record anonymous task counts, errors and minutes in **Finding** in a private
+[trial table](../../../examples/opportunities/trial.research-table.json). Under **Signal**
+distinguish **Observed return**, **Observed rejection** and **No second task**.
+Leave missing follow-up unresolved. Save the edited JSON privately before closing the
+temporary table. Ask the budget owner which
 subscription or hours this replaces. A quote, a stated preference and a payment are different
 observations. Do not infer a market size from any of these trials.
 
@@ -53,15 +55,22 @@ if it never warrants a subscription.
 
 One club reads Blue through chapter 4 and Gold through chapter 6. A second stop falls halfway
 through a chapter in Gold. Use the same final scene in both editions as the answer key.
-Compare a pinned message and [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/)
+For an actual split chapter, [one club names the page and closing line](https://community.wanikani.com/t/%E5%A4%9C%E3%82%AB%E3%83%95%E3%82%A7-chapter-2-beginner-book-club/56435).
+Compare a pinned message and the [ReadNext export](https://www.readnextguide.com/tools/book-club-edition-planner/)
 with the [club table handoff](../../../examples/opportunities/README.md#hand-over-the-second-meeting).
+Give the alternatives one row per meeting with both locators and a single date.
+Use a Web browser for the CSV handoff. The four practice rows supply a page
+boundary. For the live exercise bring two readable indexed editions.
 In the local example I changed Gold first. **Before sharing** was empty while
 Blue still showed the old date. Checking both rows caught the mismatch. The
 download with five selected columns left both private questions out.
 
-1. A host checks the indexed pair, copies the [club assignment](../../products/personal/collections.md#plan-a-reading-club)
-   and adds the page or section inside Gold by hand. Keep the private question off the shared line.
-2. Set two dates in the [group schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
+1. In the chapter comparison select one Blue chapter against two Gold chapters.
+   In **Review → Reading plan**, switch from the active pair to **All selected (3)**.
+   Choose [Club assignment](../../products/personal/collections.md#plan-a-reading-club)
+   and copy the text. Add Gold's stopping point by hand. Keep private questions off the shared line.
+2. Have a manager set two dates in the [group schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
+   Each meeting takes one edition. Put both stops in its 300-character assignment.
    Move only the second date. A downloaded calendar copy can still show the old one.
 3. An eligible second host takes over. Ask two readers, one per edition, to identify the next
    date and the last scene independently without seeing the discussion or asking the first host.
@@ -82,16 +91,23 @@ only the reader returns. That result would weaken the case for a group subscript
 Compare the author's sheet, [BetaBooks Free](https://betabooks.co/pricing) and
 [waiting for everyone to finish](https://www.reddit.com/r/BetaReaders/comments/1x1sars/discussion_rewrites_during_the_beta_reading/).
 [StoryOrigin](https://storyoriginapp.com/blog/how-to-find-beta-readers-and-collect-feedback)
-already flags revised chapters. Keep recruitment outside this comparison.
+already flags revised chapters. [Lectora](https://ora-suite.fr/lectora/pour-qui) can
+place two proposals side by side. Start with an author who cannot wait for everyone.
+If the team already uses Docs, [name the outgoing versions](https://support.google.com/docs/answer/190843?hl=en)
+and [compare the files including comments](https://support.google.com/docs/answer/18512262?hl=en-GB).
+Keep recruitment outside this comparison.
 
 1. Use the [two gates exercise](../../../examples/opportunities/README.md#check-two-matching-corrections).
    Give reader A a [review copy](../../products/creation/studio.md#check-a-returned-chapter)
-   of a saved chapter. Put the same sentence in two plain paragraphs. Move the second one,
-   save version two and send the new copy to B. Both edit the moved occurrence differently.
-2. B returns first with the same correction twice. Use the surrounding text to identify
-   the right occurrence, then save that change alone. A's late file must fail the
-   version check. Look up the [earlier draft](../../products/creation/studio.md#return-to-a-chapter)
-   and decide whether its concern still applies. Recreate any relevant change by hand.
+   of a private chapter with the same sentence in two paragraphs. A changes paragraph 4.
+   Move that paragraph to position 5, save version two and send the new copy to B.
+   Keep each TXT within 1 MiB and its header intact.
+2. B returns first with the same change in paragraphs 2 and 5. Leave 2 unchecked.
+   On the second page check the context, choose **Use this paragraph** on 5,
+   **Apply to draft** and save. Rename A's return to suggest it is current.
+   It must fail the version check. Read A's original file alongside the
+   [earlier draft](../../products/creation/studio.md#return-to-a-chapter) and
+   decide whether the concern still applies. Recreate any relevant change by hand.
 3. In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json) keep each
    reader code, version, paragraph and decision separate. Sort by scene in **Compare readers**.
    Leave A at **Recheck**. Tomorrow reopen **After editing** and find the unresolved concern.
@@ -116,15 +132,30 @@ including the individual scores. The five returns below are independent fictiona
 Open the [shortlist](../../../examples/opportunities/panel/shortlist.rezics-board.json) in Rank.
 In [Group comparison](../../products/community/boards.md#compare-a-groups-answers) add just the
 five returns. Leave **Your answer** off. View the comparison and choose **Differences only**.
+For new ballots use tiers for ties and ask for the answer file. Confirm **Passed**
+on A in the fourth return. An unfinished choice also skips a comparison.
 
 - The score medians outside Rank are 5, 4, 2 and 2. With two slots, stop at A and B.
-- With a third slot, C and D each have mean and median 2. Five unanimous scores of 2 for
-  each would give the same summary. Open C against D. Two prefer each order and one ties.
+- With a third slot, C and D each have mean and median 2. Open C against D.
+  Two prefer each order and one ties.
 - All four choices have one disputed pair. Check A against B. Three prefer A, one ties and
   one passes. Nobody prefers B. The two files with the same scores are both intentional.
 
-Ask the chair to explain **which pair needs discussion and why**. Count false alarms, including
-mistaking a pass for a vote. Time the exchange against opening the original reviewer scores.
+Close the comparison. Replace only the first four files with the
+[second set](../../../examples/opportunities/README.md#compare-five-returned-ballots).
+D now has C's scores in the same order. The score distribution of every
+talk is unchanged. **Differences only** leaves A and B. Clear the filter
+and open C against D to see five ties.
+
+[DevFest Toulouse](https://devfesttoulouse.fr/fr/actualites/les-coulisses-mai-2026)
+uses the spread of exported scores to choose what to discuss. Try the
+[raw scores](https://sessionize.com/playbook/evaluations-start-to-finish)
+and a sheet formula too. With numbers or a text pass in C2 and D2, use
+`=IF(COUNT(C2:D2)<2,"pass",IF(C2=D2,"tie",IF(C2>D2,"C","D")))`.
+Check the export's code for a pass first. Count setup for all six pairs.
+Ask the chair to explain **which pair needs discussion and why** without
+naming it first. Count false alarms, including mistaking a pass for a vote.
+Include entering the decision back in the conference system.
 Keep decisions about eligibility, conflicts and winners with the committee. Skip Rank if
 reviewing raw scores takes less time or the meeting only needs the median.
 
@@ -136,7 +167,12 @@ Leave the previous message out of the third excerpt. Tell the tutor one caption 
 show a count and the other a percentage. Keep the decision sheet back until the tutor answers.
 Compare with [McMaster's log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) and
 the actual course form. [Birmingham City](https://libguides.bcu.ac.uk/c.php?g=735891&p=5377762)
-describes assignments with different evidence requirements.
+describes assignments with different evidence requirements. Separate a
+log kept as the writer works from a request that arrives after submission.
+For the first, try saving the relevant reply as it arrives, for example
+with [Export to Docs](https://support.google.com/gemini/answer/14184041?hl=en).
+For the second, confirm both candidate replies still exist in the source.
+Include finding and preparing the input in the time.
 
 1. [Choose exchanges](../../products/personal/conversations.md#take-a-text-excerpt), check
    the TXT and rename each file. Both chosen replies can be #2. Record the filename as well

@@ -44,7 +44,8 @@ Keep [calendar updates](../opportunities/reading.md#keep-a-changed-reading-date-
 Start with two circles already using chat. [WIP Inbox](https://wipinbox.com/) offers
 a free recap. [An annual count](../opportunities/reading.md#count-a-year-of-reading-across-sites) gives little reason to migrate together.
 When both groups recommend the same version, can a reader [find the right sender](../opportunities/reading.md#pass-a-recommendation-around-a-small-circle)
-after [waiting for the right chapter](../opportunities/reading.md#hold-a-recommendation-until-the-right-chapter)? Count voluntary replies and returns
+after [waiting for the right chapter](../opportunities/reading.md#hold-a-recommendation-until-the-right-chapter)? Try a private index with both groups
+still in chat. Count voluntary replies and returns
 [over four weeks](../product-visits/fic.md). If only individuals return, keep
 [the private log](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation). Stop on unexpected disclosure. [Check external permissions](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations)
 before any commercial discussion.
@@ -63,8 +64,9 @@ until the last response is cheaper.
 Work with a program chair after submissions close. [Sessionize](https://sessionize.com/pricing/)
 offers qualifying community events a free platform. Keep submissions there.
 Use Rank to [distinguish a genuine split from a tie and a pass](../opportunities/communities.md#find-the-talks-that-split-a-panel). Would an event
-producer repeat the final selection meeting this way once every reviewer has
-counted their time? Drop it for panels that can decide directly from scores.
+producer repeat the meeting after counting every reviewer's time?
+Compare two panels with identical score distributions, one split and the other
+tied. Include the chair's spreadsheet formula. Keep it if that is faster.
 
 ### A record of AI use in an assignment
 

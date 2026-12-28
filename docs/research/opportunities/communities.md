@@ -19,7 +19,9 @@ had five reviewers score 60 proposals before deliberating over four slots.
 [Tokyo’s panel](https://note.com/fec_tokyo/n/n63a38cf16833) excluded self-scores.
 Keep scoring and conflicts with the committee. Try Rank for the final meeting.
 
-Send 12 shortlisted talk codes as a blank challenge and open five returns in
+Send 12 shortlisted talk codes as a blank challenge. Use tiers for ties.
+Have each reviewer choose **Pass** for a conflict and **Review answer file →
+Download answer** to preserve that choice. Open five returns in
 [Group comparison](../../products/community/boards.md#compare-a-groups-answers).
 In **Differences only**, the [overview](../../../apps/web/src/threads/subject-boards/rank-circle.tsx)
 puts choices with the most disputed pairs first. The
@@ -32,7 +34,8 @@ says a median would have fixed the ranking. Two reviewers who score A and B as 3
 then 1 and 0, agree on order. Rank will see no dispute between those talks.
 Try [five ballots and a contested third slot](../product-visits/opportunitytrials.md#decide-whether-to-discuss-a-third-slot).
 With two slots, the median suffices. With three, time a chair finding the reversal
-against opening the original scores. Count a tie mistaken for opposition as an error.
+against [the chair's scoring sheet](https://devfesttoulouse.fr/fr/actualites/les-coulisses-mai-2026).
+Count a tie mistaken for opposition as an error.
 Reject this approach if the chair needs score variance or verified reviewers. [Sessionize](https://sessionize.com/playbook/evaluation-modes-explained)
 already offers comparative review. Its [event pricing](https://sessionize.com/pricing/)
 is free for qualifying free community events and US$499 plus tax per professional event.
