@@ -16,7 +16,8 @@ import { lockKnowledgeRevisionAccounts, resourceAuthorization } from '../access-
 import { RevisionPreconditionError } from '../commands.ts';
 import { DocumentTooLargeError, validateContentBody } from '../document.ts';
 import { KNOWLEDGE_RESTORE_WINDOW_MS } from '../knowledge-lifecycle.ts';
-import { declareKnowledgeMemoHistory } from '../knowledge-memo-history.ts';
+import { declarePersonalHistory } from '../knowledge-personal-history.ts';
+import { currentPersonalAccount, personalOwner } from '../knowledge-personal.ts';
 import {
   KnowledgeInvalidInputError,
   KnowledgeNotFoundError,
@@ -24,8 +25,6 @@ import {
   type KnowledgeDependencies,
 } from '../knowledge-model.ts';
 import {
-  currentPersonalAccount,
-  memoOwner,
   prepareMemoLinks,
   MEMO_EXCERPT_LIMIT,
   MEMO_SUBJECT_LIMIT,
@@ -116,7 +115,7 @@ export async function changeMemo(
   input: Change,
   context: KnowledgeCommandContext,
 ) {
-  const viewer = memoOwner(actor, owner);
+  const viewer = personalOwner(actor, owner);
   const { route } = viewer;
   const change = structuredClone(input);
   const memo = change.kind === 'create' ? newId(route) : change.memoId;
@@ -234,7 +233,7 @@ export async function changeMemo(
     const revision = updated ? newId(route) : locked!.head_revision_id;
     const pinned = organization?.pinned ?? locked?.pinned ?? false;
     const tags = newTags ?? locked?.tags ?? [];
-    await declareKnowledgeMemoHistory(tx, kind, owner, route);
+    await declarePersonalHistory(tx, kind, owner, route);
     if (change.kind === 'create') {
       // Compare the reviewed instant to this command's database time only after receipt replay.
       const inserted = await tx.query(
