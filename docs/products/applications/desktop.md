@@ -120,6 +120,9 @@ leaving the page. If you cancel, request the file again.
 - In **Copies → Check shelf**, choose **Save observations to a file → Download observations**.
   Open `rezics-shelf.json` under the same account to [recheck the shelf](../../library/copies.md#resume-from-a-shelf-file).
   Earlier marks are suggestions. Move selections stay out of the file.
+- In [Fic](../personal/fic.md#take-your-records-with-you), choose **My shelf → Import and export**.
+  Prepare each part and check that `rezics-fic.json`, then `rezics-fic-2.json` and any further
+  parts arrived. The files contain private writing and ratings. Group references stay behind.
 - In **Reports → Decision sheet**, use **Sheet file → Review current sheet → Download .json**
   to reopen a comparison against current evidence. **Export decision** gives you a text
   record of the findings at review time. Check whether you want to include your private note.

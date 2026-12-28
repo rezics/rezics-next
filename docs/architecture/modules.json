@@ -4147,6 +4147,7 @@
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
+        "packages/operations/src/fic-file.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],
@@ -4157,6 +4158,8 @@
         "@rezics/operations/entries",
         "packages/operations/src/entries.ts",
         "@rezics/operations/fic",
+        "@rezics/operations/fic-file",
+        "packages/operations/src/fic-file.ts",
         "@rezics/operations/fic-source",
         "@rezics/operations/fic-post"
       ],
@@ -4202,6 +4205,7 @@
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
+        "packages/operations/src/fic-file.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],

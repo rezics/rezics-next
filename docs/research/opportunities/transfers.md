@@ -161,7 +161,8 @@ Kindle or Kobo annotations.
 **Direct.** One [fan reader moving a long list](https://www.reddit.com/r/FanFiction/comments/1tdxr25/ultimate_fic_tracker/)
 found missing stories after a Notion to Excel transfer. For a reader already recording
 versions in Fic in one browser, [prepare a file](../../products/personal/fic.md#take-your-records-with-you)
-before signing in. Check for more parts after 200 versions. Sign in and
+before signing in. On [Desktop](../../../apps/desktop/README.md#save-a-web-export),
+confirm each file arrived. Check for more parts after 200 versions. Sign in and
 [review a selection](../../../apps/web/src/library/fic/README.md#move-a-selection).
 Pick just one of two same-title translations. Check the note and reread dates in the
 account before clearing anything locally.

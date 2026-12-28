@@ -1,3 +1,4 @@
+import { FIC_FILE_BYTES, isFicDiaryFilename } from '../../../packages/operations/src/fic-file.ts';
 import { hostedId, isSubjectId, isTrustedNavigation, parseSubjectLink } from './protocol';
 import { workspaceLocale } from './workspace-menu';
 
@@ -217,7 +218,8 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
   const path = url.pathname.slice(locale ? locale.length + 1 : 0).replace(/\/$/u, '');
   const query = url.searchParams;
   // Chromium reports zero when the size is unknown. Check bounded transfers before offering Save.
-  const fits = (kib: number) => Number.isSafeInteger(totalBytes) && totalBytes > 0 && totalBytes <= kib * 1024;
+  const fitsBytes = (bytes: number) => Number.isSafeInteger(totalBytes) && totalBytes > 0 && totalBytes <= bytes;
+  const fits = (kib: number) => fitsBytes(kib * 1024);
   if (mediaType === 'text/calendar') {
     if (filename === 'loan-due.ics') return !url.hash && fits(128) && loanCalendar(path, query);
     if (filename === 'reading-agenda.ics') {
@@ -264,6 +266,16 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
   }
   const json = mediaType === 'application/json';
   if (json ? !filename.endsWith('.json') : mediaType !== 'text/plain' || !filename.endsWith('.txt')) return false;
+  if (json && isFicDiaryFilename(filename)) {
+    return (
+      path === '/collections' &&
+      !url.hash &&
+      fields(query, ['view', 'task']) &&
+      query.get('view') === 'fic' &&
+      query.get('task') === 'transfer' &&
+      fitsBytes(FIC_FILE_BYTES)
+    );
+  }
   if (filename.startsWith('rezics-') && filename.endsWith('.csl.json')) {
     const subject = parseSubjectLink(webOrigin + path, webOrigin);
     return (

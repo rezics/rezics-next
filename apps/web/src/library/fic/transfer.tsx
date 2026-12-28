@@ -1,4 +1,5 @@
 import { FIC_PAGE_LIMIT, type FicDraft, type FicItem } from '@rezics/operations/fic';
+import { FIC_FILE_BYTES, FIC_FILE_LIMIT, ficDiaryFilename } from '@rezics/operations/fic-file';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,7 +16,7 @@ import { editCopy } from './edit-copy';
 import { FicEditor } from './editor';
 import { fileCopy } from './file-copy';
 import { formatChapter, formatFicPoint } from './point';
-import { compareFicFile, fileBytes, fileLimit, portableFile, portableVersion, readFicFile } from './portable';
+import { compareFicFile, portableFile, portableVersion, readFicFile } from './portable';
 import { readCopy } from './read-copy';
 import { covered } from './today';
 import { control, message, useFic } from './visit';
@@ -37,7 +38,7 @@ function Export() {
             first: move.first,
             initial: [] as FicDraft[],
             reduce: (before: FicDraft[], rows: FicItem[]) => [...before, ...rows.map(portableVersion)],
-            enough: (rows: FicDraft[]) => rows.length + FIC_PAGE_LIMIT > fileLimit,
+            enough: (rows: FicDraft[]) => rows.length + FIC_PAGE_LIMIT > FIC_FILE_LIMIT,
           }
         : undefined,
     [move],
@@ -53,8 +54,8 @@ function Export() {
     if (!shelf.isCurrent() || !part || !move || part.status !== 'done' || !part.value.length) return;
     try {
       const blob = new Blob([JSON.stringify(portableFile(part.value))], { type: 'application/json' });
-      if (blob.size > fileBytes) throw new RangeError('Too many bytes');
-      downloadLocalBlob(blob, move.part === 1 ? 'rezics-fic.json' : 'rezics-fic-' + move.part + '.json');
+      if (blob.size > FIC_FILE_BYTES) throw new RangeError('Too many bytes');
+      downloadLocalBlob(blob, ficDiaryFilename(move.part));
       setOffered(true);
       setFailed(false);
     } catch {
@@ -434,7 +435,7 @@ export function FicTransfer({ saved }: { saved: (id: string) => void }) {
     setInvalid(false);
     read(true);
     try {
-      if (!blob.size || blob.size > fileBytes) throw new RangeError('Invalid file size');
+      if (!blob.size || blob.size > FIC_FILE_BYTES) throw new RangeError('Invalid file size');
       const value = readFicFile(new Uint8Array(await blob.arrayBuffer()));
       if (!value) throw new TypeError('Invalid file');
       if (token === current.current && shelf.isCurrent()) show(value);

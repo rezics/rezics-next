@@ -1,3 +1,4 @@
+import { ficDiaryFilename, isFicDiaryFilename } from '@rezics/operations/fic-file';
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
 import { planCopy } from '../library/reading-plan';
 import { ficEntryCopy } from '../library/fic/entry-copy';
@@ -183,7 +184,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       search: { view: 'fic', task: 'transfer' },
       next: ficEntryCopy[locale].shelf + ' · ' + ficEntryCopy[locale].transfer,
       format: 'JSON',
-      terms: 'Connect rezics-fic.json rezics-fic-link.json ' + ficEntryCopy[locale].terms,
+      terms: 'Connect ' + ficDiaryFilename() + ' rezics-fic-link.json ' + ficEntryCopy[locale].terms,
     },
     {
       id: 'ending-guide',
@@ -323,7 +324,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
 
 // These names point to a tool. Only that tool may inspect the bytes and decide whether to import.
 function suggestedSources(filename: string): string[] | undefined {
-  if (/^rezics-fic-(?:[2-9]|[1-9]\d+)\.json$/.test(filename)) return ['fic'];
+  if (isFicDiaryFilename(filename)) return ['fic'];
   if (/^[a-z0-9-]+\.research-table\.json$/.test(filename)) return ['table'];
   if (/^research-table-\d{4}-\d\d-\d\dt\d\d-\d\d-\d\d-\d{3}z\.json$/.test(filename)) return ['table'];
   if (/^knowledge-notebook-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\.json$/.test(filename)) return ['notebook'];
