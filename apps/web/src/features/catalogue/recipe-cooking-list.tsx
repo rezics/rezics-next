@@ -325,7 +325,13 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
           {!comparing && !saved.blocked && (
             <SavedDishList saved={saved} recipe={recipe.subject.id} title={title} locale={locale} />
           )}
-          <SavedDishIssue saved={saved} locale={locale} returnFocus={() => switcher.current?.focus()} />
+          <SavedDishIssue
+            saved={saved}
+            locale={locale}
+            onReload={(keyboard) => {
+              if (keyboard) switcher.current?.focus();
+            }}
+          />
           <p id={help} className={comparing && base && !invalid ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {invalid ? (
               <span role="alert" className="text-destructive">
