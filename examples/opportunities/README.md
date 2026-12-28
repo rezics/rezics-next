@@ -269,6 +269,13 @@ or the domain of its first public reference. Use the source path to check the ci
 and follow the actual product guide. The page number and row
 numbers belong to this snapshot. To keep your own decisions, use a separate trial table.
 
+For a [product decision](../../docs/research/index/switching.md), put `--ideas` after
+`catalogue.ts`. **By next step** groups the proposals. **First trials** keeps the
+order of the initial comparisons. Read one finding for the alternative, the second
+visit and a reason to stop. Follow its case links for exact actions and limits.
+Two proposals can draw on the same task. The number of links measures neither
+demand nor priority.
+
 Each page holds up to 200 jobs in topic and article order. The command reports the total
 and the next page on standard error. Use `--page 2` with a fresh output name when needed.
 The saved views work on **one file**. To find every trial when a topic crosses a page
@@ -285,6 +292,9 @@ file. The row numbers of a filtered list have no relationship to the original nu
 ```sh
 mkdir -p .temp
 bun examples/opportunities/catalogue.ts --trials > .temp/first.research-table.json
+bun examples/opportunities/catalogue.ts --ideas > .temp/ideas.research-table.json
+bun examples/opportunities/catalogue.ts --ideas --domain booth.pm > .temp/offers.research-table.json
+bun examples/opportunities/catalogue.ts --ideas --updates-since HEAD~1 > .temp/changed-ideas.research-table.json
 bun examples/opportunities/catalogue.ts --topic reading --fit Gap > .temp/reader-gaps.research-table.json
 bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
@@ -296,9 +306,15 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
 - **Plan a trial.** Use `--trials` to collect the [first comparisons](../../docs/opportunities.md#what-to-try-first)
   in priority order. Choose `--fit` with Direct, Combine, Gap or Gated. Use `--topic`
   with an [article name](../../docs/research/opportunities/reading.md) without the extension.
-  These three filters apply to jobs and run before paging. Keep them separate from `--visits`.
+  Fit and topic describe a job. A proposal can include different fits or topics.
+  Use `--ideas --trials` to read the corresponding proposals.
+- **Revisit a proposal.** With `--ideas`, `--owner` and `--since` follow direct links
+  in each proposal and in the jobs it names. For example, an owner can be one case
+  including its anchor, or the same Research table guide linked by several cases.
+  `--domain` follows the same route for public evidence. Each filter can match a
+  different part of the proposal. Check the matching pages before drawing conclusions.
 - **A feature changes.** Use a repository path, optionally with a quoted `#section`.
-  A file path matches any section in that file. Without `--visits`, only explicit
+  A file path matches any section in that file. For the default list, only explicit
   links within a job count. A link to a guide cannot detect edits in the code it describes.
 - **A public offer changes.** A domain matches any inline web citation, including
   subdomains and later citations. The table still identifies the first source.
@@ -309,7 +325,10 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
   addition. A first-page notice counts missing old links across the whole catalogue.
   Introductory text, ordering and priority alone do not count. In this view Change takes
   the place of the first domain. Domain filtering still reads all citations. Use this
-  comparison only with opportunities.
+  comparison with `--ideas` to find new and rewritten proposals, changes of group
+  and unchanged proposals with an added or revised **Linked case**. A proposal's own
+  change takes precedence. A file-level change elsewhere in a case article can
+  trigger `--since` while leaving this result empty.
 - **A linked file changes.** Give `--since` the local commit you last reviewed.
   The command compares the linked files against your working tree, including tracked
   changes. Stage new files before using their changes as a signal.

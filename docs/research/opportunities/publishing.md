@@ -206,3 +206,47 @@ At the next event, compare [the same size across dates](../../knowledge/research
 Check zero sales separately from missing tallies. Keep point of sale, receipts and
 stock changes with the artist's existing process. Stop if the second entry costs more
 time than reviewing that system's report.
+
+## Before sending a sticker sheet to print
+
+### Find the point that changes a transparent border
+
+**Direct.** [A sticker maker](https://note.com/lovely_garlic414/n/nd5758555d787)
+shows background intruding on a design. [Redbubble](https://help.redbubble.com/hc/en-us/articles/360034868212-How-do-I-design-for-stickers)
+and [an acrylic printer](https://acryltatsujin.com/guide_simulator_attention.html)
+warn that extra marks around a drawing can affect the cut. A circle's production
+volunteer may have only the final PNG. [A CLIP STUDIO action](https://assets.clip-studio.com/ja-jp/detail?id=1582081)
+already outlines stray marks for an artist working in layers.
+
+In [Images and sprites](../../products/creation/assets.md#check-a-sticker-before-printing),
+compare two local PNGs. In the [paper boat exercise](../../../apps/web/src/features/asset-tools/image/README.md#transparent-margins),
+both fitted previews look the same. Choose **Transparent margins → Left 23 px**
+to find one dot with alpha 1 of 255. In the revision the left margin reaches the
+boat. A shadow counts too. A mark between the outermost pixels can go undetected.
+
+Ask whether the art lead actually requests a revision. A [BOOTH bundle](https://booth.pm/ja/items/9341153)
+lists an offline checker and guide for ¥800 with additional checks. Keep the
+printer's simulator for the actual outline. Never infer rejection from one pixel.
+
+## Commission a translation
+
+### Compare sample translations of the same passage
+
+**Combine.** A [2018 Chinese call](https://cucp.cuc.edu.cn/2018/0522/c4968a109346/page.htm)
+proposed one to three translators for a sample of about 10,000 characters each,
+at RMB 80 per thousand, followed by anonymous review. [A commissioning editor](https://editorstw.com/how-to-find-book-translators/)
+explains how to choose an excerpt and prepare a baseline. Rates cover translation.
+[Another publisher](https://www.sina.cn/news/detail/5277841702518899.html) lets applicants
+choose between different samples and offers no trial fee. Reject a direct comparison
+if candidates worked from different passages.
+
+Start with [three fictional returns](../../../examples/opportunities/README.md#check-the-source-of-a-translation).
+In [Dialogue](../../products/personal/conversations.md#compare-two-exports), pair a human
+source with a human translation in each Markdown file. Compare corresponding turns.
+Check a disputed term again in dialogue. When the hour differs, **Show prompt changes**
+reveals a different time in the source. A reviewer could otherwise penalize an accurate
+translation. Long changes may exceed the [highlight limits](../../conversations.md#compare-separate-exports).
+
+Count time spent coding and checking the next sample against [LibreOffice Compare](https://help.libreoffice.org/latest/zh-TW/text/shared/guide/redlining_doccompare.html).
+Keep the publisher's normal process if formatting takes longer than the review.
+The comparison provides neither anonymous assessment nor a quality score.

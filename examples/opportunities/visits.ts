@@ -1,20 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { posix } from 'node:path';
-import { defaultView, lengths, type ResearchTable, type Study } from '../../packages/definitions/src/research-table.ts';
-
-export type Candidate = {
-  row: Pick<Study, 'title' | 'source' | 'finding' | 'answers'>;
-  links: string[];
-  sources: URL[];
-};
-
-export function publicSources(markdown: string) {
-  return [...markdown.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].map(([, url]) => new URL(url!));
-}
-
-export function fileOf(target: string) {
-  return target.split('#')[0]!;
-}
+import { defaultView, lengths, type ResearchTable } from '../../packages/definitions/src/research-table.ts';
+import { fileOf, publicSources, type Candidate } from './links.ts';
 
 const relations = ['No shared path', 'Same file', 'Same section', 'Cited study'];
 export const visitLayout = {

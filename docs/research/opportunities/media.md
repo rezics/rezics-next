@@ -458,3 +458,88 @@ Try the next phrase without preparing a second track. Compare with inserting sil
 needs a file for rehearsal. There is no beat detection, score or backing track during the
 gap. A busy browser [can delay a repeat](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer).
 Use a metronome or a dedicated practice track when timing is critical.
+
+## Check what survived an export or a reissue
+
+### Hear a missing transition before sending a podcast
+
+**Direct.** [A podcast editor](https://forum.audacityteam.org/t/blank-audio-when-uploaded-for-podcast/43572)
+heard the finished show locally. Part of it all but disappeared when a listener mixed
+the channels. [A musician](https://forum.audacityteam.org/t/exportar-estereo-no-suena-en-bocina-celulares/98923)
+also heard different results on headphones and a phone. Either report is a reason to
+check. A listening device, its settings or the export itself could change the result.
+
+In [Audio player](../../products/creation/assets.md#listen-for-a-missing-part-in-mono)
+loop the stereo transition and toggle **Listen in mono** as it repeats. Check a second export
+in the other pane. In [four test notes](../../../apps/web/src/features/asset-tools/audio/README.md#listen-in-mono)
+only the last two cancel. The number of differing sample pairs cannot predict this.
+Compare with [Audacity's downmix](https://manual.audacityteam.org/man/tracks_menu_mix.html).
+If the producer already monitors the complete episode there or needs a
+[phase meter](https://capsuletools.app/mono-audio-checker/), skip a separate pitch.
+REZICS previews clips up to five minutes and 32 MiB. It leaves the file unchanged.
+
+### Check whether one bonus track warrants another pressing
+
+**Direct.** [A listener](https://sunblessed-322.hatenablog.com/entry/2016/06/02/012051)
+recalls renting an edition for a single extra song. [Storm Labels](https://web.storm-labels.co.jp/s/st/discography/JACA-5143?wovn=en)
+lists *Moon* on the regular release at ¥3,143. The ¥3,353 limited edition lacks it.
+The label page alone settles that question. Neither price values a catalogue service.
+
+On an eligible Album in REZICS, use **Check edition → Compare track lists**.
+Choose a second release and **Compare with**. [Check both lists](../../catalogue/music.md#compare-two-track-lists),
+load remaining pages and inspect **Differences only**. On the next reissue try a different
+take with the same title. Follow recording links and citations. A work link alone or an
+incomplete index leaves the answer open. Prefer the label or [Discogs](https://support.discogs.com/hc/en-us/articles/17114733929229-Release-Page-Guide)
+if it has better coverage. The label example does not establish that these pressings are indexed.
+
+## Prepare a small production order
+
+### Check the scale of a miniature before asking for a quote
+
+**Combine.** [PrintLab](https://kmong.com/gig/616325) asks for a file or image,
+the intended size, quantity and date. Its listed base fee of ₩10,000 plus ₩2,000
+per printing hour depends on the job. [Another workshop](https://ido3dprint.com/stl-file-guide.html)
+illustrates how a 100 mm design can arrive as 0.1 mm.
+
+Compare two authorised STL exports in the [model viewer](../../../apps/web/src/features/asset-tools/model/README.md#inspect-a-model).
+Both can fill the preview. Check **Size in scene units** for the same orientation.
+Try 100 and 0.1 on the long axis. After correcting the export, check again. Use
+**Save PNG** for the view. State the desired dimensions in millimetres separately.
+A scene extent establishes neither unit nor printability. Use the supplier's slicer
+for the quote. Skip a separate check if it already catches the scale error.
+
+### Check an old dialogue icon after extending a sheet
+
+**Direct.** A [developer with a large sheet](https://thecodelair.com/rpgmaker/threads/2780/)
+wanted to stop counting icons. The editor already shows a selected index.
+An [MZ creator](https://note.com/yuzukikaku/n/n8563883eccb5) explains how inserting
+a row changes references. [A ¥200 set](https://booth.pm/en/items/3052794) supplies
+32 px icons in a 512 × 128 sheet with redistribution restrictions. That price buys artwork.
+
+Give a tester two authorised, unpadded PNGs. In **Sprite sheet**, use 16 columns
+and the correct row count for each. For an [MZ reference](https://rpgmakerofficial.com/product/mz/guide/q-and-a/event.html)
+such as `\I[337]`, [find index 337](../../../apps/web/src/features/asset-tools/image/README.md#find-a-cell-by-index)
+in A and B. In a rehearsal with 22 and 23 rows, cell 338 changed from a key to a
+bottle. The key had moved to index 353. The blank second row still counted.
+
+Append a row instead. Ask the tester to check the old reference again. The viewer
+cannot patch a project. Confirm numbering in the engine. Use its own picker for
+one version, a custom layout or more than 128 rows.
+
+### Match a character art delivery to the promised expressions
+
+**Direct.** An [illustrator](https://note.com/yui_tsumugino/n/n8e96908b7648)
+explains how the same image can arrive under two names while a different
+expression is missing. A [¥400 offline checker](https://booth.pm/ja/items/9522748)
+offers a free demonstration on fixed data and checks names and sizes. Ask the
+artist whether both lists already exist. Preparing them can take longer than checking.
+
+In the [twelve-file example](../../../examples/opportunities/README.md#check-an-illustration-delivery),
+[match Folder and Filename](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+Check both repeated names and expand **Absent from CSV**. Five complete pairs
+are missing. One requested name is blank. Record only the zero size and ask
+for a replacement. Check it again when the next list arrives.
+
+Both sides must fit 200 rows each. Use UTF-8 CSV up to 3 MiB and byte counts
+through 999,999,999. Check the pictures separately for old revisions and duplicates
+under different names. Keep a folder checker when the artist starts from files.

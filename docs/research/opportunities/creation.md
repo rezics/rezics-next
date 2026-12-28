@@ -268,3 +268,23 @@ Choose **Review backup → Restore in editor**. Check both title and emphasis be
 Repeat after advancing the saved revision. The backup should now be read-only.
 Prefer **Save draft** for ordinary work. The file excludes links and media and has a
 1 MiB limit.
+
+## Place one essay in two collections
+
+### Withdraw a contribution from one anthology
+
+**Direct.** A [2021 Chinese call for essays](https://www.chinawriter.com.cn/n1/2021/0219/c403988-32032113.html)
+described an annual selection of about 100,000 characters and payment on inclusion.
+For a separate rehearsal use an author managing both Books, with permission for
+both uses. Recheck the actual agreements before any submission.
+
+In each eligible Book in Studio, [choose the same saved discussion draft](../../../apps/web/src/studio/works.md#saved-account-draft-picker-for-books)
+and place its opening as a chapter. As its author, [grant permission](../../../apps/web/src/studio/manuscript-workspace.md#reusing-a-post)
+for that exact private revision in each Book. Edit the original. A later draft
+does not replace either selected version. Replies stay out.
+
+Revoke only for the first Book. Check a [dependent earlier release](../../../services/kernel/src/content/hosted-source-access.md#check-the-current-reader)
+there and the still-authorised chapter in the second. Revocation can block the next
+read. It cannot retrieve exported copies or settle publishing rights. For a single
+essay's edit history [ordinary post revisions](https://wordpress.com/support/page-post-revisions/)
+may suffice.

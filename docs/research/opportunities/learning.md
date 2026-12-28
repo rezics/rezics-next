@@ -51,7 +51,9 @@ solved a problem and checked two models' answers to it. An economics instructor 
 [compare two exports](../../products/personal/conversations.md#compare-two-exports),
 check that the prompts match and prepare two separate TXT handouts for the next section.
 Model metadata drops out, though the prose can give it away. Try one problem where both
-answers fail differently. Keep the method if a second class can locate both errors
+answers fail differently. Change the base year in just one question. Have the next
+group [find it](../product-visits/coursearchive.md#follow-one-answer-home) before blaming
+either model. Keep the method if a second class can locate both errors
 without accounts. Live model runs need another tool.
 
 ### Investigate a book an assistant cited
@@ -346,3 +348,53 @@ offers pitch preservation. For the rest of that learner's request, [ShadowSub](h
 offers automatic phrase detection and export free. [Repete Plus](https://nackpan.net/blog/repete-plus/)
 has free tools and lists premium at ¥200 monthly. Keep the manual step only when choosing
 one passage is an advantage.
+
+## Edit a passage for a different use
+
+### Shorten a translated byline without losing its printed order
+
+**Direct.** A [Zotero user](https://forums.zotero.org/discussion/127673/how-to-omit-given-name-in-citation-for-creators-that-use-eastern-name-order)
+wanted a family name alone in a citation while keeping a family-first credit.
+[A Hong Kong library guide](https://evs.edu.hk/sites/evs/files/web/Library/Zotero/Zotero%20%E6%A8%A1%E6%9D%BF%E7%9A%84%E6%87%89%E7%94%A8%E8%AA%AA%E6%98%8E.pdf#page=2)
+asks writers using its template to review some repeated transliterations by hand.
+
+For an eligible print book in [Cite](../../products/knowledge/cite.md#reuse-a-title-and-name-across-book-notes),
+try [two fictional credits](../product-visits/repeatcite.md#when-a-dot-has-two-jobs) in an
+English Chicago 18 note. From 艾拉·德·梅爾 and カネダ・アキ, confirm the short form
+`德·梅爾 and カネダ` with the authors. Reuse it on page 50 after pages 45–46.
+Keep the second name as written in the bibliography. The dots cannot tell you which
+part is the surname. A project keeps added authors, but wording clears after two minutes.
+Use [Zotero](https://www.zotero.org/) when the manuscript needs live updates.
+
+### Check the place name left in an interview excerpt
+
+**Combine.** A [study across twelve cities and towns](https://reshare.ukdataservice.ac.uk/852083/8/Anonymisation_process.pdf#page=2)
+could keep a landmark when discussing congestion and remove it when identifying a workplace.
+[Qualiservice](https://www.qualiservice.org/files/contao-theme/public/documents/downloads/2023-10-06_Qualiservice_Anonymisierungshandreichung_Textdaten_final_pdfa1%289%29.pdf#page=21)
+warns that replacing München misses the dialect form Minga.
+
+Practise on invented text in guest [Dialogue](../../products/personal/conversations.md#take-a-text-excerpt).
+Use [Markdown headings](../../../packages/document/src/conversation-import.ts) `## Human Interviewer`
+and `## Human Narrator`. Select the messages yourself. [Pairing](../../../apps/web/src/conversations/transcript-choices.tsx)
+expects an agent answer. Replace the full sentence about work to preserve a second mention of
+the clock tower in a bus route. Replace München. Use **Review TXT → Find in TXT** for
+Minga and `https`. In a four-turn exercise, both survived in #4. Removing the host alone
+still left the path. Read the whole excerpt again. Zero matches cannot establish anonymity.
+
+Try the next excerpt against [free QualiAnon](https://www.uni-giessen.de/ub/de/forlehr/fdm/angebote-services/tools/datenanonymisierung?set_language=de).
+Use a dedicated process when occurrences need individual treatment or the team needs to
+[document the substitutions](https://www.qualiservice.org/de/helpdesk/webinar/tools.html).
+
+### Decide what a retraction changes in an existing argument
+
+**Combine.** [An editor's question](https://retractionwatch.com/2018/01/05/ask-retraction-watch-ok-cite-retracted-paper/)
+distinguishes acknowledging an influence from relying on the reported findings.
+[Zotero flags retracted papers](https://www.zotero.org/blog/retracted-item-notifications/).
+Try the judgment that follows the warning.
+
+With eligible public REZICS documents, trace the reference in Research and choose
+[Compare citation → Add both sources](../../../apps/web/src/knowledge/public-reading.md#research-a-claim)
+for the paragraph and result. Add the notice separately. [Save the assessment](../../products/personal/knowledge.md#follow-the-evidence).
+Reopen the project after revision. Use the fourth place for the changed paragraph. Does
+the argument still depend on the withdrawn result? A missing source does not say why
+it disappeared. Use the desk's usual tools for private submissions, PDFs or DOI lists.
