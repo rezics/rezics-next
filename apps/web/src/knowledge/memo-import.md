@@ -63,10 +63,36 @@ line breaks and link labels. Media, destinations, styling and list markers stay
 behind. A media-only entry cannot be saved. Compare [two sightings](../../../../docs/research/product-visits/flomo.md)
 before excluding repeated text.
 
-A valid clock appears as written. There is no time zone, so every copy uses
-the import date. **Append filename and original date if known** includes the
-clock as plain text. The filename may reveal an account name. Invalid clocks
-leave the writing available without a source time.
+A valid clock appears as written, without a time zone. Copies use the import
+date by default. **Append filename and original date if known** includes the
+clock as plain text. The filename may reveal an account name. This option
+does not change where Journal files the memo.
+
+1. Select entries on the current page and choose **Dates**. Only selected
+   entries with a readable clock appear, at most ten even in a staged group.
+   An invalid or missing clock leaves the writing available at the import date.
+2. Enter the fixed UTC offset at capture, such as `+05:45`, `-08:00` or
+   `+00:00` for known UTC. No offset is assumed. Check each local Journal
+   date. Uncheck a row here to leave its date alone and keep it selected for
+   saving. A future or unsupported result blocks applying the checked set.
+3. **Apply dates** returns to the review without writing. Repeat for a
+   different leg of a trip or a daylight saving change. When the selection
+   includes new clocks, previously assigned ones start unchecked in **Dates**.
+   **Use import date** removes the assignment for checked clocks.
+   Deselecting a memo retains the choice in this review.
+   Skipping it clears the choice.
+4. Save the selected copies. Open **Journal** on the displayed local date
+   or choose **Review week** on the last day of interest. The same instant
+   can fall on another day if the device changes zones. See
+   [three captures across midnight](../../../../docs/research/product-visits/clockchoice.md).
+
+The [conversion](memo-import-clock.ts) accepts signed hours and minutes
+from −12:00 to +14:00. `-00:00` is unknown. The proposed instant must fit
+the local Journal interval and the existing private create contract.
+The service checks against its own time. An assigned offset stays in the
+review only. A save sends the UTC instant in `originalCapturedAt`.
+An exact retry keeps the same instant. Progress files keep their usual
+decisions and receipts. Reapply dates for unsent entries after resuming.
 
 Hashtags remain in the writing. **Keep tags and pins** can add each proposed path
 as one editable label. For example, `#Trips/Rail` gives `Trips/Rail`. The reader
@@ -126,8 +152,9 @@ records the decision. **Undo skip** returns it to review unchecked.
 **Save page** sends only checked rows visible on this page. For more than ten items, clear
 the selection and finish the active comparison to enable **Review next group** in All or
 Unresolved. This stages up to 100 entries in file order. Inspect them ten at a time. It
-leaves out repeated text, possible matches, warnings, individual edits, prior attempts,
-skips and saved items. A manifest count mismatch prevents grouping. **Save group** sends
+leaves out repeated text, possible matches, warnings, individual edits (including
+assigned flomo dates), prior attempts, skips and saved items.
+A manifest count mismatch prevents grouping. **Save group** sends
 checked rows across all pages of that group. **Leave group** drops the group selection.
 Neither staging nor leaving sends writing.
 
