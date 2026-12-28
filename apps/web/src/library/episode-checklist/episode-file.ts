@@ -6,7 +6,7 @@ export const episodeFileLimit = 500;
 const format = 'rezics-episode-marks';
 const maxBytes = 1024 * 1024;
 
-export type FileMark = { id: string; marked: boolean; label: string };
+export type FileMark = { id: string; marked: boolean; label: string; reference?: string };
 export type EpisodeFile =
   | { source: 'device'; entries: Map<string, FileMark> }
   | { source: 'bangumi'; entries: Map<string, FileMark>; ignored: number; used: Set<string> };
@@ -63,16 +63,6 @@ function device(input: Record<string, unknown>, parent: string): EpisodeFile | '
       return null;
     entries.set(id, { id, marked, label: caption([ordinal, title, language]) });
   }
-  // A different page of the same file can carry an identical title and number.
-  const peers = identityPeers(
-    [...entries.values()],
-    (item) => item.id,
-    (item) => [item.label],
-  );
-  for (const [id, group] of peers) {
-    const item = entries.get(id)!;
-    item.label = caption([item.label, shortenIdentifier(id, group)]);
-  }
   return { source: 'device', entries };
 }
 
@@ -128,7 +118,21 @@ export async function readEpisodeFile(file: File, parent: string) {
   if (file.size > maxBytes) return null;
   const input = parseCatalogueJson(new Uint8Array(await file.arrayBuffer()), maxBytes);
   if (!record(input)) return null;
-  return 'format' in input || 'episodes' in input ? device(input, parent) : bangumi(input);
+  if (!('format' in input || 'episodes' in input)) return bangumi(input);
+  const parsed = device(input, parent);
+  if (!parsed || parsed === 'parent') return parsed;
+  const { entries } = parsed;
+  // A different page of the same file can carry an identical title and number.
+  const peers = identityPeers(
+    [...entries.values()],
+    (item) => item.id,
+    (item) => [item.label],
+  );
+  for (const [id, group] of peers) {
+    const item = entries.get(id)!;
+    item.reference = shortenIdentifier(id, group);
+  }
+  return parsed;
 }
 
 export function episodeFileBlob(rows: readonly ChecklistRow[], parent: string) {

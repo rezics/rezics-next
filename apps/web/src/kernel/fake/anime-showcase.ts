@@ -78,6 +78,7 @@ export type AnimeScenario =
   | 'checklist-pages'
   | 'episode-file'
   | 'episode-file-loss'
+  | 'episode-file-retry'
   | 'episode-return'
   | 'episode-search'
   | 'realm-fallback'
@@ -786,6 +787,10 @@ export const routes: FakeRoute[] = [
       if (seasonMembership && scenario === 'episode-file-loss' && cursor && ++fileContinuationReads > 1) {
         return { status: 403, code: 'forbidden' };
       }
+      // The first continuation fails. Its replacement later changes during file verification.
+      if (seasonMembership && scenario === 'episode-file-retry' && cursor && ++fileContinuationReads === 1) {
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       // A failed continuation can recover to a sparse result with a later visible episode.
       if (seasonMembership && scenario === 'episode-page-recovery' && cursor === 'anime:schema:isPartOf:20') {
         if (failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
@@ -799,6 +804,11 @@ export const routes: FakeRoute[] = [
       }
       // Four short windows let readers retrace this season while another page is still ahead.
       const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));
+      if (seasonMembership && scenario === 'episode-file-retry') {
+        rows.push(rows[0]!);
+        if (fileContinuationReads >= 3)
+          rows[20]!.summary.label = { value: 'Before the Observatory Closes', language: 'en' };
+      }
       const limit = Number(query.get('limit') ?? 12);
       const page = windowOf(rows, checklist ? Math.min(limit, 6) : limit, property, cursor);
       const withheld = seriesMembership && scenario === 'withheld-episodes';

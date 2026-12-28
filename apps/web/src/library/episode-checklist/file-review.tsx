@@ -98,6 +98,12 @@ export function FileEvidence({ mark }: { mark?: FileMark | undefined }) {
     mark && (
       <span className="block text-muted-foreground wrap-anywhere">
         {m.library_episode_file_source()} · <bdi>{mark.label || mark.id}</bdi>
+        {mark.label && mark.reference && (
+          <>
+            {' '}
+            · <bdi className="inline-block max-w-full wrap-anywhere">{mark.reference}</bdi>
+          </>
+        )}
       </span>
     )
   );

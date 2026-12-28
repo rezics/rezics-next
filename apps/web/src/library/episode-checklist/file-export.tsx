@@ -16,6 +16,10 @@ import {
 } from './file-pages';
 import type { ChecklistLoad } from './visit';
 
+function episodeCount(count: number) {
+  return count === 1 ? m.work_overview_episode({ count }) : m.work_overview_episodes({ count });
+}
+
 type Review =
   | { kind: 'loading' | 'checking' }
   | { kind: 'error'; failure: ExportFailure; count: number }
@@ -128,7 +132,7 @@ export function EpisodeFileExport({
               {m.library_episode_pages_summary({
                 from: number,
                 to: number + review.range.pages.length - 1,
-                count: rows.length,
+                episodes: episodeCount(rows.length),
                 marked: rows.filter((row) => row.completed).length,
               })}
             </p>
@@ -151,27 +155,32 @@ export function EpisodeFileExport({
       {range && (
         <>
           <div className="divide-y divide-border">
-            {range.pages.map((page, index) => (
-              <details key={index}>
-                <LibraryDisclosureSummary className="min-h-11">
-                  {m.search_window_current({ number: String(number + index) })} ·{' '}
-                  {m.library_episode_pages_rows({ count: page.rows.length })}
-                </LibraryDisclosureSummary>
-                <ul className="divide-y divide-border">
-                  {page.rows.map((row) => (
-                    <li
-                      className="flex flex-wrap items-baseline justify-between gap-x-2 py-2"
-                      key={row.episodeSubjectId}
-                    >
-                      <EpisodeTitle name={names.get(row.episodeSubjectId!)} />
-                      <span className="text-muted-foreground">
-                        {row.completed ? m.library_episode_file_marked() : m.library_progress_episodes_unmarked()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ))}
+            {range.pages.map((page, index) =>
+              page.rows.length === 0 ? (
+                <p key={index} className="py-3 text-muted-foreground">
+                  {m.search_window_current({ number: String(number + index) })} · {episodeCount(0)}
+                </p>
+              ) : (
+                <details key={index}>
+                  <LibraryDisclosureSummary className="min-h-11">
+                    {m.search_window_current({ number: String(number + index) })} · {episodeCount(page.rows.length)}
+                  </LibraryDisclosureSummary>
+                  <ul className="divide-y divide-border">
+                    {page.rows.map((row) => (
+                      <li
+                        className="flex flex-wrap items-baseline justify-between gap-x-2 py-2"
+                        key={row.episodeSubjectId}
+                      >
+                        <EpisodeTitle name={names.get(row.episodeSubjectId!)} />
+                        <span className="text-muted-foreground">
+                          {row.completed ? m.library_episode_file_marked() : m.library_progress_episodes_unmarked()}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ),
+            )}
           </div>
           {range.pages.some((page) => page.skipped) && (
             <p>{m.library_episode_pages_skipped({ count: range.pages.reduce((n, page) => n + page.skipped, 0) })}</p>

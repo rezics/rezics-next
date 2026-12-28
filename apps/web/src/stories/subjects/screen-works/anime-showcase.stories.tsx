@@ -766,6 +766,10 @@ export const EpisodeFile: Story = {
   name: 'One file for 25 episodes',
   render: () => <AnimeStory entry="progress" scenario="episode-file" />,
 };
+export const EpisodeFileRetry: Story = {
+  name: 'Interrupted read and a changed episode title',
+  render: () => <AnimeStory entry="progress" scenario="episode-file-retry" />,
+};
 export const EpisodeFileLoss: Story = {
   name: 'Access lost before saving the episode file',
   render: () => <AnimeStory entry="progress" scenario="episode-file-loss" />,
