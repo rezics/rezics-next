@@ -1,25 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Download, Play } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { saveLimits, type TrialStep } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { downloadLocalBlob } from '../shell/local-download';
 import { DraftIssue } from './narrata-draft';
 import { choiceCopy } from './narrata-choice-copy';
-import {
-  changedSource,
-  makeReport,
-  noteLimit,
-  readReport,
-  reportBlob,
-  verifyReport,
-  type PlaytestReport,
-} from './narrata-report';
+import { changedSource, makeReport, noteLimit, reportBlob, verifyReport, type PlaytestReport } from './narrata-report';
 import { reportCopy } from './narrata-report-copy';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialBinding, TrialBook, TrialPlay } from './narrata-trial-session';
@@ -32,7 +22,7 @@ function outcome(step: TrialStep, locale: Locale, peers: string[], book: TrialBo
   return [label, title, shortenIdentifier(id, peers)].filter(Boolean).join(' · ');
 }
 
-function ReportSteps({
+export function ReportSteps({
   report,
   locale,
   book,
@@ -88,19 +78,17 @@ function ReportSteps({
 
 type Props = {
   binding: TrialBinding;
-  play: TrialPlay | undefined;
+  play: TrialPlay;
   run: (work: (signal: AbortSignal) => Promise<void>) => void;
-  replay: (report: PlaytestReport) => void;
   back: () => void;
   edited: () => void;
 };
 
-export function ReportView({ binding, play, run, replay, back, edited }: Props) {
+export function ReportView({ binding, play, run, back, edited }: Props) {
   const { locale } = binding;
   const copy = reportCopy(locale);
   const trial = trialCopy(locale);
   const [note, setNote] = useState('');
-  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof readReport>>>();
   const help = useId();
   const [transfer, setTransfer] = useState<'ready' | 'requested' | 'failed'>('ready');
   const downloadButton = useRef<HTMLButtonElement>(null);
@@ -109,12 +97,12 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
     if (transfer !== 'ready' && document.activeElement === document.body)
       downloadButton.current?.focus({ preventScroll: true });
   }, [transfer]);
-  const result = play ? makeReport(play, note) : loaded;
+  const result = makeReport(play, note);
   const report = typeof result === 'object' ? result : undefined;
   const limit =
     copy.limit + ' · ' + trial.step + ' × ' + saveLimits.trialVisits + ' · ' + saveLimits.trialBytes / 1024 + ' KiB';
   function download() {
-    if (!play || !report) return;
+    if (!report) return;
     run(async (signal) => {
       setTransfer('ready');
       await verifyReport(play.book, report.route, signal);
@@ -133,64 +121,29 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
   return (
     <div className="grid min-w-0 gap-5 text-sm md:grid-cols-2 md:gap-8">
       <div className="grid min-w-0 content-start gap-3">
-        {play ? (
-          <>
-            <p>{copy.privacy}</p>
-            <label className="grid gap-2">
-              <span className="flex flex-wrap items-baseline justify-between gap-1 font-medium">
-                {copy.note}
-                <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                  {note.length}/{noteLimit}
-                </span>
-              </span>
-              <Textarea
-                className="min-h-28"
-                aria-describedby={help}
-                maxLength={noteLimit}
-                value={note}
-                onChange={(event) => {
-                  edited();
-                  setTransfer('ready');
-                  setNote(event.target.value);
-                }}
-              />
-            </label>
-            <p className="text-muted-foreground" id={help}>
-              {copy.noteHelp}
-            </p>
-          </>
-        ) : (
-          <>
-            <label className="grid gap-3">
-              {copy.load}
-              <Input
-                type="file"
-                className="ui-control min-w-0"
-                accept=".json,application/json"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  edited();
-                  setLoaded(undefined);
-                  if (file)
-                    run(async (signal) => {
-                      const next = await readReport(file, binding);
-                      signal.throwIfAborted();
-                      if (binding.current()) setLoaded(next);
-                    });
-                }}
-              />
-            </label>
-            {!result && <p className="text-muted-foreground">{limit}</p>}
-            {report && changedSource(report, binding) && (
-              <p className="border-s-2 border-amber-600 ps-3">{copy.changed}</p>
-            )}
-            {report?.note && (
-              <blockquote className="border-s-2 ps-3 whitespace-pre-wrap wrap-anywhere" dir="auto">
-                {report.note}
-              </blockquote>
-            )}
-          </>
-        )}
+        <p>{copy.privacy}</p>
+        <label className="grid gap-2">
+          <span className="flex flex-wrap items-baseline justify-between gap-1 font-medium">
+            {copy.note}
+            <span className="text-xs font-normal text-muted-foreground tabular-nums">
+              {note.length}/{noteLimit}
+            </span>
+          </span>
+          <Textarea
+            className="min-h-28"
+            aria-describedby={help}
+            maxLength={noteLimit}
+            value={note}
+            onChange={(event) => {
+              edited();
+              setTransfer('ready');
+              setNote(event.target.value);
+            }}
+          />
+        </label>
+        <p className="text-muted-foreground" id={help}>
+          {copy.noteHelp}
+        </p>
         {typeof result === 'string' && (
           <p role="alert" className="text-destructive">
             {result === 'limit' ? limit : copy[result]}
@@ -202,26 +155,17 @@ export function ReportView({ binding, play, run, replay, back, edited }: Props) 
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          {play ? (
-            <Button ref={downloadButton} type="button" className="ui-control" disabled={!report} onClick={download}>
-              <Download aria-hidden />
-              {transfer === 'requested' ? copy.again : copy.download}
-            </Button>
-          ) : (
-            report && (
-              <Button type="button" className="ui-control" onClick={() => replay(report)}>
-                <Play aria-hidden />
-                {trial.rerun}
-              </Button>
-            )
-          )}
+          <Button ref={downloadButton} type="button" className="ui-control" disabled={!report} onClick={download}>
+            <Download aria-hidden />
+            {transfer === 'requested' ? copy.again : copy.download}
+          </Button>
           <Button type="button" variant="outline" className="ui-control" onClick={back}>
-            {play ? copy.returnToTrial : m.action_cancel({}, { locale })}
+            {copy.returnToTrial}
           </Button>
         </div>
         {transfer === 'requested' && <p role="status">{copy.requested}</p>}
       </div>
-      {report && <ReportSteps report={report} locale={locale} book={play?.book} />}
+      {report && <ReportSteps report={report} locale={locale} book={play.book} />}
     </div>
   );
 }
