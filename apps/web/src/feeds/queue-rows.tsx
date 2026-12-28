@@ -1,5 +1,6 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
+import { IssueContext, usePassageStep } from './issue-context';
+import type { IssueQuery } from './issue-find';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Check, ListChecks, Star, Undo2 } from 'lucide-react';
@@ -8,30 +9,34 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useReaderCurrentOrigin } from '../session/reader';
 import { setIssuesRead } from './issue-marks';
-import { compactPassage } from './issue-passage';
+import type { PassagePlace } from './issue-passage';
 import type { QueueRow } from './issue-queue';
 import { IssueStar } from './issue-star';
 import { setIssueStar } from './issue-stars';
-import { operations } from './update-read';
+import { operations, Retry } from './update-read';
 
 type Props = {
   review: boolean;
-  searching: boolean;
+  search: IssueQuery | undefined;
+  rememberPlace: (place: PassagePlace) => void;
+  retryPage: () => void;
   rows: QueueRow[];
   handles: Map<string, string>;
   open: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 };
 
-export function QueueRows({ rows, handles, open, review, searching }: Props) {
+export function QueueRows({ rows, handles, open, review, search, rememberPlace, retryPage }: Props) {
   const origin = useReaderCurrentOrigin('queue-page', operations);
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
   const [items, setItems] = useState(rows);
   const [selected, select] = useState<string[]>();
-  const [pending, setPending] = useState(false);
+  const [saving, setPending] = useState(false);
   const [failed, setFailed] = useState<string>();
   const list = useRef<HTMLOListElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const focus = useRef<'start' | 'cancel' | 'done'>(null);
+  const step = usePassageStep(search, rememberPlace, setItems);
+  const pending = saving || !!step.active;
   const peers = identityPeers(
     items,
     (item) => item.threadId,
@@ -77,6 +82,7 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
 
   return (
     <>
+      {step.failed && <Retry retry={retryPage} message={m.feeds_issues_unavailable()} />}
       {review && unread.length > 1 && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Button
@@ -172,7 +178,15 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
                   </Button>
                 </div>
               )}
-              {searching && <IssueContext item={item} />}
+              {search && (
+                <IssueContext
+                  item={item}
+                  label={label}
+                  active={step.active === item.key}
+                  disabled={pending || !!selected}
+                  move={(position) => step.move(item, position)}
+                />
+              )}
               {!selected && failed === item.key && (
                 <p role="alert" className="text-sm">
                   {m.feeds_queue_save_error()}
@@ -202,35 +216,5 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
         </div>
       )}
     </>
-  );
-}
-
-function IssueContext({ item }: { item: QueueRow }) {
-  const { excerpt, detail } = item;
-  if (!excerpt)
-    return detail ? (
-      <p dir="auto" className="mt-1 text-sm leading-relaxed">
-        {detail}
-      </p>
-    ) : null;
-  const compact = compactPassage(excerpt);
-  function passage({ before, match, after }: typeof compact) {
-    return (
-      <p dir="auto" className="mt-1 text-sm leading-relaxed">
-        {before}
-        <mark className="rounded-xs bg-primary/15 font-semibold text-foreground">{match}</mark>
-        {after}
-      </p>
-    );
-  }
-  if (excerpt.before === compact.before && excerpt.after === compact.after) return passage(excerpt);
-  return (
-    <NativeTextDisclosure
-      preview={passage(compact)}
-      moreLabel={m.feeds_queue_context()}
-      lessLabel={m.disclosure_show_less()}
-    >
-      {passage(excerpt)}
-    </NativeTextDisclosure>
   );
 }

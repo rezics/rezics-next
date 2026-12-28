@@ -52,13 +52,19 @@ function windowAround(
   };
 }
 
+export type PassagePlace = { threadId: string; revisionId: string; position: number };
+export const placeLimit = 16;
+
 // Search only a checked opening. Definitions can belong to concealed references.
 // Keep the native text-run boundaries even when a query itself contains whitespace.
-export function issuePassage(body: unknown, pattern: RegExp | null) {
+export function issuePassage(body: unknown, pattern: RegExp | null, position = 1) {
   if (!checkDocument(body)) return { detail: '', excerpt: null };
   const content = body.doc.content?.filter((block) => block.type !== 'footnoteDefinition') ?? [];
   const runs = documentTextOutsideSpoilers({ ...body, doc: { ...body.doc, content } });
   let detail = '';
+  let count = 0;
+  let excerpt: ReturnType<typeof windowAround> | undefined;
+  const literal = pattern && new RegExp(pattern.source, 'giu');
   for (const [index, source] of runs.entries()) {
     const text = searchable(source).trim();
     if (!text) continue;
@@ -68,15 +74,23 @@ export function issuePassage(body: unknown, pattern: RegExp | null) {
       const preview = graphemePrefix(text, 160);
       detail = (prior ? '…' : '') + preview + (preview.length < text.length || later ? '…' : '');
     }
-    if (!pattern) break;
-    const hit = pattern.exec(text);
-    if (!hit) continue;
-    const start = hit.index;
-    const end = start + hit[0].length;
-    const excerpt = windowAround(text, start, end, 240, 320, prior, later);
-    return { detail: '', excerpt };
+    if (!literal) break;
+    // Count without retaining a list of offsets. Only segment the chosen window.
+    for (const hit of text.matchAll(literal)) {
+      if (++count !== position) continue;
+      const segments = graphemes.segment(text);
+      const start = segments.containing(hit.index)!.index;
+      const last = segments.containing(hit.index + hit[0].length - 1)!;
+      const end = last.index + last.segment.length;
+      // A single grapheme may have arbitrarily many combining marks.
+      if (end - start > 256) {
+        excerpt = { before: '…', match: hit[0], after: '…' };
+      } else {
+        excerpt = windowAround(text, start, end, 240, 320, prior, later);
+      }
+    }
   }
-  return { detail, excerpt: null };
+  return excerpt ? { detail: '', excerpt: { ...excerpt, position, count } } : { detail, excerpt: null };
 }
 
 type Passage = NonNullable<ReturnType<typeof issuePassage>['excerpt']>;

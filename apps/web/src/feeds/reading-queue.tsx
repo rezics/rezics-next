@@ -9,6 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { IssueFind, matchTitle, type IssueQuery } from './issue-find';
+import { placeLimit, type PassagePlace } from './issue-passage';
 import { MarksUnavailable } from './issue-marks';
 import { QueueRows } from './queue-rows';
 import { issueQueue, type QueueFilter } from './issue-queue';
@@ -19,7 +20,14 @@ type Place = { position: Position; filter: QueueFilter };
 type Search = { query: IssueQuery; from: Place; sources: string };
 export type QueueStart = { filter: QueueFilter; search?: Search };
 type Queue = QueueStart & { position: Position };
-export type QueueVisit = { key: string; owner: string; accountId: 'queue'; sources: string; queue: Queue };
+export type QueueVisit = {
+  key: string;
+  owner: string;
+  accountId: 'queue';
+  sources: string;
+  queue: Queue;
+  places: PassagePlace[];
+};
 type Props = {
   ids: string[];
   authors: { id: string; handle: string }[];
@@ -40,6 +48,10 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       ? { ...initial, position: firstPosition() }
       : { filter: initial.filter, position: firstPosition() };
   });
+  const places = useRef<PassagePlace[]>(resume?.sources === sources ? resume.places : []);
+  function rememberPlace(place: PassagePlace) {
+    places.current = [place, ...places.current.filter((p) => p.threadId !== place.threadId)].slice(0, placeLimit);
+  }
   const { position, filter, search } = queue;
   const applied = search?.query;
   const scoped = applied?.author ? ids.filter((id) => id === applied.author) : ids;
@@ -68,7 +80,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
             ...options.data,
             accountId,
             selection,
-            ...(applied && { search: title ? { titleOnly: true as const } : { phrase: applied.phrase } }),
+            ...(applied && {
+              search: title ? { titleOnly: true as const } : { phrase: applied.phrase, places: places.current },
+            }),
           },
         });
         if (!title || !result || result === 'expired') return result;
@@ -102,7 +116,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   function open(event: MouseEvent<HTMLAnchorElement>, href: string) {
     const key = router.history.location.state.__TSR_key;
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, owner)) return;
-    remember({ key, owner, accountId: 'queue', sources, queue });
+    remember({ key, owner, accountId: 'queue', sources, queue, places: places.current });
     event.preventDefault();
     void router.navigate({ href });
   }
@@ -165,14 +179,16 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         ids={ids}
         authorName={authorName}
         applied={applied}
-        submit={(query) =>
+        submit={(query) => {
+          places.current = [];
           move({
             filter,
             position: firstPosition(),
             search: { query, sources, from: search?.from ?? { position, filter } },
-          })
-        }
+          });
+        }}
         leave={() => {
+          places.current = [];
           if (search) move(search.from);
         }}
       />
@@ -231,7 +247,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
             {result.rows.length > 0 && (
               <QueueRows
                 key={JSON.stringify([filter, position.cursor, applied, query.dataUpdatedAt])}
-                searching={!!search}
+                search={applied}
+                rememberPlace={rememberPlace}
+                retryPage={retryPage}
                 review={filter === 'unread'}
                 rows={result.rows}
                 handles={handles}
