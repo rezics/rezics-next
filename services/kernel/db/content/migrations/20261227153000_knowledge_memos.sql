@@ -61,7 +61,29 @@ ALTER TABLE content.knowledge_memo ADD CONSTRAINT knowledge_memo_head_fk
     FOREIGN KEY (route, memo_id, head_revision_id)
     REFERENCES content.knowledge_memo_revision (route, memo_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
 
-CREATE INDEX knowledge_memo_owner ON content.knowledge_memo (route, owner_account_id, memo_id);
+CREATE UNIQUE INDEX knowledge_memo_owner ON content.knowledge_memo (route, owner_account_id, memo_id);
+
+-- A reference belongs to the current pair of memos. Both directions are paged and drained explicitly.
+CREATE TABLE content.knowledge_memo_relation (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    relation_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
+    PRIMARY KEY (route, relation_id),
+    UNIQUE (route, owner_account_id, source_id, target_id),
+    CHECK (source_id <> target_id),
+    CHECK (route = get_byte(uuid_send(relation_id), 10) * 256 + get_byte(uuid_send(relation_id), 11)),
+    FOREIGN KEY (route, owner_account_id, source_id) REFERENCES content.knowledge_memo (route, owner_account_id, memo_id),
+    FOREIGN KEY (route, owner_account_id, target_id) REFERENCES content.knowledge_memo (route, owner_account_id, memo_id)
+);
+CREATE INDEX knowledge_memo_outgoing ON content.knowledge_memo_relation
+    (route, owner_account_id, source_id, created_at DESC, relation_id DESC);
+CREATE INDEX knowledge_memo_incoming ON content.knowledge_memo_relation
+    (route, owner_account_id, target_id, created_at DESC, relation_id DESC);
+
+
 CREATE INDEX knowledge_memo_unheld ON content.knowledge_memo (route, owner_account_id, memo_id) WHERE NOT legal_hold;
 CREATE INDEX knowledge_memo_active ON content.knowledge_memo (route, owner_account_id, captured_at DESC, memo_id DESC)
     WHERE deleted_at IS NULL AND purge_started_at IS NULL;
@@ -97,5 +119,6 @@ FOR EACH ROW EXECUTE FUNCTION content.guard_memo_revision();
 ALTER TABLE content.knowledge_memo DROP CONSTRAINT knowledge_memo_head_fk;
 DROP TABLE content.knowledge_memo_revision;
 DROP FUNCTION content.guard_memo_revision();
+DROP TABLE content.knowledge_memo_relation;
 DROP TABLE content.knowledge_memo_tag;
 DROP TABLE content.knowledge_memo;

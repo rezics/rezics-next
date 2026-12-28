@@ -38,6 +38,8 @@ import {
   MEMO_TEXT_BYTES,
   type MemoOrganization,
 } from './organization.ts';
+import addRelation from './add-relation.sql';
+import removeRelation from './remove-relation.sql';
 import addTags from './add-tags.sql';
 import removeTags from './remove-tags.sql';
 import { memoRevision } from './store.ts';
@@ -47,13 +49,15 @@ import create from './create.sql';
 import lock from './lock.sql';
 
 type Link = { add: string } | { remove: number };
+type Relation = { add: string; expectedTargetVersionId: string } | { remove: string };
 type Existing = { memoId: string; expectedVersionId: string };
 type Change =
   | (MemoOrganization & { kind: 'create'; body: unknown; originalCapturedAt?: string })
-  | (Existing & MemoOrganization & { kind: 'revise'; body?: unknown; link?: Link })
+  | (Existing & MemoOrganization & { kind: 'revise'; body?: unknown; link?: Link; relation?: Relation })
   | (Existing & { kind: 'trash' | 'restore' });
 type Receipt = { memoId: string; revisionId: string; versionId: string };
 type Locked = {
+  memo_id: string;
   version_id: string;
   head_revision_id: string;
   deleted_at: Date | null;
@@ -133,6 +137,19 @@ export async function changeMemo(
   const memo = change.kind === 'create' ? newId(route) : change.memoId;
   if (routeOf(memo) !== route) throw new KnowledgeNotFoundError();
   const link = change.kind === 'revise' ? change.link : undefined;
+  const relation = change.kind === 'revise' ? change.relation : undefined;
+  const target = relation && 'add' in relation ? relation.add : undefined;
+  if (change.kind === 'revise' && relation) {
+    if (
+      link ||
+      change.body !== undefined ||
+      change.tags !== undefined ||
+      change.pinned !== undefined ||
+      target === memo
+    )
+      throw new KnowledgeInvalidInputError();
+    if (routeOf('add' in relation ? relation.add : relation.remove) !== route) throw new KnowledgeNotFoundError();
+  }
   const body =
     change.kind === 'create' || (change.kind === 'revise' && change.body !== undefined)
       ? memoBody(change.body)
@@ -141,7 +158,7 @@ export async function changeMemo(
   const original =
     change.kind === 'create' && change.originalCapturedAt !== undefined ? memoInstant(change.originalCapturedAt) : null;
   const newTags = organization?.tags === undefined ? undefined : memoTags(organization.tags);
-  if (change.kind === 'revise' && !body && !link && newTags === undefined && change.pinned === undefined)
+  if (change.kind === 'revise' && !body && !link && !relation && newTags === undefined && change.pinned === undefined)
     throw new KnowledgeInvalidInputError();
 
   const { deadline, idempotencyKey } = context;
@@ -155,6 +172,7 @@ export async function changeMemo(
     context: { pool: deps.pool, deadline, partition },
   });
   let locked: Locked | undefined;
+  let destination: Locked | undefined;
   const authorization: CommandAuthorization = {
     ...base,
     async authorize(tx, attempt, evidence) {
@@ -165,18 +183,18 @@ export async function changeMemo(
         throw new KnowledgeNotFoundError();
       const mode = await base.authorize(tx, attempt, evidence);
       if (change.kind !== 'create') {
-        locked = (
-          await tx.query<Locked>(
-            lock.sql,
-            nativeQueryValues(lock, {
-              route,
-              owner,
-              memo,
-              at: authoritativeTimeValue(attempt.time),
-              retention_ms: BigInt(KNOWLEDGE_RESTORE_WINDOW_MS),
-            }),
-          )
-        ).rows[0];
+        const { rows } = await tx.query<Locked>(
+          lock.sql,
+          nativeQueryValues(lock, {
+            route,
+            owner,
+            ids: target ? [memo, target] : [memo],
+            at: authoritativeTimeValue(attempt.time),
+            retention_ms: BigInt(KNOWLEDGE_RESTORE_WINDOW_MS),
+          }),
+        );
+        locked = rows.find((row) => row.memo_id === memo);
+        destination = rows.find((row) => row.memo_id === target);
         if (!locked) throw new KnowledgeNotFoundError();
       }
       return mode;
@@ -216,6 +234,11 @@ export async function changeMemo(
     if (change.kind !== 'create') {
       if (!locked || locked.version_id !== change.expectedVersionId) throw new RevisionPreconditionError();
       if ((locked.deleted_at !== null) !== (change.kind === 'restore')) throw new KnowledgeNotFoundError();
+    }
+    // Check the chosen destination only for a fresh command. Replay may follow trash or a later edit.
+    if (relation && 'add' in relation) {
+      if (!destination || destination.deleted_at !== null) throw new KnowledgeNotFoundError();
+      if (destination.version_id !== relation.expectedTargetVersionId) throw new RevisionPreconditionError();
     }
     const updated =
       change.kind === 'create'
@@ -265,6 +288,22 @@ export async function changeMemo(
         }),
       );
       if (moved.rowCount !== 1) throw new RevisionPreconditionError();
+    }
+    if (relation) {
+      const source = { route, owner, source: memo };
+      if ('add' in relation) {
+        const added = await tx.query(
+          addRelation.sql,
+          nativeQueryValues(addRelation, { ...source, relation: newId(route), target: relation.add, at }),
+        );
+        if (added.rowCount !== 1) throw new KnowledgeInvalidInputError();
+      } else {
+        const removed = await tx.query(
+          removeRelation.sql,
+          nativeQueryValues(removeRelation, { ...source, relation: relation.remove }),
+        );
+        if (removed.rowCount !== 1) throw new KnowledgeNotFoundError();
+      }
     }
     // Active membership is replaced under the same head lock. A restore uses the retained display labels.
     if (locked?.tags.length && (newTags !== undefined || change.kind === 'trash')) {

@@ -17,6 +17,7 @@ import dayCounts from './day-counts.sql';
 import searchPage from './search-page.sql';
 
 export type MemoSearch = KnowledgePageInput & {
+  relations?: { memoId: string; direction: 'outgoing' | 'incoming' };
   tagLookup?: { prefix: string; after?: string };
   dayBounds?: string[];
   q?: string;
