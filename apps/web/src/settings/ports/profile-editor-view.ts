@@ -10,4 +10,4 @@ export { ProfileFeedback };
 export { PublicViewsCard } from '../public-views';
 export { ProfileNavigation } from '../profile-navigation';
 export { kindName, useProfileShowcase } from '../profile-showcase-view';
-export { targetPath } from '../profile-showcase';
+export { showcaseIdentifier, targetPath } from '../profile-showcase';

@@ -6,7 +6,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
-import { kindName, targetPath, useProfileShowcase } from '../../settings/ports/profile-editor-view';
+import { kindName, showcaseIdentifier, targetPath, useProfileShowcase } from '../../settings/ports/profile-editor-view';
 import type { AccountProfile } from './account-profile-reading';
 
 function externalHost(url: string) {
@@ -44,7 +44,7 @@ export function PublicShowcase({
     const title = row?.result?.state === 'public' ? row.result.title : host;
     const href = !row
       ? link.url
-      : row.target.kind === 'series'
+      : row.target.kind === 'series' || row.target.kind === 'note'
         ? row.target.id
         : '/' + encodeURIComponent(locale) + targetPath(row.target);
     const Icon = !row ? ArrowUpRight : row.target.kind === 'threads' ? MessagesSquare : BookOpen;
@@ -89,8 +89,8 @@ export function PublicShowcase({
                     <bdi className="block text-xs text-muted-foreground">
                       {row
                         ? shortenIdentifier(
-                            row.target.id,
-                            visible.flatMap((item) => (item.row ? [item.row.target.id] : [])),
+                            showcaseIdentifier(row.target),
+                            visible.flatMap((item) => (item.row ? [showcaseIdentifier(item.row.target)] : [])),
                           )
                         : link.url}
                     </bdi>

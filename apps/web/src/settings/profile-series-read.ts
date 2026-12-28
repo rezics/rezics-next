@@ -2,10 +2,10 @@ import type { KernelClient } from '@rezics/client';
 import { reviewedSeries } from '../knowledge/series/address';
 import { readKnowledgePublicDocument } from '../knowledge/research/evidence';
 import { readWithin } from '../kernel/read-deadline';
-import type { PublicationCheck, ShowcaseResult } from './profile-showcase';
+import { profileNote, type PublicationCheck, type ShowcaseResult } from './profile-showcase';
 
 /** One body at a time across the entire batch. Retain only the checked title or the reason for a gap. */
-export async function checkProfileSeries(
+export async function checkProfilePublications(
   client: KernelClient,
   ids: string[],
   caller?: AbortSignal,
@@ -17,10 +17,11 @@ export async function checkProfileSeries(
     await readWithin(
       async (signal) => {
         for (const id of ids) {
-          const series = reviewedSeries(id);
-          if (!series) continue;
+          const single = profileNote(id);
+          const requests = single ? [single.request] : reviewedSeries(id)?.requests;
+          if (!requests) continue;
           const notes: PublicationCheck[] = [];
-          for (const request of series.requests) {
+          for (const request of requests) {
             signal.throwIfAborted();
             const key = JSON.stringify([request.documentId, request.revisionId, request.citation]);
             let check = checks.get(key);
@@ -34,6 +35,10 @@ export async function checkProfileSeries(
               checks.set(key, check);
             }
             notes.push(check);
+          }
+          if (single) {
+            results.set(id, notes[0]!);
+            continue;
           }
           results.set(
             id,

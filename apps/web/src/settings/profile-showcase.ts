@@ -1,12 +1,26 @@
+import { sharedPublicationSources } from '../knowledge/public-reference';
 import { reviewedSeries } from '../knowledge/series/address';
 import { routedIdPattern } from '../paths/address';
 import { siteLink } from '../paths/site-link';
 import type { ProfileLink } from './profile-model';
 
-export type ShowcaseTarget = { kind: 'collections' | 'threads' | 'series'; id: string };
+export type ShowcaseTarget = { kind: 'collections' | 'threads' | 'series' | 'note'; id: string };
 export type PublicationCheck = { state: 'public'; title: string } | { state: 'hidden' | 'failed' };
 export type ShowcaseResult = PublicationCheck & { notes?: PublicationCheck[] };
 export const showcaseId = new RegExp('^' + routedIdPattern + '$');
+
+// The shared citation parser checks the original path, locale, revision, digest and publication.
+export function profileNote(id: string) {
+  const locale = id.split('/')[1];
+  if (!locale) return;
+  const request = sharedPublicationSources('1|' + id, locale)?.[0];
+  if (request?.citation?.publicationId && !request.citation.blockId)
+    return { request, publicationId: request.citation.publicationId };
+}
+
+export function showcaseIdentifier({ kind, id }: ShowcaseTarget) {
+  return kind === 'note' ? profileNote(id)!.publicationId : id;
+}
 
 /** A reply, a selected list item or an edit address must never turn into its parent. */
 export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'invalid' | undefined {
@@ -17,9 +31,9 @@ export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'i
   if (kind === 'knowledge') {
     const base = new URL(url, origin).origin;
     const id = url.slice(base.length);
-    return url.length <= 2048 && base.startsWith('https://') && url.startsWith(base + '/') && reviewedSeries(id)
-      ? { kind: 'series', id }
-      : 'invalid';
+    if (url.length > 2048 || !base.startsWith('https://') || !url.startsWith(base + '/')) return 'invalid';
+    if (raw === 'documents' && profileNote(id)) return { kind: 'note', id };
+    return reviewedSeries(id) ? { kind: 'series', id } : 'invalid';
   }
   // Keep the existing plain website links. A private editor or return address is never a recommendation.
   if (
@@ -37,13 +51,20 @@ export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'i
 }
 
 export function targetPath({ kind, id }: ShowcaseTarget) {
-  return kind === 'series' ? id : '/' + kind + '/' + id;
+  return kind === 'series' || kind === 'note' ? id : '/' + kind + '/' + id;
 }
 
 /** Only a public identifier belongs in the saved URL. Discard cosmetic slugs on paste. */
 export function profileLinkInput(url: string, origin: string, locale: string) {
   const target = showcaseTarget(url, origin);
-  if (!target || target === 'invalid' || target.kind === 'series' || !/^https:\/\//i.test(url)) return url;
+  if (
+    !target ||
+    target === 'invalid' ||
+    target.kind === 'series' ||
+    target.kind === 'note' ||
+    !/^https:\/\//i.test(url)
+  )
+    return url;
   return new URL(url).origin + '/' + locale + targetPath(target);
 }
 
