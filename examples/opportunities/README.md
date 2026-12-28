@@ -348,6 +348,12 @@ Check that just five answers are included. Choose **Differences only**.
 Only A and B remain. Turn the filter off and compare C against D to see
 five ties. Each talk has exactly the same set of scores as before.
 
+For a separate check, add the [unfinished ballot](panel/control/unfinished.rezics-board.json)
+to the **original** five. Compare A and B. On A, return 4 says **Passed** and
+the new file says **Not yet ranked**. Only B has a score in the new file.
+Neither unavailable pair contributes a preference. Keep the two reasons separate
+when asking whether the panel has finished.
+
 ## Try a repeated observation
 
 Use [a plot record](plot.txt) for two garden trials, [a tasting note](tasting.txt) for

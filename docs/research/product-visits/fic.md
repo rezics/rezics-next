@@ -28,6 +28,14 @@ neutral entry per sender and a private note. Where forwarding is permitted,
 can group saved messages by their original chat. Use only the invented exercise.
 If this works as well, a reader can benefit without both groups moving.
 
+For small groups already using compatible Apple devices, [Spoilerless](https://apps.apple.com/jp/app/spoilerless-%E8%AA%AD%E6%9B%B8%E4%BC%9A/id6847465031)
+lists one hosted group of up to eight people free, unlimited participation
+and Pro at ¥600 once in Japan. It supports manual titles and chapter-based
+visibility. Members can see each other's progress. Only try it with willing
+groups and invented records. Use a different host per group. If recording
+the chapter solves the problem, keep that arrangement. Check the adaptation
+and the later comment separately before proposing a paid group plan.
+
 1. A friend offers a story meant for after chapter eight. Keep it without reading its title.
 2. Finish episode eight of the adaptation. Decide whether the original is now safe to reveal.
 3. Finish the intended chapter of the right edition. Retrieve the suggestion. Read the friend's

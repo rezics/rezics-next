@@ -40,7 +40,7 @@ compare. Check currency, terms, eligibility and the current bundle again before 
 | --- | --- | --- |
 | Club treasurer or rotating host | [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/) maps editions. [Bookclubs Host](https://bookclubs.com/bookclubber) lists $60 per club per year for multiple dates, calendar sync and other benefits. One upcoming meeting is free. | Who currently checks each printing and corrects old dates? Would a second organizer keep both stops in the group after trying the planner? Keep their existing calendar if automatic updates matter. |
 | Individual reader, then volunteer moderator | [WIP Inbox](https://wipinbox.com/) includes the year recap free and lists $24 per year for a bundle including private notes and custom shelves. [Fandom Shelf](https://fandomshelf.com/about) already has clubs. | Ask separately about personal retrieval and keeping the group together. Would the group still exchange recommendations if the recap disappeared? Drop a group plan if only private records matter. Pause any commercial proposal pending [source review](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations). |
-| Author or freelance editor | [BetaBooks](https://betabooks.co/pricing) handles three readers free on one book. [StoryOrigin Standard](https://storyoriginapp.com/pricing) lists $100 per year for a package including beta feedback and marketing. | Which late response caused another paid editing pass? Have the author show the decision using invented text. Drop the idea if freezing one version resolves the problem. |
+| Author or freelance editor | [BetaBooks](https://betabooks.co/pricing) handles three readers free on one book. [Invitations require](https://support.scribiary.com/hc/user-guide/articles/inviting-collaborators) [Scribiary Worldsmith](https://support.scribiary.com/hc/user-guide/articles/account-billing), listed at $12.99 monthly without AI tokens. [Lectora](https://www.ora-suite.fr/tarifs) offers one free manuscript and lists €15 for each subsequent manuscript. | Which late response caused another paid editing pass? Ask whether a new upload counts as another manuscript. Drop the idea if freezing one version resolves the problem. |
 | Conference producer | [Sessionize](https://sessionize.com/pricing/) covers eligible free community events for free. The professional offer lists US$499 plus tax per occurrence and includes a complete submission process. | Time the chair and reviewers separately. Would the producer repeat the last meeting this way if nominations, identity checks and scoring stayed elsewhere? Stop if opening the original scores wins. |
 | Student and writing centre, separately | [McMaster](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) supplies an optional log. [LogAI](https://www.logai.com.au/terms) describes limited free access and an AUD 19.99 monthly plan including chat and research. | Does the permitted local handout save tutor time after preparation? Ask who can approve a tool under the actual course rules. Do not price the record as proof of authorship. |
 
@@ -59,6 +59,11 @@ For an actual split chapter, [one club names the page and closing line](https://
 Compare a pinned message and the [ReadNext export](https://www.readnextguide.com/tools/book-club-edition-planner/)
 with the [club table handoff](../../../examples/opportunities/README.md#hand-over-the-second-meeting).
 Give the alternatives one row per meeting with both locators and a single date.
+For a group on [StoryGraph](https://roadmap.thestorygraph.com/es/changelog/buddy-reads-and-readalongs-are-now-one-),
+use a discussion with the verified stops. Let a [co-host](https://roadmap.thestorygraph.com/changelog/bigger-buddy-reads-community-reads-)
+revise the date. Try the same revision in one chat message. The host's ability
+to edit is common to both comparisons. Charge the time for checking both books
+to every method that needs it.
 Use a Web browser for the CSV handoff. The four practice rows supply a page
 boundary. For the live exercise bring two readable indexed editions.
 In the local example I changed Gold first. **Before sharing** was empty while
@@ -76,7 +81,9 @@ download with five selected columns left both private questions out.
    date and the last scene independently without seeing the discussion or asking the first host.
    Check which information a visitor outside the group can see.
 
-Count correct date **and** scene per reader. Agreeing on a chapter name alone can fail this test.
+Count correct date **and** scene per reader. A reader on Gold should stop on page
+67 and decline page 68. If another method does as well, leave coordination there
+and ask separately about reconciling the next printing.
 Stop if both editions already share a clear heading or if no one can verify the split chapter.
 
 ## Recover one recommendation in two groups
@@ -112,8 +119,12 @@ Keep recruitment outside this comparison.
    reader code, version, paragraph and decision separate. Sort by scene in **Compare readers**.
    Leave A at **Recheck**. Tomorrow reopen **After editing** and find the unresolved concern.
 
-Require the right occurrence, no stale application and recovery of A's concern. Stay with
-one frozen draft if that avoids the error at equal or lower cost.
+Test the strongest alternative the author can use. For [a frozen Scribiary version](https://support.scribiary.com/hc/user-guide/articles/beta-reading-for-authors),
+change paragraph 5 in the live draft while keeping the original sentence at 2.
+[Detached suggestions](https://support.scribiary.com/hc/user-guide/articles/suggestions) can preserve
+an edit that no longer matches. Check which occurrence the editor finds tomorrow.
+Record a wrong attachment even if the replacement itself reads well. Keep
+the existing editor if it preserves the concern and costs less overall.
 
 ## Decide whether to discuss a third slot
 
@@ -150,9 +161,21 @@ and open C against D to see five ties.
 [DevFest Toulouse](https://devfesttoulouse.fr/fr/actualites/les-coulisses-mai-2026)
 uses the spread of exported scores to choose what to discuss. Try the
 [raw scores](https://sessionize.com/playbook/evaluations-start-to-finish)
-and a sheet formula too. With numbers or a text pass in C2 and D2, use
-`=IF(COUNT(C2:D2)<2,"pass",IF(C2=D2,"tie",IF(C2>D2,"C","D")))`.
-Check the export's code for a pass first. Count setup for all six pairs.
+and a sheet formula too. [Sessionize](https://sessionize.com/playbook/stars-rating-evaluation-mode-guide)
+offers both waiting and ignoring. [pretalx](https://docs.pretalx.org/user/review/)
+can record an abstention when neither score nor text is required. Check what the export
+actually kept. Use numeric scores and mark only confirmed passes with the text `pass`.
+For C against D in cells C2 and D2, try
+`=IF(COUNT(C2:D2)+COUNTIF(C2:D2,"pass")<2,"check",IF(COUNT(C2:D2)<2,"pass",IF(C2=D2,"tie",IF(C2>D2,"C","D"))))`.
+Leave a blank or a number stored as text for review. Count setup for all six pairs.
+
+Add [an unfinished sixth answer](../../../examples/opportunities/panel/control/unfinished.rezics-board.json)
+to the original five. Only B has a score in the new file. Inspect A against B.
+One return says **Passed**, one says **Not yet ranked**. The pair still has
+three preferences for A, one tie and none for B. The new line in the sheet should
+give `check`. If the original system loses the distinction, report unscored
+pairs and leave the reason open.
+
 Ask the chair to explain **which pair needs discussion and why** without
 naming it first. Count false alarms, including mistaking a pass for a vote.
 Include entering the decision back in the conference system.
@@ -171,8 +194,13 @@ describes assignments with different evidence requirements. Separate a
 log kept as the writer works from a request that arrives after submission.
 For the first, try saving the relevant reply as it arrives, for example
 with [Export to Docs](https://support.google.com/gemini/answer/14184041?hl=en).
-For the second, confirm both candidate replies still exist in the source.
-Include finding and preparing the input in the time.
+For the second, check whether the writer can obtain both replies before the deadline.
+For example, [ChatGPT Edu data export](https://help.openai.com/en/articles/20001279-exporting-data-from-a-chatgpt-edu-workspace)
+is off by default, requires workspace permission, excludes workspaces with data
+residency configured and may take seven days. Count late and unavailable exports
+separately and keep the students in the original group. Include preparation time.
+With an approved public example, compare a [single reply preview](https://help.openai.com/en/articles/7925741-sharing-conversations-and-scheduled-tasks-in-chatgpt)
+where offered, plus a saved copy of its prompt. Leave private work off public links.
 
 1. [Choose exchanges](../../products/personal/conversations.md#take-a-text-excerpt), check
    the TXT and rename each file. Both chosen replies can be #2. Record the filename as well
@@ -186,4 +214,7 @@ Include finding and preparing the input in the time.
    and no private marker in any shared file. Count time spent preparing as well as finding.
 
 Keep any required full appendix separately. TXT leaves out attachments and model metadata.
+If the assignment calls for [MLA](https://style.mla.org/citing-generative-ai-updated-revised/),
+check the model version and the preferred stable URL separately. An excerpt number
+only identifies a turn within that particular copy.
 Stop when the course requires screenshots or the free form works just as well.

@@ -36,7 +36,8 @@ Start with a bilingual host who already reconciles two sets of page numbers.
 [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/) can plan by
 edition. Have a substitute host [recover a split chapter](../opportunities/reading.md#host-a-bilingual-readalong) after a date change
 while each member [keeps a question private](../opportunities/reading.md#prepare-a-question-without-sharing-progress). Ask the club which repeated
-coordination the treasurer could fund. Stop if the first plan solves it.
+coordination the treasurer could fund. Give a [StoryGraph co-host](https://roadmap.thestorygraph.com/changelog/bigger-buddy-reads-community-reads-)
+the same stops. Keep that arrangement if each reader still gets the date and final scene right.
 Keep [calendar updates](../opportunities/reading.md#keep-a-changed-reading-date-on-a-family-calendar) with the usual calendar.
 
 ### Private fan recommendations
@@ -45,7 +46,9 @@ Start with two circles already using chat. [WIP Inbox](https://wipinbox.com/) of
 a free recap. [An annual count](../opportunities/reading.md#count-a-year-of-reading-across-sites) gives little reason to migrate together.
 When both groups recommend the same version, can a reader [find the right sender](../opportunities/reading.md#pass-a-recommendation-around-a-small-circle)
 after [waiting for the right chapter](../opportunities/reading.md#hold-a-recommendation-until-the-right-chapter)? Try a private index with both groups
-still in chat. Count voluntary replies and returns
+still in chat. For Apple groups willing to show progress, [Spoilerless](https://apps.apple.com/jp/app/spoilerless-%E8%AA%AD%E6%9B%B8%E4%BC%9A/id6847465031)
+already gates discussion by chapter and allows one free club per host with up to eight members.
+Count voluntary replies and returns
 [over four weeks](../product-visits/fic.md). If only individuals return, keep
 [the private log](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation). Stop on unexpected disclosure. [Check external permissions](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations)
 before any commercial discussion.
@@ -54,7 +57,9 @@ before any commercial discussion.
 
 Find a freelance editor already comparing returns for an author.
 [BetaBooks](https://betabooks.co/pricing) offers three readers on one book free.
-Send different versions. Can the author [identify the old paragraph](../opportunities/creation.md#reconcile-feedback-from-several-beta-readers) before
+[Scribiary](https://support.scribiary.com/hc/user-guide/articles/suggestions) keeps suggestions
+that no longer match. Leave the same sentence in two places and change just one.
+Can the author [identify the old paragraph](../opportunities/creation.md#reconcile-feedback-from-several-beta-readers) before
 [accepting only the intended edits](../opportunities/creation.md#apply-only-the-proofreaders-intended-corrections)? Include the time to transcribe a late
 concern. Ask who would pay for a second editing pass. Stop if waiting to revise
 until the last response is cheaper.
@@ -66,7 +71,8 @@ offers qualifying community events a free platform. Keep submissions there.
 Use Rank to [distinguish a genuine split from a tie and a pass](../opportunities/communities.md#find-the-talks-that-split-a-panel). Would an event
 producer repeat the meeting after counting every reviewer's time?
 Compare two panels with identical score distributions, one split and the other
-tied. Include the chair's spreadsheet formula. Keep it if that is faster.
+tied. Add an unfinished answer. Can the chair distinguish waiting from a deliberate
+pass? Include the chair's spreadsheet formula. Keep it if that is faster.
 
 ### A record of AI use in an assignment
 
@@ -74,7 +80,9 @@ Start with a writing tutor whose actual course permits the work. Compare
 [McMaster's log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook)
 with [a selected exchange and a note on its use](../opportunities/learning.md#document-ai-use-in-an-assignment). Try to find
 [the earlier reply after a question changed](../opportunities/transfers.md#find-an-answer-left-behind-on-a-different-branch) on the next assignment.
-Ask the writing centre whether the tutor saved time after student preparation.
+First check whether the export is available in time. [ChatGPT Edu](https://help.openai.com/en/articles/20001279-exporting-data-from-a-chatgpt-edu-workspace)
+requires permission and can take seven days. Include the student's effort
+when asking whether the tutor saved time.
 Keep the course form when sufficient. A transcript cannot prove who wrote the work.
 
 ## Check a project budget
