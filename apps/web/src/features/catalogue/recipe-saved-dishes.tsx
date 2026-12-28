@@ -23,11 +23,11 @@ export function dishSummary(dish: SavedDish, locale: string) {
 export function SavedDishIssue({
   saved,
   locale,
-  returnFocus,
+  onReload,
 }: {
   saved: SavedDishes;
   locale: string;
-  returnFocus: () => void;
+  onReload: (keyboard: boolean) => void;
 }) {
   const o = { locale: locale as never };
   if (!saved.issue) return null;
@@ -46,7 +46,7 @@ export function SavedDishIssue({
           variant="outline"
           className="h-auto min-h-11 max-w-full whitespace-normal"
           onClick={(event) => {
-            if (saved.reload() && event.detail === 0) returnFocus();
+            if (saved.reload()) onReload(event.detail === 0);
           }}
         >
           {m.recipe_guide_reload({}, o)}

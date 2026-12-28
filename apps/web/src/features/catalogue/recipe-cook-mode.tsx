@@ -200,7 +200,7 @@ export function RecipeCookMode({
                       </p>
                     </div>
                     <p className="text-sm text-muted-foreground">{m.recipe_guide_hint({}, o)}</p>
-                    {saved.blocked ? null : stale ? (
+                    {saved.issue && !stale ? null : stale ? (
                       <div role="status">
                         <p>{m.recipe_guide_changed({}, o)}</p>
                         <Button
@@ -217,9 +217,24 @@ export function RecipeCookMode({
                     ) : full ? (
                       <p role="status">{m.recipe_guide_limit({}, o)}</p>
                     ) : mark ? (
-                      <p role="status" className="wrap-anywhere">
-                        {m.recipe_guide_saved({ summary: dishSummary(mark, locale) }, o)}
-                      </p>
+                      <>
+                        <p role="status" className="wrap-anywhere">
+                          {m.recipe_guide_saved({ summary: dishSummary(mark, locale) }, o)}
+                        </p>
+                        {resume && !resuming && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11"
+                            onClick={() => {
+                              toggle.current?.focus();
+                              setResuming(true);
+                            }}
+                          >
+                            {m.recipe_guide_restore({}, o)}
+                          </Button>
+                        )}
+                      </>
                     ) : (
                       saved.enabled && <p className="text-sm text-muted-foreground">{m.recipe_guide_local({}, o)}</p>
                     )}
@@ -232,7 +247,15 @@ export function RecipeCookMode({
         </div>
         {step && (!indexOpen || saved.issue) && (
           <div className="grid gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <SavedDishIssue saved={saved} locale={locale} returnFocus={() => toggle.current?.focus()} />
+            <SavedDishIssue
+              saved={saved}
+              locale={locale}
+              onReload={(keyboard) => {
+                setIndexOpen(false);
+                scroll.current?.scrollTo(0, 0);
+                if (keyboard) toggle.current?.focus();
+              }}
+            />
             {!indexOpen && (
               <div className="grid grid-cols-2 gap-3">
                 <Button
