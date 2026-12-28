@@ -11,7 +11,7 @@ import type { LoginSelection } from './site-login-conflict';
 import { SiteControl, exceptionsUnavailable } from './site-exceptions';
 import { loginFields, missingFields } from './site-origin';
 import { Editor, type Draft } from './editor';
-import { ItemDetails } from './entries';
+import { ItemDetails } from './item-details';
 import { credentialsFor, folderPath, matchesAccount, passwordItem } from '@rezics/vault/view';
 import { library as indexLibrary } from './folders';
 import { itemAddress, useItemList, useItemOrder } from './item-list';
