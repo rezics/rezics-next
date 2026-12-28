@@ -1,3 +1,4 @@
+import { CustomShelves } from './custom-shelves';
 import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { PageContent } from '../../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -37,7 +38,7 @@ import {
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SaveProgress, SavedRows } from './resume';
 import { ReadDate } from './read-date';
-import { dateSource, compareProgress, suggestion, type Comparison } from './progress-file';
+import { sourceEvidence, compareProgress, suggestion, type Comparison } from './progress-file';
 import { TransferProgress } from './progress';
 
 type ApplyCommand = Extract<GoodreadsRequest, { kind: 'apply' }>['body'];
@@ -117,8 +118,8 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const port = useGoodreadsPort();
   const router = useRouter({ warn: false });
   const source = useRef<string | null>(null);
-  const [dates, setDates] = useState<ReturnType<typeof dateSource> | null>(null);
-  const [savingDate, lockDate] = useState(false);
+  const [evidence, setEvidence] = useState<ReturnType<typeof sourceEvidence> | null>(null);
+  const [savingFollowup, lockFollowup] = useState(false);
   const reading = useRef(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<Stage>('upload');
@@ -189,7 +190,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
 
   function closeSource() {
     source.current = null;
-    setDates(null);
+    setEvidence(null);
     positions.retire();
     setComparison(null);
     setSavedFile(null);
@@ -251,10 +252,10 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         }
         source.current = csv;
         try {
-          setDates(dateSource(csv, result.value.total));
+          setEvidence(sourceEvidence(csv, result.value.total));
         } catch {
-          // The optional local reading aid must never prevent a native shelf import.
-          setDates(null);
+          // The optional local evidence must never prevent a native shelf import.
+          setEvidence(null);
         }
         setFile(null);
         observe(result.value);
@@ -456,10 +457,14 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
 
   function dateReview(ordinal: number) {
     const item = decisions.get(ordinal);
-    if (!dates || !dates.days.has(ordinal) || !item || (item.kind !== 'retained' && item.kind !== 'applied'))
+    if (!evidence || !evidence.days.has(ordinal) || !item || (item.kind !== 'retained' && item.kind !== 'applied'))
       return null;
-    return <ReadDate item={item} source={dates} visit={visit} disabled={busy} lock={lockDate} />;
+    return <ReadDate item={item} source={evidence} visit={visit} disabled={busy} lock={lockFollowup} />;
   }
+  const shelves =
+    evidence && evidence.shelves.size > 0 && (stage === 'results' || stage === 'review') ? (
+      <CustomShelves source={evidence} decisions={decisions} visit={visit} disabled={busy} lock={lockFollowup} />
+    ) : null;
   if (notice === 'denied') return <GoodreadsUnavailable />;
   const fileError =
     notice === 'file'
@@ -610,6 +615,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                     onLocate={locate}
                   />
                 </div>
+                {stage === 'review' && shelves}
                 {decisions.size > 0 && (
                   <SaveProgress
                     reader={visit.subject}
@@ -652,6 +658,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                 saved={suggestion(row, comparison)}
                 full={reviews.length >= GOODREADS_PAGE_SIZE}
                 onLocate={locate}
+                shelves={evidence?.shelves.get(row.ordinal)}
                 dateReview={stage === 'review' ? dateReview(row.ordinal) : null}
                 feedback={
                   noticeRow === row.ordinal && (notice === 'review' || notice === 'target') ? (
@@ -733,6 +740,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               total: confirmation.items.length,
             })}
           </p>
+          {shelves}
           <TransferBatch
             items={confirmation.items}
             outcomes={outcomes}
@@ -758,15 +766,15 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         <ImportDeparture
           title={m.rw_portability_leave_goodreads()}
           active={
-            savingDate ||
+            savingFollowup ||
             busy ||
             stage === 'review' ||
             stage === 'confirm' ||
             (stage === 'results' && progress.remaining > 0)
           }
-          locked={savingDate || busy || uncertain}
+          locked={savingFollowup || busy || uncertain}
           description={
-            savingDate || busy || uncertain ? m.library_anilist_leave_pending() : m.library_anilist_leave_help()
+            savingFollowup || busy || uncertain ? m.library_anilist_leave_pending() : m.library_anilist_leave_help()
           }
           stayLabel={m.library_anilist_stay()}
           leaveLabel={m.library_anilist_leave()}

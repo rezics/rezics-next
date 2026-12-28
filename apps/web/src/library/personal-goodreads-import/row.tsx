@@ -155,6 +155,7 @@ export function GoodreadsReviewRow({
   onLocate,
   feedback,
   dateReview,
+  shelves,
   onEdit,
   onChoose,
   onDisposition,
@@ -167,6 +168,7 @@ export function GoodreadsReviewRow({
   onLocate: (ordinal: number) => void;
   feedback: ReactNode;
   dateReview?: ReactNode;
+  shelves?: string[] | undefined;
   onEdit: (draft: Draft) => void;
   onChoose: (choice: GoodreadsChoice) => void;
   onDisposition: (value: GoodreadsDisposition | null) => void;
@@ -225,6 +227,11 @@ export function GoodreadsReviewRow({
           {row.title || m.library_goodreads_untitled()}
         </h3>
         <SourceEvidence item={row} />
+        {shelves && (
+          <p className="text-sm whitespace-pre-wrap">
+            {m.library_goodreads_shelves()} · <bdi>{shelves.join(' · ')}</bdi>
+          </p>
+        )}
         {saved && action && !decision && (
           <div className="mt-3 space-y-1 border-l-2 border-primary pl-3 text-sm">
             <p className="text-muted-foreground">{m.library_goodreads_previous({ position: saved.ordinal + 1 })}</p>
