@@ -105,6 +105,7 @@ const translationCredits = new Map([
 ]);
 export type BookScenario =
   | 'edition-find'
+  | 'edition-isbn'
   | 'serial-updates'
   | 'branching-sequels'
   | 'edition-reading'
@@ -207,6 +208,7 @@ function createBookVisit(scenario: BookScenario) {
     summaryPostId: atlasEditorial.postId as string | null,
     summaryVersion: 0,
     failed: false,
+    isbnReads: 0,
     follows: new Set<string>(),
     votes,
     personalQuestions: bookPersonalQuestions(),
@@ -614,6 +616,7 @@ export function bookShowcasePage(
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
     compareIsbn?: boolean;
+    isbnCheck?: 'changed' | 'other' | 'multiple';
     readingEditions?: 'edition-reading' | 'edition-coverage' | 'edition-find';
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
@@ -674,6 +677,16 @@ export function bookShowcasePage(
           label: { value: book.label, language: 'en' },
           description: { value: listing.description, language: 'en' },
         };
+      }
+      if (options.isbnCheck === 'changed') body.subject.release = 'f'.repeat(64);
+      if (options.isbnCheck === 'other' || options.isbnCheck === 'multiple') {
+        const property = 'schema:exampleOfWork';
+        const other = { ...bookSummary(bookSparse.id, locale), labels: bookSubjectMap.get(bookSparse.id)!.labels };
+        const links = options.isbnCheck === 'multiple' ? [...body.subject.statements[property]!] : [];
+        links.push(bookStatement(property, bookSparse.id));
+        body.subject.statements = { ...body.subject.statements, [property]: links };
+        body.subject.relationCounts = { ...body.subject.relationCounts, [property]: links.length };
+        body.related = { ...body.related, [bookSparse.id]: other };
       }
       if (options.withdrawEditionWork)
         body.subject.statements = { ...body.subject.statements, 'schema:exampleOfWork': [] };
@@ -879,6 +892,10 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     visit.failed = true;
     return { status: 503, code: 'dependency_unavailable' };
   }
+  // Simulate a new release between preview and confirmation for this printing only.
+  if (visit.scenario === 'edition-isbn' && target.subject === bookEditions[5]!.id) {
+    visit.isbnReads++;
+  }
   const failEditions = visit.scenario === 'failure' && !visit.failed;
   if (failEditions && target.view === 'editions') visit.failed = true;
   return {
@@ -890,7 +907,13 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
-      compareIsbn: visit.scenario === 'isbn-comparison',
+      compareIsbn: visit.scenario === 'isbn-comparison' || visit.scenario === 'edition-isbn',
+      ...(visit.scenario === 'edition-isbn' && {
+        readingEditions: 'edition-find' as const,
+        ...(target.subject === bookEditions[4]!.id && { isbnCheck: 'other' as const }),
+        ...(target.subject === bookEditions[6]!.id && { isbnCheck: 'multiple' as const }),
+        ...(target.subject === bookEditions[5]!.id && visit.isbnReads > 1 && { isbnCheck: 'changed' as const }),
+      }),
       ...((visit.scenario === 'edition-find' ||
         visit.scenario === 'edition-reading' ||
         visit.scenario === 'edition-coverage') && {
@@ -903,7 +926,9 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         (target.view ?? 'overview') === 'overview',
       failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
-      withdrawEditionWork: visit.scenario === 'stale-edition-work' && target.subject === staleComparisonEdition.id,
+      withdrawEditionWork:
+        (visit.scenario === 'stale-edition-work' || visit.scenario === 'edition-isbn') &&
+        target.subject === staleComparisonEdition.id,
       ...(target.sort ? { sort: target.sort } : {}),
       ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
     }),
@@ -1259,7 +1284,10 @@ export const routes: FakeRoute[] = [
     path: '/v1/subjects/isbn',
     story: ({ request }) => {
       const isbn = new URL(request.url).searchParams.get('isbn');
-      if (selected.scenario === 'isbn-comparison') {
+      if (
+        selected.scenario === 'isbn-comparison' ||
+        (selected.scenario === 'edition-isbn' && (isbn === comparisonIsbn || isbn === '9784991000034'))
+      ) {
         return {
           status: 200,
           complete: isbn !== '9784991000034',

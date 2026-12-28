@@ -301,6 +301,7 @@ export function LiteraryNativeWindow({
       )}
       {editionVisit && (
         <EditionChoice
+          searchEditions={searchEditions}
           key={filter.selectionKey}
           work={rootId}
           rows={visible.map(({ row }) => row).filter((row) => literaryGrain(row.type, definitions) === 'edition')}
