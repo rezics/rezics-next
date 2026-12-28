@@ -339,7 +339,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
               </div>
             ) : (
               !result.rows.length &&
-              (!noSources || result.next) && (
+              !noSources && (
                 <p role="status" className="py-3" tabIndex={-1} data-history-return-heading>
                   {result.next
                     ? m.feeds_queue_continue()
