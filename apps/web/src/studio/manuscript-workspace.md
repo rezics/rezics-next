@@ -385,6 +385,28 @@ changes in the same document. A changed draft or unavailable source prevents the
 Review the working copy and choose **Save draft** to create a new revision. Save still requires the current
 saved revision you started from. Copying and saving leave the outline, visibility and releases unchanged.
 
+### Insert an earlier scene
+
+To keep your new ending, inspect a previous save of the same private chapter and choose **Insert scene**.
+Save any outstanding edits first. You can cancel the review without changing a word.
+
+1. Find a heading by its opening words and block numbers, or choose **Blocks**. Adjust the first and last
+   blocks and read the formatted passage. The [scene selection rules](#start-a-chapter-from-a-scene)
+   apply. A blocked passage, such as one containing a spoiler, must be narrowed or left out.
+2. Select **Choose insertion point**. Search the current chapter by text or block number. Select the block
+   that should follow the passage, or **End of chapter**. Check both versions, the selected range and
+   the text on each side. **Change location** lets you try a different position.
+3. Confirm with **Insert scene**. Studio checks access, the earlier text and the latest save again.
+   If the chapter changed, reopen it and review the location again. The earlier save, current chapter
+   and combined text must each fit within 2 MiB, 20,000 nodes and 64 levels.
+4. **Show passage** takes you to the new blocks. **Undo** restores the prior draft until your next edit
+   or save. The copied blocks have new identities. The current title, licence, Subject references and
+   existing blocks stay intact. **Save draft** creates a private version. The outline still points to
+   the version you placed there.
+
+See [recovering a scene](../../../../docs/research/product-visits/scenereturn.md) for an example with two
+identical headings and a revised ending.
+
 ## Reusing a Post
 
 An original chapter needs no Post. For a chapter that reuses a Post, choose **Permission for this saved

@@ -758,3 +758,27 @@ test('an open file review cannot take over a changed draft, its title or pending
   expect(unexpected).toEqual([]);
   visit.dispose();
 });
+
+test('a historical scene cannot land in a gap after the working draft changes during the read', async () => {
+  const source = { ...chapter, headRevisionId: updated.revisionId };
+  let reads = 0;
+  const { visit, unexpected } = setup(placed, {
+    readDocument: async ({ revisionId }) => {
+      if (revisionId !== source.revisionId) return ok(updated);
+      reads++;
+      return ok(source);
+    },
+  });
+  await visit.open();
+  const original = visit.snapshot();
+  const pending = visit.insertScene(original, source, { first: 1, last: 1 }, 0, new AbortController().signal);
+  expect(reads).toBe(1);
+  visit.edit({ title: 'A later ending' });
+  const typing = visit.snapshot();
+  expect(await pending).toBeUndefined();
+  expect(visit.snapshot()).toBe(typing);
+  expect(typing.working.title).toBe('A later ending');
+  expect(typing.working.body).toEqual(original.working.body);
+  expect(unexpected).toEqual([]);
+  visit.dispose();
+});
