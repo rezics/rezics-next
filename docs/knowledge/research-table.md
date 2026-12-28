@@ -145,7 +145,7 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 1. Search across titles, sources, findings and answers. **Filter & sort** combines
    an exact year and status with any property conditions. Text contains the query
    regardless of case, choices match exactly and counts are minimums. Enter 0 to
-   find all known counts, including zero. Leave the condition blank to include unknowns.
+   find all known counts, including zero. A blank value input leaves that field unrestricted.
 2. Sort Witnesses descending. Choose Evidence under **Group by** to open the board.
    The whole file is filtered and ordered before taking 12 results. The board groups
    those same 12. When there are more results, each heading shows the number on this
@@ -159,6 +159,27 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    or choose a name there to update or delete it. Switch views beside search.
    The view saved most recently opens first in the next copy. Browsing, changing
    filters and switching layouts leave saved settings alone until you save a view.
+
+## Find incomplete sources
+
+1. Open **Filter & sort**. For the [weekly interview review](../research/product-visits/tablemissing.md),
+   set Year to 1954. Choose **Answered** for Witnesses and Evidence and
+   **Missing** for Interviewer. The summary stays visible when you close
+   the controls. Zero and a literal choice called “No value” are answers.
+2. For a wider review, set several fields to **Missing**. **All missing**
+   requires every gap. **Any missing** finds records with at least one of
+   those gaps. Search, status, answered fields and value comparisons still
+   apply to every match. Whitespace alone counts as missing in Source or
+   page and Finding. Year is missing when unknown.
+3. To return to a value comparison, choose **Equals** for Year, **At least**
+   for a count or **Contains** for text. Changing the operator clears the
+   previous value. For a choice, Source or page, or Finding, select **Any**
+   to remove its condition. **Clear filters** also resets search and ordering.
+4. **Save view** keeps the conditions. Choose **Keep a copy** for a JSON
+   file to reopen next week. Switch views beside search to find an earlier
+   review. Filling a gap can remove the edited record from the list.
+   **Undo** returns it. To send the list, export **Current results** even
+   if checked records are offered first. Include the columns you need.
 
 ## Reconcile totals
 
@@ -315,6 +336,16 @@ Record numbers belong to one file. Replacement never merges records.
   year and sort. The first view opens on page one. Session, page and undo stay out
   of the file. Files with just the fixed fields remain valid. Older readers reject files
   containing fields they do not recognize.
+
+An optional closed `presence` object on a saved view maps one or more of
+`source`, `finding`, `year` and defined property keys to `missing` or
+`answered`. A presence rule for Year requires an empty `year` string. A rule
+for a project property excludes that key from `where`. Only two or more missing fields
+allow `anyMissing: true`. Omit it to require all. Every saved view is
+checked, including ones that do not open first. The matcher checks at
+most seven presence conditions per record before pagination. It tests
+trimmed text for Source and Finding, null for Year and absent keys for
+project answers. Row selection and notebook references are independent.
 
 Row 13 is the first one a page-local sort can miss. Scan at most 200 rows and
 494,400 stored text units per search. Sort at most 200 matching values with

@@ -421,3 +421,56 @@ export const ReadingGroups: Story = {
     await canvas.findByText('Tuesday');
   },
 };
+
+export const WeeklySourceReview: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Switch from Survey to Weekly review. The logs need an interviewer but already have a count and an evidence label. Follow the second page, fill the last interview, undo, then export Current results.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas, canvasElement }) => {
+    const survey = { ...defaultView, year: '1954', sort: 'title' as const };
+    const table: ResearchTable = {
+      ...emptyTable,
+      nextId: 20,
+      properties: [
+        { key: 'p1', name: 'Witnesses', type: 'count' },
+        { key: 'p2', name: 'Evidence', type: 'choice', options: ['Direct', 'No value', 'Indirect'] },
+        { key: 'p3', name: 'Interviewer', type: 'text' },
+      ],
+      views: [
+        { name: 'Survey', view: survey },
+        { name: 'Weekly review', view: { ...survey, presence: { p1: 'answered', p2: 'answered', p3: 'missing' } } },
+      ],
+      rows: Array.from({ length: 19 }, (_, i) => {
+        const id = 19 - i;
+        return {
+          id,
+          title: `Crossing ${String(id).padStart(2, '0')}`,
+          year: id === 19 ? 1955 : 1954,
+          status: 'queue',
+          source: `Folio ${id + 100}`,
+          finding: '',
+          answers: {
+            ...(id === 17 ? {} : { p1: id === 1 ? 0 : id }),
+            ...(id === 16 ? {} : { p2: id === 14 ? 'No value' : 'Direct' }),
+            ...(id === 15 || id === 18 ? { p3: 'Elena' } : {}),
+          },
+        };
+      }),
+    };
+    const copy = tableCopy[getLocale()];
+    await canvas.findByRole('button', { name: copy.open });
+    await userEvent.upload(
+      canvas.getByLabelText(copy.open, { selector: 'input' }),
+      new File([JSON.stringify(table)], 'Interviews.json', { type: 'application/json' }),
+    );
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
+    await canvas.findByText('Crossing 01');
+  },
+};

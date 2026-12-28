@@ -6,7 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
 import { answerLabel, propertyLabel } from './labels';
-import { AnswerFields } from './answers';
+import { FieldConditions, presenceSummary } from './conditions';
 import { totalsCopy } from './totals-copy';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { TableCopy } from './copy';
@@ -29,7 +29,8 @@ export function ViewControls({
 }) {
   const [open, setOpen] = useState(false);
   const { choices, sorts, groups, summary } = describeView(view, properties, copy);
-  const canClear = view.text || view.year || view.status || view.sort || Object.keys(view.where).length > 0;
+  const canClear =
+    view.text || view.year || view.status || view.sort || view.presence || Object.keys(view.where).length > 0;
   const saved = views.find((v) => v.view === view);
   return (
     <div className="space-y-2">
@@ -81,7 +82,7 @@ export function ViewControls({
         </Button>
       </div>
       {open && (
-        <div className="grid items-end gap-3 border-y border-border py-3 @md:grid-cols-2 @3xl:grid-cols-4">
+        <div className="grid items-end gap-3 border-y border-border py-3 @md:grid-cols-2 @3xl:grid-cols-3">
           <ChoiceField<View['status']>
             wrap
             label={copy.status}
@@ -89,28 +90,7 @@ export function ViewControls({
             items={[{ value: '', label: copy.all }, ...stages.map((value) => ({ value, label: copy[value] }))]}
             onValueChange={(status) => change({ ...view, status })}
           />
-          <label className="grid gap-1.5 text-sm font-medium">
-            {copy.year}
-            <Input
-              autoComplete="off"
-              className="ui-control"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="1–9999"
-              value={view.year}
-              onChange={(event) => {
-                const year = event.target.value;
-                if (/^(?:[1-9][0-9]{0,3})?$/.test(year)) change({ ...view, year });
-              }}
-            />
-          </label>
-          <AnswerFields
-            properties={properties}
-            values={view.where}
-            copy={copy}
-            filter
-            change={(where) => change({ ...view, where })}
-          />
+          <FieldConditions view={view} copy={copy} properties={properties} change={change} />
           <ChoiceField<View['sort']>
             wrap
             label={m.library_sort_by()}
@@ -175,6 +155,7 @@ export function describeView(view: View, properties: Property[], copy: TableCopy
   const summary = [
     view.status && copy[view.status],
     view.year,
+    ...presenceSummary({ view, copy, properties }),
     ...properties.map((field) =>
       view.where[field.key] !== undefined
         ? `${propertyLabel(field.name, copy)} ${field.type === 'count' ? '≥' : field.type === 'text' ? '~' : '='} ${answerLabel(field, view.where[field.key])}`

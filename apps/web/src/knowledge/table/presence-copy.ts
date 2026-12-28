@@ -1,0 +1,68 @@
+import type { Locale } from '../../paraglide/runtime.js';
+
+export const presenceCopy = {
+  en: {
+    missing: 'Missing',
+    answered: 'Answered',
+    exact: 'Equals',
+    combine: 'Missing fields',
+    any: 'Any missing',
+    all: 'All missing',
+  },
+  'zh-Hans': {
+    missing: '未填写',
+    answered: '已填写',
+    exact: '等于',
+    combine: '未填写的字段',
+    any: '任一未填写',
+    all: '全部未填写',
+  },
+  'zh-Hant': {
+    missing: '未填寫',
+    answered: '已填寫',
+    exact: '等於',
+    combine: '未填寫的欄位',
+    any: '任一未填寫',
+    all: '全部未填寫',
+  },
+  ja: {
+    missing: '未入力',
+    answered: '入力済み',
+    exact: '一致',
+    combine: '未入力の項目',
+    any: 'いずれかが未入力',
+    all: 'すべて未入力',
+  },
+  ko: {
+    missing: '미입력',
+    answered: '입력됨',
+    exact: '같음',
+    combine: '미입력 필드',
+    any: '하나 이상 미입력',
+    all: '모두 미입력',
+  },
+  de: {
+    missing: 'Leer',
+    answered: 'Ausgefüllt',
+    exact: 'Ist gleich',
+    combine: 'Leere Felder',
+    any: 'Mindestens eines leer',
+    all: 'Alle leer',
+  },
+  fr: {
+    missing: 'Vide',
+    answered: 'Renseigné',
+    exact: 'Égal à',
+    combine: 'Champs vides',
+    any: 'Au moins un vide',
+    all: 'Tous vides',
+  },
+  es: {
+    missing: 'Sin datos',
+    answered: 'Con datos',
+    exact: 'Igual a',
+    combine: 'Campos vacíos',
+    any: 'Alguno vacío',
+    all: 'Todos vacíos',
+  },
+} satisfies Record<Locale, Record<string, string>>;
