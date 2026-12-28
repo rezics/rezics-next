@@ -137,9 +137,11 @@ Long, changed or concealed quotations may not match the public preview.
 ## Permissions and service configuration
 
 Connect requests temporary access to the invoked tab, packaged script execution, a side panel,
-context menus and local storage. It requests optional access to the configured REZICS site for
-lookups and Studio handoff. No provider cookie, account archive, background browsing history or
-third-party script is required. Links to providers open those sites in the browser.
+context menus and local storage. Optional access to the configured REZICS site enables
+lookups, Studio handoff and [account clips](products/applications/connect.md#read-a-clip-on-another-device).
+Linking Connect uses the first-party REZICS session. The deployment must admit the extension
+origin at `/api/account/companion`. Conversations, provider cookies and browsing history stay
+out of clip sync. Links to providers open those sites in the browser.
 
 The default site is `https://rezics.com`. Set `REZICS_WEB_ORIGIN` at build time for a trusted
 Connect deployment or HTTP loopback. Scripts community lookup uses the public REZICS origin.
