@@ -28,8 +28,7 @@ import { classifyUnavailability } from './access/unavailable.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from './access/write-rate-stage.ts';
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
-import { fillPool } from './database/http-pool.ts';
-import { readHttpPoolPolicy, type HttpPoolPolicy } from './database/pool-settings.ts';
+import { fillPool, readHttpPoolPolicy, type HttpPoolPolicy } from './database/http-startup.ts';
 import type { Pool } from 'pg';
 import type { Kernel, KernelDependencies } from './http/kernel.ts';
 import { createSteamPlaytimeLookup } from './footprint/steam.ts';
@@ -41,8 +40,7 @@ import {
   type CommerceConfig,
   type TestStripePaymentProfilesConfig,
 } from './commerce/config.ts';
-import { createStripePort } from './commerce/stripe.ts';
-import { createCommerceWork } from './commerce/enqueue.ts';
+import { createStripePort, createCommerceWork } from './commerce/payment-host.ts';
 import { createWorkClient } from './work/client.ts';
 import { readContentConfig } from './content/config.ts';
 import type { ContentRuntime } from './content/runtime.ts';
@@ -66,9 +64,8 @@ import {
   createInstalledSearchService,
   type InstalledBookRankConfig,
 } from './search/installed-service.ts';
-import { setupSemantic } from './semantic/setup.ts';
+import { setupSemantic, shareSubjectWriterHomes } from './semantic/setup.ts';
 import { readRelease } from './semantic/definitions.ts';
-import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
@@ -104,7 +101,7 @@ import {
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
 import type { BookCardPublicationReader } from './search/native-ports.ts';
-import { readPublishedBookCards } from './semantic/book-card-publication-store.ts';
+import { readPublishedBookCards } from './semantic/search-book-cards.ts';
 import type { KernelRuntimeDefaults } from './composition/runtime-defaults.ts';
 
 export { createKernelCreditSearchSource, createKernelRuntimeDefaults };

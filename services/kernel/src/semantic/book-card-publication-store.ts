@@ -23,8 +23,6 @@ import {
   restoreLineage,
 } from './book-summary-publication-inputs.ts';
 
-export { readPublishedBookCards, readPublishedBookSummary } from './book-summary-publication-inputs.ts';
-
 const maxPublicationBytes = 512_000;
 const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';

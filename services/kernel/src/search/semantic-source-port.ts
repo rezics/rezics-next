@@ -68,8 +68,6 @@ type SemanticSummaryApi = Pick<
   'readBookPageSummaries' | 'readSubjectSummaries'
 >;
 
-type SemanticBookCardApi = Pick<SearchBookCardOperations, 'openPublishedBookCards' | 'prepareBookCardMembership'>;
-
 /** Search declares the Semantic capabilities required by its native publication, discovery and scope consumers. */
 export type SearchSemanticSourcePort = Readonly<
   SemanticSourceApi &
@@ -87,7 +85,7 @@ export type SearchSemanticSourcePort = Readonly<
     SemanticErasureProofApi &
     SemanticLeafEvidenceApi &
     SemanticSummaryApi &
-    SemanticBookCardApi
+    SearchBookCardOperations
 >;
 
 export type SearchPublicFilterSource = ReturnType<SearchSemanticSourcePort['publicFilterSource']>;

@@ -7,6 +7,8 @@ import { bootstrapRelease } from './definitions.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { readGlobalContext } from './global-context-read.ts';
 
+export { shareSubjectWriterHomes } from './http/create-admission.ts';
+
 /** Install the immutable bundled release and global catalogue grants at startup. */
 export async function setupSemantic(pool: Pool, release: Release): Promise<string> {
   const digest = await bootstrapRelease(pool, release);
