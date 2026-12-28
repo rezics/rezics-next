@@ -88,7 +88,7 @@ function copyOf(item: Copy): Copy {
     markdown,
     quote: passage,
     identifiers: identifiers.map(({ source, value }) => ({ source: text(source, 64), value: text(value, 256) })),
-    originalTitle: item.originalTitle === undefined ? undefined : text(item.originalTitle, 512),
+    originalTitle: text(item.originalTitle, 512),
     note: text(item.note, 32_768),
     tags: text(item.tags, 256),
     subjectId,
