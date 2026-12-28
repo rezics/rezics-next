@@ -27,7 +27,15 @@ to return to the list. Turn the page or choose the same bookmark again. Each
 addition has its own position in the report and its own optional comment.
 
 - Move or remove a numbered entry. Check **Include my comment** to write or
-  revise its wording for this report. Uncheck it to leave the wording behind.
+  revise its wording for this report. Unchecking keeps your words in the draft
+  and excludes them from the file.
+- **Remove** takes the entry out of the report. If it has a comment, even an
+  unchecked one, look for **Removed** in its place. Compare the bookmark reference
+  and wording. **Restore** brings back that exact entry and its checkbox state.
+  Adding the bookmark again starts a separate entry.
+- To erase a removed entry for good, choose **Discard…**, then **Discard**.
+  **Cancel** keeps it available. An entry with an empty comment disappears
+  immediately on removal. Neither action changes the bookmark or a saved pair.
 - From a [comparison](../../apps/web/src/library/continue/parallel-reading.md),
   use **Add pair to report**. A and B travel together, including a step away
   from the original bookmark. A saved observation starts unchecked. Edits in
@@ -35,8 +43,9 @@ addition has its own position in the report and its own optional comment.
 - **View passages** returns to the comparison. Use **Open in Reader** to check
   the exact block and **Back to account bookmarks** to resume. Reopen **Reading
   report** beside Refresh. Closing the editor keeps the selection for this
-  visit. Remove its last entry to clear it. Leaving the visit or changing
-  accounts discards the draft.
+  visit, even when all entries are removed. Restore or add an entry to
+  preview. Leaving the visit, reloading, changing accounts or losing access
+  to account bookmarks clears the whole draft, including removed comments.
 - **Preview report** checks the chosen positions again. Inspect **References**
   for the block (§) and full chapter link. The link pins the publication,
   occurrence and body and still requires reading access. The block and private
@@ -60,8 +69,10 @@ source prose nor bookmark names. The report cannot restore bookmarks or confer
 access to a chapter.
 
 The [report](../../apps/web/src/library/passage-notebook/report.ts) keeps at most
-ten entries, each with up to two positions and 240 UTF-16 units of commentary.
-It uses [the directory](../../apps/web/src/library/continue/passage-directory-read.ts)
+ten active entries and ten removed entries, each with up to two positions
+and 240 UTF-16 units of commentary. Restore or discard a removed entry to
+free recovery space. Only active entries count towards preview and delivery.
+The report uses [the directory](../../apps/web/src/library/continue/passage-directory-read.ts)
 under the same session. No archive or full directory scan is needed for a fifth
 publication. Each preview or delivery checks the selected places sequentially.
 A place without a recorded address needs one bookmark read before its block check.
@@ -71,4 +82,5 @@ coordinates return on success. Equal inputs can share one check within this pass
 The existing account-scoped Reader return keeps the draft in memory for the
 detour. Nothing is written to the browser database or account by the report.
 
+[Recovering a removed comment](../research/product-visits/reportdraft.md) ·
 [Why the report keeps repeated positions](../research/product-visits/shelfnotes.md)

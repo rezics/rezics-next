@@ -50,6 +50,22 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   const removed = rows.filter((row) => row.removed);
   const peers = rows.flatMap((row) => row.places.map(({ target }) => target));
 
+  // Leave room for the sticky actions as the comment grows or a phone keyboard opens.
+  function revealComment() {
+    body.current?.querySelector<HTMLTextAreaElement>('textarea:focus')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  useLayoutEffect(() => {
+    if (!open || preview || !body.current) return;
+    const resize = new ResizeObserver(revealComment);
+    resize.observe(body.current);
+    window.visualViewport?.addEventListener('resize', revealComment);
+    return () => {
+      resize.disconnect();
+      window.visualViewport?.removeEventListener('resize', revealComment);
+    };
+  }, [open, preview]);
+
   useLayoutEffect(() => () => operation.current?.abort(), []);
   useLayoutEffect(() => {
     if (revoked) reset();
@@ -335,6 +351,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                           <Textarea
                             dir="auto"
                             autoComplete="off"
+                            className="max-h-[30dvh] scroll-mb-24"
+                            onFocus={revealComment}
                             maxLength={observationLimit}
                             disabled={busy}
                             aria-label={m.library_comparison_personal() + ' · ' + ordinal}
