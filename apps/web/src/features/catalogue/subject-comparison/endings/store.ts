@@ -7,7 +7,7 @@ import { readEntry } from '../lookup';
 import type { ComparisonRecord } from '../model';
 import { useReadingSuspension } from '../picker';
 import type { Labels } from './copy';
-import { limits, newShelf, readShelf, type Candidate, type Shelf } from './model';
+import { limits, newCandidate, newShelf, readShelf, type Candidate, type Shelf } from './model';
 import { endingArea, reconcileShelf, shelfKey, writeShelf } from './sync';
 
 type State = {
@@ -36,7 +36,7 @@ function open(key: string, search: ComparisonSearch, t: Labels) {
   for (const id of [search.left, search.right]) {
     if (!id || draft.titles.some((item) => item.id === id)) continue;
     if (draft.titles.length === limits.titles) error ||= t.capacity;
-    else draft.titles.push({ id, active: 0, editions: [] });
+    else draft.titles.push(newCandidate(id, draft.titles));
   }
   return { state: { initial: draft, draft, raw, invalid, seeded: count !== draft.titles.length }, error };
 }

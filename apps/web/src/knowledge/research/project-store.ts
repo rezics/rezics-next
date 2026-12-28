@@ -140,6 +140,7 @@ function requireVersion(entries: ProjectHead[], expected: ProjectHead) {
 }
 
 export function projectStore(owner: string) {
+  // Signal a committed account edit even if its view retires before delivery.
   function changed() {
     if (owner.startsWith('account:')) syncChanged(owner.slice('account:'.length), 'research-projects');
   }
@@ -161,8 +162,8 @@ export function projectStore(owner: string) {
         throw new ProjectError('invalid');
       }
     },
-    async save(name: string, data: ProjectData, signal: AbortSignal, previous?: ProjectHead) {
-      const result = await access<Project>(owner, signal, 'readwrite', (entries, files, done) => {
+    save(name: string, data: ProjectData, signal: AbortSignal, previous?: ProjectHead) {
+      return access<Project>(owner, signal, 'readwrite', (entries, files, done) => {
         if (previous) requireVersion(entries, previous);
         const rest = entries.filter((item) => item.id !== previous?.id);
         if (rest.length >= projectLimit) throw new ProjectError('full');
@@ -177,20 +178,18 @@ export function projectStore(owner: string) {
         const key = [owner, item.id];
         if (previous) files.put(data.text, key);
         else files.add(data.text, key);
+        files.transaction.addEventListener('complete', changed, { once: true });
         done({ head: item, data }, [item, ...rest]);
       });
-      changed();
-      return result;
     },
-    async remove(expected: ProjectHead, signal: AbortSignal) {
-      const result = await access<ProjectHead[]>(owner, signal, 'readwrite', (entries, files, done) => {
+    remove(expected: ProjectHead, signal: AbortSignal) {
+      return access<ProjectHead[]>(owner, signal, 'readwrite', (entries, files, done) => {
         requireVersion(entries, expected);
         files.delete([owner, expected.id]);
+        files.transaction.addEventListener('complete', changed, { once: true });
         const rest = entries.filter((item) => item.id !== expected.id);
         done(rest, rest);
       });
-      changed();
-      return result;
     },
   };
 }

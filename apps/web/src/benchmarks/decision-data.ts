@@ -20,7 +20,7 @@ const fields = {
 const snapshot = v.strictObject(fields);
 const collection = v.strictObject({
   ...fields,
-  others: v.exactOptional(v.pipe(v.array(snapshot), v.maxLength(sheetLimit - 1))),
+  others: v.pipe(v.array(snapshot), v.maxLength(sheetLimit - 1)),
 });
 export type Sheet = v.InferOutput<typeof snapshot>;
 export type Requirement = v.InferOutput<typeof requirement>;
@@ -64,7 +64,7 @@ export function sheetFile({ pair, rows, note }: Sheet) {
 // One bounded write keeps the selected comparison and the other saved pairs together.
 export function decode(raw: string): Sheet[] {
   if (raw.length > 48000) throw new Error();
-  const { others = [], ...active } = v.parse(collection, JSON.parse(raw));
+  const { others, ...active } = v.parse(collection, JSON.parse(raw));
   const sheets = [active, ...others];
   if (new Set(sheets.map((s) => pairKey(s.pair))).size !== sheets.length) throw new Error();
   sheets.forEach(checkIds);

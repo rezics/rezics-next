@@ -140,7 +140,6 @@ export function RealmSetupPage({
         csrfToken,
         readReady,
         commandReady,
-        ready: commandReady,
         locale,
         sessionSource,
         sessionRevision,
