@@ -5,12 +5,12 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { CandidateValue } from '../pages/data';
 import { m } from '../../paraglide/messages.js';
 import { pickText } from '@rezics/composition';
-import type { PartStream } from './work-parts';
+import type { PartRow, PartStream } from './work-parts';
 import {
   applyOrderingPosition,
   includedOrderingChanges,
@@ -20,6 +20,7 @@ import {
   orderingOutcome,
   orderingUncertain,
   pageOrderingDrafts,
+  sharedOrderingPositions,
   type OrderingDraft,
   type OrderingOutcome,
   type OrderingReview,
@@ -27,8 +28,17 @@ import {
 
 const wrap = 'ui-control';
 
-function identityLabel(draft: OrderingDraft, locale: string) {
+function identityLabel(draft: Pick<PartRow, 'summary'>, locale: string) {
   return draft.summary?.label?.value || m.subject_value_unlabelled({}, { locale: locale as never });
+}
+
+function positionLabel(row: PartRow, stream: PartStream, locale: string) {
+  const title = identityLabel(row, locale);
+  const slot = row.statement?.qualifiers.find((part) => part.property.id === stream.slotKey);
+  if (slot?.property.data_type !== 'wikibase-item' || slot.value.type !== 'value') return title;
+  const key = slot.value.content;
+  const label = typeof key === 'string' && pickText(row.related[key]?.labels ?? {}, locale).text;
+  return label ? `${title} (${label})` : title;
 }
 
 function AssertionReadout({
@@ -114,6 +124,7 @@ const outcomeMessage: Record<OrderingOutcome, (locale: string) => string> = {
 
 export function WorkPartsOrderingBoard({
   stream,
+  rows,
   cursor,
   labels,
   locale,
@@ -128,6 +139,7 @@ export function WorkPartsOrderingBoard({
   onOpenCandidate,
 }: {
   stream: PartStream;
+  rows: PartRow[];
   cursor?: string | undefined;
   labels: Record<string, ReturnType<typeof pickText>>;
   locale: string;
@@ -145,6 +157,11 @@ export function WorkPartsOrderingBoard({
   const titleId = useId();
   const page = pageOrderingDrafts(drafts, stream.key, cursor);
   const changed = includedOrderingChanges(drafts);
+  const hints = new Map<string, string>();
+  for (const [key, others] of sharedOrderingPositions(rows, stream, page)) {
+    const parts = new Intl.ListFormat(locale).format(others.map((row) => positionLabel(row, stream, locale)));
+    hints.set(key, m.work_parts_order_shared_position({ parts }, o));
+  }
   const unsent = page.some((draft) => orderingChanged(draft) && !draft.command && !orderingLocked(draft));
   const unsealed = changed.some((draft) => !draft.command);
   const retry = changed.some((draft) => draft.command && orderingUncertain(draft.result));
@@ -171,6 +188,7 @@ export function WorkPartsOrderingBoard({
           {page.map((draft) => {
             const locked = orderingLocked(draft) || busy;
             const positionId = `${titleId}-${draft.key}-position`;
+            const hint = hints.get(draft.key);
             const headingId = `${titleId}-${draft.key}`;
             const selectionId = `${titleId}-${draft.key}-selection`;
             return (
@@ -216,10 +234,20 @@ export function WorkPartsOrderingBoard({
                     <FieldLabel htmlFor={positionId}>{m.work_parts_order_proposed({}, o)}</FieldLabel>
                     <Input
                       id={positionId}
+                      aria-describedby={hint ? `${positionId}-hint` : undefined}
                       value={draft.proposedPosition}
                       disabled={locked || !draft.admitted}
                       onChange={(event) => onChange(applyOrderingPosition(draft, event.target.value))}
                     />
+                    {hint && (
+                      <FieldDescription
+                        id={`${positionId}-hint`}
+                        role="status"
+                        className="font-medium text-foreground [overflow-wrap:anywhere]"
+                      >
+                        {hint}
+                      </FieldDescription>
+                    )}
                   </Field>
                   {draft.positionIsSlotKey && (
                     <p className="text-sm" role="status">
@@ -292,6 +320,7 @@ export function WorkPartsOrderingBoard({
       </section>
       <WorkPartsOrderingReview
         items={changed}
+        hints={hints}
         labels={labels}
         locale={locale}
         stale={review.status === 'stale'}
@@ -366,12 +395,14 @@ export function WorkPartsOrderingBoard({
 
 export function WorkPartsOrderingReview({
   items,
+  hints,
   labels,
   locale,
   stale,
   onJump,
 }: {
   items: OrderingDraft[];
+  hints: ReadonlyMap<string, string>;
   labels: Record<string, ReturnType<typeof pickText>>;
   locale: string;
   stale: boolean;
@@ -413,6 +444,9 @@ export function WorkPartsOrderingReview({
                   {m.work_parts_order_proposed({}, o)}: {item.proposedPosition}
                 </p>
               </div>
+              {hints.has(item.key) && (
+                <p className="text-sm font-medium [overflow-wrap:anywhere]">{hints.get(item.key)}</p>
+              )}
               <AssertionReadout draft={item} labels={labels} locale={locale} />
               <Button
                 type="button"

@@ -21974,6 +21974,7 @@
   "work_parts_order_review_intro": "這些就是確實的變更。每一項會分開送出，而且可能各自得到不同結果。",
   "work_parts_order_review_title": "要提出的位置",
   "work_parts_order_select": "納入位置檢視",
+  "work_parts_order_shared_position": "請確認是否要與本頁的「{parts}」使用相同位置。",
   "work_parts_order_slot_new": "這會新增一個位置。原有位置不會改變。",
   "work_parts_order_slot_same": "這只更新位置。引用、名次和其他細節維持不變。",
   "work_parts_order_stale": "你開啟這次檢視之後，這些變更已更新。送出前請再檢視已納入的變更。",

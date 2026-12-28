@@ -21974,6 +21974,7 @@
   "work_parts_order_review_intro": "These are the exact changes. Each is submitted separately and can have its own result.",
   "work_parts_order_review_title": "Positions to propose",
   "work_parts_order_select": "Include in position review",
+  "work_parts_order_shared_position": "Check whether this position should be shared with {parts} on this page.",
   "work_parts_order_slot_new": "This adds a new position. The original position is not changed.",
   "work_parts_order_slot_same": "This updates only the position. Citations, rank, and other details stay the same.",
   "work_parts_order_stale": "These changes were updated after you opened this review. Review the included changes again before submitting.",

@@ -21974,6 +21974,7 @@
   "work_parts_order_review_intro": "这些是确切的变更。每一项单独提交，并且可以各自有结果。",
   "work_parts_order_review_title": "要提议的位置",
   "work_parts_order_select": "纳入位置查看",
+  "work_parts_order_shared_position": "请确认是否要与本页的“{parts}”使用同一位置。",
   "work_parts_order_slot_new": "这会新增一个位置。原来的位置不会改变。",
   "work_parts_order_slot_same": "这只更新位置。引文、排序和其他详情保持不变。",
   "work_parts_order_stale": "你打开此次查看后，这些变更已更新。提交前请再次查看已纳入的变更。",

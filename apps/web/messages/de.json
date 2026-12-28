@@ -21974,6 +21974,7 @@
   "work_parts_order_review_intro": "Das sind die genauen Änderungen. Jede wird einzeln gesendet und kann ein eigenes Ergebnis haben.",
   "work_parts_order_review_title": "Vorzuschlagende Positionen",
   "work_parts_order_select": "In die Positionsprüfung aufnehmen",
+  "work_parts_order_shared_position": "Prüfe, ob diese Position auf dieser Seite auch für {parts} vorgesehen ist.",
   "work_parts_order_slot_new": "Es wird eine neue Position ergänzt. Die ursprüngliche Position wird nicht geändert.",
   "work_parts_order_slot_same": "Aktualisiert wird nur die Position. Quellenangaben, Rang und andere Angaben bleiben unverändert.",
   "work_parts_order_stale": "Diese Änderungen wurden aktualisiert, nachdem du diese Prüfung geöffnet hast. Prüfe die aufgenommenen Änderungen erneut, bevor du sie sendest.",

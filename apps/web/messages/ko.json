@@ -21974,6 +21974,7 @@
   "work_parts_order_review_intro": "여기 있는 내용이 정확한 변경입니다. 각각 따로 제출되며, 결과도 서로 다를 수 있습니다.",
   "work_parts_order_review_title": "제안할 위치",
   "work_parts_order_select": "위치 검토에 포함",
+  "work_parts_order_shared_position": "이 페이지에서 {parts} 항목과 같은 위치로 지정할지 확인하세요.",
   "work_parts_order_slot_new": "새 위치를 추가합니다. 원래 위치는 바뀌지 않습니다.",
   "work_parts_order_slot_same": "위치만 바꿉니다. 인용, 순위, 그 밖의 세부 내용은 그대로입니다.",
   "work_parts_order_stale": "이 검토를 연 뒤에 변경 내용이 바뀌었습니다. 제출하기 전에 포함된 변경을 다시 검토하세요.",

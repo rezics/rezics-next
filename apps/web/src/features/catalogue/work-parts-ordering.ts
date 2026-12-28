@@ -124,11 +124,62 @@ export function orderingLocked(draft: OrderingDraft): boolean {
   return !!draft.result && (draft.result.ok || orderingUncertain(draft.result));
 }
 
+function orderingIntent(draft: OrderingDraft): boolean {
+  return draft.included && draft.admitted && orderingChanged(draft) && orderingPositionReady(draft);
+}
+
 export function includedOrderingChanges(drafts: OrderingDraft[]): OrderingDraft[] {
-  return drafts.filter(
-    (draft) =>
-      draft.included && draft.admitted && orderingChanged(draft) && orderingPositionReady(draft) && !draft.result?.ok,
-  );
+  return drafts.filter((draft) => orderingIntent(draft) && !draft.result?.ok);
+}
+
+// A placement Concept distinguishes occurrences, not lists. Printed disc numbers are labels.
+const orderScopes = new Set(['wdt:P518', 'rezics:versionConstraint', 'rezics:branchCondition']);
+
+function positionGroup(row: PartRow, stream: PartStream, intent?: OrderingDraft) {
+  const { statement, summary } = row;
+  if (!summary || !statement || statement.property.id !== stream.property || statement.id !== row.statementId) return;
+  if (statement.value.type !== 'value' || typeof statement.value.content !== 'string') return;
+  const anchor = stream.direction === 'forward' ? row.holder : statement.value.content;
+  if (!anchor || summary.id !== (stream.direction === 'forward' ? statement.value.content : row.holder)) return;
+  const positions = statement.qualifiers.filter((part) => part.property.id === 'schema:position');
+  if (positions.length > 1 || (positions[0] && positions[0].property.data_type !== 'string')) return;
+  const position = intent?.proposedPosition ?? currentPosition(statement);
+  if (!position.trim()) return;
+  const scope: string[][] = [];
+  for (const { property, value } of statement.qualifiers) {
+    if (!orderScopes.has(property.id)) continue;
+    if (value.type !== 'value' || typeof value.content !== 'string' || !value.content.trim()) return;
+    scope.push([property.id, value.content]);
+  }
+  // Episodes and seasons can both be direct members of the same series.
+  const memberType = stream.property === 'schema:isPartOf' ? summary.type : undefined;
+  return JSON.stringify([anchor, memberType, scope.sort(), position]);
+}
+
+/** Overlay every intended move on the loaded page before looking for a remaining neighbour. */
+export function sharedOrderingPositions(rows: PartRow[], stream: PartStream, page: OrderingDraft[]) {
+  const intents = new Map(page.filter(orderingIntent).map((draft) => [draft.key, draft]));
+  const groups = new Map<string, PartRow[]>();
+  const shared = new Map<string, PartRow[]>();
+  if (!intents.size) return shared;
+  for (const row of rows) {
+    const group = positionGroup(row, stream, intents.get(orderingKey(row)));
+    if (!group) continue;
+    const members = groups.get(group);
+    if (members) members.push(row);
+    else groups.set(group, [row]);
+  }
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    for (const row of members) {
+      const key = orderingKey(row);
+      const draft = intents.get(key);
+      if (!draft || draft.result?.ok) continue;
+      const others = members.filter((other) => orderingKey(other) !== key);
+      if (others.length) shared.set(key, others);
+    }
+  }
+  return shared;
 }
 
 function canonical(value: unknown): string {

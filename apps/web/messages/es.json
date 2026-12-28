@@ -21974,6 +21974,7 @@
   "work_parts_order_review_intro": "Estos son los cambios exactos. Cada uno se envía por separado y puede tener su propio resultado.",
   "work_parts_order_review_title": "Posiciones a proponer",
   "work_parts_order_select": "Incluir en la revisión de posiciones",
+  "work_parts_order_shared_position": "Comprueba si quieres compartir esta posición con {parts} en esta página.",
   "work_parts_order_slot_new": "Esto añade una posición nueva. La posición original no cambia.",
   "work_parts_order_slot_same": "Esto actualiza solo la posición. Las citas, el rango y los demás detalles siguen igual.",
   "work_parts_order_stale": "Estos cambios se actualizaron después de que abrieras esta revisión. Vuelve a revisar los cambios incluidos antes de enviarlos.",
