@@ -19,6 +19,7 @@ import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { observationLimit } from '../continue/comparison-notes';
 import { ComparisonReference } from '../continue/comparison-reference';
 import type { Comparison } from '../continue/passage-directory-return';
+import { ReportRecovery } from './report-recovery';
 import { reportLimit, reviewReport, type Place, type ReportEntry, type ReportPreview, type ReportRead } from './report';
 
 type Props = {
@@ -45,6 +46,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   const body = useRef<HTMLDivElement>(null);
   const focus = useRef<string | undefined>(undefined);
   const title = m.library_report_title();
+  const active = rows.filter((row) => !row.removed);
+  const removed = rows.filter((row) => row.removed);
   const peers = rows.flatMap((row) => row.places.map(({ target }) => target));
 
   useLayoutEffect(() => () => operation.current?.abort(), []);
@@ -71,9 +74,10 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       focus.current = undefined;
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, preview, rows.length, manual]);
+  }, [open, preview, rows.length, active.length, manual]);
 
   function close() {
+    focus.current = undefined;
     operation.current?.abort();
     operation.current = null;
     setOpen(false);
@@ -93,17 +97,26 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
     setRows(next);
   }
 
-  function move(index: number, delta: number) {
-    const next = rows.slice();
-    const [row] = next.splice(index, 1);
-    if (delta) next.splice(index + delta, 0, row!);
-    else focus.current = (next[index] ?? next[index - 1])?.key;
+  function move(row: ReportEntry, delta: number) {
+    const neighbor = active[active.indexOf(row) + delta];
+    if (neighbor) update(rows.map((item) => (item === row ? neighbor : item === neighbor ? row : item)));
+  }
+
+  function remove(row: ReportEntry) {
+    if (!row.removed && row.comment) {
+      if (removed.length >= reportLimit) return setNotice(m.library_report_recovery_full());
+      focus.current = row.key;
+      return update(rows.map((item) => (item === row ? { ...item, removed: true } : item)));
+    }
+    const index = rows.indexOf(row);
+    const next = rows.filter((item) => item !== row);
     if (!next.length) return reset();
+    focus.current = (next[index] ?? next[index - 1])?.key;
     update(next);
   }
 
   async function review(action: 'preview' | 'download' | 'select') {
-    if (operation.current || !rows.length) return;
+    if (operation.current || !active.length) return;
     const controller = new AbortController();
     operation.current = controller;
     setNotice('');
@@ -148,7 +161,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       disabled={disabled}
       onClick={(event) => {
         opener.current = event.currentTarget;
-        if (rows.length < reportLimit) {
+        if (active.length < reportLimit) {
           const key = crypto.randomUUID();
           focus.current = key;
           update([...rows, { key, places, comment, include: false, ...(label && { label }) }]);
@@ -174,7 +187,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       }}
     >
       <FileTextIcon aria-hidden />
-      {title} · {rows.length}
+      {title} · {active.length}
+      {!!removed.length && ' · ' + m.library_report_removed() + ' ' + removed.length}
     </Button>
   );
 
@@ -184,10 +198,14 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       onOpenChange={(value) => {
         if (!value) close();
       }}
-      title={title + ' · ' + rows.length + ' / ' + reportLimit}
+      title={title + ' · ' + active.length + ' / ' + reportLimit}
       description={manual ? m.library_report_manual() : preview ? m.library_report_intake() : m.library_report_scope()}
       closeLabel={m.library_destination_close()}
-      finalFocus={() => opener.current ?? false}
+      finalFocus={() =>
+        opener.current && !opener.current.isConnected
+          ? (document.querySelector<HTMLButtonElement>('#account-bookmarks h2 button') ?? false)
+          : (opener.current ?? false)
+      }
       className="sm:max-w-2xl"
     >
       {open && (
@@ -213,7 +231,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                   </div>
                   <details>
                     <LibraryDisclosureSummary>
-                      {m.sources_references()} · {peers.length}
+                      {m.sources_references()} · {active.reduce((sum, row) => sum + row.places.length, 0)}
                     </LibraryDisclosureSummary>
                     <div className="py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
                       {preview.references}
@@ -224,8 +242,9 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
             </div>
           ) : (
             <ol className="divide-y">
-              {rows.map((row, index) => {
-                const ordinal = index + 1;
+              {rows.map((row) => {
+                const index = active.indexOf(row);
+                const ordinal = (row.removed ? removed.indexOf(row) : index) + 1;
                 const replace = (patch: Partial<ReportEntry>) =>
                   update(rows.map((item) => (item === row ? { ...item, ...patch } : item)));
                 const command = (delta: number, label: string, icon: React.ReactNode) => (
@@ -236,8 +255,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                     title={label}
                     aria-label={label + ' · ' + ordinal}
                     focusableWhenDisabled
-                    disabled={busy || index + delta < 0 || index + delta >= rows.length}
-                    onClick={() => move(index, delta)}
+                    disabled={busy || index + delta < 0 || index + delta >= active.length}
+                    onClick={() => (delta ? move(row, delta) : remove(row))}
                   >
                     {icon}
                   </Button>
@@ -251,15 +270,20 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                   >
                     <div className="flex items-center gap-1">
                       <span className="me-auto font-semibold">
+                        {row.removed && m.library_report_removed() + ' '}
                         {ordinal}.{' '}
                         <bdi>
                           {row.label ??
                             (row.places.length === 1 ? m.library_pair_position() : m.library_passage_parallel_title())}
                         </bdi>
                       </span>
-                      {command(-1, m.library_member_move_up(), <ArrowUpIcon aria-hidden />)}
-                      {command(1, m.library_member_move_down(), <ArrowDownIcon aria-hidden />)}
-                      {command(0, m.library_remove(), <XIcon aria-hidden />)}
+                      {!row.removed && (
+                        <>
+                          {command(-1, m.library_member_move_up(), <ArrowUpIcon aria-hidden />)}
+                          {command(1, m.library_member_move_down(), <ArrowDownIcon aria-hidden />)}
+                          {command(0, m.library_remove(), <XIcon aria-hidden />)}
+                        </>
+                      )}
                     </div>
                     {row.places.map(({ target }, i) => (
                       <div key={i} className="flex items-baseline gap-2">
@@ -267,48 +291,64 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                         <ComparisonReference target={target} peers={peers} />
                       </div>
                     ))}
-                    <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <label className="flex min-h-11 cursor-pointer items-center gap-2">
-                        <Checkbox
-                          disabled={busy}
-                          checked={row.include}
-                          onCheckedChange={(include) => replace({ include })}
-                        />
-                        {m.library_report_include()}
-                        <span className="sr-only"> · {ordinal}</span>
-                      </label>
-                      <Button
-                        className="ui-control-sm"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => {
-                          const [a, b] = row.places;
-                          opener.current = null;
-                          close();
-                          change(b ? [{ ...a!.target }, { ...b.target }] : [{ ...a!.target }]);
+                    {row.removed ? (
+                      <ReportRecovery
+                        comment={row.comment}
+                        ordinal={ordinal}
+                        busy={busy}
+                        full={active.length >= reportLimit}
+                        restore={() => {
+                          focus.current = row.key;
+                          replace({ removed: false });
                         }}
-                      >
-                        <BookOpenIcon aria-hidden />
-                        {m.library_report_revisit()}
-                      </Button>
-                    </div>
-                    {row.include ? (
-                      <Textarea
-                        dir="auto"
-                        autoComplete="off"
-                        maxLength={observationLimit}
-                        disabled={busy}
-                        aria-label={m.library_comparison_personal() + ' · ' + ordinal}
-                        value={row.comment}
-                        onChange={(event) => replace({ comment: event.target.value })}
+                        discard={() => remove(row)}
                       />
                     ) : (
-                      row.comment && (
-                        <p dir="auto" className="whitespace-pre-wrap text-muted-foreground">
-                          {row.comment}
-                        </p>
-                      )
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-x-2">
+                          <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                            <Checkbox
+                              disabled={busy}
+                              checked={row.include}
+                              onCheckedChange={(include) => replace({ include })}
+                            />
+                            {m.library_report_include()}
+                            <span className="sr-only"> · {ordinal}</span>
+                          </label>
+                          <Button
+                            className="ui-control-sm"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => {
+                              const [a, b] = row.places;
+                              opener.current = null;
+                              close();
+                              change(b ? [{ ...a!.target }, { ...b.target }] : [{ ...a!.target }]);
+                            }}
+                          >
+                            <BookOpenIcon aria-hidden />
+                            {m.library_report_revisit()}
+                          </Button>
+                        </div>
+                        {row.include ? (
+                          <Textarea
+                            dir="auto"
+                            autoComplete="off"
+                            maxLength={observationLimit}
+                            disabled={busy}
+                            aria-label={m.library_comparison_personal() + ' · ' + ordinal}
+                            value={row.comment}
+                            onChange={(event) => replace({ comment: event.target.value })}
+                          />
+                        ) : (
+                          row.comment && (
+                            <p dir="auto" className="whitespace-pre-wrap text-muted-foreground">
+                              {row.comment}
+                            </p>
+                          )
+                        )}
+                      </>
                     )}
                   </li>
                 );
@@ -345,7 +385,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
               )}
               <Button
                 className="ui-control"
-                disabled={busy}
+                disabled={busy || !active.length}
                 variant={suggestCopy ? 'outline' : 'default'}
                 onClick={() => void review(preview ? 'download' : 'preview')}
               >
