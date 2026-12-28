@@ -22,7 +22,7 @@ export type HistorySceneHost = {
   state: ReturnType<ManuscriptEditorVisit['snapshot']>;
   applied: (receipt: SceneInsertion) => void;
 };
-type Props = HistorySceneHost & { source: ManuscriptView; locale: Locale };
+type Props = HistorySceneHost & { source: ManuscriptView; locale: Locale; blockQuery?: string | undefined };
 type Selection = { range: SceneRange; proof: DocumentSnapshot };
 const button = 'ui-control h-auto whitespace-normal';
 
@@ -85,6 +85,7 @@ function ChooseScene(props: Props & { close: () => void }) {
         <ScenePicker
           item={source}
           source={index}
+          blockQuery={props.blockQuery}
           locale={locale}
           close={close}
           action={copy.choose}

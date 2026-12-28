@@ -60,7 +60,7 @@ const item = ({ documentId, revisionId, sha256, title }: ManuscriptView) => ({
   updatedAt: '2026-09-02T00:00:00Z',
 });
 
-test('recover an unplaced chapter on a sparse page, inspect an older version, and protect the working title', async () => {
+test('recover an unplaced chapter on a sparse page, find an older passage and protect the working title', async () => {
   setAuthoringFixtureLocale('en');
   const client = new QueryClient();
   const session = { state: 'signed-in', subject: viewer.accountId, csrfToken: 'session-fixture' };
@@ -121,14 +121,28 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
     await act(async () => button('Write').click());
     expect(getByRole(screen.host, 'textbox', { name: 'Document title' })).toBe(field);
     await act(async () => button('Version history').click());
-    const inspect = button('Inspect version');
+    await act(async () => button('Find in earlier versions').click());
+    const query = getByRole(screen.host, 'searchbox', { name: 'Find in earlier versions' }) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(query, { target: { value: 'valley' } });
+    });
+    expect(read.mock.calls.map(([data]) => data.revisionId)).toEqual([head.revisionId, undefined]);
+    await act(async () => {
+      fireEvent.submit(query.form!);
+    });
+    const inspect = await waitFor(() => button('Inspect version'));
     const version = screen.host.ownerDocument.getElementById(inspect.getAttribute('aria-describedby')!);
     expect(version?.textContent).toContain(prior.title);
-    expect(version?.textContent).toContain(prior.revisionId);
+    expect(screen.host.textContent).not.toContain('A cloud over the valley.');
     await act(async () => inspect.click());
     await waitFor(() => expect(screen.host.textContent).toContain('A cloud over the valley.'));
     expect(field.value).toBe('Thunder');
-    expect(read.mock.calls.map(([data]) => data.revisionId)).toEqual([head.revisionId, undefined, prior.revisionId]);
+    expect(read.mock.calls.map(([data]) => data.revisionId)).toEqual([
+      head.revisionId,
+      undefined,
+      prior.revisionId,
+      prior.revisionId,
+    ]);
     expect(versions.mock.calls[0]?.[0]).toMatchObject({
       expectedViewer: viewer,
       documentId: head.documentId,

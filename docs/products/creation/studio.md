@@ -216,6 +216,11 @@ the saved text before choosing **Edit latest draft**. **Version history** lets y
 an earlier version with the current saved draft. **Copy into working draft** makes the
 earlier version editable. Save it to create another version.
 
+If you remember a sentence you cut, choose **Find in earlier versions** in that chapter's
+history. [Search the page](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),
+then **Inspect version** to check the wording. To keep your new ending, save your edits
+and use **Insert scene** to choose just the passage you want.
+
 If your writing is about a published work, **Replies to my writing** in the Studio menu
 can take you back to your [discussions](../community/posts.md) and
 [reviews](../community/reviews.md). Open [Conversations](../personal/conversations.md) to

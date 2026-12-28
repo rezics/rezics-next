@@ -458,6 +458,20 @@ changes in the same document. A changed draft or unavailable source prevents the
 Review the working copy and choose **Save draft** to create a new revision. Save still requires the current
 saved revision you started from. Copying and saving leave the outline, visibility and releases unchanged.
 
+### Find a passage you cut
+
+Open **Version history → Find in earlier versions** in the chapter. Enter a few words and
+choose **Search**. Studio checks up to five earlier versions on this page and stops at the
+first matching save. **Continue search** checks the next versions on that page. If a read
+stops, try again from the interrupted version. **Next versions page** keeps the words.
+Choose **Search** there to keep looking. An empty page can still lead to older saves.
+
+[Search](manuscript-contract.md#find-a-cut-passage) uses the same text as the **Blocks** list.
+Words can span formatting within one block. Blocks with hidden text, links or unsupported
+content stay out. Check the block numbers and choose **Inspect version**. **Results** takes
+you back to the match. With your edits saved, **Insert scene** opens the matching blocks.
+Switch to **Sections** to compare identical headings in context. Select the range yourself.
+
 ### Insert an earlier scene
 
 To keep your new ending, inspect a previous save of the same private chapter and choose **Insert scene**.
