@@ -6,7 +6,7 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Node, Program } from 'oxc-parser';
 
-// Closeout reads imports with Bun. Only the full initializer audit needs the native parser.
+// Only initializer analysis needs the native parser. Other import advice works without it.
 let parser: typeof import('oxc-parser') | undefined;
 function syntaxParser() {
   return (parser ??= createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))(
@@ -889,8 +889,8 @@ function literalLeaf(program: Program): boolean {
  */
 export function findLoadTimeReads(
   root: string,
-  graph: ArchitectureGraph,
-  sourceFiles: readonly string[] = Object.keys(graph.hashes),
+  graph: Pick<ArchitectureGraph, 'imports'>,
+  sourceFiles: readonly string[] = Object.keys(graph.imports),
 ): LoadTimeRead[] {
   const programs = new Map<string, Program>();
   const leaves = new Set<string>();
@@ -1694,12 +1694,52 @@ function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[])
   return blobs;
 }
 
+// An unchanged binding can move from a deferred function to a top-level read.
+// Only the edited sources can report findings. Their direct dependencies establish literal leaves.
+function kernelInitializerAdvice(
+  root: string,
+  sources: Map<string, ImportEdge[]>,
+  packages: Map<string, string>,
+  targets: KnownFiles,
+  preload?: (paths: string[]) => void,
+) {
+  if (!sources.size) return [];
+  try {
+    const imports: ArchitectureGraph['imports'] = {};
+    const inputs = new Set<string>();
+    for (const [file, entries] of sources) {
+      if (!file.startsWith('services/kernel/src/') || file.endsWith('.d.ts')) continue;
+      const resolved = entries.map((edge) => ({
+        ...edge,
+        targets: resolveSpecifier(root, file, edge.specifier, packages, targets),
+      }));
+      imports[file] = resolved;
+      inputs.add(file);
+      for (const edge of resolved)
+        for (const target of edge.targets)
+          if (CODE_EXTENSIONS.has(extname(target)) && !target.endsWith('.d.ts')) inputs.add(target);
+    }
+    if (!inputs.size) return [];
+    preload?.([...inputs]);
+    return findLoadTimeReads(root, { imports }).map(
+      (read) =>
+        `${read.file}:${read.line}:${read.column} — ${read.initializer} reads ${read.binding} from ${read.specifier} at load time`,
+    );
+  } catch {
+    return ['Kernel initializer review unavailable. Use the architecture comparison with a captured base.'];
+  }
+}
+
 function directImportReview(
   root: string,
   manifest: ArchitectureManifest,
   imports: Map<string, ImportEdge[]>,
   files: KnownFiles,
-  baseline?: BoundaryBaseline,
+  options: {
+    baseline?: BoundaryBaseline;
+    changedKernel?: Map<string, ImportEdge[]>;
+    preload?: (paths: string[]) => void;
+  } = {},
 ) {
   const generated = architectureTargets(manifest, []);
   const targets = {
@@ -1709,7 +1749,7 @@ function directImportReview(
   };
   const packages = packageRoots(root, manifest);
   const exports = packageExportTargetMap(root, manifest);
-  const recorded = baseline && baselineKeys(baseline);
+  const recorded = options.baseline && baselineKeys(options.baseline);
   const issues: string[] = [];
   const retained: string[] = [];
   const outsideRoots: string[] = [];
@@ -1743,7 +1783,14 @@ function directImportReview(
       }
     }
   }
-  return { issues, retained, outsideRoots };
+  const initializers = kernelInitializerAdvice(
+    root,
+    options.changedKernel ?? imports,
+    packages,
+    targets,
+    options.preload,
+  );
+  return { issues, retained, outsideRoots, initializers };
 }
 
 /** Read one working file and resolve just its direct imports, including uncommitted neighbors. */
@@ -1761,21 +1808,22 @@ export function sourceImportReview(root: string, manifest: ArchitectureManifest,
       return lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
     },
   };
-  const { issues, retained, outsideRoots } = directImportReview(
+  const { issues, retained, outsideRoots, initializers } = directImportReview(
     root,
     manifest,
     new Map([[file, imports]]),
     files,
-    loadBaseline(root),
+    { baseline: loadBaseline(root) },
   );
-  if (!issues.length && !retained.length && !outsideRoots.length) return;
+  if (!issues.length && !retained.length && !outsideRoots.length && !initializers.length) return;
   const limit = all ? Infinity : 4;
   return {
     review: issues.length ? issues.slice(0, limit) : undefined,
     recordedExceptions: retained.length ? retained.slice(0, limit) : undefined,
+    kernelInitializers: initializers.length ? initializers.slice(0, limit) : undefined,
     checkWhetherShipped: outsideRoots.length ? outsideRoots.slice(0, limit) : undefined,
     more:
-      Math.max(issues.length, retained.length, outsideRoots.length) > limit
+      Math.max(issues.length, retained.length, outsideRoots.length, initializers.length) > limit
         ? 'Use --all for every direct import finding.'
         : undefined,
   };
@@ -1790,11 +1838,12 @@ export function reviewPublishedImports(
   tip: string,
   env: NodeJS.ProcessEnv,
   maxFiles = Infinity,
-): { issues: string[]; outsideRoots: string[] } {
+): { issues: string[]; outsideRoots: string[]; initializers: string[] } {
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
-  if (!files.length) return { issues: [], outsideRoots: [] };
+  if (!files.length) return { issues: [], outsideRoots: [], initializers: [] };
   if (files.length > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
+  const kernel = new Map<string, ImportEdge[]>();
   // Bound the source bytes retained at once even for a multi-workspace publication.
   const batchSize = 128;
   for (let index = 0; index < files.length; index += batchSize) {
@@ -1810,12 +1859,13 @@ export function reviewPublishedImports(
       const before = collectImports(blobs.get(base + ':' + file) ?? '', file);
       const after = collectImports(source, file);
       if (before.errors.length || after.errors.length) throw new Error('Incomplete import list.');
+      if (file.startsWith('services/kernel/src/') && after.imports.length) kernel.set(file, after.imports);
       const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
       const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
       if (added.length) additions.set(file, added);
     }
   }
-  if (!additions.size) return { issues: [], outsideRoots: [] };
+  if (!additions.size && !kernel.size) return { issues: [], outsideRoots: [], initializers: [] };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
     env,
@@ -1832,11 +1882,22 @@ export function reviewPublishedImports(
     env,
     inputs.map((path) => tip + ':' + path),
   );
-  const { issues, outsideRoots } = withSnapshot(
+  const { issues, outsideRoots, initializers } = withSnapshot(
     (file) => config.get(tip + ':' + slash(relative(root, file))) ?? null,
-    () => directImportReview(root, manifest, additions, tracked),
+    () =>
+      directImportReview(root, manifest, additions, tracked, {
+        changedKernel: kernel,
+        preload(paths) {
+          const blobs = publicationBlobs(
+            root,
+            env,
+            paths.map((path) => tip + ':' + path),
+          );
+          for (const [name, value] of blobs) config.set(name, value);
+        },
+      }),
   );
-  return { issues, outsideRoots };
+  return { issues, outsideRoots, initializers };
 }
 
 function auditArchitectureBase(
@@ -2078,8 +2139,16 @@ async function main(): Promise<void> {
         tip,
         '--',
       ])!.split('\0');
-      const { issues, outsideRoots } = reviewPublishedImports(root, captured, paths, base, tip, process.env);
+      const { issues, outsideRoots, initializers } = reviewPublishedImports(
+        root,
+        captured,
+        paths,
+        base,
+        tip,
+        process.env,
+      );
       for (const issue of issues) console.error('Review ' + issue);
+      for (const notice of initializers) console.warn('Review ' + notice);
       for (const path of outsideRoots) console.warn('Check whether this code ships: ' + path);
       console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
       if (issues.length) process.exitCode = 1;

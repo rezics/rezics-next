@@ -600,9 +600,18 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         if (sources.length) {
           const review = `bun scripts/architecture.ts --imports ${base} ${tip}`;
           try {
-            const { issues, outsideRoots } = reviewPublishedImports(root, manifest, sources, base, tip, env, 1024);
+            const { issues, outsideRoots, initializers } = reviewPublishedImports(
+              root,
+              manifest,
+              sources,
+              base,
+              tip,
+              env,
+              1024,
+            );
             const notices = [
               ...issues.map((issue) => 'Review ' + issue),
+              ...initializers.map((notice) => 'Review ' + notice),
               ...outsideRoots.map((path) => 'Check whether this code ships: ' + path),
             ];
             for (const notice of notices.slice(0, 8)) console.warn(notice);
