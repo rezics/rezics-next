@@ -116,6 +116,7 @@ export function UnfinishedHighlight({
 
 export function HighlightEditor({
   initial,
+  context,
   pending,
   saveDraft,
   text,
@@ -127,6 +128,7 @@ export function HighlightEditor({
   error,
 }: {
   initial: Highlight;
+  context?: { before: string; after: string };
   pending?: Highlight;
   saveDraft: (draft?: Highlight) => Promise<void>;
   text: string;
@@ -193,7 +195,15 @@ export function HighlightEditor({
         <small>{location(parts, initial.start).label}</small>
       </div>
       <blockquote className="clip-passage rounded-e-xl" dir="auto" tabIndex={0}>
-        {excerpt(text, initial)}
+        {context ? (
+          <>
+            {context.before}
+            <mark>{excerpt(text, initial)}</mark>
+            {context.after}
+          </>
+        ) : (
+          excerpt(text, initial)
+        )}
       </blockquote>
       {warning ? (
         <p role="alert">{warning}</p>

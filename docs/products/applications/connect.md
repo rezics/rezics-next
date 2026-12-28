@@ -60,6 +60,13 @@ context** opens the marked words. Choose **Results** to return to the
 same occurrence or **Clip library** from results to resume your selection.
 Exploring nearby parts here leaves your saved reading place unchanged.
 
+To keep a match in saved text, choose **Highlight match**. Check the
+marked words in context, optionally add a private note and choose **Save
+highlight**. The reader returns to the same occurrence. If the phrase crosses
+a part boundary, search for a shorter phrase. To use the saved words in a
+[reading note](#make-a-reading-note-from-several-articles), return through
+**Results → Clip library → Highlights** and check the passage.
+
 ## Build a research set
 
 Open **Web clipper → Saved**. Choose **Open in tab** for a wider view of

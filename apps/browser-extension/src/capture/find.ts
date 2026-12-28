@@ -15,11 +15,11 @@ export type Match = Pick<SavedClip, 'id' | 'revision' | 'mode' | 'title' | 'url'
   position?: number;
 };
 
-export function sample({ text, start, end }: Hit) {
+export function sample({ text, start, end }: Pick<Hit, 'text' | 'start' | 'end'>) {
   return {
-    before: (start > 48 ? '…' : '') + text.slice(Math.max(0, start - 48), start),
+    before: (start > 48 ? '…' : '') + text.slice(Math.max(0, start - 48), start).replace(/^[\uDC00-\uDFFF]/, ''),
     words: text.slice(start, end),
-    after: text.slice(end, end + 60) + (end + 60 < text.length ? '…' : ''),
+    after: text.slice(end, end + 60).replace(/[\uD800-\uDBFF]$/, '') + (end + 60 < text.length ? '…' : ''),
   };
 }
 

@@ -130,7 +130,7 @@ export const FindText: Story = {
     docs: {
       description: {
         story:
-          'Choose Find text and look for “bell reached”. Compare both Channel logs. Narrow to Jetty survey and jump to the last occurrence. Try “keeper” in My notes.',
+          'Choose Find text and look for “bell reached”. Compare both Channel logs. Narrow to Jetty survey. On match 2, choose Highlight match, resume and discard the earlier draft, then save this match. Compare the overlap on match 3. Try “keeper” in My notes.',
       },
     },
   },
