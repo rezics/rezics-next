@@ -79,17 +79,37 @@ Omit the flag for ordinary rereads.
 
 Preparation observes and rechecks the Subject and any distinct version, including current disclosure,
 identity and accepted profile. Release each source and Global connection before owner checkout.
-After owner authorization and receipt lookup, a fresh guarded start rejects redirects and checks history
-under the same owner/Subject `progress_head` lock as every other start. An active, abandoned or completed
-session on that exact stored Subject yields `409 conflict`. The [session page](#session-page) excludes
-retired sessions and keeps [different original IDs](../../../../docs/library/records.md#personal-facts-and-profile-meaning) separate.
+After owner authorization and receipt lookup, a fresh guarded start rejects redirects and compares
+each distinct incoming ID with both `subject_id` and `version_subject_id` on this account. A single
+active, abandoned or completed match yields `409 conflict`. A work with a recorded edition and a
+session directly on that edition therefore block each other. A relationship in the catalogue alone
+does not link [different original IDs](../../../../docs/library/records.md#personal-facts-and-profile-meaning).
+
+For imports, send `onlyIfNoOtherHistory: true` on completion and journal PATCH. Require
+`progress_session:list` and update permission even for replay. This flag also participates in each
+receipt digest. Fresh writes check the locked session's stored IDs and exclude only its own ID.
+Guarded journal writes additionally require a completed session. A replayed start or completion
+can recover its receipt after another reading arrives, but the next fresh mutation will conflict.
+
+All starts, completions and guarded journal writes lock the same account's `shelf_writer_owner`
+row before taking session locks. Work and version may have different progress heads.
+Each session insert and effective update advances the same account's `fact_source_head` in
+the serializable transaction. A stale snapshot after waiting for a concurrent writer therefore
+cannot commit a new effect against the previous generation.
 
 The body locks the head, inserts one pinned session and its accepted meanings, refreshes current progress,
 touches the head and raises activity on an existing Entry. These six statements take `O(1)` rows and
-`O(L(N))` blocks. The guard adds one `progress_session_live_page` seek with a limit of one per fresh
-attempt, including an empty seek. For 1,000 distinct first starts without retries that adds 1,000 seeks.
-Include [per-attempt preparation, authorization, shelf admission, nested triggers and command
-costs](cost-personal.md#execution-derivation) on every retry.
+`O(L(N))` blocks. Each guard adds one [history statement](progress-store-session-history.sql) per
+distinct ID, at most two. Each statement seeks `progress_session_live_source` and
+`progress_session_live_version` by route, owner and exact ID. Each existence probe stops at the
+first match and can skip at most the one excluded session key. Price both seeks even when empty
+and at most four candidate rows per statement. The optional `checkHistory=VERSION` on the
+[session page](#session-page) adds one such statement in the same snapshot and returns only
+`hasVersionHistory` alongside the unchanged direct page. For 1,000 distinct unversioned imports,
+the page, start, complete and journal guards add 4,000 statements and 8,000 seeks before retries.
+Guarded journal edits include the owner lock and the session point lock and read. Charge the extra
+partial index on session mutations and include [per-attempt preparation, authorization, shelf
+admission, nested triggers and command costs](cost-personal.md#execution-derivation) on every retry.
 
 [Mounted start cases](../../test/library/profile-session-command.test.ts) cover competing starts, redirects
 and replay with changed scopes. [Activity growth](../../test/library/session-shelf-activity.test.ts)

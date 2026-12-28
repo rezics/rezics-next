@@ -102,6 +102,7 @@ export const correctOccurrenceJournal = createServerFn({ method: 'POST' })
     const patch = parsePatch(item.body);
     if (
       !patch ||
+      (Object.hasOwn(item, 'onlyIfNoOtherHistory') && item.onlyIfNoOtherHistory !== true) ||
       typeof item.sessionId !== 'string' ||
       !item.sessionId ||
       item.sessionId.length > 128 ||
@@ -111,7 +112,13 @@ export const correctOccurrenceJournal = createServerFn({ method: 'POST' })
       !keyPattern.test(item.key)
     )
       throw new Error('Invalid journal command');
-    return { sessionId: item.sessionId, viewer: item.viewer, csrfToken: item.csrfToken, key: item.key, body: patch };
+    return {
+      sessionId: item.sessionId,
+      viewer: item.viewer,
+      csrfToken: item.csrfToken,
+      key: item.key,
+      body: { ...patch, ...(item.onlyIfNoOtherHistory === true && { onlyIfNoOtherHistory: true as const }) },
+    };
   })
   .handler(async ({ data }): Promise<JournalCommandResult> => {
     setResponseHeader('cache-control', 'private, no-store');

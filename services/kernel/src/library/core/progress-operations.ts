@@ -342,7 +342,7 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
   const progressRow = currentProgressBytes(releaseBytes);
 
   function sessionHeapAndIndexes() {
-    return nativePoint(2 + 2 * 21, 1 + 2 * 21, 0, 2 * facts);
+    return nativePoint(2 + 2 * 22, 1 + 2 * 22, 0, 2 * facts);
   }
   function sourceHeads() {
     return nativePoint(4 * 4, 4, 4, 4 * 4 * size({ ...ownerKey, generation: bigint }));
@@ -634,6 +634,24 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
     );
   }
 
+  // Each of the two indexed lookups can skip the one current session before finding a witness.
+  const historyShape: Shape = {
+    keys: 4,
+    rows: 4,
+    points: 2,
+    seeks: 2,
+    output: 1,
+    rowBytes: size({ subjectHistory: false, versionHistory: false }),
+  };
+
+  function historyWork(accountId: string) {
+    return statementWork(
+      catalog.session.history,
+      size({ route: routeOf(accountId), account_id: accountId, subject_id: uuid, exclude_session_id: uuid }),
+      historyShape,
+    );
+  }
+
   function commandJourneyWork(
     kind: SessionOperationKind,
     original: SessionCommandOriginal,
@@ -657,35 +675,26 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
       completed: true,
     });
     const gate = sessionShelfWork(route, original.accountId, false);
+    const owner = sessionShelfWork(route, original.accountId, true);
+    const otherHistory = input.onlyIfNoOtherHistory === true ? [repeatBound(historyWork(original.accountId), 2)] : [];
     if (kind === 'journal') {
       return sumBounds(
         gate,
+        ...(input.onlyIfNoOtherHistory === true ? [owner] : []),
+        ...otherHistory,
         lock,
         read,
         statementWork(catalog.session.journalLock, bindBytes, point(journalBytes)),
         statementWork(catalog.session.journalUpdate, bindBytes, point(journalBytes), sessionMutationEffects()),
       );
     }
-    const owner = sessionShelfWork(route, original.accountId, true);
     if (kind === 'start') {
       const subjectId = input.subjectId as string;
       const versionId = input.versionSubjectId as string | null;
       const measures = 1 + ((input.additionalMeasures as readonly unknown[] | undefined)?.length ?? 0);
       const history =
         input.onlyIfNoHistory === true
-          ? statementWork(
-              catalog.session.subjectPage,
-              size({
-                route,
-                account_id: original.accountId,
-                subject_id: subjectId,
-                after_started_at: timestamp,
-                after_session_id: uuid,
-                has_cursor: false,
-                limit: 1,
-              }),
-              point(facts),
-            )
+          ? repeatBound(historyWork(original.accountId), versionId !== null && versionId !== subjectId ? 2 : 1)
           : sessionBytesWork(0);
       return sumBounds(
         gate,
@@ -772,6 +781,7 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
       preparation,
       gate,
       owner,
+      ...otherHistory,
       head,
       activity,
       repeatBound(read, 2),
@@ -1007,6 +1017,8 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
           });
         parts.push(partition);
         if (kind === 'subject-page') {
+          if (original.checkHistory === 'VERSION')
+            parts.push(historyWork(accountId), sessionBytesWork(size({ hasVersionHistory: false })));
           const ranges = next ? 2 : 1;
           parts.push(
             statementWork(catalog.session.subjectPage, binds, {
@@ -1058,6 +1070,7 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
     changeBytes,
     pinBytes: pinBytes(releaseBytes),
     point,
+    historyShape,
     childFence,
     progressRefresh,
     sessionMutationEffects,

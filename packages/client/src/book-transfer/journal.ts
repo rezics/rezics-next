@@ -37,10 +37,14 @@ export async function importBookJournal(
     (startDate && (!startDate.day || formatJournalDate(startDate) > formatJournalDate(finishDate)))
   )
     return held;
+  // A reading stored on a work can name this edition as its version. Check again on every resume.
   const page = read(
-    await client.progressSessions.get({ query: { subjectId, limit: 2, view: 'BASIC' }, fetch: transport }),
+    await client.progressSessions.get({
+      query: { subjectId, limit: 2, view: 'BASIC', checkHistory: 'VERSION' },
+      fetch: transport,
+    }),
   );
-  if (page.next !== null || page.progressSessions.length > 1) return held;
+  if (page.hasVersionHistory !== false || page.next !== null || page.progressSessions.length > 1) return held;
   const session = page.progressSessions[0];
   if (
     session &&
@@ -79,12 +83,12 @@ export async function importBookJournal(
         (reflection !== null && before.reflection !== null && before.reflection !== reflection)
       )
         return held;
-      const patch = {
-        revision: before.revision,
+      const supplements = {
         ...(units !== null && before.assessment.units === null && { assessment: { units } }),
         ...(reflection !== null && before.reflection === null && { reflection }),
       };
-      if (Object.keys(patch).length === 1) return { outcome: 'present', sessionId };
+      if (!Object.keys(supplements).length) return { outcome: 'present', sessionId };
+      const patch = { revision: before.revision, onlyIfNoOtherHistory: true as const, ...supplements };
       const key = await bookCommandKey('supplement', subjectId, sessionId, JSON.stringify(patch));
       const saved = await point.journal.patch(patch, {
         headers: { 'idempotency-key': JSON.stringify(key) },
