@@ -164,7 +164,7 @@ export function ThreadLinkEditor(props: Props) {
       {open && (
         <DialogContent
           showCloseButton={false}
-          className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto sm:max-w-lg sm:has-[data-comparison]:max-w-3xl"
+          className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto max-sm:p-4 sm:max-w-lg sm:has-[[data-comparison]]:max-w-3xl"
         >
           <DialogHeader>
             <DialogTitle>{remove ? m.tlink_remove() : m.tlink_add()}</DialogTitle>
@@ -205,7 +205,7 @@ function LinkForm({
   const [decision, change] = useState<{ id: string; revision: string; relation: Link['relation'] }>();
   const [restoring, restore] = useState<string>();
   const rowButton = useRef<HTMLButtonElement>(null);
-  const checking = useRef(false);
+  const checking = useRef<symbol | null>(null);
   const view = useRef<HTMLAnchorElement>(null);
   const restoreView = useRef(false);
   const [invalid, warn] = useState<string>();
@@ -241,7 +241,9 @@ function LinkForm({
   const result = lookup.data?.result;
   const preview = lookup.data?.preview;
   const page =
-    result?.kind === 'ready' && result.page.canManage && !lookup.isFetching && !lookup.isError ? result.page : null;
+    result?.kind === 'ready' && result.page.canManage && lookup.fetchStatus === 'idle' && !lookup.isError
+      ? result.page
+      : null;
   const candidate = page?.thread;
   const changed =
     candidate &&
@@ -280,25 +282,29 @@ function LinkForm({
   // A fresh read is cancellable. Only an unchanged pair can become a pending write.
   useLayoutEffect(
     () => () => {
-      checking.current = false;
+      checking.current = null;
     },
     [selected, active],
   );
   async function confirm() {
     if (!selection || !relation || !current() || checking.current) return;
     if (!remove && !status) {
-      checking.current = true;
+      const attempt = Symbol();
+      checking.current = attempt;
       const fresh = await lookup.refetch();
-      if (!checking.current) return;
-      checking.current = false;
+      if (checking.current !== attempt) return;
+      checking.current = null;
       const value = fresh.data?.result;
       const other = value?.kind === 'ready' && value.page.canManage ? value.page.thread : null;
       if (
+        fresh.fetchStatus !== 'idle' ||
         fresh.isError ||
         !fresh.data?.preview ||
         fresh.data.preview.changed ||
         other?.id !== selection.choice.id ||
         other.openingRevisionId !== selection.openingRevisionId ||
+        other.title !== selection.choice.title ||
+        other.boardId !== candidate?.boardId ||
         !current()
       )
         return;
@@ -341,7 +347,7 @@ function LinkForm({
       (row) => row.id,
       (row) => [row.title],
     );
-  function name(item: Choice, label: string, text?: string) {
+  function name(item: Choice, label: string, text?: string, byline?: string) {
     const ids = pair?.get(item.id) ?? item.peers;
     return (
       <div className="min-w-0">
@@ -350,6 +356,11 @@ function LinkForm({
           <bdi>{item.title || m.threads_untitled()}</bdi>
           {(!item.title || ids) && <ResourceIdentifier value={item.id} label={label} peers={ids ?? []} />}
         </dd>
+        {byline && (
+          <dd className="text-muted-foreground wrap-anywhere">
+            <bdi>{byline}</bdi>
+          </dd>
+        )}
         {text !== undefined && (
           <dd className="mt-1.5 wrap-anywhere whitespace-pre-line" dir="auto">
             {text ? <OpeningExcerpt text={text} /> : m.tlink_no_text()}
@@ -358,24 +369,25 @@ function LinkForm({
       </div>
     );
   }
-  const comparing = selection && !remove && preview && !preview.changed && !status;
+  const comparison =
+    selection && !remove && preview && !preview.changed && !status && result?.kind === 'ready'
+      ? {
+          text: preview.text,
+          byline: [preview.author, timeText(preview.at, result.now, locale)].filter(Boolean).join(' · '),
+        }
+      : undefined;
   if (!active) return <p role="status">{m.realm_shelf_loading()}</p>;
   return (
     <>
-      {!failed && (
+      {!status && (
         <dl
           ref={review}
           tabIndex={-1}
-          data-comparison={comparing || undefined}
+          data-comparison={comparison ? true : undefined}
           className="grid min-w-0 gap-3 rounded-lg bg-muted/50 p-3 outline-none sm:data-comparison:grid-cols-2"
         >
-          {name(source, m.tlink_this(), comparing ? openingText(opening) : undefined)}
-          {selection &&
-            name(
-              selection.choice,
-              m.tlink_other(),
-              comparing && preview && !preview.changed ? preview.text : undefined,
-            )}
+          {name(source, m.tlink_this(), comparison ? openingText(opening) : undefined)}
+          {selection && name(selection.choice, m.tlink_other(), comparison?.text, comparison?.byline)}
         </dl>
       )}
       {!selected && !remove && (
@@ -407,7 +419,7 @@ function LinkForm({
           </div>
         </form>
       )}
-      {!failed &&
+      {!status &&
         (selected || submitted || remove) &&
         !invalid &&
         (selection ? (
@@ -460,8 +472,8 @@ function LinkForm({
               onFocus={() => {
                 restoreView.current = true;
               }}
-              onBlur={() => {
-                restoreView.current = false;
+              onBlur={(event) => {
+                if (event.relatedTarget) restoreView.current = false;
               }}
               target="_blank"
               rel="noopener noreferrer"
@@ -472,6 +484,7 @@ function LinkForm({
             >
               {m.tlink_view()}
               <ArrowUpRight className="size-4" aria-hidden />
+              <span className="sr-only">{m.catalogue_context_new_tab()}</span>
             </a>
           </>
         ) : lookup.isFetching ? (
@@ -552,14 +565,14 @@ function LinkForm({
           {warning}
         </p>
       )}
-      <DialogFooter className="flex-wrap">
+      <DialogFooter className={selected && !busy && !failed ? 'flex-wrap max-sm:grid max-sm:grid-cols-2' : 'flex-wrap'}>
         {selected && !busy && !failed && (
           <Button
             type="button"
             className="ui-control"
             variant="ghost"
             onClick={() => {
-              checking.current = false;
+              checking.current = null;
               restore(selected);
               restoreView.current = false;
               choose(undefined);
@@ -574,7 +587,7 @@ function LinkForm({
         {selection && !failed && (
           <Button
             type="button"
-            className="ui-control"
+            className="ui-control col-span-full"
             disabled={status === 'saving' || !relation}
             onClick={() => void confirm()}
           >
@@ -590,11 +603,14 @@ function OpeningExcerpt({ text }: { text: string }) {
   const start = Array.from(text.slice(0, 481)).slice(0, 240).join('');
   if (start.length === text.length) return <>{text}</>;
   return (
-    <details>
-      <summary className="cursor-pointer">
-        {start}… <span className="underline">{m.tlink_more()}</span>
+    <details className="group/excerpt">
+      <summary className="ui-control cursor-pointer">
+        <span className="group-open/excerpt:hidden">
+          {start}… <span className="underline">{m.tlink_more()}</span>
+        </span>
+        <span className="hidden underline group-open/excerpt:inline">{m.disclosure_show_less()}</span>
       </summary>
-      {text.slice(start.length)}
+      {text}
     </details>
   );
 }

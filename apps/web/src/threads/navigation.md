@@ -10,9 +10,23 @@ separate. A [Board return](board-thread-return/README.md) belongs to the origina
 
 From a Realm filtered to a model release and **Open**, open the newer report.
 Use **Link discussion** to find the earlier report by its title or opening, or paste a
-discussion link. A pasted address supplies only a Thread ID. Review the two titles and
-the original before saving a duplicate. **Link as related** works in both directions
-when the reports describe different problems. Neither operation combines the discussions.
+discussion link. A pasted address supplies only a Thread ID. Select a result to
+compare the visible writing from both openings. Expand longer text or open
+**View discussion** in another tab for images, replies and the full context.
+**Back** restores the query and page and focuses the result if still present.
+A relation you chose returns only for that discussion and opening revision.
+
+For [two reports with the same title](../../../../docs/research/product-visits/duplicatecheck.md),
+check whether the failure happens before or after export. Choose the direction
+and check the original before confirming a duplicate. **Link as related** works
+in both directions when the reports describe different problems. Cancel leaves
+both discussions alone. Neither operation combines the discussions.
+
+The [opening comparison](thread-link-opening.ts) uses the current signed-in
+reader, checks the Realm, Board, Thread and published revision against the
+management read and omits spoilers. A change or loss of access interrupts
+the comparison. The first confirmation reads the candidate again before
+submitting the reviewed pair. Reopen a changed candidate to decide again.
 
 [Thread links](thread-links.tsx) puts the original beside the opening. Expand
 **Linked discussions** for duplicate reports and related conversations. Follow a
