@@ -38,9 +38,13 @@ open **Chapter records**. **Public collections** finds guides that include the s
    Use **My lists** to find it later. Chapter numbers appear first. **Show chapter titles**
    reveals names on this page. A curator’s own notes may still give away the plot.
 4. Open the edition link at the marked entry. Its contents open in another tab. Return to the
-   list to choose **Done**, **Skip** or **Start here** on a particular occurrence. Completing
-   the current step clears its marker. Choose where to resume yourself. Other copies of the
-   chapter and your reading history keep their own positions.
+   list to choose **Done**, **Skip** or **Start here** on a particular occurrence. **Done**
+   on the current step clears the marker.
+   To finish that step and set your next starting point together, choose **Finish and continue**
+   beside **Current step**. Pick an unmarked chapter on this page and confirm. For repeated
+   chapters, compare the original entry numbers and edition. You can go backwards or pass
+   over chapters without marking them. If the list changed, load the current version and
+   choose again. The other entries and your reading history keep their own positions.
 5. Under **Details**, use **Compare editions** to check a different placement of that same
    chapter. Confirm the change after checking the destination. **View fact** opens the exact
    catalogue statement. For a Global entry you can check the work’s changes, find related
