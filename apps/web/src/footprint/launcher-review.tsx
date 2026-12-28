@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -8,8 +8,8 @@ import type { ImportProps } from './launcher-import';
 import type { Review } from './launcher-file';
 import { RunSelection, type Outcome } from './run-selection';
 import { FootprintSubjectPicker, type ProgressPickerSubject } from './subject-picker';
-
 import { Pages } from './run-pages';
+
 function Omissions({ skipped }: { skipped: Review['skipped'] }) {
   const [page, set] = useState(0);
   const reasons = {
@@ -41,6 +41,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   const { viewer, csrfToken, disabled, review, name, close } = props;
   const [ids] = useState(() => Array.from(review.groups.keys()));
   const [page, setPage] = useState(0);
+  const [filter, setFilter] = useState<ProgressPickerSubject[]>([]);
   const [attempt, refresh] = useState(0);
   const [names, setNames] = useState<(string | null)[]>();
   const [target, open] = useState<{ id: string; title: string }>();
@@ -55,18 +56,21 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   useEffect(() => {
     focus();
   }, [page, target]);
-  const key = ids.slice(page * 6, page * 6 + 6);
+  const visible = useMemo(() => {
+    const match = filter[0]?.id;
+    if (match) return review.groups.has(match) ? [match] : [];
+    return ids.slice(page * 6, page * 6 + 6);
+  }, [page, ids, filter, review]);
   useEffect(() => {
-    if (target || !ids.length) return;
+    if (target || !visible.length) return;
     const request = new AbortController();
-    const selected = ids.slice(page * 6, page * 6 + 6);
-    void launcherTitles({ data: { viewer, csrfToken, ids: selected }, signal: request.signal })
+    void launcherTitles({ data: { viewer, csrfToken, ids: visible }, signal: request.signal })
       .catch(() => null)
       .then((result) => {
-        if (!request.signal.aborted) setNames(result ?? selected.map(() => null));
+        if (!request.signal.aborted) setNames(result ?? visible.map(() => null));
       });
     return () => request.abort();
-  }, [viewer, csrfToken, page, ids, attempt, target]);
+  }, [viewer, csrfToken, visible, attempt, target]);
   const locked = disabled || outcomes.size > 0;
   return (
     <section className="min-w-0 space-y-3 text-sm">
@@ -117,23 +121,42 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
                   />
                 </div>
               </details>
-              {!names ? (
+              {ids.length > 6 && (
+                <FootprintSubjectPicker
+                  label={m.footprint_run_find()}
+                  value={filter}
+                  disabled={disabled}
+                  onValueChange={(items) => {
+                    setNames(undefined);
+                    setFilter(items.slice(-1));
+                  }}
+                />
+              )}
+              {!visible.length ? (
+                <p role="status">{m.footprint_run_absent()}</p>
+              ) : !names ? (
                 <p role="status">{m.candidate_loading()}</p>
               ) : (
                 <>
                   <ul className="divide-y border-y">
-                    {key.map((id, i) => {
+                    {visible.map((id, i) => {
                       const title = names[i];
                       const rows = review.groups.get(id)!;
                       const verified = rows.filter((row) => outcomes.get(row.line) === 'verified').length;
+                      const attention = rows.filter((row) => outcomes.has(row.line)).length - verified;
                       return (
                         <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                           <div className="min-w-0 space-y-1">
                             <p className="font-medium wrap-anywhere">{title || m.footprint_unknown_subject()}</p>
                             <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
-                              <ResourceIdentifier value={id} peers={key} />
-                              {m.footprint_run_count({ count: rows.length })}
-                              {verified > 0 && m.footprint_run_verified({ count: verified })}
+                              <ResourceIdentifier value={id} peers={visible} />
+                              <span>{m.footprint_run_count({ count: rows.length })}</span>
+                              {verified > 0 && <span>{m.footprint_run_verified({ count: verified })}</span>}
+                              {attention > 0 && (
+                                <span className="font-medium text-foreground">
+                                  {m.footprint_run_attention({ count: attention })}
+                                </span>
+                              )}
                             </div>
                           </div>
                           {title && (
@@ -170,7 +193,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
               )}
               <Pages
                 page={page}
-                total={Math.ceil(ids.length / 6)}
+                total={filter.length ? 1 : Math.ceil(ids.length / 6)}
                 disabled={disabled}
                 change={(next) => {
                   setNames(undefined);

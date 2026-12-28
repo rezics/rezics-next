@@ -46,7 +46,10 @@ export function RunSelection({
   back,
 }: Props) {
   const client = useQueryClient();
-  const [page, turn] = useState(0);
+  const [page, turn] = useState(() => {
+    const retry = rows.findIndex((row) => outcomes.get(row.line) === 'retry');
+    return Math.max(0, Math.floor(retry / 12));
+  });
   const [chosen, choose] = useState<number[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,6 +60,8 @@ export function RunSelection({
   const selected = current.filter((row) => chosen.includes(row.line));
   const visible = confirm ? selected : current;
   const verified = rows.filter((row) => outcomes.get(row.line) === 'verified').length;
+  const changed = rows.some((row) => outcomes.get(row.line) === 'changed');
+  const available = current.filter((row) => !outcomes.has(row.line));
   const locked = disabled || busy;
   useEffect(() => () => controller.current?.abort(), []);
   function focus() {
@@ -139,15 +144,17 @@ export function RunSelection({
           {m.library_menu_back()}
         </Button>
       </div>
-      <p role="status">
-        {busy
-          ? m.candidate_loading()
-          : confirm
-            ? m.footprint_run_confirm({ count: selected.length })
-            : m.footprint_run_verified({ count: verified })}
-      </p>
+      {(busy || confirm || verified > 0) && (
+        <p role="status">
+          {busy
+            ? m.candidate_loading()
+            : confirm
+              ? m.footprint_run_confirm({ count: selected.length })
+              : m.footprint_run_verified({ count: verified })}
+        </p>
+      )}
       {stale && <p role="alert">{m.footprint_unavailable()}</p>}
-      {verified > 0 && !busy && (
+      {(verified > 0 || changed) && !busy && (
         <a
           href={footprintTargetHref(getLocale(), targetId, 'history')}
           className="ui-touch-target inline-flex items-center text-destination hover:underline"
@@ -176,7 +183,7 @@ export function RunSelection({
                 <div className="min-w-0 flex-1">
                   <p className="font-medium tabular-nums">{interval(row)}</p>
                   <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
-                    {label}
+                    <span>{label}</span>
                     <ResourceIdentifier value={row.run.originId} peers={current.map((item) => item.run.originId)} />
                   </div>
                 </div>
@@ -228,28 +235,30 @@ export function RunSelection({
           </>
         ) : (
           <>
-            <Button
-              className="ui-control"
-              type="button"
-              disabled={locked || !chosen.length}
-              onClick={() => {
-                setConfirm(true);
-                focus();
-              }}
-            >
-              {m.library_selection_review()} · {chosen.length}
-            </Button>
-            <Button
-              className="ui-control"
-              variant="outline"
-              type="button"
-              disabled={locked || current.every((row) => outcomes.has(row.line))}
-              onClick={() =>
-                choose(chosen.length ? [] : current.filter((row) => !outcomes.has(row.line)).map((row) => row.line))
-              }
-            >
-              {chosen.length ? m.library_selection_clear() : m.footprint_run_page()}
-            </Button>
+            {available.length > 0 && (
+              <>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  disabled={locked || !chosen.length}
+                  onClick={() => {
+                    setConfirm(true);
+                    focus();
+                  }}
+                >
+                  {m.library_selection_review()} · {chosen.length}
+                </Button>
+                <Button
+                  className="ui-control"
+                  variant="outline"
+                  type="button"
+                  disabled={locked}
+                  onClick={() => choose(chosen.length ? [] : available.map((row) => row.line))}
+                >
+                  {chosen.length ? m.library_selection_clear() : m.footprint_run_page()}
+                </Button>
+              </>
+            )}
             <Pages
               page={page}
               total={Math.ceil(rows.length / 12)}
