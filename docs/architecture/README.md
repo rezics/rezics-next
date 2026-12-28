@@ -32,9 +32,19 @@ needs only an approved projection of the registry. Its report reader needs neith
 
 ## Parser and runtime
 
-The check uses Bun's transpiler import scan for value dependencies and a code-aware lexical pass to retain type-only imports and source locations. It does not execute modules. Relative paths, package exports, workspace path aliases, and declaration-file fallbacks are resolved; conditional workspace exports are combined across their declared targets. SQL files are graph targets but are not parsed as TypeScript.
+Bun identifies value imports. A lexical pass keeps type-only imports and source locations.
+The resolver follows aliases, conditional exports, dotted route names and SDK declarations.
+Data files such as SQL and the browser version pin are targets. No source module is executed.
 
-The full graph is cached under `.temp/architecture/graph.json`. `--changed <files...>` hashes the production roots, reparses only the listed changed files, and checks those edges against the complete cached graph. If the changed list is incomplete or the manifest or resolution configuration changed, the command asks for a fresh full scan.
+Register ignored app outputs such as the route tree and translation runtime in `generatedEntries`
+and exclude their generated bodies. Their importers have the same owners and boundaries on a
+clean checkout and after generation. Keep tracked declarations in the ordinary source roots.
+Every concrete public entry must resolve to its declaring module. Use `bun run guide --path <file>`
+to see which exact registrations to update when moving a file.
+
+`--changed <files...>` hashes the production roots, reparses changed files and checks against
+the full cache in `.temp/architecture/graph.json`. Missing changes, a new resolver, or changes to
+the manifest or workspace resolution require a fresh scan.
 
 `--changed <base>` compares the candidate with a Git revision. If the manifest, baseline, resolution files, and production source tree match the captured commit, the diff proves there are no new architecture violations. Otherwise it audits the final candidate once, reconstructs the graph at the captured Git commit from unchanged source edges plus the changed source blobs and base resolution files, and reports only errors newly present in the candidate. Existing violations do not block a candidate that adds none. The boundary baseline still cannot grow.
 

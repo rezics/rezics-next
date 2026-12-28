@@ -20,7 +20,8 @@ import type { AgentIdentityRetentionDependencies } from './agent-verification-id
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { reverseDeletedAccountAgent } from './agent-verification.ts';
 import { consumeAccountDiscoveryClaim, deliverAccountDiscoveryIntent } from './account-discovery-work.ts';
-import { continueErasureDeletion, ContinuationDeniedError } from './committed-continuations.ts';
+import { continueErasureDeletion } from './committed-continuations.ts';
+import { ContinuationDeniedError } from './continuation-binding.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../database/pool.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';

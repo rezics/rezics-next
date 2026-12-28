@@ -9,9 +9,10 @@ import {
   defaultLeases,
   type DirectoryLease,
 } from './directory-lease.ts';
-import { MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
+import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
+import { parseSharedMigrations } from '../services/kernel/scripts/migration-versions.ts';
 
 const dev = 'refs/heads/dev';
 const trackingDev = 'refs/remotes/origin/dev';
@@ -84,6 +85,33 @@ function git(cwd: string, ...args: string[]): string {
       'git ' + args[0] + ' failed: ' + (result.stderr.trim() || result.stdout.trim() || String(result.signal)),
     );
   return result.stdout;
+}
+
+// Use the published selector even if a concurrent owner has already changed it in the primary checkout.
+function reportMigrationChanges(root: string, tip: string, changes: [string, string][]) {
+  const selector = 'services/platform/db/shared.txt';
+  const stores = new Set<string>();
+  const edited: string[] = [];
+  let shared: Set<string> | undefined;
+  for (const [status, file] of changes) {
+    if (file === selector) stores.add('Platform');
+    const match = /^services\/(kernel|platform|auth)\/db\/((?:[^/]+\/)*migrations\/(\d+)_[^/]+\.sql)$/.exec(file);
+    if (!match) continue;
+    if (status === 'M' || status === 'T') edited.push(match[3]!);
+    if (match[1] === 'kernel') {
+      stores.add('Main');
+      shared ??= new Set(parseSharedMigrations(git(root, 'show', tip + ':' + selector)));
+      if (shared.has(match[2]!)) stores.add('Platform');
+    } else stores.add(match[1] === 'auth' ? 'Auth' : 'Platform');
+  }
+  if (!stores.size) return;
+  const detail = edited.length
+    ? ` ${edited.length} edited in place (${edited.slice(0, 6).join(', ')}${edited.length > 6 ? ', …' : ''}).`
+    : '';
+  console.warn(
+    `Review ${[...stores].sort().join(', ')} migration inputs at ${tip}.${detail} ` +
+      'Compare bun services/kernel/scripts/migration-versions.ts against the installation record before reusing data.',
+  );
 }
 
 function refTip(cwd: string, ref: string): string | undefined {
@@ -438,6 +466,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     const { base, tip } = publishedChange;
     const added: string[] = [];
     const removed: string[] = [];
+    const migrations: [string, string][] = [];
     try {
       const fields = git(
         root,
@@ -445,7 +474,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
         '--no-renames',
         '--name-status',
         '-z',
-        '--diff-filter=AD',
+        '--diff-filter=ADMT',
         base,
         tip,
         '--',
@@ -453,6 +482,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
       for (let i = 0; i + 1 < fields.length; i += 2) {
         if (fields[i] === 'A') added.push(fields[i + 1]!);
         if (fields[i] === 'D') removed.push(fields[i + 1]!);
+        if (fields[i + 1]!.startsWith('services/')) migrations.push([fields[i]!, fields[i + 1]!]);
       }
       const stale = acceptanceReferences(root, removed, { commit: tip, env });
       for (const { source, inventory, line } of stale.slice(0, 8)) {
@@ -462,18 +492,27 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     } catch {
       console.warn('Could not locate references to removed files. Publication and retirement succeeded.');
     }
-    if (added.length) {
+    try {
+      reportMigrationChanges(root, tip, migrations);
+    } catch {
+      console.warn('Could not identify changed migration inputs. Publication and retirement succeeded.');
+    }
+    if (added.length || removed.length) {
       try {
         const manifest = JSON.parse(git(root, 'show', tip + ':' + MANIFEST_PATH));
         let issues = 0;
+        for (const [file, registrations] of fileRegistrations(manifest, removed)) {
+          if (++issues <= 8)
+            console.warn(`Review ${MANIFEST_PATH} for removed ${file} — still listed in ${registrations.join(', ')}`);
+        }
         for (const file of added) {
           const issue = productionOwnership(manifest, file)?.issue;
           if (!issue) continue;
           if (++issues <= 8) console.warn(`Review ${MANIFEST_PATH} for ${file} — ${issue}`);
         }
-        if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <new-path>.`);
+        if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <file>.`);
       } catch {
-        console.warn('Could not resolve new production file owners. Publication and retirement succeeded.');
+        console.warn('Could not resolve production file registrations. Publication and retirement succeeded.');
       }
     }
   }

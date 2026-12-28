@@ -26,7 +26,7 @@ import {
   lockWriterPublicationAdmission,
   readPublicationFence,
 } from './publication-admission.ts';
-import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
+import type { PublicFilterConsumer } from '../semantic/index.ts';
 import { PUBLIC_FILTER_PREPARATION_INPUT_LIMIT } from './public-filter-budget.ts';
 import type {
   PublicFilterConsumerContext,

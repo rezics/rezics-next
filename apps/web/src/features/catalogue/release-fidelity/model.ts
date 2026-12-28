@@ -1,6 +1,6 @@
 import { encodedBytes } from './encoding';
 import { pickText } from '@rezics/composition';
-import { RELEASE_LIMITS, type Release } from '@rezics/definitions';
+import { RELEASE_LIMITS, typeExtends, type Release } from '@rezics/definitions/contract';
 import type { SubjectRead } from '@rezics/client';
 
 export const releaseTypes = ['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656'] as const;
@@ -98,15 +98,8 @@ export function visitBound(caps = RELEASE_VISIT_CAPS) {
   };
 }
 
-export function isA(release: Definitions, type: string, base: string, seen = new Set<string>()): boolean {
-  if (type === base) return true;
-  if (seen.has(type)) return false;
-  seen.add(type);
-  return (release.types[type]?.bases ?? []).some((parent) => isA(release, parent, base, seen));
-}
-
 export function isReleaseType(release: Definitions, type: string): boolean {
-  return !!release.types[type] && releaseTypes.some((id) => isA(release, type, id));
+  return !!release.types[type] && releaseTypes.some((id) => typeExtends(release, type, id));
 }
 
 export function admittedProperty(release: Definitions, type: string, property: string): boolean {
@@ -284,9 +277,7 @@ export function releaseStreams(release: Definitions, type: string, locale: strin
     if (!relation || property.datatype !== 'wikibase-item') continue;
     if (id === WORK_PROPERTY || id === CONTAINED_WORK_PROPERTY) continue;
     const targets = property.targets ?? [];
-    const releaseTarget = targets.some((target) =>
-      releaseTypes.some((base) => isA(release, target, base) || target === base),
-    );
+    const releaseTarget = targets.some((target) => releaseTypes.some((base) => typeExtends(release, target, base)));
     const fileTarget = targets.some(
       (target) => isCatalogueFileType(release, target) || isReleaseGroupType(release, target),
     );
@@ -301,7 +292,11 @@ export function releaseStreams(release: Definitions, type: string, locale: strin
         label: pickText(property.labels, locale),
       });
     }
-    if (relation.inverse && relation.inverse !== 'none' && targets.some((target) => isA(release, type, target))) {
+    if (
+      relation.inverse &&
+      relation.inverse !== 'none' &&
+      targets.some((target) => typeExtends(release, type, target))
+    ) {
       streams.push({
         key: `inverse:${id}`,
         property: id,
@@ -318,11 +313,11 @@ export const fileTypeCandidates = ['schema:MediaObject', 'rezics:CatalogueFile',
 export const groupTypeCandidates = ['rezics:ReleaseGroup', 'wd:Q55327'] as const;
 
 export function isCatalogueFileType(release: Definitions, type: string): boolean {
-  return !!release.types[type] && fileTypeCandidates.some((id) => isA(release, type, id) || type === id);
+  return !!release.types[type] && fileTypeCandidates.some((id) => typeExtends(release, type, id));
 }
 
 export function isReleaseGroupType(release: Definitions, type: string): boolean {
-  return !!release.types[type] && groupTypeCandidates.some((id) => isA(release, type, id) || type === id);
+  return !!release.types[type] && groupTypeCandidates.some((id) => typeExtends(release, type, id));
 }
 
 export function fileProfileReleased(release: Definitions): boolean {

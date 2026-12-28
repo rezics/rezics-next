@@ -6,7 +6,7 @@ import type { Access, AccessContext, Actor } from '../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import globalRead from './bootstrap-governance-read.sql';
-import { continuationEntryDigest, insertDeletionContinuation } from './committed-continuations.ts';
+import { continuationEntryDigest, insertDeletionContinuation } from './continuation-binding.ts';
 import fenceSource from './committed-continuation-fence-source.sql';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import fenceClear from './lifecycle-fence-clear.sql';

@@ -96,6 +96,22 @@ export function productionOwnership(manifest: ArchitectureManifest, file: string
   return { modules, issue: ownershipIssue(modules) };
 }
 
+/** Only exact registrations need an edit when a file moves. Directory rules still apply to siblings. */
+export function fileRegistrations(manifest: ArchitectureManifest, files: readonly string[]) {
+  const requested = new Set(files);
+  const matches = new Map<string, string[]>();
+  const record = (path: string, label: string) => {
+    if (requested.has(path)) matches.set(path, [...(matches.get(path) ?? []), label]);
+  };
+  for (const root of manifest.sourceRoots) record(root.path, 'sourceRoots');
+  for (const module of manifest.modules) {
+    for (const field of ['paths', 'excludes', 'publicEntries', 'postgresPaths'] as const) {
+      for (const entry of module[field] ?? []) record(entry, module.id + '.' + field);
+    }
+  }
+  return matches;
+}
+
 function compactModuleId(id: string): string {
   return id.replace(/^kernel-/, 'k').replace(/^web-/, 'w');
 }

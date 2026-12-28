@@ -1,6 +1,7 @@
 import { transactionQueries } from '../database/transaction-queries.ts';
 import type { Pool, PoolClient } from 'pg';
-import { fenceOperationalAccount } from '../access/account-share.ts';
+import { LifecycleDeniedError } from '../access/contract/errors.ts';
+import share from '../access/account-share.sql';
 import { AccessUnavailableError, classifyUnavailability, CommandUnavailableError } from '../access/unavailable.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -8,12 +9,14 @@ import { routeOf } from '../route/route.ts';
 import type { WorkClient, WorkIntent } from '../work/client.ts';
 import {
   DEFAULT_REQUEST_DEADLINE_MS,
+  hasLiveCommandTransaction,
   mintReadTime,
   releaseOperationalTime,
   withOperationalAttempt,
   type AuthoritativeTime,
   type CommandAttempt,
   type CommandAuthorization,
+  type CommandTransaction,
   type PrincipalCommandIdentity,
 } from './command.ts';
 import { enterCommandGate } from './gate.ts';
@@ -68,6 +71,32 @@ const live = new WeakMap<OperationalTransaction, Live>();
 export function hasLiveOperationalTransaction(tx: Pick<PoolClient, 'query'>): tx is OperationalTransaction {
   const state = live.get(tx as OperationalTransaction);
   return state !== undefined && Date.now() < state.deadline;
+}
+
+/** Hold the account against deletion until the owning command commits or rolls back.
+ * Call before creating per-account state; this does not replace command authorization.
+ */
+export async function shareAccount(tx: CommandTransaction, accountId: string): Promise<'active'> {
+  if (!hasLiveCommandTransaction(tx)) throw new LifecycleDeniedError();
+  return holdAccount(tx, accountId);
+}
+
+/** The same terminal fence, without lending operational work command authority. */
+export async function fenceOperationalAccount(tx: OperationalTransaction, accountId: string): Promise<'active'> {
+  if (!hasLiveOperationalTransaction(tx)) throw new LifecycleDeniedError();
+  return holdAccount(tx, accountId);
+}
+
+async function holdAccount(tx: CommandTransaction, accountId: string): Promise<'active'> {
+  const route = routeOf(accountId);
+  if (route === null) throw new LifecycleDeniedError();
+  // The owner reserves one lock statement. Keep the compiled wire and original
+  // bind types when a cold Reylo runner would first probe the database schema.
+  const [account] = (
+    await tx.query<{ state: string; fenced: boolean }>(share['~standard'].query.text, [route, accountId])
+  ).rows;
+  if (!account || account.state !== 'active' || account.fenced) throw new LifecycleDeniedError();
+  return 'active';
 }
 
 /** Confirms the exact accounting declaration attached to this live native home. */

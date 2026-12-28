@@ -122,9 +122,19 @@ test('a moved story identifies the still-cited path at publication without chang
   mkdirSync(join(f.work, 'apps/web/src'), { recursive: true });
   mkdirSync(join(f.work, 'apps/web/.storybook/coverage'), { recursive: true });
   f.commit(f.work, old, 'export const Guest = {}');
+  const retired = 'apps/web/src/retired.tsx';
+  f.commit(f.work, retired, 'export const page = true;');
   f.commit(f.work, inventory, `| ${old}#Guest |`);
+  const shared = 'access/migrations/20261025100000_shared.sql';
+  const sql = 'services/kernel/db/' + shared;
+  mkdirSync(join(f.work, 'services/kernel/db/access/migrations'), { recursive: true });
+  mkdirSync(join(f.work, 'services/platform/db'), { recursive: true });
+  f.commit(f.work, 'services/platform/db/shared.txt', shared);
+  f.commit(f.work, sql, '-- migrate:up\nselect 1;');
   git(f.work, 'push', 'origin', 'HEAD:dev');
+  f.commit(f.work, sql, '-- migrate:up\nselect 2;');
   git(f.work, 'mv', old, 'apps/web/src/current.stories.tsx');
+  git(f.work, 'rm', retired);
   mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
   f.commit(
     f.work,
@@ -132,7 +142,7 @@ test('a moved story identifies the still-cited path at publication without chang
     JSON.stringify({
       version: 1,
       sourceRoots: [{ path: 'apps/web/src', extensions: ['.tsx'], exclude: ['**/*.stories.*'] }],
-      modules: [{ id: 'web', paths: ['apps/web/src/owned.tsx'] }],
+      modules: [{ id: 'web', paths: ['apps/web/src/owned.tsx'], publicEntries: [retired] }],
     }),
   );
   f.commit(f.work, 'apps/web/src/owned.tsx', 'export const page = true;');
@@ -143,6 +153,10 @@ test('a moved story identifies the still-cited path at publication without chang
   const result = f.finish();
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain(inventory + ':1');
+  expect(result.message).toContain(
+    `Review Main, Platform migration inputs at ${tip}. 1 edited in place (20261025100000).`,
+  );
+  expect(result.message).toContain('removed ' + retired + ' — still listed in web.publicEntries');
   expect(result.message).toContain(old);
   expect(result.message).toContain('apps/web/src/unowned.tsx');
   expect(result.message).toContain('missing source root for packages/new/src');

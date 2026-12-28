@@ -5,7 +5,7 @@ import type { AccountDiscoveryEnrollment } from '../access/account-discovery-red
 import type { PublicFilterConsumer } from './public-filter-source-contract.ts';
 import type { NativePublicSource } from './public-filter-source-binding.ts';
 import { publicFilterCreationConsumer } from './public-filter-creation-consumer.ts';
-import { publicFilterCoverageKeys } from './public-filter-coverage-pending.ts';
+import { publicFilterCoverageKeys } from './public-filter-coverage-keys.ts';
 import type { PublicFilterDependencyKey } from './public-filter-source-contract.ts';
 import { maxPublicFilterEnrollmentHomes } from './public-filter-preparation-budget.ts';
 import { AccessUnavailableError, CommandUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';

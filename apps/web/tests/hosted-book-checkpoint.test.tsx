@@ -388,7 +388,9 @@ test('an invalid device observation leaves the admitted server restore and resum
   const write = mock(async (request: CheckpointDispatch) => acknowledgement(request));
   await mount({ read: async () => observation(), write });
   expect(props.position.restore).toHaveBeenCalledWith(saved, host.querySelector('section'));
-  expect(host.querySelector('a bdi')?.textContent).toBe('Previously saved chapter');
+  expect(host.querySelector('[data-slot="checkpoint-resume"]')?.getAttribute('aria-description')).toBe(
+    'Previously saved chapter',
+  );
   expect(host.querySelector('fieldset')).toBeNull();
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
   expect(write).not.toHaveBeenCalled();
@@ -637,7 +639,7 @@ test('equal-value A/B/A visits fence late reads and never restore a retired priv
   await render({ page: original });
   await act(async () => late.resolve(observation()));
   expect(host.textContent).toContain(m.book_reader_checkpoint_none());
-  expect(host.textContent).not.toContain('Previously saved chapter');
+  expect(host.querySelector('[data-slot="checkpoint-resume"]')).toBeNull();
   expect(props.position.restore).toHaveBeenCalledTimes(2);
 });
 
@@ -662,7 +664,9 @@ test('a fresh matching observation after replacement never confirms the uncertai
   await click(button(m.book_reader_checkpoint_save()));
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
   await render({ page: { ...page } });
-  expect(host.textContent).toContain('Previously saved chapter');
+  expect(host.querySelector('[data-slot="checkpoint-resume"]')?.getAttribute('aria-description')).toBe(
+    'Previously saved chapter',
+  );
   expect(host.textContent).not.toContain(m.book_reader_checkpoint_saved());
   expect(
     [...host.querySelectorAll('button')].some((entry) => entry.textContent === m.book_reader_checkpoint_retry_save()),
@@ -756,6 +760,5 @@ test('Strict Mode replacement setup owns a fresh signal and rejects the retired 
   expect(requests[0]!.signal.aborted).toBe(true);
   expect(requests[1]!.signal.aborted).toBe(false);
   await act(async () => late.resolve(observation()));
-  expect(host.textContent).not.toContain('Previously saved chapter');
   expect(host.querySelector('a')).toBeNull();
 });

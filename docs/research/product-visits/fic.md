@@ -1,6 +1,7 @@
 # Can a reader find the right recommendation weeks later?
 
-[Reading visit](../../../apps/web/src/library/fic/README.md) ·
+[Current contract](../../../apps/web/src/library/fic/README.md)
+
 [Stories](../../../apps/web/.storybook/coverage/collections.md#fic-in-lists) ·
 [Participant guide](../../products/personal/fic.md)
 

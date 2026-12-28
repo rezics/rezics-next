@@ -10,12 +10,12 @@ import { episodeMembershipAdmission, screenSeriesId } from './screen-episode-mem
 import { creationStatement, editableScalar, type StatementInput } from './statement-editor';
 import { catalogueEntries } from './catalogue-entry';
 import { displayTypeLabel } from '../../subject/definitions';
+import type { ProfileBound } from '../pages/page-model';
 import {
   profileFields,
   profileLibraryControls,
   profileSourceRecords,
   type MusicReaderVisit,
-  type ProfileBound,
   type ProfileGroup,
   type ProfileLibrary,
   type ProfileReaderState,

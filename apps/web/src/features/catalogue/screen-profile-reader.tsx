@@ -48,7 +48,8 @@ import { ScreenEpisodeList } from './screen-episode-reader/view';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
 import { ProfileBoundNotes, ProfileSourceList } from './music-reader-view';
-import type { ProfileBound, ProfileField, ProfileReaderState } from './music-reader';
+import type { ProfileBound } from '../pages/page-model';
+import type { ProfileField, ProfileReaderState } from './music-reader';
 import {
   screenCurrentEntryId,
   screenCurrentInspectionId,
@@ -68,7 +69,7 @@ import { CAST_PROPERTIES } from '../../subject/cast';
 import { relationPreviewCount } from '../pages/subject-relations-preview';
 import { defaultReader } from '../../subject/reader';
 import { workQuantity } from '../pages/work-quantity';
-import { useWorkPublicationStatements } from '../pages/work-publication';
+import { useWorkPublicationStatements } from '../pages/overview-context';
 import { ScreenFactRows } from './screen-overview-presentation';
 
 const castPreviewLimit = 6;

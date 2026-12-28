@@ -8,8 +8,7 @@ import {
   DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
   type RankedBookPitOwner,
-  type SourceBindingRepairSettlementRequest,
-} from '../semantic/source-binding-port.ts';
+} from '../semantic/contract/book-rank.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
 import {
   encode,
@@ -104,7 +103,7 @@ import {
   type OpenSearch,
 } from './opensearch.ts';
 import { completePhysicalShards, type PhysicalPitStats } from './physical-pit.ts';
-import type { PublicFilterCost } from '../semantic/index.ts';
+import type { PublicFilterCost, SourceBindingRepairSettlementRequest } from '../semantic/index.ts';
 import { assertRetainedPitDeletions } from './erasure-pit.ts';
 import { drainHomeOrderReads, homeOrderObservation, homeOrderTaskInventoryDrained } from './home-order-lock.ts';
 import type { PublicFilterConsumer, PublicFilterDependencyKey } from '../semantic/index.ts';

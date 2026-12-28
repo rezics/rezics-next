@@ -5,7 +5,7 @@ import { MAX_PAGE_COST } from '@rezics/composition';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { PrivacyReductionObservation } from './public-filter-source-contract.ts';
 import type { PublicFilterSearchBindingPort, SourceBindingCustodyExecution } from './source-binding-port.ts';
-import { PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-pending.ts';
+import { PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-keys.ts';
 import type {
   PopulationBinding,
   PopulationCost,

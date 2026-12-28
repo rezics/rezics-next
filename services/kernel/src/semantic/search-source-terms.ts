@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { IndexedSubject, SubjectSnapshot } from '../search/source.ts';
+import type { IndexedSubject, SubjectSnapshot } from '../search/index.ts';
 import { withReadStatement } from './read.ts';
 import readTerms from './search-catalogue-terms.sql';
 

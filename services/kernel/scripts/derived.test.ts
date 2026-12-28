@@ -4,13 +4,13 @@ import { expect, test } from 'bun:test';
 import {
   KERNEL_DERIVED_NONCE_LABEL,
   derivedAction,
-  migrationFingerprint,
   openApiCacheMatches,
   openApiSourceFingerprint,
   reusableDerivedDatabase,
   startThrowawayDatabaseContainer,
   throwawayDatabaseRunArgs,
 } from './derived.ts';
+import { migrationFingerprint } from './migration-versions.ts';
 import { cleanupStale } from './check.ts';
 import { dockerNetworkArgs } from '../../../scripts/compiler-database.ts';
 

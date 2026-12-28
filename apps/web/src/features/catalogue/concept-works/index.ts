@@ -11,7 +11,7 @@ import {
   type DiscoverySender,
 } from '../../../search/discovery';
 import type { ConceptWorksAdmission, ConceptSchemeRef } from '../source-concept-explorer';
-import { isExploreId } from '../../pages/graph-browser';
+import { hasUuidShape } from '../../pages/reading-values';
 import type { DiscoveryRequest, DiscoveryState } from '../../../search/discovery';
 
 /** Search kind metadata is the native label owner; admission type labels are only a pre-page fallback. */
@@ -92,11 +92,11 @@ export function conceptWorksRequest(
 ): DiscoveryRequest | undefined {
   if (
     admission?.state !== 'available' ||
-    !isExploreId(selection.conceptId) ||
+    !hasUuidShape(selection.conceptId) ||
     !selection.property ||
     selection.property.length > 128 ||
     !selection.scheme ||
-    !isExploreId(selection.scheme) ||
+    !hasUuidShape(selection.scheme) ||
     (selection.cursor !== undefined && new TextEncoder().encode(selection.cursor).byteLength > 4096)
   )
     return;

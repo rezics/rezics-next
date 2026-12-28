@@ -207,6 +207,14 @@ function current(request: Request) {
     : undefined;
 }
 
+function currentCheckpoint(item: Saved): Saved {
+  if (item.subjectId !== bookShort.id || !originalWithdrawn(item.address.catalogueId)) return item;
+  return {
+    ...item,
+    metadata: { availability: 'unavailable', kind: 'unknown', occurrenceId: item.address.occurrenceId },
+  };
+}
+
 async function resolveChapter(subjectId: string, address: CheckpointAddress, request: Request) {
   if (subjectId === bookShort.id) return editionChapter(address.occurrenceId);
   if (subjectId !== harborBook.id)
@@ -288,16 +296,7 @@ export const routes: FakeRoute[] = [
       if (!visit || !subjectId || !visit.chapters.has(subjectId)) return;
       const checkpoint = await visit.chapters.get(subjectId);
       if (!checkpoint) return { status: 200, state: 'none', subjectId };
-      const { activityAt: _, ...item } = checkpoint;
-      if (subjectId === bookShort.id && originalWithdrawn() && !(await editionChapter(item.address.occurrenceId)))
-        return {
-          status: 200,
-          __responseBody: {
-            state: 'saved',
-            ...item,
-            metadata: { availability: 'unavailable', kind: 'unknown', occurrenceId: item.address.occurrenceId },
-          },
-        };
+      const { activityAt: _, ...item } = currentCheckpoint(checkpoint);
       return { status: 200, __responseBody: { state: 'saved', ...item } };
     },
   },
@@ -324,7 +323,7 @@ export const routes: FakeRoute[] = [
         .sort((a, b) => Number(b.revision) - Number(a.revision) || b.activityAt.localeCompare(a.activityAt));
       return {
         status: 200,
-        items: rows.slice(start, start + limit),
+        items: rows.slice(start, start + limit).map(currentCheckpoint),
         nextCursor: rows.length > start + limit ? `saved-after-${start + limit}` : null,
       };
     },

@@ -35,7 +35,7 @@ function recoveryTransport(
   if (!('postId' in chapter.selection.body)) throw new Error('Expected an illustrative Post chapter');
   const saved: CheckpointView = {
     state: 'saved',
-    subjectId: ids.post,
+    subjectId: ids.subject,
     revision: '7',
     address: {
       catalogueId: chapter.publication.id,
@@ -44,16 +44,17 @@ function recoveryTransport(
       targetPostId: chapter.selection.body.postId,
       targetRevisionId: chapter.selection.body.revisionId,
       targetSha256: chapter.selection.body.sha256,
-      documentPosition: { blockId: 'opening', offset: 73 },
+      documentPosition: { blockId: `${chapter.selection.body.revisionId}-2`, offset: 4 },
     },
     resume: {
       availability: 'available',
+      position: 0,
       title: 'Dawn / 黎明 · The observatory and the long journey home',
       targetPostId: chapter.selection.body.postId,
     },
   };
   let value: CheckpointView =
-    scenario === 'saved' || scenario === 'unknown-clear' ? saved : { state: 'none', subjectId: ids.post };
+    scenario === 'saved' || scenario === 'unknown-clear' ? saved : { state: 'none', subjectId: ids.subject };
   let reads = 0;
   let writes = 0;
   return {
@@ -62,7 +63,7 @@ function recoveryTransport(
       return { state: 'ready', value, csrfToken: 'illustrative-checkpoint-csrf' };
     },
     write: async ({ data: { command } }) => {
-      let next: CheckpointView = { state: 'none', subjectId: ids.post };
+      let next: CheckpointView = { state: 'none', subjectId: ids.subject };
       if (command.kind === 'save') {
         const { bodyLanguage, ...address } = command.address;
         next = {
@@ -125,7 +126,7 @@ function CheckpointVisit({
           position={position}
           locale={locale}
           viewer={ids.author}
-          subjectId={ids.post}
+          subjectId={ids.subject}
           transport={runtime.transport}
           reload={reload}
         />
@@ -205,9 +206,14 @@ export const Saved: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
-    await expect(resume).toHaveAttribute('href', expect.stringContaining(`release=${ids.release}`));
+    const link = new URL(resume.getAttribute('href')!, canvasElement.ownerDocument.baseURI);
+    await expect(link.searchParams.get('subject')).toBe(ids.subject);
+    await expect(link.searchParams.get('release')).toBe(ids.release);
+    await expect(link.searchParams.get('occurrence')).toBe(ids.first);
+    await expect(link.searchParams.get('bodyPost')).toBe(ids.post);
+    await expect(link.searchParams.get('bodyRevision')).toBe(ids.revision);
     const chapter = 'Dawn / 黎明 · The observatory and the long journey home';
-    await expect(resume).toHaveAccessibleDescription(chapter);
+    await expect(resume).toHaveAccessibleDescription(`${chapter} · ${m.book_reader_current_publication()}`);
     const name = m.book_reader_checkpoint_details();
     await userEvent.click(canvas.getByRole('button', { name }));
     const details = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));

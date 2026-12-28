@@ -17,114 +17,6 @@
         }
       ]
     },
-    "auth-service": {
-      "owner": "accounts",
-      "reason": "pre-boundary code",
-      "violations": [
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/erasure-consumers.ts",
-          "edge": "value import \"./workflows.ts\" #1 => services/auth/src/workflows.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/erasure-copy.ts",
-          "edge": "value import \"./request-retention.ts\" #1 => services/auth/src/request-retention.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/erasure-coverage.ts",
-          "edge": "value import \"./erasure-copy.ts\" #1 => services/auth/src/erasure-copy.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/erasure-history.ts",
-          "edge": "value import \"./receiving-closure.ts\" #1 => services/auth/src/receiving-closure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/erasure-native.ts",
-          "edge": "value import \"./receiving-closure.ts\" #1 => services/auth/src/receiving-closure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/receiving-closure.ts",
-          "edge": "value import \"./erasure-native.ts\" #1 => services/auth/src/erasure-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/receiving-closure.ts",
-          "edge": "value import \"./restore-live.ts\" #1 => services/auth/src/restore-live.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/request-retention.ts",
-          "edge": "value import \"./erasure-consumers.ts\" #1 => services/auth/src/erasure-consumers.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/restore-admission.ts",
-          "edge": "value import \"./erasure-history.ts\" #1 => services/auth/src/erasure-history.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/restore-admission.ts",
-          "edge": "value import \"./erasure-native.ts\" #1 => services/auth/src/erasure-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/restore-admission.ts",
-          "edge": "value import \"./restore-live.ts\" #1 => services/auth/src/restore-live.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/restore-live.ts",
-          "edge": "value import \"./restore-admission.ts\" #1 => services/auth/src/restore-admission.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/workflows.ts",
-          "edge": "value import \"./erasure-consumers.ts\" #1 => services/auth/src/erasure-consumers.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/workflows.ts",
-          "edge": "value import \"./erasure-copy.ts\" #1 => services/auth/src/erasure-copy.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/auth/src/workflows.ts",
-          "edge": "value import \"./erasure-coverage.ts\" #1 => services/auth/src/erasure-coverage.ts (value-import cycle)"
-        }
-      ]
-    },
-    "conversion": {
-      "owner": "imports",
-      "reason": "pre-boundary code",
-      "violations": [
-        {
-          "rule": "rule 3",
-          "file": "packages/conversion/src/support.ts",
-          "edge": "value import \"@rezics/document\" #1 => packages/document/src/index.ts (application cannot depend on UI/transport library)"
-        }
-      ]
-    },
-    "definitions": {
-      "owner": "semantic",
-      "reason": "pre-boundary code",
-      "violations": [
-        {
-          "rule": "rule 3",
-          "file": "packages/definitions/src/bulk.ts",
-          "edge": "value import \"@rezics/document\" #1 => packages/document/src/index.ts (contract cannot depend on UI/transport library)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "packages/definitions/src/validate.ts",
-          "edge": "value import \"@rezics/document\" #1 => packages/document/src/index.ts (contract cannot depend on UI/transport library)"
-        }
-      ]
-    },
     "kernel-access": {
       "owner": "accounts",
       "reason": "pre-boundary code",
@@ -213,151 +105,6 @@
           "rule": "rule 3",
           "file": "<module:kernel-access>",
           "edge": "kernel-access => kernel-semantic (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/account-discovery-source.ts",
-          "edge": "value import \"../semantic/summaries.ts\" #1 => services/kernel/src/semantic/summaries.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/account-share.ts",
-          "edge": "value import \"../command/operational.ts\" #1 => services/kernel/src/command/operational.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity-recovery.ts",
-          "edge": "value import \"./agent-verification-identity.ts\" #1 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity-retention.ts",
-          "edge": "value import \"./agent-verification-identity.ts\" #1 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity-reversal.ts",
-          "edge": "value import \"./agent-verification-identity-retention.ts\" #1 => services/kernel/src/access/agent-verification-identity-retention.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity-reversal.ts",
-          "edge": "value import \"./agent-verification-identity.ts\" #1 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity.ts",
-          "edge": "value import \"./agent-verification-identity-recovery.ts\" #1 => services/kernel/src/access/agent-verification-identity-recovery.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity.ts",
-          "edge": "value import \"./agent-verification-identity-retention.ts\" #1 => services/kernel/src/access/agent-verification-identity-retention.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity.ts",
-          "edge": "value import \"./agent-verification-identity-reversal.ts\" #1 => services/kernel/src/access/agent-verification-identity-reversal.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/bootstrap-governance.ts",
-          "edge": "value import \"./standing-parent.ts\" #1 => services/kernel/src/access/standing-parent.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/committed-continuations.ts",
-          "edge": "value import \"./committed-deletion-work.ts\" #1 => services/kernel/src/access/committed-deletion-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/committed-continuations.ts",
-          "edge": "value import \"./operator-fence-work.ts\" #1 => services/kernel/src/access/operator-fence-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/committed-deletion-work.ts",
-          "edge": "value import \"./committed-continuations.ts\" #1 => services/kernel/src/access/committed-continuations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/committed-deletion-work.ts",
-          "edge": "value import \"./lifecycle.ts\" #1 => services/kernel/src/access/lifecycle.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/durable-identity.ts",
-          "edge": "value import \"./durable-initiator.ts\" #1 => services/kernel/src/access/durable-initiator.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/durable-initiator.ts",
-          "edge": "value import \"./durable-identity.ts\" #1 => services/kernel/src/access/durable-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/erasure-native.ts",
-          "edge": "value import \"./committed-continuations.ts\" #1 => services/kernel/src/access/committed-continuations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/erasure-native.ts",
-          "edge": "value import \"./erasure-native-consumers.ts\" #1 => services/kernel/src/access/erasure-native-consumers.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/erasure.ts",
-          "edge": "value import \"./erasure-native.ts\" #1 => services/kernel/src/access/erasure-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/grant-command.ts",
-          "edge": "value import \"./bootstrap-governance.ts\" #1 => services/kernel/src/access/bootstrap-governance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/lifecycle.ts",
-          "edge": "value import \"./committed-continuations.ts\" #1 => services/kernel/src/access/committed-continuations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/lifecycle.ts",
-          "edge": "value import \"./erasure.ts\" #1 => services/kernel/src/access/erasure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/lifecycle.ts",
-          "edge": "value import \"./workflow-approvals.ts\" #1 => services/kernel/src/access/workflow-approvals.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/operator-fence-work.ts",
-          "edge": "value import \"./committed-continuations.ts\" #1 => services/kernel/src/access/committed-continuations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/session-revocation.ts",
-          "edge": "value import \"./committed-continuations.ts\" #1 => services/kernel/src/access/committed-continuations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/standing-parent.ts",
-          "edge": "value import \"./grant-command.ts\" #1 => services/kernel/src/access/grant-command.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/suspension.ts",
-          "edge": "value import \"./committed-continuations.ts\" #1 => services/kernel/src/access/committed-continuations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/workflow-approvals.ts",
-          "edge": "value import \"./session-revocation.ts\" #1 => services/kernel/src/access/session-revocation.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/workflow-approvals.ts",
-          "edge": "value import \"./suspension.ts\" #1 => services/kernel/src/access/suspension.ts (value-import cycle)"
         }
       ]
     },
@@ -629,16 +376,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/community-presentation.ts",
-          "edge": "value import \"../community/member-count.ts\" #1 => services/kernel/src/community/member-count.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/community-presentation.ts",
-          "edge": "value import \"../community/presentation.ts\" #1 => services/kernel/src/community/presentation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/discovery-mutation.ts",
           "edge": "value import \"../community/discovery-source.ts\" #1 => services/kernel/src/community/discovery-source.ts"
         },
@@ -896,71 +633,6 @@
           "rule": "rule 3",
           "file": "<module:kernel-content>",
           "edge": "kernel-content => kernel-semantic (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/account-erasure-moderation.ts",
-          "edge": "value import \"./party-locator.ts\" #1 => services/kernel/src/content/party-locator.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/community-presentation-rules.ts",
-          "edge": "value import \"./reads.ts\" #1 => services/kernel/src/content/reads.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/community-presentation.ts",
-          "edge": "value import \"./community-presentation-rules.ts\" #1 => services/kernel/src/content/community-presentation-rules.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/community-presentation.ts",
-          "edge": "value import \"./reads.ts\" #1 => services/kernel/src/content/reads.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/community-presentation.ts",
-          "edge": "value import \"./realm-media.ts\" #1 => services/kernel/src/content/realm-media.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/discovery-mutation.ts",
-          "edge": "value import \"./discovery.ts\" #1 => services/kernel/src/content/discovery.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/discovery.ts",
-          "edge": "value import \"./discovery-mutation.ts\" #1 => services/kernel/src/content/discovery-mutation.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/edition-subject.ts",
-          "edge": "value import \"./reads.ts\" #1 => services/kernel/src/content/reads.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/media.ts",
-          "edge": "value import \"./media-download.ts\" #1 => services/kernel/src/content/media-download.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/party-locator.ts",
-          "edge": "value import \"./account-erasure-moderation.ts\" #1 => services/kernel/src/content/account-erasure-moderation.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/reads.ts",
-          "edge": "value import \"./community-presentation.ts\" #1 => services/kernel/src/content/community-presentation.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/reads.ts",
-          "edge": "value import \"./edition-subject.ts\" #1 => services/kernel/src/content/edition-subject.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/content/realm-media.ts",
-          "edge": "value import \"./media.ts\" #1 => services/kernel/src/content/media.ts (value-import cycle)"
         }
       ]
     },
@@ -976,11 +648,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/collection-kind-preparation.ts",
-          "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/collection-kind-work-admission.ts",
           "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
         },
         {
@@ -1367,106 +1034,6 @@
           "rule": "rule 3",
           "file": "<module:kernel-library>",
           "edge": "kernel-library => kernel-semantic (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/canonical-source-store.ts",
-          "edge": "value import \"./collection-source-native.ts\" #1 => services/kernel/src/library/collection-source-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/canonical-source-store.ts",
-          "edge": "value import \"./native-source-custody.ts\" #1 => services/kernel/src/library/native-source-custody.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/collection-kind-work-admission.ts",
-          "edge": "value import \"./native-source-custody.ts\" #1 => services/kernel/src/library/native-source-custody.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/collection-source-native.ts",
-          "edge": "value import \"./identity-native-planner-work.ts\" #1 => services/kernel/src/library/identity-native-planner-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/collection-source-work.ts",
-          "edge": "value import \"../semantic/identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/collection-source-work.ts",
-          "edge": "value import \"./canonical-source-store.ts\" #1 => services/kernel/src/library/canonical-source-store.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/collection-source-work.ts",
-          "edge": "value import \"./identity-original-work.ts\" #1 => services/kernel/src/library/identity-original-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-native-planner-work.ts",
-          "edge": "value import \"../semantic/identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-native-planner.ts",
-          "edge": "value import \"../semantic/identity-adapters/index.ts\" #1 => services/kernel/src/semantic/identity-adapters/index.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-native-planner.ts",
-          "edge": "value import \"../semantic/identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-native-planner.ts",
-          "edge": "value import \"./collection-source-native.ts\" #1 => services/kernel/src/library/collection-source-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-native-planner.ts",
-          "edge": "value import \"./identity-native-planner-work.ts\" #1 => services/kernel/src/library/identity-native-planner-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-native-planner.ts",
-          "edge": "value import \"./native-source-custody.ts\" #1 => services/kernel/src/library/native-source-custody.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-original-work.ts",
-          "edge": "value import \"./collection-source-native.ts\" #1 => services/kernel/src/library/collection-source-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-original-work.ts",
-          "edge": "value import \"./identity-native-planner-work.ts\" #1 => services/kernel/src/library/identity-native-planner-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-scope-effects.ts",
-          "edge": "value import \"../semantic/identity-adapters/index.ts\" #1 => services/kernel/src/semantic/identity-adapters/index.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-scope-effects.ts",
-          "edge": "value import \"../semantic/identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-scope-effects.ts",
-          "edge": "value import \"./identity-native-planner-work.ts\" #1 => services/kernel/src/library/identity-native-planner-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/identity-scope-effects.ts",
-          "edge": "value import \"./identity-native-planner.ts\" #1 => services/kernel/src/library/identity-native-planner.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/library/native-source-custody.ts",
-          "edge": "value import \"./identity-native-planner-work.ts\" #1 => services/kernel/src/library/identity-native-planner-work.ts (value-import cycle)"
         }
       ]
     },
@@ -1796,11 +1363,6 @@
         },
         {
           "rule": "rule 3",
-          "file": "services/kernel/src/command/operational.ts",
-          "edge": "value import \"../access/account-share.ts\" #1 => services/kernel/src/access/account-share.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
           "file": "services/kernel/src/command/publisher-coordination.ts",
           "edge": "value import \"./command.ts\" #1 => services/kernel/src/command/command.ts (value-import cycle)"
         }
@@ -1993,11 +1555,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/discovery-service.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/document-text-native.ts",
           "edge": "type import \"../content/model.ts\" #1 => services/kernel/src/content/model.ts"
         },
@@ -2028,43 +1585,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/facet-discovery-operations.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/facet-discovery-operations.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #2 => services/kernel/src/semantic/public-filter-source-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/facet-discovery-storage.ts",
-          "edge": "type import \"../semantic/facet-population-contract.ts\" #1 => services/kernel/src/semantic/facet-population-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/http/catalogue.ts",
-          "edge": "value import \"../../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/http/catalogue.ts",
-          "edge": "value import \"../../semantic/language.ts\" #1 => services/kernel/src/semantic/language.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/http/discovery/account.ts",
-          "edge": "value import \"../../../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/http/discovery/subject.ts",
           "edge": "value import \"../../../rating/public-figure-http.ts\" #1 => services/kernel/src/rating/public-figure-http.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/http/discovery/subject.ts",
-          "edge": "value import \"../../../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
         },
         {
           "rule": "rule 2",
@@ -2073,23 +1595,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/http/suggest.ts",
-          "edge": "value import \"../../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/public-figures.ts",
           "edge": "value import \"../rating/public-figure-http.ts\" #1 => services/kernel/src/rating/public-figure-http.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/public-filter-consumer.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/public-filter-custody-source.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
         },
         {
           "rule": "rule 2",
@@ -2100,16 +1607,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/search/public-filter-custody.ts",
           "edge": "value import \"../semantic/definitions-exists.sql\" #1 => services/kernel/src/semantic/definitions-exists.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/public-runtime.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/query.ts",
-          "edge": "value import \"../semantic/language.ts\" #1 => services/kernel/src/semantic/language.ts"
         },
         {
           "rule": "rule 2",
@@ -2128,11 +1625,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/rating-question-condition.ts",
-          "edge": "value import \"../semantic/public-filter-review-question.ts\" #1 => services/kernel/src/semantic/public-filter-review-question.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/recent-searches.ts",
           "edge": "type import \"../http/admission.ts\" #1 => services/kernel/src/http/admission.ts"
         },
@@ -2145,16 +1637,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/search/recent-searches.ts",
           "edge": "value import \"../library/collection-reads.ts\" #1 => services/kernel/src/library/collection-reads.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/recent-searches.ts",
-          "edge": "value import \"../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/review-context-schemas.ts",
-          "edge": "value import \"../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
         },
         {
           "rule": "rule 2",
@@ -2193,11 +1675,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-preparation-ordered.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/scope-preparation-store.ts",
           "edge": "type import \"../library/collection-source-order.ts\" #1 => services/kernel/src/library/collection-source-order.ts"
         },
@@ -2218,11 +1695,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-preparation.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/scope-source.ts",
           "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
         },
@@ -2235,11 +1707,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/search/work.ts",
           "edge": "value import \"../content/review-discovery-events.ts\" #1 => services/kernel/src/content/review-discovery-events.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/writer-guard.ts",
-          "edge": "type import \"../semantic/public-filter-source-contract.ts\" #1 => services/kernel/src/semantic/public-filter-source-contract.ts"
         },
         {
           "rule": "rule 3",
@@ -2280,26 +1747,6 @@
           "rule": "rule 3",
           "file": "<module:kernel-search>",
           "edge": "kernel-search => kernel-semantic (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/search/account-discovery.ts",
-          "edge": "value import \"./generations.ts\" #1 => services/kernel/src/search/generations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/search/generations.ts",
-          "edge": "value import \"./account-discovery.ts\" #1 => services/kernel/src/search/account-discovery.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/search/public-filter-custody.ts",
-          "edge": "value import \"./writer-guard.ts\" #1 => services/kernel/src/search/writer-guard.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/search/writer-guard.ts",
-          "edge": "value import \"./account-discovery.ts\" #1 => services/kernel/src/search/account-discovery.ts (value-import cycle)"
         }
       ]
     },
@@ -2434,11 +1881,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/semantic/public-filter-source-contract.ts",
-          "edge": "type import \"../search/source.ts\" #1 => services/kernel/src/search/source.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/semantic/public-filter-source.ts",
           "edge": "value import \"../content/realm-of-board.sql\" #1 => services/kernel/src/content/realm-of-board.sql"
         },
@@ -2455,27 +1897,12 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/scope-leaf-evidence.ts",
-          "edge": "type import \"../search/disclosure/check.ts\" #1 => services/kernel/src/search/disclosure/check.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/scope-leaf-evidence.ts",
-          "edge": "type import \"../search/source.ts\" #1 => services/kernel/src/search/source.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/scope-leaf-evidence.ts",
           "edge": "value import \"../content/source-fences.ts\" #1 => services/kernel/src/content/source-fences.ts"
         },
         {
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/scope-leaf-evidence.ts",
           "edge": "value import \"../search/scope-work-context.ts\" #1 => services/kernel/src/search/scope-work-context.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/scope-leaf-selection.ts",
-          "edge": "type import \"../search/source.ts\" #1 => services/kernel/src/search/source.ts"
         },
         {
           "rule": "rule 2",
@@ -2581,441 +2008,6 @@
           "rule": "rule 3",
           "file": "<module:kernel-semantic>",
           "edge": "kernel-semantic => kernel-zones (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/current-relations.ts",
-          "edge": "value import \"./slots.ts\" #1 => services/kernel/src/semantic/slots.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-bootstrap.ts",
-          "edge": "value import \"./identity-epoch-mapping.ts\" #1 => services/kernel/src/semantic/identity-epoch-mapping.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-bootstrap.ts",
-          "edge": "value import \"./identity-terminal-closure-command.ts\" #1 => services/kernel/src/semantic/identity-terminal-closure-command.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-bootstrap.ts",
-          "edge": "value import \"./identity-terminal-closure.ts\" #1 => services/kernel/src/semantic/identity-terminal-closure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-mapping.ts",
-          "edge": "value import \"./identity-adapters/index.ts\" #1 => services/kernel/src/semantic/identity-adapters/index.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-prearm-contract.ts",
-          "edge": "value import \"./identity-epoch-prearm.ts\" #1 => services/kernel/src/semantic/identity-epoch-prearm.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-prearm-custody.ts",
-          "edge": "value import \"./identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-prearm.ts",
-          "edge": "value import \"./identity-scoped-prearm.ts\" #1 => services/kernel/src/semantic/identity-scoped-prearm.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/index.ts",
-          "edge": "value import \"./identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/index.ts",
-          "edge": "value import \"../identity-epoch-bootstrap.ts\" #1 => services/kernel/src/semantic/identity-epoch-bootstrap.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/index.ts",
-          "edge": "value import \"../identity-epoch-prearm.ts\" #1 => services/kernel/src/semantic/identity-epoch-prearm.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/index.ts",
-          "edge": "value import \"../identity-receiving-effects.ts\" #1 => services/kernel/src/semantic/identity-receiving-effects.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/index.ts",
-          "edge": "value import \"../identity-terminal-closure.ts\" #1 => services/kernel/src/semantic/identity-terminal-closure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-public-output-capture.ts",
-          "edge": "value import \"./identity-epoch-prearm-contract.ts\" #1 => services/kernel/src/semantic/identity-epoch-prearm-contract.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-public-output-capture.ts",
-          "edge": "value import \"./identity-adapters/index.ts\" #1 => services/kernel/src/semantic/identity-adapters/index.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-public-output-capture.ts",
-          "edge": "value import \"./identity-scoped-observations.ts\" #1 => services/kernel/src/semantic/identity-scoped-observations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-public-output-capture.ts",
-          "edge": "value import \"./public-filter-source-binding.ts\" #1 => services/kernel/src/semantic/public-filter-source-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-public-output-capture.ts",
-          "edge": "value import \"./public-filter-source.ts\" #1 => services/kernel/src/semantic/public-filter-source.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-receiving-effects.ts",
-          "edge": "value import \"../library/native-source-custody.ts\" #1 => services/kernel/src/library/native-source-custody.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-receiving-effects.ts",
-          "edge": "value import \"./identity-search-receiving-statements.ts\" #1 => services/kernel/src/semantic/identity-search-receiving-statements.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-receiving-effects.ts",
-          "edge": "value import \"./identity-search-receiving-statements.ts\" #2 => services/kernel/src/semantic/identity-search-receiving-statements.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-receiving-effects.ts",
-          "edge": "value import \"./identity-search-receiving-work.ts\" #1 => services/kernel/src/semantic/identity-search-receiving-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scope-native-association.ts",
-          "edge": "value import \"./identity-scoped-observations.ts\" #1 => services/kernel/src/semantic/identity-scoped-observations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scope-native-association.ts",
-          "edge": "value import \"./identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"../library/collection-source-work.ts\" #1 => services/kernel/src/library/collection-source-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"../library/identity-native-planner-work.ts\" #1 => services/kernel/src/library/identity-native-planner-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"../library/identity-scope-effects.ts\" #1 => services/kernel/src/library/identity-scope-effects.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"../library/native-source-custody.ts\" #1 => services/kernel/src/library/native-source-custody.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"./identity-public-output-capture.ts\" #1 => services/kernel/src/semantic/identity-public-output-capture.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"./identity-receiving-effects.ts\" #1 => services/kernel/src/semantic/identity-receiving-effects.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"./identity-scope-native-association.ts\" #1 => services/kernel/src/semantic/identity-scope-native-association.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"./identity-scoped-public-source.ts\" #1 => services/kernel/src/semantic/identity-scoped-public-source.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-observations.ts",
-          "edge": "value import \"./identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-prearm.ts",
-          "edge": "value import \"./identity-epoch-prearm-contract.ts\" #1 => services/kernel/src/semantic/identity-epoch-prearm-contract.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-prearm.ts",
-          "edge": "value import \"./identity-public-output-capture.ts\" #1 => services/kernel/src/semantic/identity-public-output-capture.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-prearm.ts",
-          "edge": "value import \"./identity-scoped-observations.ts\" #1 => services/kernel/src/semantic/identity-scoped-observations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-public-source.ts",
-          "edge": "value import \"./identity-public-output-capture.ts\" #1 => services/kernel/src/semantic/identity-public-output-capture.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-public-source.ts",
-          "edge": "value import \"./public-filter-source-binding.ts\" #1 => services/kernel/src/semantic/public-filter-source-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-public-source.ts",
-          "edge": "value import \"./public-filter-source.ts\" #1 => services/kernel/src/semantic/public-filter-source.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-scoped-public-source.ts",
-          "edge": "value import \"./subject-source-key-pages.ts\" #1 => services/kernel/src/semantic/subject-source-key-pages.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-search-receiving-statements.ts",
-          "edge": "value import \"./identity-search-receiving-work.ts\" #1 => services/kernel/src/semantic/identity-search-receiving-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-search-receiving-work.ts",
-          "edge": "value import \"../library/collection-source-work.ts\" #1 => services/kernel/src/library/collection-source-work.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-search-receiving-work.ts",
-          "edge": "value import \"./identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./account-erasure.ts\" #1 => services/kernel/src/semantic/account-erasure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-binding.ts\" #2 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./identity-epoch-prearm-custody.ts\" #1 => services/kernel/src/semantic/identity-epoch-prearm-custody.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./identity-receiving-effects.ts\" #1 => services/kernel/src/semantic/identity-receiving-effects.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./identity-scoped-observations.ts\" #1 => services/kernel/src/semantic/identity-scoped-observations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./identity-scoped-observations.ts\" #2 => services/kernel/src/semantic/identity-scoped-observations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-custody.ts",
-          "edge": "value import \"./identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-maintenance.ts",
-          "edge": "value import \"./identity-scoped-observations.ts\" #1 => services/kernel/src/semantic/identity-scoped-observations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-source-consumer-maintenance.ts",
-          "edge": "value import \"./identity-source-consumer-custody.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-custody.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-terminal-closure-command.ts",
-          "edge": "value import \"./identity-terminal-closure.ts\" #1 => services/kernel/src/semantic/identity-terminal-closure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-terminal-closure.ts",
-          "edge": "value import \"./identity-epoch-mapping.ts\" #1 => services/kernel/src/semantic/identity-epoch-mapping.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/link-changes.ts",
-          "edge": "value import \"./link-keys.ts\" #1 => services/kernel/src/semantic/link-keys.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/link-keys.ts",
-          "edge": "value import \"./slots.ts\" #1 => services/kernel/src/semantic/slots.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/list-presentation.ts",
-          "edge": "value import \"./search-source.ts\" #1 => services/kernel/src/semantic/search-source.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/list-presentation.ts",
-          "edge": "value import \"./slots.ts\" #1 => services/kernel/src/semantic/slots.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/list-presentation.ts",
-          "edge": "value import \"./statement-disclosure.ts\" #1 => services/kernel/src/semantic/statement-disclosure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/list-presentation.ts",
-          "edge": "value import \"./subject.ts\" #1 => services/kernel/src/semantic/subject.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/public-filter-source-binding.ts",
-          "edge": "value import \"../access/account-discovery-source.ts\" #1 => services/kernel/src/access/account-discovery-source.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/public-filter-source-binding.ts",
-          "edge": "value import \"./public-filter-projection.ts\" #1 => services/kernel/src/semantic/public-filter-projection.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/public-filter-source.ts",
-          "edge": "value import \"./public-filter-projection.ts\" #1 => services/kernel/src/semantic/public-filter-projection.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/search-relations.ts",
-          "edge": "value import \"./search-source.ts\" #1 => services/kernel/src/semantic/search-source.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/search-source.ts",
-          "edge": "value import \"./search-relations.ts\" #1 => services/kernel/src/semantic/search-relations.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/search-source.ts",
-          "edge": "value import \"./statement-disclosure.ts\" #1 => services/kernel/src/semantic/statement-disclosure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/search-source.ts",
-          "edge": "value import \"./subject-source-key-pages.ts\" #1 => services/kernel/src/semantic/subject-source-key-pages.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/slots.ts",
-          "edge": "value import \"./statement-disclosure.ts\" #1 => services/kernel/src/semantic/statement-disclosure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/statement-disclosure.ts",
-          "edge": "value import \"./link-changes.ts\" #1 => services/kernel/src/semantic/link-changes.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/statement-disclosure.ts",
-          "edge": "value import \"./link-keys.ts\" #1 => services/kernel/src/semantic/link-keys.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/statement-disclosure.ts",
-          "edge": "value import \"./public-filter-source.ts\" #1 => services/kernel/src/semantic/public-filter-source.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/statement-disclosure.ts",
-          "edge": "value import \"./slots.ts\" #1 => services/kernel/src/semantic/slots.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/statement-disclosure.ts",
-          "edge": "value import \"./subject-page-publication-native.ts\" #1 => services/kernel/src/semantic/subject-page-publication-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject-page-publication-native.ts",
-          "edge": "value import \"./slots.ts\" #1 => services/kernel/src/semantic/slots.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject-page-publication-native.ts",
-          "edge": "value import \"./statement-disclosure.ts\" #1 => services/kernel/src/semantic/statement-disclosure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject-page-publication-native.ts",
-          "edge": "value import \"./subject-page-publication-store.ts\" #1 => services/kernel/src/semantic/subject-page-publication-store.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject-page-publication-store.ts",
-          "edge": "value import \"./slots.ts\" #1 => services/kernel/src/semantic/slots.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject-page-publication-store.ts",
-          "edge": "value import \"./statement-disclosure.ts\" #1 => services/kernel/src/semantic/statement-disclosure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject.ts",
-          "edge": "value import \"./identity-terminal-closure-command.ts\" #1 => services/kernel/src/semantic/identity-terminal-closure-command.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject.ts",
-          "edge": "value import \"./link-changes.ts\" #1 => services/kernel/src/semantic/link-changes.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject.ts",
-          "edge": "value import \"./link-keys.ts\" #1 => services/kernel/src/semantic/link-keys.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject.ts",
-          "edge": "value import \"./slots.ts\" #1 => services/kernel/src/semantic/slots.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject.ts",
-          "edge": "value import \"./statement-disclosure.ts\" #1 => services/kernel/src/semantic/statement-disclosure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject.ts",
-          "edge": "value import \"./subject-page-publication-native.ts\" #1 => services/kernel/src/semantic/subject-page-publication-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/subject.ts",
-          "edge": "value import \"./subject-page-publication-store.ts\" #1 => services/kernel/src/semantic/subject-page-publication-store.ts (value-import cycle)"
         }
       ]
     },
@@ -3394,36 +2386,6 @@
           "rule": "rule 3",
           "file": "<module:web-app>",
           "edge": "web-app => web-semantic (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/kernel/exposure.ts",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/kernel/exposure.ts",
-          "edge": "value import \"./viewer-exposure\" #1 => apps/web/src/kernel/viewer-exposure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/kernel/viewer-exposure.ts",
-          "edge": "value import \"./exposure\" #1 => apps/web/src/kernel/exposure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/session/query.ts",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/sitemap/export.ts",
-          "edge": "value import \"./workflow.ts\" #1 => apps/web/src/sitemap/workflow.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/sitemap/workflow.ts",
-          "edge": "value import \"./export.ts\" #1 => apps/web/src/sitemap/export.ts (value-import cycle)"
         }
       ]
     },
@@ -5122,31 +4084,6 @@
           "rule": "rule 3",
           "file": "<module:web-content>",
           "edge": "web-content => web-search (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/community/realm-claim-status.ts",
-          "edge": "value import \"./realm-claim\" #1 => apps/web/src/community/realm-claim.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/community/realm-claim.ts",
-          "edge": "value import \"./realm-claim-status\" #1 => apps/web/src/community/realm-claim-status.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/threads/thread-watch-native.ts",
-          "edge": "value import \"./thread-watch-transport\" #1 => apps/web/src/threads/thread-watch-transport.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/threads/thread-watch-request.ts",
-          "edge": "value import \"./thread-watch-native\" #1 => apps/web/src/threads/thread-watch-native.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/threads/thread-watch-transport.ts",
-          "edge": "value import \"./thread-watch-request\" #1 => apps/web/src/threads/thread-watch-request.ts (value-import cycle)"
         }
       ]
     },
@@ -5279,26 +4216,6 @@
           "rule": "rule 3",
           "file": "<module:web-library>",
           "edge": "web-library => web-semantic (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/library/subject-label-step.ts",
-          "edge": "value import \"./subject-labels.ts\" #1 => apps/web/src/library/subject-labels.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/library/subject-labels.ts",
-          "edge": "value import \"./subject-label-step\" #1 => apps/web/src/library/subject-label-step.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/library/subject-labels.ts",
-          "edge": "value import \"./subject-slot\" #1 => apps/web/src/library/subject-slot.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/library/subject-slot.ts",
-          "edge": "value import \"./subject-labels.ts\" #1 => apps/web/src/library/subject-labels.ts (value-import cycle)"
         }
       ]
     },
@@ -5384,31 +4301,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/catalogue-file-profile.tsx",
-          "edge": "value import \"../catalogue/catalogue-file-profile/entry\" #1 => apps/web/src/features/catalogue/catalogue-file-profile/entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/catalogue-file-profile.tsx",
-          "edge": "value import \"../catalogue/catalogue-file-profile/model\" #1 => apps/web/src/features/catalogue/catalogue-file-profile/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/catalogue-file-profile.tsx",
-          "edge": "value import \"../catalogue/catalogue-file-profile/read\" #1 => apps/web/src/features/catalogue/catalogue-file-profile/read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/catalogue-file-profile.tsx",
-          "edge": "value import \"../catalogue/catalogue-file-profile/session\" #1 => apps/web/src/features/catalogue/catalogue-file-profile/session.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/catalogue-file-profile.tsx",
-          "edge": "value import \"../catalogue/catalogue-file-profile/view\" #1 => apps/web/src/features/catalogue/catalogue-file-profile/view.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/character-relationships.tsx",
           "edge": "value import \"../catalogue/character-relationships/reading\" #1 => apps/web/src/features/catalogue/character-relationships/reading.ts"
         },
@@ -5479,11 +4371,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/music-context-reading/view.tsx",
-          "edge": "type import \"../../catalogue/music-context-profile\" #1 => apps/web/src/features/catalogue/music-context-profile/index.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/overview.tsx",
           "edge": "value import \"../../subject/relations\" #1 => apps/web/src/subject/relations.ts"
         },
@@ -5504,66 +4391,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history-reading/examples.ts",
-          "edge": "type import \"../../catalogue/producer-history\" #1 => apps/web/src/features/catalogue/producer-history/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history-reading/model.ts",
-          "edge": "type import \"../../catalogue/producer-history\" #1 => apps/web/src/features/catalogue/producer-history/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history-reading/model.ts",
-          "edge": "value import \"../../catalogue/editor-lifetime\" #1 => apps/web/src/features/catalogue/editor-lifetime.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history-reading/presentation.tsx",
-          "edge": "type import \"../../catalogue/producer-history\" #1 => apps/web/src/features/catalogue/producer-history/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history-reading/row.tsx",
-          "edge": "type import \"../../catalogue/producer-history\" #1 => apps/web/src/features/catalogue/producer-history/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history-reading/row.tsx",
-          "edge": "value import \"../../catalogue/producer-history\" #1 => apps/web/src/features/catalogue/producer-history/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history.tsx",
-          "edge": "value import \"../catalogue/editor-lifetime\" #1 => apps/web/src/features/catalogue/editor-lifetime.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history.tsx",
-          "edge": "value import \"../catalogue/producer-history\" #1 => apps/web/src/features/catalogue/producer-history/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history.tsx",
-          "edge": "value import \"../catalogue/relation-editor\" #1 => apps/web/src/features/catalogue/relation-editor.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/producer-history.tsx",
-          "edge": "value import \"../catalogue/statement-consent-focus\" #1 => apps/web/src/features/catalogue/statement-consent-focus.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/quotation-reading/visit.ts",
-          "edge": "type import \"../../catalogue/quotation\" #1 => apps/web/src/features/catalogue/quotation/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/quotation-view.tsx",
-          "edge": "type import \"../catalogue/quotation\" #1 => apps/web/src/features/catalogue/quotation/index.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/relation-stream.tsx",
           "edge": "value import \"../catalogue/work-cast/model\" #1 => apps/web/src/features/catalogue/work-cast/model.ts"
         },
@@ -5576,31 +4403,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/relations-view.tsx",
           "edge": "value import \"../../subject/relations\" #1 => apps/web/src/subject/relations.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/release-fidelity.tsx",
-          "edge": "value import \"../catalogue/release-fidelity/entry\" #1 => apps/web/src/features/catalogue/release-fidelity/entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/release-fidelity.tsx",
-          "edge": "value import \"../catalogue/release-fidelity/model\" #1 => apps/web/src/features/catalogue/release-fidelity/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/release-fidelity.tsx",
-          "edge": "value import \"../catalogue/release-fidelity/read\" #1 => apps/web/src/features/catalogue/release-fidelity/read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/release-fidelity.tsx",
-          "edge": "value import \"../catalogue/release-fidelity/session\" #1 => apps/web/src/features/catalogue/release-fidelity/session.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/release-fidelity.tsx",
-          "edge": "value import \"../catalogue/release-fidelity/view\" #1 => apps/web/src/features/catalogue/release-fidelity/view.tsx"
         },
         {
           "rule": "rule 2",
@@ -5651,16 +4453,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/showcase-work/overview.tsx",
           "edge": "type import \"../../../subject/types\" #1 => apps/web/src/subject/types.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/source-concept-reading/visit.ts",
-          "edge": "value import \"../../catalogue/subject-changes-navigation\" #1 => apps/web/src/features/catalogue/subject-changes-navigation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/source-concept-view.tsx",
-          "edge": "value import \"../catalogue/concept-works/view\" #1 => apps/web/src/features/catalogue/concept-works/view.tsx"
         },
         {
           "rule": "rule 2",
@@ -6000,11 +4792,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/music-reader\" #1 => apps/web/src/features/catalogue/music-reader.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
           "edge": "value import \"../catalogue/music-release-reader/entry\" #1 => apps/web/src/features/catalogue/music-release-reader/entry.tsx"
         },
         {
@@ -6096,11 +4883,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/type-list.tsx",
           "edge": "value import \"../feed/home-work-library/view\" #1 => apps/web/src/features/feed/home-work-library/view.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/views.ts",
-          "edge": "type import \"../catalogue/music-reader\" #1 => apps/web/src/features/catalogue/music-reader.ts"
         },
         {
           "rule": "rule 2",
@@ -6211,16 +4993,6 @@
           "rule": "rule 3",
           "file": "<module:web-search>",
           "edge": "web-search => web-semantic (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/features/pages/curate-view-editor.tsx",
-          "edge": "value import \"./draft-preview-view\" #1 => apps/web/src/features/pages/draft-preview-view.tsx (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/features/pages/draft-preview-view.tsx",
-          "edge": "value import \"./curate-view-editor\" #1 => apps/web/src/features/pages/curate-view-editor.tsx (value-import cycle)"
         }
       ]
     },
@@ -6265,11 +5037,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/catalogue-file-create-fields.tsx",
-          "edge": "value import \"../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/catalogue-file-create-session.tsx",
           "edge": "value import \"../../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
         },
@@ -6287,11 +5054,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/catalogue-file-profile/view.tsx",
           "edge": "type import \"../../../subject/candidate-review\" #1 => apps/web/src/subject/candidate-review.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/catalogue-file-reader/model.ts",
-          "edge": "type import \"../../pages/views\" #1 => apps/web/src/features/pages/views.ts"
         },
         {
           "rule": "rule 2",
@@ -6360,11 +5122,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/classification-create-return.ts",
-          "edge": "value import \"../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/classification-recovery/recovery.tsx",
           "edge": "type import \"../../../subject/candidate-review\" #1 => apps/web/src/subject/candidate-review.tsx"
         },
@@ -6372,11 +5129,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/concept-create-session.tsx",
           "edge": "value import \"../../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/concept-create.ts",
-          "edge": "value import \"../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
         },
         {
           "rule": "rule 2",
@@ -6397,11 +5149,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/concept-works/index.ts",
           "edge": "value import \"../../../search/search-request\" #1 => apps/web/src/search/search-request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/concept-works/index.ts",
-          "edge": "value import \"../../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
         },
         {
           "rule": "rule 2",
@@ -6630,18 +5377,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/music-context-create-fields.tsx",
-          "edge": "value import \"../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/music-context-create-session.tsx",
           "edge": "value import \"../../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/music-context-profile/actions.ts",
-          "edge": "value import \"../../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
         },
         {
           "rule": "rule 2",
@@ -6651,22 +5388,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/music-context-profile/session.tsx",
-          "edge": "type import \"../../pages/music-context-reading/view\" #1 => apps/web/src/features/pages/music-context-reading/view.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/music-context-profile/session.tsx",
           "edge": "value import \"../../../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/music-context-profile/session.tsx",
-          "edge": "value import \"../../pages/music-context-profile\" #1 => apps/web/src/features/pages/music-context-profile.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/music-location-reader/actions.ts",
-          "edge": "value import \"../../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
         },
         {
           "rule": "rule 2",
@@ -6710,28 +5432,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/producer-history/session.tsx",
-          "edge": "value import \"../../pages/producer-history\" #1 => apps/web/src/features/pages/producer-history.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/quotation/actions.ts",
-          "edge": "value import \"../../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/quotation/index.ts",
-          "edge": "value import \"../../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/quotation/session.tsx",
           "edge": "value import \"../../../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/quotation/session.tsx",
-          "edge": "value import \"../../pages/quotation-view\" #1 => apps/web/src/features/pages/quotation-view.tsx"
         },
         {
           "rule": "rule 2",
@@ -6797,11 +5499,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/source-concept-explorer/session.tsx",
           "edge": "value import \"../../../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/source-concept-explorer/session.tsx",
-          "edge": "value import \"../../pages/source-concept-view\" #1 => apps/web/src/features/pages/source-concept-view.tsx"
         },
         {
           "rule": "rule 2",
@@ -7047,26 +5744,6 @@
           "rule": "rule 3",
           "file": "<module:web-semantic>",
           "edge": "web-semantic => web-search (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/features/catalogue/manga-profile-corrections.tsx",
-          "edge": "value import \"./manga-profile-view\" #1 => apps/web/src/features/catalogue/manga-profile-view.tsx (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/features/catalogue/manga-profile-view.tsx",
-          "edge": "value import \"./manga-profile-corrections\" #1 => apps/web/src/features/catalogue/manga-profile-corrections.tsx (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/features/catalogue/people-facts/field.tsx",
-          "edge": "value import \"../person-reader/reader\" #1 => apps/web/src/features/catalogue/person-reader/reader.tsx (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/features/catalogue/person-reader/reader.tsx",
-          "edge": "value import \"../people-facts/field\" #1 => apps/web/src/features/catalogue/people-facts/field.tsx (value-import cycle)"
         }
       ]
     }

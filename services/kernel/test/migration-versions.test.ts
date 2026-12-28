@@ -1,7 +1,11 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { validateKernelMigrationVersions, validateMigrationVersions } from '../scripts/migration-versions.ts';
+import {
+  migrationFingerprint,
+  validateKernelMigrationVersions,
+  validateMigrationVersions,
+} from '../scripts/migration-versions.ts';
 
 const fixtureDirectories: string[] = [];
 const temporaryDirectory = join(import.meta.dir, '../../../.temp');
@@ -56,7 +60,20 @@ test('checkout preflight counts shared SQL once and checks both deployment and c
     'auth/db/migrations/20261025100003_auth.sql': sql,
   });
   const check = () => validateKernelMigrationVersions(join(directory, 'kernel'), new Date('2026-10-25T12:00:00Z'));
-  expect(check).not.toThrow();
+  const fingerprints = () =>
+    Object.fromEntries(
+      Object.entries(check()).map(([name, paths]) => [name, migrationFingerprint(paths, join(directory, 'kernel'))]),
+    );
+  const initial = fingerprints();
+  writeFileSync(join(directory, 'kernel/db/content/migrations/20261025100001_main.sql'), sql.replace('1', '2'));
+  const mainOnly = fingerprints();
+  expect(mainOnly.Main).not.toEqual(initial.Main);
+  expect(mainOnly.Platform).toEqual(initial.Platform);
+  writeFileSync(join(directory, 'kernel/db', shared), sql.replace('1', '3'));
+  const both = fingerprints();
+  expect(both.Main).not.toEqual(mainOnly.Main);
+  expect(both.Platform).not.toEqual(mainOnly.Platform);
+  expect(both.Auth).toEqual(initial.Auth);
 
   const auth = join(directory, 'auth/db/migrations/20261025100001_collision.sql');
   writeFileSync(auth, sql);

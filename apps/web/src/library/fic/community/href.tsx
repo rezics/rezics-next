@@ -1,4 +1,4 @@
-import type { DocumentSnapshot } from '@rezics/document';
+import type { DocumentSnapshot } from '@rezics/document/snapshot';
 import { getLocale, type Locale } from '../../../paraglide/runtime.js';
 import { ficQuery } from '../address';
 

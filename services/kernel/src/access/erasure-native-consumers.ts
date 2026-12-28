@@ -7,7 +7,7 @@ import { publishedAccountIdentityUndo } from './agent-verification-identity.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/index.ts';
 import type { NativeStoreBlocker } from './erasure-native-stores.ts';
 import { authConsumerBlocker, isAuthConsumerStore, type AuthConsumerRetirement } from './erasure-auth-consumers.ts';
-import type { ContinuationEntry } from './committed-continuations.ts';
+import type { ContinuationEntry } from './continuation-binding.ts';
 import {
   originalContinuationEffectReceipt,
   type ContinuationEffectSource,

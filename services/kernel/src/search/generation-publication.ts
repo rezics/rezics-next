@@ -38,8 +38,7 @@ import { withRequestDeadline } from '../request/deadline.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
 import { readAccountDiscoveryWitness } from './native-bindings.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
-import type { ColdEnrollmentStage } from '../semantic/public-filter-coverage-baseline.ts';
-import type { PublicFilterConsumer } from '../semantic/index.ts';
+import type { ColdEnrollmentStage, PublicFilterConsumer } from '../semantic/index.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import type {
   SearchNativePublicationCompletionReader,

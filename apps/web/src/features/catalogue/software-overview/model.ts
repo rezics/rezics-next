@@ -4,13 +4,12 @@ import type { SubjectPageData } from '../../pages/page-model';
 import type { subjectBody } from '../../pages/subject-read';
 import { publicPublicationStatements } from '../../pages/subject-metadata';
 import { bestRank, fieldLabel, pageText, webUrl, type Stmt } from '../../pages/shared';
-import { isA } from '../release-fidelity/model';
+import { typeExtends } from '@rezics/definitions/contract';
 import { timePresentation } from '../../../subject/time-presentation';
-import { projectSoftwareFacts } from '../software-releases/model';
+import { projectSoftwareFacts, softwareApplicationType } from '../software-releases/model';
 import { projectSubjectGallery } from '../subject-gallery/model';
 import { canonicalMediaId } from '../subject-artwork/read';
 
-const application = 'schema:SoftwareApplication';
 const image = 'schema:image';
 const url = 'schema:url';
 const sameAs = 'schema:sameAs';
@@ -46,11 +45,11 @@ export function softwareOverviewReading(
   const catalogue = page.catalogue?.type === subject.type ? page.catalogue : undefined;
   const definitions = catalogue?.state === 'released' ? catalogue.definitions : undefined;
   const type = definitions?.types[subject.type];
-  if (subject.type !== application) {
-    if (!definitions || !type || !isA(definitions, subject.type, application)) return;
+  if (subject.type !== softwareApplicationType) {
+    if (!definitions || !type || !typeExtends(definitions, subject.type, softwareApplicationType)) return;
     if (
       ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163'].some((base) =>
-        isA(definitions, subject.type, base),
+        typeExtends(definitions, subject.type, base),
       )
     )
       return;
@@ -63,7 +62,7 @@ export function softwareOverviewReading(
     !!type && type.properties.includes(property) && definitions?.properties[property]?.datatype === datatype;
   // If labels are unavailable, the exact base type still has the existing standard image and URL projections.
   const baseField = (property: string, datatype: string) =>
-    allowed(property, datatype) || (!type && subject.type === application);
+    allowed(property, datatype) || (!type && subject.type === softwareApplicationType);
   const galleryImages = projectSubjectGallery({ subject, related, definitions, reader, locale }).filter(
     (entry) => entry.kind === 'image' || entry.medium === 'artwork',
   );

@@ -12,7 +12,6 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectViewHref } from '../../subject/subject-href';
 import { gameRequirementsScope, readGameRequirementsWindow } from '../catalogue/game-requirements/read';
 import { GameReleaseRequirements, GameRequirementsEditions } from '../catalogue/game-requirements/section';
-import { composedSubjectRead } from '../catalogue/music-reader';
 import { currentSoftwareRelease, projectSoftwareReleaseHistory } from '../catalogue/software-releases/model';
 import { releaseFileScope } from '../catalogue/software-releases/file-model';
 import { SoftwareReleaseHistory } from '../catalogue/software-releases/view';
@@ -21,7 +20,7 @@ import { SubjectGalleryTab } from '../catalogue/subject-gallery/view';
 import { contextHref } from './context-navigation';
 import { pageContext, type SubjectPageData } from './page-model';
 import { subjectPageTitle } from './subject-page-summary';
-import { subjectBody } from './subject-read';
+import { composedSubjectRead, subjectBody } from './subject-read';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 
 type DetailView = 'gallery' | 'requirements' | 'releases';

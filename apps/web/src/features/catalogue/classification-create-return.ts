@@ -1,6 +1,5 @@
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { candidateContext } from '../../subject/candidates';
-import { typeExtends } from '../pages/graph-browser';
 import { statementInput, type StatementInput } from './statement-editor';
 import { conceptTypeAdmitted } from './source-concept-explorer';
 import { factHolder, factLocked, type FactDraft } from './subject-facts';

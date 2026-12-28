@@ -54,7 +54,8 @@ import {
   type ReleaseStream,
 } from './model';
 import { factRows, type ReleaseFact, type ReleaseFidelityRead, type ReleaseRow } from './read';
-import { gameDestinationFields, gameReleaseType } from '../game-reader/external';
+import { gameDestinationFields } from '../game-reader/external';
+import { gameReleaseType } from '../work-release-cards';
 import { GameExternalLinks } from '../game-reader/reading/external';
 import { ReleaseDestination, ReleasePartValue as PartValue, ReleaseValueLink } from './reading/value';
 import { ReleaseStatementEvidence } from './reading/detail';

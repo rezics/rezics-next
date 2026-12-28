@@ -1,4 +1,4 @@
-import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
+import type { PublicFilterConsumer } from '../semantic/index.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import type { DiscoveryCandidateRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import { discoveryIndexName } from './indices.ts';

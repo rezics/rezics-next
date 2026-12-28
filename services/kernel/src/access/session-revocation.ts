@@ -12,8 +12,8 @@ import {
   continuationCommandBinding,
   insertDeletionContinuation,
   validateContinuationBinding,
-} from './committed-continuations.ts';
-import type { ContinuationBinding } from './committed-continuations.ts';
+  type ContinuationBinding,
+} from './continuation-binding.ts';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import { resourceAuthorization } from './resource-authorization.ts';
 import revokeStatement from './session-revocation-update.sql';

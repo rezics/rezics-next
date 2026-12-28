@@ -1,10 +1,9 @@
 import type { Pool, PoolClient } from 'pg';
-import { PUBLIC_FILTER_SUBJECT_SCOPE } from './public-filter-coverage-pending.ts';
+import { PUBLIC_FILTER_ACCOUNT_DOMAIN, PUBLIC_FILTER_SUBJECT_SCOPE } from './public-filter-coverage-keys.ts';
 import { withBoundedReadConnection, withConnection, discardConnection } from '../database/pool.ts';
 import { requireAccessDeadline, CommandUnavailableError } from '../access/unavailable.ts';
 
-/** Internal domain key. It cannot be a public property, inferred hit or caller filter key. */
-export const PUBLIC_FILTER_ACCOUNT_DOMAIN = '["domain","accounts"]';
+export { PUBLIC_FILTER_ACCOUNT_DOMAIN };
 
 /** Seek the live pending index. The maintainer still opens each exact native interval. */
 export function nextPublicFilterCoverageHome(pool: Pool, from: number, deadline: number): Promise<number | null> {

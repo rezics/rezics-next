@@ -164,11 +164,10 @@ import type {
   SourceBindingCustodyExecution,
   SourceBindingRepairSettlement,
   SourceBindingFailureReason,
-  RankedBookPitOwner,
 } from './source-binding-port.ts';
+import { DISCOVERY_BOOK_RANK_SCOPED_KEYS, type RankedBookPitOwner } from './contract/book-rank.ts';
 import {
   analyzedBookPitClaim,
-  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
   openRankedBookPitClaim,
   openScopedBookPitClaim,
   scopedBookRankClaimKeys,
