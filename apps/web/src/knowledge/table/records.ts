@@ -164,6 +164,39 @@ function checkAnswers(values: Answers, properties: Property[]) {
   }
 }
 
+function checkView(view: View, properties: Property[]) {
+  checkAnswers(view.where, properties);
+  if (
+    (view.presence?.year && view.year) ||
+    (view.anyMissing && missingFields(view).length < 2) ||
+    keys.some(
+      (key) => view.presence?.[key] && (view.where[key] !== undefined || !properties.some((p) => p.key === key)),
+    )
+  )
+    throw new Error('Invalid presence condition');
+  if (view.group !== 'status' && !properties.some((p) => p.key === view.group && p.type === 'choice'))
+    throw new Error('Invalid group');
+  if (
+    view.sort &&
+    view.sort !== 'title' &&
+    view.sort !== 'year' &&
+    view.sort !== 'status' &&
+    !properties.some((p) => p.key === view.sort)
+  )
+    throw new Error('Invalid sort');
+}
+
+export function readDeviceView(input: unknown, table: ResearchTable): View {
+  if (typeof input === 'string') {
+    const saved = table.views?.find((item) => item.name === input);
+    if (!saved) throw new Error('Unknown saved view');
+    return saved.view;
+  }
+  const active = v.parse(view, input, { abortEarly: true });
+  checkView(active, table.properties ?? []);
+  return active;
+}
+
 // IDs are local to one file. A replacement never reconciles records by title or ordinal.
 export function readTable(bytes: Uint8Array): ResearchTable {
   const input = parseCatalogueJson(bytes, fileLimit);
@@ -176,27 +209,7 @@ export function readTable(bytes: Uint8Array): ResearchTable {
     properties.some((p) => p.type === 'choice' && !distinct(p.options))
   )
     throw new Error('Duplicate property, choice or view');
-  for (const { view } of views) {
-    checkAnswers(view.where, properties);
-    if (
-      (view.presence?.year && view.year) ||
-      (view.anyMissing && missingFields(view).length < 2) ||
-      keys.some(
-        (key) => view.presence?.[key] && (view.where[key] !== undefined || !properties.some((p) => p.key === key)),
-      )
-    )
-      throw new Error('Invalid presence condition');
-    if (view.group !== 'status' && !properties.some((p) => p.key === view.group && p.type === 'choice'))
-      throw new Error('Invalid group');
-    if (
-      view.sort &&
-      view.sort !== 'title' &&
-      view.sort !== 'year' &&
-      view.sort !== 'status' &&
-      !properties.some((p) => p.key === view.sort)
-    )
-      throw new Error('Invalid sort');
-  }
+  for (const { view } of views) checkView(view, properties);
   const ids = new Set<number>();
   for (const { id, answers } of table.rows) {
     if (answers) checkAnswers(answers, properties);

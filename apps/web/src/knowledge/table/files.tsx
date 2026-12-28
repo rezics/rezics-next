@@ -31,7 +31,7 @@ export function TableFiles({
   copy: TableCopy;
   table: ResearchTable;
   dirty: boolean;
-  replace: (table: ResearchTable) => void;
+  replace: ((table: ResearchTable) => void) | undefined;
   confirm: () => void;
 }) {
   const populated = !!(table.rows.length || table.properties?.length || table.views?.length);
@@ -68,30 +68,34 @@ export function TableFiles({
 
   return (
     <>
-      <input
-        ref={picker}
-        type="file"
-        aria-label={copy.open}
-        hidden
-        accept=".json,application/json"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void open(file);
-        }}
-      />
-      <Button
-        className={knowledgeControl}
-        variant="outline"
-        disabled={reading}
-        onClick={(event) => {
-          trigger.current = event.currentTarget;
-          picker.current?.click();
-        }}
-      >
-        <FolderOpen aria-hidden />
-        {copy.open}
-      </Button>
+      {replace && (
+        <>
+          <input
+            ref={picker}
+            type="file"
+            aria-label={copy.open}
+            hidden
+            accept=".json,application/json"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void open(file);
+            }}
+          />
+          <Button
+            className={knowledgeControl}
+            variant="outline"
+            disabled={reading}
+            onClick={(event) => {
+              trigger.current = event.currentTarget;
+              picker.current?.click();
+            }}
+          >
+            <FolderOpen aria-hidden />
+            {copy.open}
+          </Button>
+        </>
+      )}
       {csv && (
         <Button className={knowledgeControl} variant="outline" disabled={reading} data-action="csv" onClick={csv}>
           <FileSpreadsheet aria-hidden />
@@ -181,7 +185,7 @@ export function TableFiles({
                 className={knowledgeControl}
                 variant={dirty ? 'destructive' : 'default'}
                 onClick={() => {
-                  replace(review.table);
+                  replace?.(review.table);
                   setReview(undefined);
                 }}
               >
