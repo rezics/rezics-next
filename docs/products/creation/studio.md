@@ -223,7 +223,8 @@ prepare and share a chat transcript.
 
 ## Check a returned chapter
 
-Open a saved chapter. Under **Draft actions → Chapter review copy**, note the version.
+Open a saved chapter. Under **Draft actions → Chapter review copy**, select the ID beside
+**Current saved draft** to copy the full version ID. Keep it with the original download.
 Images stay out of the file. To share a description, check its numbered line under
 **Include image descriptions**. If a drawing appears twice, choose each use separately.
 The preview shows the exact wording. Concealed images stay hidden.
@@ -241,6 +242,10 @@ line, edit only the words after ⟦ALT⟧. A hidden block keeps its place as ⟦
 3. Check **Use this paragraph** or **Use this description** only where you want the change.
    Studio skips images that moved, changed or disappeared. **Apply to draft** updates the
    working copy. Undo immediately if necessary. Check it before saving.
+
+If the first line doesn’t match, compare it with the file you sent, including spaces.
+The ID in Studio identifies your open draft. Check the saved version and selected descriptions.
+If the header was edited, ask for the changes on a fresh duplicate of the original download.
 
 A later save ends that comparison. Check an older copy against **Version history →
 Inspect version**. If a suggestion still applies, edit today's text by hand. Avoid restoring
