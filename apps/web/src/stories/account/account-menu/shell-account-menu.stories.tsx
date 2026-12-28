@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { MenuIdentity } from '../../../shell/account-menu-identity';
-import { LocaleNavigationProvider } from '../../../shell/locale-navigation/context';
+import { LocaleNavigationProvider } from '../../../shell/locale-navigation/provider';
 import { AccountMenu } from '../../../shell/shell';
 import { productName } from '../../../shell/product-navigation';
 import { m } from '../../../paraglide/messages.js';

@@ -30,7 +30,7 @@ import { watchDocumentSession } from '../session/query';
 import { isSignedInPath } from '../session/guard';
 import { m } from '../paraglide/messages.js';
 import { ExternalSubjectChannels, subjectPurchaseRegions } from './-subject-purchase';
-import { LocaleNavigationProvider } from '../shell/locale-navigation/context';
+import { LocaleNavigationProvider } from '../shell/locale-navigation/provider';
 import { LibraryApplicationBoundary } from '../session/library-application';
 import { PageVisitBinding } from '../subject/page-visit-binding';
 import { RecentSearchBinding } from '../session/recent-search-binding';
