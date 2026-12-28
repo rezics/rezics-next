@@ -100,6 +100,7 @@ function DateDialog({
   const saving = useRef(false);
   const load = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     live.current = true;
@@ -169,8 +170,21 @@ function DateDialog({
   }
   const label = m.library_goodreads_date_review({ day });
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger render={<Button type="button" variant="outline" disabled={disabled} />}>{label}</DialogTrigger>
+    <Dialog
+      open={open}
+      onOpenChange={changeOpen}
+      onOpenChangeComplete={(shown) => {
+        // Reflow while the dialog is open can put its return target behind phone navigation.
+        if (!shown && current()) trigger.current?.scrollIntoView({ block: 'nearest' });
+      }}
+    >
+      <DialogTrigger
+        ref={trigger}
+        className="scroll-my-24"
+        render={<Button type="button" variant="outline" disabled={disabled} />}
+      >
+        {label}
+      </DialogTrigger>
       <DialogContent
         showCloseButton={false}
         className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-4 wrap-anywhere sm:p-6"
