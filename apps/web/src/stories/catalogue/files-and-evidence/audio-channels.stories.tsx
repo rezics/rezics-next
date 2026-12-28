@@ -9,9 +9,12 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-function chimes(mode: 'original' | 'edit' | 'opposite') {
+function chimes(mode: 'original' | 'edit' | 'opposite' | 'guide-left' | 'guide-right') {
   const rate = 48_000;
-  const frames = mode === 'opposite' ? rate * 2 : rate;
+  const rising = [330, 392, 440, 494];
+  const falling = [294, 262, 247, 220];
+  const parts = mode === 'guide-left' ? [rising, falling] : mode === 'guide-right' ? [falling, rising] : undefined;
+  const frames = mode === 'original' || mode === 'edit' ? rate : rate * 2;
   const bytes = new Uint8Array(44 + frames * 4);
   const wav = new DataView(bytes.buffer);
   const text = new TextEncoder();
@@ -27,11 +30,17 @@ function chimes(mode: 'original' | 'edit' | 'opposite') {
   wav.setUint16(34, 16, true);
   bytes.set(text.encode('data'), 36);
   wav.setUint32(40, bytes.length - 44, true);
+  function note(hz: number, t: number) {
+    return Math.round(16_500 * Math.exp(-12 * t) * Math.sin(2 * Math.PI * hz * t));
+  }
   for (let i = 0; i < frames; i++) {
     const t = (i % (rate / 2)) / rate;
-    const value = Math.round(16_500 * Math.exp(-12 * t) * Math.sin(2 * Math.PI * 330 * t));
-    wav.setInt16(44 + 4 * i, value, true);
-    const right = i >= rate ? -value : mode === 'edit' && i === rate - 1 ? value + 1 : value;
+    const beat = Math.floor((i * 2) / rate);
+    const left = note(parts?.[0]?.[beat] ?? 330, t);
+    let right = parts ? note(parts[1]![beat]!, t) : left;
+    if (mode === 'opposite' && i >= rate) right = -left;
+    if (mode === 'edit' && i === rate - 1) right++;
+    wav.setInt16(44 + 4 * i, left, true);
     wav.setInt16(46 + 4 * i, right, true);
   }
   return new File([bytes], 'chime-' + mode + '.wav', { type: 'audio/wav' });
@@ -60,7 +69,21 @@ export const ListenInMono: StoryObj<typeof meta> = {
     const loaded = { timeout: 15_000 };
     await userEvent.upload(await canvas.findByLabelText(m.asset_tool_file(), {}, loaded), chimes('opposite'));
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_media_loop() }, loaded));
-    await userEvent.click(canvas.getByRole('checkbox', { name: m.asset_media_listen_mono() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_media_mono(), exact: true }));
+  },
+};
+
+export const SplitParts: StoryObj<typeof meta> = {
+  name: 'The rising part changes sides in the second recording',
+  render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=audio" />,
+  play: async ({ canvas }) => {
+    const loaded = { timeout: 15_000 };
+    await userEvent.upload(await canvas.findByLabelText(m.asset_tool_file(), {}, loaded), chimes('guide-left'));
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_media_listen_left() }, loaded));
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_tool_compare() }));
+    const other = within(await canvas.findByRole('region', { name: m.asset_tool_audio() + ' B' }));
+    await userEvent.upload(other.getByLabelText(m.asset_tool_file()), chimes('guide-right'));
+    await userEvent.click(await other.findByRole('button', { name: m.asset_media_listen_right() }, loaded));
   },
 };
 

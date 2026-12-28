@@ -470,7 +470,7 @@ also heard different results on headphones and a phone. Either report is a reaso
 check. A listening device, its settings or the export itself could change the result.
 
 In [Audio player](../../products/creation/assets.md#listen-for-a-missing-part-in-mono)
-loop the stereo transition and toggle **Listen in mono** as it repeats. Check a second export
+loop the transition and compare **Stereo** and **Mono** as it repeats. Check a second export
 in the other pane. In [four test notes](../../../apps/web/src/features/asset-tools/audio/README.md#listen-in-mono)
 only the last two cancel. The number of differing sample pairs cannot predict this.
 Compare with [Audacity's downmix](https://manual.audacityteam.org/man/tracks_menu_mix.html).

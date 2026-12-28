@@ -162,13 +162,26 @@ uses your selection. It records no response. Keep the times separately for your 
 ## Listen for a missing part in mono
 
 In **Audio player**, open a local stereo clip. Select the transition you want to
-check and choose **Loop → Play**. Switch **Listen in mono** on and off while
-it plays. The player averages left and right. A voice or instrument can get much
+check and choose **Loop → Play**. Switch from **Stereo** to **Mono** and back
+while it plays. Mono averages left and right. A voice or instrument can get much
 quieter or disappear. Check the same section in a new export before delivery.
 
 The two waveforms and channel comparison still describe the [original clip](../../../apps/web/src/features/asset-tools/audio/README.md#compare-channels).
-Each pane has its own switch. A new file starts in its original mode. A mono recording
-needs no switch. The preview cannot repair the file or predict a listener's equipment.
+Each pane has its own choice. A new file starts in its original mode. A mono recording
+has no channel choices. The preview cannot repair the file or predict a listener's equipment.
+
+## Practise one part of a split recording
+
+Open a short stereo practice file in **Audio player**. Loop the entrance at normal
+speed. Try **Left only**, then **Right only**. Each sends the selected channel to both
+ears on stereo headphones. Check which one carries your part. Another recording may
+reverse them. Sing with the guide, then switch to the other voices without losing
+your place. **Stereo** restores the original pair.
+
+Try the [two recordings](../../../apps/web/src/features/asset-tools/audio/README.md#play-one-side-in-both-ears)
+with rising and falling notes. Change one pane while the other keeps its choice.
+The player leaves the file alone. A voice mixed into both sides remains audible.
+Use separate stems for independent control of several parts.
 
 ## Keep track of what you use
 

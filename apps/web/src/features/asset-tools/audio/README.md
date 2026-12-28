@@ -46,7 +46,7 @@ decoded sample is zero, the player says so for either format. A quiet nonzero si
 For a [short stereo insert](../../../../../../docs/products/creation/assets.md#listen-for-a-missing-part-in-mono),
 switch the output while the selected passage repeats. The existing gain node uses the
 [speaker downmix](https://www.w3.org/TR/webaudio-1.0/#down-mix) in explicit one-channel mode.
-Each output sample is the mean of the pair. Return to max mode to follow the source again.
+Each output sample is the mean of the pair. **Stereo** restores the source channels in max mode.
 This changes neither the playback source nor its schedule. It needs no second decoded buffer
 or waveform pass. The option belongs to this loaded stereo clip, including when paused.
 
@@ -55,6 +55,21 @@ press Play. Both channels carry four notes. The right channel reverses polarity 
 last two. They cancel in mono even though the two traces have similar peaks.
 Switch back to hear all four on a stereo output. A single changed sample in the other
 story also breaks channel equality but can be inaudible.
+
+## Play one side in both ears
+
+In **The rising part changes sides in the second recording** in the
+[audio stories](../../../stories/catalogue/files-and-evidence/audio-channels.stories.tsx),
+play A and B separately. Both should rise. Switch A to **Right only** to hear
+the falling notes. B should still rise. **Left only** on B now gives the falling notes.
+
+One [splitter](https://developer.mozilla.org/en-US/docs/Web/API/ChannelSplitterNode)
+per playing stereo file can send output 0 or 1 to the destination. The selected
+mono signal reaches both sides of a stereo output through the
+[speaker upmix](https://www.w3.org/TR/webaudio-1.0/#up-mix). Keep the gain in
+max mode so the splitter receives both original channels. Only the output
+connection changes. Speed, level, current source and the scheduled return after
+a pause still belong to the player. A new file resets the choice.
 
 ## Input and analysis limits
 

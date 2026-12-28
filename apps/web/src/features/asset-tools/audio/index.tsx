@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { choiceGridGroupClass, choiceGridItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { Pause, Play, Repeat, RotateCcw } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import { readTrack, selection, type Region, type Track } from './signal';
@@ -40,13 +42,15 @@ export default function AudioTool({ file, locale }: Props) {
 }
 
 type Loop = 'off' | 'continuous' | 'gap';
+type Channel = 'stereo' | 'mono' | 'left' | 'right';
+type Output = { context: AudioContext; gain: GainNode; split: ChannelSplitterNode | null };
 
 function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: number) {
   const [state, setState] = useState<'idle' | 'starting' | 'playing' | 'error'>('idle');
   const [position, setPosition] = useState(0);
   const [volume, setVolume] = useState(65);
-  const [mono, setMono] = useState(false);
-  const output = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
+  const [channel, setChannel] = useState<Channel>('stereo');
+  const output = useRef<Output | null>(null);
   const mark = useRef(0);
   const remaining = useRef(0);
   const ticket = useRef(0);
@@ -79,8 +83,8 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
         const gain = context.createGain();
         // Only explicit mode uses this count. The speaker mix averages a stereo pair.
         gain.channelCount = 1;
-        gain.connect(context.destination);
-        output.current = { context, gain };
+        const split = samples.numberOfChannels === 2 ? context.createChannelSplitter(2) : null;
+        output.current = { context, gain, split };
       }
       output.current.gain.gain.value = volume / 100;
       await output.current.context.resume();
@@ -95,8 +99,21 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
   }, [volume]);
 
   useEffect(() => {
-    if (state === 'playing' && output.current) output.current.gain.channelCountMode = mono ? 'explicit' : 'max';
-  }, [state, mono]);
+    if (state !== 'playing' || !output.current) return;
+    // Change the output after volume control. Leave the source and its next scheduled pass alone.
+    const { context, gain, split } = output.current;
+    gain.channelCountMode = channel === 'mono' ? 'explicit' : 'max';
+    if (split && (channel === 'left' || channel === 'right')) {
+      gain.connect(split);
+      split.connect(context.destination, channel === 'left' ? 0 : 1);
+    } else {
+      gain.connect(context.destination);
+    }
+    return () => {
+      gain.disconnect();
+      split?.disconnect();
+    };
+  }, [state, channel]);
 
   useEffect(() => {
     if (state !== 'playing' || !output.current) return;
@@ -147,7 +164,7 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
       source.disconnect();
     };
   }, [state, region, samples, loop, rate]);
-  return { state, position, seek, toggle, volume, setVolume, mono, setMono };
+  return { state, position, seek, toggle, volume, setVolume, channel, setChannel };
 }
 
 function TimeField({
@@ -249,7 +266,6 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
   const { duration } = samples;
   const [loop, setLoop] = useState<Loop>('off');
   const gapId = useId();
-  const monoId = useId();
   const [rate, setRate] = useState(1);
   const [region, setRegion] = useState<Region>({ start: 0, end: duration });
   const player = usePlayback(samples, region, loop, rate);
@@ -375,12 +391,30 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
           {m.asset_media_reset({}, o)}
         </Button>
         {samples.numberOfChannels === 2 && (
-          <Field orientation="horizontal" className="w-auto gap-2">
-            <Checkbox id={monoId} checked={player.mono} onCheckedChange={(value) => player.setMono(value === true)} />
-            <FieldLabel htmlFor={monoId} className="min-h-11 cursor-pointer">
-              {m.asset_media_listen_mono({}, o)}
-            </FieldLabel>
-          </Field>
+          <ToggleGroup
+            value={[player.channel]}
+            aria-label={m.asset_media_channel({}, o)}
+            variant="outline"
+            spacing={0}
+            className={choiceGridGroupClass}
+            onValueChange={([value]) => {
+              if (value === 'stereo' || value === 'mono' || value === 'left' || value === 'right')
+                player.setChannel(value);
+            }}
+          >
+            <ToggleGroupItem value="stereo" className={choiceGridItemClass}>
+              {m.asset_media_stereo({}, o)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="mono" className={choiceGridItemClass}>
+              {m.asset_media_mono({}, o)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="left" className={choiceGridItemClass}>
+              {m.asset_media_listen_left({}, o)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="right" className={choiceGridItemClass}>
+              {m.asset_media_listen_right({}, o)}
+            </ToggleGroupItem>
+          </ToggleGroup>
         )}
         {loop !== 'off' && (
           <Field orientation="horizontal" className="w-auto gap-2">
