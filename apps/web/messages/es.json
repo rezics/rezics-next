@@ -1871,6 +1871,8 @@
   "book_reader_offline_downloads": "Capítulos descargados",
   "book_reader_offline_empty": "No hay capítulos descargados en este dispositivo.",
   "book_reader_offline_list_failed": "No se pudieron cargar los capítulos descargados.",
+  "book_reader_offline_reconnect": "Vuelve a conectarte a Internet e intenta abrir este capítulo de nuevo.",
+  "book_reader_offline_retry_failed": "No se pudo volver a abrir este capítulo en línea. Inténtalo de nuevo.",
   "book_reader_offline_missing": "Este capítulo no está descargado en este dispositivo.",
   "book_reader_offline_remove": "Eliminar descarga",
   "book_reader_offline_remove_android": "Se quitará el capítulo para quienes usen este sitio en este dispositivo y se borrarán todas las posiciones guardadas en esta copia. El progreso en línea se conserva.",

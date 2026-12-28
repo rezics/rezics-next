@@ -149,6 +149,21 @@ public final class RezicsOfflineBookPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void retryPackagedChapter(PluginCall call) {
+        String origin = bridge.getServerUrl();
+        withDocument(call, origin, document -> {
+            String href = call.getString("href");
+            OfflineChapterStore.Chapter chapter = OfflineChapterStore.parseHref(origin, href);
+            if (call.getData().length() != 1 || chapter == null || !chapter.href().equals(href)
+                || !(getActivity() instanceof MainActivity activity)) {
+                call.resolve(state("unavailable"));
+                return;
+            }
+            call.resolve(state(activity.retryPackagedChapter(document, href)));
+        });
+    }
+
+    @PluginMethod
     public void readExactChapter(PluginCall call) {
         dispatch(call, false, (store, chapter, online) -> {
             if (online) {

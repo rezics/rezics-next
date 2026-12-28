@@ -11,24 +11,36 @@ import { bridgeForNativeHost, isDesktopDownload } from './download-host';
 import { loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
 
 const root = createRoot(document.getElementById('reader')!);
-const reload = () => {
+const reloadDocument = () => {
   const bridge = bridgeForNativeHost();
-  if (bridge?.retryOnline) void bridge.retryOnline().catch(() => {});
+  if (bridge?.retryOnline && isDesktopDownload(bridge)) void bridge.retryOnline().catch(() => {});
   else window.location.reload();
 };
 const controller = new AbortController();
 
-window.addEventListener('online', () => {
-  // Desktop Retry leaves the local library or chapter. A network signal is not that choice.
-  const bridge = bridgeForNativeHost();
-  if (!bridge || !isDesktopDownload(bridge)) reload();
-});
 window.addEventListener('pagehide', () => controller.abort(), { once: true });
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) reload();
+  if (event.persisted) reloadDocument();
 });
 
-function renderVisit(locale: Locale, visit?: Awaited<ReturnType<typeof loadOfflineBookVisit>>) {
+// Reconnecting does not navigate. Android owns the original return to Contents for this exact pin.
+async function retryAndroid(href: string): Promise<'opening' | 'offline' | 'unavailable'> {
+  const bridge = bridgeForNativeHost();
+  if (controller.signal.aborted || !bridge?.retryPackagedChapter || isDesktopDownload(bridge)
+    || href !== location.pathname + location.search) return 'unavailable';
+  try {
+    const result = await bridge.retryPackagedChapter({ href });
+    if (result && typeof result === 'object' && 'state' in result
+      && (result.state === 'offline' || result.state === 'opening')) return result.state;
+  } catch {
+    // Never replace a refused native retry with a reload of the shortened URL.
+  }
+  return 'unavailable';
+}
+
+function renderVisit(locale: Locale, visit?: Awaited<ReturnType<typeof loadOfflineBookVisit>>, href?: string) {
+  const bridge = bridgeForNativeHost();
+  const reload = href && bridge && !isDesktopDownload(bridge) ? () => retryAndroid(href) : reloadDocument;
   root.render(
     <>
       <DownloadedBookChapters
@@ -44,7 +56,8 @@ function renderVisit(locale: Locale, visit?: Awaited<ReturnType<typeof loadOffli
 
 async function openChapter() {
   const { pathname, search } = window.location;
-  if (pathname === '/' && !search && bridgeForNativeHost()?.retryOnline) {
+  const bridge = bridgeForNativeHost();
+  if (pathname === '/' && !search && bridge?.retryOnline && isDesktopDownload(bridge)) {
     const locale = getLocale();
     document.documentElement.lang = locale;
     root.render(<DownloadedBookChapters locale={locale} standalone />);
@@ -64,13 +77,14 @@ async function openChapter() {
     </p>,
   );
 
+  const href = input.success ? offlineChapterHref(input.output) : undefined;
   const visit =
-    input.success && offlineChapterHref(input.output) === pathname + search
+    input.success && href === pathname + search
       ? await loadOfflineBookVisit(input.output, controller.signal)
       : undefined;
   if (controller.signal.aborted) return;
 
-  renderVisit(locale, visit);
+  renderVisit(locale, visit, href);
 }
 
 void openChapter().catch(() => {

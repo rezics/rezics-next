@@ -1871,6 +1871,8 @@
   "book_reader_offline_downloads": "Downloaded chapters",
   "book_reader_offline_empty": "No chapters downloaded on this device.",
   "book_reader_offline_list_failed": "Couldn’t load downloaded chapters.",
+  "book_reader_offline_reconnect": "Reconnect to the internet, then retry this reading.",
+  "book_reader_offline_retry_failed": "Couldn’t reopen this chapter online. Try again.",
   "book_reader_offline_missing": "This chapter is not downloaded on this device.",
   "book_reader_offline_remove": "Remove download",
   "book_reader_offline_remove_android": "This removes the chapter for everyone using this site on this device and erases all places saved in this copy. Online progress stays unchanged.",

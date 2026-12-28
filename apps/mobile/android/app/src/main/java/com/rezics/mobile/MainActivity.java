@@ -265,10 +265,6 @@ public final class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
-        if (bridge != null && offlineReader != null && offlineReader.isServing()
-            && RezicsOfflineBookPlugin.isNetworkValidated(this)) {
-            bridge.getWebView().reload();
-        }
         if (bridge != null && isErrorPage(bridge.getWebView().getUrl()) && downloads == null) {
             showChapterRecovery(bridge.getWebView());
         }
@@ -462,6 +458,25 @@ public final class MainActivity extends BridgeActivity {
         downloadDialog.setOnDismissListener(dialog -> {
             if (downloadDialog == dialog) downloadDialog = null;
         });
+    }
+
+    // Only a gesture in the packaged reader asks to leave the downloaded text.
+    String retryPackagedChapter(String document, String href) {
+        OfflineReaderBootstrap reader = offlineReader;
+        if (reader == null || signInCompletion != null || isFinishing() || !reader.isServing(document)
+            || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return "unavailable";
+        WebView view = bridge.getWebView();
+        if (!document.equals(view.getUrl()) || !document.equals(webOrigin + href)) return "unavailable";
+        String path = links.retryPath(document, readerPathToRetry);
+        if (path == null) return "unavailable";
+        if (!RezicsOfflineBookPlugin.isNetworkValidated(this)) return "offline";
+
+        // A Website retry must reach the normal hosted loader even if connectivity drops again.
+        reader.retire();
+        offlineReader = null;
+        readerPathToRetry = path;
+        view.loadUrl(webOrigin + path);
+        return "opening";
     }
 
     private void retryHostedDocument(WebView view) {

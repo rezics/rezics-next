@@ -11,6 +11,7 @@ export type NativeOfflineBookBridge = DownloadReviewPort & {
   removeExactChapter?(input: { href: string }): Promise<void>;
   onScopeChanged?(listener: () => void): () => void;
   retryOnline?(): Promise<void>;
+  retryPackagedChapter?(input: { href: string }): Promise<unknown>;
   readExactPosition?(input: { href: string; viewer: string }): Promise<unknown>;
   removeExactPosition?(input: { href: string; viewer: string; revision: string }): Promise<unknown>;
   storeExactPosition?(input: {
