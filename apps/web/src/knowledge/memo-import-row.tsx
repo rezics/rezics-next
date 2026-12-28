@@ -220,17 +220,6 @@ export function ReviewedRow({
               });
           }}
         >
-          {result === 'review' && !skipped && (
-            <Button
-              type="button"
-              variant="outline"
-              className={knowledgeControl}
-              disabled={locked}
-              onClick={() => visit.select([row], !state.selected.has(row.number))}
-            >
-              {state.selected.has(row.number) ? m.notes_import_exclude() : m.notes_import_record_new()}
-            </Button>
-          )}
           {!saved && !prior && (
             <Button
               type="button"
@@ -353,17 +342,6 @@ export function ReviewedRow({
           ) : labels ? (
             <MemoLabels value={labels} />
           ) : null}
-          {result === 'review' && !skipped && (
-            <Button
-              type="button"
-              variant="outline"
-              className={knowledgeControl}
-              disabled={locked}
-              onClick={() => visit.select([row], !state.selected.has(row.number))}
-            >
-              {state.selected.has(row.number) ? m.notes_import_exclude() : m.notes_import_record_new()}
-            </Button>
-          )}
           {!saved && !prior && (row.omittedTags || row.invalidPin) && (
             <div className="space-y-1 text-xs text-muted-foreground">
               {row.omittedTags && (
