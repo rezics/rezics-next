@@ -158,7 +158,8 @@ The publication reference stays visible even when the description is missing.
 - Collapse Study to pause or return from Reader with the same round and a hidden
   answer. **Choose cards** reopens the selection. Cancel to resume or start a new
   round with fresh counts. **Back to schedule** ends the selection. Grades already
-  recorded stay in effect. The same interruption limits as missed practice apply.
+  recorded stay in effect. Use [Pause practice](#pause-practice) to save an
+  ungraded round across visits.
 
 [Selection](study-selection.tsx) groups keys by catalogue and publication revision.
 Opening compares references with up to 255 peers per card. Searching scans up to
@@ -222,13 +223,58 @@ Returning from Reader restores the round only for the same reader and deck versi
 Opening Reader from the bookmark list or a comparison returns there with the round
 paused. Reopen **Study cards** to resume with the answer hidden. If another tab changed
 the deck, refresh to review the new schedule. Closing Account bookmarks, choosing a
-different study card from the directory, reloading or changing readers ends the round.
+different study card from the directory, reloading or changing readers ends the
+in-memory round. A deliberate pause remains available to its owner.
 
 The [round](study-practice.tsx) keeps its selection and progress in memory. Starting sorts
 at most 256 matching cards in O(n log n). Each step scans or copies at most that many keys.
 The first miss beyond the visible directory page costs no extra directory or chapter read
 to include. Only an explicit reveal or repair requests an excerpt.
 [Why use miss counts?](../../../../../docs/research/product-visits/relearn.md)
+
+## Pause practice
+
+Use **Pause practice** before leaving **Practice all** or **Practice missed
+cards**. It saves one ungraded round for this account in this browser for seven
+days and returns to the schedule. A new round asks before replacing a saved
+one. **Grade due** and ordinary review still use the schedule. Neither can
+be paused this way.
+
+1. Open **Study cards** again, including after reloading. Check how many cards
+   remain, how many are marked, the next question, its publication reference
+   and the expiry time. A bookmark reference distinguishes two cards in the
+   same publication.
+2. **Resume practice** returns to that position with the answer hidden. It
+   keeps the original order even if you have graded a card elsewhere in Study.
+   **Show passage** checks access again. A missing bookmark can be marked for
+   later or repaired as usual. When only marked cards remain, use **Revisit
+   marked cards** to start that pass in order.
+3. Pause again to keep new progress. There is no automatic save. Leaving a
+   resumed round early keeps the last explicit pause. **Back to schedule**
+   warns before dropping progress. Closing the page or switching accounts
+   without pausing loses unsaved steps.
+4. Finish the resumed round including marked cards to clear the pause. You can
+   also confirm **Discard paused practice**. Neither action deletes questions,
+   grades or saved sets.
+
+Changing a pending question, choosing a different answer range or removing the
+card drops that key from the saved round. Study reports the skipped count. An
+undo or a newly created card at the same bookmark cannot silently add the key
+back. If no members remain, discard the pause or replace it. A saved set keeps
+its own membership rules. Resume never reconstructs a selection from a name.
+
+The [local deck](study-deck.ts) stores two ordered lists with at most 256 distinct
+keys between them, the round size, skipped count and expiry. It adds no text,
+finished keys, set name, source details, grades or holds to the pause. Neither
+transfer file includes it. This is private browser storage. Avoid shared profiles
+and expect clearing site data to erase the deck. Expiry uses the device clock.
+The next deck access removes an expired pause when storage allows.
+
+[Pause and resume](study-break.tsx) each require one fresh directory admission
+and the same local deck version. A failed pause leaves the current round and
+the previous save intact. Check site storage and retry before leaving. If a
+different tab changed the deck, reload to see its version. Only **Show passage**
+or an explicit edit or repair needs the source. [Why keep one position?](../../../../../docs/research/product-visits/studybreak.md)
 
 ## Transfer cards
 
