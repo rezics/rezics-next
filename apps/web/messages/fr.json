@@ -1269,7 +1269,7 @@
   "benchmark_file_omit": "Omettre les exigences indisponibles",
   "benchmark_file_note": "Enregistrer la note de ce fichier",
   "benchmark_file_invalid": "Choisissez une fiche de décision REZICS (.json) de 16 Kio maximum.",
-  "benchmark_file_duplicate": "Cette paire de versions est déjà enregistrée. Ouvrez-la dans les fiches enregistrées. Rien n’a été remplacé.",
+  "benchmark_file_duplicate": "Cette paire de versions est déjà enregistrée. Rien n’a été remplacé.",
   "benchmark_file_missing": "Les rapports publics disponibles ne permettent pas de vérifier les deux versions. Réessayez plus tard.",
   "benchmark_record_review": "Exporter la décision",
   "benchmark_record_title": "Relevé de décision",

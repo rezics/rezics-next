@@ -2,7 +2,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -96,10 +96,8 @@ function Transfer({ accountId, store }: Props) {
   }, [review, error, message]);
 
   async function check(source: File | Sheet, previous?: Review) {
-    if (request.current || !store.current()) {
-      if (!store.current()) stale();
-      return;
-    }
+    if (request.current) return;
+    if (!store.current()) return stale();
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
@@ -149,15 +147,12 @@ function Transfer({ accountId, store }: Props) {
   const missing = review?.scopes.includes(undefined);
   const full = store.sheets.length >= sheetLimit;
   return (
-    <div className="grid min-w-0 gap-3 wrap-anywhere">
+    <div className="grid min-w-0 gap-2 wrap-anywhere sm:gap-3">
       {busy ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : review ? (
         <>
-          <p tabIndex={-1} ref={heading} className="font-semibold">
-            {review.incoming ? m.benchmark_file_add() : m.benchmark_file_download()}
-          </p>
-          <Observations {...review} />
+          <Observations {...review} heading={heading} />
           {missing && (
             <Field orientation="horizontal">
               <Checkbox id={omitId} checked={omit} onCheckedChange={setOmit} />
@@ -173,7 +168,7 @@ function Transfer({ accountId, store }: Props) {
                 </FieldLabel>
               </Field>
               {include && (
-                <blockquote className="border-s-2 ps-3 whitespace-pre-wrap">
+                <blockquote className="border-s-2 ps-3 whitespace-pre-wrap [unicode-bidi:plaintext]">
                   <bdi>{review.sheet.note}</bdi>
                 </blockquote>
               )}
@@ -233,14 +228,14 @@ function Transfer({ accountId, store }: Props) {
 
 const number = (n: number) => n.toLocaleString(getLocale(), { maximumSignificantDigits: 17 });
 
-function Observations({ sheet: { pair, rows }, scopes }: Review) {
+function Observations({ sheet: { pair, rows }, scopes, heading }: Review & { heading: Ref<HTMLParagraphElement> }) {
   const reports = scopes.flatMap((scope) => scope?.reports ?? []);
   const ids = [...new Set([...pair, ...reports.map((r) => r.subjectId)])];
   const labels = useSubjectLabels(ids);
   const peers = reports.map((r) => r.id);
   return (
     <>
-      <div className="grid min-w-0 gap-1 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-2 items-start gap-3">
         {pair.map((id, i) => (
           <div key={id} className="flex min-w-0 flex-wrap items-center gap-x-2">
             <strong>
@@ -250,9 +245,14 @@ function Observations({ sheet: { pair, rows }, scopes }: Review) {
           </div>
         ))}
       </div>
-      <p className={help}>{m.benchmark_file_order()}</p>
+      <p ref={heading} tabIndex={-1} className={help}>
+        <strong className="text-foreground">
+          {m.benchmark_sheet_rows()} · {scopes.filter(Boolean).length}/{rows.length}
+        </strong>{' '}
+        {m.benchmark_file_order()}
+      </p>
       <ol
-        className="grid min-w-0 max-h-[40dvh] divide-y overflow-auto overscroll-contain border-y text-sm"
+        className="grid min-w-0 max-h-[29dvh] divide-y overflow-auto sm:max-h-[40dvh] border-y text-sm"
         tabIndex={0}
         aria-label={m.benchmark_sheet_rows()}
       >
@@ -279,9 +279,11 @@ function Observations({ sheet: { pair, rows }, scopes }: Review) {
                       number(facts.target) +
                       ' ' +
                       facts.first.unit
-                    : facts.eligible
-                      ? m.benchmark_record_no_target()
-                      : m.benchmark_record_withheld()}
+                    : !facts.eligible
+                      ? [item.target === null ? '' : number(item.target), m.benchmark_record_withheld()]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : m.benchmark_record_no_target()}
                 </span>
               </div>
               {facts.changed && <p>{m.benchmark_sheet_changed()}</p>}
@@ -296,6 +298,7 @@ function Observations({ sheet: { pair, rows }, scopes }: Review) {
                   {facts.conflict ? m.benchmark_conflicting() : facts.unresolved && m.benchmark_report_unresolved()}
                 </p>
               )}
+              {facts.complete && facts.comparable && facts.split && <p>{m.benchmark_release_split()}</p>}
               {facts.reversed && <p>{m.benchmark_release_reversed()}</p>}
               {facts.rows.map(({ report, a, b }) => (
                 <div key={report.id} className="grid min-w-0 gap-1">

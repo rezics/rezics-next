@@ -1269,7 +1269,7 @@
   "benchmark_file_omit": "Omitir requisitos no disponibles",
   "benchmark_file_note": "Guardar la nota de este archivo",
   "benchmark_file_invalid": "Elige una hoja de decisión de REZICS (.json) de hasta 16 KiB.",
-  "benchmark_file_duplicate": "Ya guardaste este par de versiones. Ábrelo en las hojas guardadas. No se reemplazó nada.",
+  "benchmark_file_duplicate": "Ya guardaste este par de versiones. No se reemplazó nada.",
   "benchmark_file_missing": "Los informes públicos disponibles no permiten verificar ambas versiones. Inténtalo más tarde.",
   "benchmark_record_review": "Exportar decisión",
   "benchmark_record_title": "Registro de la decisión",
