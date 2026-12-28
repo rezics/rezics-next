@@ -12,14 +12,17 @@ import { m } from '../paraglide/messages.js';
 import { downloadLocalBlob } from '../shell/local-download';
 import { applyWriting, captureWriting, readWriting, reviewWriting, type WritingFile } from './draft-file';
 import type { KnowledgePrivateHead } from './private-knowledge';
+import { useWritingReview } from './note-autosave';
 import { knowledgeControl } from './workspace';
 
 type Writing = Pick<KnowledgePrivateHead, 'title' | 'body'>;
 type Props = {
+  reviewing?: (value: boolean) => void;
   head: KnowledgePrivateHead;
   draft: Parameters<typeof captureWriting>[1];
   locale: string;
   clean: boolean;
+  disabled?: boolean;
   requireUnshared: boolean;
   check: (file: WritingFile, current: () => boolean) => Promise<Writing | 'invalid' | 'changed' | 'unavailable'>;
   apply: (writing: Writing, first: string | undefined, guarded: boolean) => boolean;
@@ -48,6 +51,7 @@ function Passage({ parts, run }: { parts: DocumentNode[]; run: number }) {
 export function DraftRecovery(props: Props) {
   const options = { locale: props.locale as never };
   const [open, setOpen] = useState(false);
+  useWritingReview(open, props.reviewing);
   const opener = useRef<HTMLButtonElement>(null);
   const applied = useRef(false);
   const title = m.noterescue_open({}, options);
@@ -55,6 +59,7 @@ export function DraftRecovery(props: Props) {
     <>
       <Button
         ref={opener}
+        disabled={props.disabled}
         type="button"
         variant="link"
         className={knowledgeControl + ' px-0'}

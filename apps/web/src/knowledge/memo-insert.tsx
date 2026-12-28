@@ -15,9 +15,11 @@ import type { MemoPosition } from './memo-return';
 import { MemoCaptureTimes, memoDate, MemoRows } from './memo-list';
 import { savedMemoText, selectedMemoBody } from './memo-selection';
 import type { NotebookMemoReader } from './memo-source';
+import { useWritingReview } from './note-autosave';
 import { knowledgeControl } from './workspace';
 
 type Props = {
+  reviewing?: (value: boolean) => void;
   locale: string;
   reader: NotebookMemoReader;
   passage?: ReturnType<typeof useMemoPassage>;
@@ -41,6 +43,7 @@ type Props = {
 
 export function InsertSavedMemo(props: Props) {
   const [open, setOpen] = useState(false);
+  useWritingReview(open, props.reviewing);
   const [addedId, setAddedId] = useState<string>();
   const added = !!addedId && props.draft?.doc.content?.at(-1)?.attrs?.id === addedId;
   const [position, remember] = useState<MemoPosition>();

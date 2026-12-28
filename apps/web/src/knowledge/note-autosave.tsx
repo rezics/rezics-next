@@ -56,6 +56,15 @@ export function useAutosaveDestination(
   return checked && checked.key === key ? checked.destination : undefined;
 }
 
+// These dialogs review a specific draft and revision. Do not change their base under them.
+export function useWritingReview(open: boolean, reviewing?: (value: boolean) => void) {
+  useLayoutEffect(() => {
+    if (!open || !reviewing) return;
+    reviewing(true);
+    return () => reviewing(false);
+  }, [open, reviewing]);
+}
+
 export function NoteAutosave({
   label,
   enabled,

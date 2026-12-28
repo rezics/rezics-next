@@ -929,6 +929,7 @@ function PrivateKnowledgeEditor({
   // Keep the restriction through Undo/Redo, conflicts, recovery and successive saves of this visit.
   const [privateRevision, setPrivateRevision] = useState(false);
   const [autosave, setAutosave] = useState(true);
+  const [reviewingWriting, setReviewingWriting] = useState(false);
   // Restored or reconciled writing requires one deliberate revision, even after another edit.
   const [explicitSave, setExplicitSave] = useState(false);
   const [saveReview, setSaveReview] = useState<DocumentDraft | null>(null);
@@ -2174,7 +2175,7 @@ function PrivateKnowledgeEditor({
       !!selectedNotebook ||
       editorPending);
   const savedDraft = useMemo(() => acknowledgedDraft ?? (head && copyDraft(head)), [acknowledgedDraft, head]);
-  const changed = !sameDraft(draft, savedDraft);
+  const changed = useMemo(() => !sameDraft(draft, savedDraft), [draft, savedDraft]);
   const resumeDirty =
     (address.kind === 'resume' || !!createdAddress) &&
     !!head &&
@@ -3118,6 +3119,7 @@ function PrivateKnowledgeEditor({
   const canReplay = !!revisionIntent && !pending && !publicationBusy && !lifecycle.locked;
   const showRevisionFailure = !['idle', 'pending', 'acknowledged'].includes(revisionState);
   const readbackIssue = !!revisionReceipt && !['preparing', 'ready'].includes(readbackState);
+  const showAutosave = liveDestination && !showRevisionFailure && !readbackIssue;
   const showHistory =
     access.history !== 'denied' &&
     (!access.collaborationRole || !!(requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId));
@@ -3172,6 +3174,9 @@ function PrivateKnowledgeEditor({
     !requiresHeadReview &&
     (!revisionReceipt || readbackState === 'ready');
   const canRestoreVersion = !dirty && canRestoreDraft;
+  const canOpenRecovery =
+    !editingReference && !editorPending && !readBusy && !lifecycle.locked &&
+    !transferLocked && !publicationBusy && !pending && (dirty || canRestoreVersion);
   const recovery: ParagraphRecovery | undefined =
     canRestoreDraft && !pending && !access.collaborationRole && head.sha256 && !referenceIssues(draft).length
       ? {
@@ -3478,16 +3483,16 @@ function PrivateKnowledgeEditor({
             className="sticky top-[var(--shell-header-height,0px)] z-10 justify-between gap-1 border-b border-border bg-background py-1"
           >
             <div
-              className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${(versionRestored === 'paragraph' || versionRestored === 'file') ? 'max-sm:basis-full' : ''}`}
+              className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${showAutosave ? 'min-h-10 basis-full' : 'basis-24'} ${(versionRestored === 'paragraph' || versionRestored === 'file') ? 'max-sm:basis-full' : ''}`}
             >
               {fromPassage && returnLink}
-              {liveDestination && !showRevisionFailure && !readbackIssue && (
+              {showAutosave && (
                 <NoteAutosave
                   label={m.knowledge_autosave({}, options)}
                   enabled={autosave}
                   toggle={setAutosave}
                   draft={dirty ? draft : null}
-                  ready={canSave}
+                  ready={canSave && !reviewingWriting}
                   save={() => {
                     if (currentPassage()) void submitRevision(undefined, liveDestination);
                   }}
@@ -3511,17 +3516,17 @@ function PrivateKnowledgeEditor({
                   ref={saveStatus}
                   tabIndex={-1}
                   role="status"
-                  className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}
+                  className={`min-w-0 text-sm ${showAutosave ? 'flex-1 basis-32' : 'flex-auto'} ${dirty ? 'font-medium' : 'text-muted-foreground'}`}
                 >
                   {status}
                 </p>
               )}
               {!access.collaborationRole && head.sha256 && access.revise === 'available' &&
-                access.read === 'available' && !editingReference && !editorPending && !readBusy &&
-                !lifecycle.locked && !transferLocked && !publicationBusy && !pending &&
-                !section && (dirty || canRestoreVersion) && (
+                access.read === 'available' && !section && (showAutosave || canOpenRecovery) && (
                   <DraftRecovery
                     key={head.revisionId}
+                    disabled={!canOpenRecovery}
+                    reviewing={setReviewingWriting}
                     head={head}
                     draft={draft}
                     locale={locale}
@@ -3583,10 +3588,11 @@ function PrivateKnowledgeEditor({
             {readOnly ? (
               <span className="text-sm text-muted-foreground">{m.knowledge_collaboration_read_only({}, options)}</span>
             ) : (
-              <div className="flex min-w-0 flex-wrap gap-2">
+              <div className={`flex min-w-0 flex-wrap gap-2 ${showAutosave ? 'ms-auto' : ''}`}>
                 {target && access.memoReader && !preview && (
                   <InsertSavedMemo
                     key={JSON.stringify([access.memoReader.key, head.revisionId])}
+                    reviewing={setReviewingWriting}
                     reader={access.memoReader}
                     locale={locale}
                     target={target}
@@ -3601,6 +3607,7 @@ function PrivateKnowledgeEditor({
                 {target && !preview && (
                   <PasteConnectClips
                     key={JSON.stringify(['connect', head.revisionId, head.placement])}
+                    reviewing={setReviewingWriting}
                     locale={locale}
                     target={target}
                     title={draft.title}
