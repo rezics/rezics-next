@@ -45,8 +45,18 @@ edit the observation and read any available side.
 
 Clear the note and save to keep just the positions. Confirming **Delete** removes
 the selected pair and its note. Clearing browser data removes all local pairs.
-Use a trusted browser profile. Pairs do not sync or enter Study, a shared notebook,
-a bookmark export or the account archive.
+Pairs stay separate from Study, passage notes and bookmark exports.
+
+In **Account bookmarks**, choose **Comparison notes → Sync with account**
+and **Enable sync** on each trusted device to include existing pairs. Sync
+keeps the order, both saved references and optional wording. A pair without
+a note still counts. No source text goes with it. **Find a pair or note**
+searches the local copy. You can enable sync before saving your first pair.
+
+Wait for **Synced** before switching browsers. Deleting a pair or replacing
+its wording also syncs. If both copies changed, **Review changes** offers
+a choice for that pair. Copy any unsaved wording before reloading an editor.
+[How sync treats edits and deletions](../../../../../docs/research/product-visits/syncstudy.md)
 
 ## Take pairs to another browser
 

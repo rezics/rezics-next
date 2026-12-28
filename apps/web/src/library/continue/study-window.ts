@@ -17,7 +17,7 @@ export function sameRange(left?: StudyRange, right?: StudyRange) {
   return left?.start === right?.start && left?.end === right?.end && left?.fingerprint === right?.fingerprint;
 }
 
-// Require a new admitted section even on retry. Search words, end position and saved fingerprint stay local.
+// Require a new admitted section even on retry. Only the chosen range and fingerprint belong to a saved card, never its search terms or answer text.
 export function studyAnswer(result: PassageResult, range?: StudyRange): PassageResult {
   if (result.state !== 'answer') return result;
   const { excerpt, section } = result;
