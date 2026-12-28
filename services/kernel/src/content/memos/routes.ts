@@ -55,6 +55,9 @@ const edit = t.Object(
     expectedVersionId: uuid,
     body: t.Optional(snapshot),
     link: t.Optional(link),
+    relation: t.Optional(
+      t.Union([t.Object({ add: uuid, expectedTargetVersionId: uuid }, closed), t.Object({ remove: uuid }, closed)]),
+    ),
     ...changes,
   },
   { ...closed, minProperties: 2 },
@@ -69,12 +72,22 @@ const listQuery = t.Object(
 const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
 const searchQuery = t.Object(
   {
+    relations: t.Optional(
+      t.Object(
+        {
+          memoId: uuid,
+          direction: t.Union([t.Literal('outgoing'), t.Literal('incoming')]),
+        },
+        closed,
+      ),
+    ),
     tagLookup: t.Optional(
       t.Object({ prefix: t.String({ maxLength: MEMO_TAG_LENGTH }), after: t.Optional(tag) }, closed),
     ),
     dayBounds: t.Optional(t.Array(instant, { minItems: 2, maxItems: 32 })),
     q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
     tag: t.Optional(tag),
+    tasks: t.Optional(t.Union([t.Literal('open'), t.Literal('done'), t.Literal('any')])),
     pinned: t.Optional(t.Boolean()),
     from: t.Optional(instant),
     until: t.Optional(instant),
@@ -90,6 +103,7 @@ const summary = t.Object(
     ...saved.properties,
     ...receipt.properties,
     ...organization,
+    checklist: t.Optional(t.Object({ total: t.Integer({ minimum: 1 }), open: t.Integer({ minimum: 0 }) }, closed)),
     createdAt: t.String(),
     originalCapturedAt: t.Union([instant, t.Null()]),
     deletedAt: nullableText,
@@ -173,6 +187,17 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
             {
               ...page(summary).properties,
               examined: t.Integer({ minimum: 0, maximum: MEMO_SEARCH_WINDOW }),
+              relations: t.Optional(
+                t.Object(
+                  {
+                    versionId: uuid,
+                    items: t.Array(t.Object({ relationId: uuid, memo: t.Union([summary, t.Null()]) }, closed), {
+                      maxItems: KNOWLEDGE_PAGE_LIMIT,
+                    }),
+                  },
+                  closed,
+                ),
+              ),
               tagPage: t.Optional(
                 t.Object({ labels: t.Array(tag, { maxItems: MEMO_TAG_PAGE }), more: t.Boolean() }, closed),
               ),
