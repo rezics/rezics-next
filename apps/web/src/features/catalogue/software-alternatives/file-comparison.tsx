@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useEffect } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import {
   Facts,
@@ -25,9 +26,10 @@ type Props = {
   returnTo: string;
   decide: FileDecision;
   restore: () => void;
+  withdraw: (id: string) => void;
 };
 
-function proof(target: ReleaseDestination, pick: Picked) {
+function sameAssociation(target: ReleaseDestination, pick: Picked) {
   return target.id === pick.id && target.evidence.some((row) => row.id === pick.statement);
 }
 
@@ -39,13 +41,11 @@ function Column({
   terms,
   locale,
   returnTo,
-  changed,
 }: Pick<Props, 'terms' | 'locale' | 'returnTo'> & {
   title: string;
   target: ReleaseDestination;
   peers: string[];
   reading: ReturnType<typeof useFileFacts>;
-  changed?: boolean | undefined;
 }) {
   const o = { locale: locale as never };
   const { details, busy, retry, query } = reading;
@@ -67,11 +67,6 @@ function Column({
       ) : (
         <>
           <FileIdentity target={target} peers={peers} compared locale={locale} returnTo={returnTo} />
-          {changed && (
-            <p role="status" className="font-medium">
-              {m.software_choice_updated({}, o)}
-            </p>
-          )}
           {terms.map((term, i) => (
             <p key={i}>
               <bdi>{term}</bdi> ·{' '}
@@ -88,27 +83,42 @@ function Column({
 }
 
 function Readings({ previous, ...props }: Props & { previous: ReleaseDestination }) {
-  const { scope, prior, proposed, locale, terms, returnTo, decide } = props;
+  const { scope, prior, proposed, locale, terms, returnTo, decide, withdraw } = props;
   const o = { locale: locale as never };
   const left = useFileFacts(scope, previous, { locale });
   const right = useFileFacts(scope, proposed, { locale });
+  useEffect(() => {
+    if (left.removed) withdraw(prior.id);
+    if (right.removed) withdraw(proposed.id);
+  }, [left.removed, right.removed, prior.id, proposed.id, withdraw]);
   const peers = [prior.id, proposed.id];
   const shared = { locale, terms, returnTo, peers };
   const changed =
-    prior.revisions && (prior.revisions.release !== scope.revision || prior.revisions.file !== left.details?.revision);
+    left.details &&
+    prior.revisions &&
+    (prior.revisions.release !== scope.revision || prior.revisions.file !== left.details.revision);
   return (
     <>
+      {changed && (
+        <p role="status" className="mb-2 font-medium">
+          {m.software_choice_updated({}, o)}
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Column {...shared} title={m.software_choice_saved({}, o)} target={previous} reading={left} changed={changed} />
+        <Column {...shared} title={m.software_choice_saved({}, o)} target={previous} reading={left} />
         <Column {...shared} title={m.software_choice_proposed({}, o)} target={proposed} reading={right} />
       </div>
-      {left.details && right.details && decide(proposed, right.details, peers)}
+      {left.details && right.details ? (
+        decide(proposed, right.details, peers)
+      ) : (
+        <p className="py-3 text-muted-foreground">{m.software_files_requirements({}, o)}</p>
+      )}
     </>
   );
 }
 
 function Matches({ targets, ...props }: Props & { targets: ReleaseDestination[] }) {
-  const saved = targets.find((target) => proof(target, props.prior));
+  const saved = targets.find((target) => sameAssociation(target, props.prior));
   return saved && props.sameRelease ? (
     <Readings {...props} previous={saved} />
   ) : (
