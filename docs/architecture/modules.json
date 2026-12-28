@@ -911,7 +911,7 @@
       "owner": "content",
       "paths": ["services/kernel/src/content/application/**"],
       "publicEntries": ["services/kernel/src/content/application/index.ts"],
-      "allowedDependencies": ["kernel-content-contract", "kernel-content-core"],
+      "allowedDependencies": ["document-schema", "kernel-content-contract", "kernel-content-core"],
       "capabilities": ["content-use-cases"]
     },
     {
@@ -1138,6 +1138,7 @@
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
+        "document-schema",
         "filter",
         "geo-contract",
         "kernel-access",
@@ -2200,6 +2201,7 @@
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
+        "document-schema",
         "operations-resource",
         "client",
         "composition",
@@ -3601,7 +3603,7 @@
         "@rezics/conversion/wikidata",
         "@rezics/conversion/cross-media-entities"
       ],
-      "allowedDependencies": ["definitions", "definitions-compiler", "document"],
+      "allowedDependencies": ["definitions", "definitions-compiler", "document-schema"],
       "capabilities": ["source-conversion"]
     },
     {
@@ -3714,7 +3716,7 @@
         "@rezics/definitions/rating-target",
         "@rezics/definitions/vndb-work-tag-snapshot"
       ],
-      "allowedDependencies": ["document"],
+      "allowedDependencies": ["document-schema"],
       "capabilities": ["definitions"]
     },
     {
@@ -3769,10 +3771,26 @@
       "id": "document-schema",
       "kind": "contract",
       "owner": "web",
-      "paths": ["packages/document/src/schema-builders.ts", "packages/document/src/benchmark-fields.ts"],
-      "publicEntries": ["packages/document/src/schema-builders.ts", "packages/document/src/benchmark-fields.ts"],
+      "paths": [
+        "packages/document/src/schema-builders.ts",
+        "packages/document/src/benchmark-fields.ts",
+        "packages/document/src/snapshot.ts",
+        "packages/document/src/atlas-reference.ts",
+        "packages/document/src/published-schema.ts",
+        "packages/document/src/schema.ts",
+        "packages/document/src/subject-boards.ts",
+        "packages/document/src/subject-maps.ts",
+        "packages/document/src/table-map-budget.ts",
+        "packages/document/src/types.ts"
+      ],
+      "publicEntries": [
+        "packages/document/src/schema-builders.ts",
+        "packages/document/src/benchmark-fields.ts",
+        "@rezics/document/snapshot",
+        "packages/document/src/atlas-reference.ts"
+      ],
       "allowedDependencies": [],
-      "capabilities": []
+      "capabilities": ["document-snapshot"]
     },
     {
       "id": "benchmark-reports",
@@ -3801,7 +3819,15 @@
         "packages/document/src/schema-builders.ts",
         "packages/document/src/benchmark-fields.ts",
         "packages/document/src/benchmark-reports.ts",
-        "packages/document/src/benchmark-tasks.ts"
+        "packages/document/src/benchmark-tasks.ts",
+        "packages/document/src/snapshot.ts",
+        "packages/document/src/atlas-reference.ts",
+        "packages/document/src/published-schema.ts",
+        "packages/document/src/schema.ts",
+        "packages/document/src/subject-boards.ts",
+        "packages/document/src/subject-maps.ts",
+        "packages/document/src/table-map-budget.ts",
+        "packages/document/src/types.ts"
       ],
       "publicEntries": [
         "@rezics/document",

@@ -2,15 +2,16 @@
 import MarkdownIt from 'markdown-it';
 import { Schema } from 'prosemirror-model';
 import { defaultMarkdownParser, MarkdownParser } from 'prosemirror-markdown';
-import { normalizeDocument, withDocumentIds } from './snapshot.ts';
+import { withDocumentIds } from './input.ts';
 import {
   documentVersion,
+  normalizeDocument,
   type DocumentMark,
   type DocumentNode,
   type DocumentProfile,
   type DocumentSnapshot,
   type JsonValue,
-} from './types.ts';
+} from './snapshot.ts';
 
 const nodeNames: Record<string, string> = {
   bullet_list: 'bulletList',

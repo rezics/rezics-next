@@ -1,4 +1,4 @@
-import { previewUploads } from '@rezics/document';
+import { previewUploads } from '@rezics/document/snapshot';
 import {
   READING_PAGE_DOCUMENT_LIMIT,
   READING_PAGE_DOCUMENT_MEDIA_LIMIT,

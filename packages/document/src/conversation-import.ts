@@ -6,7 +6,8 @@ import {
   type ConversationParticipant,
 } from './conversation.ts';
 import { fromConversationMarkdown } from './markdown.ts';
-import { fromPlainText, normalizeDocument, type DocumentNode, type DocumentSnapshot } from './snapshot.ts';
+import { fromPlainText } from './input.ts';
+import { normalizeDocument, type DocumentNode, type DocumentSnapshot } from './snapshot.ts';
 
 type Row = Record<string, unknown>;
 type Speaker = Pick<ConversationParticipant, 'kind' | 'displayName'> & { key: string };

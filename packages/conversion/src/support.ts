@@ -3,7 +3,12 @@ import canonicalize from 'canonicalize';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { FIELD_GROUPS, SourceSchema, type FieldGroup, type Source } from '@rezics/definitions/bulk';
 import { checkMediaImportRequest } from '@rezics/definitions/media-import';
-import { documentVersion, normalizeDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import {
+  documentVersion,
+  normalizeDocument,
+  serializeDocument,
+  type DocumentSnapshot,
+} from '@rezics/document/snapshot';
 import type { SourceVocabularyRequest } from './source-vocabulary.ts';
 
 /** Immutable caller configuration; resolutions and media IDs confer no authority. */

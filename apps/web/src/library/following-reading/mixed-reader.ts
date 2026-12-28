@@ -4,7 +4,7 @@ import {
   type KernelClient,
   type PublicationThreadsResponse,
 } from '@rezics/client';
-import { checkDocument } from '@rezics/document';
+import { checkDocument } from '@rezics/document/snapshot';
 import { discussionCursor, realmPlace } from '../../community/realm-community/discussion-address';
 import { documentExcerpt } from '../../features/pages/document-excerpt';
 import { problemCode } from '../../kernel/problem-code';

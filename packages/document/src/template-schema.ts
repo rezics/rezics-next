@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Static } from 'typebox/type';
-import { documentJsonSchema } from './published-schema.ts';
 import * as t from './schema-builders.ts';
 import {
   boardDefinition,
@@ -8,8 +7,9 @@ import {
   subjectBoardSchema,
   subjectDefinition,
   subjectPreviewSchema,
-} from './subject-boards.ts';
-import type { DocumentSnapshot } from './types.ts';
+  documentJsonSchema,
+  type DocumentSnapshot,
+} from './snapshot.ts';
 
 const closed = { additionalProperties: false };
 export const templateFieldLimit = 32;
