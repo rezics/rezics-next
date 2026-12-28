@@ -192,9 +192,14 @@ export const CopyDraftNavigation = forwardRef<
           finalFocus={restoreFocus}
           className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto wrap-anywhere"
         >
-          <AlertDialogHeader>
+          <AlertDialogHeader aria-live="polite" aria-atomic="true">
             <AlertDialogTitle>{protection && title[protection]()}</AlertDialogTitle>
-            <AlertDialogDescription>{description}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {description}
+              {(protection === 'uncertain' || protection === 'loan') && (
+                <> {m.library_copy_draft_navigation_recovery()}</>
+              )}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="min-w-0 flex-col sm:flex-wrap">
             <AlertDialogCancel ref={stayButton} variant="default" className="ui-control" onClick={stay}>
