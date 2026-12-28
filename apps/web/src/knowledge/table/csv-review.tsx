@@ -131,7 +131,8 @@ export function CsvReview({
               setJump(true);
             }}
           >
-            {words.first} {first + 1} · 1/{issues.length}
+            {words.first} {first + 1}
+            {sources && ` · ${memo.memo} ${sources[first]!.number}`} · 1/{issues.length}
           </Button>
         )}
         <Button className={knowledgeControl} disabled={!canApply} onClick={apply}>
