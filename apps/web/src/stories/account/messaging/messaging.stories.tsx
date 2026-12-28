@@ -91,7 +91,7 @@ function meetingHistory(): Message[] {
     ['note-copy', newContact, 'My edition starts a page earlier.'],
   ];
   return Array.from({ length: 50 }, (_, index) => {
-    const [id, author, body] = entries[index] ?? [
+    const [id, author, body]: [string, Recipient, string] = entries[index] ?? [
       `page-${index}`,
       index % 2 ? sonja : amber,
       `Page ${52 - index}, paragraph ${1 + (index % 3)} — ${index % 2 ? 'Check the translation.' : 'Read this part aloud.'}`,
@@ -944,6 +944,16 @@ export const FindInLoadedHistory: Story = {
     await expect(current()).toBeNull();
     await waitFor(() => inHistory(within(viewport).getByText(groupMessage)));
     await expect(input).toHaveValue('chapter');
+    const from = page.getByRole('combobox', { name: m.rwdmfind_from() });
+    await chooseSelectOptionByName(from, m.messaging_chat_self());
+    await expect(page.getByText(m.rwdmfind_count({ count: 1 }))).toBeVisible();
+    await userEvent.click(next);
+    await expect(row()).toBe(original);
+    await chooseSelectOptionByName(from, 'Sonja @sonja');
+    await expect(current()).toBeNull();
+    await userEvent.click(next);
+    await expect(row()).toHaveAttribute('data-message-id', 'reading-plan');
+    await chooseSelectOptionByName(from, m.rwdmfind_anyone());
     await userEvent.clear(input);
     await userEvent.type(input, 'tomorrow');
     await expect(page.getByText(m.rwdmfind_empty())).toBeVisible();
