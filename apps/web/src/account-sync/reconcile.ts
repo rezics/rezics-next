@@ -72,12 +72,21 @@ function decision(adapter: SyncAdapter, row: Row, local: string | null, choice?:
   return adapter.merge?.(row.id, row.base, local, row.value);
 }
 
-export async function reconcile(adapter: SyncAdapter, signal: AbortSignal, applied: () => void, choice?: Decision) {
+export async function reconcile(
+  adapter: SyncAdapter,
+  signal: AbortSignal,
+  applied: () => void,
+  reviewed: (cursor: string | undefined) => void,
+  choice?: Decision,
+) {
   const key = scope(adapter);
   const history = await journal(key, signal);
   await receive(adapter, history, signal);
   const { generation, cursor } = history;
   if (generation === undefined || !cursor) throw new SyncRace();
+  // Even when a device cannot accept another record, a completed remote read
+  // can authorize a deliberate clear. An earlier accepted batch invalidates it.
+  reviewed(cursor);
   const local = await adapter.read(signal);
   signal.throwIfAborted();
   if (local.size > syncLimits.entries) throw new SyncCapacityError();
@@ -137,6 +146,7 @@ export async function reconcile(adapter: SyncAdapter, signal: AbortSignal, appli
     await save();
     signal.throwIfAborted();
     await sendChanges(adapter, { operation: 'save', generation, changes: batch }, history.pending.key, signal);
+    reviewed(undefined);
     for (const { id, expectedRevision, value } of batch)
       history.rows.set(id, { id, revision: expectedRevision + 1, value, base: value });
     delete history.pending;
@@ -146,10 +156,14 @@ export async function reconcile(adapter: SyncAdapter, signal: AbortSignal, appli
   return { conflicts, cursor: changes.length ? undefined : cursor, changed, wrote: !!changes.length };
 }
 
-export async function clearRemote(adapter: SyncAdapter, cursor: string, signal: AbortSignal) {
+export async function clearRemote(adapter: SyncAdapter, cursor: string, signal: AbortSignal, full: boolean) {
   const key = scope(adapter);
   const history = await journal(key, signal);
-  if (history.cursor !== cursor || history.pending) throw new SyncRace();
+  // A full local store may have no room to save the reviewed journal. In both
+  // cases Kernel checks the signed cursor against the latest complete account set.
+  if (!full && (history.cursor !== cursor || history.pending)) throw new SyncRace();
   await sendChanges(adapter, { operation: 'clear', cursor }, crypto.randomUUID(), signal);
+  // A close between forgetting the generation and pausing could refill the account.
+  localStorage.removeItem(key);
   await journal(key, signal, { stamp: history.stamp, rows: new Map() });
 }

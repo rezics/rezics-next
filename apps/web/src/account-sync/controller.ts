@@ -32,11 +32,27 @@ function optedIn(key: string) {
     return false;
   }
 }
-function signedIn(owner: string) {
+export function signedIn(owner: string) {
   const { client } = browserSessionOwner.getSnapshot();
   if (!client) return false;
   const session = cachedBrowserSession(client);
   return session.state === 'signed-in' && session.subject === owner;
+}
+
+// Settings can start every selected area together. Leave room for ordinary navigation
+// and let waiting areas take turns before the next pass of a busy feature.
+let running = 0;
+const waiting: (() => void)[] = [];
+async function withSlot(run: () => Promise<void>) {
+  if (running < 3) running++;
+  else await new Promise<void>((resolve) => waiting.push(resolve));
+  try {
+    await run();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
 }
 
 type Command = { use: 'clear'; cursor: string } | Decision;
@@ -47,6 +63,7 @@ class Controller {
   #request: AbortController | undefined;
   #timer: number | undefined;
   #again = false;
+  #command: Command | undefined;
   #failures = 0;
   #changedHere = false;
   #last: SyncAdapter | undefined;
@@ -68,7 +85,10 @@ class Controller {
     window.addEventListener('online', this.wake);
     window.addEventListener('storage', this.onStorage);
     document.addEventListener('visibilitychange', this.wake);
-    if (optedIn(this.key)) this.wake();
+    if (optedIn(this.key)) {
+      this.state = { enabled: true, status: 'working', conflicts: [] };
+      this.wake();
+    }
   }
   publish(next: SyncState) {
     this.state = next;
@@ -93,6 +113,7 @@ class Controller {
   localChange() {
     if (!optedIn(this.key)) return;
     this.#changedHere = true;
+    if (this.state.status === 'current') this.publish({ enabled: true, status: 'working', conflicts: [] });
     this.wake();
   }
   dispose() {
@@ -112,6 +133,7 @@ class Controller {
     this.#request?.abort();
     this.#request = undefined;
     this.#again = false;
+    this.#command = undefined;
   }
   onStorage = (event: StorageEvent) => {
     if (event.key === null || event.key === this.key) {
@@ -148,7 +170,14 @@ class Controller {
     this.#timer = window.setTimeout(() => void this.run(), 30);
   };
   async run(choice?: Command) {
-    if (this.#request || !optedIn(this.key) || !signedIn(this.owner)) return;
+    if (!optedIn(this.key) || !signedIn(this.owner)) return;
+    if (this.#request) {
+      // A background refresh leaves the review visible. Recheck this exact choice
+      // against the next read instead of discarding a click during the refresh.
+      if (choice) this.#command = choice;
+      return;
+    }
+    window.clearTimeout(this.#timer);
     const adapter = this.views.values().next().value ?? this.#last;
     if (!adapter) return;
     const request = new AbortController();
@@ -156,6 +185,8 @@ class Controller {
     const signal = request.signal;
     let changed = false;
     let urgent = false;
+    let reviewed: string | undefined;
+    const full = choice?.use === 'clear' && this.state.status === 'capacity' && choice.cursor === this.state.cursor;
     const apply = () => {
       changed = true;
     };
@@ -163,11 +194,19 @@ class Controller {
       signal.throwIfAborted();
       if (!signedIn(this.owner) || !optedIn(this.key)) return;
       if (choice?.use === 'clear') {
-        await clearRemote(adapter, choice.cursor, signal);
+        await clearRemote(adapter, choice.cursor, signal, full);
         if (!signal.aborted) this.enable(false);
         return;
       }
-      const result = await reconcile(adapter, signal, apply, choice);
+      const result = await reconcile(
+        adapter,
+        signal,
+        apply,
+        (cursor) => {
+          reviewed = cursor;
+        },
+        choice,
+      );
       if (signal.aborted || !signedIn(this.owner)) return;
       this.#failures = 0;
       if (!this.#again) this.#changedHere = false;
@@ -184,9 +223,13 @@ class Controller {
         this.publish({ enabled: true, status: 'offline', conflicts: [] });
         return;
       }
-      if (choice || this.state.status !== 'current') this.publish({ enabled: true, status: 'working', conflicts: [] });
-      if (navigator.locks) await navigator.locks.request(this.key, { signal }, execute);
-      else await execute();
+      if (choice || (this.state.status !== 'current' && this.state.status !== 'conflict'))
+        this.publish({ enabled: true, status: 'working', conflicts: [] });
+      await withSlot(async () => {
+        signal.throwIfAborted();
+        if (navigator.locks) await navigator.locks.request(this.key, { signal }, execute);
+        else await execute();
+      });
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof ResetRequired) {
@@ -212,7 +255,12 @@ class Controller {
             : navigator.onLine === false
               ? 'offline'
               : 'error';
-      this.publish({ enabled: true, status, conflicts: [] });
+      this.publish({
+        enabled: optedIn(this.key),
+        status,
+        conflicts: [],
+        ...(status === 'capacity' && reviewed ? { cursor: reviewed } : {}),
+      });
     } finally {
       if (this.#request === request) {
         this.#request = undefined;
@@ -226,7 +274,10 @@ class Controller {
             /* Other tabs refresh on focus. */
           }
         }
-        if (!this.views.size && !this.#changedHere && !again) this.dispose();
+        const command = this.#command;
+        this.#command = undefined;
+        if (command) void this.run(command);
+        else if (!this.views.size && !this.#changedHere && !again) this.dispose();
         else if (again) this.wake();
         else if (document.visibilityState === 'visible' && this.state.status !== 'denied') {
           this.#timer = window.setTimeout(() => {
@@ -274,6 +325,19 @@ export function useAccountSync(adapter: SyncAdapter | null, onApplied?: () => vo
     enable: (value: boolean) => active.get(key)?.enable(value),
     run: (choice?: Command) => active.get(key)?.run(choice),
   };
+}
+
+export function requestSelection(owner: string, area: SyncArea) {
+  const controller = active.get(scope({ owner, area }));
+  if (controller) void controller.run();
+}
+
+export function useSyncedCount(owner: string, areas: readonly SyncArea[]) {
+  return useSyncExternalStore(
+    subscribe,
+    () => areas.filter((area) => active.get(scope({ owner, area }))?.state.status === 'current').length,
+    () => 0,
+  );
 }
 
 function enabledKey(owner: string) {

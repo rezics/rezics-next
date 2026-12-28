@@ -15,7 +15,7 @@ import { shortcutTargets } from './shortcut-targets';
 const menu = 'menu';
 
 // One order is one choice. Concurrent reorders, including clearing all links, need a human decision.
-function shortcutAdapter(owner: string, locale: Locale): SyncAdapter {
+export function shortcutAdapter(owner: string, locale: Locale): SyncAdapter {
   const labels = new Map(shortcutTargets(locale).map(({ address, label }) => [address, label]));
   const key = shortcutKey(owner);
   function encode(items: string[]) {

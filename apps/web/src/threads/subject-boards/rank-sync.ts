@@ -36,7 +36,7 @@ function decode(id: string, value: string, account: BoardAccount): SavedBoard | 
   }
 }
 
-function rankAdapter(account: BoardAccount): SyncAdapter {
+export function rankAdapter(account: BoardAccount): SyncAdapter {
   return {
     area,
     owner: account.owner,

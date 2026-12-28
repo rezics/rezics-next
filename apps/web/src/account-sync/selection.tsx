@@ -4,68 +4,78 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { ChevronDown, RefreshCw } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { useDeviceSelection } from './controller';
+import { requestSelection, useDeviceSelection, useSyncedCount } from './controller';
+import { AccountSync, type SyncAdapter } from './index';
+import { loadSelection } from './registry';
 import { copy } from './labels';
 
-const settings: Record<Locale, [string, string, string, string, string]> = {
+const settings: Record<Locale, [string, string, string, string, string, string]> = {
   en: [
     'Sync across devices',
     'Select all',
     'Clear selection',
     'Save choices',
-    'Choose the same items on each device. When you open a feature, it combines this account’s local items with your private account copy if access is available. Edits and deletions then sync automatically. Turning sync off here keeps both copies.',
+    'Save and sync',
+    'Choose the same items on each device. Saving combines this account’s local items with its private copy where you have access. Later edits and deletions sync when you use the feature. Turning sync off keeps both copies.',
   ],
   'zh-Hant': [
     '跨裝置同步',
     '全選',
     '清除選取',
     '儲存選擇',
-    '在各裝置上選擇相同項目。開啟相應功能且帳號有權使用時，這個帳號的本機資料會和私人帳號副本合併，之後自動同步修改與刪除。關閉後兩邊都會保留資料。',
+    '儲存並同步',
+    '請在每台裝置選擇相同項目。儲存後，這個帳號在本機的資料會與有權存取的私人帳號副本合併。之後使用相應功能時，會自動同步修改和刪除。關閉後兩邊的資料都會保留。',
   ],
   'zh-Hans': [
     '跨设备同步',
     '全选',
     '清除选择',
     '保存选择',
-    '在每台设备上选择相同的项目。打开相应功能且账号有权限时，本账号的本地数据会与账号的私有副本合并，之后自动同步修改和删除。关闭后两边都会保留数据。',
+    '保存并同步',
+    '请在每台设备选择相同项目。保存后，本账号在设备上的数据会与有权访问的私人账号副本合并。之后使用相应功能时，会自动同步修改和删除。关闭后两边的数据都会保留。',
   ],
   ja: [
     '端末間の同期',
     'すべて選択',
     '選択を解除',
     '選択を保存',
-    '各端末で同じ項目を選びます。対象の機能を開き、利用権限があるときに、この端末のアカウント別データを非公開のアカウントに統合します。以降は変更と削除が自動同期されます。オフにしても両方のデータは残ります。',
+    '保存して同期',
+    '各端末で同じ項目を選んでください。保存すると、この端末のアカウント別データとアクセス可能なアカウントの非公開データが統合されます。以降は各機能を使うと変更と削除が自動同期されます。オフにしても両方のデータは残ります。',
   ],
   ko: [
     '기기 간 동기화',
     '전체 선택',
     '선택 해제',
     '선택 저장',
-    '각 기기에서 같은 항목을 선택하세요. 권한이 있는 기능을 열면 이 기기의 계정별 데이터와 비공개 계정 사본이 병합됩니다. 이후 수정과 삭제가 자동 반영됩니다. 끄더라도 양쪽 사본이 유지됩니다.',
+    '저장 및 동기화',
+    '각 기기에서 같은 항목을 선택하세요. 저장하면 이 기기에 있는 현재 계정의 데이터와 접근 가능한 계정의 비공개 사본이 병합됩니다. 이후 기능을 사용하면 변경과 삭제가 자동 반영됩니다. 동기화를 꺼도 양쪽 사본은 유지됩니다.',
   ],
   de: [
     'Geräte synchronisieren',
     'Alle auswählen',
     'Auswahl aufheben',
     'Auswahl speichern',
-    'Auf jedem Gerät dieselben Bereiche wählen. Beim Öffnen werden lokale Kontodaten mit der privaten Kontokopie zusammengeführt, sofern der Zugriff erlaubt ist. Änderungen und Löschungen werden dann automatisch abgeglichen. Beim Ausschalten bleiben beide Kopien bestehen.',
+    'Speichern und synchronisieren',
+    'Wähle auf jedem Gerät dieselben Bereiche. Beim Speichern werden lokale Kontodaten mit der privaten Kontokopie zusammengeführt, sofern Zugriff besteht. Änderungen und Löschungen werden bei der Nutzung automatisch abgeglichen. Beim Ausschalten bleiben beide Kopien bestehen.',
   ],
   es: [
     'Sincronizar dispositivos',
     'Seleccionar todo',
     'Desmarcar todo',
     'Guardar selección',
-    'Elige los mismos elementos en cada dispositivo. Al abrir una función con acceso, se combinan los datos locales de esta cuenta con su copia privada. Los cambios y eliminaciones se sincronizan automáticamente. Al desactivar se conservan ambas copias.',
+    'Guardar y sincronizar',
+    'Elige los mismos elementos en cada dispositivo. Al guardar se combinan los datos locales de esta cuenta con su copia privada si tienes acceso. Los cambios y eliminaciones se sincronizan al usar cada función. Al desactivar se conservan ambas copias.',
   ],
   fr: [
     'Synchroniser les appareils',
     'Tout sélectionner',
     'Tout désélectionner',
     'Enregistrer le choix',
-    'Faites le même choix sur chaque appareil. À l’ouverture de la fonctionnalité, si vous y avez accès, les données locales de ce compte sont fusionnées avec la copie privée. Les modifications et suppressions sont ensuite synchronisées. Les deux copies restent disponibles après désactivation.',
+    'Enregistrer et synchroniser',
+    'Choisissez les mêmes éléments sur chaque appareil. Si vous y avez accès, enregistrer fusionne les données locales de ce compte avec sa copie privée. Les modifications et suppressions se synchronisent ensuite à chaque utilisation. Les deux copies restent disponibles après désactivation.',
   ],
 };
 export function syncTopics() {
@@ -75,11 +85,18 @@ export function syncTopics() {
 type Selection = { before: string; next: Set<SyncArea> };
 export function SyncSelection({ owner }: { owner: string }) {
   const locale = getLocale();
-  const [title, all, clear, saveLabel, note] = settings[locale];
+  const [title, all, clear, saveLabel, combine, note] = settings[locale];
   const id = useId();
   const { current, save } = useDeviceSelection(owner);
   const [edit, update] = useState<Selection>();
   const [message, report] = useState('');
+  const [round, start] = useState(0);
+  const [areas, inspect] = useState<SyncArea[]>([]);
+  const synced = useSyncedCount(owner, areas);
+  function sync(next: ReadonlySet<SyncArea>) {
+    inspect(syncAreas.filter((area) => next.has(area)));
+    start((value) => value + 1);
+  }
   const selected = edit?.next ?? new Set(syncAreas.filter((_, i) => current[i] === '1'));
   const t = copy(locale, 'shortcuts');
   function choose(next: Set<SyncArea>) {
@@ -139,19 +156,27 @@ export function SyncSelection({ owner }: { owner: string }) {
           ))}
         </fieldset>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            disabled={!edit}
-            onClick={() => {
-              if (!edit) return;
-              const ok = save(edit.before, edit.next);
-              update(undefined);
-              report(ok ? m.settings_saved() : t.error);
-            }}
-          >
-            {saveLabel}
-          </Button>
+          {(edit || !selected.size) && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={!edit}
+              onClick={() => {
+                if (!edit) return;
+                const ok = save(edit.before, edit.next);
+                if (ok) sync(edit.next);
+                update(undefined);
+                report(ok ? m.settings_saved() : t.error);
+              }}
+            >
+              {selected.size ? combine : saveLabel}
+            </Button>
+          )}
+          {!edit && selected.size > 0 && (
+            <Button type="button" size="sm" onClick={() => sync(selected)}>
+              {t.now}
+            </Button>
+          )}
           {edit && (
             <Button type="button" variant="ghost" size="sm" onClick={reset}>
               {t.cancel}
@@ -161,7 +186,49 @@ export function SyncSelection({ owner }: { owner: string }) {
             {message}
           </span>
         </div>
+        {areas.length > 0 && (
+          <section className="grid gap-1 border-t pt-2" aria-label={title} key={round}>
+            <p className="text-sm font-medium" role="status">
+              {t.current} · {synced} / {areas.length}
+            </p>
+            <div className="grid items-start gap-x-4 sm:grid-cols-2">
+              {areas.map((area) => (
+                <Result key={area} owner={owner} area={area} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </NativeDisclosure>
+  );
+}
+
+function Result({ owner, area }: { owner: string; area: SyncArea }) {
+  const [adapter, setAdapter] = useState<SyncAdapter | null>();
+  const t = copy(getLocale(), area);
+  useEffect(() => {
+    let current = true;
+    void loadSelection(owner, area).then(
+      (value) => {
+        if (!current) return;
+        if (value?.owner === owner && value.area === area) {
+          requestSelection(owner, area);
+          setAdapter(value);
+        } else setAdapter(null);
+      },
+      () => {
+        if (current) setAdapter(null);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [owner, area]);
+  return adapter ? (
+    <AccountSync adapter={adapter} row />
+  ) : (
+    <p className="text-muted-foreground py-2 text-sm">
+      {t.name} · {adapter === null ? t.error : t.working}
+    </p>
   );
 }

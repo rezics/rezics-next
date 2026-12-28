@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { ChevronDown } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
@@ -10,13 +11,18 @@ export { syncChanged, useAccountSync, useSyncEnabled } from './controller';
 export { syncLimits, type SyncArea } from '@rezics/operations/account-sync';
 export { SyncCapacityError, type SyncAdapter } from './types';
 
-type Props = { explain?: string | undefined; adapter: SyncAdapter; onApplied?: (() => void) | undefined };
+type Props = {
+  row?: boolean;
+  explain?: string | undefined;
+  adapter: SyncAdapter;
+  onApplied?: (() => void) | undefined;
+};
 export function AccountSync(props: Props) {
   const session = useSession();
   if (session.state !== 'signed-in' || session.subject !== props.adapter.owner) return null;
   return <Controls key={props.adapter.owner + props.adapter.area} {...props} />;
 }
-function Controls({ adapter, onApplied, explain }: Props) {
+function Controls({ adapter, onApplied, explain, row }: Props) {
   const t = copy(getLocale(), adapter.area);
   const state = useAccountSync(adapter, onApplied);
   const [open, setOpen] = useState(false);
@@ -49,17 +55,36 @@ function Controls({ adapter, onApplied, explain }: Props) {
         type="button"
         aria-controls={panel}
         aria-expanded={open}
-        className="ui-control inline-flex min-h-10 max-w-full flex-wrap items-center gap-x-1.5 text-start underline underline-offset-4"
+        className={
+          row
+            ? 'ui-control grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b py-2 text-start'
+            : 'ui-control inline-flex min-h-10 max-w-full flex-wrap items-center gap-x-1.5 text-start underline underline-offset-4'
+        }
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span>{t.name}</span>
-        <span aria-hidden>·</span>
-        <span aria-live="polite">
-          {t[state.status]}
-          {state.conflicts.length ? ' (' + state.conflicts.length + ')' : ''}
-        </span>
+        {row ? (
+          <>
+            <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 wrap-anywhere">
+              <span>{t.name}</span>
+              <span className={state.status === 'current' || busy ? 'text-muted-foreground' : 'font-medium'}>
+                {t[state.status]}
+                {state.conflicts.length ? ' (' + state.conflicts.length + ')' : ''}
+              </span>
+            </span>
+            <ChevronDown aria-hidden className={open ? 'size-4 rotate-180' : 'size-4 text-muted-foreground'} />
+          </>
+        ) : (
+          <>
+            <span>{t.name}</span>
+            <span aria-hidden>·</span>
+            <span aria-live="polite">
+              {t[state.status]}
+              {state.conflicts.length ? ' (' + state.conflicts.length + ')' : ''}
+            </span>
+          </>
+        )}
       </button>
-      <div id={panel} hidden={!open}>
+      <div id={panel} hidden={!open} className={row ? 'py-3' : undefined}>
         {!state.enabled ? (
           <div className="grid max-w-prose gap-2 pb-2">
             {explain && <p>{explain}</p>}

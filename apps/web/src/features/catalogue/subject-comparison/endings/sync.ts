@@ -1,6 +1,7 @@
 import { SyncCapacityError, syncLimits, type SyncAdapter } from '../../../../account-sync';
 import { subjectId } from '../address';
-import type { Labels } from './copy';
+import { labels, type Labels } from './copy';
+import { getLocale } from '../../../../paraglide/runtime.js';
 import { limits, newShelf, readShelf, type Shelf } from './model';
 
 export const endingArea = 'ending-guides';
@@ -119,4 +120,8 @@ export function endingAdapter(owner: string, current: () => boolean, t: Labels):
       });
     },
   };
+}
+
+export function savedEndings(owner: string, current: () => boolean) {
+  return endingAdapter(owner, current, labels(getLocale()));
 }
