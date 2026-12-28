@@ -192,7 +192,7 @@ export function reviewGuide(saved: ZoneConfigurationResponse, pages: ZonePage[],
     }),
   );
   const issues = links.filter((link) => link.issue && link.issue !== 'unchecked');
-  return { links, issues, choices, labels };
+  return { links, issues, choices, labels, pages };
 }
 
 export type GuideReview = ReturnType<typeof reviewGuide>;
