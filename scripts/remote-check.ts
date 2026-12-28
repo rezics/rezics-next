@@ -9848,7 +9848,6 @@ async function runWithTransportRetries(
     assertExecutionAllowed(options, signal);
     if (transportAttempts > 0) {
       const delay = (options.retryBackoffMs ?? 100) * 2 ** (transportAttempts - 1);
-      console.error(`remote-check: retrying transport failure on ${lastFailure!.host} with code ${lastFailure!.code}`);
       await sleep(delay, signal);
     }
     const host = await selectPlacement(
@@ -9946,6 +9945,7 @@ async function runWithTransportRetries(
       )
         throw error;
       console.error(scrubSshDiagnostic(prepared.host, error.message));
+      console.error(`remote-check: retrying transport failure on ${error.host} with code ${error.code}`);
       lastFailure = error;
       failedHosts.add(error.host);
       transportAttempts += 1;
