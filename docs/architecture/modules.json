@@ -3337,7 +3337,14 @@
       "owner": "browser",
       "paths": ["apps/browser-extension/src/**", "apps/browser-extension/public/background.js"],
       "publicEntries": [],
-      "allowedDependencies": ["account-sync", "browser-clipper", "conversation-export", "document", "ui"],
+      "allowedDependencies": [
+        "account-sync",
+        "browser-clipper",
+        "conversation-export",
+        "document",
+        "operations-resource",
+        "ui"
+      ],
       "capabilities": ["browser-connect"]
     },
     {
