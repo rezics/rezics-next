@@ -16,11 +16,10 @@ to a private UTF-8 file. Anyone with it can read the text and account ID.
 Keep it somewhere private and delete it after checking the recovered save.
 
 * The [file](draft-file.ts) contains the changed title, edits to ordinary
-  top-level paragraphs or headings and new plain paragraphs. Only unmarked
-  single runs of text or empty blocks qualify. Review the list for missing
-  writing. Formatting, nested content, rich blocks, references, metadata,
-  deletions and moves need separate care. The limit is 10,000 changes and
-  2 MiB. A file of changes cannot restore a lost notebook.
+  top-level paragraphs or headings and new plain paragraphs. Keep the
+  formatting of an existing passage while editing its words. Check the
+  list for missing writing before leaving. The limit is 10,000 changes
+  and 2 MiB. A file of changes cannot restore a lost notebook.
 * Keep a page with an uncertain save open when possible. Downloading the
   changes leaves the original retry available. Only that retry uses the
   original command. The file carries no operation, receipt or session.
@@ -70,6 +69,33 @@ limits as draft recovery. If any part cannot be represented, keep the draft open
 manually. This includes local moves, insertions, deletions, formatting and metadata edits,
 missing or incompatible destinations and edits to reference source blocks.
 See the [two-writer example](../../../../docs/research/product-visits/parallelnotes.md).
+
+### Recover wording inside a formatted paragraph
+
+A bold opening can stay in place while you change the final sentence.
+Existing top-level paragraphs and headings with up to 64 runs of ordinary
+text can carry one change within one run. A run is consecutive text with
+the same styling. Plain, bold, italic and inline code are supported.
+Review the underlined passage in context. The file contains the replacement
+span, without the surrounding runs or any formatting.
+
+The extra edit form is `[blockId, [run, from, to, replacement]]` in
+`rezics-note-writing-v1`. The run index starts at zero. The half-open range
+counts UTF-16 units within that run on the exact saved base. Neither end
+can split a surrogate pair. The editor strips common ends when capturing
+a replacement. A replacement that still shares word tokens with the removed span
+is omitted to avoid copying text between separate changes. This can
+exclude a rewrite that reuses a word. Review the manual JSON before
+moving a file.
+
+A newer change to the same run starts unchecked. Selecting it replaces
+the **entire underlined run** with the proposed wording from the base and
+file. To keep both edits, leave it unchecked and combine the words yourself.
+Edits to another run remain in place when the structure still matches.
+A changed style, missing run, more than one changed run, inline link,
+concealed content, reference anchor or nested block prevents automatic
+placement. Save rich content, formatting, moves, deletions and metadata
+separately. Recheck the list after changing the draft.
 
 ## Revision history navigation
 
