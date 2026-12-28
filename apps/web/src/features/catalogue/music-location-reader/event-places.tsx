@@ -3,7 +3,7 @@ import { ChevronDown, MapPin } from 'lucide-react';
 import type { Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
 import { fieldLabel, pageText, type Related, type Subject } from '../../pages/shared';
-import { publicPublicationStatements } from '../../pages/subject-metadata';
+import { publicPublicationStatements } from '../../pages/publication-statements';
 import { musicLocationHref } from '../music-navigation';
 import { releaseUuid } from '../release-fidelity/model';
 import { musicEventLocation } from './model';

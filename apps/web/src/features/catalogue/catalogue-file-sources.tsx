@@ -13,7 +13,7 @@ import { discoverySearchHref } from '../../search/search-params';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { OverviewSection } from '../pages/overview-section';
 import { linkClass, linkColor, pageText, type Subject } from '../pages/shared';
-import { publicPublicationStatements, type PublicationDefinitions } from '../pages/subject-metadata';
+import { publicPublicationStatements, type PublicationDefinitions } from '../pages/publication-statements';
 import { FileDigestValue } from './file-digest-value';
 import { LocalFileDigest } from './local-file-picker';
 

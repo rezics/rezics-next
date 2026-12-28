@@ -6,7 +6,7 @@ import type { SubjectPageData } from '../../pages/page-model';
 import { isRecord, spoilerLevel, type Snak, type Subject } from '../../pages/shared';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
 import type { ConnectionVisit } from '../../pages/subject-connections';
-import { publicPublicationStatements } from '../../pages/subject-metadata';
+import { publicPublicationStatements } from '../../pages/publication-statements';
 import { subjectPageRealm, subjectPageTitle } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
 import { releaseUuid } from '../release-fidelity/model';
