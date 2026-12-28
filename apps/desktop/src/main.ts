@@ -35,6 +35,7 @@ import {
   shellUrl,
   shellStateChannel,
 } from './shell-bridge';
+import { webWindowDepartures } from './web-departure';
 import { createWorkspaceShortcut, developmentAppPath } from './windows-shortcut';
 import {
   destinations,
@@ -161,6 +162,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
     partition.setPermissionCheckHandler(() => false);
     partition.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   }
+  const guardDeparture = webWindowDepartures();
   const productContents = new Set<Electron.WebContents>();
   const admittedPages = new WeakSet<Electron.WebContents>();
   const pendingWorkspaces = new WeakMap<Electron.WebContents, WorkspaceLaunch>();
@@ -612,6 +614,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       webPreferences: productPreferences,
     });
     guardProductContents(popup.webContents, popup);
+    guardDeparture(popup, popup.webContents);
     return popup;
   }
 
@@ -729,6 +732,11 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       else if (view.getVisible()) contents.focus();
       else window.webContents.focus();
     };
+    guardDeparture(window, contents, () => {
+      openingWorkspace = undefined;
+      pinnedNavigation = undefined;
+      updateVisibleView();
+    });
     const syncShell = () => {
       window.webContents.send(shellStateChannel, {
         webOrigin: origins.webOrigin,
@@ -1012,7 +1020,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       cancelPinCheck();
       cancelChapterCheck();
       offlineBooks.detach();
-      contents.close();
+      if (!contents.isDestroyed()) contents.close();
       current = undefined;
       actions = undefined;
       pinTitles.clear();

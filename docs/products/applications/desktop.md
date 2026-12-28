@@ -10,8 +10,12 @@ and your local pins. Each window has its own Back and Forward history.
 ## Open a workspace
 
 Choose **Workspace → All Products** to see [what each product does](web.md#choose-a-starting-point).
-All commands under **Open in This Window** replace the page in the focused window.
-Save your changes before leaving. Use **View → Back** to return.
+**Open in This Window** replaces the page in the focused window. If Desktop asks whether
+to leave, choose **Stay** to continue your draft or finish saving. **Leave** can discard
+unsaved work. **View → Back** returns to an earlier page and cannot restore a discarded draft.
+
+Quitting starts with the focused window. **Stay** stops the quit and keeps the remaining
+windows open. Windows you already closed stay closed.
 
 To check two editions while writing, choose **Workspace → Open in New Window → Compare**.
 Your draft stays open in its original window. Switch back to it or close Compare when
