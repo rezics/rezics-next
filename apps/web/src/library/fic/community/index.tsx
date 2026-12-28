@@ -14,6 +14,7 @@ import { useEntry } from './entry';
 import { communityCopy, type Copy } from './copy';
 import { Confirm } from './delivery';
 import { ficHref, FicPostLink } from './href';
+import { PrivateList, type Placement } from './private-list';
 import { Wording } from './wording';
 import { Write } from './write';
 
@@ -161,6 +162,8 @@ function Conversation({ postId, ...visit }: Visit & { postId: string }) {
   const [edit, setEdit] = useState<Edit>();
   const [receipt, setReceipt] = useState<string>();
   const [withdrawn, setWithdrawn] = useState(false);
+  const [placement, remember] = useState<Placement>();
+  const [sourceChanged, setSourceChanged] = useState(false);
   const { entry, error, busy, clear, refresh, read, cover } = useEntry({ ...visit, postId }, withdrawn, () =>
     setEdit(undefined),
   );
@@ -313,6 +316,23 @@ function Conversation({ postId, ...visit }: Visit & { postId: string }) {
               );
             }}
           </FicPostShelf>
+          {sourceChanged && <p role="alert">{labels.changed}</p>}
+          <PrivateList
+            key={revisionId}
+            viewer={viewer}
+            postId={postId}
+            revisionId={revisionId}
+            placement={placement}
+            remember={(item) => {
+              remember(item);
+              setSourceChanged(false);
+            }}
+            isCurrent={isCurrent}
+            refresh={() => {
+              setSourceChanged(true);
+              refresh();
+            }}
+          />
         </>
       ) : words ? (
         details

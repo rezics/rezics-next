@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { ficSocial, prepareFicCommunity, savedSuggestion } from '../../kernel/fake/a-fic-community';
+import { prepareFicLists } from '../../kernel/fake/a-fic-private-list';
 import { prepareFicShelf } from '../../kernel/fake/fic';
 import { ficHref } from '../../library/fic/community/href';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -16,6 +17,10 @@ type Scenario =
   | 'wait'
   | 'ready'
   | 'first'
+  | 'receipt'
+  | 'audience'
+  | 'revoked'
+  | 'empty'
   | 'changed'
   | 'withdrawn'
   | 'author'
@@ -51,11 +56,17 @@ function Community({ scenario }: { scenario: Scenario }) {
   const prepare = useCallback(() => {
     const release = scenario === 'review' ? prepareInspection() : prepareStoryServerRequests();
     const close = prepareFicCommunity(scenario === 'changed' || scenario === 'withdrawn' ? scenario : undefined);
+    const closeLists = prepareFicLists(
+      scenario === 'receipt' || scenario === 'audience' || scenario === 'empty' || scenario === 'revoked'
+        ? scenario
+        : 'ready',
+    );
     const finish = prepareFicShelf(
       scenario === 'wait' || scenario === 'ready' ? [savedSuggestion(scenario === 'wait' ? 7 : 8)] : [],
     );
     return () => {
       finish();
+      closeLists();
       close();
       release();
     };
@@ -94,6 +105,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const FirstVisit: Story = { args: { scenario: 'first' } };
+export const ListReceiptInterrupted: Story = { args: { scenario: 'receipt' } };
+export const ListPublishedDuringSave: Story = { args: { scenario: 'audience' } };
+export const LostGroupDuringListReview: Story = { args: { scenario: 'revoked' } };
+export const NoPrivateLists: Story = { args: { scenario: 'empty' } };
 export const WaitingForChapterEight: Story = { args: { scenario: 'wait' } };
 export const ReadyToRead: Story = { args: { scenario: 'ready' } };
 export const AskTheGroup: Story = { args: { scenario: 'group' } };

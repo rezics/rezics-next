@@ -140,6 +140,18 @@ function admitted(request: Request) {
 const absent = { status: 404, code: 'not_found' };
 const conflict = { status: 412, code: 'precondition_failed' };
 
+export function ficPlacementResource(request: Request, id: string) {
+  const post = visit?.records.get(id);
+  if (!post || !admitted(request) || (post.parentId && !visit?.records.has(post.parentId))) return;
+  return {
+    family: 'post',
+    id,
+    title: ficTitle,
+    threadId: post.threadId,
+    post: { authorId: post.authorId, createdAt: post.createdAt, isReply: !!post.parentId },
+  };
+}
+
 const base = interfaceRealmDiscussionThreads[1]!;
 async function neutral(record: Record) {
   const body = normalizeDocument(ficDocument(record.fic.words.mention));

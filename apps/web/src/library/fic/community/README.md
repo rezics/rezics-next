@@ -23,6 +23,27 @@ owns private versions, progress and the ordered Post references a reader deliber
   requires a fresh explicit read of that same revision. A superseded revision cannot silently show
   another version of the evidence.
 
+## Place a recommendation in a private list
+
+[Add to a private list](private-list.tsx) works with the recommendation covered. Search your manual
+private lists by title prefix. Continue even when a page has no eligible list. Matching titles show
+distinct identifiers. **New list** opens the normal creation page in a separate tab. Return to the
+recommendation and search again after creating a private list.
+
+Check the selected list, choose the start or end and confirm **Add link**. The [server action](private-list-actions.ts)
+rechecks the viewer, list owner, title, visibility, member creation permission and current protected
+Post revision. The [ordinary placement](../../../../../../docs/library/collections.md#one-collection-abstraction)
+sends the Post identity, private audience guard and chosen position. A Collection holds a link to the
+current Post. Opening it still depends on the reader’s current access. No protected wording, shelf
+data, curator note or Favorite change travels with the placement.
+
+The [native add](../../../../../../services/kernel/src/library/collection-mutation.md) checks the audience
+inside the command. Concurrent additions can change the adjacent item. On a lost response retry the
+same placement in this visit with its original key. **Open saved list** locates the exact occurrence,
+including when the same Post already appears elsewhere. Follow the linked reply and **Open in Fic**
+to return to the covered recommendation.
+
 [Storybook cases](../../../stories/lists/fic-community.stories.tsx) use a synthetic protected discussion
 and the ordinary browser, account and Post surfaces. The fixture includes an unavailable group and
-a recommendation corrected between reading the card and asking for its details.
+a recommendation corrected between reading the card and asking for its details. List cases include
+an empty destination directory, a lost receipt, a change of audience and a revoked group grant.

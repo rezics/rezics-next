@@ -11,7 +11,7 @@ import {
   type FicPost,
 } from '@rezics/operations/fic-post';
 import { approvedFicLink } from '../notice-lookup';
-import { createServerFn } from '@tanstack/react-start';
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { Value } from 'typebox/value';
@@ -30,14 +30,14 @@ const id = v.custom<string>(routedId);
 const viewer = { viewer: id, locale: v.picklist(locales) };
 const selected = v.strictObject({ postId: id, revisionId: id, threadId: id });
 
-async function access({ viewer, locale }: { viewer: string; locale: string }) {
+export const access = createServerOnlyFn(async ({ viewer, locale }: { viewer: string; locale: string }) => {
   setResponseHeader('cache-control', 'private, no-store');
   const request = getRequest();
   const credential = await boundViewer(request, env as Partial<SessionEnv>, viewer);
   const token = requestCsrfToken(request);
   if (!credential || !token || request.headers.get('x-csrf-token') !== token) return;
   return { client: kernelClient(locale, credential), credential, locale, signal: request.signal };
-}
+});
 type Access = NonNullable<Awaited<ReturnType<typeof access>>>;
 export type Audience = { realmId: string; title: string; revisionId: string; publishing: boolean };
 
@@ -80,36 +80,33 @@ export const readFicAudience = createServerFn({ method: 'POST', strict: false })
     return session ? audience(session, data.realmId) : null;
   });
 
-async function postPoint(
-  client: KernelClient,
-  signal: AbortSignal,
-  postId: string,
-  query: FicDisclosure,
-): Promise<FicPost | null> {
-  const result = await client
-    .posts({ id: postId })
-    .fic.get({ query, fetch: { signal, cache: 'no-store', redirect: 'manual' } });
-  const post: unknown = result.data;
-  if (
-    result.error ||
-    result.status !== 200 ||
-    !Value.Check(FicPostSchema, post) ||
-    post.postId !== postId ||
-    post.realmId === PAGE_GLOBAL_CONTEXT ||
-    (query.view !== 'card' && post.revisionId !== query.revisionId)
-  )
-    return null;
-  if (query.view === 'card' && (post.words || post.remark || post.remarkAfter)) return null;
-  if (query.view === 'details' && (!post.words || post.words.kind !== post.kind || post.remark)) return null;
-  if (query.view === 'remark' && (!post.remark || post.words)) return null;
-  if (
-    post.words?.kind === 'recommendation' &&
-    post.words.source &&
-    !approvedFicLink(post.words.source, post.words.sourceNotice)
-  )
-    return null;
-  return post;
-}
+export const postPoint = createServerOnlyFn(
+  async (client: KernelClient, signal: AbortSignal, postId: string, query: FicDisclosure): Promise<FicPost | null> => {
+    const result = await client
+      .posts({ id: postId })
+      .fic.get({ query, fetch: { signal, cache: 'no-store', redirect: 'manual' } });
+    const post: unknown = result.data;
+    if (
+      result.error ||
+      result.status !== 200 ||
+      !Value.Check(FicPostSchema, post) ||
+      post.postId !== postId ||
+      post.realmId === PAGE_GLOBAL_CONTEXT ||
+      (query.view !== 'card' && post.revisionId !== query.revisionId)
+    )
+      return null;
+    if (query.view === 'card' && (post.words || post.remark || post.remarkAfter)) return null;
+    if (query.view === 'details' && (!post.words || post.words.kind !== post.kind || post.remark)) return null;
+    if (query.view === 'remark' && (!post.remark || post.words)) return null;
+    if (
+      post.words?.kind === 'recommendation' &&
+      post.words.source &&
+      !approvedFicLink(post.words.source, post.words.sourceNotice)
+    )
+      return null;
+    return post;
+  },
+);
 
 async function account(session: Access, id: string) {
   const row = await resolveAccount(session.client, session.credential, { ids: id }, session.signal).catch(() => null);
