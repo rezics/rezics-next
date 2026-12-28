@@ -1,10 +1,14 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { parallelWriting, type ParallelDraft } from './parallel-writing';
+import type { Locale } from '../paraglide/runtime.js';
+import { reconcilePageCopy } from './reconcile-page-copy';
+import { Passage } from './writing-passage';
+import { parallelWriting, type ParallelDraft, type WritingChoices } from './parallel-writing';
 import type { KnowledgePrivateHead } from './private-knowledge';
 import { knowledgeControl } from './workspace';
 
@@ -36,7 +40,7 @@ export function ParallelReview(props: ReviewProps) {
         open={open}
         onOpenChange={setOpen}
         title={title}
-        description={m.knowledge_parallel_scope({}, options)}
+        description={(reconcilePageCopy[props.locale as Locale] ?? reconcilePageCopy.en).scope}
         closeLabel={m.editor_workbench_close({}, options)}
         finalFocus={() => opener.current ?? false}
         className="sm:max-w-2xl"
@@ -51,8 +55,9 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
   const options = { locale: locale as never };
   const review = useMemo(() => parallelWriting(base, draft, saved), [base, draft, saved]);
   const plan = typeof review === 'string' ? null : review;
-  const [selected, setSelected] = useState(
-    () => new Set(plan?.rows.filter((row) => !row.conflict && !row.same).map((row) => row.id)),
+  const copy = reconcilePageCopy[locale as Locale] ?? reconcilePageCopy.en;
+  const [selected, setSelected] = useState<WritingChoices>(
+    () => new Map(plan?.rows.filter((row) => !row.conflict && !row.same).map((row) => [row.id, 'mine'] as const)),
   );
   const [offset, setOffset] = useState(0);
   const [state, setState] = useState<'idle' | 'checking' | 'failed'>('idle');
@@ -76,6 +81,14 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
   const peers = [base.revisionId, saved.revisionId];
   const pageSize = 4;
   const rows = plan.rows;
+  function choose(id: string, option: 'saved' | 'mine' | 'both') {
+    const next = new Map(selected);
+    if (option === 'saved') next.delete(id);
+    else next.set(id, option);
+    setSelected(next);
+    setState('idle');
+  }
+
   async function useSelection() {
     if (!plan || busy) return;
     const token = ++generation.current;
@@ -99,10 +112,55 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
       </h3>
       <div className="divide-y border-y">
         {rows.slice(offset, offset + pageSize).map((row) => {
+          const marked = row.marked;
           const following = row.insert && plan.following;
           const name = row.id
             ? m.noterescue_block({ position: row.position! }, options)
             : m.knowledge_private_document_title({}, options);
+          if (row.conflict) {
+            const both = row.suggest();
+            const variants = [
+              { key: 'saved', label: m.revisiondesk_current({}, options), text: row.saved },
+              { key: 'mine', label: copy.mine, text: row.text },
+              ...(both ? [{ key: 'both', label: copy.both, text: both }] : []),
+            ];
+            return (
+              <fieldset key={row.id} className="min-w-0 space-y-2 py-3">
+                <legend className="pt-3 font-semibold">{name}</legend>
+                <p className="text-muted-foreground whitespace-pre-wrap">
+                  {m.knowledge_parallel_base({}, options)} ·{' '}
+                  <bdi>
+                    {marked && row.starting ? <Passage parts={row.starting} run={marked.run} /> : row.previous || '—'}
+                  </bdi>
+                </p>
+                {marked && <p className="text-muted-foreground">{copy.passage}</p>}
+                <RadioGroup
+                  aria-label={name}
+                  disabled={busy}
+                  value={selected.get(row.id) ?? 'saved'}
+                  onValueChange={(side) => {
+                    if (side === 'mine' || side === 'both' || side === 'saved') choose(row.id, side);
+                  }}
+                  className="gap-1 sm:grid-cols-2"
+                >
+                  {variants.map(({ key, label, text }) => (
+                    <label
+                      key={key}
+                      className={`min-w-0 cursor-pointer rounded-lg px-3 pb-2 has-data-checked:bg-muted ${key === 'both' ? 'sm:col-span-2' : ''}`}
+                    >
+                      <span className="flex min-h-10 items-center gap-2 font-medium">
+                        <RadioGroupItem value={key} />
+                        {label}
+                      </span>
+                      <span dir="auto" className="block text-base whitespace-pre-wrap">
+                        {marked ? <Passage parts={marked.current} run={marked.run} wording={text} /> : text || '—'}
+                      </span>
+                    </label>
+                  ))}
+                </RadioGroup>
+              </fieldset>
+            );
+          }
           return (
             <div key={row.id} className="space-y-2 py-3">
               {row.same ? (
@@ -114,13 +172,7 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                   <Checkbox
                     checked={selected.has(row.id)}
                     disabled={busy}
-                    onCheckedChange={(checked) => {
-                      const next = new Set(selected);
-                      if (checked) next.add(row.id);
-                      else next.delete(row.id);
-                      setSelected(next);
-                      setState('idle');
-                    }}
+                    onCheckedChange={(checked) => choose(row.id, checked ? 'mine' : 'saved')}
                   />
                   {following
                     ? m.knowledge_parallel_between({ left: row.position!, right: row.position! + 1 }, options)
@@ -129,12 +181,7 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                       : m.knowledge_parallel_use({ name }, options)}
                 </label>
               )}
-              {row.conflict && <p className="font-medium">{m.knowledge_parallel_both({}, options)}</p>}
-              {row.conflict && (
-                <p className="whitespace-pre-wrap text-muted-foreground">
-                  {m.knowledge_parallel_base({}, options)} · <bdi>{row.previous || '—'}</bdi>
-                </p>
-              )}
+              {marked && !row.same && <p className="text-muted-foreground">{copy.passage}</p>}
               <dl className={row.insert ? 'grid min-w-0 gap-3' : 'grid min-w-0 gap-3 sm:grid-cols-2'}>
                 {!row.same && (
                   <div>
@@ -146,7 +193,7 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                           : m.revisiondesk_current({}, options)}
                     </dt>
                     <dd dir="auto" className="text-base whitespace-pre-wrap">
-                      {row.saved || '—'}
+                      {marked ? <Passage parts={marked.current} run={marked.run} /> : row.saved || '—'}
                     </dd>
                   </div>
                 )}
@@ -159,9 +206,11 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                       : undefined
                   }
                 >
-                  <dt className="text-muted-foreground">{m.knowledge_private_your_draft({}, options)}</dt>
+                  <dt className="text-muted-foreground">
+                    {marked ? copy.mine : m.knowledge_private_your_draft({}, options)}
+                  </dt>
                   <dd dir="auto" className="text-base whitespace-pre-wrap">
-                    {row.text || '—'}
+                    {marked ? <Passage parts={marked.proposed} run={marked.run} /> : row.text || '—'}
                   </dd>
                 </div>
                 {following && (

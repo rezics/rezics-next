@@ -467,6 +467,20 @@ Choose **Save now** to save immediately. Turning off **Autosave** lasts for
 this visit. Save changes to references, restored drafts and shared pages
 yourself. Saving a private revision leaves the published version alone.
 
+### Keep edits from two tabs
+
+If one tab saved a notebook page while you were writing in another, choose
+**Read current version again** → **Choose edits to keep**. Review each
+difference. If you corrected a place and the other tab changed the time in
+the same sentence, **Keep both changes** shows the combined result. If you
+changed the same word, choose one version.
+
+**Use in draft** opens an unsaved preview. **Undo choices** restores the
+earlier draft before you edit or save. Choose **Back to editing** to refine
+the wording, then **Save revision**. If someone saved again, review the
+newer version. Keep the tab open if [selective review](../../../apps/web/src/knowledge/history-recovery.md#when-another-writer-saves-first)
+is unavailable.
+
 ### Bring a Markdown page into a notebook
 
 In a new note with an empty body, choose a location first. Confirm it if

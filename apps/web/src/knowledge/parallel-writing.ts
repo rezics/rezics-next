@@ -1,8 +1,10 @@
 import { normalizeDocument, serializeDocument, type DocumentNode } from '@rezics/document';
-import { applyWriting, captureWriting, reviewWriting } from './draft-file';
+import { applyWriting, captureWriting, reviewWriting, type WritingFile } from './draft-file';
+import { separateEdits } from './reconcile-wording';
 import type { KnowledgePrivateHead } from './private-knowledge';
 import type { KnowledgeHistoryRevision } from './history';
 
+export type WritingChoices = Map<string, 'mine' | 'both'>;
 export type ParallelDraft = Parameters<typeof captureWriting>[1];
 
 function sameMetadata(a: ParallelDraft, b: ParallelDraft) {
@@ -34,28 +36,44 @@ function unchangedText(block: DocumentNode, current: DocumentNode | undefined) {
   if (JSON.stringify(block) === JSON.stringify(current)) return part.text;
 }
 
-/** Reuse the plain-writing projection in memory. A partial projection must never replace the editor. */
+/** Reuse the recoverable writing projection in memory. A partial projection must never replace the editor. */
 export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft, current: KnowledgePrivateHead) {
   try {
     if (!sameMetadata(base, draft) || base.body.profile !== current.body.profile) return null;
     const original = { ...base, body: normalizeDocument(base.body) };
     const local = { ...draft, body: normalizeDocument(draft.body) };
-    const { file, partial } = captureWriting(original, local);
+    const { file, partial } = captureWriting(original, local, false, 'recovery');
     if (!file || partial) return null;
 
     // Prove that replay on the original reconstructs the entire visible draft, including order and marks.
     const all = new Set(file.edits.map(([id]) => id));
-    const replay = applyWriting(file, original, all);
+    const replay = applyWriting(file, original, all, original);
     if (!replay || replay.title !== draft.title || serializeDocument(replay.body) !== serializeDocument(local.body))
       return null;
 
     const linked = new Set([...(base.references ?? []), ...(current.references ?? [])].map((ref) => ref.sourceBlockId));
     const blocks = original.body.doc.content!;
     const before = new Map(blocks.map((node) => [node.attrs?.id, node]));
-    const changes = reviewWriting(file, original, current).map((row) => ({
-      ...row,
-      previous: row.id ? (before.get(row.id)?.content?.[0]?.text ?? '') : base.title,
-    }));
+    const changes = reviewWriting(file, original, current).map((row) => {
+      const marked = row.marked;
+      const starting = before.get(row.id)?.content;
+      const previous = row.id ? (starting?.[marked?.run ?? 0]?.text ?? '') : base.title;
+      const saved = marked ? marked.current[marked.run]!.text! : row.saved;
+      const text = marked ? marked.proposed[marked.run]!.text! : row.text;
+      return {
+        ...row,
+        starting,
+        previous,
+        saved,
+        text,
+        // Split words only for visible disputes and the suggestions chosen for this draft.
+        suggest() {
+          if (!row.conflict || !saved) return;
+          const suggestion = separateEdits(previous, text, saved);
+          if (row.id || (suggestion && suggestion.length <= 512)) return suggestion;
+        },
+      };
+    });
     const rows = changes.filter((row) => !row.insert);
     const additions = file.edits.filter(([, , after]) => after !== undefined);
     const first = additions[0];
@@ -91,15 +109,29 @@ export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft
     return {
       rows,
       following,
-      combine(selected: Set<string>) {
-        const ids = new Set(selected);
+      combine(selected: WritingChoices) {
+        const ids = new Set(selected.keys());
         if (first) {
           for (const [id] of additions) {
             if (selected.has(first[0])) ids.add(id);
             else ids.delete(id);
           }
         }
-        const result = applyWriting(file, current, ids);
+        // Only use combinations the reviewed pair produced. For styled text,
+        // replace just that run and let the recovery writer check its marks again.
+        const proposals = new Map(rows.filter((row) => selected.get(row.id) === 'both').map((row) => [row.id, row]));
+        const edits: WritingFile['edits'] = [];
+        for (const edit of file.edits) {
+          const [id, value] = edit;
+          const row = proposals.get(id);
+          if (!row) edits.push(edit);
+          else {
+            const both = row.suggest();
+            if (!both) return null;
+            edits.push([id, Array.isArray(value) ? [value[0], 0, row.previous.length, both] : both]);
+          }
+        }
+        const result = applyWriting({ ...file, edits }, current, ids, original);
         if (!result || !result.title.trim()) return null;
         return result;
       },

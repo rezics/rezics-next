@@ -79,9 +79,10 @@ In the [collaboration pilot](../../../../docs/knowledge/access.md#private-notebo
 an Editor can check this exact pair without opening a history list.
 
 1. Review up to four changes per page. Block numbers refer to the current save. Independent
-   wording starts checked. If both of you changed the same text, compare the starting version
-   with both alternatives. Check the box to replace the saved wording with yours. A matching
-   edit needs no choice. The count covers every page.
+   wording starts checked. For a disputed title or passage, compare the starting version with
+   **Current save** and **With my change**. The current save starts selected. If you see
+   **Keep both changes**, read the combined wording before choosing it. A matching edit
+   needs no choice. The count covers selected changes across every page.
 2. **Cancel** leaves your draft intact. **Use in draft** checks the pair and reads the current
    version again before opening Preview. **Use current save only** leaves nothing new to save.
    A newer save requires a fresh review. A temporary failure leaves your choices for another
@@ -91,13 +92,28 @@ an Editor can check this exact pair without opening a history list.
    **Back to editing** lets you refine the result. **Save revision** submits the whole note
    against the reviewed revision. Another intervening save can still stop that command.
 
-The [selection](parallel-writing.ts) carries a title and unmarked text in existing top-level
-paragraphs or headings by exact block ID. It retains current block attributes, order and
-document details. The writing projection stays in memory and uses the same size and change
-limits as draft recovery. If any part cannot be represented, keep the draft open and reconcile
-manually. This includes local moves, deletions, formatting and metadata edits, missing or
-incompatible destinations and edits to reference source blocks.
-See the [two-writer example](../../../../docs/research/product-visits/parallelnotes.md).
+### Keep two corrections to a sentence
+
+One visit changes the pier, another the opening time. **Keep both changes** offers the
+[revised instruction](../../../../docs/research/product-visits/reconcilepage.md) when the
+edits have a clear gap. When both visits change the same words, pick the closer version,
+then refine the sentence in **Back to editing**. Check that the result still makes sense.
+
+The [selection](parallel-writing.ts) matches existing top-level paragraphs and headings by
+block ID. In a passage with bold, italic or code, the dotted underline shows the part that
+would change. Each side can edit one run under the [recovery rules](#keep-unsaved-writing).
+Other runs keep their current saved text and styling.
+
+The [suggestion](reconcile-wording.ts) needs an unchanged word, space or punctuation mark
+between changes. It treats each side's changes as one range and allows 8,192 UTF-16 units
+per version of that text. Overlap, a longer passage or a browser without word segmentation
+leaves the two original choices. A combined title must fit the usual 512-character limit.
+
+The selection keeps current block attributes, order and document details. It stays in
+memory and uses the same size and change limits as draft recovery. If any part cannot be
+represented, keep the draft open and reconcile manually. Examples include local moves,
+deletions, formatting and metadata edits, missing or incompatible destinations and edits
+to reference source blocks. See the [two-writer example](../../../../docs/research/product-visits/parallelnotes.md).
 
 ### Keep paragraphs between two saved blocks
 
