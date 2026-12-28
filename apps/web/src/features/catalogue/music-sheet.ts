@@ -21,7 +21,7 @@ const locator = v.strictObject({
 });
 const sheet = v.pipe(v.array(locator), v.maxLength(sheetLimit));
 export type CuePoint = v.InferOutput<typeof locator>;
-export type CueScope = Pick<WorkConnectionsProps, 'context' | 'realm' | 'digest' | 'locale' | 'spoiler'> & {
+export type CueScope = Pick<WorkConnectionsProps, 'context' | 'realm' | 'digest' | 'locale' | 'spoiler' | 'release'> & {
   viewer?: string | undefined;
 };
 export type Credit = {
@@ -78,13 +78,21 @@ export function useCueSheet(scope: CueScope, active: boolean) {
     }
   }, [key, active]);
 
+  // Another reader of this tab can change the selection during a recheck.
+  const originalSelection = snapshot.current;
+  function current() {
+    try {
+      if (originalSelection === snapshot.current && sessionStorage.getItem(key) === originalSelection) return true;
+    } catch {
+      // A blocked tab cannot confirm the selection.
+    }
+    setBlocked(true);
+    return false;
+  }
+
   function save(next: CuePoint[]) {
     try {
-      // A different reader of this same tab may have edited the sheet during a recheck.
-      if (sessionStorage.getItem(key) !== snapshot.current) {
-        setBlocked(true);
-        return false;
-      }
+      if (!current()) return false;
       const raw = next.length ? JSON.stringify(next) : null;
       if (raw) sessionStorage.setItem(key, raw);
       else sessionStorage.removeItem(key);
@@ -124,6 +132,7 @@ export function useCueSheet(scope: CueScope, active: boolean) {
       announce(undefined);
     },
     relocate,
+    current,
     points,
     blocked,
     remove: (point: CuePoint) => save(points.filter((p) => p !== point)),
