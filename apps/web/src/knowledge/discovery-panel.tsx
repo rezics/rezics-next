@@ -1,19 +1,11 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { readerSessionSource } from '../reader/lifetime';
-import { useSession } from '../session/query';
 import { knowledgeDiscoveryExactHref, type KnowledgeDiscoveryDocument } from './discovery';
-import { readKnowledgeDiscoveryPage } from './discovery-read';
-import { KnowledgeNavigationRoute } from './navigation-route';
-import { KnowledgeSubjectNoteAction } from './note-action';
 import {
   canRestartKnowledgeDiscovery,
   KnowledgeDiscoveryReading,
-  parseKnowledgeDiscoveryReturn,
   type KnowledgeDiscoveryBinding,
   type KnowledgeDiscoverySnapshot,
 } from './discovery-visit';
@@ -430,12 +422,6 @@ export function KnowledgeDiscoveryPanel({
   );
 }
 
-export type KnowledgeDiscoverySlotProps = {
-  subjectId: string;
-  locale: string;
-  visitHref: string;
-};
-
 type KnowledgeDiscoveryReader = ConstructorParameters<typeof KnowledgeDiscoveryReading>[0];
 
 export function KnowledgeDiscoveryCaller({
@@ -501,53 +487,5 @@ export function KnowledgeDiscoveryCaller({
       onRetry={actions?.retry}
       onRestart={actions?.restart}
     />
-  );
-}
-
-/** Default mount for a readable Subject. Missing discovery stays in this region. */
-export function KnowledgeDiscoverySlot({ subjectId, locale, visitHref }: KnowledgeDiscoverySlotProps) {
-  const queryClient = useQueryClient();
-  const session = useSession();
-  const source = readerSessionSource(queryClient);
-  const sessionRevision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
-  const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
-  const returnTo = parseKnowledgeDiscoveryReturn(visitHref, locale, subjectId) ?? '';
-  const binding: KnowledgeDiscoveryBinding = {
-    subjectId,
-    locale,
-    visitHref: returnTo,
-    sessionRevision,
-  };
-  const current = () => source.snapshot() === sessionRevision && getLocale() === locale && !retiredVisit.current;
-  const retiredVisit = useRef(false);
-  useLayoutEffect(() => {
-    retiredVisit.current = false;
-    const stop = source.subscribe(() => {
-      if (source.snapshot() !== sessionRevision) retiredVisit.current = true;
-    });
-    return () => {
-      retiredVisit.current = true;
-      stop();
-    };
-  }, [source, sessionRevision, subjectId, locale, returnTo]);
-  return (
-    <>
-      <KnowledgeDiscoveryCaller
-        key={`${subjectId}:${locale}:${returnTo}:${sessionRevision}`}
-        binding={binding}
-        noteAction={<KnowledgeSubjectNoteAction subjectId={subjectId} locale={locale} />}
-        returnTo={returnTo}
-        current={current}
-        read={(request) =>
-          readKnowledgeDiscoveryPage({
-            data: request,
-            ...(csrfToken ? { headers: { 'X-CSRF-Token': csrfToken } } : {}),
-          })
-        }
-      />
-      {session.state === 'signed-in' && session.subject && csrfToken ? (
-        <KnowledgeNavigationRoute key={JSON.stringify([subjectId, locale, visitHref])} subjectId={subjectId} />
-      ) : null}
-    </>
   );
 }

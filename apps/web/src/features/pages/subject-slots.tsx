@@ -7,7 +7,6 @@ import { Exposure } from '../../kernel/exposure';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
-import { KnowledgeDiscoverySlot } from '../../knowledge/discovery-panel';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
 import { purchaseChannels, type PurchaseChannel } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
@@ -266,19 +265,6 @@ export function SubjectConceptTags(props: WorkTagReadingProps) {
     viewer: reader?.session === 'signed-in' ? (reader.reader ?? undefined) : undefined,
     assessment,
   });
-}
-
-/** Named public Knowledge contribution region; discovery owns its native reads. */
-export function SubjectKnowledgeSlot({
-  subjectId,
-  locale,
-  visitHref,
-}: {
-  subjectId: string;
-  locale: string;
-  visitHref: string;
-}) {
-  return <KnowledgeDiscoverySlot subjectId={subjectId} locale={locale} visitHref={visitHref} />;
 }
 
 /** Additive Organization companion; no extra subject fetch and no View-enum widening. */

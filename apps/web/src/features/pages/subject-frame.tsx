@@ -37,8 +37,8 @@ import {
   ReleaseFidelitySlot,
   SubjectConceptTags,
   SubjectExploreSlot,
-  SubjectKnowledgeSlot,
 } from './subject-slots';
+import { KnowledgeDiscoverySlot } from '../../knowledge/subject-discovery';
 import { AlbumProfileEntry } from '../catalogue/album-profile-entry';
 import { ReleaseFidelityEntry } from '../catalogue/release-fidelity/entry';
 import { CatalogueFileProfileEntry } from '../catalogue/catalogue-file-profile/entry';
@@ -405,7 +405,7 @@ export function SubjectFrame({
         )}
         <div className="grid min-w-0 gap-4 empty:hidden">
           <OrganizationHistorySlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
-          <SubjectKnowledgeSlot
+          <KnowledgeDiscoverySlot
             subjectId={frame.id}
             locale={locale}
             visitHref={`${location.pathname}${location.searchStr}${location.hash}`}

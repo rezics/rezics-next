@@ -316,8 +316,8 @@ export function KnowledgeDocumentCaller({
 
 export { KnowledgeNavigationRoute } from './navigation-route';
 export { knowledgeNavigation } from './navigation';
-export { KnowledgeDiscoverySlot, KnowledgeDiscoveryPanel, KnowledgeDiscoveryCaller } from './discovery-panel';
-export type { KnowledgeDiscoverySlotProps, KnowledgeDiscoveryPanelProps } from './discovery-panel';
+export { KnowledgeDiscoveryPanel, KnowledgeDiscoveryCaller } from './discovery-panel';
+export type { KnowledgeDiscoveryPanelProps } from './discovery-panel';
 export {
   admitKnowledgeDiscovery,
   knowledgeDiscoveryExactHref,
