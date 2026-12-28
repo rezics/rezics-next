@@ -11,6 +11,7 @@ import {
   BookCopy,
   CalendarClock,
   CalendarDays,
+  ChartColumn,
   FilePenLine,
   Files,
   FileText,
@@ -21,6 +22,7 @@ import {
   NotebookPen,
   NotebookTabs,
   Rss,
+  Star,
   Table2,
   Users,
   UserRoundCheck,
@@ -116,7 +118,14 @@ function tasks(locale: Locale) {
         terms: 'flashcards',
       }),
       task('/library', m.library_heading({}, o), Library),
-      task('/library/copies', m.library_copy_heading({}, o), BookCopy, { next: m.library_scan_check({}, o) }),
+      task('/library/insights', m.library_insights_title({}, o), ChartColumn, {
+        next: m.library_insights_year({}, o),
+        terms: storyTerms[locale].year,
+      }),
+      task('/library/ratings', m.library_my_ratings_heading({}, o), Star),
+      task('/library/copies', m.library_copy_heading({}, o), BookCopy, {
+        next: m.library_scan_check({}, o) + ' · ' + m.library_walk_check({}, o),
+      }),
       task('/library/loans', m.library_loans_heading({}, o), CalendarClock),
       task(productPaths.compare, storyTaskNames[locale].find, BookHeart, {
         search: { story: 'find' },

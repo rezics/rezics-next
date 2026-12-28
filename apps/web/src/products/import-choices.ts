@@ -313,6 +313,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
 
 // These names point to a tool. Only that tool may inspect the bytes and decide whether to import.
 function suggestedSources(filename: string): string[] | undefined {
+  if (/^[a-z0-9-]+\.research-table\.json$/.test(filename)) return ['table'];
   if (/^research-table-\d{4}-\d\d-\d\dt\d\d-\d\d-\d\d-\d{3}z\.json$/.test(filename)) return ['table'];
   if (/^knowledge-notebook-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\.json$/.test(filename)) return ['notebook'];
   if (/^memo-progress-\d{13}\.json$/.test(filename)) return ['memo-progress'];

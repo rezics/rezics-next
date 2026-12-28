@@ -107,6 +107,10 @@ and saved rules.
 
 ## Plan a reading club
 
+Use a public guide for an order anyone can follow. For meetings in a particular
+group, use its [Realm schedule](../community/realms.md#plan-a-reading-in-a-realm).
+To match stops across printings first, try the [club table](../../../examples/opportunities/README.md#open-a-starter).
+
 1. In **My lists**, start a private list. Add the same book once for each meeting. Put the entries
    in reading order, even if your group plans to revisit an earlier chapter.
 2. Choose **Edit** and then **Schedule** beside an entry. Enter a stopping point such as “Chapter 3”

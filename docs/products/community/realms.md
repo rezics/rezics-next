@@ -33,6 +33,23 @@ link. A public group with the same name may be a different Realm.
 3. Use your browser's **Back** button and choose **Try again**, or reopen the original
    link. If the change is still pending, the same missing page can appear.
 
+## Plan a reading in a Realm
+
+If you manage the group, open **Manage Realm → Reading club schedule**.
+Choose **Add meeting**, a date and the edition. In **Reading assignment**,
+give a stopping point that readers can recognize in their own copies.
+Choose **Save schedule**. You can plan up to 12 meetings. If someone changed
+the Realm first, reload and check their dates before editing again.
+
+On the Realm page, open the date for one meeting. Check the edition and assignment.
+For a calendar copy, choose **Include in agenda** on the dates you need and review
+the preview before downloading. Check the current schedule after a change.
+A calendar file can outlive access to the group.
+
+If you can **Start a discussion about this meeting**, check the discussion audience
+before pasting any details. Someone who can read the discussion may have no access
+to the schedule. For a reusable public order with optional prompts, [plan a club in Lists](../personal/collections.md#plan-a-reading-club).
+
 ## Find discussions in a Realm
 
 On the Realm home page, select **Recent discussions** to open **All discussions**.

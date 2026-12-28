@@ -9,6 +9,7 @@ import { usePageFind } from '../search/header-search/page-find';
 import { productIds, productName, type ProductId } from '../shell/product-navigation';
 import { browserSessionOwner } from '../session/browser-state';
 import { directoryCopy } from './copy';
+import { storyTerms } from './story-terms';
 
 const limit = 80;
 const empty = { query: '', source: '' };
@@ -66,17 +67,32 @@ export function directoryMatcher(query: string) {
 }
 
 // People often remember a destination heading better than the product name.
-function destinationNames(locale: Locale): Record<ProductId, string[]> {
+type Destination = string | { label: string; terms: string };
+
+function actionWords(entry: Destination) {
+  return typeof entry === 'string' ? entry : entry.label + ' ' + entry.terms;
+}
+
+function destinationNames(locale: Locale): Record<ProductId, Destination[]> {
   const o = { locale };
   return {
     notes: [m.knowledge_memo_new({}, o), m.knowledge_memo_recent({}, o)],
     studio: [m.studio_books_heading({}, o)],
-    dialogue: [m.conversation_title({}, o), m.conversation_create({}, o)],
+    dialogue: [
+      m.conversation_title({}, o),
+      m.conversation_create({}, o),
+      m.conversation_compare({}, o),
+      m.conversation_txt_review({}, o),
+    ],
     research: [m.research_compare({}, o), m.research_claim({}, o)],
     compare: [m.subject_compare_title({}, o)],
     cite: [m.cite_bibliography({}, o), m.cite_add({}, o)],
-    lists: [m.library_collections({}, o), m.collection_discovery_heading({}, o)],
-    rank: [m.rank_new({}, o), m.rank_saved_boards({}, o)],
+    lists: [
+      m.library_collections({}, o),
+      m.collection_discovery_heading({}, o),
+      { label: m.collection_lists_agenda_title({}, o), terms: storyTerms[locale].club },
+    ],
+    rank: [m.rank_new({}, o), m.rank_saved_boards({}, o), m.board_layout_tiers({}, o), m.rank_circle_action({}, o)],
     worlds: [m.atlas_entry_public({}, o), m.atlas_entry_mine({}, o)],
   };
 }
@@ -95,8 +111,11 @@ export function matchingProducts(locale: Locale, matches: ReturnType<typeof dire
     ];
     if (matches(...card)) return [{ product, heading: undefined }];
     // A single action must explain the match. "New" and "Saved" can name different commands.
-    const heading = local[product].find((label, i) => matches(...card, label, english[product][i]));
-    if (!heading) return [];
+    const action = local[product].find((entry, i) =>
+      matches(...card, actionWords(entry), actionWords(english[product][i]!)),
+    );
+    if (!action) return [];
+    const heading = typeof action === 'string' ? action : action.label;
     return [{ product, heading: heading === name ? undefined : heading }];
   });
 }
