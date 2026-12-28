@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
-import type { Related } from '../../subject/types';
+import type { Related } from '../../subject/read-contract';
 import { CitationAddress, SourceFactValue, SourceValue } from './source-value';
 import type { PageLink } from '../pages/shared';
 import type { SourceFact, SourceField, SourcePart } from './source-fields';
