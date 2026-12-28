@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
-import { journeys } from '../../../scripts/storybook/journeys.ts';
+import { journeyPath, journeys, journeyTopics } from '../../../scripts/storybook/journeys.ts';
 import { catalogueSources } from '../.storybook/catalogues.ts';
 import en from '../messages/en.json';
 import { observeStorybook, settle } from '../scripts/screenshots.ts';
@@ -132,6 +132,12 @@ describe('Storybook catalogue', () => {
   }, 45_000);
 
   test('resolves review shortcuts, including direct links to hidden outcomes', () => {
+    expect(web['journeys--docs']?.title).toBe('Journeys/All journeys');
+    for (const { id, title } of journeyTopics) {
+      const entry = web[journeyPath(id).slice('/docs/'.length)];
+      expect(entry, id).toMatchObject({ type: 'docs', title: 'Journeys/' + title });
+      expect(entry?.tags, id).toContain('dev');
+    }
     for (const id of [
       ...journeys.flatMap(({ steps }) => steps.map(({ story }) => story)),
       'pages-discovery-home--signed-in',
@@ -376,6 +382,31 @@ describe('Storybook catalogue', () => {
       const search = page.getByPlaceholder('Find components');
       await search.fill('Discovery Card');
       await page.getByRole('option').filter({ hasText: 'Discovery Card' }).first().waitFor();
+    });
+  }, 120_000);
+
+  test('Journeys keeps every step of a matching task and restores a filtered return', async () => {
+    await withPage(async (page) => {
+      const docs = await overview(page, 'locale:zh-Hant');
+      await docs.getByRole('link', { name: 'Journeys', exact: true }).press('Enter');
+      await docs.getByRole('link', { name: 'Tags and catalogue' }).press('Enter');
+      await docs.getByRole('heading', { name: 'Assess a tag' }).waitFor();
+      const search = docs.getByRole('searchbox', { name: 'Filter journeys' });
+      const id = 'pages-work-tag-reading--time-loop-vote';
+      await search.fill(id);
+      const steps = docs.getByRole('navigation', { name: 'Reader tasks' }).getByRole('link');
+      expect(await steps.count()).toBe(3);
+      await docs.getByRole('link', { name: 'All journeys' }).press('Enter');
+      await docs.getByRole('heading', { name: 'Reader journeys' }).waitFor();
+      await search.fill('標籤投票');
+      const vote = docs.getByRole('link', { name: 'Vote on Time loop' });
+      await vote.press('Enter');
+      await page.waitForURL((url) => url.searchParams.get('path') === '/story/' + id);
+      expect(new URL(page.url()).searchParams.get('globals')).toContain('locale:zh-Hant');
+      await page.goBack();
+      await vote.waitFor();
+      expect(await search.inputValue()).toBe('標籤投票');
+      expect(await vote.evaluate((link) => link === link.ownerDocument.activeElement)).toBe(true);
     });
   }, 120_000);
 

@@ -124,11 +124,19 @@ guide’s group and link labels, including component names and their uses. Press
 **Find components** in the sidebar to search the full catalogue. The link carries
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
 
-[Journeys](https://storybook.rezics.com/?path=/docs/journeys--docs) groups a few decisions across folders.
-Keep the starting page, editable form and result together. Link to visible stories, with the relevant
-choice ready to try. Each link starts an independent visit. The filter keeps every step of a matching
-journey. Edit the [shared list](../../../scripts/storybook/journeys.ts) for the guide and the
-[repository command](../../../docs/development/storybook/preview.md#agent-access).
+Expand **Journeys** for a topic or open [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs)
+from the Web row in Overview. Filter all tasks there or narrow the list inside a topic. Search for
+`time loop`, `標籤投票` or a story ID. A match keeps the steps together. Each link starts a fresh visit.
+Use Back to return to the filtered task.
+
+For a task that depends on a [capacity boundary](../../../docs/development/feature-design.md#research-and-capacity),
+fill in `capacity` once on its topic entry. The **Large collections** guide and `bun run guide capacity`
+reuse the same steps. State what remains reachable beyond the preview or what a complete operation must cover.
+
+Maintain the topics, search terms and steps in the [shared list](../../../scripts/storybook/journeys.ts)
+for Storybook and the [repository command](../../../docs/development/storybook/preview.md#agent-access).
+Link the starting point, decision and result to visible stories. Keep the topic’s MDX title under
+`Journeys/` and use `id="journeys-<topic>"`. The directory keeps `id="journeys"` for shared links.
 
 Child guides link to standalone examples in a new tab. The shared
 [catalogue links](../../../scripts/storybook/overview-links.ts) handler forwards the current toolbar

@@ -1,5 +1,6 @@
 .catalogue-directory,
 .catalogue-groups,
+.catalogue-topics,
 .catalogue-journeys {
   --rule: color-mix(in srgb, currentColor 18%, transparent);
   container-type: inline-size;
@@ -41,6 +42,8 @@
 
 .catalogue-directory .catalogue-row a,
 .catalogue-groups > div a,
+.catalogue-parent a,
+.catalogue-topics strong,
 .catalogue-journeys li a {
   display: flex;
   align-items: center;
@@ -110,6 +113,35 @@
   }
 }
 
+.catalogue-parent a {
+  width: fit-content;
+}
+
+.catalogue-intro {
+  line-height: 1.5;
+  padding-bottom: 12px;
+}
+
+.catalogue-topics {
+  display: grid;
+  gap: 12px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+
+.catalogue-topics a {
+  display: block;
+  padding-block: 4px 12px;
+  border-top: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+
+.catalogue-topics span {
+  display: block;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
 .catalogue-journeys > div {
   border-top: 1px solid var(--rule);
   padding-block: 10px 4px;
@@ -128,7 +160,7 @@
 
 .catalogue-journeys ol {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   padding: 0;
   margin: 0;
   list-style: decimal;

@@ -88,7 +88,7 @@ export const decisions: Decision[] = [
       },
       {
         name: 'EntityPicker',
-        use: 'Look up a Subject by identity, distinguish same-name results and discard stale searches.',
+        use: 'Look up an exact Subject or page through matches beyond the suggestions. Distinguish namesakes and discard stale searches.',
         example: 'forms-entity-picker--search-as-you-type',
         caller: 'apps/web/src/threads/discussion-subjects.tsx',
       },
