@@ -34,6 +34,32 @@ Do this once per acknowledged group. Keep the current window for edits and
 read retries. Inside Journal, refresh the selected day for imports. On exit,
 return to the chosen archive page and search its skipped windows again.
 
+### Start a private memo from Connect
+
+In Notes or on bare `/knowledge/new`, an account that can create memos can use
+**Paste from Connect** without a notebook. The compact toolbar labels the action
+**Connect**. Paste the complete **Copy Markdown**
+preview from a clip or a [Reading note](../../../browser-extension/README.md#reading-note).
+[Choose passages](#write-from-connect) by occurrence across sources. The same review
+keeps the pasted order, citations and positions. A withheld name stays **Source 3**
+if that is what the third source supplied. Opt in separately to each annotation
+and full source URL. Check the words themselves for private links.
+
+**Preview draft** shows the number of selected sources and the writing.
+**Open in editor** starts a fresh, untitled Text memo from those exact words.
+The [projection](connect-clips.ts) must round-trip as plain text and fit the
+2 MiB snapshot limit. Markdown and addresses remain literal. No source lookup,
+Subject link, notebook permission or write occurs on confirmation.
+
+With unsaved work, confirm **Set aside draft and open memo** to keep that work
+[on this page](#pause-a-draft). The [composer](memo-workspace.tsx) keeps its
+tags, pin and edit position with the prior draft. A clean editor leaves an
+existing paused draft alone. With both slots occupied, save the open memo or
+resolve the paused draft first. Finish any pending save or readback before
+switching. Edit the new text, **Save**, then **Continue writing** to resume.
+
+[Compare clipping workflows and repeat the interrupted save](../../../../docs/research/product-visits/clipsmemo.md).
+
 ### Pause a draft
 
 [Set aside](memo-pause.tsx) holds one extra validated snapshot in the
