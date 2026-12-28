@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { basename, extname, resolve } from 'node:path';
 import { checkImmutableAssets } from '../scripts/immutable-assets.ts';
+
+const workerSources = new Bun.Glob('**/*.worker.{ts,tsx,mts,js,jsx,mjs}');
+const browserWorkers = [...workerSources.scanSync(resolve(import.meta.dir, '../src'))]
+  // Only the server handler for /cards/$id loads the share-card module.
+  .filter((file) => file !== 'media/share-card.worker.ts')
+  .map((file) => basename(file, extname(file)));
 
 const asset = (fileName: string) => ({ type: 'asset', fileName }) as const;
 const generatedChunk = {
@@ -15,14 +22,12 @@ test('the immutable rule covers only generated production assets', () => {
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
   expect(rules).toEqual(['/assets/*', 'Cache-Control: public, max-age=31536000, immutable']);
+  expect(browserWorkers.length).toBeGreaterThan(0);
   checkImmutableAssets(
     [
       generatedChunk,
       asset('assets/maplibre-gl-worker-BfbughZS.js'),
-      asset('assets/archive.worker-DgYuM__7.js'),
-      asset('assets/epub.worker-HgYv-01_.js'),
-      asset('assets/manuscript-epub.worker-iV4pM5Ji.js'),
-      asset('assets/manuscript-intake.worker-1By_2m-j.js'),
+      ...browserWorkers.map((name) => asset(`assets/${name}-HgYv-01_.js`)),
       asset('assets/styles-0Abcd_1-.css'),
       asset('assets/noto-sans-v9BfGOqr.woff2'),
       asset('assets/photo-BKuVAwL-.webp'),
@@ -44,10 +49,7 @@ test('a fixed filename or a copied public file cannot inherit a year of freshnes
     'data-DL78kaX3.json',
     'inner/app-DL78kaX3.js',
     'maplibre-gl-worker.js',
-    'archive.worker.js',
-    'epub.worker.js',
-    'manuscript-epub.worker.js',
-    'manuscript-intake.worker.js',
+    ...browserWorkers.map((name) => `${name}.js`),
     'unregistered.worker-DgYuM__7.js',
   ])
     expect(() => checkImmutableAssets([asset('assets/' + name)], false)).toThrow('Unversioned');
