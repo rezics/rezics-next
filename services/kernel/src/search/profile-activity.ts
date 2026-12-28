@@ -4,13 +4,13 @@ import { matchAuthorContributionText, type ContributionTextMatch } from '../cont
 import { readAuthorItemCandidates, type AuthorItemCandidate } from '../content/author-item-candidates.ts';
 import { withAuthorReadConnection } from '../content/author-read-connection.ts';
 import { prepareRealmRead } from '../content/boards.ts';
-import type { ReadContext } from '../content/model.ts';
 import {
   readPostMetadata,
   readThreadSearchMetadata,
   type ContentReadDependencies,
   type NativePostMetadata,
   type NativeThreadSearchMetadata,
+  type ReadContext,
   type RetainContentRead,
 } from '../content/reads.ts';
 import { ProblemError } from '../http/problem-error.ts';

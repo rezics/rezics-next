@@ -5,7 +5,7 @@ import type { Static } from 'typebox';
 import type { Actor } from '../request/access.ts';
 import { accessCheck, deadlineClient, readExactPublishedRulesForAuthoring, within } from './domain-ports.ts';
 import { routeOf } from '../route/route.ts';
-import type { ReadContext } from '../content/model.ts';
+import type { ReadContext } from '../content/reads.ts';
 import { readRealmSettingsPage, type RealmSettingsPage } from './settings-page.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import type { RealmDependencies } from './realm.ts';

@@ -1,12 +1,12 @@
 import { releaseOperationalTime } from '../command/command.ts';
 import { accessCheck, readNativeAccessTime } from '../content/access-port.ts';
-import type { ReadContext } from '../content/model.ts';
 import { realmOfItem } from '../content/realm-of-item.ts';
 import {
   ContentNotFoundError,
   readPostMetadata,
   type ContentReadDependencies,
   type NativePostMetadata,
+  type ReadContext,
   type RetainContentRead,
 } from '../content/reads.ts';
 import { ProblemError } from '../http/problem-error.ts';
