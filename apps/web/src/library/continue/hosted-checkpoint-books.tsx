@@ -655,7 +655,7 @@ export function HostedCheckpointBooksView({
         ) : (
           <>
             <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
-            {toggleQueue && items.length > 0 && (
+            {toggleQueue && result.state === 'loaded' && (
               <Button
                 type="button"
                 size="sm"
@@ -681,7 +681,7 @@ export function HostedCheckpointBooksView({
           </p>
         ) : null}
       </div>
-      {items.length && queueOwner && openChapter ? (
+      {result.state === 'loaded' && queueOwner && openChapter ? (
         <ChapterQueue
           items={items}
           owner={queueOwner}
@@ -851,7 +851,7 @@ export function HostedCheckpointBooksView({
           })}
         </ul>
       ) : null}
-      {items.length && queueOwner?.order.mode === 'review' ? null : pager}
+      {result.state === 'loaded' && queueOwner?.order.mode === 'review' ? null : pager}
     </section>
   );
 }
