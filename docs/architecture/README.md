@@ -29,11 +29,11 @@ to compare a new service boundary with the existing local operation.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
    owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
-Before editing, use `bun run guide --path <source>` to see direct import findings in the working
-file. It separates existing exceptions from other findings by caller, target, rule and import
-occurrence. Check `callersOutsideProduction` for named types and values in tracked scripts,
-stories and tests. It follows relative literals in up to 128 files and 8 MiB. Review computed
-imports and untracked callers separately. Use `--all` past four results per group.
+Use `bun run guide --path <source>` before moving exports. It separates direct import findings
+from recorded exceptions. Check `callersInProduction` and `callersOutsideProduction` for named
+uses, including types. `missingExports` flags names absent from explicit exports. Each group
+follows relative literals in 128 tracked files up to 8 MiB. Use `--all` past four results.
+Review computed imports and untracked callers separately.
 
 For Kernel source, the guide and publication review also report imported values read during
 initialization, even when only the use changed. They read direct dependencies to identify literal
