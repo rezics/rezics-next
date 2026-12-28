@@ -189,7 +189,7 @@ export const CatalogueJourney: Story = {
     await userEvent.click(main.getByRole('link', { name: m.rw_shell_discover() }));
     const featured = within(await main.findByRole('region', { name: m.rw_shell_discover() }));
     await userEvent.click(await featured.findByRole('button', { name: m.board_directory_next() }));
-    await expect(await featured.findByText(m.bd_feature_position({ position: '2', total: '2' }))).toBeVisible();
+    await expect(await featured.findByText(m.library_workspace_position({ position: '2', total: '2' }))).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.rw_zones_all() }));
     await waitFor(() => expect(current?.router.state.location.publicHref).toBe(`/${locale}${path}?view=all`));
     await expect(main.queryByRole('region', { name: m.rw_shell_discover() })).toBeNull();
@@ -565,8 +565,9 @@ export const SectionKeyboardReturn: Story = {
     if (!returnPage) throw new Error('The directory router did not mount.');
     expect(returnPage.router.state.location.publicHref).toBe(`/en/zones/${book.id}/guide`);
     returnPage.router.history.back();
-    const open = await canvas.findByRole('link', { name: book.name.en });
-    await waitFor(() => expect(open).toHaveFocus());
+    const returned = await canvas.findByRole('article', { name: book.name.en });
+    const section = within(returned).getByRole('link', { name: book.guide.en });
+    await waitFor(() => expect(section).toHaveFocus());
   },
 };
 

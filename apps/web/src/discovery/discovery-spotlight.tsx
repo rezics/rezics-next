@@ -74,6 +74,7 @@ export function DiscoverySpotlight({ items, ...destination }: Destination & { it
             label={m.rw_shell_discover({}, options)}
             locale={locale}
             cards={featured}
+            positionLabel={m.library_workspace_position}
             previous={m.board_directory_previous({}, options)}
             next={m.board_directory_next({}, options)}
           />

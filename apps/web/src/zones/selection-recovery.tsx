@@ -24,6 +24,17 @@ function useSelectionRecovery() {
   return selectionRecovery(useLocation({ select: (location) => !!zoneLocationSearch(location.search).selection }));
 }
 
+export function ZoneDirectoryRecovery() {
+  return (
+    <a
+      href={`/${getLocale()}/zones?view=all`}
+      className="ui-touch-target inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {m.zone_directory_heading()}
+    </a>
+  );
+}
+
 // Initial reads throw to the router. A continuation instead renders inside ZoneReadBoundary.
 export function ZoneRouteNotFound() {
   const { state } = useSession();
@@ -32,16 +43,7 @@ export function ZoneRouteNotFound() {
   return (
     <RouteState
       kind="missing"
-      recovery={
-        reset ?? (
-          <a
-            href={`/${getLocale()}/zones?view=all`}
-            className="ui-touch-target inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {m.zone_directory_heading()}
-          </a>
-        )
-      }
+      recovery={reset ?? <ZoneDirectoryRecovery />}
       {...(state === 'signed-out' && !reset
         ? { message: m.zone_reader_missing(), signInHref: websiteSignInHref(href) }
         : {})}

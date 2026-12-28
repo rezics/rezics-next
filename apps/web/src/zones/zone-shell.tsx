@@ -36,7 +36,7 @@ import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
-import { selectionRecovery, ZoneSubjectMissing, ZoneRouteNotFound } from './selection-recovery';
+import { selectionRecovery, ZoneDirectoryRecovery, ZoneSubjectMissing, ZoneRouteNotFound } from './selection-recovery';
 import {
   SecondaryNavigation,
   secondarySearchLinks,
@@ -154,9 +154,9 @@ export function ZoneShell({
       menu ?? {
         label: m.zone_navigation(),
         home: root,
-        destinations: zoneNavigationDestinations(routes, locale, currentRoute),
+        destinations: zoneNavigationDestinations(routes, locale, currentRoute, headline?.text, headline?.lang),
       },
-    [menu, root, routes, locale, currentRoute],
+    [menu, root, routes, locale, currentRoute, headline?.text, headline?.lang],
   );
   const avatar = identity.avatar;
   const searchAction = searchPreset?.action;
@@ -600,6 +600,7 @@ export function ZoneReadBoundary({
         kind="unavailable"
         heading={m.zone_unavailable_heading()}
         message={m.zone_unavailable_message()}
+        recovery={'route' in request.target ? <ZoneDirectoryRecovery /> : undefined}
         onRetry={retry}
         retrying={current.retrying}
         retryDisabled={!retryReady}
@@ -651,7 +652,7 @@ export function zonePageHeading(page: ReceivedZonePage, visit: ZoneVisit): strin
   if (visit.target.kind === 'subject') return zonePageTitle(page.zone, '', visit.locale);
   return visit.target.route === ''
     ? zonePageTitle(page.zone, '', visit.locale)
-    : zoneRouteHeading(visit.target.route, visit.locale);
+    : zoneHeadline(page.document, visit.locale)?.text ?? zoneRouteHeading(visit.target.route, visit.locale);
 }
 
 export function zoneReturnTo(visit: ZoneVisit): string {

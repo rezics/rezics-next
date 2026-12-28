@@ -68,6 +68,19 @@ function DirectoryLanguage({
   );
 }
 
+// A section can be withdrawn independently of its Zone. Only use links in the new public window.
+function directoryReturnTarget(root: HTMLElement, key: string) {
+  const [id, href] = key.split(':', 2);
+  const home = Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
+    (link) => link.dataset.historyReturnKey === id,
+  );
+  if (!home) return root.querySelector<HTMLElement>('[data-history-return-heading]') ?? undefined;
+  if (!href) return home;
+  const card = home.closest('[data-zone-directory-entry]');
+  const links = card?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [];
+  return Array.from(links).find((link) => link.getAttribute('href') === href) ?? home;
+}
+
 export function ZoneDirectoryPage({
   page,
   cursor,
@@ -86,7 +99,11 @@ export function ZoneDirectoryPage({
   const root = useRef<HTMLElement>(null);
   const { locale, zoneId, primaryLanguage } = directory;
   useLayoutEffect(() => {
-    if (root.current) restoreHistoryReturnFocus(router, 'zone-directory', root.current);
+    const directory = root.current;
+    if (directory)
+      restoreHistoryReturnFocus(router, 'zone-directory', directory, undefined, (key) =>
+        directoryReturnTarget(directory, key),
+      );
   }, [router, page]);
   const messages = { locale };
   const home = !catalogue && !cursor && !primaryLanguage;
