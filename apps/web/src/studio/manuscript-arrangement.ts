@@ -84,6 +84,7 @@ export async function openArrangement(audit: ReleaseComparison, signal: AbortSig
       (item.kind === 'chapter' &&
         (p.target.kind !== 'chapter' ||
           !sameBookDocument(p.target.document, item.target) ||
+          p.chapterRole !== item.chapterRole ||
           (p.defaultLanguage ?? null) !== (item.selectedLanguage ?? null)))
     )
       throw new Changed();

@@ -94,16 +94,8 @@ export function updateCopy(locale: Locale) {
       'Lire les deux versions',
       'Leer ambas versiones',
     ),
-    roles: t(
-      'If another tool marked chapters as main or bonus, a group update clears those roles throughout the outline. Open each draft separately to keep them.',
-      '如果其他工具将章节标为正篇或番外，批量更新将清除整个目录中的这些标记。若要保留，请分别打开草稿更新。',
-      '如果其他工具將章節標為正篇或番外，批次更新會清除整份目錄中的這些標記。如要保留，請分別開啟草稿更新。',
-      '他のツールで設定した本編・番外編の区分は、一括更新すると目次全体で解除されます。保持するには各下書きを個別に開いてください。',
-      '다른 도구에서 지정한 본편 및 외전 구분은 일괄 업데이트 시 전체 목차에서 지워집니다. 유지하려면 각 초안을 따로 여세요.',
-      'Bei einer gemeinsamen Änderung entfallen im gesamten Buch die von anderen Werkzeugen gesetzten Kennzeichnungen für Haupt- und Bonuskapitel. Öffne die Entwürfe einzeln, um sie zu erhalten.',
-      'La mise à jour groupée efface dans tout le plan les mentions de chapitre principal ou bonus attribuées par un autre outil. Pour les conserver, ouvrez chaque brouillon séparément.',
-      'Si otra herramienta marcó capítulos como principales o adicionales, la actualización en grupo borra esas marcas de todo el índice. Abre cada borrador por separado para conservarlas.',
-    ),
+    main: t('Main chapter', '正篇', '正篇', '本編', '본편', 'Hauptkapitel', 'Chapitre principal', 'Capítulo principal'),
+    bonus: t('Bonus chapter', '番外', '番外', '番外編', '외전', 'Bonuskapitel', 'Chapitre bonus', 'Capítulo adicional'),
     limited: t(
       'Group updates need a fully visible outline of up to 512 positions. Open a draft to update one position.',
       '批量更新要求目录全部可见且不超过 512 个位置。可打开草稿单独更新一个位置。',

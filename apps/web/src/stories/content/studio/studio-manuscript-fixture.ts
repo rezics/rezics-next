@@ -830,9 +830,9 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       0,
       items.length,
       { ...part, position: 0, occurrenceId: id(90) },
-      { ...chapter, parentId: id(90), occurrenceId: id(74) },
+      { ...chapter, parentId: id(90), occurrenceId: id(74), ...(updating ? { chapterRole: 'main' as const } : {}) },
       { ...part, position: 1, occurrenceId: id(91) },
-      { ...chapter, parentId: id(91), occurrenceId: id(75) },
+      { ...chapter, parentId: id(91), occurrenceId: id(75), ...(updating ? { chapterRole: 'bonus' as const } : {}) },
     );
     if (updating) {
       const title = 'The lighthouse log';

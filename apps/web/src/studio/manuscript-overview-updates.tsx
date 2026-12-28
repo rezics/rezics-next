@@ -195,6 +195,7 @@ export function ReviewUpdates({
                 <li key={occurrenceId} className="grid gap-2 py-3 wrap-anywhere sm:grid-cols-2">
                   <h3 className="font-semibold sm:col-span-2">
                     #{count(audit.draft.rows.get(occurrenceId)!.number)} <bdi>{place.title}</bdi>
+                    {place.chapterRole && ' · ' + copy[place.chapterRole]}
                     {place.defaultLanguage && ' · ' + place.defaultLanguage}
                   </h3>
                   {[
@@ -221,7 +222,6 @@ export function ReviewUpdates({
               );
             })}
           </ol>
-          {phase === 'review' && <p className="studio-help">{copy.roles}</p>}
           {busy && <p role="status">{m.studio_draft_point_loading({}, options)}</p>}
           {problem && <p role="alert">{problem}</p>}
           {uncertain && <p role="alert">{m.studio_draft_point_replay_help({}, options)}</p>}
