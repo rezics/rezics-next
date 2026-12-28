@@ -3,23 +3,14 @@ import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Label } from '@rezics/ui/shadcn/label';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowUpRight, Download, NotebookPen, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowUpRight, Download, NotebookPen, Paperclip, Trash2, Upload } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, field } from './common';
+import { Dialog } from './common';
+import { NewNote } from './NewNote';
 import type { Run, Workspace } from './library';
 import { matchesReference, noteReferences, referenceText, referenceWords, type Reference } from './note-references';
 import { NoteFiles } from './NoteFiles';
-import {
-  noteDisplay,
-  noteMatch,
-  noteTitleLimit,
-  openNote,
-  removeNote,
-  saveNote,
-  type ResearchNote,
-} from './note-library';
+import { noteDisplay, noteMatch, openNote, removeNote, type ResearchNote } from './note-library';
 
 const titles = new Intl.Collator(undefined, { numeric: true });
 
@@ -40,7 +31,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
   const [sort, setSort] = useState<'updated' | 'title'>('updated');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [dialog, show] = useState<
-    'new' | 'export' | 'import' | { note: ResearchNote; title: string; detail: string; reference?: boolean }
+    'export' | 'import' | { note: ResearchNote; title: string; detail: string; reference?: boolean }
   >();
   const close = () => show(undefined);
   const reviewing = dialog === 'export' || dialog === 'import';
@@ -75,9 +66,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
               <Download /> Export
             </Button>
           )}
-          <Button className="ui-control" onClick={() => show('new')}>
-            <Plus /> New note
-          </Button>
+          <NewNote space={space} run={run} created={() => search('')} />
         </div>
       </div>
       {notes.length > 0 || query ? (
@@ -173,41 +162,6 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
           Web Notes <ArrowUpRight className="size-4" />
         </a>
       </footer>
-      {dialog === 'new' && (
-        <Dialog
-          title="New note"
-          label="Create and open"
-          close={close}
-          save={async (data) => {
-            const id = await saveNote(space.id, {
-              name: field(data, 'title'),
-              body: String(data.get('body') ?? ''),
-              references: [],
-            });
-            search('');
-            run(() => openNote(space.id, id));
-          }}
-        >
-          <Label className="grid gap-2">
-            Note
-            <Textarea
-              name="body"
-              dir="auto"
-              rows={4}
-              className="min-h-28 max-h-[28dvh] overflow-auto font-normal"
-              autoComplete="off"
-              placeholder="Write your observations…"
-            />
-          </Label>
-          <Label className="grid gap-2">
-            Title (optional)
-            <Input name="title" dir="auto" autoComplete="off" maxLength={noteTitleLimit} />
-          </Label>
-          <p>
-            Saved as plain text in <bdi>{space.name}</bdi> on this device. Anyone using this profile can read it.
-          </p>
-        </Dialog>
-      )}
       {reviewing && (
         <NoteFiles space={space} importing={dialog === 'import'} close={close} onImport={() => search('')} />
       )}

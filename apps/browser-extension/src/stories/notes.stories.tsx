@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { useEffect, useState } from 'react';
 import { Notes } from '../../../browser/src/workspace/Notes';
+import { NewNoteDrafts } from '../../../browser/src/workspace/NewNote';
 import { NoteTab } from '../../../browser/src/workspace/NoteTab';
 import { saveNote } from '../../../browser/src/workspace/note-library';
 import { errorText, useLibrary } from '../../../browser/src/workspace/library';
@@ -131,7 +132,9 @@ function Preview({ tab = false }: { tab?: boolean }) {
       ) : (
         <main className="work">
           <h1>Notes</h1>
-          <Notes space={library.spaces[0]!} run={(action) => void action().catch((e) => report(errorText(e)))} />
+          <NewNoteDrafts space={library.spaces[0]!} spaces={library.spaces}>
+            <Notes space={library.spaces[0]!} run={(action) => void action().catch((e) => report(errorText(e)))} />
+          </NewNoteDrafts>
           {failure && <p role="alert">{failure}</p>}
         </main>
       )}

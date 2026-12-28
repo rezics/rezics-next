@@ -94,18 +94,22 @@ export async function saveNote(
   spaceId: string,
   draft: Pick<ResearchNote, 'name' | 'body' | 'references'>,
   original?: ResearchNote,
-  review?: { sources: Site[]; signal: AbortSignal },
+  review?: { sources: Site[]; signal: AbortSignal } | { create: AbortSignal },
 ) {
   const name = draft.name.trim();
-  if (review && !name) throw new Error('Enter a note title.');
+  if (review && 'sources' in review && !name) throw new Error('Enter a note title.');
   let id: string;
   await edit((data) => {
     const note = noteRecord({ name, body: draft.body }, Date.now(), original);
     id = note.id;
     const space = workspace(data, spaceId);
+    if (review && 'create' in review) {
+      review.create.throwIfAborted();
+      if (data.current !== spaceId) throw new Error('Return to the original workspace and review the draft.');
+    }
     // Answer reviews refer to the exact saved sites shown in the dialog.
     // A different tab can edit the URL without changing the saved link ID.
-    if (review) {
+    if (review && 'sources' in review) {
       review.signal.throwIfAborted();
       if (data.current !== spaceId) throw new Error('Return to the workspace where you reviewed the answer.');
       if (
