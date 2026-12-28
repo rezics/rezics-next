@@ -11902,6 +11902,7 @@
   "library_publication_unknown": "Le résultat est inconnu. Gardez cette page ouverte et réessayez la même publication. La sélection est inchangée.",
   "library_publication_unsupported": "Cette publication n’est possible que pour une requête enregistrée qui vous appartient. Les collections intégrées et éditoriales ne sont pas prises en charge.",
   "library_publication_view": "Ouvrir la vue publique",
+  "library_query_publication_attempt": "Publication de la collection complète",
   "library_query_publication_complete": "La collection a été publiée. Ouvrez-la pour voir le résultat.",
   "library_query_publication_confirm": "Je confirme la publication de tous les éléments admissibles de cette collection.",
   "library_query_publication_description": "Publiez tous les éléments admissibles de cette collection, y compris ceux des pages suivantes. La publication précédente reste visible pendant le traitement.",

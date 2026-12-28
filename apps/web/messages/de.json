@@ -11902,6 +11902,7 @@
   "library_publication_unknown": "Das Ergebnis ist unbekannt. Lass diese Seite offen und wiederhole dieselbe Veröffentlichung. Die Auswahl ist unverändert.",
   "library_publication_unsupported": "Diese Veröffentlichung gilt nur für eine gespeicherte Abfrage, die dir gehört. Integrierte und kuratierte Sammlungen werden nicht unterstützt.",
   "library_publication_view": "Öffentliche Ansicht öffnen",
+  "library_query_publication_attempt": "Veröffentlichung der gesamten Sammlung",
   "library_query_publication_complete": "Die Sammlung wurde veröffentlicht. Öffne sie, um das Ergebnis anzusehen.",
   "library_query_publication_confirm": "Ich bestätige die Veröffentlichung aller freigabefähigen Einträge dieser Sammlung.",
   "library_query_publication_description": "Alle freigabefähigen Einträge dieser Sammlung veröffentlichen, auch auf weiteren Seiten. Die bisherige Veröffentlichung bleibt währenddessen sichtbar.",

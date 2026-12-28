@@ -756,7 +756,7 @@ function CurrentPublicationPage({
             collectionId={address.id}
             revision={querySource?.revision ?? null}
             visibility={querySource?.visibility}
-            available={owner.isCurrent() && !!owner.credential()}
+            available={!!owner.credential() && (!!page.builtin || page.source.state === 'ready')}
             isCurrent={owner.isOwnerCurrent}
             canBegin={() => canPublish('query')}
             onReload={reloadCurrent}

@@ -11902,6 +11902,7 @@
   "library_publication_unknown": "The result is unknown. Keep this page open and retry the same publication. The selection is unchanged.",
   "library_publication_unsupported": "This publication is only for a saved query you own. Built-in and curated Collections are not supported.",
   "library_publication_view": "Open public view",
+  "library_query_publication_attempt": "Whole Collection publication",
   "library_query_publication_complete": "The Collection has been published. Open it to see the result.",
   "library_query_publication_confirm": "I confirm publication of every eligible subject in this Collection.",
   "library_query_publication_description": "Publish all eligible subjects in this Collection, including those on later pages. The previous publication stays visible while this one runs.",
