@@ -9,6 +9,7 @@ import { ManualSuccession } from './manual-succession';
 import type { ManualOperations } from './manual-operations';
 import { NotebookHandover } from './notebook-handover';
 import { InsertSavedMemo } from './memo-insert';
+import { fitsMemoAppend } from './memo-selection';
 import { useMemoPassage } from './memo-passage';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
 import { knowledgeEditorLabels, knowledgeSectionLabels } from './editor-labels';
@@ -818,6 +819,8 @@ function PrivateKnowledgeEditor({
   }));
   const documentDraftRef = useRef(documentDraft);
   const [requireUnshared, setRequireUnshared] = useState(!!initialWriting);
+  const [lastMemoId, setLastMemoId] = useState<string>();
+  const appendMemoBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
   const [reviewedLocation, setReviewedLocation] = useState<KnowledgeAuthoringDestination | null>(null);
   const [alternateSubject, setAlternateSubject] = useState<string>();
   const fixedLocation = !!fixedNotebookId && !alternateSubject;
@@ -1947,6 +1950,7 @@ function PrivateKnowledgeEditor({
     if (address.kind === 'create' && !createdAddress) {
       setNotebookTitle(copy.notebookTitle);
       setRequireUnshared(false);
+      setLastMemoId(undefined);
       setPreviousLocation(undefined);
       setReviewedLocation(null);
       setDocumentDraft({
@@ -2078,41 +2082,59 @@ function PrivateKnowledgeEditor({
     ];
     const writing = !!(binding && (fixedNotebookId || notebookReceipt || selectedNotebook || requireUnshared));
     const blank = documentDraft.body.doc.content;
-    const canStartFromSource =
+    const canUseSource =
       binding &&
       access.read === 'available' &&
-      !requireUnshared &&
       !access.collaborationRole &&
-      !documentDraft.references.length &&
-      blank?.length === 1 &&
-      blank[0]?.type === 'paragraph' &&
-      !blank[0].content?.length &&
-      !editorPending &&
       !documentFrozen &&
       !documentReceipt &&
       canCreateDocument &&
       preparationState === 'ready';
-    function insertWriting(body: DocumentSnapshot, source: 'memo' | 'page' | 'connect', title = documentDraft.title) {
-      if (
-        !canStartFromSource ||
-        !saveLocation ||
-        !active.current ||
-        (source === 'memo' && !access.memoReader?.current()) ||
-        !binding ||
-        binding.viewer !== access.viewer ||
-        binding.csrfToken !== access.csrfToken ||
-        documentDraftRef.current !== documentDraft ||
-        editorPendingRef.current ||
-        commandInFlight.current ||
-        documentIntentRef.current
-      )
-        return;
+    const canStartFromSource =
+      canUseSource &&
+      !requireUnshared &&
+      !documentDraft.references.length &&
+      blank?.length === 1 &&
+      blank[0]?.type === 'paragraph' &&
+      !blank[0].content?.length &&
+      !editorPending;
+    function currentWriting() {
+      return (
+        active.current &&
+        binding &&
+        binding.viewer === access.viewer &&
+        binding.csrfToken === access.csrfToken &&
+        documentDraftRef.current === documentDraft &&
+        !editorPendingRef.current &&
+        !commandInFlight.current &&
+        !documentIntentRef.current
+      );
+    }
+    function insertWriting(
+      body: DocumentSnapshot,
+      source: { memoId: string } | 'page' | 'connect',
+      title = documentDraft.title,
+    ) {
+      if (!canStartFromSource || !saveLocation || !currentWriting()) return;
+      if (typeof source === 'object') {
+        if (!access.memoReader?.current()) return;
+        setLastMemoId(source.memoId);
+      }
       inserted.current = true;
       // Memo and clip reviews confirm the destination. A local file needs a separate review in the editor.
       setReviewedLocation(source === 'page' ? null : saveLocation);
       setRequireUnshared(true);
       setDocumentDraft({ ...documentDraft, body, title });
       setEditorGeneration((value) => value + 1);
+    }
+    function appendMemo(passage: DocumentSnapshot, { memoId }: { memoId: string }) {
+      // Keep the mounted editor and its history. Only the exact draft seen at confirmation can accept the passage.
+      if (!canUseSource || !requireUnshared || !lastMemoId || !currentWriting() || !access.memoReader?.current())
+        return 'draft' as const;
+      const reviewed = documentDraft.body;
+      if (!fitsMemoAppend(reviewed, passage)) return 'large' as const;
+      if (!appendMemoBlocks.current?.(reviewed, passage.doc.content ?? [])) return 'draft' as const;
+      setLastMemoId(memoId);
     }
     const changeable = canChooseExisting || access.createNotebook === 'available';
     const audienceNotice = requireUnshared && (
@@ -2190,6 +2212,19 @@ function PrivateKnowledgeEditor({
         <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-1">
           {canUseTemplate && !requireUnshared && !documentFrozen && !documentReceipt ? (
             <KnowledgeTemplatePicker locale={locale} disabled={editorPending} onSelect={applyTemplate} />
+          ) : canUseSource && requireUnshared && lastMemoId && saveLocation && access.memoReader ? (
+            <InsertSavedMemo
+              key={access.memoReader.key}
+              locale={locale}
+              reader={access.memoReader}
+              destination={saveLocation}
+              detail={selectedNotebook?.detail}
+              subjectIds={subjectIds}
+              retire={retire}
+              lastMemoId={lastMemoId}
+              disabled={editorPending}
+              insert={appendMemo}
+            />
           ) : (
             <span className="min-w-0 text-sm text-muted-foreground">
               {m.knowledge_private_create_kind({}, options)}
@@ -2283,6 +2318,7 @@ function PrivateKnowledgeEditor({
         <DocumentDraftFields
           personal={!access.collaborationRole}
           key={editorGeneration}
+          appendBlocks={appendMemoBlocks}
           ids={ids}
           locale={locale}
           draft={documentDraft}
@@ -2609,7 +2645,7 @@ function PrivateKnowledgeEditor({
                   detail={selectedNotebook?.detail}
                   subjectIds={subjectIds}
                   retire={retire}
-                  insert={(body) => insertWriting(body, 'memo')}
+                  insert={insertWriting}
                 />
               )}
               <PasteConnectClips
@@ -3578,6 +3614,7 @@ function PrivateKnowledgeEditor({
 
 function DocumentDraftFields({
   personal,
+  appendBlocks,
   arrival,
   referenceReturn,
   previewArticle,
@@ -3600,6 +3637,7 @@ function DocumentDraftFields({
   mediaSelection = null,
 }: {
   personal: boolean;
+  appendBlocks?: React.RefObject<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>;
   arrival?: { head: KnowledgePrivateHead; binding: string } | undefined;
   referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
@@ -3711,6 +3749,7 @@ function DocumentDraftFields({
           }}
           {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
+          {...(appendBlocks ? { appendBlocksRef: appendBlocks } : {})}
           {...(passage ? {passageRef: passage} : {})}
           {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
           value={draft.body}

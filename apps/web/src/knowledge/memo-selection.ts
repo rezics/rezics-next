@@ -41,6 +41,13 @@ export function savedMemoText(selected: MemoReceipt, detail: MemoDetail) {
 
 const maxBytes = 2 * 1024 * 1024;
 
+/** The current note and the selected passage must fit together before dispatching an editor transaction. */
+export function fitsMemoAppend(note: DocumentSnapshot, passage: DocumentSnapshot) {
+  const content = [...(note.doc.content ?? []), ...(passage.doc.content ?? [])];
+  const combined = { ...note, doc: { ...note.doc, content } };
+  return new TextEncoder().encode(JSON.stringify(combined)).byteLength <= maxBytes;
+}
+
 /** Fresh blocks only. Bound the expansion of newlines in code before allocating paragraph IDs. */
 export function selectedMemoBody(selection: string): DocumentSnapshot | null {
   if (!selection.trim() || /[\uD800-\uDFFF]/u.test(selection)) return null;
