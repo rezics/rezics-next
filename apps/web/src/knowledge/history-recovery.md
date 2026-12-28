@@ -46,7 +46,8 @@ If **Save revision** reports that the saved version changed, use **Read current 
 Read the current note beside your retained draft. **Keep editing my draft** keeps every word of
 your draft, including old text you never touched. Saving it can undo another writer’s changes.
 
-With edit and comparison access, use **Choose edits to keep** to start from the current save.
+With read, edit and comparison access, use **Choose edits to keep** to start from the current save.
+This also works when another tab or device saved your own note first.
 In the [collaboration pilot](../../../../docs/knowledge/access.md#private-notebook-collaboration-pilot)
 an Editor can check this exact pair without opening a history list.
 
@@ -67,9 +68,25 @@ The [selection](parallel-writing.ts) carries a title and unmarked text in existi
 paragraphs or headings by exact block ID. It retains current block attributes, order and
 document details. The writing projection stays in memory and uses the same size and change
 limits as draft recovery. If any part cannot be represented, keep the draft open and reconcile
-manually. This includes local moves, insertions, deletions, formatting and metadata edits,
-missing or incompatible destinations and edits to reference source blocks.
+manually. This includes local moves, insertions in the middle, deletions, formatting and
+metadata edits, missing or incompatible destinations and edits to reference source blocks.
 See the [two-writer example](../../../../docs/research/product-visits/parallelnotes.md).
+
+### Keep new paragraphs at the end
+
+Type new paragraphs after the last saved paragraph or heading. A pilot Editor can also use
+**Prepare handover → Insert into draft**. After a conflict, check the last saved block and
+the new lines directly below it. The first checkbox keeps all new paragraphs together,
+in order. Clear it to omit them all. The rest of the choices still apply independently.
+Check Preview before saving. If the reply is lost, **Retry this save** uses the original
+command. Inserting the lines again could duplicate them.
+
+The final saved block must have visible plain text and the same identity, wording and
+attributes in the starting version, the local draft before the added lines and the current
+save. If someone else appended text, changed that block or moved it away from the end,
+close the review and compare the endings manually. The local draft stays open while
+access continues. The [ferry handover](../../../../docs/research/product-visits/keepend.md)
+shows how a new first paragraph can shift the block number without changing the destination.
 
 ## Revision history navigation
 

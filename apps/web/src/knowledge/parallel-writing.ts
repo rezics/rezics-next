@@ -64,16 +64,15 @@ export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft
       // group may follow the original last block, which must still end the save.
       const tail = original.body.doc.content!.at(-1)!;
       const anchor = first[2];
-      const saved = finalText(tail, normalizeDocument(current.body).doc.content!.at(-1));
       if (
         !anchor ||
-        !saved ||
-        linked.has(anchor) ||
         anchor !== tail.attrs?.id ||
-        additions.some(([, , after]) => after !== anchor) ||
-        all.has(anchor)
+        linked.has(anchor) ||
+        additions.some(([, , after]) => after !== anchor)
       )
-        return 'unsafe-end' as const;
+        return null;
+      const saved = finalText(tail, normalizeDocument(current.body).doc.content!.at(-1));
+      if (!saved || all.has(anchor)) return 'unsafe-end' as const;
       const text = additions.map(([, line]) => line).join('\n');
       if (!text.trim()) return null;
 
