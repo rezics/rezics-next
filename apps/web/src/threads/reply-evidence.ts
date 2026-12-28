@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { pickText, subjectOriginalLanguage } from '@rezics/composition';
 import type { editionCorrectionReading } from '../subject/reader';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -139,7 +139,7 @@ export const checkReplyEvidence = createServerFn({ method: 'GET' })
           )
             return;
           const fields = editionCorrectionReading(read.data, locale);
-          const title = pickText(subject.labels, locale).text.trim();
+          const title = pickText(subject.labels, locale, subjectOriginalLanguage(subject.statements)).text.trim();
           if (fields && title) return { id: target, revision: subject.revision, fields, title };
         }
         const [first, second] = await Promise.all([original(id), compare ? original(compare) : undefined]);
