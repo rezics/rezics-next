@@ -194,7 +194,7 @@ function summary(row: MemoSummaryRow) {
 
 async function prepareTopic(
   deps: KnowledgeDependencies,
-  viewer: Awaited<ReturnType<typeof reader>>,
+  viewer: Awaited<ReturnType<typeof personalReader>>,
   topic: NonNullable<MemoSearch['topic']>,
   deadline: number,
 ) {
