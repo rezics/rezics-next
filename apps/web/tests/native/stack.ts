@@ -1335,7 +1335,7 @@ async function startStack(): Promise<
             };
           })();
 
-    const { readSearchConfig } = await import('../../../../services/kernel/src/search/work.ts');
+    const { readSearchConfig } = await import('../../../../services/kernel/src/search/config.ts');
     const searchConfig = readSearchConfig({ ...process.env, KERNEL_SEARCH_PREFIX: searchPrefix });
     const { createOpenSearch } = await import('../../../../services/kernel/src/search/opensearch.ts');
     const { createSearchService } = await import('../../../../services/kernel/src/search/service.ts');
