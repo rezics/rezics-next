@@ -9,7 +9,7 @@ import {
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { chooseLabel } from './language.ts';
 import { withBookDetailObservation } from './read.ts';
-import { slotId } from './slots.ts';
+import { statementSlotId } from './item.ts';
 import { summaryLanguageProofKeys } from './summary-language-proof.ts';
 import type { SubjectSummary } from './subject-reading-application.ts';
 
@@ -36,7 +36,11 @@ export function bookDetailLabelSql(route: string, subject: string, image: string
 }
 
 export function bookDetailLabelKeys(id: string, languages: readonly string[]) {
-  return [slotId(id, 'schema:image'), slotId(id, 'schema:inLanguage'), summaryLanguageProofKeys(languages)];
+  return [
+    statementSlotId(id, 'schema:image'),
+    statementSlotId(id, 'schema:inLanguage'),
+    summaryLanguageProofKeys(languages),
+  ];
 }
 
 function currentLabelSql() {

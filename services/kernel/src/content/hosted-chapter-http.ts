@@ -12,7 +12,7 @@ import {
   ContentNotFoundError as CommandNotFoundError,
   ContentForbiddenError,
   RevisionPreconditionError,
-} from './commands.ts';
+} from './command-errors.ts';
 import { ContentNotFoundError } from './read-errors.ts';
 import {
   InvalidHostedStructureError,
