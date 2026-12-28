@@ -36,7 +36,6 @@ const globalScope = { kind: 'global' } as const;
 const realmScope = (realmId: string) => ({ kind: 'realm', realmId }) as const;
 const closed = { additionalProperties: false } as const;
 const security = [{ bearerAuth: [] }];
-const checkInWriteRate = defineRateLimit({ family: 'write', units: 1 });
 const attendance = t.Object({ day: t.String({ format: 'date' }), checkedIn: t.Boolean() }, closed);
 const attendanceBody = t.Object({ kind: t.Literal('check-in') }, closed);
 const positive = t.Integer({ minimum: 1 });
@@ -58,36 +57,8 @@ const xpState = t.Object(
   },
   closed,
 );
-const xpHistory = t.Object(
-  {
-    rows: t.Array(
-      t.Union([
-        t.Object({ day: t.String({ format: 'date' }), kind: t.Literal('award'), xpDelta: positive }, closed),
-        t.Object(
-          {
-            day: t.String({ format: 'date' }),
-            kind: t.Literal('correction'),
-            xpDelta: t.Integer({ maximum: -1 }),
-            reason: t.Union([t.Literal('source_withdrawn'), t.Literal('eligibility_corrected')]),
-          },
-          closed,
-        ),
-      ]),
-      { maxItems: CHECK_IN_XP_HISTORY_LIMIT },
-    ),
-  },
-  closed,
-);
 const claimBody = t.Object({ subjectId: t.String({ format: 'uuid' }) }, closed);
 const realmParams = t.Object({ realmId: t.String({ format: 'uuid' }) }, closed);
-const failure = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
-};
-
 function detail(operationId: string, kind: CheckInXpScope['kind'], xp = false, write = false) {
   return {
     operationId,
@@ -96,7 +67,7 @@ function detail(operationId: string, kind: CheckInXpScope['kind'], xp = false, w
     'x-authority-resource-types': ['access.account'],
     'x-account-authority': 'self',
     [requiresNativeAdmission]: true,
-    ...(write ? { 'x-rate-limit': checkInWriteRate } : {}),
+    ...(write ? { 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) } : {}),
     'x-private-response': true,
     security,
   };
@@ -258,9 +229,10 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
       CheckInRepresentation<T>
     >;
   }
-  mountGlobalCheckIn(app, handler);
-  mountRealmCheckIn(app, handler);
-  mountCheckInXpHistory(app, handler);
+  const responses = checkInResponses();
+  mountGlobalCheckIn(app, handler, responses);
+  mountRealmCheckIn(app, handler, responses);
+  mountCheckInXpHistory(app, handler, responses);
   return app as unknown as CheckInRoutes;
 }
 
@@ -269,7 +241,7 @@ type CheckInRoutes = ReturnType<typeof mountGlobalCheckIn> &
   ReturnType<typeof mountRealmCheckIn> &
   ReturnType<typeof mountCheckInXpHistory>;
 type CheckInRepresentation<T extends Action> = T['kind'] extends 'read-xp-history'
-  ? Static<typeof xpHistory>
+  ? Static<CheckInResponses['historyResponse'][200]>
   : T['kind'] extends 'read-xp' | 'claim'
     ? Static<typeof xpState>
     : Static<typeof attendance>;
@@ -279,12 +251,49 @@ type CheckInHandler = <T extends Action>(
   action: T,
 ) => Promise<CheckInRepresentation<T>>;
 
-const attendanceResponse = { 200: attendance, ...failure };
-const xpResponse = { 200: xpState, ...failure };
-const historyResponse = { 200: xpHistory, ...failure };
-const claimResponse = { ...xpResponse, 422: problemSchema('check_in_ineligible') };
+function checkInResponses() {
+  const xpHistory = t.Object(
+    {
+      rows: t.Array(
+        t.Union([
+          t.Object({ day: t.String({ format: 'date' }), kind: t.Literal('award'), xpDelta: positive }, closed),
+          t.Object(
+            {
+              day: t.String({ format: 'date' }),
+              kind: t.Literal('correction'),
+              xpDelta: t.Integer({ maximum: -1 }),
+              reason: t.Union([t.Literal('source_withdrawn'), t.Literal('eligibility_corrected')]),
+            },
+            closed,
+          ),
+        ]),
+        { maxItems: CHECK_IN_XP_HISTORY_LIMIT },
+      ),
+    },
+    closed,
+  );
+  const failure = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
+  };
 
-function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler) {
+  const attendanceResponse = { 200: attendance, ...failure };
+  const xpResponse = { 200: xpState, ...failure };
+  const historyResponse = { 200: xpHistory, ...failure };
+  const claimResponse = { ...xpResponse, 422: problemSchema('check_in_ineligible') };
+  return { attendanceResponse, xpResponse, historyResponse, claimResponse };
+}
+
+type CheckInResponses = ReturnType<typeof checkInResponses>;
+
+function mountGlobalCheckIn(
+  app: CheckInApp,
+  handler: CheckInHandler,
+  { attendanceResponse, xpResponse, claimResponse }: CheckInResponses,
+) {
   return app
     .get(
       '/v1/checkIn/global',
@@ -324,7 +333,11 @@ function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler) {
     );
 }
 
-function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler) {
+function mountRealmCheckIn(
+  app: CheckInApp,
+  handler: CheckInHandler,
+  { attendanceResponse, xpResponse, claimResponse }: CheckInResponses,
+) {
   return app
     .get(
       '/v1/checkIn/realms/:realmId',
@@ -373,7 +386,7 @@ function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler) {
     );
 }
 
-function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler) {
+function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler, { historyResponse }: CheckInResponses) {
   return app
     .get(
       '/v1/checkIn/global/xp/history',
