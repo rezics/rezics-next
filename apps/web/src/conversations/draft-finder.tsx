@@ -4,17 +4,18 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, GitBranch, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GitBranch, GitCompare, Search } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
-import { browserSessionOwner } from '../session/browser-state';
-import { readDraft } from './actions';
+import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../session/browser-state';
+import { readDraft, type Failure } from './actions';
 import { archiveExcerpt, type ArchiveFocus } from './archive-occurrence';
-import { field, help, Read, row } from './common';
+import { DraftChoices, choiceLabel, type DraftPick } from './draft-comparison';
+import { failure, field, help, Read, row } from './common';
 
 type Destination = { draftId: string; revisionId: string; focus: ArchiveFocus };
 export type DraftLookup = { phrase: string; ids: string[]; destination?: Destination };
@@ -75,28 +76,16 @@ export function DraftFinder({
               {m.contribute_back()}
             </Button>
           </div>
-          {selected.map((item) => (
-            <section key={item.id} className="grid min-w-0 gap-2 border-t py-3">
-              <header className={row + ' justify-between'}>
-                <h4 className="min-w-0 flex-1 font-semibold">
-                  <span className="text-muted-foreground">#{items.indexOf(item) + 1} · </span>
-                  <bdi>{item.title}</bdi>
-                </h4>
-                {identifier(item)}
-              </header>
-              <Read load={(signal) => readDraft({ data: { accountId, id: item.id }, signal })}>
-                {(draft) => (
-                  <DraftMatches
-                    summary={item}
-                    draft={draft}
-                    phrase={lookup.phrase}
-                    previous={lookup.destination}
-                    open={open}
-                  />
-                )}
-              </Read>
-            </section>
-          ))}
+          <DraftResults
+            key={JSON.stringify([accountId, ...selected.map((item) => item.id)])}
+            owner={owner}
+            accountId={accountId}
+            items={items}
+            selected={selected}
+            peers={peers}
+            lookup={lookup}
+            open={open}
+          />
         </>
       ) : (
         <form
@@ -162,13 +151,121 @@ export function DraftFinder({
   );
 }
 
+function DraftResults({
+  owner,
+  accountId,
+  items,
+  selected,
+  peers,
+  lookup,
+  open,
+}: {
+  owner: BrowserSessionOwnerSnapshot;
+  accountId: string;
+  items: ConversationSummary[];
+  selected: ConversationSummary[];
+  peers: Map<string, readonly string[]>;
+  lookup: DraftLookup;
+  open: (destination: Destination) => void;
+}) {
+  const [picks, setPicks] = useState<DraftPick[]>([]);
+  const [failed, setFailed] = useState(new Map<string, Failure>());
+  const [restored, restore] = useState(new Map<string, { pick: DraftPick; key: number }>());
+  const area = useRef<HTMLDivElement>(null);
+  function focus(id: string) {
+    const heading = area.current?.querySelector<HTMLElement>('[data-result="' + id + '"] h4');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'center' });
+  }
+  function remove(pick: DraftPick) {
+    setPicks((current) => current.filter((item) => item.draftId !== pick.draftId));
+  }
+  function choose(pick: DraftPick) {
+    const previous = picks.find((item) => item.draftId === pick.draftId);
+    if (previous === pick) remove(pick);
+    else if (previous) setPicks(picks.map((item) => (item === previous ? pick : item)));
+    else if (picks.length < 2) setPicks([...picks, pick]);
+  }
+  return (
+    <div ref={area} className="grid min-w-0 gap-2">
+      <DraftChoices
+        owner={owner}
+        accountId={accountId}
+        phrase={lookup.phrase}
+        picks={picks}
+        remove={remove}
+        invalidate={({ pick, reason }) => {
+          remove(pick);
+          setFailed((current) => new Map(current).set(pick.draftId, reason));
+        }}
+        returnTo={(pick) => {
+          const id = pick.draftId;
+          if (!failed.has(id))
+            restore((current) => new Map(current).set(id, { pick, key: (current.get(id)?.key ?? 0) + 1 }));
+          focus(id);
+        }}
+      />
+      {selected.map((item) => (
+        <section key={item.id} data-result={item.id} className="grid min-w-0 gap-2 border-t py-3">
+          <header className={row + ' justify-between'}>
+            <h4 tabIndex={-1} className="min-w-0 flex-1 font-semibold outline-none">
+              <span className="text-muted-foreground">#{items.indexOf(item) + 1} · </span>
+              <bdi>{item.title}</bdi>
+            </h4>
+            <ResourceIdentifier value={item.id} peers={peers.get(item.id)} />
+          </header>
+          {failed.has(item.id) ? (
+            <div className={row}>
+              <p role="alert">{failure(failed.get(item.id)!)}</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const remaining = new Map(failed);
+                  remaining.delete(item.id);
+                  setFailed(remaining);
+                  focus(item.id);
+                }}
+              >
+                {m.knowledge_retry()}
+              </Button>
+            </div>
+          ) : (
+            <Read load={(signal) => readDraft({ data: { accountId, id: item.id }, signal })}>
+              {(draft) => (
+                <DraftMatches
+                  summary={item}
+                  draft={draft}
+                  phrase={lookup.phrase}
+                  key={restored.get(item.id)?.key}
+                  previous={restored.get(item.id)?.pick ?? lookup.destination}
+                  number={items.indexOf(item)}
+                  choose={selected.length > 1 ? choose : undefined}
+                  picks={picks}
+                  open={open}
+                />
+              )}
+            </Read>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function DraftMatches({
+  number,
+  picks,
+  choose,
   summary,
   draft,
   phrase,
   previous,
   open,
 }: {
+  number: number;
+  picks: DraftPick[];
+  choose: ((pick: DraftPick) => void) | undefined;
   summary: ConversationSummary;
   draft: ConversationDraft;
   phrase: string;
@@ -210,6 +307,14 @@ function DraftMatches({
   const { offsets, length, text } = matches;
   const passage = { start: offsets[occurrence]!, length };
   const excerpt = archiveExcerpt(text, passage.start, length);
+  const destination = { draftId: id, revisionId, focus: { id: message.id, passage } };
+  const pick = { ...destination, index: number, turn, occurrence, total: offsets.length };
+  const previousPick = picks.find((item) => item.draftId === id);
+  const selected =
+    previousPick?.revisionId === revisionId &&
+    previousPick.focus.id === message.id &&
+    previousPick.focus.passage.start === passage.start;
+  const label = selected ? m.condition_remove() : previousPick ? m.catalogue_terms_replace() : m.board_compare_action();
   const speaker = participants.find((person) => person.id === message.participantId)!;
   const parent = message.parentId && messages.findIndex((item) => item.id === message.parentId);
   return (
@@ -248,14 +353,22 @@ function DraftMatches({
         </p>
       </div>
       <div className={row}>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => open({ draftId: id, revisionId, focus: { id: message.id, passage } })}
-        >
+        <Button type="button" variant="outline" onClick={() => open(destination)}>
           <GitBranch aria-hidden />
           {m.conversation_workspace_branch()} #{turn + 1}
         </Button>
+        {choose && (previousPick || picks.length < 2) && (
+          <Button
+            type="button"
+            className="ui-control shrink"
+            variant={selected ? 'secondary' : 'outline'}
+            aria-label={label + ' · ' + choiceLabel(pick)}
+            onClick={() => choose(selected ? previousPick : pick)}
+          >
+            <GitCompare aria-hidden />
+            {label}
+          </Button>
+        )}
         {offsets.length > 1 && (
           <div className="flex items-center gap-2 text-sm">
             <Button

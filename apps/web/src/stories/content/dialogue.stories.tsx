@@ -118,8 +118,11 @@ function setup(scenario: Scenario) {
           ...replies.messages.slice(0, 39),
           {
             ...exchange.messages[0]!,
-            parentId: 'log-38',
-            body: fromMarkdown('Which pier is still in use? >!Moon arch!<'),
+            parentId: i === 2 ? 'log-37' : 'log-38',
+            body:
+              i === 2
+                ? fromMarkdown('What did the storm damage? >!Moon arch!<')
+                : fromMarkdown('Which pier is still in use? >!Moon arch!<'),
           },
           {
             ...exchange.messages[1]!,

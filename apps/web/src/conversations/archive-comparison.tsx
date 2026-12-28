@@ -1,11 +1,11 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ComparedText, comparePassages } from '../studio/manuscript-text-diff';
-import type { ArchiveAnswer, ArchivePick } from './archive-answer';
+import type { ArchiveAnswer, ArchivePick, PickedTurn } from './archive-answer';
 import { pickLabel } from './archive-picks';
 import { help, row } from './common';
 import { ImportWarnings } from './import-review';
@@ -97,9 +97,6 @@ function Evidence({ turn }: { turn: NonNullable<ArchiveAnswer['prompt']> }) {
 }
 
 export function ArchiveComparison({ answers, picks, warnings, disabled, back, returnTo, review }: Props) {
-  const { same, runs, changes } = useMemo(() => differences(answers), [answers]);
-  const [change, jump] = useState(0);
-  const prompts = answers.map((answer) => answer.prompt?.text);
   return (
     <div className="grid min-w-0 gap-4">
       <header className={row + ' justify-between'}>
@@ -110,6 +107,68 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
           {disabled ? m.action_cancel() : m.contribute_back()}
         </Button>
       </header>
+      <ComparisonReadings
+        answers={answers}
+        picks={picks}
+        actions={(pick, answer) => {
+          const { prompt, turn } = answer;
+          const reviewButton = (turns: number[]) => {
+            const label = m.conversation_compare_review({ turns: turns.map((n) => '#' + (n + 1)).join(' + ') });
+            return (
+              <Button
+                type="button"
+                aria-label={label + ' · ' + pickLabel(pick)}
+                disabled={disabled}
+                className="ui-control shrink"
+                variant={turns.length === 1 ? 'default' : 'outline'}
+                onClick={() => review(pick.index, turns)}
+              >
+                {label}
+              </Button>
+            );
+          };
+          return (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {reviewButton([turn])}
+                {prompt && reviewButton([prompt.turn, turn])}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control justify-self-start"
+                disabled={disabled}
+                onClick={() => returnTo(pick)}
+              >
+                {m.conversation_pair_return()} · #{pick.index + 1}
+              </Button>
+              <ImportWarnings warnings={[]} item={answer} />
+            </>
+          );
+        }}
+      />
+      <ImportWarnings warnings={warnings} />
+      <p className={help}>{m.conversation_pair_keep()}</p>
+    </div>
+  );
+}
+
+export function ComparisonReadings<T extends PickedTurn>({
+  answers,
+  picks,
+  details,
+  actions,
+}: {
+  answers: Props['answers'];
+  picks: T[];
+  details?: (pick: T) => ReactNode;
+  actions: (pick: T, answer: ArchiveAnswer) => ReactNode;
+}) {
+  const { same, runs, changes } = useMemo(() => differences(answers), [answers]);
+  const [change, jump] = useState(0);
+  const prompts = answers.map((answer) => answer.prompt?.text);
+  return (
+    <>
       <div className="grid min-w-0 gap-2 rounded-xl bg-muted/60 p-3">
         <div className={row + ' justify-between'}>
           <p className="text-sm font-medium">
@@ -168,21 +227,6 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
         {answers.map((answer, i) => {
           const pick = picks[i]!;
           const { prompt, model, provenance, path, turn } = answer;
-          const reviewButton = (turns: number[]) => {
-            const label = m.conversation_compare_review({ turns: turns.map((n) => '#' + (n + 1)).join(' + ') });
-            return (
-              <Button
-                type="button"
-                aria-label={label + ' · ' + pickLabel(pick)}
-                disabled={disabled}
-                className="ui-control shrink"
-                variant={turns.length === 1 ? 'default' : 'outline'}
-                onClick={() => review(pick.index, turns)}
-              >
-                {label}
-              </Button>
-            );
-          };
           return (
             <section
               key={pick.index}
@@ -193,6 +237,7 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
                 <h3 className="font-semibold">
                   #{pick.index + 1} · <bdi>{answer.title}</bdi>
                 </h3>
+                {details?.(pick)}
                 <p className={help}>
                   {answer.source && (
                     <>
@@ -257,26 +302,11 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
                 <AnswerBody runs={runs[i]!} mark={changes[change]?.[i]?.mark} />
                 <Evidence turn={answer} />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {reviewButton([turn])}
-                {prompt && reviewButton([prompt.turn, turn])}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                className="ui-control justify-self-start"
-                disabled={disabled}
-                onClick={() => returnTo(pick)}
-              >
-                {m.conversation_pair_return()} · #{pick.index + 1}
-              </Button>
-              <ImportWarnings warnings={[]} item={answer} />
+              {actions(pick, answer)}
             </section>
           );
         })}
       </div>
-      <ImportWarnings warnings={warnings} />
-      <p className={help}>{m.conversation_pair_keep()}</p>
-    </div>
+    </>
   );
 }

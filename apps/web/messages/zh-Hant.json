@@ -3757,6 +3757,8 @@
   "conversation_jump_reply": "前往回覆編輯器",
   "conversation_local_preview": "在此裝置預覽",
   "conversation_lookup_changed": "這份草稿已變更。請返回私人草稿重新搜尋。",
+  "conversation_lookup_choose": "從另一份草稿中選擇一個片段。",
+  "conversation_lookup_compare": "比較片段",
   "conversation_lookup_empty": "這份草稿中沒有相符的可見訊息。",
   "conversation_lookup_scope": "在本頁選取最多三份草稿。搜尋時只載入所選草稿，查找所有分支中的可見內文。",
   "conversation_lookup_title": "尋找訊息",

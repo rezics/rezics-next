@@ -1,0 +1,242 @@
+import { archiveOccurrences } from '@rezics/conversation-export';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { GitCompare, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { ResourceIdentifier } from '../resource-identifier';
+import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../session/browser-state';
+import { readDraft, type Failure, type Outcome } from './actions';
+import { archiveAnswer, type ArchiveAnswer, type PickedTurn } from './archive-answer';
+import { ComparisonReadings } from './archive-comparison';
+import { archiveExcerpt, type ArchiveFocus } from './archive-occurrence';
+import { pickLabel } from './archive-picks';
+import { failure, help, Loading, row } from './common';
+
+export type DraftPick = PickedTurn & {
+  draftId: string;
+  revisionId: string;
+  focus: Required<ArchiveFocus>;
+  occurrence: number;
+  total: number;
+};
+
+function count(pick: DraftPick) {
+  return m.editor_workbench_match_count({ current: String(pick.occurrence + 1), total: String(pick.total) });
+}
+export function choiceLabel(pick: DraftPick) {
+  return pickLabel(pick) + (pick.total > 1 ? ' · ' + count(pick) : '');
+}
+
+type Reading = ArchiveAnswer & { excerptAtMatch: ReturnType<typeof archiveExcerpt> };
+async function recheck(
+  accountId: string,
+  pick: DraftPick,
+  phrase: string,
+  signal: AbortSignal,
+): Promise<Outcome<Reading>> {
+  try {
+    const result = await readDraft({ data: { accountId, id: pick.draftId }, signal });
+    if (!result.ok) return result;
+    const { id, revisionId, conversation } = result.value;
+    const message = conversation.messages[pick.turn];
+    const { passage } = pick.focus;
+    if (signal.aborted || id !== pick.draftId || revisionId !== pick.revisionId || message?.id !== pick.focus.id)
+      return { ok: false, reason: 'stale' };
+    const matches = archiveOccurrences(message, phrase);
+    if (
+      !matches ||
+      matches.length !== passage.length ||
+      matches.offsets.length !== pick.total ||
+      matches.offsets[pick.occurrence] !== passage.start
+    )
+      return { ok: false, reason: 'stale' };
+    return {
+      ok: true,
+      value: {
+        ...archiveAnswer({ conversation, media: 0, warnings: [] }, pick.turn),
+        excerptAtMatch: archiveExcerpt(matches.text, passage.start, passage.length),
+      },
+    };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
+type Problem = { pick: DraftPick; reason: Failure };
+type Review = { picks: DraftPick[]; answers?: [Reading, Reading]; problems?: Problem[] };
+
+export function DraftChoices({
+  accountId,
+  owner,
+  phrase,
+  picks,
+  remove,
+  returnTo,
+  invalidate,
+}: {
+  accountId: string;
+  owner: BrowserSessionOwnerSnapshot;
+  phrase: string;
+  picks: DraftPick[];
+  remove: (pick: DraftPick) => void;
+  returnTo: (pick: DraftPick) => void;
+  invalidate: (problem: Problem) => void;
+}) {
+  const [review, show] = useState<Review>();
+  const [open, setOpen] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const destination = useRef<DraftPick | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  async function compare() {
+    if (
+      controller.current ||
+      picks.length !== 2 ||
+      picks[0]!.draftId === picks[1]!.draftId ||
+      owner !== browserSessionOwner.getSnapshot()
+    )
+      return;
+    const { signal } = (controller.current = new AbortController());
+    destination.current = null;
+    show({ picks });
+    setOpen(true);
+    const current = () => !signal.aborted && owner === browserSessionOwner.getSnapshot();
+    async function read(pick: DraftPick) {
+      const result = await recheck(accountId, pick, phrase, signal);
+      if (!current()) return;
+      if (result.ok) return result.value;
+      // Retire the old finder body even if the other read is still pending.
+      const problem = { pick, reason: result.reason };
+      destination.current ??= pick;
+      invalidate(problem);
+      show((previous) => ({ picks, problems: [...(previous?.problems ?? []), problem] }));
+    }
+    const [a, b] = await Promise.all([read(picks[0]!), read(picks[1]!)]);
+    if (current() && a && b) show({ picks, answers: [a, b] });
+  }
+  function close() {
+    controller.current?.abort();
+    setOpen(false);
+  }
+  return (
+    <>
+      {!!picks.length && (
+        <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-background py-2">
+          {picks.map((pick) => (
+            <Button
+              key={pick.draftId}
+              type="button"
+              className="ui-control shrink"
+              variant="secondary"
+              aria-label={m.condition_remove() + ' · ' + choiceLabel(pick)}
+              onClick={() => remove(pick)}
+            >
+              {pickLabel(pick)}
+              {pick.total > 1 && ' · ' + (pick.occurrence + 1) + '/' + pick.total}
+              <X aria-hidden />
+            </Button>
+          ))}
+          {picks.length === 1 ? (
+            <p role="status" className={help}>
+              {m.conversation_lookup_choose()}
+            </p>
+          ) : (
+            <Button type="button" ref={trigger} onClick={compare}>
+              <GitCompare aria-hidden />
+              {m.conversation_lookup_compare()}
+            </Button>
+          )}
+        </div>
+      )}
+      {review && (
+        <ResponsiveDialog
+          open={open}
+          title={m.conversation_lookup_compare()}
+          description={review.picks.map(choiceLabel).join(' ↔ ')}
+          className="sm:max-w-[min(62rem,calc(100%-3rem))]"
+          closeLabel={m.conversation_close()}
+          onOpenChange={(visible) => {
+            if (!visible) close();
+          }}
+          finalFocus={() => (destination.current ? false : (trigger.current ?? false))}
+          onOpenChangeComplete={(visible) => {
+            if (visible) return;
+            controller.current = null;
+            show(undefined);
+            if (destination.current) returnTo(destination.current);
+          }}
+        >
+          <div className="grid min-w-0 gap-4 wrap-anywhere">
+            {review.answers ? (
+              <ComparisonReadings
+                answers={review.answers}
+                picks={review.picks}
+                details={(pick) => {
+                  const excerpt = review.answers![review.picks.indexOf(pick)]!.excerptAtMatch;
+                  return (
+                    <>
+                      <div className={row + ' text-sm'}>
+                        <ResourceIdentifier
+                          value={pick.draftId}
+                          label={m.studio_workspace_private_draft()}
+                          peers={review.picks.map((item) => item.draftId)}
+                        />
+                        <span className="inline-flex items-center gap-2">
+                          {m.exact_revision_id()}{' '}
+                          <ResourceIdentifier
+                            value={pick.revisionId}
+                            label={m.exact_revision_id()}
+                            peers={review.picks.map((item) => item.revisionId)}
+                          />
+                        </span>
+                      </div>
+                      {pick.total > 1 && (
+                        <p className={help}>
+                          {count(pick)} ·{' '}
+                          <bdi>
+                            {excerpt.before}
+                            <strong className="text-foreground">{excerpt.match}</strong>
+                            {excerpt.after}
+                          </bdi>
+                        </p>
+                      )}
+                    </>
+                  );
+                }}
+                actions={(pick) => (
+                  <Button
+                    type="button"
+                    className="ui-control justify-self-start"
+                    variant="outline"
+                    onClick={() => {
+                      destination.current = pick;
+                      close();
+                    }}
+                  >
+                    {m.conversation_pair_return()} · #{pick.index + 1}
+                  </Button>
+                )}
+              />
+            ) : (
+              <>
+                {review.problems ? (
+                  review.problems.map(({ pick, reason }) => (
+                    <p role="alert" key={pick.draftId}>
+                      {choiceLabel(pick)} · {failure(reason)}
+                    </p>
+                  ))
+                ) : (
+                  <Loading />
+                )}
+                <Button type="button" className="justify-self-start" onClick={close}>
+                  {review.problems ? m.contribute_back() : m.action_cancel()}
+                </Button>
+              </>
+            )}
+          </div>
+        </ResponsiveDialog>
+      )}
+    </>
+  );
+}
