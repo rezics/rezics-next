@@ -33,3 +33,17 @@ test('edits move both sides of a jump and a new jump retires only the forward br
   expect(navigation.canGoForward).toBe(false);
   expect(navigation.canGoBack).toBe(true);
 });
+
+test('jumping directly to the oldest retained place still permits a return and single steps', () => {
+  const navigation = new ManuscriptNavigation();
+  const place = (line: number) => ({ selection: EditorSelection.single(line) });
+  for (let line = 0; line < 52; line++) navigation.leave(place(line));
+  const oldest = navigation.go('back', place(52), 50)!;
+  expect(oldest.selection.main.head).toBe(2);
+  expect(navigation.canGoBack).toBe(false);
+  const [previous] = navigation.stops();
+  expect(previous?.steps).toBe(50);
+  const returned = navigation.go(previous!.direction, oldest, previous!.steps)!;
+  expect(returned.selection.main.head).toBe(52);
+  expect(navigation.go('back', returned)?.selection.main.head).toBe(51);
+});

@@ -107,6 +107,31 @@ If the file changes on disk, Find still searches your open draft. Use **Save**
 to check for a conflict and **Compare** to inspect the other version. A word
 added only on disk will be absent from your search results.
 
+## Return to an earlier place
+
+Choose **Jump history** beside the Back and Forward arrows or press
+**Ctrl+Shift+J** (**Command+Shift+J** on macOS). Each arrow and number
+shows how many steps the trip would take.
+
+- Choose a row or filter the displayed words, line numbers or view.
+  **Source** highlights selected words. **Preview** shows the nearby
+  heading or the excerpt range. Use **Down** to enter the list, **Up**
+  and **Down** to browse, **Home** and **End** to reach its ends and
+  **Enter** to jump. **Esc** closes the list without moving.
+- To alternate between two places, open the list again and press **Enter**.
+  **Return** goes straight to the place you left. Back and Forward still
+  visit the stops in between.
+- Opening Live Preview in a short manuscript starts near the selection's
+  heading when the editor can match it. Switch to Source to edit the
+  selection. Switch back without changing the selection or text to resume
+  reading. Typing, selecting, scrolling and switching views add no steps.
+
+The list keeps up to 50 places in this visit. It follows edits and section
+moves. If an edit removes the selected passage or a move splits it, check
+the cursor before typing. Save and Save As keep the list. A file conflict
+stays open while you navigate. A successful Open or New starts a fresh list.
+See [two crossings and a letter](../../research/product-visits/writereturn.md).
+
 ## Replace a name across chapters
 
 Open **Find**, search the draft, then choose **Replace**. Enter the new name
@@ -409,8 +434,11 @@ must fit 400 passages of up to 32,768 units per side or give way to paged text.
 Review builds one draft and checks the active file again before applying it.
 The native save guard stays in place.
 
-[Navigation](../../../apps/local-editor/src/manuscript-navigation.ts) keeps up
-to 50 places in memory for this visit. Source positions move with edits. Removing
-a passage can collapse a selection to the deletion point. Preview restores the
-excerpt and scroll offset, so changed formatting or window size can shift the
-visible text. There is no disk watcher, folder search or persistent history.
+[Navigation](../../../apps/local-editor/src/manuscript-navigation.ts) remaps
+at most 50 entries on each edit. Jump history derives short labels from the
+current buffer when opened. A jump across the list transfers skipped places
+without rendering each destination. Full previews can use an aligned outline
+of up to 4,000 lines and 256,000 UTF-16 units to restore a heading and a
+relative scroll offset. Larger previews use the same excerpt boundaries as
+the reader. Changes to layout or text can shift the visible lines. There is
+no disk watcher, folder search or persistent history.
