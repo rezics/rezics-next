@@ -16116,7 +16116,7 @@
   "recipe_import_stale": "リストが変更されました。もう一度ファイルを開いて比較してください。",
   "recipe_import_apply": "選択を反映",
   "recipe_leave_title": "買い物リストを離れますか？",
-  "recipe_leave_info": "離れると料理 {count} 件のリストの変更が失われます。shopping.json を保存し、そのファイルを選んで確認すると先に進めます。調理の進捗は別です。",
+  "recipe_leave_info": "離れると買い物リストの変更が失われます。shopping.json を保存し、そのファイルを選んで進んでください。調理の進捗は別です。",
   "recipe_leave_choices": "買い物の選択が未確定です。この画面で選択を反映してから保存してください。離れると選択とリストの変更が失われます。",
   "recipe_leave_verify": "ファイルを確認して移動",
   "recipe_leave_requested": "ダウンロードをリクエストしました。受け取ったファイルを選んで確認してください。",
