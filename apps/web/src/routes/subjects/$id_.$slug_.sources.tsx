@@ -1,7 +1,7 @@
 import { factCitation } from '../../knowledge/fact-citation';
 import { useSubjectNoteAction } from '../../knowledge/note-action';
 import { useEffect, useMemo, useState } from 'react';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { validatePageRealm } from '../../features/pages/view-cursor';
 import { subjectRequestReader } from '../../features/pages/subject-queries';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
