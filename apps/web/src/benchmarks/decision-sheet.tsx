@@ -11,6 +11,7 @@ import { useSubjectLabels } from '../subject/public-labels';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { originName } from './evidence-controls';
 import { DecisionRecord } from './decision-record';
+import { SheetComparison } from './sheet-comparison';
 import { SheetActions } from './sheet-actions';
 import {
   capacity,
@@ -163,7 +164,15 @@ function RequirementFacts({
   );
 }
 
-function SheetEditor({ accountId, store }: { accountId: string | null; store: DecisionStore }) {
+function SheetEditor({
+  accountId,
+  store,
+  compare,
+}: {
+  accountId: string | null;
+  store: DecisionStore;
+  compare: () => void;
+}) {
   const { current, save, error } = store;
   const saved = store.sheets[0]!;
   const [draft, setDraft] = useState<Sheet>();
@@ -189,7 +198,7 @@ function SheetEditor({ accountId, store }: { accountId: string | null; store: De
   const identity = reportIdentity(ids, labels);
   return (
     <>
-      <SheetActions store={store} dirty={!!draft} checks={checks} />
+      <SheetActions compare={compare} store={store} dirty={!!draft} checks={checks} />
       <form
         className="grid min-w-0 gap-3"
         onSubmit={(event) => {
@@ -322,7 +331,8 @@ function SheetEditor({ accountId, store }: { accountId: string | null; store: De
 export function DecisionSheet({ accountId }: { accountId: string | null }) {
   const store = useDecisionStore(accountId);
   const { state, sheet, error, load } = store;
-  const key = sheet && pairKey(sheet.pair);
+  const [review, setReview] = useState(false);
+  const key = sheet && pairKey(sheet.pair) + (review ? '/review' : '');
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(key);
   useEffect(() => {
@@ -333,11 +343,22 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
   return (
     <>
       <PageHeading className="justify-self-start" tabIndex={-1} ref={heading}>
-        {m.benchmark_sheet()}
+        {review ? m.benchmark_diff_compare() : m.benchmark_sheet()}
       </PageHeading>
       <p className={help}>{m.benchmark_sheet_local()}</p>
       {sheet ? (
-        <SheetEditor key={key} store={store} accountId={accountId} />
+        review ? (
+          <SheetComparison
+            accountId={accountId}
+            store={store}
+            close={() => {
+              setReview(false);
+              if (!store.current()) store.load();
+            }}
+          />
+        ) : (
+          <SheetEditor key={key} store={store} accountId={accountId} compare={() => setReview(true)} />
+        )
       ) : state?.invalid ? (
         <p role="alert">{m.benchmark_sheet_invalid()}</p>
       ) : (
@@ -349,7 +370,7 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
           <Button onClick={load}>{m.knowledge_retry()}</Button>
         </div>
       )}
-      {sheet && sheet.rows.length < capacity && (
+      {!review && sheet && sheet.rows.length < capacity && (
         <div className={row}>
           <a className={link + ' underline'} href={href({ view: 'reports' })}>
             {m.benchmark_reports()}

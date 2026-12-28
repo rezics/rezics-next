@@ -339,6 +339,7 @@ export function prepareBenchmarks(
     | 'reports'
     | 'decision'
     | 'sheets'
+    | 'updatedSheets'
     | 'translation'
     | 'sameReleaseNames'
     | 'samePublisher'
@@ -352,10 +353,10 @@ export function prepareBenchmarks(
     | 'sparseReports',
 ) {
   // The two names coincide, but only one of these releases appears in both reports.
+  const sheets = scenario === 'sheets' || scenario === 'updatedSheets';
   const names = new Map(labels);
-  if (scenario === 'translation' || scenario === 'decision' || scenario === 'sheets')
-    names.set(id(4), 'Station name translation');
-  if (scenario === 'sheets') names.set(id(13), names.get(id(14))!);
+  if (scenario === 'translation' || scenario === 'decision' || sheets) names.set(id(4), 'Station name translation');
+  if (sheets) names.set(id(13), names.get(id(14))!);
   if (scenario === 'sameReleaseNames') names.set(id(14), names.get(kestrel)!);
   let retry = scenario === 'retry';
   let expire = scenario === 'expiredReports';
@@ -373,7 +374,7 @@ export function prepareBenchmarks(
           ? [linkedStudy]
           : [];
   const availableReports = reports.map((report) => overrides.find((row) => row.id === report.id) ?? report);
-  if (scenario === 'decision' || scenario === 'sheets') {
+  if (scenario === 'decision' || sheets) {
     // A second requirement and an incomplete table lie beyond the first directory window.
     availableReports.push(...translationReports.map((report, index) => ({ ...report, id: id(79 - index) })), {
       ...original,
@@ -385,6 +386,23 @@ export function prepareBenchmarks(
       citation: 'Reading railway timetables · Table 6',
       results: [{ releaseId: kestrel, score: 175, samples: 100 }],
     });
+  }
+  if (scenario === 'updatedSheets') {
+    // One candidate changed, the second translation test used tools and latency disappeared.
+    const accuracy = availableReports.findIndex((r) => r.id === id(93));
+    availableReports[accuracy] = {
+      ...original,
+      results: original.results.map((r) => (r.releaseId === id(13) ? { ...r, score: 79.5 } : r)),
+    };
+    const translation = availableReports.findIndex((r) => r.id === id(78));
+    availableReports[translation] = {
+      ...availableReports[translation]!,
+      conditions: 'English → French · Test split · dictionary permitted',
+    };
+    availableReports.splice(
+      availableReports.findIndex((r) => r.id === id(77)),
+      1,
+    );
   }
   let saved: BenchmarkReport | undefined;
   let receipt: string | undefined;

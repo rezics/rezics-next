@@ -35,14 +35,17 @@ async function copyRequirements(saved: Sheet, pair: Sheet['pair'], evidence: Evi
 export function SheetActions({
   store,
   dirty,
+  compare,
   checks,
 }: {
   store: DecisionStore;
   dirty: boolean;
+  compare: () => void;
   checks: UseQueryResult<Evidence>[];
 }) {
   const { sheets, save, remove, error } = store;
   const saved = sheets[0]!;
+  const common = sheets.slice(1).some((item) => item.pair[0] === saved.pair[0]);
   const peers = sheets.flatMap((item) => item.pair);
   const signature = (sheet: Sheet) => sheet.pair.map((id) => shortenIdentifier(id, peers)).join(' / ');
   const options = Object.fromEntries(
@@ -106,7 +109,7 @@ export function SheetActions({
     <>
       <div className={row + ' items-end'}>
         {sheets.length > 1 ? (
-          <div className="min-w-0 flex-[1_1_19rem]">
+          <div className="min-w-0 flex-[1_1_12rem]">
             <Select
               wrap
               label={m.benchmark_sheets_saved() + ' · ' + sheets.length + '/' + sheetLimit}
@@ -126,6 +129,11 @@ export function SheetActions({
             </strong>
           )
         )}
+        {common && (
+          <Button type="button" className="ui-control" variant="outline" disabled={dirty} onClick={compare}>
+            {m.benchmark_diff_compare()}
+          </Button>
+        )}
         {(['rename', 'fork', 'remove'] as const).map((name) => (
           <Button
             key={name}
@@ -139,6 +147,7 @@ export function SheetActions({
           </Button>
         ))}
       </div>
+      {sheets.length > 1 && !common && <p className={help}>{m.benchmark_diff_different()}</p>}
       {full ? (
         <p className={help}>{m.benchmark_sheets_full()}</p>
       ) : (
