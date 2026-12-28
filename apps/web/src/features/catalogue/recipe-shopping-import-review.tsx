@@ -69,6 +69,57 @@ export function ShoppingImportReview({
       <div className="divide-y border-y">
         {choices.map((choice) => {
           const { item } = choice;
+          if (choice.kind === 'conflict') {
+            return (
+              <section key={dishKey(item)} className="space-y-2 py-3">
+                <p className="text-sm font-medium">{m.recipe_import_conflict({}, o)}</p>
+                <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                  <div>
+                    <p className="text-sm text-muted-foreground">{m.recipe_import_file({}, o)}</p>
+                    <DishName item={item} dishes={all} locale={locale} />
+                    {contents(item)}
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">{m.recipe_import_mine({}, o)}</p>
+                    <DishName item={choice.mine} dishes={all} locale={locale} />
+                    {contents(choice.mine)}
+                  </div>
+                </div>
+              </section>
+            );
+          }
+          if (choice.kind === 'add') {
+            // Show the whole connected set beside one decision, in file order.
+            if (item !== choice.linked[0]) return null;
+            return (
+              <section key={dishKey(item)} className="py-3">
+                {choice.linked.map((dish) => (
+                  <div className="flex flex-wrap items-start justify-between gap-x-3" key={dishKey(dish)}>
+                    <DishName item={dish} dishes={all} locale={locale} />
+                    {contents(dish)}
+                  </div>
+                ))}
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+                  <Checkbox
+                    className="size-5"
+                    checked={selected.has(item)}
+                    onCheckedChange={(checked) => toggle(choice.linked, !!checked)}
+                  />
+                  <span>
+                    {choice.linked.length > 1
+                      ? m.recipe_import_linked({ count: choice.linked.length }, o)
+                      : m.recipe_import_add({}, o)}
+                    {choice.linked.map((dish) => (
+                      <bdi className="sr-only" key={dishKey(dish)}>
+                        {' '}
+                        {dishLabel(dish, locale)}
+                      </bdi>
+                    ))}
+                  </span>
+                </label>
+              </section>
+            );
+          }
           return (
             <section key={dishKey(item)} className="space-y-1 py-3">
               <DishName item={item} dishes={all} locale={locale} />
@@ -96,38 +147,6 @@ export function ShoppingImportReview({
                 ) : (
                   <p className="text-sm">{m.recipe_import_same({}, o)}</p>
                 )
-              ) : choice.kind === 'add' ? (
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
-                    <Checkbox
-                      className="size-5"
-                      checked={selected.has(item)}
-                      onCheckedChange={(checked) => toggle(choice.linked, !!checked)}
-                    />
-                    <span>
-                      {choice.linked.length > 1
-                        ? m.recipe_import_linked({ count: choice.linked.length }, o)
-                        : m.recipe_import_add({}, o)}
-                      <bdi className="sr-only">{dishLabel(item, locale)}</bdi>
-                    </span>
-                  </label>
-                  {contents(item)}
-                </div>
-              ) : choice.kind === 'conflict' ? (
-                <>
-                  <p className="text-sm font-medium">{m.recipe_import_conflict({}, o)}</p>
-                  <div className="grid gap-x-4 text-sm sm:grid-cols-2">
-                    <div>
-                      {m.recipe_import_file({}, o)}
-                      {contents(item)}
-                    </div>
-                    <div>
-                      {m.recipe_import_mine({}, o)}
-                      <DishName item={choice.mine} dishes={all} locale={locale} />
-                      {contents(choice.mine)}
-                    </div>
-                  </div>
-                </>
               ) : (
                 <p className="text-sm">{m.recipe_import_grouped({}, o)}</p>
               )}
