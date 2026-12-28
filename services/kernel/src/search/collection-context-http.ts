@@ -1,5 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
-import { resourceSummarySchema } from '../resource/schemas.ts';
+import { resourceTargetSchema } from '../resource/schemas.ts';
 import { t } from 'elysia';
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
@@ -24,11 +24,10 @@ export const CollectionCuratorSchema = t.Union([
 ]);
 export function CollectionPreviewSchema() {
   return memoizedValue(CollectionPreviewSchema, () => {
-    const { family, threadId } = resourceSummarySchema().properties;
-    const previewResource = t.Object(
-      { family, id, threadId, title: t.Union([t.String({ maxLength: 160 }), t.Null()]) },
-      closed,
-    );
+    const previewResource = resourceTargetSchema({
+      threadId: t.Optional(id),
+      title: t.Union([t.String({ maxLength: 160 }), t.Null()]),
+    });
     return t.Union([
       t.Object(
         {

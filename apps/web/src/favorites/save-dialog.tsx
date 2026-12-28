@@ -2,7 +2,7 @@ import { FolderPlus, Search, X } from 'lucide-react';
 import { Input } from '@rezics/ui/shadcn/input';
 import { mineCollectionsTitleLimit } from '../library/collections/directory/mine-collections-address';
 import { toast } from '@rezics/ui/toaster';
-import type { CollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, resourceKey, type CollectionTarget } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -97,7 +97,7 @@ export function SaveDialog({
   const { target, current, onOpenChange } = visit;
   const [busy, setBusy] = useState(false);
   const reader = useFavoritesReader();
-  const scope = JSON.stringify([reader?.id, target.family, target.id]);
+  const scope = JSON.stringify([reader?.id, resourceKey(target)]);
   const [placed, setPlaced] = useState<{ scope: string; ids: Set<string> }>();
   const notice = useRef<string | null>(null);
   useLayoutEffect(
@@ -194,7 +194,7 @@ function Picker({
 }: Visit & Placements & { reader: FavoritesReader | null; busy: boolean; setBusy: (value: boolean) => void }) {
   const admitted = useOperationAdmission('collection_member.create', undefined, true) === 'available';
   const canCreate = useOperationAdmission('collection.create', undefined, true) === 'available';
-  const page = useSaveDestinations(reader, admitted, target.family === 'subject' ? target.id : undefined);
+  const page = useSaveDestinations(reader, admitted, isCatalogueTarget(target) ? target.id : undefined);
   const creating = useRef(false);
   useEffect(() => {
     function refresh() {
@@ -257,7 +257,7 @@ function Picker({
       }
       page={{
         ...page,
-        destinations: page.destinations.filter((list) => target.family !== 'collection' || list.id !== target.id),
+        destinations: page.destinations.filter((list) => target.family !== 'subject' || list.id !== target.id),
       }}
       busy={busy}
       error={error}

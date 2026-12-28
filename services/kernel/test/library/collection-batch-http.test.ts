@@ -26,7 +26,10 @@ test('selected duplicate occurrence moves across same-curator Collections with i
   const source = await make('Source'),
     destination = await make('Destination');
   const subjectId = await f.createSubject('game');
-  const add = async (note: string, target = { family: 'subject', id: subjectId }) => {
+  const add = async (
+    note: string,
+    target: { family: string; id: string; subjectOwner?: 'library' } = { family: 'subject', id: subjectId },
+  ) => {
     const r = await f.send(owner.bearer, 'POST', `/v1/collections/${source.id}/members`, { target, note }, entryKey());
     expect(r.status).toBe(201);
     return (await r.json()).member;
@@ -34,9 +37,9 @@ test('selected duplicate occurrence moves across same-curator Collections with i
   const first = await add('move exact occurrence'),
     sibling = await add('leave duplicate');
   const nested = await make('Nested');
-  const nestedTarget = { family: 'collection', id: nested.id };
+  const nestedTarget = { family: 'subject', subjectOwner: 'library', id: nested.id } as const;
   const mixed = await add('move nested list', nestedTarget);
-  const self = await add('cannot move into itself', { family: 'collection', id: destination.id });
+  const self = await add('cannot move into itself', { family: 'subject', subjectOwner: 'library', id: destination.id });
   const read = await f.send(owner.bearer, 'GET', `/v1/collections/${source.id}`);
   expect(read.status).toBe(200);
   const revision = (await read.json()).collection.revision;

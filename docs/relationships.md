@@ -157,7 +157,12 @@ A union, exclusion or multi-step path may have no unique write action.
 
 Actions declare their admitted families and selectors. A Follow's `targetType` and a reaction's
 `targetKind` have action-specific ranges. Viewer action names stay in the operation catalogue.
-A live Collection member keeps the original `{ family, id }`. Content resolves the Post's Thread.
+A live Collection member keeps the original [resource locator](../packages/operations/src/collection-target.ts).
+For a catalogue Subject use `{ family: 'subject', id }`. For a Library collection use
+`{ family: 'subject', id, subjectOwner: 'library' }`. The owner selects the authorization
+path. The Subject’s Type and collection capabilities come from the authorized record.
+Keep the owner with the ID through bookmarking, copying, exporting and restoring a list.
+Never try a second owner when the first withholds a resource. Content resolves the Post's Thread.
 A published Conversation uses its public locator. After a merge, preserve the original reference
 through canonical presentation and any later split. Never transfer approval of a specific
 statement or revision to a replacement by title or redirect.

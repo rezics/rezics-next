@@ -159,7 +159,7 @@ test('public curator and bounded ordered occurrences stay separate from account-
 test('mixed previews recheck anonymous access and withdraw both occurrences of a newly private Collection', async () => {
   const parent = await f.collection({ visibility: 'public' });
   const child = await f.collection({ visibility: 'public', title: 'Referenced' });
-  const resource = { family: 'collection', id: child.id } as const;
+  const resource = { family: 'subject', subjectOwner: 'library', id: child.id } as const;
   const subject = { family: 'subject', id: await f.subject('Still visible') };
   for (const target of [resource, subject, resource])
     expect((await f.send('POST', `/v1/collections/${parent.id}/members`, { target })).status).toBe(201);

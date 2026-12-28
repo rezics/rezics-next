@@ -133,7 +133,8 @@ entry. An unknown entry and another person's entry have the same outcomes.
 
 `GET /v1/contentFavorites` returns the owner's stable `collectionId` and ordered entries. Every entry
 uses the shared Collection membership fields. Its ID addresses the occurrence. Its `target` is the exact
-`{family, id}` and `resource` is the current presentation. Only a disclosed Subject sets `subjectId`.
+[owner locator](../../../../docs/relationships.md#preserve-identity-and-access) and `resource` is the current
+presentation. Only a disclosed catalogue Subject sets `subjectId`.
 The public resource projection excludes private Post metadata.
 
 `PUT /v1/contentFavorites/target` takes `{target}`. A Post needs its own ID only. Content finds its
@@ -142,7 +143,8 @@ are distinct targets. A Collection reference names the Collection itself. Reject
 never copy, traverse or inherit nested members or permissions. Save and Unsave leave follows,
 curated membership, reactions and shelf status unchanged.
 
-`GET /v1/contentFavorites/states?family=post&id=…` checks a single target. A thread request can also
+`GET /v1/contentFavorites/states?family=post&id=…` checks a single target. For a managed list use
+`family=subject&subjectOwner=library&id=…` on this same route. A thread request can also
 carry up to 40 distinct comma-separated `postIds`. Return only disclosed saved Posts whose current
 parent is the requested thread. A missing or withheld primary target returns `available: false`
 without any save identity. State and page reads recheck owner admission and partition epoch after

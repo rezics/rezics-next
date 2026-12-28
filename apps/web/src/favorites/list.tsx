@@ -1,3 +1,4 @@
+import { collectionTargetIdentity } from '@rezics/operations/resource';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
@@ -815,7 +816,7 @@ function FavoriteRow({
             ) : null}
             {placement && target && (
               <AddToCollection
-                target={{ family: target.family, id: target.id }}
+                target={collectionTargetIdentity(target)}
                 source={label}
                 current={placement}
                 disabled={busy || open || removing}

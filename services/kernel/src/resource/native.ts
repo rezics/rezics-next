@@ -1,3 +1,4 @@
+import { libraryCollectionTarget, nativeTargetFamily } from '@rezics/operations/resource';
 import { readConversationSummaries, readDiscussionSummaries } from '../content/resource-summaries.ts';
 import type { ContentReadDependencies } from '../content/reads.ts';
 import { realmAwareContentAccess } from './content-access.ts';
@@ -39,7 +40,7 @@ export function createNativeResourceReader(
     discussions: (actor, targets, deadline, mode) => readDiscussionSummaries(content(), actor, targets, deadline, mode),
     conversations: (_actor, targets, deadline) => readConversationSummaries(content(), targets, deadline),
     async pages(actor, targets, deadline) {
-      const entries = targets.map(({ family, id }) => ({ targetId: id, targetType: family }));
+      const entries = targets.map((target) => ({ targetId: target.id, targetType: nativeTargetFamily(target) }));
       const { entries: disclosed } = await requireLibraryPresentation().fullView(
         deps,
         actor,
@@ -52,9 +53,10 @@ export function createNativeResourceReader(
         if (!target) return null;
         // Library authorizes both the original and the terminal. Retain the original through a split.
         if (family === 'subject') return 'types' in target ? { family, id, title: target.label?.value ?? null } : null;
-        return target.id === id && target.type === family && typeof target.label === 'string'
-          ? { family, id, title: target.label }
-          : null;
+        if (target.id !== id || target.type !== family || typeof target.label !== 'string') return null;
+        return family === 'collection'
+          ? { ...libraryCollectionTarget(id), title: target.label }
+          : { family, id, title: target.label };
       });
     },
   });

@@ -1,3 +1,4 @@
+import { isCatalogueTarget } from '@rezics/operations/resource';
 import { memoizedValue } from '../memoized.ts';
 import { Compile } from 'typebox/compile';
 import { commandAccessContext } from './access-port.ts';
@@ -113,7 +114,7 @@ export async function captureCollectionBulkOccurrences(
           collectionId: input.collectionId,
           memberId,
           resource,
-          subjectId: resource.family === 'subject' ? resource.id : null,
+          subjectId: isCatalogueTarget(resource) ? resource.id : null,
           expected: {
             memberRevision: row.memberRevision,
             transactionId: row.transactionId,

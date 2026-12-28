@@ -1,4 +1,9 @@
-import { isCollectionTarget, isCollectionTargetFamily, type CollectionTarget } from '@rezics/operations/resource';
+import {
+  libraryCollectionTarget,
+  isCollectionTarget,
+  isCollectionTargetFamily,
+  type CollectionTarget,
+} from '@rezics/operations/resource';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Bookmark, FolderPlus } from 'lucide-react';
 import { useContext, useState, type ReactNode, type RefObject } from 'react';
@@ -31,10 +36,11 @@ export function FavoriteMenu({
   href: string | undefined;
 }) {
   const preview = useContext(SavedPagesContext);
-  if (!isCollectionTargetFamily(kind)) return location.children();
-  if (!preview && !isCollectionTarget({ family: kind, id })) return location.children();
   if (mode === 'none') return location.children();
-  const props = { ...location, target: { family: kind, id } as CollectionTarget, listOnly: mode === 'collection' };
+  const target =
+    kind === 'collection' ? libraryCollectionTarget(id) : isCollectionTargetFamily(kind) ? { family: kind, id } : null;
+  if (!target || (!preview && !isCollectionTarget(target))) return location.children();
+  const props = { ...location, target, listOnly: mode === 'collection' };
   if (session === 'signed-out' && href)
     return location.children(
       props.listOnly

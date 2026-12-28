@@ -6,7 +6,7 @@ import {
   type PathPolicy,
   type PathTarget,
 } from '@rezics/operations/paths';
-import { isCollectionTarget } from '@rezics/operations/resource';
+import { isCollectionTarget, libraryCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
 import { readNativeAccountStates } from '../access/account-authority.ts';
 import { readOrganizationRole, readOrganizationRoles } from '../access/account-data.ts';
 import { partitionReadClient, partitionReadClients } from '../database/pool.ts';
@@ -65,6 +65,12 @@ export function targetKey(target: PathTarget) {
 export function reference(row: BindingRow): PathTarget {
   return { family: row.family, id: row.target_id, ...(row.zone_key ? { zoneId: row.zone_key } : {}) };
 }
+/** Paths persist native resolver names. Resource reads receive the matching public locator. */
+export function pathResource(target: PathTarget): CollectionTarget | null {
+  const resource = target.family === 'collection' ? libraryCollectionTarget(target.id) : target;
+  return isCollectionTarget(resource) ? resource : null;
+}
+
 export function validTarget(target: PathTarget) {
   if (target.family !== 'zone-page' && target.zoneId !== undefined) throw invalid();
   switch (target.family) {
@@ -83,7 +89,7 @@ export function validTarget(target: PathTarget) {
         throw invalid();
       break;
     default:
-      if (!isCollectionTarget(target)) throw invalid();
+      if (!pathResource(target)) throw invalid();
   }
 }
 

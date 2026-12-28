@@ -9,13 +9,13 @@ const thread = { family: 'thread', id } as const;
 
 test('a mixed page preserves repeated occurrences, withheld slots and equal IDs in different families', async () => {
   const subject = { family: 'subject', id } as const;
-  const collection = { family: 'collection', id } as const;
+  const collection = { family: 'subject', subjectOwner: 'library', id } as const;
   const conversation = { family: 'conversation', id: '00000000-0000-4000-8000-000000000001' } as const;
   const requested: CollectionTarget[] = [];
   const read: ResourceReader = async (_actor, targets) => {
     requested.push(...targets);
     return targets.map((target) =>
-      target.family === 'collection'
+      target.subjectOwner === 'library'
         ? null
         : { ...target, title: target.family, ...(target.family === 'post' ? { threadId: thread.id } : {}) },
     );
@@ -42,4 +42,9 @@ test('an owner returning a different resource cannot substitute its title for a 
   const wrong: ResourceReader = async () => [{ ...thread, title: 'wrong family' }];
   const resolve = createResourceReader({ discussions: wrong, conversations: wrong, pages: wrong });
   await expect(resolve(viewer, [post], 1000)).rejects.toMatchObject({ code: 'dependency_unavailable' });
+  const catalogue: ResourceReader = async () => [{ family: 'subject', id, title: 'wrong owner' }];
+  const managed = createResourceReader({ discussions: wrong, conversations: wrong, pages: catalogue });
+  await expect(managed(viewer, [{ family: 'subject', subjectOwner: 'library', id }], 1000)).rejects.toMatchObject({
+    code: 'dependency_unavailable',
+  });
 });

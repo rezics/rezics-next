@@ -1,3 +1,4 @@
+import { isCatalogueTarget } from '@rezics/operations/resource';
 import {
   RECOVERY_ID,
   RECOVERY_SELECTED_OCCURRENCES,
@@ -61,9 +62,7 @@ export function selectionLimitReached(selected: OccurrenceSelection): boolean {
 }
 
 function mappingSource({ sourceTarget, orderPresent }: RecoveryOccurrence) {
-  return orderPresent && sourceTarget.family === 'subject' && RECOVERY_ID.test(sourceTarget.id)
-    ? sourceTarget.id
-    : null;
+  return orderPresent && isCatalogueTarget(sourceTarget) && RECOVERY_ID.test(sourceTarget.id) ? sourceTarget.id : null;
 }
 
 /** Selection positions belong to the ordered notes. The request still uses the native source keys. */

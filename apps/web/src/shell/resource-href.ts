@@ -16,18 +16,20 @@ export function resourceHref(locale: string, resource: ResourceSummary, copy = f
       return threadLocation(locale, { id, ...(copy ? {} : { title }) });
     case 'conversation':
       return '/' + encodeURIComponent(locale) + '/conversations/' + encodeURIComponent(id);
-    case 'collection':
-      return discoveryCollectionHref(id, locale);
     case 'realm':
       return discoveryRealmHref(id, null, locale);
     case 'zone':
       return zoneRouteHref(locale, id);
     case 'subject':
+      if (resource.subjectOwner === 'library') return discoveryCollectionHref(id, locale);
       return subjectHref({ id, label: title ?? '' }, locale).href;
   }
 }
 
-export function resourceKindLabel(resource: Pick<ResourceSummary, 'family' | 'post'>, locale: Locale = getLocale()) {
+export function resourceKindLabel(
+  resource: Pick<ResourceSummary, 'family' | 'post' | 'subjectOwner'>,
+  locale: Locale = getLocale(),
+) {
   const options = { locale };
   switch (resource.family) {
     case 'post':
@@ -38,11 +40,10 @@ export function resourceKindLabel(resource: Pick<ResourceSummary, 'family' | 'po
       return m.library_following_kind_realm({}, options);
     case 'zone':
       return m.library_following_kind_zone({}, options);
-    case 'collection':
-      return m.library_following_kind_collection({}, options);
     case 'conversation':
       return m.conversation_title({}, options);
     case 'subject':
+      if (resource.subjectOwner === 'library') return m.library_following_kind_collection({}, options);
       return m.library_entry_review_subject({}, options);
   }
 }

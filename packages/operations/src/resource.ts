@@ -1,12 +1,12 @@
-import { isCollectionTarget, type CollectionTarget, type Resource } from './collection-target.ts';
-
-export {
-  COLLECTION_TARGET_FAMILIES,
+import {
   isCollectionTarget,
-  isCollectionTargetFamily,
+  isLibraryCollectionTarget,
+  libraryCollectionTarget,
   type CollectionTarget,
-  type Resource,
+  type ResourceLocator,
 } from './collection-target.ts';
+
+export * from './collection-target.ts';
 
 export type ResourceSummary = CollectionTarget &
   Readonly<{
@@ -52,20 +52,25 @@ export type CollectionMembership = {
   note: string | null;
 };
 
-/** Decode persisted member columns without inferring the family from an optional Subject projection. */
+/** Decode the native owner key without inferring a resource's identity from its catalogue projection. */
 export function memberTarget(row: { targetFamily: string; targetId: string }): CollectionTarget {
-  const target = { family: row.targetFamily, id: row.targetId };
+  const target =
+    row.targetFamily === 'collection'
+      ? libraryCollectionTarget(row.targetId)
+      : { family: row.targetFamily, id: row.targetId };
   if (!isCollectionTarget(target)) throw new Error('Invalid stored Collection target');
   return target;
 }
 
-/** An in-memory lookup key. Keep the two native fields on the wire and in storage. */
-export function resourceKey({ family, id }: Resource): string {
-  return JSON.stringify([family, id]);
+/** Never reuse disclosure across resolver boundaries, even for a forged matching UUID. */
+export function resourceKey(target: ResourceLocator): string {
+  return JSON.stringify(
+    isLibraryCollectionTarget(target) ? [target.family, target.id, target.subjectOwner] : [target.family, target.id],
+  );
 }
 
-export function sameResource(a: Resource | null | undefined, b: Resource): boolean {
-  return !!a && a.family === b.family && a.id === b.id;
+export function sameResource(a: ResourceLocator | null | undefined, b: ResourceLocator): boolean {
+  return !!a && a.family === b.family && a.id === b.id && isLibraryCollectionTarget(a) === isLibraryCollectionTarget(b);
 }
 
 export {

@@ -1,5 +1,8 @@
 import {
+  collectionTargetIdentity,
+  isCatalogueTarget,
   isCollectionTarget,
+  nativeTargetFamily,
   memberTarget,
   sameResource,
   type CollectionMembership,
@@ -76,13 +79,17 @@ async function disclose(
   if (!targets.length) return [];
   const summaries = await deps.readResources(actor, targets, deadline, mode);
   if (summaries.length !== targets.length) throw new ProblemError('dependency_unavailable');
-  return targets.map(({ family, id }, index) => {
+  return targets.map((target, index) => {
     const item = summaries[index];
     if (item === null) return null;
-    if (!item || !sameResource(item, { family, id })) throw new ProblemError('dependency_unavailable');
+    if (!item || !sameResource(item, target)) throw new ProblemError('dependency_unavailable');
     if (mode === 'owner') return item;
     // Public records expose a readable destination, never the private Post presentation.
-    return { family, id, title: item.title, ...(item.threadId ? { threadId: item.threadId } : {}) };
+    return {
+      ...collectionTargetIdentity(target),
+      title: item.title,
+      ...(item.threadId ? { threadId: item.threadId } : {}),
+    };
   });
 }
 
@@ -308,8 +315,8 @@ export async function listFavorites(
         note: row.note,
         addedAt: new Date(row.createdAt).toISOString(),
         updatedAt: new Date(row.updatedAt).toISOString(),
-        target: resource ? { family: resource.family, id: resource.id } : null,
-        subjectId: resource?.family === 'subject' ? resource.id : null,
+        target: resource ? collectionTargetIdentity(resource) : null,
+        subjectId: isCatalogueTarget(resource) ? resource.id : null,
         resource,
       };
     }),
@@ -326,7 +333,7 @@ function selectedFavorites(
   return nativeSourceQuery(client, selected, {
     route: owner.route,
     account_id: owner.id,
-    families: [target.family, ...postIds.map(() => 'post')],
+    families: [nativeTargetFamily(target), ...postIds.map(() => 'post')],
     target_ids: [target.id, ...postIds],
   });
 }
@@ -339,7 +346,9 @@ export async function readFavoriteStates(
 ) {
   const owner = favoriteOwner(actor);
   await authorizeFavoriteList(deps, owner, deadline);
-  const target = { family: input.family, id: input.id };
+  const missing = { available: false, favorite: null, posts: [] };
+  if (!isCollectionTarget(input)) return missing;
+  const target = collectionTargetIdentity(input);
   const postIds = input.postIds?.split(',') ?? [];
   if (
     (postIds.length && target.family !== 'thread') ||
@@ -348,8 +357,6 @@ export async function readFavoriteStates(
     postIds.some((id) => routeOf(id) === null || routeOf(id) !== routeOf(target.id))
   )
     throw new ProblemError('invalid_request');
-  const missing = { available: false, favorite: null, posts: [] };
-  if (!isCollectionTarget(target)) return missing;
   const { rows, epoch } = await withBoundedReadConnection(
     deps.pool,
     deadline,
@@ -359,7 +366,7 @@ export async function readFavoriteStates(
     }),
     watchReadOptions,
   );
-  const primary = rows.find((row) => row.family === target.family && row.targetId === target.id);
+  const primary = rows.find((row) => row.family === nativeTargetFamily(target) && row.targetId === target.id);
   const savedPosts = postIds.length ? rows.filter((row) => row.family === 'post') : [];
   const [current, ...posts] = await disclose(
     deps,
@@ -411,7 +418,7 @@ async function applyFavoriteSave(tx: CommandTransaction, owner: FavoriteOwner, t
   const inserted = await addFavorite.run(tx, {
     ...point,
     favorite_id: id,
-    family: target.family,
+    family: nativeTargetFamily(target),
     target_id: target.id,
     rank: rank?.rank ?? null,
   });
@@ -512,7 +519,7 @@ export function changeFavorite(
                   },
                   watchReadOptions,
                 );
-          if (target.family === 'collection' && target.id === deps.favoriteCollectionId(owner.id))
+          if (target.family === 'subject' && target.id === deps.favoriteCollectionId(owner.id))
             throw new ProblemError('invalid_request');
           if (!isCollectionTarget(target) || !(await disclose(deps, actor, [target], context.deadline))[0])
             throw new ProblemError('not_found');

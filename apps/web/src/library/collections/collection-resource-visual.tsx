@@ -1,4 +1,4 @@
-import type { ResourceSummary } from '@rezics/operations/resource';
+import { nativeTargetFamily, type ResourceSummary } from '@rezics/operations/resource';
 import { Folder, Globe, MapPin, MessageCircle, MessagesSquare, Notebook } from 'lucide-react';
 
 const icons = {
@@ -13,7 +13,7 @@ const icons = {
 
 /** Give non-catalogue items a place in the cover column without borrowing artwork. */
 export function ResourceVisual({ resource }: { resource: ResourceSummary }) {
-  const Icon = icons[resource.family];
+  const Icon = icons[nativeTargetFamily(resource)];
   return (
     <div
       aria-hidden="true"

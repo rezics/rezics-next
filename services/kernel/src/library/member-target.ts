@@ -1,4 +1,9 @@
-import { sameResource, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import {
+  isCatalogueTarget,
+  sameResource,
+  type CollectionTarget,
+  type ResourceSummary,
+} from '@rezics/operations/resource';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import type { ResourceReader } from '../resource/reader.ts';
@@ -37,8 +42,8 @@ export async function readableMemberTargets(
   targets: readonly CollectionTarget[],
   deadline: number,
 ): Promise<readonly boolean[]> {
-  const subjectIds = [...new Set(targets.flatMap((target) => (target.family === 'subject' ? [target.id] : [])))];
-  const others = targets.filter((target) => target.family !== 'subject');
+  const subjectIds = [...new Set(targets.flatMap((target) => (isCatalogueTarget(target) ? [target.id] : [])))];
+  const others = targets.filter((target) => !isCatalogueTarget(target));
   const resources = await memberResources(deps, viewer, others, deadline);
   const subjects = new Set(
     subjectIds.length
@@ -49,5 +54,5 @@ export async function readableMemberTargets(
       : [],
   );
   let index = 0;
-  return targets.map((target) => (target.family === 'subject' ? subjects.has(target.id) : !!resources[index++]));
+  return targets.map((target) => (isCatalogueTarget(target) ? subjects.has(target.id) : !!resources[index++]));
 }

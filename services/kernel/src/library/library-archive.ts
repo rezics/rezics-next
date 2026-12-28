@@ -1,6 +1,6 @@
 import { isFicItem } from '@rezics/operations/fic';
 import { isReadingFeedback, OwnReadingFeedbackSchema } from '@rezics/operations/reading-signals';
-import { isCollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, isCollectionTarget, isLibraryCollectionTarget } from '@rezics/operations/resource';
 import { Value } from 'typebox/value';
 import { memoizedValue } from '../memoized.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
@@ -547,8 +547,8 @@ function recordKey(row: ObjectValue, section: LibraryExportSection) {
     const target = row.target;
     if (
       !isCollectionTarget(target) ||
-      Object.keys(target).length !== 2 ||
-      row.subject_id !== (target.family === 'subject' ? target.id : null)
+      Object.keys(target).length !== (isLibraryCollectionTarget(target) ? 3 : 2) ||
+      row.subject_id !== (isCatalogueTarget(target) ? target.id : null)
     )
       fail('invalid_record');
   }

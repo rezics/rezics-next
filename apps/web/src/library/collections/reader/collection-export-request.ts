@@ -1,4 +1,4 @@
-import { isCollectionTargetFamily, type CollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, isCollectionTargetFamily, type CollectionTarget } from '@rezics/operations/resource';
 import { memberHref, memberLabel, memberTarget } from '../collection-resource';
 import type { FilterDocument } from '@rezics/filter';
 import { collectionRenderPolicy, type CollectionPageResult, type CollectionReadProvenance } from './collection-load';
@@ -116,7 +116,7 @@ export function validateCollectionExportCapture(value: unknown): CollectionExpor
     new Set(capture.population.map((entry) => entry.id)).size !== capture.population.length ||
     (capture.dynamic &&
       capture.population.some(
-        (entry) => entry.target.family !== 'subject' || entry.id !== entry.target.id || entry.note !== null,
+        (entry) => !isCatalogueTarget(entry.target) || entry.id !== entry.target.id || entry.note !== null,
       )) ||
     (!capture.dynamic && capture.filter !== undefined)
   )

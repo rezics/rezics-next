@@ -1,4 +1,4 @@
-import { isCollectionTarget } from '@rezics/operations/resource';
+import { isCatalogueTarget, isCollectionTarget, nativeTargetFamily } from '@rezics/operations/resource';
 import { isDeepStrictEqual } from 'node:util';
 import type { DurableInitiatorRecord } from '../access/durable-initiator.ts';
 import { DurableInitiatorUnavailableError } from '../access/contract/errors.ts';
@@ -148,7 +148,7 @@ function valid(command: TargetCommand): command is RemovalCommand {
     routeOf(target.collectionId) !== null &&
     routeOf(target.memberId) === routeOf(target.collectionId) &&
     isCollectionTarget(target.resource) &&
-    target.subjectId === (target.resource.family === 'subject' ? target.resource.id : null) &&
+    target.subjectId === (isCatalogueTarget(target.resource) ? target.resource.id : null) &&
     /^[0-9]{1,3}$/.test(target.ordinal) &&
     Number(target.ordinal) < 1000 &&
     /^[1-9][0-9]*$/.test(target.expected.memberRevision) &&
@@ -346,7 +346,7 @@ export async function executeCollectionRemoveTarget(
           return noEffect(value);
         }
         if (
-          member.targetFamily !== target.resource.family ||
+          member.targetFamily !== nativeTargetFamily(target.resource) ||
           member.targetId !== target.resource.id ||
           !member.sameAdmission ||
           member.revision !== target.expected.memberRevision ||

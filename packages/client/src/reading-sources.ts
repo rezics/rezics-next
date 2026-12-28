@@ -1,5 +1,6 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { parseFilter } from '@rezics/filter';
+import { isCatalogueTarget } from '@rezics/operations/resource';
 import { readingLanguageSchema } from '@rezics/operations/reading-choice';
 import type { Static } from 'typebox';
 import * as t from 'typebox/type';
@@ -98,7 +99,7 @@ async function references(
       checkWindow(data.members.length, data.next, cursor);
       const rows: References['rows'] = [];
       for (const member of data.members) {
-        if ('target' in member && member.target && member.target.family !== 'subject') continue;
+        if ('target' in member && member.target && !isCatalogueTarget(member.target)) continue;
         const { subjectId, subject } = member;
         if (
           !subjectId ||

@@ -39,7 +39,7 @@ export function readingStop(
   return {
     collectionId,
     id,
-    target: target.family + '/' + target.id,
+    target: [target.subjectOwner, target.family, target.id].filter(Boolean).join('/'),
     chapter: assignment.chapter,
     ...(destination ? { placement: readingPlacement(destination) } : {}),
     ...(destination && !assignment.passage && readingWorkId ? { readingWorkId } : {}),

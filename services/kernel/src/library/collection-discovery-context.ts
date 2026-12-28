@@ -1,5 +1,11 @@
 /** Public, bounded context for a native Collection card. No saved query or personal facts. */
-import { memberTarget, resourceKey, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import {
+  isCatalogueTarget,
+  memberTarget,
+  resourceKey,
+  type CollectionTarget,
+  type ResourceSummary,
+} from '@rezics/operations/resource';
 import type { ResourceReader } from '../resource/reader.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -226,7 +232,7 @@ export async function prepareCollectionDiscoveryContext(
   const targets = sources.flatMap(({ id }) => (members.get(id) ?? []).map(({ target }) => target));
   const resources = [
     ...new Map(
-      targets.filter((target) => target.family !== 'subject').map((target) => [resourceKey(target), target]),
+      targets.filter((target) => !isCatalogueTarget(target)).map((target) => [resourceKey(target), target]),
     ).values(),
   ];
   const readPublicResources = async () => {
@@ -255,7 +261,7 @@ export async function prepareCollectionDiscoveryContext(
   const publicResources = await readPublicResources();
   const subjectIds = [
     ...new Set([
-      ...targets.filter((target) => target.family === 'subject').map((target) => target.id),
+      ...targets.filter(isCatalogueTarget).map((target) => target.id),
       ...(filters.subjectId ? [filters.subjectId] : []),
     ]),
   ];
@@ -286,7 +292,7 @@ export async function prepareCollectionDiscoveryContext(
     const raw = members.get(source.id) ?? [];
     let disclosed = 0;
     const admitted = raw.flatMap((member): CollectionPreviewMember[] => {
-      if (member.target.family !== 'subject') {
+      if (!isCatalogueTarget(member.target)) {
         const resource = publicResources.get(resourceKey(member.target));
         if (!resource) return [];
         disclosed++;
@@ -309,7 +315,7 @@ export async function prepareCollectionDiscoveryContext(
         },
       ];
     });
-    const missingReader = !deps.readResources && raw.some(({ target }) => target.family !== 'subject');
+    const missingReader = !deps.readResources && raw.some(({ target }) => !isCatalogueTarget(target));
     if (!missingReader) disclosedCounts.set(source.id, disclosed);
     const preview: CollectionPreview = missingReader
       ? { state: 'unavailable' }

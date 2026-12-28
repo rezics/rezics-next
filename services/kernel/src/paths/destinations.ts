@@ -1,5 +1,5 @@
 import type { PathTarget } from '@rezics/operations/paths';
-import { isCollectionTarget } from '@rezics/operations/resource';
+import { pathResource } from './policy.ts';
 import { GrantDeniedError, LifecycleDeniedError } from '../access/contract/index.ts';
 import { normalizeLookupHandle } from '../access/lifecycle.ts';
 import { readPublicAccountDestination } from '../access/public-identity.ts';
@@ -67,12 +67,13 @@ export async function readPathTarget(
       const pkg = await getLauncherPackage(config, id, deadline);
       return { family, id: pkg.id, title: pkg.title };
     }
-    if (!isCollectionTarget(target)) return null;
+    const resource = pathResource(target);
+    if (!resource) return null;
     if (family === 'zone') {
       const zone = await readResourceZone(config, actor, id, deadline);
       return zone?.id === id ? { family, id, title: zone.label || null } : null;
     }
-    const [summary] = await config.readResources(actor, [target], deadline);
+    const [summary] = await config.readResources(actor, [resource], deadline);
     if (!summary) return null;
     return { family, id, title: summary.title, ...(summary.threadId ? { threadId: summary.threadId } : {}) };
   } catch (error) {

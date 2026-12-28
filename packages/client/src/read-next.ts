@@ -1,3 +1,4 @@
+import { isCatalogueTarget } from '@rezics/operations/resource';
 import type { KernelClient } from './index.ts';
 import { decodeKernelFailure } from './problem.ts';
 import { BookShelfError, requireBook } from './reading-shelf.ts';
@@ -132,7 +133,7 @@ export async function readNextPage(
     seen.add(member.id);
     const { id, target, subjectId, subject, note } = member;
     // A summary can describe a merge survivor. Never turn it into an action on a different edition.
-    if (target?.family !== 'subject' || target.id !== subjectId || !subject || subject.id !== subjectId)
+    if (!isCatalogueTarget(target) || target.id !== subjectId || !subject || subject.id !== subjectId)
       return { id, note, subjectId: null, type: null, title: member.resource?.title ?? null };
     const title = typeof subject.label === 'string' ? subject.label : (subject.label?.value ?? null);
     return { id, note, subjectId, title, type: subject.type };
