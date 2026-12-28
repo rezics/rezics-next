@@ -8,21 +8,14 @@ import { listHostedChapterLanguages } from './hosted-chapter-language-page.ts';
 import { resolveHostedOccurrenceBody } from './hosted-chapters-reads.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import { HostedCommandSchema } from './hosted-chapters-schemas.ts';
-import {
-  HostedBindChapterLanguageSchema,
-  HostedChapterLanguagesPageSchema,
-  HostedChapterLanguagesQuerySchema,
-  HostedLanguageOccurrenceQuerySchema,
-  HostedOccurrenceBodySchema,
-} from './hosted-chapter-language-schemas.ts';
+import { hostedChapterLanguageSchemas } from './hosted-chapter-language-schemas.ts';
 import {
   commandContext,
   failures,
-  headers,
+  hostedHeaders,
   occurrenceParams,
   operation,
   readDetail,
-  responseHeaders,
   writeDetail,
 } from './hosted-chapter-http.ts';
 
@@ -30,6 +23,14 @@ export function hostedChapterLanguageRoutes(
   app: ReturnType<typeof hostedPublicationActivationRoutes>,
   deps: HostedCommandDependencies,
 ) {
+  const { headers, responseHeaders } = hostedHeaders();
+  const {
+    HostedBindChapterLanguageSchema,
+    HostedChapterLanguagesPageSchema,
+    HostedChapterLanguagesQuerySchema,
+    HostedLanguageOccurrenceQuerySchema,
+    HostedOccurrenceBodySchema,
+  } = hostedChapterLanguageSchemas();
   return app
     .post(
       customMethod('/v1/hostedCatalogues/:id/occurrences/:occurrenceId', 'bindLanguage'),

@@ -80,8 +80,17 @@ export function ownerReadParams() {
     t.Object({ accountId: HostedIdSchema, id: HostedIdSchema }, { additionalProperties: false }),
   );
 }
-export const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
-export const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+export function createHostedHeaders() {
+  return {
+    headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true }),
+    responseHeaders: { [SESSION_HEADER]: t.String(), 'cache-control': t.String() },
+  };
+}
+
+export function hostedHeaders() {
+  return memoizedValue(hostedHeaders, createHostedHeaders);
+}
+
 export function failures() {
   return memoizedValue(failures, () => ({
     400: problemSchema('invalid_request', 'invalid_cursor'),
