@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { renderToString } from 'react-dom/server';
@@ -64,8 +64,11 @@ const replyWrites: { data: Record<string, unknown>; headers: Headers; fetch: typ
 const replyDraftBodies: unknown[] = [];
 let submitMockReply: (() => Promise<void>) | undefined;
 let replyResult: unknown = { ok: true, post: { id: 'created-reply' } };
+const headers = spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({}));
+afterAll(() => {
+  headers.mockRestore();
+});
 mock.module('../src/threads/composer', () => ({
-  csrfHeaders: () => ({}),
   draftFetch: (body: unknown) => {
     replyDraftBodies.push(body);
     return globalThis.fetch;

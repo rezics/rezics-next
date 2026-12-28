@@ -5,7 +5,7 @@ import { personalRead } from '../../session/reading-policy';
 import { Exposure, useOperation, type GatedOperation } from '../../kernel/exposure';
 import { useLibraryWorkspaceAdmission } from '../workspace/library-workspace-admission';
 import { usePageResultFocus } from '../use-page-result-focus';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import type { useSession } from '../../session';
 import type { Release } from '../../subject/definitions';
 import type { CopyItem, CopyRemoved } from '../copies-read';

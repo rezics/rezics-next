@@ -9,7 +9,7 @@ import { readCopyDetail, readCopySubject } from '../copies-actions';
 import type { CopyItem, CopyRemoved } from '../copies-read';
 import type { CopyProfile } from '../copies-profiles';
 import { Button } from '@rezics/ui/shadcn/button';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 
 const controlWrap = 'ui-control';
 const compactWrap = 'ui-control-sm';

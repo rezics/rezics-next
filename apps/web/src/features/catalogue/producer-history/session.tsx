@@ -3,7 +3,7 @@ import { editorRequest } from '../editor-request';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../../../session/query';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../../pages/visit-host-port';
 import { useCatalogueTargetSearch } from '../relation-editor-search';

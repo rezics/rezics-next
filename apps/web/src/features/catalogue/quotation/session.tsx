@@ -1,6 +1,6 @@
 import { candidateSession, useCandidateReading } from '../../pages/candidate-reading-application';
 import { useSession } from '../../../session/query';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
 import { QuotationView } from '../../pages/quotation-view';
 import { readSubjectQuotations } from './actions';

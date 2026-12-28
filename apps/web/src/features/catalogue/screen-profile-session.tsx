@@ -12,7 +12,7 @@ import { useId } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
 import { readCorrection } from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';

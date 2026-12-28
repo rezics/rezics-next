@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { libraryChoices, libraryCopyKindLabel, libraryCopyStatusLabel } from '../src/library/profiles';
 import type { Release } from '../src/subject/definitions';
 import { writeFailure } from '../src/library/copies-read';
@@ -71,7 +71,7 @@ mock.module('../src/library/copies-actions', () => ({
   readCopyDetail() {},
   undoCopy() {},
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({}));
 mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children),
 }));

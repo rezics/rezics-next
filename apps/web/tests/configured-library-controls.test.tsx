@@ -1,5 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -36,7 +36,12 @@ mock.module('../src/library/copies-actions', () => ({
 mock.module('../src/library/copies-page', () => ({
   CopyForm: () => createElement('div', { 'data-copy-form': '1' }),
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'X-CSRF-Token': 'csrf' }) }));
+const headers = spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'X-CSRF-Token': 'csrf',
+}));
+afterAll(() => {
+  headers.mockRestore();
+});
 mock.module('../src/threads/authoring-departure', () => ({ useAuthoringDeparture() {} }));
 let copyListAllowed = true;
 const allowed = (operation: string) => operation !== 'copy.list' || copyListAllowed;

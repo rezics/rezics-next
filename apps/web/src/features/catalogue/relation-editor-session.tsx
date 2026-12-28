@@ -8,7 +8,7 @@ import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import { RelationEditor } from './relation-editor';
 import { useCatalogueTargetSearch } from './relation-editor-search';
