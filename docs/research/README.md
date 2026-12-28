@@ -29,6 +29,8 @@ REZICS decision. [Engineering reference](../reference.md) · [How to contribute 
 
 ## Read, publish and discuss
 
+- **Can a group return to the right recommendation?** Compare [Fic and the group's usual routine](product-visits/fic.md)
+  across two spoiler decisions and four weeks of voluntary exchanges.
 - **Can two editions share text?** Compare [reusing a chapter](reading-and-writing/shared-chapters.md)
   and [language and version](reading-and-writing/language-and-version.md).
 - **Can someone pick up where they stopped?** Check [offline edits](reading-and-writing/offline-editing.md),

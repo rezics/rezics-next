@@ -4,6 +4,46 @@ Start in [Favorites with a public Collection](https://storybook.rezics.com/?path
 Compare [the same reader after the author makes it private](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--saved-collection-now-private).
 Use either toolbar width throughout. This [coverage map](README.md) locates examples in source. It does not certify a published build.
 
+## Fic in Lists
+
+Start from [the reading visit](../../src/library/fic/README.md). The final four discovery examples
+exercise the shared region without a page shell. The other examples use the real page routes.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/collections/index.tsx | Reopen the exact version and record progress | Member | apps/web/src/stories/lists/fic.stories.tsx#Today |
+| apps/web/src/routes/collections/index.tsx | Start a personal entry or ask a group | Member | apps/web/src/stories/lists/fic.stories.tsx#FirstVisit |
+| apps/web/src/routes/collections/index.tsx | Keep a record in this browser and take a file away | Guest | apps/web/src/stories/lists/fic.stories.tsx#InThisBrowser |
+| apps/web/src/routes/collections/index.tsx | Return to a version on a later shelf page | Member | apps/web/src/stories/lists/fic.stories.tsx#ReadingAcrossPages |
+| apps/web/src/routes/collections/index.tsx | Recover the receipt after an uncertain save | Member | apps/web/src/stories/lists/fic.stories.tsx#SaveInterrupted |
+| apps/web/src/routes/collections/index.tsx | Keep a draft when the current revision changed | Member | apps/web/src/stories/lists/fic.stories.tsx#ChangedInAnotherTab |
+| apps/web/src/routes/collections/index.tsx | Read personal notes after a group becomes unavailable | Member | apps/web/src/stories/lists/fic.stories.tsx#AfterLeaving |
+| apps/web/src/routes/collections/index.tsx | Inspect a transferred link before keeping it | Member | apps/web/src/stories/lists/fic.stories.tsx#FromConnect |
+| apps/web/src/routes/collections/index.tsx | Choose between two recommendations for one version | Member | apps/web/src/stories/lists/fic.stories.tsx#TwoGroups |
+| apps/web/src/routes/collections/index.tsx | Keep the other recommendation after access changes | Member | apps/web/src/stories/lists/fic.stories.tsx#OneGroupLeft |
+| apps/web/src/routes/collections/index.tsx | Check a version outside the first page of matches | Member | apps/web/src/stories/lists/fic.stories.tsx#OlderTranslation |
+| apps/web/src/routes/collections/index.tsx | Consider a new recommendation while the wording stays covered | Member | apps/web/src/stories/lists/fic-community.stories.tsx#FirstVisit |
+| apps/web/src/routes/collections/index.tsx | Keep the premise covered at chapter seven | Member | apps/web/src/stories/lists/fic-community.stories.tsx#WaitingForChapterEight |
+| apps/web/src/routes/collections/index.tsx | Reveal the recommendation and later comment separately | Member | apps/web/src/stories/lists/fic-community.stories.tsx#ReadyToRead |
+| apps/web/src/routes/collections/index.tsx | Review a request for one protected Realm | Member | apps/web/src/stories/lists/fic-community.stories.tsx#AskTheGroup |
+| apps/web/src/routes/collections/index.tsx | Find a discussion after an empty group page | Member | apps/web/src/stories/lists/fic-community.stories.tsx#EarlierRequests |
+| apps/web/src/routes/collections/index.tsx | Answer a particular reader with a recommendation | Member | apps/web/src/stories/lists/fic-community.stories.tsx#RecommendToAReader |
+| apps/web/src/routes/collections/index.tsx | Correct or withdraw a recommendation | Author | apps/web/src/stories/lists/fic-community.stories.tsx#CorrectionAndWithdrawal |
+| apps/web/src/routes/collections/index.tsx | Recover after a revision changes before disclosure | Member | apps/web/src/stories/lists/fic-community.stories.tsx#EditedDuringReveal |
+| apps/web/src/routes/collections/index.tsx | Lose access before opening the recommendation | Member | apps/web/src/stories/lists/fic-community.stories.tsx#LostAccess |
+| apps/web/src/routes/collections/index.tsx | Create a private destination before placing a reference | Member | apps/web/src/stories/lists/fic-community.stories.tsx#NoPrivateLists |
+| apps/web/src/routes/collections/index.tsx | Recheck the recommendation before saving a reference | Member | apps/web/src/stories/lists/fic-community.stories.tsx#LostGroupDuringListReview |
+| apps/web/src/routes/collections/index.tsx | Reject a destination whose audience changed | Member | apps/web/src/stories/lists/fic-community.stories.tsx#ListPublishedDuringSave |
+| apps/web/src/routes/collections/index.tsx | Repeat only the reviewed placement after a lost response | Member | apps/web/src/stories/lists/fic-community.stories.tsx#ListReceiptInterrupted |
+| apps/web/src/routes/threads/$id.tsx | Find a recommendation in its own conversation | Member | apps/web/src/stories/lists/fic-community.stories.tsx#InTheThread |
+| apps/web/src/routes/moderation/cases.$id.tsx | Inspect the exact reported revision | Moderator | apps/web/src/stories/lists/fic-community.stories.tsx#InspectReport |
+| apps/web/src/routes/collections/index.tsx | Find entries by a linked work | Member | apps/web/src/stories/lists/fic-discovery.stories.tsx#FromWork |
+| apps/web/src/routes/collections/index.tsx | Distinguish an exact character from a similar name | Member | apps/web/src/stories/lists/fic-discovery.stories.tsx#FromCharacter |
+| apps/web/src/routes/collections/index.tsx | Filter known and uncertain matches | Member | apps/web/src/stories/lists/fic-discovery.stories.tsx#Search |
+| apps/web/src/routes/collections/index.tsx | Review a count before copying | Member | apps/web/src/stories/lists/fic-discovery.stories.tsx#Year |
+| apps/web/src/routes/collections/index.tsx | Resume an interrupted year | Member | apps/web/src/stories/lists/fic-discovery.stories.tsx#InterruptedYear |
+| apps/web/src/routes/collections/index.tsx | Continue a year after 500 entries | Member | apps/web/src/stories/lists/fic-discovery.stories.tsx#LongYear |
+
 ## Public directory
 
 The [directory](../../src/routes/collections/index.tsx) uses the [public Search request](../../src/search/public-collection-directory/request.ts)

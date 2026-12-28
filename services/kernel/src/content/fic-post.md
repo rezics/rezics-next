@@ -32,6 +32,11 @@ alone. They create no catalogue assertions.
 
 ## Read only on request
 
+For an optional shared destination, follow [external source review](../../../../apps/web/src/library/fic/README.md#external-source-review).
+The [notice check](fic-notice.ts) uses anonymous access to the approved author revision. An operator
+can suspend a source independently of changes to that Post. Withdrawal of a recommendation is
+always subject to the ordinary author checks and needs no source approval.
+
 Use authenticated `GET /v1/posts/{id}/fic` with one of these queries. The route shares the ordinary
 `post:read` action. Anonymous readers receive a concealed 404 before any Post lookup. An authorized
 account receives a private, uncached response.

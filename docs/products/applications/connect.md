@@ -45,6 +45,7 @@ Opening [Library](../personal/library.md) or a discussion leaves the clip on you
 
 The download leaves your clip library unchanged. Opening Fic sends no story
 address. Neither action posts a recommendation or records reading progress.
+See [Fic](../personal/fic.md) to set a spoiler boundary or return to a group.
 
 ## Resume an article offline
 

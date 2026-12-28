@@ -1,5 +1,8 @@
 # Private Fic records
 
+See [Fic in Lists](../../apps/web/src/library/fic/README.md) for browser storage, transfer and the
+reader's return to a [protected discussion](../../services/kernel/src/content/fic-post.md).
+
 A reader can keep a recommendation with a personal label before they know the title, link or catalogue
 match. The record belongs to one account and represents one chosen version. A translation, print edition
 or alternate ending can have its own record. To remember two recommendations for the same version,
