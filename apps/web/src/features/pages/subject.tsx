@@ -46,7 +46,6 @@ import { catalogueFileSourceId, fileEvidenceAt } from '../catalogue/catalogue-fi
 import { isScreenType } from '../catalogue/screen-profile';
 import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
-import { composedSubjectRead } from '../catalogue/music-reader';
 import { SoftwareHistoryReturn, useSoftwareFileReturn } from '../catalogue/software-releases/navigation';
 import { releaseFileScope } from '../catalogue/software-releases/file-model';
 import { projectSoftwareFacts } from '../catalogue/software-releases/model';
@@ -156,7 +155,7 @@ import {
   editionReadingFragment,
 } from '../../books/reader/book-link';
 import {
-  boundedProfileRelations,
+  profileRelationPages,
   profileRelationWindows,
   isWorkCharacterList,
   isWorkCharacterPreview,
@@ -306,7 +305,7 @@ function placesType(content: readonly unknown[], type: string): boolean {
 }
 
 export { subjectRead, subjectBody } from './subject-read';
-import { subjectBody } from './subject-read';
+import { composedSubjectRead, subjectBody } from './subject-read';
 
 export { loadSubjectPage } from './subject-page-load';
 
@@ -2416,7 +2415,7 @@ export function SubjectPage({
         compact
         locale={locale}
         public={composedSubjectRead(read)}
-        bounds={boundedProfileRelations(page)}
+        bounds={profileRelationPages(page).bounds}
         link={ContextLink}
         {...(page.context?.id ? { context: page.context.id } : {})}
         {...(realm ? { realm } : {})}
@@ -2962,7 +2961,7 @@ export function SubjectPage({
               locale={locale}
               public={composedSubjectRead(read)}
               release={releasedDefinitions}
-              bounds={boundedProfileRelations(page)}
+              bounds={profileRelationPages(page).bounds}
               link={ContextLink}
             />
           </>
@@ -2982,7 +2981,7 @@ export function SubjectPage({
           <RecordingOverview
             locale={locale}
             public={composedSubjectRead(read)}
-            bounds={boundedProfileRelations(page)}
+            bounds={profileRelationPages(page).bounds}
             {...(page.context ? { context: page.context } : {})}
             {...(visitReturn ? { returnTo: visitReturn } : {})}
             {...(currentHref ? { currentHref } : {})}

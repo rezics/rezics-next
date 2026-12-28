@@ -13,6 +13,17 @@ import type { SubjectCommunity } from './subject-community';
 import type { PageDocument } from './render';
 import type { SoftwareCurrent } from '../catalogue/software-releases/model';
 
+/** One finite relation page already included in the ordinary composed read. */
+export type ProfileRelationPage = {
+  property: string;
+  direction: 'forward' | 'inverse';
+  rows: readonly unknown[];
+  next?: string;
+  complete: boolean;
+};
+
+export type ProfileBound = Pick<ProfileRelationPage, 'property' | 'next' | 'complete'> & { loaded: number };
+
 export type SubjectPageData = {
   /** Optional current Terms operation advice, independent of public names and subject-level actions. */
   termsAuthority?: TermsPageAuthority;

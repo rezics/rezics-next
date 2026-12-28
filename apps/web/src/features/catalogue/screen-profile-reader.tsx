@@ -48,7 +48,8 @@ import { ScreenEpisodeList } from './screen-episode-reader/view';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
 import { ProfileBoundNotes, ProfileSourceList } from './music-reader-view';
-import type { ProfileBound, ProfileField, ProfileReaderState } from './music-reader';
+import type { ProfileBound } from '../pages/page-model';
+import type { ProfileField, ProfileReaderState } from './music-reader';
 import {
   screenCurrentEntryId,
   screenCurrentInspectionId,

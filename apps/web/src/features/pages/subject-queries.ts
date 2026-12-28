@@ -31,8 +31,7 @@ import {
 import { loadSubjectPage, PageReadError } from './subject-page-load';
 import { gameReleaseWindow } from './game-overview';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
-import { subjectBody, subjectRead } from './subject-read';
-import { composedSubjectRead } from '../catalogue/music-reader';
+import { composedSubjectRead, subjectBody, subjectRead } from './subject-read';
 import { readSoftwareCurrentRelease, softwareApplicationType } from '../catalogue/software-releases/model';
 import { isRecord } from './shared';
 import { loadContextSubject } from './context-subject';

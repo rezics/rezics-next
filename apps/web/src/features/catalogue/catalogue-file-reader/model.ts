@@ -1,7 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
-import { profileSourceRecords, type ProfileBound, type ProfileSourceRecord } from '../music-reader';
+import { profileSourceRecords, type ProfileSourceRecord } from '../music-reader';
 import { candidateContext } from '../../../subject/candidates';
 import {
   codecProperty,
@@ -16,7 +16,7 @@ import {
   type FileStream,
 } from '../catalogue-file-profile/model';
 import { fileTypeCandidates, groupTypeCandidates, isA, isReleaseType } from '../release-fidelity/model';
-import type { ProfileRelationPage } from '../../pages/views';
+import type { ProfileBound, ProfileRelationPage } from '../../pages/page-model';
 
 type Statement = SubjectRead['subject']['statements'][string][number];
 type Related = SubjectRead['related'];

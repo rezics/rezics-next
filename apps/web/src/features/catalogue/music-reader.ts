@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import type { ProfileBound } from '../pages/page-model';
 import { libraryChoices, libraryProfile } from '../../library/profiles';
 import { catalogueEntries } from './catalogue-entry';
 import { albumFields, albumType } from './album-profile';
@@ -50,13 +51,6 @@ export type ProfileField = {
 };
 
 export type ProfileGroup = { id: string; fields: ProfileField[] };
-
-export type ProfileBound = {
-  property: string;
-  loaded: number;
-  next?: string;
-  complete: boolean;
-};
 
 export type ProfileLibrary = {
   admitted: boolean;
@@ -307,21 +301,6 @@ export function profileFieldValue(
     return { id, state: 'value', text: String(content), ...extras };
   }
   return { id, state: 'value', ...extras };
-}
-
-/** Composed subject page body as the ordinary current-authority reader. */
-export function composedSubjectRead(read: {
-  subject: SubjectRead['subject'];
-  related: SubjectRead['related'];
-  account?: SubjectRead['account'];
-  summary?: SubjectRead['summary'] | null;
-}): SubjectRead {
-  return {
-    subject: read.subject,
-    related: read.related,
-    account: read.account ?? null,
-    summary: read.summary ?? null,
-  };
 }
 
 export function profileFields(

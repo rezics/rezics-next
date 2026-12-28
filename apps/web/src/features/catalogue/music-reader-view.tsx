@@ -17,6 +17,7 @@ import { fieldLabel, pageText, PlainLink, type PageLink, type Stmt } from '../pa
 import { loadAlbumEditions } from './album-profile-actions';
 import { AlbumProfileEntry } from './album-profile-entry';
 import { SourceRecordList } from './source-record-list';
+import type { ProfileBound } from '../pages/page-model';
 import {
   musicReaderVisit,
   musicBacklinks,
@@ -29,7 +30,6 @@ import {
   type AlbumEditionWindow,
   type AlbumDefinitions,
   type MusicReaderVisit,
-  type ProfileBound,
   type ProfileField,
   type ProfileGroup,
   type ProfileReaderState,
