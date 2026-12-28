@@ -20,7 +20,8 @@ import type { Pool } from 'pg';
 import { jsonParameter } from '../database/json.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor } from '../request/access.ts';
-import { launcherSearchKey, readLauncherRelease } from './catalogue.ts';
+import { launcherSearchKey } from './catalogue.ts';
+import { readLauncherRelease } from './published-release.ts';
 import {
   LAUNCHER_TITLE_KEY_BYTES,
   type LauncherPackage,
