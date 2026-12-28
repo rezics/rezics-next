@@ -135,6 +135,7 @@ function VariantDialog({
             <label className="grid min-w-0 gap-1 font-medium">
               {copy.fallback}
               <Textarea
+                id={id + initial.variant.variantId}
                 required
                 className="max-h-60 min-h-20 font-normal"
                 lang={language}

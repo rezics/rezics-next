@@ -104,7 +104,7 @@ export function focusStoryBlock(editor: HTMLElement, marker: string, address: St
   if (trigger) {
     trigger.focus({ preventScroll: true });
     trigger.click();
-    const row = address.optionId ?? address.alternativeId;
+    const row = address.optionId ?? address.alternativeId ?? address.variantId;
     if (row) focusStoryRow(editor, row, address);
   } else {
     block.tabIndex = -1;
