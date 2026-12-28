@@ -18,7 +18,8 @@ import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding } from
 import { collectionOpening } from './collection-candidates.ts';
 import { openTitleCards } from './collection-title-cards.ts';
 import type { TitleLocator } from './collection-title-window.ts';
-import { checkHits, type CurrentRelationRelease, type Hit } from './disclosure/check.ts';
+import type { CurrentRelationRelease } from './current-filter-plan.ts';
+import { checkHits, type Hit } from './disclosure/check.ts';
 import { compileFilter } from './filter.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';

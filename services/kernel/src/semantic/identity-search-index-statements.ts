@@ -4,7 +4,7 @@ import { facetProperties, relationFacetProperty } from '@rezics/filter';
 import type { Pool } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
-import type { IndexedStatement } from '../search/source.ts';
+import type { IndexedStatement } from '../search/index.ts';
 import { readRelease } from './definition-release-read.ts';
 import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import { withoutFencedEntries } from './fences.ts';

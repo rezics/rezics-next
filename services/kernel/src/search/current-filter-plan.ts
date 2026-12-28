@@ -1,3 +1,4 @@
+import type { Release } from '@rezics/definitions';
 import {
   relationFacetProperty,
   walkFilter,
@@ -13,6 +14,13 @@ import type { RelationFacetMatch } from './source.ts';
 
 export type { FactClause };
 export { holdsCurrentStatements };
+
+export type CurrentRelationRelease = {
+  digest: string;
+  head: number;
+  release: FilterRelease;
+  definitions?: Release;
+};
 
 export function currentRelationProperties(filter: FilterDocument | true, release: FilterRelease): string[] {
   if (filter === true) return [];
