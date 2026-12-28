@@ -60,25 +60,35 @@ evidence of population readiness.
 
 `GET /v1/rating-questions/{id}` refreshes the exact selected definition. Realm definitions add
 `realmId`, `meaning`, `canonicalLabel`, `labelRevision` and lifecycle state to the [Global shape](votes.md#http).
-`label` is the current caption. `GET /v1/rating-questions?realm={realmId}&limit=1..20`
-uses the existing `{ ratingQuestions, next }` capability with explicit native Realm selection. It does not merge
-or infer Realm choices from Global pages. Its opaque continuation binds the exact selection, limit and every
-verified viewer/credential authority field, with sorted distinct scopes, the Realm lifecycle generation, the
-existing 15-minute expiry and 4,096-character cap. Default Global tokens retain their previous selection and
-viewer binding. Tokens cannot cross viewers or
-selections. Unknown, duplicate or invalid query parameters fail rather than changing the selection.
+`label` is the current caption.
 
-Each selected Realm page checks current native readability, reads its lifecycle generation and bounded question
-snapshot, checks caller readability again with no question-home checkout held, and then rereads the native
-generation before release. Only matching source observations qualify the page. Global pages also recheck caller
-readability after their question snapshot. All rows share the explicitly selected Realm; no ownership or membership
-join replaces Access. One indexed seek consumes at most 20 raw rows plus one unconsumed lookahead and hydrates at
-most 20 definitions. Progress uses the last raw key, and no total or completeness claim accompanies an empty page.
-Each page is a fresh observation, not a snapshot of the catalogue across requests. The cursor resumes after the
-consumed raw key even if earlier rows are no longer present. Point reads perform one exact question-home metadata
-seek, one native home binding and one current authority observation after releasing the metadata snapshot. Page
-reads bind the selected Realm home. No operation holds a metadata checkout while preparing another native
-authority observation.
+## Find a question in one Realm
+
+Use `GET /v1/rating-questions?realm={realmId}&grain=work&prefix=char&limit=20` to find the club's
+active Work questions beginning with “char”. Keep the selected ID even when two questions have
+the same caption. Their meanings and scales can differ.
+
+- Omit `prefix` to browse one grain. Supply only `prefix` with the Realm to search across all four
+  grains. Either filter selects [current caption order](../question-directory-names.sql).
+- A literal prefix accepts 0–64 Unicode code points before and after NFKC normalization and excludes
+  NUL. Whitespace, `%` and `_` are literal. The database compares the first 64 lowercased NFKC code
+  points in C order, breaking ties by question ID. An empty prefix starts at the first name.
+- Omit both filters for the existing UUID order. Omit the Realm for the [Global directory](votes.md#http),
+  which rejects both filters. Unknown, duplicate or invalid fields return `400`.
+
+Each response contains `{ ratingQuestions, next }`. Follow a non-null `next` with the same selection,
+viewer and limit (1–20, default 20). The opaque cursor binds every verified credential field, sorted
+distinct scopes, the Realm and its lifecycle generation. Name order also binds the grain, literal prefix,
+last consumed name and ID, and the Realm's active caption generation. Correcting an active caption can
+move it across the cursor, so those pages require a restart after a correction. UUID pages keep their
+positions. Each page observes current data, so a new question inserted before the position is visible
+on a fresh search. Cursors expire after 15 minutes and fit 4,096 characters.
+
+The [reader](../question-directory.ts) checks native Realm readability before and after its bounded
+question-home snapshot, then rechecks the relevant generations before release. Global pages also
+recheck caller readability. A point read performs one exact question-home metadata seek, one home
+binding and one current authority observation after releasing the metadata snapshot.
+[Directory costs](question-lifecycle.md#selectable-directory-cost) include the lookahead and both checks.
 
 Unknown or unreadable questions/Realm selections return `404`; missing manage returns `403`. Invalid definitions
 return `400`; changed idempotent inputs return `422`. Native authority, moved-home, admission or database failure
@@ -96,13 +106,13 @@ propagates. Standard citations retain their existing behavior. Search owns query
 [membership repair](membership.md) and the [mounted route inventory](../../../test/kernel.test.ts).
 
 The installed client uses `createKernelClient(origin, options?)`, then
-`client['rating-questions'].get({ query: { realm?, limit?, cursor? } })` or
+`client['rating-questions'].get({ query: { realm?, grain?, prefix?, limit?, cursor? } })` or
 `client['rating-questions']({ questionId }).get()`. Public `RatingQuestionDirectoryQuery`,
 `RatingQuestionDirectory` and `RatingQuestion` types derive from the complete mounted route declarations.
 Populated and empty successes share `{ ratingQuestions, next }`; an empty page with `next` still requires explicit
 continuation. Concealed selections return the ordinary `not_found` problem. Dependency failures return their
-ordinary retryable problem and no page; retry the identical query. A lifecycle-invalid cursor requires an explicit
-first-page restart. These observations never authorize a vote; vote admission retains its conditional guard.
+ordinary retryable problem and no page. Retry the identical query. A `400 invalid_cursor` requires an explicit
+first-page restart. Vote admission retains its independent conditional guard.
 
 Focused outcomes live in `test/rating/realm-question-authoring.test.ts`: native manage grants, creation and exact
 replay, changed-input conflict, persisted author/provenance, point/selection refresh, binary and `0..10` scales,
@@ -129,8 +139,8 @@ exact selection, with Restore advice only when current native `realm:manage` per
 The directory consumes 20 raw keys plus one unconsumed lookahead. Empty sparse pages preserve continuation;
 there are no totals or automatic refills. Its distinct cursor binds Realm, selected id, sorted credential authority,
 page size and the existing lifecycle generation/epoch-2 frontier. Invalidated lifecycle continuation requires an
-explicit restart. Captions do not invalidate that generation. The ordinary selector's cursor and behavior remain
-unchanged. Global questions and questions belonging to another Realm return `404` on exact management selection.
+explicit restart. Caption changes preserve management and unfiltered selection cursors. Global questions and
+questions belonging to another Realm return `404` on exact management selection.
 
 Selected `question` keeps definition `revision`, `labelRevision` and `lifecycle.revision` distinct. `readback` and
 `history` point to the existing exact question and caption methods; history is never a substitute definition.
@@ -176,7 +186,7 @@ entry changes no shared writer or authorization contract.
 
 Label revision 1 resolves immutable creation wording; separate caption heads start at 1, corrections
 append from 2, and point/directory views expose `canonicalLabel` alongside current `label` without changing
-measurement metadata or directory cursor epoch.
+measurement metadata.
 
 `updateQuestionLabel(deps, actor, { questionId, expectedLabelRevision, label }, context)` is mounted at
 `PUT /v1/rating-questions/{questionId}/label` with `Idempotency-Key`. A signed-in currently authorized Realm
@@ -241,15 +251,16 @@ history independently of measurement revision; replace retained rows and cursors
 `public-figure-http.ts`, and `question-directory.ts`) retain canonical measurement fields. Only
 `ratingQuestionView` selects the latest caption for HTTP point/directory presentation and also emits
 `canonicalLabel`; immutable meaning, scale, grain, population and vote units never change. Frozen rank/prior
-references must continue using canonical measurement metadata. Directory pages retain the producer's fresh
-observation/keyset contract and epoch 1; caption changes neither rebuild aggregates/populations nor invalidate
-selection tokens. Latest captions come from a head point join, without history scans or public discovery copies.
+references must continue using canonical measurement metadata. Corrections maintain the active caption index
+and [invalidate name order](#find-a-question-in-one-realm) in the same transaction.
+Aggregate and population records stay unchanged.
 
 ### Operation Cost
 
-- **Touches:** command: bounded native question/Realm authorization, one head lock, one revision insert, one
-  head update and ordinary receipt/event; current point/directory: one head primary-key join per question;
-  exact caption: two observations of the disjoint revision-1/retained-revision point branches; history: two question-home indexed
+- **Touches:** A command uses bounded native question/Realm authorization, one head lock, one revision insert,
+  one head update, one active caption index change and generation upsert for a selectable question, and the
+  ordinary receipt and event. Point and UUID directory reads use one head primary-key join per question.
+  Exact caption reads observe the creation or retained revision twice. History uses two question-home indexed
   `(question_id, revision)` keysets and question points, current question/Realm disclosure at both ends, and a
   final home epoch point. Exact reads also finish their question and home observations. Up to 20 author IDs each use two released account-home identity reads. The read has no
   runner phase; the existing writer retains its single registered event path.

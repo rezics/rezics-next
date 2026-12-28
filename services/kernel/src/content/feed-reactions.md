@@ -209,10 +209,10 @@ Private votes, aggregates, question applicability/grain, editorial Contexts and 
 populations are not membership witnesses. The separate future request-only `ratingQuestion.id`
 predicate shape remains uninstalled; it is not a stored-reference predicate, permission or rating threshold.
 The Home reader resolves `definitions:read` before enumeration and binds the current question revision to its
-existing signed cursor. For Subject cards, it reads an evenly divided bounded prefix of review identity
-dependencies and admits only an exact readable witness; an exhausted prefix with no match is absent, while
-overflow or a refused witness keeps that lane retryable. This does not read votes or increase the existing
-candidate/frontier budgets. Full Search population coverage and Context membership remain separate work.
+existing signed cursor. For Subject cards, [seek the selected question](reviews-contract.md#review-backed-question-witnesses)
+among live opening citations. If a bounded group yields no readable witness and more keys remain,
+hold that source position and advance the review search through `next`. Reopen under current authority.
+An unresolved refusal cannot prove absence. Full Search population coverage and Context membership remain separate work.
 
 Decision: Home admits a selected-question card only through a current native question and an immutable readable
 review witness for its exact primary candidate; cursors bind the current revision, complete selection and viewer authority.

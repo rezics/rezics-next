@@ -1,6 +1,49 @@
 import { expect, test } from 'bun:test';
 import { conversationAgent } from '../src/conversation-agent.ts';
 
+test('a conversation-only host can verify a developer after the preview and keeps the attribution scope', async () => {
+  const subjectId = crypto.randomUUID();
+  const property = 'wdt:P178';
+  const credits = Array.from({ length: 13 }, () => ({
+    id: crypto.randomUUID(),
+    property: { id: property, data_type: 'wikibase-item' },
+    rank: 'normal',
+    value: { type: 'value', content: crypto.randomUUID() },
+  }));
+  const subject = {
+    id: subjectId,
+    type: 'rezics:AIModel',
+    revision: 4,
+    release: 'one',
+    labels: { en: 'Echo' },
+    descriptions: {},
+    statements: { [property]: credits.slice(0, 12) },
+  };
+  const agent = conversationAgent({
+    origin: 'https://kernel.test',
+    fetch: (async (input, init) => {
+      const url = new URL(new Request(input, init).url);
+      if (url.pathname === '/v1/subjects/' + subjectId) return Response.json({ subject });
+      if (url.pathname !== '/v1/subjects/' + subjectId + '/relations' || url.searchParams.get('property') !== property)
+        throw new Error('Unexpected lookup');
+      const more = url.searchParams.get('cursor') === 'more';
+      return Response.json({
+        relations: (more ? credits.slice(10) : credits.slice(0, 10)).map((statement) => ({ statement })),
+        next: more ? null : 'more',
+        freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+      });
+    }) as typeof fetch,
+  });
+  const inspect = (args: object) => agent.call('conversation_inspect', { subjectId, ...args });
+  await expect(inspect({ relation: 'schema:translator' })).rejects.toThrow('Invalid arguments');
+  expect(await inspect({})).toMatchObject({ scope: 'preview', revision: 4, nextOffset: 10 });
+  expect(await inspect({ relation: property })).toMatchObject({ nextCursor: 'more' });
+  expect(await inspect({ relation: property, revision: 4, cursor: 'more' })).toMatchObject({
+    nextCursor: null,
+    evidence: credits.slice(10).map(({ id, rank, value }) => ({ id, property, rank, value })),
+  });
+});
+
 test('agent publication requires the publisher grant, exact review, explicit permission and a replay key', async () => {
   const sent: Request[] = [];
   const settings = {

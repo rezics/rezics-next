@@ -2525,6 +2525,45 @@ $$;
 
 
 --
+-- Name: refresh_review_question_locator(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.refresh_review_question_locator() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  opening uuid;
+  target uuid;
+  live boolean;
+BEGIN
+  SELECT first_post_id, review_subject_id, review_live INTO opening, target, live
+  FROM content.thread
+  WHERE route=NEW.route AND thread_id=NEW.thread_id AND kind='review';
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF TG_TABLE_NAME='post' THEN
+    IF NEW.post_id IS DISTINCT FROM opening THEN RETURN NULL; END IF;
+  END IF;
+
+  DELETE FROM content.review_question_locator
+  WHERE route=NEW.route AND thread_id=NEW.thread_id;
+  IF live THEN
+    INSERT INTO content.review_question_locator(route, thread_id, subject_id, question_id, revision_id)
+    SELECT p.route, p.thread_id, target, (citation->>'questionId')::uuid, r.revision_id
+    FROM content.post p
+    JOIN content.revision r ON (r.route,r.thread_id,r.post_id,r.revision_id) =
+                               (p.route,p.thread_id,p.post_id,p.head_revision_id)
+    CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(r.vote_citation)='object' THEN jsonb_build_array(r.vote_citation)
+           ELSE r.vote_citation END
+    ) AS entries(citation)
+    WHERE p.route=NEW.route AND p.thread_id=NEW.thread_id AND p.post_id=opening;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: register_hosted_publication_retention_pending(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -6947,6 +6986,21 @@ CREATE TABLE content.review_discovery_work (
 
 
 --
+-- Name: review_question_locator; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.review_question_locator (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    question_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    CONSTRAINT review_question_locator_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
+    CONSTRAINT review_question_locator_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
 -- Name: revision; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -9093,6 +9147,14 @@ ALTER TABLE ONLY content.review_discovery_work
 
 
 --
+-- Name: review_question_locator review_question_locator_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.review_question_locator
+    ADD CONSTRAINT review_question_locator_pkey PRIMARY KEY (route, thread_id, question_id);
+
+
+--
 -- Name: revision_disclosure revision_disclosure_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -10744,6 +10806,13 @@ CREATE INDEX review_discovery_work_pending ON content.review_discovery_work USIN
 
 
 --
+-- Name: review_question_locator_subject; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX review_question_locator_subject ON content.review_question_locator USING btree (subject_id, question_id, route, thread_id) INCLUDE (revision_id);
+
+
+--
 -- Name: revision_disclosure_catalogue_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -11578,6 +11647,20 @@ CREATE TRIGGER review_census_thread_source AFTER INSERT OR DELETE OR UPDATE OF r
 --
 
 CREATE TRIGGER review_discovery_dependencies AFTER INSERT OR UPDATE OF board_id, review_subject_id, first_post_id, author_account_id ON content.thread FOR EACH ROW EXECUTE FUNCTION content.record_review_discovery_dependencies();
+
+
+--
+-- Name: post review_question_head; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER review_question_head AFTER UPDATE OF head_revision_id ON content.post FOR EACH ROW WHEN (((new.reply_to_post_id IS NULL) AND (new.head_revision_id IS DISTINCT FROM old.head_revision_id))) EXECUTE FUNCTION content.refresh_review_question_locator();
+
+
+--
+-- Name: thread review_question_live; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER review_question_live AFTER INSERT OR UPDATE OF review_live ON content.thread DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.kind = 'review'::text)) EXECUTE FUNCTION content.refresh_review_question_locator();
 
 
 --

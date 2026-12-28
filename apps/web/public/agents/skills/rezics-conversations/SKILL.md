@@ -42,6 +42,15 @@ select a conversation from an archive before passing any content to the agent.
 
 Use `conversation_resolve` with `text` from a recorded label, then `conversation_inspect` with
 the candidate `subjectId`. Compare the developer, exact version, family and release relationship.
+The `preview` scope shows up to ten statements. Continue the preview with `nextOffset` as `offset`
+and the returned `revision`. A developer can be absent from the whole preview.
+
+For the full relationship call `conversation_inspect` with the candidate `subjectId`, `revision`
+and `relation` set to `wdt:P178` (developers), `rezics:modelInFamily` or `rezics:releaseOfAIModel`.
+Omit `offset`. Follow each non-null `nextCursor` as `cursor` with the same inputs, including
+language, even after an empty page. Restart if the revision changes or the cursor expires.
+When `freshness.caught_up` is false, recheck later before drawing conclusions from missing rows.
+
 An app name or an earlier answer cannot establish the model. Retain uncertain labels as
 `generation.sourceModelName` and leave unknown IDs absent. Never invent a Subject UUID.
 

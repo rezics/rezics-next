@@ -33,7 +33,13 @@ export {
   type RelatedWork,
   type RelatedWorkReason,
 } from './related-works.ts';
-export { subjectStreams, selectSubjectStream, type SubjectStream, type SubjectStreams } from './subject-streams.ts';
+export {
+  subjectStreams,
+  selectSubjectStream,
+  projectSubjectStreams,
+  type SubjectStream,
+  type SubjectStreams,
+} from './subject-streams.ts';
 export { citedFactSelection, citedProposalChanged, type SelectedFact } from './selected-fact.ts';
 export { PAGE_GLOBAL_CONTEXT, LITERARY_REVIEW_PREVIEW_LIMIT, literaryReaderType } from './page-context.ts';
 export { curie, href, localizedText, plainText } from './strings.ts';

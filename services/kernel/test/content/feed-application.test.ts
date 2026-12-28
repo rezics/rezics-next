@@ -1,6 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { createFeedApplication } from '../../src/content/application/index.ts';
 import { createFollowingCollectionCurators } from '../../src/content/adapters/feed-collection-curators.ts';
+import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../../src/content/feed-cursor.ts';
 import { routeOf } from '../../src/route/route.ts';
 import type { PublicCollectionDiscoverySummary as CollectionCard } from '../../src/library/index.ts';
 import type { ViewerPersonalActionsPage } from '../../src/library/index.ts';
@@ -712,6 +713,63 @@ test('current question, kind and Realm intersect the three bounded Home lanes an
     ),
   ).rejects.toMatchObject({ name: 'FeedRefusedError', code: 'invalid_cursor' });
   expect(sourceReads).toBe(0);
+});
+
+test('guest Home advances two review searches without consuming the terminal Discovery window', async () => {
+  const guest = { kind: 'anonymous' } as const;
+  const uuid = (end: number) => `00000000-0000-7000-8000-00000000000${end}`;
+  const query = { ratingQuestionId: uuid(1) };
+  const first = uuid(2);
+  const second = uuid(3);
+  const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(9)]]) };
+  const binding = feedBinding(guest, 'home', 20, ['en'], undefined, query);
+  const sourceReads: (string | undefined)[] = [];
+  const defaults = ports();
+  const app = createFeedApplication({
+    ...defaults,
+    cursor: {
+      fingerprint,
+      encode: (_, __, ___, position, now) => encodeFeedCursor(tokens, binding, position, now),
+      decode: (_, __, ___, cursor, now) => decodeFeedCursor(tokens, binding, cursor, now),
+    },
+    discovery: {
+      async page({ cursor }) {
+        sourceReads.push(cursor);
+        return {
+          candidates: [first, second].map((id) => ({ item: item('discovery', id) })),
+          replay: 'opening',
+          next: false,
+        };
+      },
+    },
+    question: {
+      open: async (_, id) => ({
+        id,
+        revision: 1,
+        qualify: async (candidates, after) =>
+          candidates.map(({ item }) => {
+            const key = item!.key.id;
+            if (key === first) return after?.[key] === uuid(4) ? 'current' : { after: uuid(4) };
+            if (!after?.[key]) return { after: uuid(5) };
+            return after[key] === uuid(6) ? 'current' : { after: uuid(6) };
+          }),
+        finish: async () => undefined,
+      }),
+    },
+    finish: {
+      ...defaults.finish,
+      reactionAdvice: async (items) => ({ items, hasTargets: items.length > 0 }),
+    },
+  });
+  const head = await app.list(guest, query, 1, ['en']);
+  expect(head).toMatchObject({ feedItems: [], next: expect.any(String), sources: { discovery: 'ready' } });
+  const middle = await app.list(guest, { ...query, cursor: head.next! }, 1, ['en']);
+  expect(middle).toMatchObject({ feedItems: [], next: expect.any(String), sources: { discovery: 'ready' } });
+  expect(middle.next).not.toBe(head.next);
+  const end = await app.list(guest, { ...query, cursor: middle.next! }, 1, ['en']);
+  expect(end.feedItems.map((entry) => entry.key.id)).toEqual([first, second]);
+  expect(end.next).toBeNull();
+  expect(sourceReads).toEqual([undefined, 'opening', 'opening', 'opening']);
 });
 
 test('one renderer keeps page 20, candidate 160, Continue 6 and no all-candidate fallback', () => {

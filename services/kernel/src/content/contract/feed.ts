@@ -70,6 +70,8 @@ export type FeedPosition = Readonly<{
   recentPrivate?: readonly string[];
   /** Native Rating question revision admitted by this cursor, when selected. */
   ratingQuestionRevision?: number;
+  /** Last examined review per unresolved Subject. These keys never authorize a card. */
+  ratingQuestionAfter?: Readonly<Record<string, string>>;
 }>;
 
 export type FeedKey<Owner extends string = string, Kind extends string = string> = Readonly<{
@@ -356,11 +358,14 @@ export type FeedLaneCandidate = Readonly<{
   questionWitnessState?: 'absent' | 'refused';
 }>;
 
-export type FeedQuestionAdmission = 'current' | 'absent' | 'refused';
+export type FeedQuestionAdmission = 'current' | 'absent' | 'refused' | Readonly<{ after: string }>;
 export type FeedQuestionSession = Readonly<{
   id: string;
   revision: number;
-  qualify(candidates: readonly FeedLaneCandidate[]): Promise<readonly FeedQuestionAdmission[]>;
+  qualify(
+    candidates: readonly FeedLaneCandidate[],
+    after?: FeedPosition['ratingQuestionAfter'],
+  ): Promise<readonly FeedQuestionAdmission[]>;
   finish(): Promise<void>;
 }>;
 

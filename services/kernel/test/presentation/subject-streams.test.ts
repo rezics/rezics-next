@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   selectSubjectStream,
   projectCreditDirectory,
+  projectSubjectStreams,
   subjectStreams,
   planReads,
   platformRegistry,
@@ -71,6 +72,28 @@ test('projected credits keep disclosed roles, sparse continuations and positive 
     'schema:contributor',
   ]);
   expect(Object.keys(planReads(platformRegistry, projected, { subject }).reads)).toHaveLength(3);
+  const preview = { statements: { 'schema:contributor': [] } };
+  const properties = ['schema:contributor'];
+  const offered = projectSubjectStreams(original, { subject }, preview, properties);
+  const role = { node: 'credit-schema-contributor', property: 'schema:contributor', direction: 'forward' };
+  expect(offered.streams).toEqual({ entries: [role] });
+  expect(planReads(platformRegistry, offered.document, { subject }).reads).toEqual({});
+  // Twelve undisclosed slots can leave a visible thirteenth credit for a later page.
+  for (const address of [{ stream: role.node }, { continuation: { node: role.node, cursor: 'after-twelve' } }]) {
+    const context = { subject, ...address };
+    const selected = projectSubjectStreams(original, context, preview, properties);
+    expect(selected.streams?.selected).toBe(role.node);
+    const reads = planReads(platformRegistry, selected.document, { ...context, stream: selected.streams?.selected });
+    expect(Object.values(reads.reads)).toEqual([
+      {
+        kind: 'relations',
+        id: subject,
+        property: role.property,
+        limit: 12,
+        ...(address.continuation ? { cursor: address.continuation.cursor } : {}),
+      },
+    ]);
+  }
   const inverse = document('schema:Person', 'works');
   expect(projectCreditDirectory(inverse, current)).toBe(inverse);
   for (const type of ['schema:SoftwareApplication', 'rezics:SoftwareRelease']) {
@@ -178,9 +201,14 @@ test('native HTTP selection returns the exact qualified relation window and reje
     const target = { subject: id, view: 'credits' };
     const initial = await driver.request('anonymous', 'POST', '/v1/pages:read', { target });
     expect(initial.status, JSON.stringify(initial.body)).toBe(200);
-    expect(initial.body.streams).toEqual({
-      entries: [{ node: 'credit-schema-director', property: 'schema:director', direction: 'forward' }],
-    });
+    const supported = new Set(bundledRelease.types['schema:VideoGame']!.properties);
+    const entries = subjectStreams(document('schema:VideoGame', 'credits'), { subject: id }).filter(({ property }) =>
+      supported.has(property),
+    );
+    expect(initial.body.streams).toEqual({ entries });
+    expect((initial.body.document as CompositionDocument).content.map(({ props }) => props.id)).toEqual([
+      'credit-schema-director',
+    ]);
     const selected = await driver.request('editor', 'POST', '/v1/pages:read', {
       target,
       stream: 'credit-schema-director',

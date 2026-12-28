@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { createKernelClient, type RatingQuestionDirectory } from '@rezics/client';
+import { createKernelClient, type RatingQuestionDirectory, type RatingQuestionDirectoryQuery } from '@rezics/client';
 import type { Account, Method } from '../../../../specs/community-driver.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { ProblemError } from '../../src/http/problem.ts';
@@ -110,20 +110,53 @@ test('selected question pages requalify the caller and lifecycle after native so
       scale: definition.scale,
     });
 
-    expect(
-      (
-        await client['rating-questions']({ questionId: question.id }).label.put(
-          {
-            expectedLabelRevision: 1,
-            label: 'Corrected display caption',
-          },
-          { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
-        )
-      ).status,
-    ).toBe(200);
+    // The same caption can describe distinct measurements. Resume through the
+    // tie by ID and bind even the literal, pre-normalization prefix.
+    const createKey = { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } };
+    const author = client.realms({ realmId })['rating-questions'];
+    const created = await author.post(definition, createKey);
+    expect(created.status).toBe(201);
+    expect((await author.post(definition, createKey)).data).toEqual(created.data);
+    const directory = client['rating-questions'];
+    const work = { realm: realmId, grain: 'work', limit: 1 } as const;
+    const names = { ...work, prefix: 'ＣANON' } satisfies RatingQuestionDirectoryQuery;
+    const tied = (await directory.get({ query: names })).data!;
+    expect(tied.next).toBeString();
+    const resume = { ...names, cursor: tied.next! };
+    const last = (await directory.get({ query: resume })).data!;
+    expect([...tied.ratingQuestions, ...last.ratingQuestions].map(({ id }) => id)).toEqual(
+      [question.id, created.data!.id].sort(),
+    );
+    expect(last.next).toBeNull();
+    for (const query of [
+      { ...resume, prefix: 'canon' },
+      { ...resume, grain: 'release' as const },
+      { ...work, cursor: resume.cursor },
+      { realm: realmId, limit: 1, cursor: resume.cursor },
+    ])
+      expect((await directory.get({ query })).error?.value).toMatchObject({ code: 'invalid_cursor' });
+    for (const filter of ['prefix=x&prefix=y', 'grain=work&grain=work', 'prefix=%00', 'prefix=' + 'ﬀ'.repeat(33)])
+      expect((await call('GET', `/v1/rating-questions?realm=${realmId}&${filter}`, fixture.member)).status).toBe(400);
+
+    const relabelDuringRead = afterSecondPreparation(system.access, 'realm:read', async () => {
+      const result = await directory({ questionId: question.id }).label.put(
+        { expectedLabelRevision: 1, label: 'Corrected display caption' },
+        { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
+      );
+      expect(result.status).toBe(200);
+    });
+    await expect(
+      readSelectedQuestionDirectory(
+        { pool: system.database.pool, access: relabelDuringRead },
+        member,
+        { realmId, after: null, limit: 1, names: { grain: 'work', prefix: names.prefix, afterName: null } },
+        deadline(),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_cursor' });
     const corrected = await page(system.access, member, realmId, undefined, beforeLabel.lifecycleGeneration);
     expect(corrected.lifecycleGeneration).toBe(beforeLabel.lifecycleGeneration);
-    expect(corrected.ratingQuestions[0]).toMatchObject({
+    const relabelled = corrected.ratingQuestions.find(({ id }) => id === question.id);
+    expect(relabelled).toMatchObject({
       revision: 1,
       label: 'Corrected display caption',
       canonicalLabel: definition.label,
@@ -132,13 +165,19 @@ test('selected question pages requalify the caller and lifecycle after native so
       scale: definition.scale,
     });
 
-    // The installed client reads the mounted route, not a source-only metadata port.
-    const createKey = { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } };
-    const author = client.realms({ realmId })['rating-questions'];
-    const created = await author.post(definition, createKey);
-    expect(created.status).toBe(201);
-    expect((await author.post(definition, createKey)).data).toEqual(created.data);
-    const directory = client['rating-questions'];
+    expect((await directory.get({ query: resume })).error?.value).toMatchObject({ code: 'invalid_cursor' });
+    expect((await directory.get({ query: names })).data).toEqual({ ratingQuestions: [created.data], next: null });
+    expect((await directory.get({ query: { ...work, prefix: 'correct' } })).data).toEqual({
+      ratingQuestions: [relabelled],
+      next: null,
+    });
+    expect((await directory.get({ query: { ...work, prefix: 'C%' } })).data).toEqual({
+      ratingQuestions: [],
+      next: null,
+    });
+    const browse = (await directory.get({ query: work })).data!;
+    expect(browse.ratingQuestions).toEqual([created.data]);
+    expect(browse.next).toBeString();
     const first = await directory.get({ query: { realm: realmId, limit: 1 } });
     expect(first.status).toBe(200);
     const selected: RatingQuestionDirectory = first.data!;
@@ -158,6 +197,7 @@ test('selected question pages requalify the caller and lifecycle after native so
       ).status,
     ).toBe(200);
     expect((await directory.get({ query: { realm: realmId, limit: 1, cursor: selected.next! } })).status).toBe(400);
+    expect((await directory.get({ query: { ...work, cursor: browse.next! } })).status).toBe(400);
     const restart = await directory.get({ query: { realm: realmId, limit: 1 } });
     expect(restart.status).toBe(200);
     expect(restart.data?.ratingQuestions).toEqual([]);
@@ -167,12 +207,14 @@ test('selected question pages requalify the caller and lifecycle after native so
     expect(resumed.status).toBe(200);
     expect(resumed.data?.ratingQuestions).toHaveLength(1);
     expect((await directory.get(continuation)).data).toEqual(resumed.data);
+    expect((await directory.get({ query: work })).data).toEqual(resumed.data);
     // Restore the raw first row so the observation races below select active definitions.
     await json(
       await call('POST', `/v1/rating-questions/${rawFirst.id}:restore`, fixture.member, {
         expectedLifecycleRevision: 2,
       }),
     );
+    expect((await directory.get({ query: { ...work, prefix: '' } })).data?.next).toBeString();
 
     const unavailable = afterSecondPreparation(system.access, 'realm:read', async () => {
       throw new ProblemError('partition_unavailable');
@@ -193,7 +235,7 @@ test('selected question pages requalify the caller and lifecycle after native so
     expect((await directory.get(retryInput)).data).toEqual(expectedRetry.data);
     mounted = kernel;
     const concealed = await directory.get({
-      query: { realm: realmId },
+      query: { ...work, prefix: 'missing' },
       headers: { authorization: `Bearer ${fixture.outsider.bearer}` },
     });
     expect(concealed.status).toBe(404);
@@ -231,6 +273,23 @@ test('selected question pages requalify the caller and lifecycle after native so
     expect((await page(system.access, member, realmId)).ratingQuestions.map(({ id }) => id)).toEqual([
       created.data!.id,
     ]);
+
+    // An earlier page of matching releases must not hide a later Work question.
+    await system.database.pool.query(
+      `INSERT INTO rating.question
+         (id, owner_id, realm_id, revision, meaning, label, grain, minimum_units, maximum_units, step_units)
+       SELECT ($1 || lpad(to_hex(n), 8, '0'))::uuid, $2, $3, 1, 'Judge this edition', 'Canonical edition',
+              'release', 0, 10, 1
+       FROM generate_series(1, 21) AS n`,
+      [`00000001-0000-7000-8000-${routeOf(realmId)!.toString(16).padStart(4, '0')}`, fixture.member.id, realmId],
+    );
+    expect((await directory.get({ query: names })).data).toEqual({ ratingQuestions: [created.data], next: null });
+    const all = { realm: realmId, prefix: names.prefix };
+    const editions = (await directory.get({ query: all })).data!;
+    expect(editions.ratingQuestions.map(({ grain }) => grain)).toEqual(Array(20).fill('release'));
+    const combined = (await directory.get({ query: { ...all, cursor: editions.next! } })).data!;
+    expect(combined.ratingQuestions.map(({ grain }) => grain)).toEqual(['release', 'work']);
+    expect(combined.next).toBeNull();
 
     const globalCaller = await actor(fixture.member);
     const globalAccess = afterSecondPreparation(system.access, 'definitions:read', async () => {

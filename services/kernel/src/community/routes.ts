@@ -2147,22 +2147,38 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
       '/v1/books/:subjectId/realmPlacements/sameHome',
       {
         params: t.Object({ subjectId: t.String() }, closed),
-        response: { 200: PublicationBookHomeSchema, ...readFailures() },
+        query: t.Object({ cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })) }, closed),
+        response: {
+          200: PublicationBookHomeSchema,
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          409: problemSchema('stale_cursor'),
+        },
         detail: {
           operationId: 'publication.book_same_home',
+          description: 'List manageable shelves in the Book’s partition. Follow next even after an empty page.',
           'x-exposure': 'public',
           'x-action': 'realm:publish',
           'x-resource-types': ['community.realm'],
           security: writeSecurity,
         },
       },
-      async ({ params: { subjectId }, actor, admission, job, set }) => {
+      async ({ params: { subjectId }, query, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
-        const result = await admission.run('normal', job, () =>
-          readPublicationBookHome(realmDependencies(), subjectId, { actor, deadline: job.deadline }),
-        );
-        if (!result) throw new ProblemError('not_found');
-        return result;
+        try {
+          const result = await admission.run('normal', job, () =>
+            readPublicationBookHome(
+              { ...realmDependencies(), tokens: dependencies.tokens },
+              subjectId,
+              { actor, deadline: job.deadline },
+              query.cursor,
+            ),
+          );
+          if (!result) throw new ProblemError('not_found');
+          return result;
+        } catch (error) {
+          communityProblem(error);
+        }
       },
     )
     .get(

@@ -678,7 +678,7 @@ export function ratingRouteDeclarations() {
         transform: ({ request }: { request: Request }) => {
           const parameters = new URL(request.url).searchParams;
           for (const name of parameters.keys())
-            if (!['limit', 'cursor', 'realm'].includes(name) || parameters.getAll(name).length !== 1)
+            if (!['limit', 'cursor', 'realm', 'grain', 'prefix'].includes(name) || parameters.getAll(name).length !== 1)
               throw new ProblemError('invalid_request');
         },
         response: { 200: RatingQuestionDirectoryResponseSchema(), ...aggregateFailures() },
@@ -1159,6 +1159,15 @@ export function ratingRoutes(
     .get(declarations.route20.path, declarations.route20.options, async ({ actor, query, admission, job }) => {
       return admission.run('normal', job, async () => {
         const limit = query.limit ?? 20;
+        const names =
+          query.grain === undefined && query.prefix === undefined
+            ? undefined
+            : { grain: query.grain ?? null, prefix: query.prefix ?? '' };
+        if (
+          names &&
+          (query.realm === undefined || names.prefix.includes('\0') || [...names.prefix.normalize('NFKC')].length > 64)
+        )
+          throw new ProblemError('invalid_request');
         // Bind every verified credential-authority field, with scopes treated as a set.
         const authority = actor.kind === 'anonymous' ? actor : { ...actor, scopes: [...new Set(actor.scopes)].sort() };
         const binding: CursorBinding = {
@@ -1167,10 +1176,14 @@ export function ratingRoutes(
             limit,
             authority: createHash('sha256').update(JSON.stringify(authority)).digest('hex'),
             ...(query.realm === undefined ? {} : { realm: query.realm }),
+            ...names,
           },
         };
         let after: string | null = null;
+        let afterName: string | null = null;
         let lifecycleGeneration: string | undefined;
+        let labelGeneration: string | undefined;
+        const epoch = names ? 3 : 2;
         if (query.cursor !== undefined) {
           const decoded = decodeCursor(
             dependencies.tokens,
@@ -1180,8 +1193,8 @@ export function ratingRoutes(
           );
           if (
             !decoded.ok ||
-            decoded.epoch !== 2 ||
-            decoded.after.length !== 2 ||
+            decoded.epoch !== epoch ||
+            decoded.after.length !== (names ? 4 : 2) ||
             typeof decoded.after[0] !== 'string' ||
             !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(decoded.after[0]) ||
             typeof decoded.after[1] !== 'string' ||
@@ -1190,6 +1203,13 @@ export function ratingRoutes(
             throw new ProblemError('invalid_cursor');
           after = decoded.after[0];
           lifecycleGeneration = decoded.after[1];
+          if (names) {
+            const [, , key, generation] = decoded.after;
+            if (typeof key !== 'string' || typeof generation !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(generation))
+              throw new ProblemError('invalid_cursor');
+            afterName = key;
+            labelGeneration = generation;
+          }
         }
         const page = await readSelectedQuestionDirectory(
           config(),
@@ -1198,7 +1218,9 @@ export function ratingRoutes(
             after,
             limit,
             ...(query.realm === undefined ? {} : { realmId: query.realm }),
+            ...(names === undefined ? {} : { names: { ...names, afterName } }),
             ...(lifecycleGeneration === undefined ? {} : { lifecycleGeneration }),
+            ...(labelGeneration === undefined ? {} : { labelGeneration }),
           },
           job.deadline,
         );
@@ -1209,7 +1231,12 @@ export function ratingRoutes(
               ? encodeCursor(
                   dependencies.tokens,
                   binding,
-                  { epoch: 2, after: [page.after, page.lifecycleGeneration] },
+                  {
+                    epoch,
+                    after: names
+                      ? [page.after, page.lifecycleGeneration, page.afterName!, page.labelGeneration]
+                      : [page.after, page.lifecycleGeneration],
+                  },
                   ratingCapabilities(dependencies).clock().getTime(),
                 )
               : null,

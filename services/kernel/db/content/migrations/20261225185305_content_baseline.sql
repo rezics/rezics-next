@@ -1834,6 +1834,42 @@ BEGIN
 END;
 $$;
 
+-- A review lives at its author's route. Keep only its live opening's question keys
+-- here. Audience, moderation and citation disclosure still belong to the readers.
+CREATE FUNCTION content.refresh_review_question_locator() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  opening uuid;
+  target uuid;
+  live boolean;
+BEGIN
+  SELECT first_post_id, review_subject_id, review_live INTO opening, target, live
+  FROM content.thread
+  WHERE route=NEW.route AND thread_id=NEW.thread_id AND kind='review';
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF TG_TABLE_NAME='post' THEN
+    IF NEW.post_id IS DISTINCT FROM opening THEN RETURN NULL; END IF;
+  END IF;
+
+  DELETE FROM content.review_question_locator
+  WHERE route=NEW.route AND thread_id=NEW.thread_id;
+  IF live THEN
+    INSERT INTO content.review_question_locator(route, thread_id, subject_id, question_id, revision_id)
+    SELECT p.route, p.thread_id, target, (citation->>'questionId')::uuid, r.revision_id
+    FROM content.post p
+    JOIN content.revision r ON (r.route,r.thread_id,r.post_id,r.revision_id) =
+                               (p.route,p.thread_id,p.post_id,p.head_revision_id)
+    CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(r.vote_citation)='object' THEN jsonb_build_array(r.vote_citation)
+           ELSE r.vote_citation END
+    ) AS entries(citation)
+    WHERE p.route=NEW.route AND p.thread_id=NEW.thread_id AND p.post_id=opening;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
 CREATE FUNCTION content.redact_hosted_ordered_title(payload jsonb, nested boolean) RETURNS jsonb
     LANGUAGE plpgsql IMMUTABLE STRICT
     AS $$
@@ -5241,6 +5277,19 @@ CREATE TABLE content.review_discovery_work (
     CONSTRAINT review_discovery_work_pkey PRIMARY KEY (route, id)
 );
 
+CREATE TABLE content.review_question_locator (
+    route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
+    thread_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    question_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    CHECK (route = get_byte(uuid_send(thread_id),10)*256 + get_byte(uuid_send(thread_id),11)),
+    PRIMARY KEY (route, thread_id, question_id)
+);
+
+CREATE INDEX review_question_locator_subject ON content.review_question_locator
+    (subject_id, question_id, route, thread_id) INCLUDE (revision_id);
+
 CREATE TABLE content.revision (
     route integer NOT NULL,
     thread_id uuid NOT NULL,
@@ -6281,6 +6330,16 @@ CREATE TRIGGER review_census_thread_source AFTER INSERT OR DELETE OR UPDATE OF r
 
 CREATE TRIGGER review_discovery_dependencies AFTER INSERT OR UPDATE OF board_id, review_subject_id, first_post_id, author_account_id ON content.thread
     FOR EACH ROW EXECUTE FUNCTION content.record_review_discovery_dependencies();
+
+-- The initial thread precedes both opening and revision. Observe the final head at
+-- commit, including a released or reclaimed live slot in the same transaction.
+CREATE CONSTRAINT TRIGGER review_question_live AFTER INSERT OR UPDATE OF review_live ON content.thread
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.kind='review')
+    EXECUTE FUNCTION content.refresh_review_question_locator();
+
+CREATE TRIGGER review_question_head AFTER UPDATE OF head_revision_id ON content.post
+    FOR EACH ROW WHEN (NEW.reply_to_post_id IS NULL AND NEW.head_revision_id IS DISTINCT FROM OLD.head_revision_id)
+    EXECUTE FUNCTION content.refresh_review_question_locator();
 
 CREATE TRIGGER revision_disclosure_identity BEFORE DELETE OR UPDATE ON content.revision_disclosure
     FOR EACH ROW EXECUTE FUNCTION content.guard_revision_disclosure();

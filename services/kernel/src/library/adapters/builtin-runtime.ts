@@ -13,7 +13,7 @@ import { ProblemError } from '../../http/problem-error.ts';
 import type { Access, Actor } from '../../request/access.ts';
 import { deadlineFor } from '../../request/deadline.ts';
 import { routeOf } from '../../route/route.ts';
-import { builtinCollectionId, type DynamicBuiltinCollectionKey } from '../builtin-identity.ts';
+import { builtinCollectionId, discoverBuiltinKeys, type DynamicBuiltinCollectionKey } from '../builtin-identity.ts';
 import { readBuiltinStateReference } from '../builtin-reference-store.ts';
 import {
   isOwnerEverythingEmpty,
@@ -234,15 +234,14 @@ export function createNativeBuiltinRuntime(
         if (coverage?.phase !== 'ready' || (await nextOwnerPin(client, owner.accountId)) !== undefined)
           throw new ProblemError('semantic_not_ready');
       }
-      // Always logical, even when no profile or native personal fact exists.
-      const keys: DynamicBuiltinCollectionKey[] = [{ kind: 'everything' }, { kind: 'liked' }];
-      // One indexed successor per descriptor skips all same-identity pins, including old release fanout.
-      const states = await client.query<{
-        profileId: string;
-        stateSetId: string;
-        stateId: string;
-      }>(
-        `WITH RECURSIVE keys(collection_id,n) AS (
+      const keys = await discoverBuiltinKeys(owner.accountId, after, limit, async (stateAfter, remaining) => {
+        // One indexed successor per descriptor skips all same-identity pins, including old release fanout.
+        const states = await client.query<{
+          profileId: string;
+          stateSetId: string;
+          stateId: string;
+        }>(
+          `WITH RECURSIVE keys(collection_id,n) AS (
           (SELECT collection_id,1 FROM library.owner_index_state
             WHERE route=$1 AND account_id=$2 AND ($3::uuid IS NULL OR collection_id>$3)
             ORDER BY collection_id LIMIT 1)
@@ -257,18 +256,14 @@ export function createNativeBuiltinRuntime(
         FROM keys k JOIN library.builtin_collection_reference r
           ON r.route=$1 AND r.collection_id=k.collection_id AND r.account_id=$2
         ORDER BY k.collection_id`,
-        [routeOf(owner.accountId), owner.accountId, after, limit],
-      );
-      keys.push(...states.rows.map((state) => ({ kind: 'state' as const, ...state })));
-      const selected = keys
-        .map((key) => ({ key, id: builtinCollectionId(owner.accountId, key) }))
-        .filter((value) => after === null || value.id > after)
-        .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
-        .slice(0, limit);
+          [routeOf(owner.accountId), owner.accountId, stateAfter, remaining],
+        );
+        return states.rows.map((state) => ({ kind: 'state' as const, ...state }));
+      });
       const values: BuiltinCollectionView[] = [];
-      for (const value of selected) {
-        const stored = await storedDescriptor(client, owner.accountId, value.key);
-        values.push(await present(client, owner.accountId, value.key, stored));
+      for (const key of keys) {
+        const stored = await storedDescriptor(client, owner.accountId, key);
+        values.push(await present(client, owner.accountId, key, stored));
       }
       return values;
     });

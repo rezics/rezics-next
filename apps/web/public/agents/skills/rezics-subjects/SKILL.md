@@ -15,12 +15,22 @@ An alias, a page slug or a vendor identifier alone cannot establish identity.
    spellings. Supply `typeId` to narrow the results. Reuse `nextCursor` as `cursor` with the same
    arguments. A page without a good match proves little when more pages are available.
 2. Use `subject_inspect` with each plausible `subjectId`. Compare the Type, developer, edition,
-   release date or relationships against the user's evidence. Inspect a single `propertyId` if useful.
-   For the next ten statements pass `nextOffset` as `offset` along with the returned `revision`.
-   Restart if the revision changes. Statement rank, source URLs and qualifiers matter. Check counts
-   before treating a short sample as complete. Long documents are omitted.
+   release date or relationships against the user's evidence. The `preview` scope shows up to ten
+   statements at a time. Filter it with `propertyId` and continue with `nextOffset` as `offset` and
+   the returned `revision`. A preview can omit an entire relationship. Check statement rank and
+   the counts of qualifiers, references and parts. Long documents are omitted.
 3. Give the user the chosen UUID, label, Type and the evidence that distinguishes it. If uncertain,
    keep the original text, describe the ambiguity and leave the link open.
+
+### Check all credits or another relationship
+
+When `subject_describe` marks a property with `relation: true`, call `subject_inspect` with
+`subjectId`, `revision` and the property ID as `relation`, for example `"wdt:P178"` for developers.
+Leave out `propertyId` and `offset`. This starts the relationship at its first row, even if you
+already read the preview. Use each non-null `nextCursor` as `cursor` with the same Subject,
+relation, revision and language. Continue through empty pages. A null cursor ends that reading.
+If `freshness.caught_up` is false, recheck later before relying on an absence. Restart from the
+first page if the revision changes or Kernel rejects the cursor.
 
 For an AI answer, distinguish `schema:SoftwareApplication`, `rezics:AIModelFamily`,
 `rezics:AIModel` and `rezics:AIModelRelease`. Check the release's `rezics:releaseOfAIModel`

@@ -163,14 +163,17 @@ export function createFeedApplication(
         realmSelected: realm !== undefined,
       });
 
-      const failLane = (lane: FeedLane, error: unknown) => {
+      const resetLane = (lane: FeedLane) => {
         lanes[lane] = [];
+        next[lane] = position[lane];
+        if (lane === 'continue') next.resume = position.resume;
+      };
+      const failLane = (lane: FeedLane, error: unknown) => {
+        resetLane(lane);
         sources[lane] =
           error instanceof FeedRefusedError && error.code === 'dependency_unavailable'
             ? 'unavailable'
             : ports.classifyFailure(error);
-        next[lane] = position[lane];
-        if (lane === 'continue') next.resume = position.resume;
       };
 
       let discoveryReplay: string | undefined;
@@ -269,20 +272,49 @@ export function createFeedApplication(
         // A Discovery position belongs to the last consumed key, so a private
         // lane need not delay the catalogue or predict how many places it needs.
         await loadLanes(FEED_LANES);
-        const qualifyQuestionLanes = async (selected: readonly FeedLane[]) => {
+        const questionProgress = new Map<FeedLane, Record<string, string>>();
+        delete next.ratingQuestionAfter;
+        const qualifyQuestionLanes = async (selected: readonly FeedLane[], reopening = false) => {
           if (!question) return;
           const candidates = selected.flatMap((lane) =>
             lanes[lane].map((candidate, candidatePosition) => ({ lane, candidate, candidatePosition })),
           );
-          const admissions = await question.qualify(candidates.map(({ candidate }) => candidate));
+          const admissions = await question.qualify(
+            candidates.map(({ candidate }) => candidate),
+            position.ratingQuestionAfter,
+          );
           if (admissions.length !== candidates.length) throw new TypeError('Question admission lost feed positions');
           const refused = new Set<FeedLane>();
           for (const [index, { lane, candidate, candidatePosition }] of candidates.entries()) {
             const result = admissions[index]!;
             if (result === 'refused') refused.add(lane);
             else if (result === 'absent') lanes[lane][candidatePosition] = { ...candidate, item: null };
+            else if (result !== 'current') {
+              if (candidate.item?.destination.kind !== 'subject') throw new TypeError('Missing question Subject');
+              // Reopening may withdraw a selected item, but must never move its witness frontier.
+              if (reopening) refused.add(lane);
+              else {
+                const after = questionProgress.get(lane) ?? {};
+                after[candidate.item.destination.id] = result.after;
+                questionProgress.set(lane, after);
+              }
+            }
           }
           for (const lane of refused) failLane(lane, new FeedRefusedError('dependency_unavailable'));
+          if (reopening) return;
+          for (const [lane, after] of questionProgress) {
+            if (refused.has(lane)) continue;
+            // Reopen this same source window while its review seeks advance. A
+            // previously resolved sibling may itself need a late witness again.
+            for (const { item } of lanes[lane]) {
+              if (item?.destination.kind !== 'subject') continue;
+              const id = item.destination.id;
+              const previous = position.ratingQuestionAfter?.[id];
+              if (previous) after[id] ??= previous;
+            }
+            resetLane(lane);
+            if (lane === 'discovery' && next.discovery === null && discoveryReplay) next.discovery = discoveryReplay;
+          }
         };
         await qualifyQuestionLanes(FEED_LANES);
         const witness = (item: FeedItem) =>
@@ -415,7 +447,7 @@ export function createFeedApplication(
             else lanes.discovery = [...current[1].value];
           } else await loadCurrentLanes(selected);
           if (discoveryFailure) lanes.discovery = [];
-          await qualifyQuestionLanes(selected);
+          await qualifyQuestionLanes(selected, true);
           Object.assign(next, retained);
           if (discoveryFailure) rewind(new Set<FeedLane>(['discovery']), discoveryFailure.reason);
           const current = new Map(
@@ -463,6 +495,10 @@ export function createFeedApplication(
         // A producer returning a provisional Subject after publication has violated the page contract.
         if (!feedItems.every(publishedItem)) throw new FeedRefusedError('dependency_unavailable');
         const viewerFollows = account ? await ports.finish.viewerFollows?.(feedItems, account, deadline) : undefined;
+
+        for (const [lane, after] of questionProgress) {
+          if (sources[lane] === 'ready') next.ratingQuestionAfter = { ...next.ratingQuestionAfter, ...after };
+        }
 
         // Only published private objects affect later Discovery pages. A new
         // activity for that object still belongs in Following.

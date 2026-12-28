@@ -6,10 +6,7 @@ import {
   PageContinuationError,
   PageReadLimitError,
   planReads,
-  projectCreditDirectory,
-  singleCreditStream,
-  subjectStreams,
-  selectSubjectStream,
+  projectSubjectStreams,
   relatedWorkDirectory,
   parseTypeDirectoryFrame,
   type TypeDirectoryFrame,
@@ -799,7 +796,7 @@ async function answerPage(
   ports: PageApplicationPorts,
   lifetime: PageReadLifetime,
   input: {
-    release: import('@rezics/filter').FilterRelease | undefined;
+    release: Release | undefined;
     bookCatalogue?: import('../search/http/catalogue-search.ts').BookCatalogueReader;
     continuationOnlyLists: boolean;
     literaryReviewPreview?: boolean;
@@ -853,27 +850,20 @@ async function answerPage(
   const context = input.context ? { context: input.context.id } : {};
   const observation = observed.get(canonicalize({ kind: 'subject', id: input.subject, ...context })!);
   const subjectBody = observation?.status === 200 && isRecord(observation.body) ? observation.body.subject : undefined;
-  const document = input.continuationOnlyLists
-    ? input.resolved.document
-    : projectCreditDirectory(
+  const { document, streams } = input.continuationOnlyLists
+    ? { document: input.resolved.document, streams: undefined }
+    : projectSubjectStreams(
         input.resolved.document,
-        isRecord(subjectBody) ? subjectBody : undefined,
-        input.stream ?? input.continuation?.node,
-      );
-  const streams = !input.continuationOnlyLists
-    ? selectSubjectStream(
-        subjectStreams(document, {
+        {
           subject: input.subject,
           account: input.account,
+          stream: input.stream,
           ...(input.context ? { context: input.context } : {}),
-        }),
-        input.stream,
-        input.continuation?.node,
-        isRecord(subjectBody) ? (subjectBody.relationCounts as Record<string, number> | undefined) : undefined,
-        singleCreditStream(document),
-        relatedWorkDirectory(document),
-      )
-    : undefined;
+          ...(input.continuation ? { continuation: input.continuation } : {}),
+        },
+        isRecord(subjectBody) ? subjectBody : undefined,
+        input.subjectType ? input.release?.types[input.subjectType]?.properties : undefined,
+      );
   if (
     input.stream &&
     input.stream !== relatedWorkDirectory(document) &&
