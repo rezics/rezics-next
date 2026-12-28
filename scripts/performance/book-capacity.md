@@ -135,10 +135,18 @@ with one, two or four listeners to capture lease and query intervals. On the dur
 For a separate WAL comparison set `REZICS_CAPACITY_WAL_COMPRESSION` to `off` or `lz4`
 on the durable 256 MiB fixture. Run both orders on fresh deployments with identical
 inputs. Compare the same window at the same population age. Check the effective
-settings and reset times. `samples.json` includes WAL insert position in bytes,
-cluster WAL and checkpointer counters on the existing sampler query. Include
-the gaps between offers and the final drain. A change in bytes alone establishes
-neither higher throughput nor a recovery guarantee.
+settings. The usual sampler includes insert position, cluster WAL and checkpointer
+counters in `samples.json`. Keep a separate label per deployment.
+
+```sh
+python3 -B docs/development/performance/models/capacity_service.py --wal first="$result"
+```
+
+The report checks resets, overlap and settings, then separates the gaps from
+each arm's first sample through drain. Compare `nearest_` for the offered interval
+and `drain_` for the tail. Keep the signed boundary offsets. A missing tail stays
+blank. Per-birth costs include probes and require a stable drain. Published WAL
+can lag insert position. Neither series proves throughput or recovery time.
 
 For a separate checkpoint comparison set `REZICS_CAPACITY_MAX_WAL_SIZE` to
 `256MB` or `1GB` and set the same explicit compression in both arms. This
