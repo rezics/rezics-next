@@ -7,7 +7,8 @@ import { foreignLanguageName } from '../../subject/language';
 import { checklistWorkHref } from './navigation';
 import type { ChecklistRow, ChecklistVisit } from './contract';
 
-export type EpisodeName = { text: string; reference: string | null };
+import type { FileMark } from './episode-file';
+export type EpisodeName = { text: string; reference: string | null; source?: FileMark };
 
 export function EpisodeTitle({ name }: { name: EpisodeName | undefined }) {
   if (!name) return m.library_progress_episodes_redacted();

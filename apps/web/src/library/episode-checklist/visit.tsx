@@ -24,6 +24,7 @@ import {
   type BoundEpisodeCommand,
   type EpisodeSender,
 } from './commands';
+import type { EpisodeFile } from './episode-file';
 import { EpisodeChecklistEditor, EpisodeChecklistReadout, EpisodeChecklistReview } from './editor';
 import { type EpisodeName, episodeNames, markedPage } from './episode-return';
 import { EpisodeChecklistRecovery } from './states';
@@ -109,6 +110,7 @@ export function EpisodeChecklistVisit({
   const [position, setPosition] = useState(firstPage);
   const [failed, setFailed] = useState<PageFailure | null>(null);
   const moving = useRef<Element | null>(null);
+  const [file, setFile] = useState<EpisodeFile | null>(null);
   const [clearing, setClearing] = useState(false);
   const [activity, setActivity] = useState<VisitActivity | null>(null);
   const commands = useRef<BoundEpisodeCommand | undefined>(undefined);
@@ -202,6 +204,7 @@ export function EpisodeChecklistVisit({
       }
       return replaced;
     });
+    setFile(null);
     setClearing(false);
     commands.current = undefined;
     admittedFacts.current.clear();
@@ -398,6 +401,13 @@ export function EpisodeChecklistVisit({
   async function presentAcknowledgement(accepted: ChecklistVisit, rows: readonly ChecklistRow[]) {
     if (!current() || accepted.outcome?.state !== 'acknowledged') return;
     commands.current = undefined;
+    if (file?.source === 'bangumi') {
+      const used = new Set(file.used);
+      for (const { source } of admittedFacts.current.values()) {
+        if (source) used.add(source.id);
+      }
+      setFile({ ...file, used });
+    }
     admittedFacts.current.clear();
     const scopeAtAcknowledgement = scopeRef.current;
     if (scopeAtAcknowledgement?.token === token) {
@@ -593,14 +603,22 @@ export function EpisodeChecklistVisit({
                 }
               : undefined
           }
-          onToggle={(id, completed) => {
+          transfer={{
+            file,
+            facts: admittedFacts.current,
+            change: (next) => {
+              if (current() && !activityRef.current && visitRef.current === visit && !checklistDirty(visit))
+                setFile(next);
+            },
+          }}
+          onToggle={(id, completed, source) => {
             if (!current() || activityRef.current || visitRef.current.pending) return;
             const name = episodeNames(visit.rows).get(id);
             updateVisit((currentVisit) => {
               const next = toggleRow(currentVisit, id, completed);
               if (next === currentVisit) return next;
               if (next.selection.add.includes(id) || next.selection.remove.includes(id)) {
-                if (name) admittedFacts.current.set(id, name);
+                if (name) admittedFacts.current.set(id, source ? { ...name, source } : name);
               } else {
                 admittedFacts.current.delete(id);
               }
