@@ -12,6 +12,7 @@ import { DraftDecision, sameSource, startDraft, useEditorPosition, type Draft, t
 import type { ManagerState, Edit } from './catalogue';
 import { bundledNamespace, fileLimit, latest, readRelease, sameRelease, starter, type Release } from './release';
 import { Review, href, installationStatus, type StartResult } from './review';
+import { rejectedSave, SaveFeedback, type SaveFailure } from './save-feedback';
 import { Editor, Guide, Inbox } from './tools';
 import { Services, useManagerServices, type ManagerServices } from './services';
 
@@ -83,6 +84,7 @@ function App({ mark }: { mark: string }) {
   const [installedSearch, setInstalledSearch] = useState('');
   const [installedScope, setInstalledScope] = useState<Scope>('all');
   const [draft, setDraft] = useState<Draft>();
+  const [failure, setFailure] = useState<SaveFailure>();
   const [pending, setPending] = useState<Reset>();
   const { field, remember, begin } = useEditorPosition(draft, !!pending);
   const dirty = !!draft && draft.text !== draft.initial;
@@ -93,7 +95,7 @@ function App({ mark }: { mark: string }) {
   const page = path.slice(1).split('/')[0] || 'catalogue';
   useLoadingFeedback(busy);
 
-  async function run(operation: () => Promise<void>) {
+  async function run(operation: () => Promise<void>, fail: (message: string) => void = setError) {
     setError('');
     setNotice('');
     setResult(undefined);
@@ -101,7 +103,7 @@ function App({ mark }: { mark: string }) {
     try {
       await operation();
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not finish this action.');
+      fail(problem instanceof Error ? problem.message : 'Could not finish this action.');
     } finally {
       setBusy(false);
     }
@@ -140,6 +142,7 @@ function App({ mark }: { mark: string }) {
   }, [dirty, services]);
 
   function reset(action: Reset) {
+    setFailure(undefined);
     setPending(undefined);
     setNotice('');
     setError('');
@@ -186,7 +189,10 @@ function App({ mark }: { mark: string }) {
     const next = await command({ type: 'edit', revision: state.book.revision, edit });
     setState(next);
     if (edit.type === 'save') {
-      if (savingDraft) setDraft(undefined);
+      if (savingDraft) {
+        setFailure(undefined);
+        setDraft(undefined);
+      }
       setCatalogueSearch('');
       navigate(href('catalogue', readRelease(edit.source)));
       setNotice('Saved in your catalogue. Review site access before installing.');
@@ -198,6 +204,15 @@ function App({ mark }: { mark: string }) {
         edit.type === 'delete' ? 'Release deleted.' : 'Script uninstalled. Reload open pages to stop existing code.',
       );
     }
+  }
+
+  function saveDraft() {
+    if (!state) return;
+    const source = draft?.text ?? starter;
+    void run(
+      () => apply({ type: 'save', source }, true),
+      (message) => setFailure(rejectedSave(message, state.book.revision, source)),
+    );
   }
 
   function importFile() {
@@ -338,8 +353,27 @@ function App({ mark }: { mark: string }) {
             <Editor
               field={field}
               draft={draft ?? startDraft()}
+              book={state?.book}
+              feedback={
+                failure &&
+                state && (
+                  <SaveFeedback
+                    failure={failure}
+                    book={state.book}
+                    field={field}
+                    busy={busy}
+                    reload={() =>
+                      void run(
+                        async () => setState(await command({ type: 'load' })),
+                        (reloadError) => setFailure({ ...failure, reloadError }),
+                      )
+                    }
+                  />
+                )
+              }
               dirty={dirty}
               change={(text) => {
+                setFailure(undefined);
                 const current = draft ?? startDraft();
                 // Textareas normalize line endings. Keep the exact saved source when edits are undone.
                 setDraft({
@@ -349,7 +383,7 @@ function App({ mark }: { mark: string }) {
               }}
               reset={requestReset}
               busy={busy || !state}
-              save={() => void run(() => apply({ type: 'save', source: draft?.text ?? starter }, true))}
+              save={saveDraft}
             />
           </div>
         ) : (
