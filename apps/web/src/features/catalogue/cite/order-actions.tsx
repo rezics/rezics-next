@@ -9,6 +9,7 @@ export function OrderActions({
   length,
   label,
   locked,
+  removable = true,
   move,
   remove,
 }: {
@@ -17,6 +18,7 @@ export function OrderActions({
   length: number;
   label: string;
   locked?: boolean;
+  removable?: boolean;
   move: (index: number, to: number) => void;
   remove: (index: number) => void;
 }) {
@@ -27,7 +29,7 @@ export function OrderActions({
         [
           [m.condition_languages_up({}, o), ArrowUp, index === 0, () => move(index, index - 1)],
           [m.condition_languages_down({}, o), ArrowDown, index === length - 1, () => move(index, index + 1)],
-          [m.condition_languages_remove_action({}, o), Trash2, false, () => remove(index)],
+          [m.condition_languages_remove_action({}, o), Trash2, !removable, () => remove(index)],
         ] as const
       ).map(([action, Icon, disabled, run]) => (
         <Button

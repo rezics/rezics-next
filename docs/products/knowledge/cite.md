@@ -98,11 +98,41 @@ citations.
    it as yours. Leave the field empty to cite the whole entry.
 2. Choose **Add citation** or press Enter in the location field. Choose **Cite again**
    to add another location in the same source. To [cite the same page again](#cite-the-same-page-again),
-   use the passage already in the list. A list holds up to 12 citations.
+   use the passage already in the list. A list holds up to 12 distinct passages.
 3. Choose **Edit** to correct the location, or **Change source** to replace an
    edition. Edit or clear the old location, or choose **Use the same location**
    after checking the new copy. Save your changes. The arrows move
    a citation by one position. You can undo the last removal.
+
+## Arrange citations by chapter
+
+Suppose your introduction cites page 10 of a paperback. A case study cites page
+10 of the hardback and then the paperback again. Moving the case study to the
+front changes which book is reference 1. Keep a project with each draft so you
+can [check the old numbers](#check-pasted-citations-after-revising-a-list).
+
+1. Choose **Chapter order**. The first chapter starts with your current list.
+   Give it a title if helpful. Choose **Add chapter** for the case study.
+2. **Edit** a citation and choose a different **Chapter** to move it to the
+   end of that chapter. Use **Add citation** to repeat a saved passage. Use
+   the arrows beside a citation or a chapter to move it up or down.
+3. To correct one occurrence, **Edit** it here. Pick another saved passage
+   or change the location. Check the page against that printing and choose
+   **Save changes**. A new location takes a slot in **Saved passages**.
+   To change every use of a passage, edit it in **Saved passages** instead.
+4. Read **Before → After** beside the sources. **Cancel** discards the
+   arrangement. **Apply and check** opens **In text** after checking the
+   cited records. Review any marked passages first. **Undo** restores the
+   prior order until the next edit.
+5. [Copy your citations and matching bibliography](#cite-passages-in-a-document).
+   Replace old citations throughout your document. Choose **Save project**
+   to keep chapter titles, the order and all saved passages on this device.
+
+Use up to 12 chapters and 60 citations across them. Each export follows the
+chapters. Unused passages stay in the project. Place newly added passages
+in a chapter to cite them. To delete a saved passage, first remove each use
+from the chapters and apply. Keep at least one citation or choose **Remove
+chapters and use list order** to return to citing the whole list once.
 
 ## Add missing book authors
 
@@ -123,7 +153,7 @@ time to investigate.
 
 ## Export or return later
 
-**Check & export** reads the public records again. If a record changed, review
+**Check & export** reads the cited public records again. If a record changed, review
 its new details and save to accept them. If it is unavailable, retry, replace
 or remove it. You can keep the location in a saved project while you investigate.
 
@@ -145,7 +175,7 @@ The text records the revisions you saw.
    document. It includes every source once, even if you selected only one passage.
    Follow **Sources** in the text to check the current evidence for an entry.
 
-Numbers follow each source’s first appearance in your list. A second edition
+Numbers follow each source’s first appearance in your chapters or list. A second edition
 gets its own number. **Number the entries** in **Plain text** numbers individual
 citations instead. Keep each citation with its matching list.
 
@@ -317,7 +347,7 @@ copies of any manual changes. Cite cannot update your document.
 Use **Save project** and keep `citations.rezics.json` private.
 On an empty Cite page, choose **Open project**. The browser reads the file locally
 and requests each current public record by ID. The file retains your order,
-numbering choice, locations, authors you added and observed revisions. Entries awaiting review stay
+chapters, numbering choice, locations, authors you added and observed revisions. Entries awaiting review stay
 marked. The file contains no catalogue text. Add or save your current edit before
 leaving or changing accounts.
 
@@ -325,7 +355,9 @@ leaving or changing accounts.
 
 Start with the list whose order you want to keep. For two files, open the
 first on an empty Cite page. Finish or cancel any citation you are editing.
-From an export, choose **Back to editing**.
+From an export, choose **Back to editing**. The second file contributes
+passages and authors only. If the open project uses chapters, place new
+passages with **Chapter order** after combining the lists.
 
 1. Choose **Add from project** and **Choose a local file**. Select the second
    saved Cite project. Cite checks public records by ID. The file, locations
@@ -365,7 +397,9 @@ list open in Cite.
    links in your bibliographies. A marker like `[1, p. 10]` can look the same
    after a different printing becomes reference 1.
 3. Follow each passage from **Before** to **After**. Brackets show the in-text
-   marker. The number after `#` is the position in the project. Check changes
+   marker. The number after `#` is the saved passage position. **Chapter order**
+   shows each use, including repeats. **Not cited** means the passage is still
+   saved but absent from that draft’s exports. Check changes
    in the revision, location and authors against your copy. A possible location
    change could also be a deletion and an addition. When several locations
    could match, inspect the removed and added passages separately.
