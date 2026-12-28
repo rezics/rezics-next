@@ -469,6 +469,40 @@ export class ManuscriptEditorVisit {
     );
   };
 
+  canStartScene = (state: EditorState) =>
+    state === this.state &&
+    !state.dirty &&
+    this.selection.kind === 'chapter' &&
+    !this.selection.placement &&
+    this.canStartFromFile();
+
+  /** Only an untouched new chapter can receive a scene. Read the selected save
+   * first, then recheck ownership and the live head immediately before staging. */
+  sceneSource = async (state: EditorState, target: HostedDocumentTarget, confirm: boolean, caller: AbortSignal) => {
+    const { catalogueId, documentId, revisionId } = target;
+    const signal = AbortSignal.any([caller, this.signal]);
+    const current = () => !signal.aborted && this.canStartScene(state);
+    if (
+      !current() ||
+      this.selection.kind !== 'chapter' ||
+      this.selection.catalogueId !== catalogueId ||
+      documentId === catalogueId
+    )
+      return null;
+    if (confirm) {
+      const owner = await this.owner(catalogueId, signal);
+      if (!owner.ok || !current()) return null;
+    }
+    const result = confirm
+      ? await this.head(catalogueId, documentId, signal)
+      : await this.ports.native.readDocument({ ...this.address, catalogueId, documentId, revisionId }, signal);
+    if (!current() || !result.ok) return null;
+    const view = result.value;
+    if (view.visibility !== 'draft' || view.authorId !== this.address.expectedViewer.accountId) return null;
+    if (!sameHostedTarget(view, target) || view.headRevisionId !== revisionId) return 'changed' as const;
+    return view.body;
+  };
+
   startFromFile = (state: EditorState, draft: { body: ManuscriptInput['body']; title: string | null }) => {
     if (this.state !== state || !this.canStartFromFile() || (state.working.title && draft.title)) return;
     return this.stageWriting(state, draft.body, draft.title ?? state.working.title);

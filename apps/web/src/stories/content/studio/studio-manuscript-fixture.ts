@@ -1,5 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
+import { crossingScene } from './studio-scene-fixture';
 import { revisedDesk } from './narrata-author-fixture';
 import { auditChapters, signalDesk, trialChapters } from './narrata-trial-fixture';
 import { manuscriptPreparations } from './studio-manuscript-preparation';
@@ -75,6 +76,8 @@ const target = ({ catalogueId, documentId, revisionId, sha256 }: ManuscriptView)
 export const correctionAddress = { bodyDocument: id(73), bodyRevision: id(105), occurrence: id(74) };
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
 type Scenario =
+  | 'scene'
+  | 'scene-change'
   | 'returning-author'
   | 'conflict'
   | 'first-save-changed'
@@ -217,6 +220,16 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
           : 'draft',
       );
     }
+  }
+
+  let changeScene = scenario === 'scene-change';
+  if (scenario === 'scene' || changeScene) {
+    await save(id(73), {
+      title: 'A ticket for two',
+      body: crossingScene(),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
   }
 
   if (manyPlaced) {
@@ -1277,6 +1290,15 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
     if (pathname.startsWith(documents + '/')) {
       const documentId = pathname.slice(documents.length + 1).split('/')[0]!;
+      if (changeScene && method === 'GET' && documentId === id(73) && !searchParams.has('revisionId')) {
+        changeScene = false;
+        await save(documentId, {
+          title: 'A ticket for two',
+          body: crossingScene(true),
+          licence: 'LicenseRef-rezics-terms',
+          subjectIds: [],
+        });
+      }
       const history = versions.get(documentId);
       const head = history?.[0];
       if (!history || !head) return missing();
