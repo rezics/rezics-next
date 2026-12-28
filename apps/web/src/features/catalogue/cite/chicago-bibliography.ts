@@ -115,9 +115,10 @@ export function chicagoBibliography(
     });
     return { book, title, authors, checked, imprint, issue: undefined } as const;
   });
-  if (!entries.length || entries.length !== books.length || conflicts.size) return { books, conflicts } as const;
+  if (!entries.length || entries.length !== books.length || conflicts.size)
+    return { books, conflicts, state: 'review' } as const;
   entries.sort(compare);
   const text = entries.map((entry) => entry.text).join('\n\n');
-  if (!fits(text) || !text.isWellFormed()) return { books, conflicts, oversized: true } as const;
-  return { books, conflicts, text, parts: entries.map((entry) => entry.parts) } as const;
+  if (!fits(text) || !text.isWellFormed()) return { books, conflicts, state: 'oversized' } as const;
+  return { books, conflicts, state: 'ready', text, parts: entries.map((entry) => entry.parts) } as const;
 }
