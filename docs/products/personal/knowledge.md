@@ -543,10 +543,21 @@ To keep both versions, choose **Select for a separate copy**, review the
 selection and confirm creation. Keep the original transfer record if you
 need to identify the earlier page again. The new record tracks the copy.
 
-Comparison needs a confirmed page in the same unshared notebook. If the
-saved page changed too, check its history before deciding what to keep.
-For a renamed file, check the old and new paths yourself. If the page
-moved, disappeared or can no longer be verified, check the outline again.
+Comparison needs a confirmed page in the same unshared notebook.
+
+**When you edited the notebook page too.** On an unpublished page,
+choose **Check edited page** when available. Anyone with the record
+can change it, so check the file path, notebook and current page title.
+Use **Notebook details** to tell similar pages apart. **Open current page**
+leaves the review without importing the file. Read your edits and check
+the page history before deciding what to keep. Notes excludes edited
+pages from comparison and from new links during import.
+
+Notes checks the earlier revision and the current location again before
+opening. If the page changed again, go back and choose **Check again**.
+If a file was renamed, a page moved or verification fails, use the
+notebook outline. A page saved with managed links can fail this check
+because the record covers only the original text.
 
 ### Take selected notebook pages with you
 

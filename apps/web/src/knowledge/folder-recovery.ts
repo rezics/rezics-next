@@ -1,6 +1,8 @@
+import { getLocale } from '../paraglide/runtime.js';
 import { rememberCursor, seenCursor, type CursorHistory } from '../search/visited-pages';
 import type { FolderStep } from './folder-plan';
 import {
+  inspectKnowledgePrivateReferenceRequest,
   readKnowledgeLifecycleVisit,
   readKnowledgeNavigationVisit,
   readKnowledgePrivateVisit,
@@ -15,18 +17,15 @@ type Finding = 'checked' | 'found' | 'unknown' | 'moved' | 'edited' | 'changed' 
 type Owner = { viewer: string; csrfToken: string };
 type Claim = FolderClaim & { title: string | null; text: string };
 export class SharedFolder extends Error {}
-export type FolderOriginal = {
-  documentId: string;
-  revisionId: string;
-  text: string;
-  title: string;
-  notebookId: string;
-};
+type FolderPage = Pick<KnowledgePrivateHead, 'documentId' | 'revisionId' | 'title' | 'notebookId'>;
+export type FolderOriginal = FolderPage & { kind: 'original'; text: string };
+export type ReviewedFolderPage = FolderOriginal | (FolderPage & { kind: 'edited' });
 export type FolderRecovery = {
   original?: FolderOriginal | undefined;
   record: FolderRecord;
-  destination: FolderDestination;
+  destination: FolderDestination & { metadataRevisionId: string };
   findings: Map<string, Finding>;
+  edited: Map<string, FolderPage>;
   verified: Map<string, KnowledgeDocumentReceipt>;
   references: Map<string, Set<string>>;
   positions: Map<string, string | null>;
@@ -74,7 +73,7 @@ function sameHead(
 }
 
 // Only a confirmed literal import can supply the saved side of a changed file comparison.
-function literalPage(head: KnowledgePrivateHead) {
+function literalPage(head: Pick<KnowledgePrivateHead, 'body'>) {
   return head.body.doc.content?.every(
     (block) =>
       block.type === 'extensionBlock' ||
@@ -83,6 +82,52 @@ function literalPage(head: KnowledgePrivateHead) {
         !block.marks?.length &&
         !block.content?.some((child) => child.type !== 'text' || child.attrs?.conceal === true || child.marks?.length)),
   );
+}
+
+// A different head alone says nothing about the revision claimed by the file. Only inspect
+// the owner's explicitly selected note. Managed links change the full digest, so fail closed.
+async function checkEarlierSave(claim: Claim, expected: Owner, notebookId: string) {
+  if (!claim.receipt || claim.receipt.notebookId !== notebookId) throw new Error();
+  const { revisionId, documentId } = claim.receipt;
+  const target = { kind: 'revision' as const, documentId, revisionId, sha256: claim.fingerprint };
+  const earlier = await inspectKnowledgePrivateReferenceRequest({
+    data: { target, notebookId, locale: getLocale(), expected },
+    headers: { 'X-CSRF-Token': expected.csrfToken },
+  });
+  if (
+    earlier.state !== 'ready' ||
+    earlier.mediaSelection?.representation !== 'authoring' ||
+    earlier.documentId !== documentId ||
+    earlier.revisionId !== revisionId ||
+    earlier.title !== claim.title ||
+    earlier.sha256 !== claim.fingerprint ||
+    !literalPage(earlier) ||
+    (await folderFingerprint(earlier.body))?.fingerprint !== claim.fingerprint
+  )
+    throw new Error();
+}
+
+async function checkDestination(
+  record: FolderRecord,
+  expected: Owner,
+  current: () => boolean,
+  previous?: FolderRecovery['destination'],
+) {
+  if (!current() || record.viewer !== expected.viewer) throw new Error();
+  const target = await folderDestination(record.notebookId, expected);
+  if (
+    !current() ||
+    !target ||
+    target.subjectId !== record.subjectId ||
+    (previous &&
+      (previous.notebookId !== target.notebookId ||
+        previous.structureRevisionId !== target.structureRevisionId ||
+        previous.metadataRevisionId !== target.metadataRevisionId ||
+        previous.title !== target.title))
+  )
+    throw new Error();
+  if (!target.unshared) throw new SharedFolder();
+  return target;
 }
 
 export type FolderCheck = AsyncGenerator<{ examined: number; interrupted: boolean }, FolderRecovery>;
@@ -98,24 +143,12 @@ export async function* recoverFolder(
 ): FolderCheck {
   const { notebookId } = record;
   const headers = { 'X-CSRF-Token': expected.csrfToken };
-  async function destinationAt(previous?: FolderDestination) {
-    if (!current() || record.viewer !== expected.viewer) throw new Error();
-    const target = await folderDestination(notebookId, expected);
-    if (
-      !current() ||
-      !target ||
-      target.subjectId !== record.subjectId ||
-      (previous && (previous.structureRevisionId !== target.structureRevisionId || previous.title !== target.title))
-    )
-      throw new Error();
-    if (!target.unshared) throw new SharedFolder();
-    return target;
-  }
-  const destination = await destinationAt(inspect?.recovery.destination);
+  const destination = await checkDestination(record, expected, current, inspect?.recovery.destination);
   const { structureRevisionId } = destination;
   const verified = new Map<string, KnowledgeDocumentReceipt>();
   const references = new Map<string, Set<string>>();
   const findings = new Map<string, Finding>();
+  const edited = new Map<string, FolderPage>();
   const positions = new Map<string, string | null>();
   const used = new Set<string>();
   let original: FolderOriginal | undefined;
@@ -128,7 +161,7 @@ export async function* recoverFolder(
     if (inspect || !current()) throw new Error();
     retained = verified.size;
     yield { examined, interrupted };
-    await destinationAt(destination);
+    await checkDestination(record, expected, current, destination);
     reads = probes = 0;
   }
 
@@ -177,6 +210,7 @@ export async function* recoverFolder(
     if (parent && !verified.has(parent)) continue;
     const parentPlacementId = verified.get(parent)?.placementId ?? null;
     const remaining = new Map<string, Claim>();
+    const outlineTitles = new Map<string, string>();
     const missing = new Map<string, Claim>();
     const titles = new Set<string | null>();
     for (const claim of claims) {
@@ -211,6 +245,7 @@ export async function* recoverFolder(
         const exact = remaining.get(row.placementId);
         if (exact?.receipt?.documentId === row.documentId) {
           positions.set(exact.path, cursor);
+          outlineTitles.set(exact.path, row.title);
           remaining.delete(row.placementId);
         }
         if (titles.has(null) || titles.has(row.title)) {
@@ -234,6 +269,10 @@ export async function* recoverFolder(
       if (!receipt) continue;
       progress(completed + index);
       const { documentId } = receipt;
+      if (inspect?.path === path && inspect.recovery.edited.has(path)) {
+        if (!current() || !outlineTitles.has(path)) throw new Error();
+        await checkEarlierSave(claim, expected, notebookId);
+      }
       const head = yield* readHead(documentId, false);
       if (!head) {
         const data = { address: { documentId, notebookId }, expected };
@@ -256,12 +295,32 @@ export async function* recoverFolder(
         receipt.revisionId !== head.revisionId
       ) {
         findings.set(path, 'edited');
+        if (
+          record.files.includes(path) &&
+          head.revisionId !== receipt.revisionId &&
+          head.publicationId === null &&
+          head.placement.notebookTitle === destination.title &&
+          head.title === outlineTitles.get(path)
+        )
+          edited.set(path, {
+            notebookId: head.notebookId,
+            documentId: head.documentId,
+            revisionId: head.revisionId,
+            title: head.title,
+          });
       } else if (literal.text === claim.text) {
         verify(claim, head, position);
       } else if (record.files.includes(path) && literalPage(head)) {
         findings.set(path, 'changed');
         if (inspect?.path === path)
-          original = { notebookId, documentId, revisionId: head.revisionId, title: head.title, text: literal.text };
+          original = {
+            kind: 'original',
+            notebookId,
+            documentId,
+            revisionId: head.revisionId,
+            title: head.title,
+            text: literal.text,
+          };
       }
     }
   }
@@ -271,7 +330,16 @@ export async function* recoverFolder(
     if (head?.revisionId !== page.revisionId || head.placement?.placementId !== page.placementId) throw new Error();
   }
   if (!current()) throw new Error();
-  return { destination, record: withReceipts(record, verified), verified, findings, references, positions, original };
+  return {
+    destination,
+    record: withReceipts(record, verified),
+    verified,
+    findings,
+    edited,
+    references,
+    positions,
+    original,
+  };
 }
 
 // Editing a note need not advance the structure revision. Refresh the heads the batch
@@ -311,29 +379,38 @@ export async function currentFolderTargets(
 }
 
 // Repeat only the path to the requested note. The untrusted index never supplies an editor link.
-export async function readFolderOriginal(
+async function recheckFolderPath(
   recovery: FolderRecovery,
   source: FolderSource,
   path: string,
   expected: Owner,
   current: () => boolean,
 ) {
-  if (!current() || recovery.findings.get(path) !== 'changed') throw new Error();
+  if (!current() || recovery.record.notebookId !== recovery.destination.notebookId) throw new Error();
   const paths = new Set<string>();
   for (let part = path; part; part = pageParent(part)) paths.add(part);
   const record = { ...recovery.record, pages: recovery.record.pages.filter((row) => paths.has(row.path)) };
   const checked = await recoverFolder(record, source, expected, current, () => {}, { path, recovery }).next();
-  if (!current() || !checked.done || !checked.value.original) throw new Error();
+  if (!current() || !checked.done) throw new Error();
   // A deep branch can require many reads. Recheck the audience and structure at the end too.
-  const latest = await folderDestination(record.notebookId, expected);
-  if (
-    !current() ||
-    !latest ||
-    latest.subjectId !== record.subjectId ||
-    latest.structureRevisionId !== recovery.destination.structureRevisionId ||
-    latest.title !== recovery.destination.title
-  )
+  await checkDestination(record, expected, current, recovery.destination);
+  return checked.value;
+}
+
+export async function readFolderOriginal(...args: Parameters<typeof recheckFolderPath>) {
+  const [recovery, , path] = args;
+  if (recovery.findings.get(path) !== 'changed') throw new Error();
+  const { original } = await recheckFolderPath(...args);
+  if (!original) throw new Error();
+  return original;
+}
+
+export async function readEditedPage(...args: Parameters<typeof recheckFolderPath>) {
+  const [recovery, , path] = args;
+  const seen = recovery.edited.get(path);
+  if (!seen || recovery.findings.get(path) !== 'edited') throw new Error();
+  const page = (await recheckFolderPath(...args)).edited.get(path);
+  if (!page || page.documentId !== seen.documentId || page.revisionId !== seen.revisionId || page.title !== seen.title)
     throw new Error();
-  if (!latest.unshared) throw new SharedFolder();
-  return checked.value.original;
+  return { ...page, kind: 'edited' as const };
 }

@@ -8,7 +8,13 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ComparedText, comparePassages } from '../studio/manuscript-text-diff';
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
 import { folderDifferences } from './folder-differences';
-import { readFolderOriginal, SharedFolder, type FolderRecovery, type FolderOriginal } from './folder-recovery';
+import {
+  readEditedPage,
+  readFolderOriginal,
+  SharedFolder,
+  type FolderRecovery,
+  type ReviewedFolderPage,
+} from './folder-recovery';
 import type { FolderSource } from './folder-source';
 import { knowledgeControl, KnowledgeDetails, KnowledgeIdentity } from './workspace';
 
@@ -24,7 +30,8 @@ type Props = {
 
 export function FolderComparison({ source, recovery, path, viewer, csrfToken, current, back }: Props) {
   const navigate = useNavigate();
-  const [original, setOriginal] = useState<FolderOriginal>();
+  const read = recovery.edited.has(path) ? readEditedPage : readFolderOriginal;
+  const [page, setPage] = useState<ReviewedFolderPage>();
   const [problem, setProblem] = useState('');
   const [opening, setOpening] = useState(false);
   const start = useRef<HTMLHeadingElement>(null);
@@ -36,9 +43,9 @@ export function FolderComparison({ source, recovery, path, viewer, csrfToken, cu
     const live = () => !cancelled && current();
     start.current?.focus({ preventScroll: true });
     start.current?.scrollIntoView({ block: 'start' });
-    void readFolderOriginal(recovery, source, path, { viewer, csrfToken }, live).then(
+    void read(recovery, source, path, { viewer, csrfToken }, live).then(
       (result) => {
-        if (live()) setOriginal(result);
+        if (live()) setPage(result);
       },
       (error) => {
         if (live())
@@ -49,23 +56,23 @@ export function FolderComparison({ source, recovery, path, viewer, csrfToken, cu
       cancelled = true;
       active.current = false;
     };
-  }, [source, recovery, path, viewer, csrfToken, current]);
+  }, [read, source, recovery, path, viewer, csrfToken, current]);
 
   async function open() {
     const live = () => active.current && current();
-    if (!original || !live() || opening) return;
+    if (!page || !live() || opening) return;
     setOpening(true);
     try {
-      const fresh = await readFolderOriginal(recovery, source, path, { viewer, csrfToken }, live);
+      const fresh = await read(recovery, source, path, { viewer, csrfToken }, live);
       if (!live()) return;
-      if (fresh.documentId !== original.documentId || fresh.revisionId !== original.revisionId) throw new Error();
+      if (fresh.documentId !== page.documentId || fresh.revisionId !== page.revisionId) throw new Error();
       await navigate({
         to: '/knowledge/notebooks/$notebookId/documents/$documentId',
         params: { notebookId: fresh.notebookId, documentId: fresh.documentId },
       });
     } catch (error) {
       if (!live()) return;
-      setOriginal(undefined);
+      setPage(undefined);
       setProblem(error instanceof SharedFolder ? m.knowledge_folder_shared() : m.knowledge_folder_stale());
       start.current?.focus();
     } finally {
@@ -86,45 +93,51 @@ export function FolderComparison({ source, recovery, path, viewer, csrfToken, cu
       </div>
       {problem ? (
         <p role="alert">{problem}</p>
-      ) : !original ? (
+      ) : !page ? (
         <p role="status">{m.knowledge_restore_preparing()}</p>
       ) : (
         <>
           <p>
-            <bdi>{recovery.destination.title}</bdi> → <bdi>{original.title}</bdi>
+            <bdi>{recovery.destination.title}</bdi> → <bdi>{page.title}</bdi>
           </p>
-          <Passages
-            saved={original.text}
-            local={source.notes.find((note) => note.path === path)!.source}
-            current={current}
-          />
+          {page.kind === 'original' && (
+            <Passages
+              saved={page.text}
+              local={source.notes.find((note) => note.path === path)!.source}
+              current={current}
+            />
+          )}
           <KnowledgeDetails label={m.knowledge_workspace_notebook_details()}>
             <dl className="space-y-2">
               <KnowledgeIdentity
                 label={m.knowledge_private_notebook_id()}
-                value={original.notebookId}
+                value={page.notebookId}
                 locale={getLocale()}
               />
               <KnowledgeIdentity
                 label={m.knowledge_private_document_id()}
-                value={original.documentId}
+                value={page.documentId}
                 locale={getLocale()}
               />
               <KnowledgeIdentity
                 label={m.knowledge_private_revision()}
-                value={original.revisionId}
+                value={page.revisionId}
                 locale={getLocale()}
               />
             </dl>
           </KnowledgeDetails>
-          <p className="text-muted-foreground">{m.knowledge_folder_keep_links()}</p>
+          <p className="text-muted-foreground">
+            {page.kind === 'original' ? m.knowledge_folder_keep_links() : m.knowledge_folder_edited_hint()}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button className={knowledgeControl} disabled={opening} onClick={() => void open()}>
-              {m.knowledge_folder_open_original()}
+              {page.kind === 'original' ? m.knowledge_folder_open_original() : m.knowledge_folder_open_current()}
             </Button>
-            <Button className={knowledgeControl} variant="outline" disabled={opening} onClick={() => back('copy')}>
-              {m.knowledge_folder_select_copy()}
-            </Button>
+            {page.kind === 'original' && (
+              <Button className={knowledgeControl} variant="outline" disabled={opening} onClick={() => back('copy')}>
+                {m.knowledge_folder_select_copy()}
+              </Button>
+            )}
           </div>
           {opening && <p role="status">{m.knowledge_restore_preparing()}</p>}
         </>

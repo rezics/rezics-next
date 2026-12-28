@@ -202,7 +202,10 @@ bounded cursor history and evidence per claim in the open dialog. An interrupted
 same position. On continuation recheck the viewer, sharing and structure. Revalidate earlier matches
 before showing them. The [batch review](../apps/web/src/knowledge/folder-recovery.ts) rereads the
 verified targets and ancestors needed for up to 32 creations. Comparing a changed file checks the
-supplying page for each level again. No cursor or saved text goes into the transfer record.
+supplying page for each level again. Checking an edited page and opening it each add one private
+read of the exact recorded revision to that path check. The read takes its IDs and digest from
+the record. File paths and local text stay on the device. No cursor or saved text goes into
+the transfer record.
 
 For a stable notebook, each relevant parent needs at most one forward scan per check. Total work
 grows with the entries read, candidate body bytes and bounded record size. The
