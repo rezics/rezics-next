@@ -1,4 +1,3 @@
-import type { SidebarSettings } from '@rezics/client';
 import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { Menu } from '@rezics/ui/menu';
@@ -18,50 +17,14 @@ import {
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { move } from '../shell/sidebar-model';
-import { feedPath, feedsFor, homeFeedTabLink, sourceLabel, type SourceKind } from './model';
+import { feedPath, homeFeedTabLink, sourceLabel } from './model';
+import { defaultHomeTabs, homeTabNames, type Tab } from './home-tab-names';
 
-const defaults = ['home', 'following'];
-type Tab = { id: string; title: string; stream?: FeedStream; sources?: SourceKind[]; suffix?: string };
 export type NewMix = { focus: string | undefined; reviewed: boolean };
 export type SelectHomeFeed = (stream: FeedStream, tabId?: string, created?: NewMix) => void;
 
 const tabStyle =
   'relative ui-control min-w-0 snap-start text-base text-muted-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-2 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-primary';
-
-export function homeTabNames(settings: SidebarSettings, locale: string, draft?: Pick<Tab, 'id' | 'title'>) {
-  const options = { locale: locale as Locale };
-  const mixes: Tab[] = [...(settings.feedMixes ?? [])];
-  if (draft?.title && draft.id !== 'home') {
-    const index = mixes.findIndex((mix) => mix.id === draft.id);
-    mixes[index < 0 ? mixes.length : index] = draft;
-  }
-  const tabs: Tab[] = [
-    { id: 'home', title: m.feeds_tabs_for_you({}, options), stream: 'home' },
-    { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
-    ...mixes,
-    ...(settings.topicFeeds ?? []),
-    ...(settings.zoneFeeds ?? []),
-    ...(settings.searchFeeds ?? []),
-    ...feedsFor(settings),
-  ];
-  // Equal names are allowed, including a personal feed named after a built-in stream.
-  const names = new Map<string, number>();
-  for (const tab of tabs) names.set(tab.title, (names.get(tab.title) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  return tabs.map((tab): Tab => {
-    if (names.get(tab.title) === 1) return tab;
-    if (defaults.includes(tab.id)) {
-      seen.set(tab.title, 1);
-      return tab;
-    }
-    let position = (seen.get(tab.title) ?? 0) + 1;
-    // An authored name can already contain the next suffix.
-    let suffix = ' · ' + position.toLocaleString(locale);
-    while (names.has(tab.title + suffix)) suffix = ' · ' + (++position).toLocaleString(locale);
-    seen.set(tab.title, position);
-    return { ...tab, title: tab.title + suffix, suffix };
-  });
-}
 
 function plainTitle(tab: Tab) {
   return tab.suffix ? tab.title.slice(0, -tab.suffix.length) : tab.title;
@@ -96,12 +59,12 @@ export function FeedNavigation({
   const { settings, pending, failed, retry, save } = useContext(SidebarContext);
   const router = useRouter({ warn: false });
   const names = homeTabNames(settings, locale);
-  const ids = settings.feedTabs ?? defaults;
+  const ids = settings.feedTabs ?? defaultHomeTabs;
   // A deep link or Back may reopen a hidden mix. Keep its identity visible just for that visit.
   const shown = onSelect && !ids.includes(active) ? [...ids, active] : ids;
   const byId = new Map(names.map((tab) => [tab.id, tab]));
   const tabs = shown.map((id) => byId.get(id)).filter((tab) => !!tab);
-  const chooser = tabs.some((tab) => !defaults.includes(tab.id));
+  const chooser = tabs.some((tab) => !defaultHomeTabs.includes(tab.id));
   const tabClass = cn(
     tabStyle,
     chooser
@@ -399,7 +362,7 @@ function TabEditor({ tabs, ids, afterSave }: { tabs: Tab[]; ids: string[]; after
             variant="ghost"
             className="me-auto h-auto min-h-9 max-w-full px-1 whitespace-normal"
             disabled={busy || conflict}
-            onClick={() => setDraft(defaults)}
+            onClick={() => setDraft(defaultHomeTabs)}
           >
             {m.editor_preferences_reset()}
           </Button>
@@ -411,7 +374,7 @@ function TabEditor({ tabs, ids, afterSave }: { tabs: Tab[]; ids: string[]; after
               disabled={busy || conflict || !save || draft.join(',') === ids.join(',')}
               onClick={async () => {
                 const next = { ...settings };
-                if (draft.join(',') === defaults.join(',')) delete next.feedTabs;
+                if (draft.join(',') === defaultHomeTabs.join(',')) delete next.feedTabs;
                 else next.feedTabs = draft;
                 if (!(await save?.(next, 'inline'))) return setError(true);
                 setOpen(false);

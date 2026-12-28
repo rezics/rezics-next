@@ -18,13 +18,16 @@ import {
 import { SidebarContext } from '../shell/sidebar-controls';
 import { BookDirectionForm } from './book-direction-form';
 import { bookPreview, type PreviewPosition } from './book-directions';
-import { bookShelfWindow, pinnedBookPlans, savedShelfId, toggleBookShelfPin } from './book-pins';
+import { pinnedBookPlans } from './pinned-book-plans';
+import { bookShelfWindow, savedShelfId, toggleBookShelfPin } from './book-pins';
 import { BookReadNotice } from './book-read-notice';
 import { termName, topicFeedName, topicName } from './interest-label';
 import { removeBookShelfPin } from './model';
 import { SaveSearchFeed } from './search-editor';
-import { InterestEditor, TopicAction, UnpinChoices } from './topic-editor';
+import { TopicAction } from './topic-action';
+import { InterestEditor, UnpinChoices } from './topic-editor';
 import { Books, SharedBooks, topicHref } from './topic-items';
+import { interestKey, visibleInterests, type DiscoveryTerm, type Interest } from './topic-selection';
 import {
   bookFacetProperties,
   bookFacetSize,
@@ -33,19 +36,15 @@ import {
   catalogueQuery,
   catalogueSearch,
   changePlans,
-  interestKey,
   planLanguage,
   shelfSize,
   type TextPlan,
   topicQuery,
   topicShelves,
-  visibleInterests,
   type BookPlan,
   type BookFacet,
   type BookFacets,
   type BookReadFailure,
-  type DiscoveryTerm,
-  type Interest,
   type TopicHost,
   type TopicPage,
 } from './topics';

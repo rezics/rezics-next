@@ -15,7 +15,7 @@ import {
 } from '../search/condition-entity';
 import { pickerSearch, type PickerWindow } from '../search/picker-suggestions';
 import { searchReadTimeout } from '../search/search-read-timeout';
-import { interestLabel } from './interest-label';
+import { interestLabel } from './topic-selection';
 import { readInterestScope, type InterestProperty } from './interest-scope';
 
 type Interest = { property: InterestProperty; scheme: string; concept: string; label: string };

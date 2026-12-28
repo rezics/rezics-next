@@ -1,21 +1,25 @@
 import type { SidebarSettings } from '@rezics/client';
-import type { ListSelection as PageSelection } from '@rezics/composition';
 import type { SubjectSummary } from '../media/summary';
 import type { SearchLoaderDeps } from '../search/search-params';
+import {
+  interestKey,
+  matchingInterests,
+  visibleInterests,
+  type DiscoveryTerm,
+  type Interest,
+  type Predicate,
+  type TopicFeed,
+  type TopicZone,
+} from './topic-selection';
 
-export type Interest = NonNullable<SidebarSettings['interests']>[number];
-export type DiscoveryTerm = NonNullable<SidebarSettings['hiddenBookInterests']>[number];
 export type BookFacet = Omit<Interest, 'scheme'>;
 export const bookFacetProperties = ['schema:keywords', 'schema:genre'] as const;
 export const bookFacetSize = 8;
-export type TopicFeed = NonNullable<SidebarSettings['topicFeeds']>[number];
 export type ZoneFeed = NonNullable<SidebarSettings['zoneFeeds']>[number];
 export type ZoneList = Pick<ZoneFeed, 'zone'>;
 export type SavedList = TopicFeed | ZoneFeed;
 export type ListSelection = Topic | ZoneList;
-export type TopicZone = NonNullable<TopicFeed['zone']>;
 export type Topic = Pick<TopicFeed, 'terms' | 'zone'>;
-type Predicate = Omit<Interest, 'label'>;
 export type TopicQuery = Pick<TopicFeed, 'zone'> & { terms: Predicate[] };
 export type TopicBook = {
   id: string;
@@ -38,10 +42,6 @@ export type TopicPage =
   | { state: 'ready'; books: TopicBook[]; next: string | null; source?: string; primaryRoute?: string }
   | BookReadFailure;
 
-export function interestKey({ property, scheme, concept }: Omit<DiscoveryTerm, 'label'>) {
-  return [property, scheme, concept].join('/');
-}
-
 export function topicKey(input: TopicQuery | ZoneList) {
   const { zone } = input;
   const terms = 'terms' in input ? input.terms.map(interestKey).sort() : null;
@@ -53,17 +53,6 @@ export function topicQuery({ terms, zone }: Topic): TopicQuery {
   return {
     ...(zone ? { zone } : {}),
     terms: terms.map(({ property, scheme, concept }) => ({ property, scheme, concept })),
-  };
-}
-
-export function zoneListSelection(zone: TopicZone): PageSelection | undefined {
-  return zone.group ? { tabs: { [zone.group]: zone.node } } : undefined;
-}
-
-export function topicSelection(zone: TopicZone, terms: Predicate[]): PageSelection {
-  return {
-    ...zoneListSelection(zone),
-    filters: terms.map(({ property, scheme, concept }) => ({ property, scheme, concept, node: zone.node })),
   };
 }
 
@@ -81,13 +70,6 @@ export function bookSearch(terms: Predicate[], locale: string, cursor?: string):
     languages: [locale],
     cursor,
   };
-}
-
-/** A Zone can offer only terms represented in this list's own disclosed menu. */
-export function matchingInterests(interests: Interest[], available?: Interest[]) {
-  if (!available) return interests;
-  const choices = new Map(available.map((term) => [interestKey(term), term]));
-  return interests.flatMap((term) => choices.get(interestKey(term)) ?? []);
 }
 
 export type TopicHost = { zone: TopicZone; revision: string; available: Interest[]; listTitle?: string };
@@ -141,18 +123,6 @@ export function catalogueSearch(plan: CatalogueQuery, locale: string): SearchLoa
 
 export function planLanguage(plan: BookPlan, locale: string) {
   return plan.kind === 'text' ? plan.language : (plan.pin?.language ?? locale);
-}
-
-export function visibleInterests<T extends DiscoveryTerm>(terms: T[], hidden: DiscoveryTerm[]) {
-  return terms.filter(
-    (term) =>
-      !hidden.some(
-        (other) =>
-          other.property === term.property &&
-          other.concept === term.concept &&
-          (!other.scheme || !term.scheme || term.scheme === other.scheme),
-      ),
-  );
 }
 
 function rotate<T>(values: T[], step: number) {

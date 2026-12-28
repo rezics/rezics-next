@@ -1,6 +1,6 @@
 import { hashKey } from '@tanstack/react-query';
-import { savedFeedPosition, useFeedContinuity } from '../../feeds/continuity';
-import type { FeedPlace } from '../../feeds/reading-place';
+import { useFeedContinuity } from '../../feeds/continuity';
+import { savedFeedPosition, type FeedPlace } from '../../feeds/reading-place';
 import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@rezics/ui/shadcn/dropdown-menu';

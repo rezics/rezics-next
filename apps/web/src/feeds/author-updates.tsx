@@ -18,7 +18,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
-import { firstPosition, targetPosition, type Position } from './reading';
+import { firstPosition, targetPosition, type Position } from './feed-trail';
 import { operations, Retry, useUpdateRead } from './update-read';
 import { ChooseWriters } from './choose-writers';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';

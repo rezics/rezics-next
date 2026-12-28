@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { isBookList, parseListSelection, pickText, planReads, platformRegistry } from '@rezics/composition';
-import { zoneLists, zoneListName } from './zone-lists';
+import { zoneLists, zoneListName } from '../zones/feed-lists';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { isCatalogueHit, readDiscovery, type CatalogueSearchPage } from '../search/discovery';
 import { bookCatalogueSearchRequest, discoveryRequest } from '../search/search-request';
@@ -8,7 +8,7 @@ import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { readSearchOutcome } from '../search/search-recovery';
 import { facetRequest, readFacetPage } from '../search/refinement/request';
 import type { SearchLoaderDeps } from '../search/search-params';
-import { interestLabel } from './interest-label';
+import { interestLabel, topicSelection, zoneListSelection, type TopicZone } from './topic-selection';
 import { appliesBookFilters, validZoneCursor } from '../zones/visit';
 import type { ReceivedZonePage } from '../zones/receive';
 import { readZonePage } from '../zones/zone-read';
@@ -17,8 +17,6 @@ import {
   bookFacetSize,
   bookSearch,
   catalogueSearch,
-  topicSelection,
-  zoneListSelection,
   type ZoneList,
   type BookFacet,
   type BookFacets,
@@ -26,7 +24,6 @@ import {
   type TopicBook,
   type TopicPage,
   type TopicQuery,
-  type TopicZone,
 } from './topics';
 
 type Reader = {

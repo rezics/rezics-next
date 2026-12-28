@@ -16,8 +16,8 @@ import {
 } from '../src/kernel/fixtures/zone-catalogue';
 import { exampleSubjectPage } from '../src/kernel/fixtures/zone-catalogue-read';
 import { receiveZonePage } from '../src/zones/receive';
-import { zoneLists } from '../src/feeds/zone-lists';
-import { zoneListSelection } from '../src/feeds/topics';
+import { zoneLists } from '../src/zones/feed-lists';
+import { zoneListSelection } from '../src/feeds/topic-selection';
 import type { ZonePageRequest } from '../src/zones/appearance';
 import { catalogueIndexZoneConfiguration } from '../src/kernel/fixtures/configured-zones/catalogue-index';
 import { seriesSpecialZoneConfiguration } from '../src/kernel/fixtures/configured-zones/series-special';

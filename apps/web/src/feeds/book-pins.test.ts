@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { isSidebarSettings, type SidebarSettings } from '@rezics/client';
-import { bookShelfWindow, pinnedBookPlans, toggleBookShelfPin } from './book-pins';
+import { pinnedBookPlans } from './pinned-book-plans';
+import { bookShelfWindow, toggleBookShelfPin } from './book-pins';
 import { bookDirection, bookSearchChoices } from './book-directions';
 import { readSearchFeedQuery, saveSearchFeed, searchFeedQuery } from './search-query';
-import { bookPlans, changePlans, topicKey, type BookPlan, type Interest } from './topics';
+import type { Interest } from './topic-selection';
+import { bookPlans, changePlans, topicKey, type BookPlan } from './topics';
 
 const scheme = '019344aa-bbbb-7ccc-8ddd-000000000001';
 const concept = '019344aa-bbbb-7ccc-8ddd-000000000002';

@@ -1,7 +1,11 @@
-import { advanceTrail, type PageMove, type PageTrail } from '../search/visited-pages';
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 
 export type Position = { cursor: string | undefined; trail: PageTrail };
 export const feedTrailLimit = 160;
+
+export function firstPosition(): Position {
+  return { cursor: undefined, trail: startTrail(undefined) };
+}
 
 // A single opaque address can be tens of KiB. Keep the nearest addresses first and leave room
 // for a second independent reading after the reader asks for new items.
@@ -18,6 +22,10 @@ export function advanceFeedTrail(
     if (remaining < 0) return { page: next.page, prior: next.prior.slice(i + 1) };
   }
   return next;
+}
+
+export function targetPosition(from: Position, cursor: string | undefined, move: PageMove): Position {
+  return { cursor, trail: advanceFeedTrail(from.trail, from.cursor, cursor, move) };
 }
 
 // An undefined address means the first page. An empty trail means no known previous page.
