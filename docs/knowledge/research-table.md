@@ -10,7 +10,7 @@ Keep it somewhere private. There is no account save, publication, team access or
 
 Give each source a title. Add a page or other locator, the year and what you found.
 Use separate records for two passages from the same edition. The number beside a
-title stays with the record across edits and downloads. Select the title to read
+title stays with the record across edits and JSON backups. Select the title to read
 or edit the whole record. **Apply** changes the table. **Discard edits** returns
 to the same view.
 
@@ -29,7 +29,9 @@ number of affected records before removing its answers across the file.
    and attachments stay outside the table. To update Library history, use the
    [Goodreads importer](../library/import-goodreads.md) or
    [Letterboxd diary transfer](../library/consumption-diary.md#transfer-a-letterboxd-diary-row).
-2. Check the numbered headers and examples. Give one column to Title.
+2. Check the numbered headers and examples. To add rows, keep **Append as
+   new records** and give one column to Title. For a revised file,
+   [compare changes](#compare-a-revised-spreadsheet) instead.
    Matching names suggest destinations only when unambiguous. Choose other
    fixed fields, existing properties or a new text or count property.
    To fill a single choice, define it in the table before importing.
@@ -48,6 +50,33 @@ number of affected records before removing its answers across the file.
    Undo restores the previous data and view while retiring issued numbers.
    Keep a JSON copy to save the result. See the
    [spreadsheet comparison](../research/product-visits/tablemove.md).
+
+## Compare a revised spreadsheet
+
+1. Keep a full JSON copy first. A CSV has no record numbers or table identity.
+   In **Import CSV**, set **Match by** to **Source or page** or an existing
+   text property with a unique, stable value such as an accession code.
+   Map that column and the fields to compare. Use existing fields only.
+   To correct Source itself, match on a different key.
+2. **Preview** compares the whole file with the entire table, including
+   hidden records. Case, spaces and leading zeros matter. A blank key or
+   multiple occurrences on either side block that row. Correct the key only
+   if you can establish the right value. A changed key with no match looks
+   like a new record, even with the same title.
+3. Check each numbered record. **Edit record** lets you correct the incoming
+   values, including a choice the property no longer accepts. Editing clears
+   that row’s selection and any selection with a newly conflicting key.
+   Returning to mapping keeps edits and resets match selections.
+4. Select the proposed fields you want. Blank or whitespace-only cells keep
+   existing values. A count of zero can replace a count of ten. To clear a
+   field, edit the table directly. Missing records and notebook references
+   stay in place. For an unmatched row, map Title and choose **Add record**
+   to include the entire mapped row. Updates work even in a full table.
+5. **Review changes** shows just your selections. **Apply selected changes**
+   returns to the unfiltered table. **Undo** restores the prior rows, view,
+   page and selection while retiring new numbers. **Keep a copy** saves the
+   result. Choose **Include private IDs** to carry notebook references.
+   See [the two crossings](../research/product-visits/tablereconcile.md).
 
 ## Check the source of a finding
 
@@ -154,10 +183,10 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    filtered records in the download. **Blank template** sends only the
    selected headings. Add data before importing a template.
 2. Start with Title and Year. Check the examples before adding other
-   columns. Move the selected columns up or down. Keep a title column for
-   [import into Notes](#bring-in-a-spreadsheet). Include a source when two
-   titles coincide. Check the header names if a property shares a name with
-   a fixed field.
+   columns. Move the selected columns up or down. Include a title to
+   [add records](#bring-in-a-spreadsheet) and a unique source or text
+   property to [compare corrections](#compare-a-revised-spreadsheet).
+   Check the header names if a property shares a name with a fixed field.
 3. Choose **Preview CSV**. Check the counts, skipped columns and every page
    you need. Record numbers, notebook references, property definitions
    and views stay out. Property names and anything typed into the selected
@@ -258,7 +287,10 @@ headers. A changed preview checks up to 200 × 9 mapped cells, even when the
 first error is record five and only four records are mounted. Each draft cell
 also has a 4,096 unit ceiling. Adding requires enough row and ID space for
 the whole selection. The candidate must pass the JSON backup reader before
-one local change. No upload, automatic save or notebook lookup occurs.
+one local change. [Key comparison](../../apps/web/src/knowledge/table/csv-match.ts)
+indexes up to 200 incoming and 200 stored keys, including conflicts outside
+the preview page. Applying a selection walks the comparison and table once,
+then validates the full file. No upload, automatic save or notebook lookup occurs.
 
 The [CSV writer](../../apps/web/src/knowledge/table/csv-output.ts) projects up
 to 200 × 9 cells plus nine headers. It uses the fixed field names and status
