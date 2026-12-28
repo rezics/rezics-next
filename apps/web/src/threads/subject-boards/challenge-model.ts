@@ -59,7 +59,7 @@ export function identity(item: BoardItem) {
 }
 
 // Only editable versions retain occurrence keys. Never infer lineage from a key in an independent answer.
-function occurrence(item: BoardItem) {
+export function occurrence(item: BoardItem) {
   return JSON.stringify([item.key, identity(item)]);
 }
 

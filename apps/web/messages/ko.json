@@ -14997,6 +14997,7 @@
   "rank_sign_in": "로그인하고 토론하기",
   "rank_snapshot_action": "저장한 사본과 비교",
   "rank_snapshot_another": "다른 사본 선택",
+  "rank_snapshot_changed": "이 사본이 변경되었습니다. 다시 선택하여 최근에 저장한 내용을 확인하세요.",
   "rank_snapshot_fixed": "비교 중인 사본에는 이후 저장한 변경 사항이 반영되지 않습니다.",
   "rank_snapshot_help": "저장한 순서를 확인하세요. 비교해도 현재 편집 내용과 저장한 보드는 바뀌지 않습니다.",
   "rank_snapshot_picker": "제목을 선택해 열거나 현재 보드를 떠나지 않고 사본과 비교하세요.",

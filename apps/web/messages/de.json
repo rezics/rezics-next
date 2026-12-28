@@ -14997,6 +14997,7 @@
   "rank_sign_in": "Zum Diskutieren anmelden",
   "rank_snapshot_action": "Gespeicherte Kopie vergleichen",
   "rank_snapshot_another": "Andere wählen",
+  "rank_snapshot_changed": "Diese Kopie wurde geändert. Wähle sie erneut, um die neueste Fassung zu prüfen.",
   "rank_snapshot_fixed": "Dieser Vergleich verwendet eine feste Kopie. Spätere Speicherungen ändern ihn nicht.",
   "rank_snapshot_help": "Prüfe die gespeicherte Reihenfolge. Beim Vergleich bleiben deine Änderungen und die gespeicherte Liste erhalten.",
   "rank_snapshot_picker": "Wähle einen Titel zum Öffnen oder vergleiche eine Kopie, ohne deine Liste zu verlassen.",

@@ -14997,6 +14997,7 @@
   "rank_sign_in": "登入並參與討論",
   "rank_snapshot_action": "比較已儲存的副本",
   "rank_snapshot_another": "另選副本",
+  "rank_snapshot_changed": "此副本已變更。請重新選取以檢視最新儲存的內容。",
   "rank_snapshot_fixed": "比較使用固定副本。之後的儲存不會改變本次比較。",
   "rank_snapshot_help": "核對已儲存的順序。比較會保留目前的編輯內容，已儲存的榜單也不會改變。",
   "rank_snapshot_picker": "選取標題即可開啟榜單，也可以留在目前的榜單中比較副本。",

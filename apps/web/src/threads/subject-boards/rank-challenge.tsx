@@ -40,10 +40,12 @@ export function RankChallenge({
   const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare' | 'circle' | 'saved'>(
     initial ? 'saved' : 'review',
   );
-  const [selection, setSelection] = useState(initial);
   const [circleStarted, startCircle] = useState(false);
   const [blank, setBlank] = useState<SubjectBoard>();
-  const [other, setOther] = useState<{ board: SubjectBoard; filename: string; earlier: boolean }>();
+  const [other, setOther] = useState<
+    | { source: 'file'; board: SubjectBoard; filename: string; earlier: boolean }
+    | { source: 'saved'; choice?: SnapshotChoice }
+  >(initial ? { source: 'saved', choice: initial } : undefined);
   const round = history.at(-1)!;
   const draft = round.board;
   const changed = draft !== board;
@@ -96,7 +98,7 @@ export function RankChallenge({
     setHistory([...history.slice(-50), { ...begin(next, remaining), correction: true }]);
   }
   function compare(value: SubjectBoard, filename: string, earlier = false) {
-    setOther({ board: value, filename, earlier });
+    setOther({ source: 'file', board: value, filename, earlier });
     setView('compare');
   }
   const creating = view === 'blank';
@@ -234,16 +236,16 @@ export function RankChallenge({
             </div>
           </>
         ) : null}
-        {view === 'saved' ? (
+        {view === 'saved' && other?.source === 'saved' ? (
           <SnapshotComparison
             board={draft}
-            initial={selection}
+            initial={other.choice}
             name={name}
             correct={correct}
             undo={round.correction && history.length > 1 ? undo : undefined}
           />
         ) : null}
-        {view === 'compare' && other ? (
+        {view === 'compare' && other?.source === 'file' ? (
           <ChallengeComparison
             board={draft}
             other={other.board}
@@ -334,7 +336,7 @@ export function RankChallenge({
                   <span className="min-w-0 font-medium">
                     {name(entry.item)}
                     {reviewing &&
-                    (other?.earlier || history.some((step) => step.correction)) &&
+                    (other?.source === 'saved' || other?.earlier) &&
                     copies.has(entry.item.key) &&
                     entry.item.note ? (
                       <span className="block text-xs text-muted-foreground">{entry.item.note}</span>
@@ -388,7 +390,7 @@ export function RankChallenge({
                   className="ui-control"
                   variant="outline"
                   onClick={() => {
-                    setSelection(undefined);
+                    setOther({ source: 'saved' });
                     setView('saved');
                   }}
                 >

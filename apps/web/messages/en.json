@@ -14997,6 +14997,7 @@
   "rank_sign_in": "Sign in to discuss",
   "rank_snapshot_action": "Compare saved copy",
   "rank_snapshot_another": "Choose another",
+  "rank_snapshot_changed": "This copy changed. Choose it again to review the latest save.",
   "rank_snapshot_fixed": "This comparison uses a fixed copy. Later saves won’t change it.",
   "rank_snapshot_help": "Check the saved order. Comparing keeps your current edits and leaves the saved board unchanged.",
   "rank_snapshot_picker": "Choose a title to open it, or compare a copy without leaving your board.",
