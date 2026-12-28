@@ -1,19 +1,19 @@
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, Download, Ellipsis, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, Ellipsis } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { DownloadActions } from './download-actions';
 import { downloadChoices } from './download-choices';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import {
   bridgeForNativeHost,
-  notifyOfflineBookChange,
   readDownloadedChapters,
   subscribeOfflineBookChanges,
-  type DownloadedChapter,
-} from './native-offline';
+} from './download-host';
+import type { DownloadedChapter } from './download-selection';
 
 type Observation = { state: 'ready'; chapters: DownloadedChapter[] } | { state: 'unavailable' };
 
@@ -33,11 +33,9 @@ export function DownloadedBookChapters({
   const [expanded, setExpanded] = useState(standalone);
   const [revision, setRevision] = useState(0);
   const [observation, setObservation] = useState<Observation>();
-  const [removing, setRemoving] = useState<string>();
+  const [removing, setRemoving] = useState(false);
   const [actions, setActions] = useState<string>();
-  const [removeFailed, setRemoveFailed] = useState<string>();
   const reading = useRef<AbortController | null>(null);
-  const removal = useRef<object | null>(null);
   const summary = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const id = useId();
@@ -46,7 +44,6 @@ export function DownloadedBookChapters({
   const refresh = useCallback(() => {
     reading.current?.abort();
     setActions(undefined);
-    setRemoveFailed(undefined);
     setObservation(undefined);
     setRevision((current) => current + 1);
   }, []);
@@ -57,13 +54,10 @@ export function DownloadedBookChapters({
     setBridge(current);
     const stop = subscribeOfflineBookChanges(refresh);
     const stopScope = current.onScopeChanged?.(() => {
-      removal.current = null;
-      setRemoving(undefined);
-      setRemoveFailed(undefined);
+      setRemoving(false);
       refresh();
     });
     return () => {
-      removal.current = null;
       stop();
       stopScope?.();
     };
@@ -92,32 +86,11 @@ export function DownloadedBookChapters({
 
   if (!bridge) return null;
 
-  async function remove(href: string, control: HTMLButtonElement) {
-    if (!bridge?.removeExactChapter || removal.current) return;
-    const request = {};
-    removal.current = request;
-    setRemoving(href);
-    setRemoveFailed(undefined);
-    try {
-      await bridge.removeExactChapter({ href });
-      if (removal.current !== request) return;
-      if (control.ownerDocument.activeElement === control) (title.current ?? summary.current)?.focus();
-      notifyOfflineBookChange({ kind: 'removed', href });
-    } catch {
-      if (removal.current === request) setRemoveFailed(href);
-    } finally {
-      if (removal.current === request) {
-        removal.current = null;
-        setRemoving(undefined);
-      }
-    }
-  }
-
   const choices = observation?.state === 'ready' ? downloadChoices(observation.chapters, locale, currentHref) : [];
   const grouped = choices.some((choice) => choice.related) && choices.some((choice) => !choice.related);
   const groupVersion = grouped && choices.find((choice) => choice.related && choice.version)?.version;
   const inventory = (
-    <div aria-busy={!observation || removing !== undefined} className="grid min-w-0 gap-2 pb-3">
+    <div aria-busy={!observation || removing} className="grid min-w-0 gap-2 pb-3">
       {!observation ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.candidate_loading({}, options)}
@@ -188,7 +161,7 @@ export function DownloadedBookChapters({
                         aria-label={m.library_copy_more_actions({}, options)}
                         aria-describedby={linkId}
                         aria-expanded={actions === chapter.href}
-                        aria-disabled={!!removing}
+                        aria-disabled={removing}
                         onClick={() => {
                           if (!removing) setActions(actions === chapter.href ? undefined : chapter.href);
                         }}
@@ -198,22 +171,14 @@ export function DownloadedBookChapters({
                     ) : null}
                     {actions === chapter.href ? (
                       <div className="col-span-full flex flex-wrap items-center justify-end gap-2">
-                        {removeFailed === chapter.href ? (
-                          <p role="status" className="text-sm text-destructive">
-                            {m.book_reader_offline_remove_failed({}, options)}
-                          </p>
-                        ) : null}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="ui-control gap-2"
-                          aria-disabled={!!removing}
-                          aria-describedby={linkId}
-                          onClick={(event) => void remove(chapter.href, event.currentTarget)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                          {m.book_reader_offline_remove({}, options)}
-                        </Button>
+                        <DownloadActions
+                          bridge={bridge}
+                          chapter={chapter}
+                          locale={locale}
+                          describedBy={linkId}
+                          onBusy={setRemoving}
+                          onFocusAfterRemoval={() => (title.current ?? summary.current)?.focus()}
+                        />
                       </div>
                     ) : null}
                   </li>
@@ -269,6 +234,7 @@ export function DownloadedBookChapters({
         const open = event.currentTarget.open;
         setExpanded(open);
         if (open) refresh();
+        else if (!removing) setActions(undefined);
       }}
     >
       <NativeDisclosureSummary
