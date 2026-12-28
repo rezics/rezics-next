@@ -6,6 +6,9 @@ description: "Arrange works, posts and replies and choose which lists to share."
 A course reading list might open with a book, follow it with two replies, then return to
 the same book for a different chapter. A Collection records each placement and its note.
 
+For a fanfiction recommendation, open [REZICS Fic](fic.md). Keep a covered link to a friend's
+suggestion, wait until the right point in the original and return to that exact discussion.
+
 ## Read a shared guide
 
 Open **Lists** at `/collections`. Browse public Collections, sort by **Most followed**, or paste a list

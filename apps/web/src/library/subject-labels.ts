@@ -2,85 +2,28 @@ import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { executeSubjectLabelStep, prepareSubjectLabelStep, type SubjectLabelStep } from './subject-label-step';
+import { executeSubjectLabelStep, prepareSubjectLabelStep } from './subject-label-step';
+import {
+  problemCode,
+  refused,
+  statusOf,
+  type LibraryLabelSummary,
+  type SubjectLabelMutationInput,
+  type SubjectLabelMutationResult,
+} from './subject-label-results';
 import { readSubjectSlotSession, type SubjectLibraryReadIdentity } from './subject-slot';
 
+export {
+  readSubjectLabelAssignments,
+  refused,
+  statusOf,
+  type LabelAssignment,
+  type LibraryLabelSummary,
+  type SubjectLabel,
+  type SubjectLabelMutationInput,
+  type SubjectLabelMutationResult,
+} from './subject-label-results';
 export { normalizeLibraryLabelName } from './subject-label-name';
-
-export type LibraryLabelSummary = NonNullable<
-  Awaited<ReturnType<KernelClient['libraryLabels']['get']>>['data']
->['labels'][number];
-export type SubjectLabel = { id: string; labelId: string; name: string; revision: number };
-export type LabelAssignment = { id: string; revision: number };
-type Result<T> = {
-  status?: number;
-  data?: T | null;
-  error?: { status?: number; value?: unknown } | null;
-  response?: Response;
-};
-
-export type SubjectLabelMutationInput =
-  | { intent: 'create-and-assign'; subjectId: string; name: string; createKey?: string; idempotencyKey: string }
-  | { intent: 'assign'; subjectId: string; labelId: string; idempotencyKey: string }
-  | { intent: 'capture-assign'; subjectId: string; labelId: string; idempotencyKey: string }
-  | { intent: 'label-step'; subjectId: string; token: string }
-  | {
-      intent: 'unassign' | 'restore';
-      subjectId: string;
-      labelId: string;
-      assignmentId: string;
-      revision: number;
-      idempotencyKey: string;
-    };
-
-export type SubjectLabelMutationResult =
-  | { ok: true; assignment: LabelAssignment; label?: LibraryLabelSummary; restoreRevision?: number }
-  | { ok: false; reason: 'continue'; step: SubjectLabelStep }
-  | {
-      ok: false;
-      reason:
-        | 'conflict'
-        | 'capacity'
-        | 'restore-stale'
-        | 'restore-expired'
-        | 'restore-occupied'
-        | 'restore-capacity'
-        | 'closed'
-        | 'signed-out'
-        | 'unavailable';
-    };
-
-export function statusOf(result: Result<unknown>): number | undefined {
-  if (typeof result.status === 'number') return result.status;
-  if (typeof result.error?.status === 'number') return result.error.status;
-  return undefined;
-}
-
-function problemCode(result: Result<unknown>): string | undefined {
-  const value = result.error?.value;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const body = value as { code?: unknown; value?: unknown };
-  const detail = body.value && typeof body.value === 'object' ? (body.value as { code?: unknown }) : body;
-  return typeof detail.code === 'string' ? detail.code : undefined;
-}
-
-export function refused(
-  result: Result<unknown>,
-  intent: SubjectLabelMutationInput['intent'],
-): SubjectLabelMutationResult {
-  const status = statusOf(result);
-  const code = problemCode(result);
-  if (isPlatformClosedProblem(status, result.error?.value)) return { ok: false, reason: 'closed' };
-  if (code === 'conflict' && intent !== 'restore') return { ok: false, reason: 'conflict' };
-  if (code === 'library_label_capacity') return { ok: false, reason: 'capacity' };
-  if (intent === 'restore') {
-    if (code === 'library_label_restore_stale') return { ok: false, reason: 'restore-stale' };
-    if (code === 'library_label_restore_expired') return { ok: false, reason: 'restore-expired' };
-    if (code === 'library_label_restore_occupied') return { ok: false, reason: 'restore-occupied' };
-    if (code === 'library_label_restore_capacity') return { ok: false, reason: 'restore-capacity' };
-  }
-  return { ok: false, reason: 'unavailable' };
-}
 
 /** One bounded prefix request for a settled picker value. Out-of-date input is handled by the caller. */
 export async function searchSubjectLabels(input: {
@@ -119,27 +62,6 @@ export async function searchSubjectLabels(input: {
   } catch (error) {
     return { labels: [], state: isPlatformClosedError(error) ? 'closed' : 'unavailable', provenance };
   }
-}
-
-/** One complete subject assignment page; callers gate it on the assignment-list exposure. */
-export async function readSubjectLabelAssignments(
-  client: KernelClient,
-  subjectId: string,
-  authorization: string,
-): Promise<SubjectLabel[]> {
-  const result = await client.libraryLabelAssignments.get({
-    query: { subjectId, view: 'FULL', limit: 32 },
-    headers: { authorization },
-  });
-  if (result.error || !result.data || (statusOf(result) ?? 500) >= 400) {
-    if (isPlatformClosedProblem(statusOf(result), result.error?.value)) throw new Error('library labels closed');
-    throw new Error('Library label assignments could not be read');
-  }
-  if (result.data.next) throw new Error('Library label assignments are incomplete');
-  return result.data.assignments.map((row) => {
-    if (!('label' in row)) throw new Error('FULL subject labels omitted their names');
-    return { id: row.id, labelId: row.labelId, name: row.label.name, revision: row.revision };
-  });
 }
 
 /** Makes one assignment or one removal/restore command; undo revisions always come from the response header. */

@@ -1,5 +1,4 @@
 import type { Pool, PoolClient } from 'pg';
-import { readNativeAccountStates } from '../access/account-authority.ts';
 import { readPartitions } from '../partition/partition.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
@@ -7,14 +6,11 @@ import type {
   DiscoveryMetadataProducer,
   DiscoveryOwnerAdapter,
   DiscoveryOwnerMetadataSummary,
-} from '../search/discovery-api.ts';
+} from '../search/index.ts';
 import { templateDiscoveryMetadata } from '../search/template-metadata.ts';
-import pageKeys from './template-discovery-page.sql';
-import currentTemplates from './template-discovery-read.sql';
-import emptyHomes from './template-discovery-empty.sql';
+import { readTemplateKeys, readPublishedTemplates, readEmptyTemplatePages } from '../templates/discovery.ts';
 
 const limit = 100;
-const firstId = '00000000-0000-0000-0000-000000000000';
 
 function key(id: string, partition?: number) {
   const route = routeOf(id);
@@ -42,14 +38,7 @@ async function positions(client: PoolClient, homes: readonly number[]) {
 async function summaries(client: PoolClient, keys: readonly Key[], stamps: ReadonlyMap<number, bigint>) {
   const result = new Map<string, Summary>();
   if (!keys.length) return result;
-  const rows = await currentTemplates.run(client, { routes: keys.map((k) => k.route), ids: keys.map((k) => k.id) });
-  const owners = [...new Set(rows.map((row) => row.ownerId))];
-  const active = new Set<string>();
-  if (owners.length) {
-    for (const owner of await readNativeAccountStates(client, owners)) {
-      if (owner.state === 'active' && owner.fenced === false) active.add(owner.id);
-    }
-  }
+  const { rows, active } = await readPublishedTemplates(client, keys);
   for (const row of rows) {
     const stamp = stamps.get(partitionOf(row.route));
     if (
@@ -121,12 +110,7 @@ export function createTemplateDiscovery(pool: Pool, enabled: (kind?: string) => 
       )
         throw new RangeError('Invalid template population page');
       return withReadTransaction(pool, async (client) => {
-        const rows = await pageKeys.run(client, {
-          home: partition,
-          after_route: after?.route ?? partition * 16,
-          after_id: after?.id ?? firstId,
-          size,
-        });
+        const rows = await readTemplateKeys(client, partition, after, size);
         const keys = rows.map((row) => {
           const identity = key(row.id, partition);
           if (identity.route !== row.route) throw new TypeError('Invalid routed template frontier');
@@ -155,13 +139,7 @@ export function createTemplateDiscovery(pool: Pool, enabled: (kind?: string) => 
     async readEmptyFirstPages(homes) {
       return withReadTransaction(pool, async (client) => {
         const stamps = await positions(client, homes);
-        const rows = await emptyHomes.run(client, { homes: [...homes] });
-        const pages = new Map<number, { position: bigint }>();
-        for (const { home } of rows) {
-          if (home === null || !stamps.has(home)) throw new TypeError('Invalid template home observation');
-          pages.set(home, { position: stamps.get(home)! });
-        }
-        return pages;
+        return readEmptyTemplatePages(client, homes, stamps);
       });
     },
   };

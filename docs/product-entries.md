@@ -4,7 +4,7 @@
 See [Products](../apps/web/src/routes/products.tsx) (`/products`), [first visits](products/applications/web.md), [owners](product-model.md) and [alternatives](research/index/product-entries.md).
 [Release scope](scope.md) separates proposed addresses, approved hosts and releases.
 
-Choose [what to sync](accounts/device-sync.md) in **Settings → Account** on each device.
+Saved work [syncs automatically](accounts/device-sync.md) with your REZICS account where access allows. Change categories in **Settings → Account**.
 
 ## Pick a starting point
 
@@ -133,6 +133,7 @@ without moving your place in **Read later**.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
+| [REZICS Fic](products/personal/fic.md) in Lists | Choose **Reading → Fic · Fanfiction with friends** or open `/collections?view=fic`. Keep a recommendation, reach the original chapter and return to that reply | A [private version](library/fic.md) retains the reader's own history. [Protected discussions](../services/kernel/src/content/fic-post.md) require current access for each reveal |
 | [Books](book-discovery.md) | On a Work, [keep up to three editions](../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions) across pages in one tab. Compare translator, ISBN and **Reading options** | Continue past empty pages. Access varies by printing |
 | [Edition comparison](products/knowledge/analytics.md#compare-two-entries) | In **Chapters**, [select up to four entries per edition](../apps/web/src/features/catalogue/README.md#following-a-split-chapter). Switch between two numbered 3 and check access | Save the pair in a [reading plan](products/personal/collections.md#pick-up-a-story-in-your-edition) before leaving. Numbers alone cannot locate a passage |
 | [Citations](products/knowledge/cite.md#choose-the-printing-and-passage) | Match [Zotero CSL-JSON](products/knowledge/cite.md#bring-books-back-from-zotero) or [RIS](products/knowledge/cite.md#check-a-library-ris-export) to a printing. [Combine up to 12 passages](products/knowledge/cite.md#add-passages-from-another-project) for [Chicago notes](products/knowledge/cite.md#paste-a-chicago-book-note) or [Pandoc citations](products/knowledge/cite.md#write-with-pandoc-and-biblatex). [Write from selected chapters](research/product-visits/citewriting.md) in Notes | One ISBN can match several printings. One byline per record. Keep chapter credits separately |

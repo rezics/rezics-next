@@ -65,13 +65,12 @@ import { createEmailChangeManagement } from './email-change-management.ts';
 import { createCredentialCapability } from './auth-credential-capability.ts';
 import { createOperatorSessionCapability } from './auth-session-capability.ts';
 import { createPlatformAdmin } from './platform-admin.ts';
+import { createCommittedContinuations, COMMITTED_CONTINUATION_PURPOSE } from './committed-continuations.ts';
 import {
-  createCommittedContinuations,
   ContinuationDeniedError,
   COMMITTED_CONTINUATION_RESUME_BUDGET_MS,
-  COMMITTED_CONTINUATION_PURPOSE,
   committedContinuationDigest,
-} from './committed-continuations.ts';
+} from './continuation-binding.ts';
 import { workflowApprovalBinding, WorkflowApprovalUnavailableError } from './workflow-approvals.ts';
 import { readAccount } from './account-data.ts';
 import { routeOf } from '../route/route.ts';

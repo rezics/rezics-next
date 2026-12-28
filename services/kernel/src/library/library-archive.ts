@@ -1,3 +1,4 @@
+import { isFicItem } from '@rezics/operations/fic';
 import { isCollectionTarget } from '@rezics/operations/resource';
 import { memoizedValue } from '../memoized.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
@@ -534,6 +535,7 @@ const identityFields: Record<LibraryExportSection, readonly string[]> = {
   anilistUploads: ['upload_id'],
   anilistEvidence: ['upload_id', 'ordinal'],
   hostedReading: ['subject_id'],
+  fic: ['id'],
 };
 function recordKey(row: ObjectValue, section: LibraryExportSection) {
   if (section === 'occurrences') {
@@ -599,6 +601,10 @@ export function decodeLibraryArchive(bytes: Uint8Array): LibraryArchive {
     if (recordBytes > LIBRARY_ARCHIVE_LIMITS().recordBytes) fail('bounds');
     if ((archiveMergeSections as readonly string[]).includes(section)) supportedRecord(row, section as MergeSection);
     if (section === 'hostedReading') hostedReadingRecord(row);
+    if (section === 'fic') {
+      const { section: _section, ...item } = row;
+      if (!isFicItem(item)) fail('invalid_record');
+    }
     const key = recordKey(row, section);
     if (seen.has(key)) fail('duplicate_record');
     seen.add(key);

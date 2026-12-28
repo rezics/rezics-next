@@ -27,7 +27,7 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
       return (await readPageContext(connection as Pool, context))?.context ?? null;
     },
     async readPublishedBookSummary(runtime, original, languages, digest, prepareDecisions) {
-      const { readPublishedBookSummary } = await import('../book-card-publication-store.ts');
+      const { readPublishedBookSummary } = await import('../book-summary-publication-inputs.ts');
       return readPublishedBookSummary(
         { ...runtime, coLocatedHomes: true },
         original,

@@ -3,7 +3,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { signedIn } from './controller';
 import type { SyncAdapter } from './types';
 
-// Only load a selected product on an explicit Settings request. Its regular adapter
+// Load only a selected product with work to do or an explicit request. Its regular adapter
 // owns parsing, scope, limits and local writes, even if its normal editor is closed.
 export async function loadSelection(owner: string, area: SyncArea): Promise<SyncAdapter | null> {
   const current = () => signedIn(owner);

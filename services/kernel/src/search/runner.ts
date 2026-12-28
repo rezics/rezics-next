@@ -17,11 +17,13 @@ import {
 import {
   advanceDiscovery,
   createDiscoveryActiveCoverage,
-  discoveryCapabilityMatches,
   discoveryGenerations,
   discoveryConsumer,
-  DiscoveryProducerCoverageError,
   DiscoveryCensusError,
+} from './generations.ts';
+import { discoveryCapabilityMatches, type DiscoveryGeneration } from './discovery-capability.ts';
+import { DiscoveryProducerCoverageError } from './discovery-errors.ts';
+import {
   admitSearchTurn,
   runSearchTurn,
   outsideSearchTurn,
@@ -30,8 +32,7 @@ import {
   withSearchConnection,
   type SearchTurn,
   type SearchTurnContext,
-  type DiscoveryGeneration,
-} from './generations.ts';
+} from './search-turn.ts';
 import { createDiscoveryIndexer } from './indexer.ts';
 import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import { resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';

@@ -1,7 +1,7 @@
 import { pageUrl } from '../agent/page';
 import { changed, errorText, isLocal, isServer } from './library';
 import type { ResearchNote } from './note-library';
-import { edit, readLibrary, workspace, type Item, type Layout, type Library, type Workspace } from './store';
+import { edit, readLibrary, workspace, type Item, type Layout, type Library, type Site, type Workspace } from './store';
 import {
   assertWorkspaceTab,
   createWorkspaceTab,
@@ -111,6 +111,28 @@ function writeLayout(current: Workspace, name: string, items: LayoutItem[], spli
 
 export function saveLayout(space: Workspace, name: string, items: LayoutItem[], split: boolean, original?: Layout) {
   return edit((data) => writeLayout(currentSpace(data, space, original), name, items, split, original));
+}
+
+// Import only a reviewed set of public destinations. Never use a remote identifier as a local link.
+export function copySiteLayout(
+  space: Workspace,
+  name: string,
+  sites: Pick<Site, 'name' | 'url'>[],
+  split: boolean,
+  signal: AbortSignal,
+) {
+  return edit((data) => {
+    signal.throwIfAborted();
+    const current = currentSpace(data, space);
+    const items = sites.map(({ name, url }) => {
+      const saved = current.items.find((item) => item.kind === 'site' && item.url === url && item.name === name);
+      if (saved) return saved;
+      const site = { kind: 'site' as const, id: crypto.randomUUID(), name, url };
+      current.items.push(site);
+      return site;
+    });
+    writeLayout(current, name, items, split);
+  });
 }
 
 type LayoutTab = {

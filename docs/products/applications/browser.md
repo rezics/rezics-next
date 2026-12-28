@@ -1,6 +1,6 @@
 ---
 title: "REZICS Browser"
-description: "Keep websites, files, remote sessions and local research notes together in a browser workspace."
+description: "Keep websites, files, remote sessions and research notes together in a browser workspace."
 ---
 
 REZICS Browser is a Chromium browser in development. Its built-in Workspace works
@@ -8,6 +8,24 @@ offline without an account or an AI model. You can organize a project that has
 no connection to the [REZICS website](web.md). For clipping a page or running a
 user script in an existing browser, [Connect](connect.md) and [Scripts](scripts.md)
 are independent extensions.
+
+## Continue research on a second device
+
+Choose **Sign in → Use REZICS account** on a new tab. In a linked browser with sync on,
+**Notes → Account** is the default. Save a note and attach a public site. Sign in to the
+same account on the second browser and look up the note by text or site address.
+The saved name and full public address travel with the note. Browser notes stay separate
+from [Web Notes](../personal/knowledge.md).
+
+For older work, choose **This workspace → Copy to account** on one note. Review the text
+and select the public sources to include. The local original stays here. File imports,
+local references and saved answers from Ask REZICS start in this workspace.
+Use the [account menu](../../../browser/docs/notes.md#check-changes-on-another-device)
+to pause sync or review competing versions before replacing one.
+
+To reuse a comparison, choose **Home → Account site sets → New set** and select 2–16
+pinned public sites in order. In the other browser, choose that set and **Save local layout**.
+Review the resulting layout to open tabs. The local copy remains after disconnecting.
 
 ## Save a thought offline
 
@@ -17,7 +35,7 @@ from the keyboard, press `/`, type `>notes` and press **Enter**.
 
 When you leave the title empty, Workspace shows up to 32 characters from the
 first nonblank line as a label. The title field stays empty and the note keeps
-the full text. Find it in **Recent notes** or search **Notes** for words
+the full text. Find it on Home or search **Notes** for words
 in the text. To name it, fill in **Title** and choose **Save** or press
 **Ctrl+S**. If another tab changed the note, **Save a copy** keeps your draft
 separately.
@@ -46,6 +64,8 @@ Return to the original workspace and choose **Notes → Import** or
 **Notes → Export** to start again.
 
 ## Take notes to another device
+
+To move a copy without account sync, use a file. Choose **This workspace** for imports when signed in.
 
 In **Notes → Export**, select the notes and choose **Review selection**.
 For several notes, **Save text** combines titles and writing for reading.
@@ -98,6 +118,8 @@ its pins and notes in place.
 
 ## Build a comparison from saved items
 
+Use **This workspace** for local notes in layouts.
+
 1. In the same workspace, save a reference site, add a local file or save a
    server address. Group links in folders without moving files on disk.
 2. Open your note, choose **Add links**, select the sources and save.
@@ -109,7 +131,7 @@ its pins and notes in place.
    read access and servers wait for a connection.
 
 Workspaces in one browser profile share site sign-ins. Anyone using the profile
-can read its notes. Removing a workspace deletes them. The shortcut to
+can read its local notes. Removing a workspace deletes only its local collection. The shortcut to
 [Web Notes](../personal/knowledge.md) opens the website without sending the
 note or its references. See the [research guide](../guides/research.md) for ways
 to use a source in your writing.

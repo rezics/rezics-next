@@ -9,17 +9,18 @@ import { ProblemError } from '../http/problem-error.ts';
 import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/contract/index.ts';
 import type { ThreadView } from './reads.ts';
 import type { ItemView } from './model.ts';
-import type {
-  AccountDiscoverySummary,
-  PublicReviewDiscoverySummary,
-  PublicRealmDiscoverySummary,
-} from '../search/index.ts';
+import type { PublicReviewDiscoverySummary, PublicRealmDiscoverySummary } from '../search/index.ts';
 import { CollectionCuratorSchema, CollectionDiscoverySummarySchema } from '../search/index.ts';
 import { continuePageSchema } from '../library/contract/index.ts';
 import { REACTION_KINDS } from './events.ts';
 import type { ReactionCountFreshness, ViewerReactionKind } from './reads.ts';
 import type { ReactionTarget } from './reactions.ts';
-import { FeedParentContextSchema, FeedReviewContextSchema } from './feed-context-schema.ts';
+import {
+  FeedAccountSummarySchema,
+  FeedAuthorSchema,
+  FeedParentContextSchema,
+  FeedReviewContextSchema,
+} from './feed-context-schema.ts';
 import type { FeedParentContext } from './model.ts';
 import {
   FEED_PAGE_LIMIT,
@@ -56,39 +57,7 @@ export function readFeedKind(kind: string | undefined): string | undefined {
     throw error;
   }
 }
-const avatar = t.Object(
-  {
-    media: uuid,
-    width: t.Integer({ minimum: 1 }),
-    height: t.Integer({ minimum: 1 }),
-    placeholder: t.Object({ thumbhash: t.String(), color: t.String() }, closed),
-    variants: t.Array(
-      t.Object({ format: t.Union([t.Literal('avif'), t.Literal('webp')]), width: t.Integer() }, closed),
-    ),
-    focalPoint: t.Union([t.Object({ x: t.Number(), y: t.Number() }, closed), t.Null()]),
-    credit: t.Null(),
-  },
-  closed,
-);
-// The Accounts native discovery type owns these fields; no public profile fetch is performed by the feed.
-const accountSummary = t.Unsafe<AccountDiscoverySummary>(
-  t.Object(
-    {
-      id: uuid,
-      accountKind: t.Union([t.Literal('actor'), t.Literal('organization')]),
-      handle: nullable,
-      displayName: nullable,
-      automated: t.Boolean(),
-      operatorId: t.Union([uuid, t.Null()]),
-      avatar: t.Union([avatar, t.Null()]),
-      verifiedAgent: t.Union([t.Object({ id: uuid, label: t.String(), type: t.String() }, closed), t.Null()]),
-    },
-    closed,
-  ),
-);
-export const FeedAuthorSchema = t.Unsafe<Pick<AccountDiscoverySummary, 'displayName' | 'handle' | 'avatar'>>(
-  t.Object({ displayName: nullable, handle: nullable, avatar: t.Union([avatar, t.Null()]) }, closed),
-);
+export { FeedAuthorSchema };
 export type FeedAuthor = Static<typeof FeedAuthorSchema>;
 export type FeedReactionTarget = Readonly<{
   targetKind: Extract<ReactionTarget['targetKind'], 'thread' | 'post'>;
@@ -475,7 +444,7 @@ export function FeedItemSchema() {
             ...common,
             source: t.Literal('discovery'),
             key: key('accounts', 'account'),
-            summary: accountSummary,
+            summary: FeedAccountSummarySchema,
             destination: destination('account'),
           },
           closed,

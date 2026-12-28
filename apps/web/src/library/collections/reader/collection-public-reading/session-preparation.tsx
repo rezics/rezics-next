@@ -31,7 +31,7 @@ export function SessionPreparation({
   const [open, setOpen] = useState(false);
   const { owner } = useReadingShelf();
   const [editing, setEditing] = useState<string | null>();
-  // A guest draft that predates opt-in can only be saved to the browser.
+  // A draft started as a guest belongs to the browser even if a session arrives.
   const shelf = editing === null ? null : owner;
   const dirty = editing !== undefined && editing === shelf;
   const session = readingSession(page, target);
@@ -241,7 +241,7 @@ function Preparation({
               setResult(result);
             }}
           >
-            {owner ? m.notes_visitor_account() : m.collection_session_save()}
+            {owner ? shelfLabels().save : m.collection_session_save()}
           </Button>
         )}
         {previous && !busy && (

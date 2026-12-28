@@ -1,4 +1,3 @@
-import { requireDiscoverySourceLock } from './discovery-mutation.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
 import {
   authoritativeTimeValue,
@@ -8,33 +7,13 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import type { RealmDiscoveryBinding } from '../community/discovery-source.ts';
-import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { DISCOVERY_DELTA, type DiscoveryDelta } from './discovery-events.ts';
+import type { DiscoveryDelta } from './discovery-events.ts';
+import { discoverySourceEvent, type DiscoverySourceFact } from './discovery-source.ts';
 import create from './discovery-create.sql';
-import read from './discovery-read.sql';
-import retract from './discovery-retract.sql';
-import target from './discovery-target.sql';
 
-type SourceRow = NonNullable<Awaited<ReturnType<typeof read.run>>>;
-export type DiscoverySourceFact = Readonly<Omit<DiscoveryDelta, 'change'>>;
-function fact(row: SourceRow): DiscoverySourceFact {
-  return {
-    realmId: row.realm_id,
-
-    realmEpoch: row.realm_epoch,
-    boardId: row.board_id,
-    threadId: row.thread_id,
-    sourceRoute: row.route,
-    creationDay: row.creation_day,
-    sourceVersion: row.source_version,
-    contributing: row.contributing,
-  };
-}
-function event(row: SourceRow): CommandEvent {
-  const data: DiscoveryDelta = { ...fact(row), change: row.contributing ? 1 : -1 };
-  return { type: DISCOVERY_DELTA, subject: row.thread_id, data };
-}
+export { readDiscoverySource, type DiscoverySourceFact } from './discovery-source.ts';
+export { retractDiscoveryStart } from './discovery-mutation.ts';
 
 /** Only a declared native thread INSERT can establish qualification. Publication,
  * replay and later public state have no creation capability and cannot backfill.
@@ -66,40 +45,7 @@ export async function appendDiscoveryStart(
     realm_epoch: input.binding.realmEpoch,
     at: authoritativeTimeValue(input.time),
   });
-  return row ? [event(row)] : [];
-}
-
-/** Called after the native point mutation, in its same thread home. Replies have
- * no effect; source versions advance exactly once for each actual state change.
- * A board-wide change needs its own Realm fence/bucket operation, never a scan.
- */
-export async function retractDiscoveryStart(
-  tx: CommandTransaction,
-  input: Readonly<{
-    threadId: string;
-    postId?: string;
-  }>,
-): Promise<CommandEvent[]> {
-  const route = routeOf(input.threadId);
-  if (route === null || currentCommand(tx).partition !== partitionOf(route))
-    throw new Error('Discovery retraction requires its native thread home');
-  if (input.postId !== undefined) {
-    const thread = await target.run(tx, { route, thread_id: input.threadId });
-    if (thread?.first_post_id !== input.postId) return [];
-  }
-  requireDiscoverySourceLock(tx, input.threadId);
-  const row = await retract.run(tx, { route, thread_id: input.threadId });
-  return row ? [event(row)] : [];
-}
-
-/** Exact source read for a later Community consumer, before its own home checkout.
- * Missing means never qualified, not a zero to infer from present-day visibility.
- */
-export async function readDiscoverySource(client: AccessClient, threadId: string): Promise<DiscoverySourceFact | null> {
-  const route = routeOf(threadId);
-  if (route === null) return null;
-  const row = await read.run(client, { route, thread_id: threadId });
-  return row ? fact(row) : null;
+  return row ? [discoverySourceEvent(row)] : [];
 }
 
 /** Deterministic apply preparation after a genuine native envelope was read.

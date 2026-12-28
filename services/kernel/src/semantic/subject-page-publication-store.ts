@@ -35,7 +35,7 @@ import { deadlineFor } from '../request/deadline.ts';
 import { globalReadEligibility, subjectReadEligibility } from './eligibility.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { slotId, slotView } from './slots.ts';
-import { withPublicStatementReader } from './statement-disclosure.ts';
+import { withPublicStatementReader } from './statement-reader.ts';
 import { readCandidateDisclosure, readDisclosedCandidatePoint } from './disclosure.ts';
 import { candidateSources, fencedIds } from './fences.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';

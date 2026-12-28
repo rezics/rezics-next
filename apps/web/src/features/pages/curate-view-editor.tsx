@@ -87,7 +87,7 @@ import {
 } from './curation-read-retry';
 import { CurationFailureNotice, CurationPublicationRecovery } from './curation-publish-view';
 import { CurationNavigationGuard } from './curation-navigation-guard';
-import { presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationMessageOptions, presentationViewNames } from './curate-view-editor-messages';
 import {
   confirmKeyedTemplateRemoval,
   keyedTemplateRemovalApplies,
@@ -137,28 +137,7 @@ const editorTheme = {
   '--puck-font-family': 'var(--font-interface)',
 } as CSSProperties;
 
-export function presentationViewNames(locale?: string): Record<View, string> {
-  const options = presentationMessageOptions(locale);
-  return {
-    overview: m.subject_overview({}, options),
-    gallery: m.subject_gallery({}, options),
-    requirements: m.subject_requirements({}, options),
-    releases: m.subject_releases({}, options),
-    editions: m.subject_editions({}, options),
-    contents: m.subject_contents({}, options),
-    characters: m.subject_characters({}, options),
-    appearances: m.subject_appearances({}, options),
-    credits: m.subject_credits({}, options),
-    works: m.subject_works({}, options),
-    relations: m.subject_relations({}, options),
-    posts: m.subject_posts({}, options),
-    reviews: m.subject_reviews({}, options),
-    discussion: m.subject_discussion({}, options),
-    lists: m.subject_lists({}, options),
-    collections: m.subject_collections({}, options),
-    details: m.subject_details({}, options),
-  };
-}
+export { presentationViewNames };
 
 type PresentationViewEditorProps = {
   initial: CurationRead;

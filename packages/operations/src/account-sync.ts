@@ -18,6 +18,16 @@ export const syncAreas = [
   'opening-scenarios',
 ] as const;
 export type SyncArea = (typeof syncAreas)[number];
+export const companionAreas = ['workspace-library', 'connect-library'] as const;
+export type CompanionArea = (typeof companionAreas)[number];
+export const installedSyncAreas = [...syncAreas, ...companionAreas] as const;
+export type ReplicaArea = (typeof installedSyncAreas)[number];
+export const isReplicaArea = (value: unknown): value is ReplicaArea =>
+  typeof value === 'string' && installedSyncAreas.some((area) => area === value);
+export type SyncHeads = {
+  writable: boolean;
+  items: { area: SyncArea; generation: number; sequence: string }[];
+};
 export const syncLimits = {
   entries: 4096,
   bytes: 1024 * 1024,

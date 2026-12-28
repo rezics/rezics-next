@@ -47,11 +47,11 @@ and stored optional placeholder/focal-point/credit, with absent metadata null. T
 storage keys or account identity. Summaries never authorize downloads: the existing media id/variant transport
 must check current container and media fences, including conditional requests. No successful media claim is stubbed.
 
-`members` consumes Accounts' original [`community/member-count.ts`](../community/member-count.ts) export
+`members` uses Accounts’ [count reader](../community/member-count-read.ts)
 `readRealmMemberCount(client: AccessClient, {realmId, at: AuthoritativeTime})` returning
 `Promise<Readonly<{count:number, version:string}>|null>`. The installed producer owns native source version,
 removal coverage and bounded initialization; Content owns no count, version, control row or transition engine.
-Until that producer lands, its declaration throws unavailable. Null or source failure maps only to
+Null or source failure maps only to
 `{state:'unknown', count:null, version:null}`. A native positive result maps exactly to
 `{state:'current', count, version}`, including a genuinely proven zero. The reader calls the native fixed-point
 helper once per distinct readable Realm in each existing round, using that snapshot's actual `AuthoritativeTime`.

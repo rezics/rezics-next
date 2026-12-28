@@ -1,16 +1,9 @@
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
-import {
-  editionProperty,
-  gameReaderEditionPage,
-  gameReaderEntry,
-  type GameReaderReady,
-  type GameStatement,
-} from '../game-reader/model';
-import { isA } from '../release-fidelity/model';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
+import { editionProperty, gameReleaseType } from '../work-release-cards';
+import { gameReaderEditionPage, gameReaderEntry, type GameReaderReady, type GameStatement } from '../game-reader/model';
 
-const releaseType = 'wd:Q20631656';
 const addOnType = 'wd:Q209163';
 const platformProperty = 'schema:gamePlatform';
 const tierProperties = ['rezics:gameMinimumSystemRequirements', 'rezics:gameRecommendedSystemRequirements'] as const;
@@ -33,30 +26,30 @@ function requirementsEdition(definitions: RequirementDefinitions, type: string):
   return (
     !!properties?.includes(editionProperty) &&
     tierProperties.some((property) => properties.includes(property)) &&
-    isA(definitions, type, releaseType)
+    typeExtends(definitions, type, gameReleaseType)
   );
 }
 
 export function gameRequirementsScope(definitions: RequirementDefinitions, type: string): 'release' | 'work' | null {
   const descriptor = definitions.types[type];
   if (!descriptor) return null;
-  if (isA(definitions, type, releaseType))
+  if (typeExtends(definitions, type, gameReleaseType))
     return tierProperties.some(
       (property) =>
         descriptor.properties.includes(property) && definitions.properties[property]?.datatype === 'wikibase-item',
     )
       ? 'release'
       : null;
-  if (!gameReaderEntry(type, descriptor.bases) && !isA(definitions, type, addOnType)) return null;
+  if (!gameReaderEntry(type, descriptor.bases) && !typeExtends(definitions, type, addOnType)) return null;
   const workLink = definitions.properties[editionProperty];
   if (
     !workLink?.relation?.inverse ||
     workLink.relation.inverse === 'none' ||
-    !workLink.targets?.some((target) => isA(definitions, type, target))
+    !workLink.targets?.some((target) => typeExtends(definitions, type, target))
   )
     return null;
   // The work descriptor includes inverse-link holder types. Their property definitions stay on those holders' pages.
-  return requirementsEdition(definitions, releaseType) ? 'work' : null;
+  return requirementsEdition(definitions, gameReleaseType) ? 'work' : null;
 }
 
 function isUnspoiled(statement: GameStatement): boolean {

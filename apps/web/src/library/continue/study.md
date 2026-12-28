@@ -67,14 +67,14 @@ no locator. No quotation enters storage unless the writer puts it in a question.
   leaves the account bookmark intact. Undo restores the previous question, source, schedule
   and counts for the last edit, grade or removal in the current visit. A conflicting tab
   requires refreshing before another write.
-- Cards belong to the signed-in reader in this browser profile. By default, clearing
-  site data loses them. Deleting a bookmark leaves a removable question with no answer.
+- Cards belong to the signed-in reader. Clearing site data loses local changes
+  that have yet to sync. Deleting a bookmark leaves a removable question with no answer.
 
 ## Sync the study deck
 
-In **Account bookmarks**, open **Study deck → Sync with account** and choose
-**Enable sync** on each trusted browser. You can start with an empty deck. Existing
-questions and schedules join your private account copy. Saved sets, the optional
+In **Account bookmarks**, **Study deck** shows sync status. Signed-in readers
+sync by default and can pause or resume on each device. This includes existing
+questions and schedules for that account. Saved sets, the optional
 review log and an explicit practice pause travel with them. **Show passage** still
 checks the original bookmark. No passage text, search query, open answer, temporary
 selection, held card or Undo travels with the deck.

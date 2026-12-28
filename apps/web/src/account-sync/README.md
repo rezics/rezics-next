@@ -13,7 +13,8 @@ The [feature adapter](types.ts) defines a unit the person can recognize and
 choose between. An ordered menu is one decision. Two observations about
 unrelated passages can be accepted independently. An adapter needs no mounted
 editor. Both the [Settings loader](registry.ts) and the feature call the same
-factory. Load only selected products on **Save and sync** or **Sync now**.
+factory. A signed-in product uses its private store by default. A guest shelf,
+an unscoped backup and an unfinished editor require a separate decision.
 
 - Read the complete account-specific selection. Use stable keys and canonical
   JSON. Reject invalid or partial snapshots. A missing item after a successful
@@ -29,6 +30,22 @@ factory. Load only selected products on **Save and sync** or **Sync now**.
   Merge only changes the product can prove independent. Return undefined
   when the reader needs to choose. A null result represents a removal.
 
+## Open and resume
+
+The [signed-in root](../routes/__root.tsx) starts a [dispatcher](dispatcher.ts)
+for the current reader. Check once after sign-in, on foreground and reconnect,
+and every minute while visible. Coalesce concurrent tabs with a non-blocking
+Web Lock. A browser with every category paused skips this work. A single
+summary returns generation and sequence for existing Website areas. Compare
+that hint with the last completed pass and the marker from local saves.
+A first pass can find an earlier account store even with an empty server.
+
+The summary owns no user data. Never use a missing head to delete local rows.
+A clean, complete reconciliation can advance the local hint. An area with a
+new server write, racing edit or conflict is checked again. Opening a feature
+and **Sync now** both use the journal regardless of hints. A stable conflict
+still needs a user choice in that product or in Settings.
+
 ## A reconciliation pass
 
 The [controller](controller.ts) shares one operation per active account and area
@@ -38,9 +55,9 @@ available. The [server request](request.server.ts) rechecks the subject using
 the current session. [Transport](remote.ts) validates the page and requires
 write access before merging. A private response cannot be reused across viewers.
 
-The [journal](journal.ts) stores the last common value, remote value, revision,
+The [journal](../../../../packages/account-sync/src/journal.ts) stores the last common value, remote value, revision,
 generation, continuation and outstanding batch together. Its stamp prevents a
-second tab from overwriting a newer journal. The [reconciler](reconcile.ts)
+second tab from overwriting a newer journal. The [reconciler](../../../../packages/account-sync/src/reconcile.ts)
 reads through the last remote page before interpreting local absence. Compare
 each side with the common value. On a first pairing, an account tombstone
 opposite a surviving local edit requires review. Apply removals before

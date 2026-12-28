@@ -10,17 +10,19 @@ import { classifyDiscoveryMetadataProducers } from '../../src/search/discovery-r
 import type { Pool } from 'pg';
 import {
   allocateDiscovery,
-  assertDiscoveryCapabilityBinding,
   assertDiscoveryProducerCoverage,
-  type DiscoveryCapabilityBinding,
-  DiscoveryProducerCoverageError,
   SECOND_SCOPE_PUBLIC_METADATA_KINDS,
-  discoveryCapabilityMatches,
   discoveryCapabilityWitnesses,
   DiscoveryPopulationCutChangedError,
   advanceDiscovery,
   DISCOVERY_LIVE_GENERATIONS_SQL,
 } from '../../src/search/generations.ts';
+import {
+  assertDiscoveryCapabilityBinding,
+  type DiscoveryCapabilityBinding,
+  discoveryCapabilityMatches,
+} from '../../src/search/discovery-capability.ts';
+import { DiscoveryProducerCoverageError } from '../../src/search/discovery-errors.ts';
 import type { DiscoveryMetadataProducer } from '../../src/search/discovery-api.ts';
 import type { DiscoveryRegistry } from '../../src/search/discovery.ts';
 import { nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';

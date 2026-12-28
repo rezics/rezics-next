@@ -13,7 +13,7 @@ import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { OPERATIONAL_WORK_COST } from '../history/core/operational-work-budget.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf } from '../route/route.ts';
-import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import type { WorkClient } from '../work/client.ts';
 import { selectedCost, SELECTED_COST } from '../work/selected-runtime-cost.ts';
 import { CANONICAL_SOURCE_WORKFLOW, nativeSourceIdentity, observedBasis } from './canonical-source-store.ts';

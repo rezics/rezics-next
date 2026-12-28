@@ -1,6 +1,6 @@
 # Private annotation and occurrence journal export
 
-[Personal Library export](export.md) owns the canonical v1 format and its complete 22-section inventory.
+[Personal Library export](export.md) owns the canonical v1 format and its complete 23-section inventory.
 This page describes the independent personal facts carried by that stream; it defines no alternate writer or
 historical-format reader.
 

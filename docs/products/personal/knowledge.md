@@ -638,13 +638,14 @@ want to include, then download the .txt file. Keep it private. In Notes, choose
 **Import & export** → **Import files**, review the text and save it as a private memo.
 Copy the comparison address from the memo into your browser to check the sources again.
 
-Choose **Projects on this device → Save as project**. Mark sources **Supports**,
+Open **My projects** when signed in or **Projects on this device** as a guest.
+Choose **Save as project**. Mark sources **Supports**,
 **Challenges** or **Inconclusive** and write a conclusion. Start a **New blank
 project** for a second claim. **Open and check sources** revisits earlier
 judgments. Anyone using this browser while signed out can read guest projects.
 Clearing site data removes [local copies](../../../apps/web/src/knowledge/public-reading.md#keep-projects-on-this-device).
 To [continue on another device](../../../apps/web/src/knowledge/public-reading.md#return-on-another-device),
-enable sync for Research projects in each browser.
+sign in to the same account and check **Research projects** for sync status.
 
 To put your interpretation in a notebook, sign in and review the evidence.
 **Continue in a private note** opens a draft under the first source’s

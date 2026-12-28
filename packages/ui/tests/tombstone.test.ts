@@ -54,7 +54,7 @@ test("the owner's tombstone of a deleted record offers Restore until its restore
 
 test("undoToast(label, onUndo) shows the action's result with an Undo button for a fixed window, calls onUndo once when pressed, and is announced politely to screen readers", async () => {
   const { undoToast } = await import('../src/components/undo-toast.tsx');
-  const { toast } = await import('../src/shadcn/toast.tsx');
+  const { toast } = await import('../src/components/toaster.tsx');
   const events: unknown[] = [];
   const unsubscribe = toast[' subscribe']((event) => events.push(event));
   let calls = 0;

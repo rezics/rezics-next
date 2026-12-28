@@ -7,9 +7,12 @@ import {
   type FilterRelease,
   type OwnerLeaf,
 } from '@rezics/filter';
-import type { FactClause } from './disclosure/check.ts';
-import { isHolderCountRange, type CurrentLeafMatch } from './current-leaf.ts';
+import type { FactClause } from './disclosure/admission.ts';
+import { holdsCurrentStatements, isHolderCountRange, type CurrentLeafMatch } from './current-leaf.ts';
 import type { RelationFacetMatch } from './source.ts';
+
+export type { FactClause };
+export { holdsCurrentStatements };
 
 export function currentRelationProperties(filter: FilterDocument | true, release: FilterRelease): string[] {
   if (filter === true) return [];

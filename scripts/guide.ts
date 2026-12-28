@@ -2,7 +2,13 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadManifest, MANIFEST_PATH, ownedModulesForPaths, productionOwnership } from './architecture-map.ts';
+import {
+  fileRegistrations,
+  loadManifest,
+  MANIFEST_PATH,
+  ownedModulesForPaths,
+  productionOwnership,
+} from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { findJourneys } from './storybook/journeys.ts';
@@ -94,6 +100,7 @@ function ownerContext(path: string, all: boolean) {
     productAreas: 'docs/areas/README.md',
     manifest: MANIFEST_PATH,
     ownershipIssue: production?.issue,
+    registrations: fileRegistrations(manifest, [file]).get(file),
     modules: modules.map(({ id, owner: engineeringOwner, publicEntries, allowedDependencies }) => {
       if (all || publicEntries.length <= 12) return { id, engineeringOwner, publicEntries, allowedDependencies };
       const nearby = publicEntries.filter((entry) => entry.startsWith(parent + '/'));

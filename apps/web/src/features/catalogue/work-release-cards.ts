@@ -3,6 +3,7 @@ import type { SubjectRead, WorkReleaseCard, WorkReleaseCardField, WorkReleaseCar
 import { encodedBytes } from './release-fidelity/encoding';
 
 export const editionProperty = 'schema:exampleOfWork';
+export const gameReleaseType = 'wd:Q20631656';
 const releaseCardLimit = 20;
 const statementId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Statement = SubjectRead['subject']['statements'][string][number];

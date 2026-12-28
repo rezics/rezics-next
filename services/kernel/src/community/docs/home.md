@@ -63,10 +63,10 @@ public Realms and authorized readers of protected Realms use the same protocol. 
 Context for classification. Missing or denied Realms are concealed. Required dependency failures remain typed
 unavailable problems, and optional dependencies retain their disclosed absence or unavailable state.
 
-Accounts owns `member-count.ts` and its `RealmMemberCount = Readonly<{count:number, version:string}>` export.
+Accounts’ [count reader](../member-count-read.ts) exports `RealmMemberCount = Readonly<{count:number, version:string}>`.
 `readRealmMemberCount(client: AccessClient, {realmId, at: AuthoritativeTime})` returns that native current result
-or null when unknown. Content binds this original module at the reader's existing before/final Realm anchors;
-it neither initializes nor maintains counts. The [native source](members.md#current-native-realm-member-count) supplies only covered current results.
+or null when unknown. Content reads the count at both Realm anchors. It leaves initialization and upkeep to Accounts.
+The [native source](members.md#current-native-realm-member-count) supplies only covered current results.
 Source errors and null remain unknown, never zero; a changed final count/version is withheld without retry.
 This registration grants no membership,
 role admission, removal or creator authority.

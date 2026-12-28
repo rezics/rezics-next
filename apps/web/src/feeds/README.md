@@ -42,7 +42,7 @@ can compare the reader’s mark without retaining an article or fetching one for
 The [mark store](issue-marks.ts) uses a compound key of kind, reader fingerprint
 and issue fingerprint. The owner range doubles as the sync journal. A local
 change commits there before notifying account sync. The shared control owns
-per-device consent for this account and area, application data access, retries,
+this account’s per-device setting, application data access, retries,
 tombstones and conflict review. A record carries only the issue fingerprint and
 a reviewed revision fingerprint or `true` for an unknown version. A delete makes
 the issue unread. No lookup of a received key can touch an unindexed mark, a
@@ -65,7 +65,8 @@ and offers reload. Search drafts, the page trail and picks remain in the visit.
 ## Syncing saved letters
 
 Use the separate **Starred** control or the control in a subscribed author’s
-archive. Both sync areas stay active in Reading queue when enabled. The
+archive. Both sync areas start automatically for this reader in Reading queue.
+Pause or resume them independently. The
 [Feedly and Miniflux comparison](../../../../docs/research/product-visits/authorqueue.md#what-the-other-readers-offer)
 informed save-time order, separate commands and a stable second sort key.
 A device sequence cannot establish save order on another device.

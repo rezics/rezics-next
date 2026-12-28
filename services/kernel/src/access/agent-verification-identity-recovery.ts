@@ -9,7 +9,7 @@ import {
   accountIdentityUnavailable,
   publishedAccountIdentityUndo,
   readOriginalAgentIdentityDecision,
-} from './agent-verification-identity.ts';
+} from './agent-verification-identity-original.ts';
 import { agentIdentityMaintenance, tryAccessApplication } from './adapters/bind.ts';
 import type { OriginalAccountAgentIdentity } from '../semantic/access-capabilities.ts';
 import { declareAgentIdentitySource } from '../history/application/index.ts';

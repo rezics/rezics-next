@@ -1,7 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
-import { producerRecoveryExample } from '../src/features/pages/producer-history-reading/examples';
+import { producerRecoveryExample } from '../src/kernel/fake/producer-history-recovery';
 import { producerHistoryFixture, producerStudioId } from '../src/kernel/fake/producer-history';
 import { organizationHistoryVisitReturnFragment } from '../src/features/pages/subject-visit-navigation';
 import { candidateContext, type Candidate } from '../src/subject/candidates';

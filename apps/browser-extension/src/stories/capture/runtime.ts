@@ -27,7 +27,7 @@ interface Options {
 }
 
 export function createCapture(record: (message: string) => void, options: Options = {}): CaptureServices {
-  const { readPage, locate, pickField } = options.tab ?? createTab();
+  const { readFicTab, readPage, locate, pickField } = options.tab ?? createTab();
   const clips = new Map((options.clips ?? saved).map((clip) => [clip.id, clip]));
   const selections = new Map<string, KeptHighlights>();
   const sets = new Map((options.sets ?? []).map((set) => [set.key, set]));
@@ -41,6 +41,7 @@ export function createCapture(record: (message: string) => void, options: Option
     return false;
   }
   return {
+    readFicTab,
     readPage,
     readerSize: () => size,
     saveReaderSize(value) {

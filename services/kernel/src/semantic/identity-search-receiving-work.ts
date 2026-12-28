@@ -6,7 +6,7 @@ import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { withCompiledCommandControls, withSingleCommandAttempt } from '../command/command.ts';
 import type { WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
-import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-source-work.ts';
+import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-native-work.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type { NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import {

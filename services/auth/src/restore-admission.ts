@@ -1,11 +1,9 @@
 import { NATIVE_PHASE_END } from './erasure-role-upgrade.ts';
 import type {
-  AuthErasureBarrier,
   AuthErasureObligation,
   AuthErasureObligationCut,
   AuthErasureObligationCursor,
   AuthErasureObligationPage,
-  AuthErasureObligationPorts,
   AuthErasureObligationVerification,
 } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
@@ -14,214 +12,31 @@ import { nativeErasurePage } from './erasure-native.ts';
 import { erasureHistoryPage } from './erasure-history.ts';
 import { installNativeRoleCoverage, reconcileNativeRoleCoveragePage } from './erasure-coverage.ts';
 import type { NativeConsumerRuntime } from './erasure-consumers.ts';
-import type { AuthErasureLivePorts, AuthErasureLiveReceiver } from '@rezics/auth-contract';
-import type { KindConsentInvalidationReceiver } from '@rezics/auth-contract';
-import { reconcileRestoredAuthPage, stageRestoredAuthLive, restoreDatabaseWithin } from './restore-live.ts';
+import { stageRestoredAuthLive } from './restore-live.ts';
+import {
+  bindInventory,
+  exactObligation,
+  fail,
+  importProgress,
+  inventoryFor,
+  key,
+  ordinal,
+  restoreDatabaseWithin,
+  sourceCall,
+  sourcePoint,
+  type AuthRestoredGeneration,
+  type AuthRestorePendingCode,
+  type Pending,
+} from './restore-progress.ts';
 
-export type AuthRestorePendingCode =
-  | 'database-owner-unavailable'
-  | 'restore-lineage-unavailable'
-  | 'restore-lineage-mismatch'
-  | 'original-progress-unavailable'
-  | 'original-progress-mismatch'
-  | 'source-authority-unavailable'
-  | 'source-consumer-pending'
-  | 'source-live-handoff-pending'
-  | 'native-replay-pending'
-  | 'receiving-closure-pending'
-  | 'external-owner-pending';
-
-export class AuthRestoreAdmissionError extends Error {
-  override readonly name = 'AuthRestoreAdmissionError';
-  constructor(readonly code: AuthRestorePendingCode) {
-    super(`Auth restored generation admission closed: ${code}`);
-  }
-}
-
-/** Database-owner evidence, not an assertion of physical deletion. Each identity
- * names existing inventory/recovery records. There are no generated defaults.
- * The owner must verify these against the actual connected restored database,
- * its isolated inventory entry and the independently recovered committed tail.
- */
-export interface AuthRestoreInventory {
-  generation: string;
-  databaseIdentity: string;
-  inventoryEntry: string;
-  inventoryVersion: string;
-  sourceCluster: string;
-  sourceTimeline: string;
-  sourceLineage: string;
-  capturePoint: string;
-  committedNativeTail: string;
-}
-
-/** Auth's recovered native row, not a Source feed declaration. The route/T are
- * the original binding recovered by the database owner. Only the independent
- * Access owner can establish their CURRENT authority or sealed feed boundary.
- */
-export interface AuthRestoreNativeProgress {
-  source: AuthErasureBarrier & { route: number };
-  originalNativeId: string;
-  checkpoint: string;
-  floor: number;
-  acceptedAt: string;
-  applicable: boolean;
-  userDeletion:
-    | { state: 'never-established' }
-    | { state: 'established'; deletedAt: string; consentDueAt: string; consentCompletedAt: string | null };
-  consumer:
-    | { state: 'pending' }
-    | {
-        state: 'accepted';
-        workflowId: string;
-        continuationId: string;
-        receiptId: string;
-        acceptedAt: string;
-        dischargedAt: string | null;
-        publishedAt: string | null;
-      };
-}
-
-/** Trusted database/deployment composition. No implementation is installed in
- * this repository. Implementations use genuine PostgreSQL recovery/inventory,
- * including the committed tail beyond the old snapshot; a caller flag, an old
- * row's absence or a current timestamp cannot implement either method.
- * Neither method runs inside an Auth transaction or receives a kernel pool.
- */
-export interface AuthRestoreDatabaseOwner {
-  verifyRestoredDatabase(input: {
-    database: Pool;
-    generation: string;
-    deadline?: number | undefined;
-  }): Promise<AuthRestoreInventory | { pending: 'restore-lineage-unavailable' | 'restore-lineage-mismatch' }>;
-  recoverCommittedNativeProgress(input: {
-    inventory: AuthRestoreInventory;
-    accountId: string;
-    deadline?: number | undefined;
-  }): Promise<AuthRestoreNativeProgress | { pending: 'original-progress-unavailable' }>;
-}
-
-export interface AuthRestoredGeneration {
-  /** Fixed native control operations; neither inventory nor live enrollment installs custody. */
-  receiving?: Partial<import('@rezics/auth-contract').AuthReceivingClosurePorts>;
-  kind: 'RESTORED';
-  generation: string;
-  databaseOwner?: AuthRestoreDatabaseOwner;
-  /** Fixed native Access capability, supplied by trusted service/host composition.
-   * No kernel pool or runtime request field crosses this boundary. */
-  obligations?: AuthErasureObligationPorts;
-  /** Trusted composition binds the original native Source factory to this exact
-   * verified receiver. This is not a request or a readiness callback. */
-  live?: (receiver: AuthErasureLiveReceiver) => AuthErasureLivePorts;
-  /** Native same-home Kind invalidation receiver required before restored Auth
-   * admissions can reopen when the restored image contains enrolled consumers. */
-  kindConsentReceiver?: KindConsentInvalidationReceiver;
-}
-
-function fail(code: AuthRestorePendingCode): never {
-  throw new AuthRestoreAdmissionError(code);
-}
-const key = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && Buffer.byteLength(value) <= 1024;
-const timestamp = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && Buffer.byteLength(value) <= 64 && Number.isFinite(Date.parse(value));
-const instant = (value: Date | string | null) => (value === null ? null : new Date(value).getTime());
-
-/** A timeout can refuse work, never certify authority. Late owner replies are
- * ignored; no Auth checkout is held while these trusted reads are outstanding. */
-async function boundedRead<T>(
-  deadline: number | undefined,
-  read: () => Promise<T>,
-  pending: AuthRestorePendingCode,
-): Promise<T> {
-  if (deadline === undefined) return read();
-  if (Date.now() >= deadline) fail(pending);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      read(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new AuthRestoreAdmissionError(pending)), Math.max(1, deadline - Date.now()));
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export async function inventoryFor(
-  database: Pool,
-  restored: AuthRestoredGeneration,
-  deadline?: number,
-): Promise<AuthRestoreInventory> {
-  if (restored.kind !== 'RESTORED' || !key(restored.generation)) fail('restore-lineage-mismatch');
-  // NULL inventory records only the declaration, never verified backup evidence.
-  // Failed native recovery must also keep later construction closed by omission.
-  await restoreDatabaseWithin(database, deadline ?? Date.now() + 5000).query(
-    'INSERT INTO auth_restore_generation(generation) VALUES ($1) ON CONFLICT DO NOTHING',
-    [restored.generation],
-  );
-  if (!restored.databaseOwner) fail('database-owner-unavailable');
-  let result: Awaited<ReturnType<AuthRestoreDatabaseOwner['verifyRestoredDatabase']>>;
-  try {
-    result = await boundedRead(
-      deadline,
-      () => restored.databaseOwner!.verifyRestoredDatabase({ database, generation: restored.generation, deadline }),
-      'restore-lineage-unavailable',
-    );
-  } catch {
-    return fail('restore-lineage-unavailable');
-  }
-  if (!result || typeof result !== 'object') fail('restore-lineage-unavailable');
-  if ('pending' in result) fail(result.pending);
-  if (
-    result.generation !== restored.generation ||
-    ![
-      result.generation,
-      result.databaseIdentity,
-      result.inventoryEntry,
-      result.inventoryVersion,
-      result.sourceCluster,
-      result.sourceTimeline,
-      result.sourceLineage,
-      result.capturePoint,
-      result.committedNativeTail,
-    ].every(key)
-  )
-    fail('restore-lineage-mismatch');
-  // Keep only the nonsecret contract fields, not an owner's extra record fields.
-  return {
-    generation: result.generation,
-    databaseIdentity: result.databaseIdentity,
-    inventoryEntry: result.inventoryEntry,
-    inventoryVersion: result.inventoryVersion,
-    sourceCluster: result.sourceCluster,
-    sourceTimeline: result.sourceTimeline,
-    sourceLineage: result.sourceLineage,
-    capturePoint: result.capturePoint,
-    committedNativeTail: result.committedNativeTail,
-  };
-}
-
-export async function bindInventory(database: Pool, inventory: AuthRestoreInventory) {
-  // A single exact identity; this is NOT a backup catalogue or physical proof.
-  const result = await database.query(
-    `INSERT INTO auth_restore_generation(generation,inventory) VALUES ($1,$2::jsonb)
-     ON CONFLICT(generation) DO UPDATE SET inventory=EXCLUDED.inventory
-     WHERE auth_restore_generation.inventory IS NULL OR auth_restore_generation.inventory=EXCLUDED.inventory RETURNING generation`,
-    [inventory.generation, JSON.stringify(inventory)],
-  );
-  if (!result.rowCount) fail('restore-lineage-mismatch');
-  const live = await database.query(
-    `INSERT INTO auth_restore_live_generation(generation,inventory,source_cut_id)
-     SELECT generation,inventory,source_cut_id FROM auth_restore_generation WHERE generation=$1
-     ON CONFLICT(generation) DO UPDATE SET generation=EXCLUDED.generation
-     WHERE auth_restore_live_generation.inventory=EXCLUDED.inventory
-     AND auth_restore_live_generation.source_cut_id=EXCLUDED.source_cut_id RETURNING generation`,
-    [inventory.generation],
-  );
-  if (!live.rowCount) fail('restore-lineage-mismatch');
-}
+export {
+  AuthRestoreAdmissionError,
+  type AuthRestoredGeneration,
+  type AuthRestoreDatabaseOwner,
+  type AuthRestoreInventory,
+  type AuthRestoreNativeProgress,
+  type AuthRestorePendingCode,
+} from './restore-progress.ts';
 
 /** Recovery/import proceeds independently of Source availability. It never
  * registers a new Source consumer, renews an approval or discharges a root.
@@ -237,290 +52,6 @@ export async function importRestoredAuthProgress(
   if (!key(accountId)) fail('original-progress-mismatch');
   const obligation = restored.obligations ? await sourcePoint(restored.obligations, accountId, deadline) : undefined;
   return importProgress(database, restored, inventory, accountId, obligation, deadline);
-}
-
-export async function importProgress(
-  database: Pool,
-  restored: AuthRestoredGeneration,
-  inventory: AuthRestoreInventory,
-  accountId: string,
-  obligation?: AuthErasureObligation,
-  deadline?: number,
-): Promise<string> {
-  let progress: Awaited<ReturnType<AuthRestoreDatabaseOwner['recoverCommittedNativeProgress']>>;
-  try {
-    progress = await boundedRead(
-      deadline,
-      () => restored.databaseOwner!.recoverCommittedNativeProgress({ inventory, accountId, deadline }),
-      'original-progress-unavailable',
-    );
-  } catch {
-    return fail('original-progress-unavailable');
-  }
-  if (!progress || typeof progress !== 'object') fail('original-progress-unavailable');
-  if ('pending' in progress) fail(progress.pending);
-  progress = normalizeProgress(progress, accountId);
-  if (deadline !== undefined && Date.now() >= deadline) fail('source-consumer-pending');
-  if (
-    obligation &&
-    (progress.source.route !== obligation.route ||
-      progress.source.version !== obligation.version ||
-      progress.source.at !== obligation.at ||
-      String(progress.floor) !== obligation.minimumAuthnEpoch)
-  )
-    fail('original-progress-mismatch');
-  const receiving = restored.receiving;
-  if (!receiving?.invalidateAuthReceivingClosure || !receiving.registerAuthReceivingClosure)
-    fail('receiving-closure-pending');
-  const receivingDeadline = deadline ?? Date.now() + 5000;
-  if (
-    !(await receiving.invalidateAuthReceivingClosure({
-      partition: Math.floor(progress.source.route / 16),
-      restoreGeneration: restored.generation,
-      deadline: receivingDeadline,
-    }))
-  )
-    fail('receiving-closure-pending');
-  const registration = await receiving.registerAuthReceivingClosure({
-    barrier: {
-      accountId: progress.source.accountId,
-      version: progress.source.version,
-      at: progress.source.at,
-    },
-    deadline: receivingDeadline,
-  });
-  if (
-    registration.state !== 'bound' ||
-    registration.binding.restoreGeneration !== restored.generation ||
-    registration.binding.databaseIdentity !== inventory.databaseIdentity
-  )
-    fail('receiving-closure-pending');
-  await bindInventory(database, inventory);
-  // ALL owner reads have completed before this checkout. There is no foreign
-  // call, wait or SDK recovery while holding a native producer lock.
-  const connection = await database.connect();
-  try {
-    await connection.query('BEGIN');
-    if (deadline !== undefined) {
-      if (Date.now() >= deadline) fail('source-consumer-pending');
-      await connection.query("SELECT set_config('statement_timeout',$1,true),set_config('lock_timeout',$1,true)", [
-        String(Math.max(1, deadline - Date.now())),
-      ]);
-    }
-    await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-erasure:${accountId}`]);
-    const source = progress.source;
-    const deletion = progress.userDeletion.state === 'established' ? progress.userDeletion : null;
-    const consumer = progress.consumer.state === 'accepted' ? progress.consumer : null;
-    const previous = (
-      await connection.query(
-        `SELECT *,accepted_at=$2::timestamptz AS accepted_matches,
-       (user_deleted_at IS NULL OR user_deleted_at=$3::timestamptz) AS deletion_matches,
-       (consent_due_at IS NULL OR consent_due_at=$4::timestamptz) AS due_matches,
-       (consent_completed_at IS NULL OR consent_completed_at=$5::timestamptz) AS consent_matches,
-       (source_accepted_at IS NULL OR source_accepted_at=$6::timestamptz) AS source_accepted_matches,
-       (source_discharged_at IS NULL OR source_discharged_at=$7::timestamptz) AS discharged_matches,
-       (source_published_at IS NULL OR source_published_at=$8::timestamptz) AS published_matches
-       FROM auth_erasure WHERE account_id=$1 FOR UPDATE`,
-        [
-          accountId,
-          progress.acceptedAt,
-          deletion?.deletedAt ?? null,
-          deletion?.consentDueAt ?? null,
-          deletion?.consentCompletedAt ?? null,
-          consumer?.acceptedAt ?? null,
-          consumer?.dischargedAt ?? null,
-          consumer?.publishedAt ?? null,
-        ],
-      )
-    ).rows[0];
-    if (previous) {
-      const imported = await connection.query<{ matches: boolean }>(
-        `SELECT original_progress=$3::jsonb AS matches FROM auth_restore_replay
-         WHERE generation=$1 AND obligation_id=$2 FOR UPDATE`,
-        [restored.generation, previous.id, JSON.stringify(progress)],
-      );
-      if (imported.rows[0]) {
-        if (!imported.rows[0].matches) fail('original-progress-mismatch');
-        if (obligation) {
-          const bound = await connection.query(
-            `UPDATE auth_restore_replay SET source_obligation=$3::jsonb
-             WHERE generation=$1 AND obligation_id=$2
-             AND (source_obligation IS NULL OR source_obligation=$3::jsonb) RETURNING obligation_id`,
-            [restored.generation, previous.id, JSON.stringify(obligation)],
-          );
-          if (!bound.rowCount) fail('original-progress-mismatch');
-        }
-        // Local native work may since have established its first cutoff or
-        // published its genuine consumer proof. Never overwrite that progress
-        // with the immutable evidence captured at the start of this generation.
-        await connection.query(
-          `INSERT INTO auth_restore_live_work(generation,obligation_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,
-          [restored.generation, previous.id],
-        );
-        await connection.query('COMMIT');
-        return previous.id;
-      }
-    }
-    if (
-      previous &&
-      (previous.barrier !== progress.floor ||
-        (previous.kernel_at !== null &&
-          (previous.kernel_at !== source.at || previous.kernel_version !== source.version)) ||
-        (previous.source_route !== null && previous.source_route !== source.route) ||
-        (previous.original_native_id !== null && previous.original_native_id !== progress.originalNativeId) ||
-        !previous.accepted_matches ||
-        (previous.user_deleted_at !== null && !previous.deletion_matches) ||
-        (previous.consent_due_at !== null && !previous.due_matches) ||
-        (previous.consent_completed_at !== null && !previous.consent_matches) ||
-        (previous.source_accepted_at !== null &&
-          (!consumer ||
-            previous.source_workflow_id !== consumer.workflowId ||
-            previous.source_continuation_id !== consumer.continuationId ||
-            previous.source_receipt_id !== consumer.receiptId ||
-            !previous.source_accepted_matches)) ||
-        (previous.source_discharged_at !== null && !previous.discharged_matches) ||
-        (previous.source_published_at !== null && !previous.published_matches))
-    )
-      fail('original-progress-mismatch');
-    const row = (
-      await connection.query<{ id: string }>(
-        `INSERT INTO auth_erasure(account_id,barrier,version,applicable,kernel_version,kernel_at,
-          source_route,original_native_id,accepted_at,user_deleted_at,consent_due_at,consent_completed_at,
-          source_workflow_id,source_continuation_id,source_receipt_id,source_accepted_at,source_discharged_at,source_published_at)
-         VALUES ($1,$2,1,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-         ON CONFLICT(account_id) DO UPDATE SET applicable=auth_erasure.applicable OR EXCLUDED.applicable,
-          kernel_version=EXCLUDED.kernel_version,kernel_at=EXCLUDED.kernel_at,source_route=EXCLUDED.source_route,
-          original_native_id=EXCLUDED.original_native_id,
-          user_deleted_at=COALESCE(auth_erasure.user_deleted_at,EXCLUDED.user_deleted_at),
-          consent_due_at=COALESCE(auth_erasure.consent_due_at,EXCLUDED.consent_due_at),
-          consent_completed_at=COALESCE(auth_erasure.consent_completed_at,EXCLUDED.consent_completed_at),
-          source_workflow_id=EXCLUDED.source_workflow_id,source_continuation_id=EXCLUDED.source_continuation_id,
-          source_receipt_id=EXCLUDED.source_receipt_id,source_accepted_at=EXCLUDED.source_accepted_at,
-          source_discharged_at=EXCLUDED.source_discharged_at,source_published_at=EXCLUDED.source_published_at
-         RETURNING id`,
-        [
-          accountId,
-          progress.floor,
-          progress.applicable,
-          source.version,
-          source.at,
-          source.route,
-          progress.originalNativeId,
-          progress.acceptedAt,
-          deletion?.deletedAt ?? null,
-          deletion?.consentDueAt ?? null,
-          deletion?.consentCompletedAt ?? null,
-          consumer?.workflowId ?? null,
-          consumer?.continuationId ?? null,
-          consumer?.receiptId ?? null,
-          consumer?.acceptedAt ?? null,
-          consumer?.dischargedAt ?? null,
-          consumer?.publishedAt ?? null,
-        ],
-      )
-    ).rows[0]!;
-    // The original Auth evidence is immutable within this restore generation.
-    // New generations get a fresh native cursor even when the old one completed.
-    const replay = await connection.query(
-      `INSERT INTO auth_restore_replay(generation,obligation_id,original_progress,source_obligation)
-       VALUES ($1,$2,$3::jsonb,$4::jsonb) ON CONFLICT(generation,obligation_id)
-       DO UPDATE SET generation=EXCLUDED.generation
-       WHERE auth_restore_replay.original_progress=EXCLUDED.original_progress RETURNING obligation_id`,
-      [restored.generation, row.id, JSON.stringify(progress), obligation ? JSON.stringify(obligation) : null],
-    );
-    if (!replay.rowCount) fail('original-progress-mismatch');
-    await connection.query(
-      `INSERT INTO auth_restore_live_work(generation,obligation_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,
-      [restored.generation, row.id],
-    );
-    await connection.query('COMMIT');
-    return row.id;
-  } catch (error) {
-    await connection.query('ROLLBACK');
-    throw error;
-  } finally {
-    connection.release();
-  }
-}
-
-function normalizeProgress(progress: AuthRestoreNativeProgress, accountId: string): AuthRestoreNativeProgress {
-  const source = progress.source;
-  if (
-    !source ||
-    source.accountId !== accountId ||
-    !Number.isInteger(source.route) ||
-    source.route < 0 ||
-    source.route > 65535 ||
-    !Number.isSafeInteger(source.version) ||
-    source.version < 1 ||
-    source.version > 2147483647 ||
-    !key(source.at) ||
-    Buffer.byteLength(source.at) > 64 ||
-    !timestamp(source.at) ||
-    !key(progress.originalNativeId) ||
-    !key(progress.checkpoint) ||
-    !Number.isSafeInteger(progress.floor) ||
-    progress.floor < 0 ||
-    progress.floor > 2147483647 ||
-    !timestamp(progress.acceptedAt) ||
-    typeof progress.applicable !== 'boolean'
-  )
-    fail('original-progress-mismatch');
-  const deletion = progress.userDeletion;
-  if (!deletion || !['established', 'never-established'].includes(deletion.state))
-    fail('original-progress-unavailable');
-  if (
-    deletion.state === 'established' &&
-    (!timestamp(deletion.deletedAt) ||
-      !timestamp(deletion.consentDueAt) ||
-      instant(deletion.consentDueAt)! - instant(deletion.deletedAt)! < 309_000 ||
-      instant(deletion.consentDueAt)! - instant(deletion.deletedAt)! > 310_000 ||
-      (deletion.consentCompletedAt !== null &&
-        (!timestamp(deletion.consentCompletedAt) ||
-          instant(deletion.consentCompletedAt)! < instant(deletion.consentDueAt)!)))
-  )
-    fail('original-progress-mismatch');
-  const consumer = progress.consumer;
-  if (!consumer || !['pending', 'accepted'].includes(consumer.state)) fail('original-progress-unavailable');
-  if (
-    consumer.state === 'accepted' &&
-    (![consumer.workflowId, consumer.continuationId, consumer.receiptId].every(key) ||
-      !timestamp(consumer.acceptedAt) ||
-      (consumer.dischargedAt !== null && !timestamp(consumer.dischargedAt)) ||
-      (consumer.publishedAt !== null && (!consumer.dischargedAt || !timestamp(consumer.publishedAt))))
-  )
-    fail('original-progress-mismatch');
-  const selected: AuthRestoreNativeProgress = {
-    source: { accountId: source.accountId, route: source.route, version: source.version, at: source.at },
-    originalNativeId: progress.originalNativeId,
-    checkpoint: progress.checkpoint,
-    floor: progress.floor,
-    acceptedAt: progress.acceptedAt,
-    applicable: progress.applicable,
-    userDeletion:
-      deletion.state === 'established'
-        ? {
-            state: 'established',
-            deletedAt: deletion.deletedAt,
-            consentDueAt: deletion.consentDueAt,
-            consentCompletedAt: deletion.consentCompletedAt,
-          }
-        : { state: 'never-established' },
-    consumer:
-      consumer.state === 'accepted'
-        ? {
-            state: 'accepted',
-            workflowId: consumer.workflowId,
-            continuationId: consumer.continuationId,
-            receiptId: consumer.receiptId,
-            acceptedAt: consumer.acceptedAt,
-            dischargedAt: consumer.dischargedAt,
-            publishedAt: consumer.publishedAt,
-          }
-        : { state: 'pending' },
-  };
-  if (Buffer.byteLength(JSON.stringify(selected)) > 16384) fail('original-progress-mismatch');
-  return selected;
 }
 
 /** One existing native page, then (on a later invocation) one shared-copy page.
@@ -596,7 +127,7 @@ export async function replayRestoredAuthPage(
 /** One unit of the existing native deployment classifier, also needed when
  * the original Source cut contains no account obligations. Caller has verified
  * and bound this generation before invoking it. */
-export async function reconcileRestoredAuthCoverage(
+async function reconcileRestoredAuthCoverage(
   database: Pool,
   restored: AuthRestoredGeneration,
 ): Promise<boolean> {
@@ -641,11 +172,6 @@ export async function reconcileRestoredAuthCoverage(
   return false;
 }
 
-/** Canonical native integer domains, checked as strings before conversion. */
-const ordinal = (value: unknown): value is string =>
-  typeof value === 'string' && /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n;
-const floor = (value: unknown): value is string =>
-  typeof value === 'string' && /^(0|[1-9][0-9]{0,9})$/.test(value) && BigInt(value) <= 2147483647n;
 const partition = (value: number) => Number.isInteger(value) && value >= 0 && value < 4096;
 function validCursor(value: AuthErasureObligationCursor): boolean {
   return !!value && partition(value.partition) && ordinal(value.afterOrdinal);
@@ -663,54 +189,8 @@ function validCut(cut: AuthErasureObligationCut, cutId: string): boolean {
     cut.sealedPartitions <= 4096
   );
 }
-export function exactObligation(value: AuthErasureObligation): AuthErasureObligation {
-  if (
-    !value ||
-    !Number.isInteger(value.route) ||
-    value.route < 0 ||
-    value.route > 65535 ||
-    !key(value.accountId) ||
-    !Number.isInteger(value.version) ||
-    value.version < 1 ||
-    value.version > 2147483647 ||
-    !timestamp(value.at) ||
-    !floor(value.minimumAuthnEpoch) ||
-    !key(value.receiptId) ||
-    !ordinal(value.ordinal) ||
-    value.ordinal === '0' ||
-    Buffer.byteLength(JSON.stringify(value)) > 1024
-  )
-    fail('original-progress-mismatch');
-  return {
-    route: value.route,
-    accountId: value.accountId,
-    version: value.version,
-    at: value.at,
-    minimumAuthnEpoch: value.minimumAuthnEpoch,
-    receiptId: value.receiptId,
-    ordinal: value.ordinal,
-  };
-}
 const sameObligation = (a: AuthErasureObligation, b: AuthErasureObligation) =>
   JSON.stringify(exactObligation(a)) === JSON.stringify(exactObligation(b));
-export async function sourceCall<T>(deadline: number, call: () => Promise<T>): Promise<T> {
-  if (Date.now() >= deadline) fail('source-consumer-pending');
-  try {
-    const result = await boundedRead(deadline, call, 'source-consumer-pending');
-    if (Date.now() >= deadline) fail('source-consumer-pending');
-    return result;
-  } catch (error) {
-    if (error instanceof AuthRestoreAdmissionError) throw error;
-    return fail('source-authority-unavailable');
-  }
-}
-export async function sourcePoint(ports: AuthErasureObligationPorts, accountId: string, deadline: number) {
-  const point = await sourceCall(deadline, () => ports.readAuthErasureObligation({ accountId, deadline }));
-  if (!point || point.state !== 'ready') fail('source-consumer-pending');
-  const obligation = exactObligation(point.obligation);
-  if (obligation.accountId !== accountId) fail('original-progress-mismatch');
-  return obligation;
-}
 
 type SourceCheckpoint = {
   source_cut_id: string;
@@ -905,6 +385,127 @@ async function checkpointVerification(
   } finally {
     client.release();
   }
+}
+
+/** Isolated scheduling alternates Source and existing native replay durably.
+ * No SDK/service/issuer is constructed. A restart resumes this generation's turn
+ * and indexed native key; a held native consumer cannot starve other accounts. */
+export async function reconcileRestoredAuthPage(
+  database: Pool,
+  restored: AuthRestoredGeneration,
+  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
+): Promise<Pending> {
+  const deadline = Date.now() + 5000;
+  const local = restoreDatabaseWithin(database, deadline);
+  const turn = (
+    await local.query<{ turn: number; replay_after: string }>(
+      `UPDATE auth_restore_live_generation SET reconcile_turn=1-reconcile_turn WHERE generation=$1
+     RETURNING 1-reconcile_turn AS turn,replay_after`,
+      [restored.generation],
+    )
+  ).rows[0];
+  if (!turn || turn.turn === 0) return stageRestoredAuthObligations(database, restored, deadline);
+  const inventory = await inventoryFor(database, restored, deadline);
+  await bindInventory(local, inventory);
+  if (await attachOriginalReplayPage(local, restored.generation))
+    return sourceBoundary(local, restored, { pending: 'native-replay-pending' });
+  const select = (after: string) =>
+    local.query<{ obligation_id: string }>(
+      `SELECT obligation_id FROM auth_restore_live_work WHERE generation=$1 AND obligation_id>$2
+     AND state<>'external' ORDER BY obligation_id LIMIT 1`,
+      [restored.generation, after],
+    );
+  const row = (await select(turn.replay_after)).rows[0] ?? (await select('0')).rows[0];
+  if (!row) {
+    if (await reconcileRestoredAuthCoverage(local, restored))
+      return sourceBoundary(local, restored, { pending: 'native-replay-pending' });
+    return stageRestoredAuthObligations(database, restored, deadline);
+  }
+  await local.query('UPDATE auth_restore_live_generation SET replay_after=$2 WHERE generation=$1', [
+    restored.generation,
+    row.obligation_id,
+  ]);
+  const result = await replayRestoredAuthPage(
+    database,
+    restored,
+    row.obligation_id,
+    undefined,
+    deadline,
+    emailChangeDelivery,
+  );
+  await local.query(
+    `UPDATE auth_restore_live_work SET state=CASE WHEN r.phase<>${NATIVE_PHASE_END} THEN 'native' WHEN r.copies_completed_at IS NOT NULL THEN 'external'
+     WHEN r.native_completed_at IS NOT NULL AND r.consent_completed_at IS NOT NULL THEN 'receiving' ELSE 'native' END
+     FROM auth_restore_replay r WHERE auth_restore_live_work.generation=$1 AND auth_restore_live_work.obligation_id=$2
+     AND r.generation=$1 AND r.obligation_id=$2`,
+    [restored.generation, row.obligation_id],
+  );
+  return sourceBoundary(local, restored, result);
+}
+
+/** Earlier restored-generation consumers already imported genuine immutable
+ * progress. Attach at most 48 existing primary keys, rather than discovering
+ * that work through an unindexed pending scan or treating an empty NEW queue as
+ * native completion. Later imports enqueue in their original transaction. */
+async function attachOriginalReplayPage(database: Pool, generation: string): Promise<boolean> {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    const state = (
+      await client.query<{ replay_inventory_after: string; replay_inventory_complete: boolean }>(
+        'SELECT replay_inventory_after,replay_inventory_complete FROM auth_restore_live_generation WHERE generation=$1 FOR UPDATE',
+        [generation],
+      )
+    ).rows[0]!;
+    if (state.replay_inventory_complete) {
+      await client.query('COMMIT');
+      return false;
+    }
+    const rows = (
+      await client.query<{ obligation_id: string; state: string }>(
+        `SELECT obligation_id,CASE WHEN phase<>${NATIVE_PHASE_END} THEN 'native' WHEN copies_completed_at IS NOT NULL THEN 'external'
+       WHEN native_completed_at IS NOT NULL AND consent_completed_at IS NOT NULL THEN 'receiving' ELSE 'native' END AS state
+       FROM auth_restore_replay WHERE generation=$1 AND obligation_id>$2 ORDER BY obligation_id LIMIT 48`,
+        [generation, state.replay_inventory_after],
+      )
+    ).rows;
+    if (rows.length)
+      await client.query(
+        `INSERT INTO auth_restore_live_work(generation,obligation_id,state)
+       SELECT $1,id,state FROM unnest($2::bigint[],$3::text[]) AS old(id,state) WHERE true ON CONFLICT DO NOTHING`,
+        [generation, rows.map((row) => row.obligation_id), rows.map((row) => row.state)],
+      );
+    await client.query(
+      `UPDATE auth_restore_live_generation SET replay_inventory_after=$2,replay_inventory_complete=$3 WHERE generation=$1`,
+      [generation, rows.at(-1)?.obligation_id ?? state.replay_inventory_after, rows.length < 48],
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function sourceBoundary(local: Pool, restored: AuthRestoredGeneration, result: Pending): Promise<Pending> {
+  const source = (
+    await local.query<{ source_cursor: unknown; source_verify_partition: number }>(
+      'SELECT source_cursor,source_verify_partition FROM auth_restore_generation WHERE generation=$1',
+      [restored.generation],
+    )
+  ).rows[0]!;
+  if (source.source_cursor !== null || source.source_verify_partition !== 4096)
+    return { pending: 'source-consumer-pending' };
+  const live = (
+    await local.query<{ live_verified_partitions: number }>(
+      'SELECT live_verified_partitions FROM auth_restore_live_generation WHERE generation=$1',
+      [restored.generation],
+    )
+  ).rows[0]!;
+  if (!restored.live || live.live_verified_partitions !== 4096) return { pending: 'source-live-handoff-pending' };
+  return result;
 }
 
 /** Admission precedes handler/issuer/SDK/maintenance construction. Native Source

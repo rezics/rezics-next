@@ -5,7 +5,7 @@ import type { Population } from '../support/growth.ts';
 import { checkGrowth, seed } from '../support/growth.ts';
 import { newId } from '../../src/route/route.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
-import { readRealmMemberCount } from '../../src/community/member-count.ts';
+import { readRealmMemberCount } from '../../src/community/member-count-read.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import {

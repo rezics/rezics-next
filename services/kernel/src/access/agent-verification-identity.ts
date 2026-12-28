@@ -2,9 +2,18 @@ import { agentIdentityMaintenance } from './adapters/bind.ts';
 import {
   acceptTechnicalSource,
   verifyTechnicalSource,
+  readAccountIdentitySource,
   readAccountIdentityTechnicalSource,
 } from './agent-verification-identity-retention.ts';
-export { readAccountIdentityTechnicalSource };
+import {
+  accountIdentityUnavailable,
+  accountRoute,
+  keyOf,
+  requireOriginalAccountIdentity,
+  type AccountIdentitySource,
+  type AccountReceipt,
+  type Source,
+} from './agent-verification-identity-original.ts';
 import type { IdentitySourceConsumerReference } from '../semantic/identity-source-consumer-custody.ts';
 import { cappedDeadlineFor, deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 /** Access-owned source history. These helpers are internal to the native identity bridge. */
@@ -12,10 +21,8 @@ import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
 import {
-  authoritativeTimeValue,
   currentCommand,
   noEffect,
-  currentCommandResources,
   currentCommandReceipt,
   DEFAULT_REQUEST_DEADLINE_MS,
   type CommandTransaction,
@@ -25,21 +32,29 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import type {
   IdentityNativeReceipt,
   IdentityAdmissionInput,
-  IdentityIntent,
   IdentityJobRef,
-  IdentityReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IdentityEpochStoreError } from '../semantic/contract/index.ts';
 import insert from './agent-verification-identity-insert.sql';
-import read from './agent-verification-identity-read.sql';
 import {
   recoverMissingAccountIdentitySource,
   originalRecoveredAccountIdentitySource,
 } from './agent-verification-identity-recovery.ts';
 import { declareAgentIdentitySource, recordAgentIdentityWorkSource } from '../history/application/index.ts';
 import { type AgentIdentitySourceKey } from '../history/contract/index.ts';
-import { ACCOUNT_IDENTITY_FENCE_SQL } from './agent-verification-identity-literals.ts';
-import { ACCOUNT_IDENTITY_SOURCE_DECLARATION, accountIdentityNativeStep } from './agent-verification-identity-work.ts';
+
+export {
+  accountIdentityUnavailable,
+  readAccountIdentitySource,
+  readAccountIdentityTechnicalSource,
+  type AccountIdentitySource,
+};
+export {
+  assertOriginalAgentIdentityDecision,
+  publishedAccountIdentityUndo,
+  readOriginalAgentIdentityDecision,
+  type OriginalAgentIdentityDecision,
+} from './agent-verification-identity-original.ts';
+export { assertAccountIdentitySource } from './agent-verification-identity-retention.ts';
 export {
   ACCOUNT_IDENTITY_ACCEPTED_BINDING_DECLARATION,
   ACCOUNT_IDENTITY_FENCE_DECLARATION,
@@ -56,42 +71,9 @@ export {
 
 const ACCOUNT_IDENTITY_PUBLICATION_BUDGET_MS = 5_000;
 
-type AccountReceipt = Exclude<IdentityReceipt, { kind: 'subject.merge' }>;
-type Source = {
-  account: string;
-  accountKind: 'actor' | 'organization';
-  catalogue: string;
-  receipt: AccountReceipt;
-  intent: IdentityIntent;
-  requestedBy: string;
-  decidedBy: string | null;
-  requestId: string | null;
-  pendingReceipt: string;
-  commandReceipt?: { kind: string; key: string };
-  undo?: Awaited<ReturnType<typeof publishedAccountIdentityUndo>>;
-  decision?: Awaited<ReturnType<typeof readOriginalAgentIdentityDecision>>;
-  verificationReceipt?: string;
-  disposition?: 'released' | 'revoked';
-  reason?: string | null;
-};
-export type AccountIdentitySource = Readonly<{
-  input: Readonly<{ intent: IdentityIntent; receipt: AccountReceipt }>;
-  partition: number;
-  epoch: number;
-  position: bigint;
-  transactionId: string;
-  digest: string;
-  workflowId: string;
-  roles: readonly import('../semantic/erasure-producer.ts').SemanticCopyRole[];
-}>;
-const nativeSources = new WeakMap<
-  AccountIdentitySource,
-  { time: string; key: string; deadline: number; undoOnly: boolean }
->();
 const json = (value: unknown): string =>
   JSON.stringify(value, (_key, entry: unknown) => (typeof entry === 'bigint' ? entry.toString() : entry));
 const normalized = (value: unknown) => canonicalize(JSON.parse(json(value)))!;
-const keyOf = (receipt: AccountReceipt) => JSON.stringify([receipt.kind, receipt.account, receipt.receipt]);
 const digestOf = (input: IdentityAdmissionInput) =>
   createHash('sha256')
     .update(normalized([input.intent, input.receipt]))
@@ -139,15 +121,6 @@ export function originalAccountIdentitySource(
     throw new TypeError('Identity association requires its actual original source writer');
   return original;
 }
-export function accountIdentityUnavailable(detail: string): IdentityEpochStoreError {
-  return new IdentityEpochStoreError('identity_epoch_unavailable', `Accounts source: ${detail}`);
-}
-function accountRoute(receipt: AccountReceipt): number {
-  const route = routeOf(receipt.account);
-  if (route === null || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(receipt.receipt))
-    throw new TypeError('Accounts source requires exact native UUIDs');
-  return route;
-}
 
 /** Record the immutable source and its SDK handoff in the ORIGINAL eventful account-home command. */
 export async function recordAccountIdentitySource(tx: CommandTransaction, source: Source): Promise<void> {
@@ -159,34 +132,7 @@ export async function recordAccountIdentitySource(tx: CommandTransaction, source
     throw new TypeError('Accounts source requires its original executor receipt');
   if (source.receipt.kind === 'account-agent.unverify' && source.receipt.receipt !== command.transactionId)
     throw new TypeError('Reversal source requires the original reversal transaction');
-  if (
-    source.receipt.kind === 'account-agent.verify' &&
-    (!source.decision ||
-      !originalDecisions.has(source.decision) ||
-      source.decision.transaction_id !== source.receipt.receipt ||
-      source.decision.account_id !== source.account ||
-      source.decision.request_id !== source.requestId ||
-      source.decision.catalogue_subject_id !== source.catalogue ||
-      source.decision.requested_by !== source.requestedBy ||
-      source.decision.decided_by !== source.decidedBy ||
-      source.decision.account_kind !== source.accountKind)
-  )
-    throw new TypeError('Verification source requires actual released original Global decision custody');
-  if (
-    source.receipt.kind === 'account-agent.unverify' &&
-    (!source.undo ||
-      !publishedUndos.has(source.undo) ||
-      source.intent.kind !== 'unmerge' ||
-      source.undo.job.jobId !== source.intent.undoJob.jobId ||
-      source.undo.job.epoch !== source.intent.undoJob.epoch ||
-      source.undo.source.input.receipt.kind !== 'account-agent.verify' ||
-      source.undo.source.input.receipt.account !== source.account ||
-      source.undo.source.input.receipt.receipt !== source.verificationReceipt ||
-      source.undo.source.input.intent.kind !== 'merge' ||
-      source.undo.source.input.intent.survivor !== source.catalogue ||
-      source.undo.source.input.intent.release !== source.intent.release)
-  )
-    throw new TypeError('Reversal source requires actual released published undo custody');
+  requireOriginalAccountIdentity(source);
   const input = { intent: source.intent, receipt: source.receipt };
   if (
     (source.receipt.kind === 'account-agent.verify' &&
@@ -323,131 +269,6 @@ export async function recordAccountIdentitySource(tx: CommandTransaction, source
   await recordAgentIdentityWorkSource(tx, source.receipt, source.decision?.custody_id ?? null);
 }
 
-async function reserveAccountIdentitySourceWork(tx: CommandTransaction): Promise<void> {
-  const resources = currentCommandResources(tx);
-  const maintenance = agentIdentityMaintenance();
-  if (!maintenance.isPrepaidMaintenance(resources.pool)) return;
-  const declaration = ACCOUNT_IDENTITY_SOURCE_DECLARATION();
-  const token = maintenance.currentMaintenance(resources.pool, resources.deadline);
-  if (
-    !token ||
-    !maintenance.reserveNativeWork(resources.pool, token, accountIdentityNativeStep(declaration.work), declaration.work)
-  )
-    throw maintenance.originalUnavailable('identity-source-original-Account-reader-exhausted');
-}
-
-/** Current native T and account terminal fence precede the immutable receipt lookup and any disclosure. */
-export async function readAccountIdentitySource(
-  tx: CommandTransaction,
-  receipt: AccountReceipt,
-  intent?: IdentityIntent,
-  undoOnly = false,
-): Promise<AccountIdentitySource> {
-  const command = currentCommand(tx);
-  const route = accountRoute(receipt);
-  if (command.basis !== null || command.partition !== partitionOf(route))
-    throw new TypeError('Accounts source verification requires its native platform home');
-  await reserveAccountIdentitySourceWork(tx);
-  const time = authoritativeTimeValue(command.time);
-  const account = await tx.query<{ kind: 'actor' | 'organization'; state: string; authn_fenced: boolean }>(
-    ACCOUNT_IDENTITY_FENCE_SQL,
-    [route, receipt.account],
-  );
-  const current = account.rows[0];
-  // A committed terminal tombstone is authority only for the exact existing mechanical reversal.
-  if (
-    !current ||
-    (receipt.kind === 'account-agent.verify' && !undoOnly && (current.state !== 'active' || current.authn_fenced))
-  )
-    throw accountIdentityUnavailable(`account fenced or absent ${receipt.account}`);
-  const row = (await tx.query(read.sql, [route, receipt.account, receipt.kind, receipt.receipt])).rows[0];
-  if ((!row || row.minimized) && undoOnly) {
-    const technical = await readAccountIdentityTechnicalSource(tx, receipt);
-    if (technical) {
-      if (intent && normalized(intent) !== normalized(technical.input.intent))
-        throw accountIdentityUnavailable(`mismatched accepted technical source ${keyOf(receipt)}`);
-      // Technical custody never receives the new-admission capability in nativeSources.
-      return technical;
-    }
-  }
-  if (!row)
-    throw accountIdentityUnavailable(
-      `missing original ${keyOf(receipt)}; owner must recover native decision/pending or reversal custody`,
-    );
-  const stored = row.intent as IdentityIntent;
-  const input = { intent: stored, receipt };
-  if (
-    row.source_partition !== command.partition ||
-    row.source_epoch !== row.current_epoch ||
-    BigInt(row.source_position) > BigInt(row.current_position) ||
-    row.agent_id !== agentIdentityMaintenance().accountAgentId(receipt.account) ||
-    row.account_kind !== current.kind ||
-    row.delivery_key !== keyOf(receipt) ||
-    row.release !== stored.release ||
-    row.intent_digest !== digestOf(input) ||
-    (intent && normalized(intent) !== normalized(stored)) ||
-    (receipt.kind === 'account-agent.verify' &&
-      (stored.kind !== 'merge' ||
-        stored.redirected !== row.agent_id ||
-        stored.survivor !== row.catalogue_id ||
-        row.decision_route !== 0 ||
-        row.decision_receipt_id !== receipt.receipt ||
-        row.decision_transaction_id !== receipt.receipt ||
-        !(row.decision_epoch > 0) ||
-        !(BigInt(row.decision_position) > 0n) ||
-        row.pending_receipt_id !== row.source_transaction_id)) ||
-    (receipt.kind === 'account-agent.unverify' &&
-      (stored.kind !== 'unmerge' ||
-        stored.original !== row.agent_id ||
-        stored.verificationReceipt !== row.verification_receipt_id ||
-        row.source_transaction_id !== receipt.receipt ||
-        stored.undoJob.jobId !== row.undo_job_id ||
-        stored.undoJob.epoch.toString() !== String(row.undo_job_epoch)))
-  )
-    throw accountIdentityUnavailable(`moved or mismatched native source ${keyOf(receipt)}`);
-  // pg JSON carries decimal bigint text; reconstruct only this closed native field.
-  const nativeIntent: IdentityIntent =
-    stored.kind === 'unmerge'
-      ? { ...stored, undoJob: { jobId: stored.undoJob.jobId, epoch: BigInt(stored.undoJob.epoch) } }
-      : stored;
-  const source = Object.freeze({
-    input: Object.freeze({ intent: Object.freeze(nativeIntent), receipt: Object.freeze({ ...receipt }) }),
-    partition: command.partition,
-    epoch: row.source_epoch,
-    position: BigInt(row.source_position),
-    transactionId: row.source_transaction_id,
-    digest: row.intent_digest,
-    workflowId: row.workflow_id,
-    roles: Object.freeze(
-      [
-        { account_id: receipt.account, role: 'subject' },
-        ...(row.requested_by ? [{ account_id: row.requested_by as string, role: 'actor' }] : []),
-        ...(row.decided_by ? [{ account_id: row.decided_by as string, role: 'editor' }] : []),
-      ].map((role) => Object.freeze(role)),
-    ),
-  });
-  nativeSources.set(source, { time, key: keyOf(receipt), deadline: currentCommandResources(tx).deadline, undoOnly });
-  return source;
-}
-
-/** Opaque source custody from a released native read; JSON or a raw CommandAuthorization cannot mint it. */
-export function assertAccountIdentitySource(
-  source: AccountIdentitySource,
-  receipt: AccountReceipt,
-  intent?: IdentityIntent,
-): void {
-  const proof = nativeSources.get(source);
-  if (
-    !proof ||
-    proof.undoOnly ||
-    Date.now() >= proof.deadline ||
-    proof.key !== keyOf(receipt) ||
-    source.digest !== digestOf(source.input) ||
-    (intent && normalized(source.input.intent) !== normalized(intent))
-  )
-    throw new TypeError('Accounts identity requires actual released native source custody');
-}
-
 export async function loadAccountIdentitySource(pool: Pool, receipt: AccountReceipt): Promise<AccountIdentitySource> {
   const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   return withRequestDeadline(deadline, async () => {
@@ -502,91 +323,6 @@ async function deliverAccountIdentityBounded(pool: Pool, receipt: AccountReceipt
     throw accountIdentityUnavailable(`publication pending ${keyOf(receipt)}`);
   return job;
 }
-
-/** Reversal may name only the actual prior published verification job, after released source verification. */
-export async function publishedAccountIdentityUndo(
-  pool: Pool,
-  account: string,
-  verificationReceipt: string,
-): Promise<{
-  job: IdentityJobRef;
-  source: AccountIdentitySource;
-}> {
-  const receipt: AccountReceipt = { kind: 'account-agent.verify', account, receipt: verificationReceipt };
-  const existing = await agentIdentityMaintenance().readUndo(pool, receipt);
-  const maintenance = agentIdentityMaintenance();
-  const identityEpochStore = maintenance.store();
-  const saved = (
-    await agentIdentityMaintenance().runTerminalCommand(
-      pool,
-      { maintenance: true, partition: agentIdentityMaintenance().jobPartition(existing.job) },
-      async (tx) => noEffect(await identityEpochStore.readJob(tx, existing.job)),
-    )
-  ).value;
-  const source = existing.source;
-  if (
-    !saved ||
-    saved.state !== 'published' ||
-    saved.mapping?.state !== 'complete' ||
-    saved.participants['search-canonical-index']?.state !== 'complete' ||
-    saved.participants['library-private-follow-counts']?.state !== 'complete'
-  )
-    throw accountIdentityUnavailable(`prior undo is unpublished ${keyOf(receipt)}`);
-  const undo = Object.freeze({ job: Object.freeze(saved.ref), source });
-  publishedUndos.add(undo);
-  return undo;
-}
-
-/** Actual Global decision locator, resolved before the account home is acquired. */
-export async function readOriginalAgentIdentityDecision(pool: Pool, requestId: string, receiptId: string) {
-  const row = await agentIdentityMaintenance().withReadTransaction(
-    pool,
-    async (tx) =>
-      (
-        await tx.query<{
-          request_id: string;
-          account_id: string;
-          account_kind: 'actor' | 'organization';
-          catalogue_subject_id: string;
-          requested_by: string;
-          decided_by: string;
-          epoch: number;
-          position: string;
-          transaction_id: string;
-          native_receipt_key: string;
-          request_digest: string;
-          custody_id: string | null;
-        }>(
-          `SELECT r.request_id,r.account_id,r.account_kind,r.catalogue_subject_id,r.requested_by,r.decided_by,
-        b.epoch,b.position::text,b.transaction_id,c.idempotency_key AS native_receipt_key,
-        encode(c.request_digest,'hex') AS request_digest,w.custody_id
-      FROM access.agent_verification_request r
-      JOIN editorial.write_basis b ON b.partition_no=0 AND b.transaction_id=r.decision_receipt_id
-        AND b.principal_kind='account' AND b.principal_id=r.decided_by
-      JOIN core.receipt c ON c.partition_no=0 AND c.transaction_id=b.transaction_id
-        AND c.principal_kind='account' AND c.principal_id=r.decided_by
-        AND c.command_kind='access.agent-verification.approve' AND c.epoch=b.epoch AND c.position=b.position
-      LEFT JOIN core.agent_identity_work w ON w.workflow_id=
-        'accounts.agent-verification:' || r.request_id::text || ':' || r.decision_receipt_id::text
-      JOIN core.partition p ON p.partition_no=0 AND p.write_state='active'
-        AND p.epoch=b.epoch AND p.position>=b.position
-      WHERE r.route=0 AND r.request_id=$1 AND r.decision_receipt_id=$2
-        AND r.state IN ('approving','approved')`,
-          [requestId, receiptId],
-        )
-      ).rows[0],
-  );
-  if (!row) throw accountIdentityUnavailable(`missing original Global decision ${requestId}:${receiptId}`);
-  const decision = Object.freeze(row);
-  originalDecisions.add(decision);
-  return decision;
-}
-export type OriginalAgentIdentityDecision = Awaited<ReturnType<typeof readOriginalAgentIdentityDecision>>;
-export function assertOriginalAgentIdentityDecision(decision: OriginalAgentIdentityDecision): void {
-  if (!originalDecisions.has(decision)) throw new TypeError('Original Global decision custody required');
-}
-const originalDecisions = new WeakSet<object>();
-const publishedUndos = new WeakSet<object>();
 
 /** Effects-free publication probe; retained history and unrelated jobs are never scanned. */
 export function probeAccountIdentityPublication(pool: Pool, receipt: AccountReceipt): Promise<IdentityJobRef> {

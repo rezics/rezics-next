@@ -17,8 +17,8 @@ strict discovery codec keeps review `source_version` through durable actions and
 common generation and writer lifecycle; it does not create a second eligibility or reduction store.
 
 The storage keys use `commerce` for `collection` and `content` for `review`, `realm` and `template`.
-The Templates service owns the published head. Its [composition adapter](../composition/template-discovery.ts)
-reads at most 100 routed keys or homes per batch, using the public population index and advancing the raw key
+The Templates service owns [published head reads](../templates/discovery.ts). The [producer](../composition/template-discovery.ts)
+requests at most 100 routed keys or homes per batch, using the public population index and advancing the raw key
 even if owner checks withdraw every item. It joins the exact published revision by route and UUID on the same
 snapshot as the partition position and Access account state. A template change event triggers an exact native
 reread. Retaining the event key for a withdrawn row produces a deletion. Participation is outside this projection.

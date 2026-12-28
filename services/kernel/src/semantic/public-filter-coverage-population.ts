@@ -10,9 +10,12 @@ import facetFinal from './public-filter-facet-final.sql';
 import { originalOpeningSql, positionedOriginalCopy } from './public-filter-original-copy.ts';
 import { routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import { publicFilterCoverageKeys, PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-pending.ts';
+import {
+  PUBLIC_FILTER_ACCOUNT_DOMAIN,
+  PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
+  publicFilterCoverageKeys,
+} from './public-filter-coverage-keys.ts';
 import { hasPublicFilterMeaningShape } from './public-filter-source-contract.ts';
-import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from './public-filter-coverage-maintenance.ts';
 import type { PublicCanonicalCaptureInput } from '../search/index.ts';
 import type {
   PrivacyReductionObservation,
@@ -22,15 +25,13 @@ import type {
   PrivacyReductionStart,
 } from './public-filter-source-contract.ts';
 import type {
-  BookRankStableSeal,
   PublicFilterAccessBindingPort,
   PublicFilterConsumerContext,
   PublicFilterSearchBindingPort,
   SourceBindingCustodyExecution as CustodyExecution,
   SourceBindingRetainedDefinition as CustodyRetainedDefinition,
 } from './source-binding-port.ts';
-import { DISCOVERY_BOOK_RANK_CUT_KEYS } from './source-binding-port.ts';
-
+import { DISCOVERY_BOOK_RANK_CUT_KEYS, type BookRankStableSeal } from './contract/book-rank.ts';
 import { readBookRole } from './public-filter-book-role.ts';
 import {
   currentDiscoveryBookWithdrawalCoverage,

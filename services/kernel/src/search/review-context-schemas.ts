@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
-import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
+import { SubjectSummarySchema } from '../semantic/contract/summaries.ts';
 import { REVIEW_CONTEXT_LIMITS, type SearchReviewContext } from './review-context.ts';
 
 const closed = { additionalProperties: false } as const;

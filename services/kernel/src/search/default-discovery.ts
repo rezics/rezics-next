@@ -11,7 +11,7 @@ import { searchSourcePublicationApplication } from './source-publication-applica
 import { createWorkClient } from '../work/client.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { openBookListPresentationOnSummary, prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
-import type { CopyWorkListOpening } from '../semantic/copy-work-reader-port.ts';
+import type { CopyWorkListOpening, PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/index.ts';
 import { readBookPageSummaries } from './native-bindings.ts';
 import {
   prepareViewerFactsForRecheck,
@@ -77,12 +77,9 @@ import {
 } from './public-runtime.ts';
 import { createDiscoveryKindDirectory, type DiscoveryKindDirectoryRead } from './discovery-kind-directory.ts';
 import { createPublicPreparationStore } from './public-preparation-store.ts';
-import {
-  discoveryAliasMatches,
-  discoveryConsumer,
-  DiscoveryProducerCoverageError,
-  assertDiscoveryCapabilityBinding,
-} from './generations.ts';
+import { discoveryAliasMatches, discoveryConsumer } from './generations.ts';
+import { DiscoveryProducerCoverageError } from './discovery-errors.ts';
+import { assertDiscoveryCapabilityBinding } from './discovery-capability.ts';
 import { discoveryIndexName } from './indices.ts';
 import { readDiscoveryRecoveryFreshness } from './recovery-freshness.ts';
 import { recoveryCut } from './recovery-cut.ts';
@@ -112,7 +109,6 @@ import {
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
 import type { AssetCloseStage } from './public-filter-custody-contract.ts';
-import type { PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/public-filter-source-contract.ts';
 import { BookAnchorSelectionPending } from './source.ts';
 
 export type DiscoveryServingObservation = Readonly<{

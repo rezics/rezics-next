@@ -36,7 +36,9 @@ import {
   DISCOVERY_EVENTS,
   type DiscoveryDelta,
 } from './discovery-events.ts';
-import { readDiscoverySource, retractDiscoveryStart } from './discovery.ts';
+import { discoverySourceEvent, readDiscoverySource } from './discovery-source.ts';
+import retract from './discovery-retract.sql';
+import retractionTarget from './discovery-target.sql';
 import target from './discovery-mutation-target.sql';
 import read from './discovery-operation-read.sql';
 import create from './discovery-operation-create.sql';
@@ -263,6 +265,29 @@ export async function assertDiscoveryMutationLocked(tx: CommandTransaction, targ
 }
 export function requireDiscoverySourceLock(tx: CommandTransaction, threadId: string): void {
   if (held.get(tx)?.thread_id !== threadId) throw new GrantDeniedError();
+}
+
+/** Called after the native point mutation, in its same thread home. Replies have
+ * no effect; source versions advance exactly once for each actual state change.
+ * A board-wide change needs its own Realm fence/bucket operation, never a scan.
+ */
+export async function retractDiscoveryStart(
+  tx: CommandTransaction,
+  input: Readonly<{
+    threadId: string;
+    postId?: string;
+  }>,
+): Promise<CommandEvent[]> {
+  const route = routeOf(input.threadId);
+  if (route === null || currentCommand(tx).partition !== partitionOf(route))
+    throw new Error('Discovery retraction requires its native thread home');
+  if (input.postId !== undefined) {
+    const thread = await retractionTarget.run(tx, { route, thread_id: input.threadId });
+    if (thread?.first_post_id !== input.postId) return [];
+  }
+  requireDiscoverySourceLock(tx, input.threadId);
+  const row = await retract.run(tx, { route, thread_id: input.threadId });
+  return row ? [discoverySourceEvent(row)] : [];
 }
 
 /** Validates the real native version change; callers cannot assert success. The

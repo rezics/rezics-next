@@ -1,5 +1,5 @@
 import { memoizedValue } from '../../memoized.ts';
-import { SubjectSummarySchema } from '../../semantic/http/summaries.ts';
+import { SubjectSummarySchema } from '../../semantic/contract/summaries.ts';
 import { t } from 'elysia';
 
 const object = { additionalProperties: false } as const;

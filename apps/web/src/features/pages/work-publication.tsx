@@ -1,9 +1,9 @@
 import { MetaLine } from '@rezics/ui/meta-line';
-import { createContext, useContext, useMemo, type ReactElement, type ReactNode } from 'react';
+import { useContext, useMemo, type ReactElement, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Reader } from '../../subject/reader';
 import { formatCount } from '../count';
-import { OverviewContext } from './overview-context';
+import { OverviewContext, WorkPublicationContext } from './overview-context';
 import type { SubjectPageData } from './page-model';
 import { ReadingDate } from './reading-date';
 import { SeriesMembershipContext, SeriesMembershipProvider } from './series-membership';
@@ -157,7 +157,7 @@ function workPublication({ page, subject, related, reader, locale }: Publication
   };
 }
 
-const PublicationContext = createContext<ReturnType<typeof workPublication>>(undefined);
+export type WorkPublicationReading = ReturnType<typeof workPublication>;
 
 export function WorkPublicationProvider({ children, ...source }: PublicationSource & { children: ReactNode }) {
   const { page, subject, related, reader, locale } = source;
@@ -166,7 +166,7 @@ export function WorkPublicationProvider({ children, ...source }: PublicationSour
     [page, subject, related, reader, locale],
   );
   return (
-    <PublicationContext.Provider value={value}>
+    <WorkPublicationContext.Provider value={value}>
       {value?.subject.type === 'schema:BookSeries' || value?.subject.type === 'wd:Q7725310' ? (
         <SeriesMembershipProvider page={page} reader={reader} locale={locale}>
           {children}
@@ -174,26 +174,12 @@ export function WorkPublicationProvider({ children, ...source }: PublicationSour
       ) : (
         children
       )}
-    </PublicationContext.Provider>
+    </WorkPublicationContext.Provider>
   );
 }
 
-/** A refreshed or standalone reader still owns its complete projection. */
-export function useWorkPublicationStatements(subject: Subject | null | undefined) {
-  const current = useContext(PublicationContext);
-  if (!current || !subject) return;
-  const lead = current.subject;
-  if (
-    lead.id === subject.id &&
-    lead.context === subject.context &&
-    lead.release === subject.release &&
-    lead.revision === subject.revision
-  )
-    return current.statements;
-}
-
 export function SubjectWorkPublication({ typeLabel }: { typeLabel: string | undefined }) {
-  const publication = useContext(PublicationContext);
+  const publication = useContext(WorkPublicationContext);
   const membership = useContext(SeriesMembershipContext);
   const overview = useContext(OverviewContext);
   if (!publication) return null;

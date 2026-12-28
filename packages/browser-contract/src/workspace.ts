@@ -1,6 +1,7 @@
+import { workspaceId } from './identity';
+
 // Shared by the two browser components. Keep this module independent of Vault state,
 // remote adapters and the account client. A snapshot carries destinations only.
-export const workspaceId = 'ahdcelmknnjdmlmajacngngdgonjggde';
 export const vaultId = 'kbgfahkodffaokdhlpbbdahnlpmdocog';
 export const vaultPage = 'chrome-extension://' + vaultId + '/index.html';
 // Public labels only. A chrome:// alias can stay visible after an in-page change of task.

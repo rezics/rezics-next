@@ -1,12 +1,12 @@
 import type { FileRow } from './read';
 import { pickText } from '@rezics/composition';
-import type { Release } from '@rezics/definitions';
+import { typeExtends, type Release } from '@rezics/definitions/contract';
 import type { SubjectRead } from '@rezics/client';
 import {
   admittedProperty,
   emptyVisit,
   historicalStatement,
-  isA,
+  releaseTypes,
   isCatalogueFileType,
   isReleaseGroupType,
   isReleaseType,
@@ -125,8 +125,8 @@ export function fileScalarFields(release: Definitions, type: string): string[] {
 }
 
 function fileKind(release: Definitions, candidate: string): FileStream['kind'] | undefined {
-  if (candidate === 'schema:Episode' || isA(release, candidate, 'schema:Episode')) return 'episode';
-  if (isReleaseType(release, candidate) || releaseTypesIncludes(candidate)) return 'release';
+  if (typeExtends(release, candidate, 'schema:Episode')) return 'episode';
+  if (isReleaseType(release, candidate) || releaseTypes.some((id) => id === candidate)) return 'release';
   if (isCatalogueFileType(release, candidate)) return 'file';
   if (isReleaseGroupType(release, candidate)) return 'group';
 }
@@ -162,7 +162,7 @@ export function fileAssociationTarget(
     row.related[target]?.type !== row.summary.type ||
     !(inverse
       ? admittedProperty(release, row.summary.type, stream.property)
-      : release.properties[stream.property]?.targets?.some((base) => isA(release, row.summary!.type, base))) ||
+      : release.properties[stream.property]?.targets?.some((base) => typeExtends(release, row.summary!.type, base))) ||
     fileKind(release, row.summary.type) !== stream.kind ||
     relatedReadable(row.related, target) !== 'readable'
   )
@@ -183,7 +183,7 @@ export function fileStreams(release: Definitions, type: string, locale: string):
       .filter(
         ([owner, definition]) =>
           definition.properties?.includes(id) &&
-          targets.some((target) => typeIsA(release, type, target)) &&
+          targets.some((target) => typeExtends(release, type, target)) &&
           owner !== type,
       )
       .map(([owner]) => kindOf(owner))
@@ -198,7 +198,11 @@ export function fileStreams(release: Definitions, type: string, locale: string):
         label: pickText(property.labels, locale),
       });
     }
-    if (relation.inverse && relation.inverse !== 'none' && targets.some((target) => isA(release, type, target))) {
+    if (
+      relation.inverse &&
+      relation.inverse !== 'none' &&
+      targets.some((target) => typeExtends(release, type, target))
+    ) {
       if (!inverseKind) continue;
       streams.push({
         key: `inverse:${id}`,
@@ -210,17 +214,6 @@ export function fileStreams(release: Definitions, type: string, locale: string):
     }
   }
   return streams;
-}
-
-function releaseTypesIncludes(target: string) {
-  return ['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656'].includes(target);
-}
-
-function typeIsA(release: Definitions, type: string, base: string, seen = new Set<string>()): boolean {
-  if (type === base) return true;
-  if (seen.has(type)) return false;
-  seen.add(type);
-  return (release.types[type]?.bases ?? []).some((candidate) => typeIsA(release, candidate, base, seen));
 }
 
 export function rawIdentifier(statement: Statement): { raw: string; display: string } | undefined {

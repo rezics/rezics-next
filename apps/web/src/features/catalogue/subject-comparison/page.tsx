@@ -15,6 +15,7 @@ import type { Locale } from '../../../paraglide/runtime.js';
 import { useSession } from '../../../session/query';
 import { PageHeading, ProductHeading } from '../../../shell/page-heading';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
+import { FicLink } from '../fic-link';
 import { candidateContext } from '../candidate-context';
 import { CopyLink } from '../../../media/copy-link';
 import { comparisonHref, type ComparisonSearch, type ComparisonView } from './address';
@@ -262,7 +263,24 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
             preview={preview.current}
             remember={remember}
             refresh={(origin) => void compare(left, right, origin)}
-            change={change}
+            change={(side) => {
+              const entry = selection.pair[side];
+              return (
+                <>
+                  {change(side)}
+                  {entry.typeId && (
+                    <FicLink
+                      id={entry.id}
+                      type={entry.typeId}
+                      context={candidateContext}
+                      locale={locale}
+                      inline
+                      title={entry.title.text}
+                    />
+                  )}
+                </>
+              );
+            }}
             presentation={presentation}
             tools={
               <>

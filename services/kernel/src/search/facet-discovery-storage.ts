@@ -5,16 +5,21 @@ import {
   type FacetNativeRead,
 } from './facet-discovery-native.ts';
 import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
-import type { PublicFilterCost } from '../semantic/index.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import type { KernelClock } from '../clock.ts';
-import type { PrivacyReductionStart, PublicFilterSource, PublicFilterProjectionFrontier } from '../semantic/index.ts';
-import type { PublicFilterSourceBinding, PublicFilterSourceDefinition } from '../semantic/index.ts';
-import type { FacetPopulationSource } from '../semantic/facet-population-contract.ts';
+import type {
+  FacetPopulationSource,
+  PrivacyReductionStart,
+  PublicFilterCost,
+  PublicFilterProjectionFrontier,
+  PublicFilterSource,
+  PublicFilterSourceBinding,
+  PublicFilterSourceDefinition,
+} from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { compileText } from './text.ts';

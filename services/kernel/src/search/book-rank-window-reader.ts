@@ -7,9 +7,8 @@ import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../da
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { prepareDirectIdentitySubjectScope, readIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
-import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage-maintenance.ts';
-import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
-import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
+import { PUBLIC_FILTER_ACCOUNT_DOMAIN, publicFilterCoverageKeys } from '../semantic/public-filter-coverage-keys.ts';
+import type { PublicFilterConsumer } from '../semantic/index.ts';
 import { bookRankGrantCurrentForDisclosure, readActiveBookRankGrant } from './book-rank-grant-custody.ts';
 import {
   BookRankCapacityError,

@@ -1,3 +1,4 @@
+import { workspaceId } from '@rezics/browser-contract/identity';
 import { useEffect, useRef, useState } from 'react';
 import type { Client, State } from '@rezics/vault';
 import { browserClient, browserSync, readBrowserAccount } from './browser';
@@ -10,7 +11,6 @@ import {
   transferPage,
   trustedPage,
   validHandle,
-  workspaceId,
   type Delivery,
   type Snapshot,
 } from '@rezics/browser-contract/workspace';
