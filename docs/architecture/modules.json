@@ -844,7 +844,8 @@
         "kernel-semantic",
         "money",
         "kernel-commerce-contract",
-        "kernel-problem"
+        "kernel-problem",
+        "kernel-semantic-contract"
       ],
       "capabilities": ["commerce"],
       "postgresPaths": ["services/kernel/src/commerce/**"],
@@ -1576,7 +1577,8 @@
         "services/kernel/src/semantic/identity-core/**",
         "services/kernel/src/semantic/contract/**",
         "services/kernel/src/semantic/core/**",
-        "services/kernel/src/semantic/application/**"
+        "services/kernel/src/semantic/application/**",
+        "services/kernel/src/semantic/events.ts"
       ],
       "compositionEntries": [
         "services/kernel/src/semantic/definition-catalogue.ts",
@@ -1662,7 +1664,8 @@
         "kernel-content-core",
         "kernel-platform",
         "kernel-route-contract",
-        "kernel-semantic"
+        "kernel-semantic",
+        "kernel-semantic-contract"
       ],
       "capabilities": ["achievement-awards"],
       "postgresPaths": [
@@ -4919,7 +4922,7 @@
       "id": "kernel-semantic-contract",
       "kind": "contract",
       "owner": "semantic",
-      "paths": ["services/kernel/src/semantic/contract/**"],
+      "paths": ["services/kernel/src/semantic/contract/**", "services/kernel/src/semantic/events.ts"],
       "publicEntries": [
         "services/kernel/src/semantic/contract/subject-errors.ts",
         "services/kernel/src/semantic/contract/book-rank.ts",
@@ -4934,7 +4937,8 @@
         "services/kernel/src/semantic/contract/summaries.ts",
         "services/kernel/src/semantic/contract/index.ts",
         "services/kernel/src/semantic/contract/global-context.ts",
-        "services/kernel/src/semantic/contract/library-observation.ts"
+        "services/kernel/src/semantic/contract/library-observation.ts",
+        "services/kernel/src/semantic/events.ts"
       ],
       "allowedDependencies": ["definitions", "kernel-library-contract"],
       "capabilities": ["semantic-contract"]
@@ -5085,6 +5089,7 @@
         "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
+        "kernel-semantic-contract",
         "kernel-zones"
       ],
       "capabilities": ["history"],
