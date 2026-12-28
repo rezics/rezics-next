@@ -83,7 +83,10 @@ export function ProfileLinks({
         const name = linkName(link, index);
         const row = showcase?.rows[index];
         const invalidUrl = !!errors[`url-${index}`] || row === 'invalid';
-        const checkId = row && (row === 'invalid' || row.target.kind === 'note') ? heading + '-check' : undefined;
+        const checkId =
+          row && (row === 'invalid' || row.target.kind === 'note' || row.target.kind === 'guide')
+            ? heading + '-check'
+            : undefined;
         const move = (offset: -1 | 1) => {
           const to = index + offset;
           const up = offset === -1;
@@ -194,6 +197,7 @@ export function ProfileLinks({
             {showcase && (
               <LinkCheck
                 id={checkId}
+                guideInput={link.url.includes('/zones/')}
                 row={row}
                 retry={showcase.retry}
                 edit={

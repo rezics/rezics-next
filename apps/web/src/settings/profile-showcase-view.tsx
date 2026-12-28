@@ -16,6 +16,8 @@ import {
 } from './profile-showcase';
 
 export function kindName(target: ShowcaseTarget) {
+  if (target.kind === 'guide')
+    return target.id.includes('?focus=') ? m.profile_guide_section() : m.profile_guide_page();
   if (target.kind === 'note') return m.profile_showcase_note();
   if (target.kind === 'series') return m.knowledge_series_title();
   return target.kind === 'collections' ? m.library_collection_identity() : m.own_drafts_thread();
@@ -39,7 +41,9 @@ export function useProfileShowcase(
     if (mode === 'visitor' && target.kind === 'series') continue;
     unique.set(targetPath(target), target);
   }
-  const checkingPublications = [...unique.values()].some(({ kind }) => kind === 'series' || kind === 'note');
+  const refreshOnReturn = [...unique.values()].some(
+    ({ kind }) => kind === 'series' || kind === 'note' || kind === 'guide',
+  );
   const paths = [...unique.keys()].sort();
   const [attempt, retry] = useState(0);
   const [reading, setReading] = useState<Reading>();
@@ -66,7 +70,7 @@ export function useProfileShowcase(
       if (document.visibilityState === 'hidden') retire();
       else refresh();
     };
-    if (checkingPublications) document.addEventListener('visibilitychange', visibility);
+    if (refreshOnReturn) document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', retire);
     window.addEventListener('pageshow', restore);
     void readProfileShowcase({ data, signal })
@@ -82,7 +86,7 @@ export function useProfileShowcase(
       window.removeEventListener('pagehide', retire);
       window.removeEventListener('pageshow', restore);
     };
-  }, [key, selections, checkingPublications]);
+  }, [key, selections, refreshOnReturn]);
 
   const rows = targets.map((target): Row => {
     if (!target || target === 'invalid') return target;
@@ -108,12 +112,14 @@ export function LinkCheck({
   retry,
   edit,
   addressShown,
+  guideInput,
 }: {
   id?: string | undefined;
   row: Row;
   retry: () => void;
   edit?: ((path: string) => void) | undefined;
   addressShown?: boolean;
+  guideInput?: boolean;
 }) {
   if (!row) return null;
   if (row !== 'invalid' && row.target.kind === 'series')
@@ -127,7 +133,11 @@ export function LinkCheck({
   return (
     <div id={id} className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm wrap-anywhere" role="status">
       {row === 'invalid' ? (
-        m.profile_showcase_exact()
+        guideInput ? (
+          m.profile_guide_invalid()
+        ) : (
+          m.profile_showcase_exact()
+        )
       ) : !row.result ? (
         m.author_erasure_checking()
       ) : row.result.state === 'public' ? (
@@ -135,10 +145,23 @@ export function LinkCheck({
           <span>
             {kindName(row.target)} · <bdi>{row.result.title}</bdi>
           </span>
-          <ResourceIdentifier
-            value={showcaseIdentifier(row.target)}
-            label={row.target.kind === 'note' ? m.knowledge_publication_identity() : row.result.title}
-          />
+          {row.target.kind === 'guide' ? (
+            edit && (
+              <a
+                href={row.target.id}
+                target="_blank"
+                rel="noreferrer"
+                className="ui-control inline-flex items-center underline underline-offset-4"
+              >
+                {m.zone_find_open()}
+              </a>
+            )
+          ) : (
+            <ResourceIdentifier
+              value={showcaseIdentifier(row.target)}
+              label={row.target.kind === 'note' ? m.knowledge_publication_identity() : row.result.title}
+            />
+          )}
           {edit && row.target.kind === 'note' && (
             <a
               href={row.target.id}
@@ -151,7 +174,9 @@ export function LinkCheck({
           )}
         </>
       ) : row.result.state === 'hidden' ? (
-        row.target.kind === 'note' ? (
+        row.target.kind === 'guide' ? (
+          m.profile_guide_hidden()
+        ) : row.target.kind === 'note' ? (
           m.profile_showcase_note_hidden()
         ) : (
           m.profile_showcase_hidden()
