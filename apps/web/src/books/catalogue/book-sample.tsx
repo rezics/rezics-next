@@ -44,9 +44,11 @@ export function useCatalogueLinks(scope: 'catalogue-directory' | 'browse-by-type
 }
 
 /** Keep the catalogue usable even when no public work can be shown on this visit. */
-export function BookSample({ locale, label }: { locale: string; label: string }) {
+export function BookSample({ locale, label, visible }: { locale: string; label: string; visible: boolean }) {
+  // Keep this visit's preview subscribed while typing so clearing the field needs no new read.
   const preview = useQuery(searchPreviewOptions(locale, request));
-  const navigation = useCatalogueLinks('catalogue-directory', !preview.isPending);
+  const navigation = useCatalogueLinks('catalogue-directory', visible && !preview.isPending);
+  if (!visible) return null;
   if (preview.isPending)
     return (
       <div data-slot="book-catalogue-sample" aria-hidden="true" className={grid}>
