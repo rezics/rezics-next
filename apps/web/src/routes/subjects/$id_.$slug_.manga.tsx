@@ -42,6 +42,8 @@ const canonicalManga = createServerFn({ method: 'GET', strict: false })
   });
 export const Route = createFileRoute('/subjects/$id_/$slug_/manga')({
   staticData: { publicCache: false },
+  // The same volume can move from an observed origin to a fresh Global visit without changing its slug.
+  loaderDeps: ({ search }) => search,
   loader: ({ params, location }) =>
     canonicalManga({
       data: { ...params, locale: getLocale(), search: keepSearch('', location.searchStr, location.hash) },
