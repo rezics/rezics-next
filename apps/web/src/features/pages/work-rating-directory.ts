@@ -9,7 +9,8 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
 import { preparedRatingReader } from './subject-ratings';
 import { readQuestionDirectory } from './home-feed-questions';
-import { readPreparedRatingPopulations, readRatingRealmLabels } from './subject-rating-populations';
+import { readPreparedRatingPopulations } from './subject-rating-populations';
+import { readRatingRealmLabels } from './rating-realm-labels';
 
 export type CommunityChoice = { id: string; name: string; address?: string | null; media?: boolean };
 type Window<Row> = { rows: Row[]; next: string | null; incomplete?: boolean };

@@ -20,7 +20,8 @@ import {
   type RatingOutcome,
   type Figure,
 } from './subject-ratings';
-import { RatingSourceStatus, type RatingControlContext } from './subject-ratings-view';
+import { RatingSourceStatus } from './subject-ratings-view';
+import { type RatingControlContext } from './rating-control-context';
 import { WorkQuestionAnswer } from './work-question-answer';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import { CommunityPicker, WorkQuestionPicker, type RatingVisit } from './work-rating-picker';

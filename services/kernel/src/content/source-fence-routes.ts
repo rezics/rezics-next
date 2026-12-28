@@ -14,7 +14,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import readContext from '../semantic/read-context.sql';
+import { readActiveContext } from '../semantic/active-context-read.ts';
 import type { Pool } from 'pg';
 import { tupleRoute } from './imported-contract.ts';
 import type { Anchored } from './model.ts';
@@ -65,7 +65,7 @@ async function authorizeRoot(dependencies: Dependencies, actor: Actor, deadline:
   try {
     const check = await accessCheck(dependencies.access, actor, 'source_fence:read', root(), { ...context, time });
     return await snapshot(dependencies.pool, 0, deadline, async (client) => {
-      const current = await readContext.run(client, { route: root().route, context_id: root().id });
+      const current = await readActiveContext(client, { route: root().route, context_id: root().id });
       // Preparation and the current formula share one live native instant. The
       // final root authorization owns a fresh instant after tuple release.
       if (current?.kind !== 'global' || !(await check(client, time))) throw new ProblemError('forbidden');

@@ -10,7 +10,7 @@ import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
 import { ReleaseQuestionChoices } from './release-question-choices';
 import { readSubjectRatingPopulations } from './subject-rating-populations-actions';
-import { RatingControlContext } from './subject-ratings-view';
+import { RatingControlContext } from './rating-control-context';
 import { WorkQuestionAnswer } from './work-question-answer';
 import { RealmQuestionFigure } from './work-ratings';
 import { languageName } from '../../subject/language';

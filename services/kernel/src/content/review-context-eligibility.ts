@@ -8,7 +8,7 @@ import { accessCheck } from './access-port.ts';
 import { routeOf } from '../route/route.ts';
 import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
-import subjectExists from '../semantic/subject-exists.sql';
+import { readSubjectMarker } from '../semantic/subject-marker.ts';
 import type { ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
@@ -127,7 +127,7 @@ async function readableSubject(deps: ReviewContextDependencies, id: string, cont
     context.deadline,
     async (client) => {
       const bounded = deadlineClient(client, context.deadline);
-      return !!(await subjectExists.run(bounded, { route, subject_id: id })) && (await check(bounded));
+      return !!(await readSubjectMarker(bounded, { route, subject_id: id })) && (await check(bounded));
     },
     {
       deadlineError: () => new AccessUnavailableError('deadline'),

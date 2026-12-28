@@ -1,9 +1,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { sessionQuery } from '../session/query';
-
-export type ReviewReaderExpectation = { subject: string; csrfFingerprint: string };
-export type ReviewReaderProvenance = ReviewReaderExpectation;
+import { fingerprintReviewCsrf, type ReviewReaderExpectation } from './review-reader';
 
 type SessionRecord = { state?: unknown; subject?: unknown; csrfToken?: unknown };
 type SessionSnapshot = {
@@ -249,12 +247,6 @@ export function cancelReviewEntryRead(ticket: ReviewEntryReadTicket) {
   finishReviewEntryRead(ticket);
 }
 
-export async function fingerprintReviewCsrf(token: string | null): Promise<string> {
-  const input = new TextEncoder().encode(token === null ? 'null\u0000' : `token\u0000${token}`);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', input);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 export async function expectedReviewReader(visit: ReviewEntryVisit): Promise<ReviewReaderExpectation> {
   let pending = expectedReaders.get(visit);
   if (!pending) {
@@ -264,32 +256,4 @@ export async function expectedReviewReader(visit: ReviewEntryVisit): Promise<Rev
     expectedReaders.set(visit, pending);
   }
   return pending;
-}
-
-export function isReviewReaderExpectation(value: unknown): value is ReviewReaderExpectation {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    'subject' in value &&
-    typeof value.subject === 'string' &&
-    value.subject.length > 0 &&
-    value.subject.length <= 256 &&
-    'csrfFingerprint' in value &&
-    typeof value.csrfFingerprint === 'string' &&
-    /^[0-9a-f]{64}$/.test(value.csrfFingerprint)
-  );
-}
-
-export function validateReviewReaderExpectation(value: unknown): ReviewReaderExpectation {
-  if (!isReviewReaderExpectation(value)) throw new Error('Invalid review reader');
-  return { subject: value.subject, csrfFingerprint: value.csrfFingerprint };
-}
-
-export function sameReviewReader(expected: ReviewReaderExpectation, actual: ReviewReaderProvenance | null) {
-  return !!actual && expected.subject === actual.subject && expected.csrfFingerprint === actual.csrfFingerprint;
-}
-
-export async function preparedReviewReader(subject: string | undefined, csrfToken: string | null) {
-  if (!subject) return null;
-  return { subject, csrfFingerprint: await fingerprintReviewCsrf(csrfToken) };
 }

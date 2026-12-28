@@ -16,7 +16,7 @@ import {
 import { CommandUnavailableError } from '../access/unavailable.ts';
 
 import type { KernelClock } from '../clock.ts';
-import realmRead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
@@ -87,7 +87,7 @@ export async function updateQuestionLabel(
       async validate(client, time) {
         const question = await questionRead.run(client, { question_id: body.questionId });
         if (!question || question.realmId !== realmId) throw new ProblemError('not_found');
-        return !!(await realmRead.run(client, { route, id: realmId, at: authoritativeTimeValue(time) }));
+        return !!(await readActiveRealmHead(client, { route, id: realmId, at: authoritativeTimeValue(time) }));
       },
     },
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(route) },

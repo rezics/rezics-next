@@ -4,9 +4,7 @@ import { realmPresentation } from './presentation.ts';
 import { realmAppIds } from './realm-apps.ts';
 import type { RealmView } from './realm.ts';
 import type { RealmVotes } from './realm-votes.ts';
-import read from './realm-read.sql';
-
-type RealmRow = NonNullable<Awaited<ReturnType<typeof read.run>>>;
+import type { ActiveRealmHead } from './active-realm-head.ts';
 
 export function voteMap(value: unknown, invalid: new () => Error): RealmVotes {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new invalid();
@@ -23,7 +21,7 @@ export function voteMap(value: unknown, invalid: new () => Error): RealmVotes {
   if (Object.keys(votes).length !== present.length) throw new invalid();
   return Object.freeze(votes);
 }
-export function realmRecord(row: RealmRow): RealmView {
+export function realmRecord(row: ActiveRealmHead): RealmView {
   return {
     ...realmContinuityView(row),
     realmId: row.realm_id,

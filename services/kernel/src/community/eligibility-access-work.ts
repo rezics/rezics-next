@@ -59,7 +59,7 @@ type Plan = Readonly<{ keys: number; rows: number; projection: unknown }>;
  * address grammar and realm_votes_allowed, realm_presentation_allowed and
  * realm_app_ids_allowed constraints.
  */
-const realmPlan: Plan = { keys: 2, rows: 7, projection: realmProjection };
+export const realmPlan: Plan = { keys: 2, rows: 7, projection: realmProjection };
 const bindingPlan: Plan = { keys: 1, rows: 2, projection: bindingProjection };
 // Unmetered discussion eligibility reads the two exact head keys with a null Subject.
 // Metered owner work always retains the two separately admitted statements.

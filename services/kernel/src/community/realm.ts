@@ -54,7 +54,7 @@ import {
   requireReadingScheduleEditions,
   type RealmReadingScheduleEntry,
 } from './reading-schedule.ts';
-import read from './realm-read.sql';
+import { readActiveRealmHead } from './active-realm-head.ts';
 import insert from './realm-insert.sql';
 import append from './realm-revision.sql';
 import moveHead from './realm-head.sql';
@@ -237,7 +237,11 @@ export async function createRealm(
   const creation = {
     async validate(tx: CommandTransaction, target: Readonly<Resource>, time: AuthoritativeTime) {
       if (!inserted.has(tx)) return false;
-      const row = await read.run(tx, { route: target.route, id: target.id, at: authoritativeTimeValue(time) });
+      const row = await readActiveRealmHead(tx, {
+        route: target.route,
+        id: target.id,
+        at: authoritativeTimeValue(time),
+      });
       return row?.inserted_here === true && row.creator === creator && row.head_revision_id === revision;
     },
   };
@@ -349,7 +353,7 @@ export async function updateRealm(
     anchor: {
       resource: { route, id: body.realmId },
       async validate(client, time) {
-        const row = await read.run(client, { route, id: body.realmId, at: authoritativeTimeValue(time) });
+        const row = await readActiveRealmHead(client, { route, id: body.realmId, at: authoritativeTimeValue(time) });
         if (!row) return false;
         current.set(time, realmRecord(row));
         return true;

@@ -6,7 +6,8 @@ import { SubjectHeaderActions } from '../../../features/pages/subject-reactions-
 import { SubjectPage } from '../../../features/pages/subject';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import { subjectTabs } from '../../../features/pages/views';
-import { RatingControlContext, RatingsPreviewContext } from '../../../features/pages/subject-ratings-view';
+import { RatingsPreviewContext } from '../../../features/pages/subject-ratings-view';
+import { RatingControlContext } from '../../../features/pages/rating-control-context';
 import { SubjectLibrarySlot } from '../../../library/subject-slot-view';
 import { AppShell } from '../../../shell/shell';
 import { m } from '../../../paraglide/messages.js';

@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
-import type { HomeRealmResult } from '../src/features/pages/home-feed-realms';
+import type { HomeRealmResult } from '../src/features/pages/realm-lookup';
 import type { FeedInput, FeedItem, FeedPage, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { HomeFeed, HomeFeedConsumer } = await import('../src/features/pages/home-feed');
