@@ -77,7 +77,13 @@ export function prepareSavedMemoPage(mode: RevisionMode) {
       language: 'en',
       licence: 'MIT',
       references: [],
-      canonical: serializeDocument(fromPlainText('The pilot draws a box instead of a sheep.', 'blocks')),
+      canonical: serializeDocument(
+        fromPlainText(
+          'The pilot draws a box instead of a sheep.',
+          'blocks',
+          () => '0192f3a0-6c1e-7b2a-9d4e-000000000188',
+        ),
+      ),
       requireUnshared: true,
     },
     revision: { mode, head: revisionId },

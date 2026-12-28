@@ -29,7 +29,15 @@ export function useNotebookMemoReader(
   const { store, value } = useWorkspaceAdmission(sourceOperations);
   return useMemo<NotebookMemoReader | undefined>(() => {
     const [list, read, , createDocument, readDocument, revise] = value.allowed;
-    if (!viewer || !csrfToken || viewer !== value.subject || !list || !read || !(resume ? revise : createDocument) || !readDocument)
+    if (
+      !viewer ||
+      !csrfToken ||
+      viewer !== value.subject ||
+      !list ||
+      !read ||
+      !(resume ? revise : createDocument) ||
+      !readDocument
+    )
       return undefined;
     const current = () =>
       source.snapshot() === revision &&
