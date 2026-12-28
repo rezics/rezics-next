@@ -5,7 +5,7 @@ import { env } from 'cloudflare:workers';
 import { savedSubjects } from '../../favorites/subject';
 import { kernelClient } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
-import { discussionReaderSession } from '../../threads/discussion-reader-session';
+import { prepareReaderSession } from '../../session/request';
 import { copyParagraphs } from './review-paragraphs';
 import { ownVotesCursor } from './inventory';
 
@@ -43,7 +43,7 @@ export const readCopyOpenings = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<Openings | 'denied' | 'unavailable'> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const session = await discussionReaderSession(request, env as Partial<SessionEnv>, data.reader);
+    const session = await prepareReaderSession(request, env as Partial<SessionEnv>, data.reader);
     if (session.kind !== 'ready') return session.kind;
     const { signal } = request;
     const result = await kernelClient()

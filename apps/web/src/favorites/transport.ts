@@ -8,7 +8,7 @@ import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../moderation/private-reader-origin';
 import type { SessionEnv } from '../session/client';
-import { discussionReaderSession } from '../threads/discussion-reader-session';
+import { prepareReaderSession } from '../session/request';
 import {
   collectionTarget,
   isFavoriteNote,
@@ -31,7 +31,7 @@ type FavoriteWriteResponse =
 async function prepareReader(subject: string) {
   setResponseHeader('Cache-Control', 'private, no-store');
   const request = getRequest();
-  const session = await discussionReaderSession(request, env as Partial<SessionEnv>, subject);
+  const session = await prepareReaderSession(request, env as Partial<SessionEnv>, subject);
   if (session.kind !== 'ready') return { kind: session.kind === 'denied' ? 'closed' : 'unavailable' } as const;
   const { authorization } = session;
   const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);

@@ -1,6 +1,6 @@
 import { isPlatformClosedError, type KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
-import { discussionReaderSession } from './discussion-reader-session';
+import { prepareReaderSession } from '../session/request';
 
 export type DiscussionPosition = { state: 'none' | 'restart' } | { state: 'saved'; postId: string };
 export type PositionIntent = Readonly<{ postId: string | null; idempotencyKey: string }>;
@@ -39,7 +39,7 @@ export async function requestDiscussionPosition(
   env: Partial<SessionEnv>,
   client: KernelClient,
 ): Promise<PositionResult> {
-  const session = await discussionReaderSession(request, env, input.viewerId);
+  const session = await prepareReaderSession(request, env, input.viewerId);
   if (session.kind !== 'ready') return { kind: session.kind };
   const { authorization } = session;
 

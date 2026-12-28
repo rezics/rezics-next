@@ -1,7 +1,7 @@
 import { isPlatformClosedError, type KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import type { SessionEnv } from '../session/client';
-import { discussionReaderSession } from './discussion-reader-session';
+import { prepareReaderSession } from '../session/request';
 import { frontier, type Frontier } from './thread-unread-request';
 
 type Discussion = {
@@ -87,7 +87,7 @@ async function requestPage<Item extends Discussion>(
   project: (value: unknown) => Item,
 ): Promise<PageResult<Item>> {
   const { signal } = request;
-  const session = await discussionReaderSession(request, env, input.viewerId);
+  const session = await prepareReaderSession(request, env, input.viewerId);
   if (session.kind !== 'ready') return { state: session.kind };
   const { authorization } = session;
 
