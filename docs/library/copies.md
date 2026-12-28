@@ -20,9 +20,23 @@ retention and list windows. [Owner filters](owner-queries.md) define matching in
 
 ## Check a book by ISBN
 
-In **Copies → Check ISBN**, Enter resolves one valid ISBN through the existing
+In **Copies → Check ISBN**, type or paste an ISBN, use a keyboard scanner or choose
+**Scan barcode**. Only that button requests [camera access](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
+The [Web app policy](../../apps/web/src/security/headers.ts) allows a same-origin request on a secure page.
+Line up one barcode with the guide. Frames stay on the device. The
+[scanner](../../apps/web/src/library/shelf-scan/barcode.ts) prefers a browser
+[EAN-13 detector](https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector/getSupportedFormats_static).
+Where unavailable it reads seven horizontal lines of up to 1,280 pixels using the
+[GS1 pattern](https://ref.gs1.org/standards/genspecs/#page=325). Both paths check the
+ISBN prefix and check digit before filling the editable field. Stop, Escape, returning
+to the field, leaving the page, a successful read or a one-minute timeout releases
+the camera. Missing permission or a failed scan leaves manual entry and retry available.
+
+**Look up** or Enter sends the checked number through the existing
 [Books lookup](../../apps/web/src/books/catalogue/README.md#discovery-and-reading).
-No camera, external catalogue, saved scan file or private inventory URL is needed.
+Personal agents can submit a reader-supplied ISBN-13 with `client.subjects.isbn.get({ query: { isbn } })`.
+Check `complete` and confirm the Edition before requesting the owner’s physical holdings with
+`client.copies.get` filtered by `subjectId` and `kind: 'physical'`. Follow the returned cursor.
 A complete single match opens in place. Compare multiple matches two at a time
 by binding, date and distinct ID. Check each visible Edition’s current global ISBN
 and show the selected Edition’s publication facts before reading

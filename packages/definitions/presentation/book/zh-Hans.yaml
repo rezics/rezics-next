@@ -38,6 +38,8 @@ libraryProfiles:
           label: '页'
           countForms:
             other: '页'
+        second: '有声书播放时间'
+        percent: '百分比'
     copyKinds:
       physical: '实体'
       digital: '数字'
@@ -60,6 +62,8 @@ libraryProfiles:
           label: '页'
           countForms:
             other: '页'
+        second: '有声书播放时间'
+        percent: '百分比'
     copyKinds:
       physical: '实体'
       digital: '数字'

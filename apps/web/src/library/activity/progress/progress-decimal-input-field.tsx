@@ -32,12 +32,16 @@ export function ProgressInputError({
 export function ProgressDecimalInput({
   issue,
   rules = {},
+  dimension,
   ...props
 }: Omit<ComponentProps<typeof Input>, 'type' | 'inputMode'> & {
+  dimension?: string | undefined;
   issue: ProgressInputIssue | null;
   rules?: ProgressDecimalRules | undefined;
 }) {
   const errorId = useId();
+  const hintId = useId();
+  const elapsed = dimension === 'elapsed_seconds';
   return (
     <>
       <Input
@@ -47,11 +51,25 @@ export function ProgressDecimalInput({
         max={rules.max}
         step={rules.step}
         type="text"
-        inputMode="decimal"
+        inputMode={elapsed ? 'text' : 'decimal'}
         aria-invalid={issue ? true : undefined}
-        aria-describedby={[props['aria-describedby'], issue ? errorId : null].filter(Boolean).join(' ') || undefined}
+        aria-describedby={
+          [props['aria-describedby'], elapsed ? hintId : null, issue ? errorId : null].filter(Boolean).join(' ') ||
+          undefined
+        }
       />
-      <ProgressInputError id={errorId} issue={issue} rules={rules} />
+      {elapsed ? (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {m.library_audio_clock_hint()}
+        </p>
+      ) : null}
+      {elapsed && issue === 'syntax' ? (
+        <p id={errorId} role="alert" className="text-sm text-destructive">
+          {m.library_audio_clock_invalid()}
+        </p>
+      ) : (
+        <ProgressInputError id={errorId} issue={issue} rules={rules} />
+      )}
     </>
   );
 }

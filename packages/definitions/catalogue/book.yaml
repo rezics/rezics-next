@@ -96,6 +96,21 @@ classes:
                   totalPolicy: optional
                   identity: { kind: none }
                   structure: { kind: none }
+                - id: second
+                  dimension: elapsed_seconds
+                  minimum: '0'
+                  precision: 0
+                  totalPolicy: optional
+                  identity: { kind: none }
+                  structure: { kind: none }
+                - id: percent
+                  dimension: percent
+                  minimum: '0'
+                  maximum: '100'
+                  precision: 2
+                  totalPolicy: forbidden
+                  identity: { kind: none }
+                  structure: { kind: none }
         copies:
           kinds:
             - id: physical
@@ -166,6 +181,21 @@ classes:
                 - id: page
                   minimum: '0'
                   totalPolicy: optional
+                  identity: { kind: none }
+                  structure: { kind: none }
+                - id: second
+                  dimension: elapsed_seconds
+                  minimum: '0'
+                  precision: 0
+                  totalPolicy: optional
+                  identity: { kind: none }
+                  structure: { kind: none }
+                - id: percent
+                  dimension: percent
+                  minimum: '0'
+                  maximum: '100'
+                  precision: 2
+                  totalPolicy: forbidden
                   identity: { kind: none }
                   structure: { kind: none }
         copies:

@@ -65,6 +65,18 @@ For a named paragraph, open **Account bookmarks** on **Continue**. This also wor
 for a [book without a catalogue entry](../applications/reader.md#read-and-return).
 Opening a bookmark leaves your saved position and sessions unchanged.
 
+## Save an audiobook or e-reader position
+
+Open **Library → Progress → Start tracking**. In Reader, **Active sessions, audiobook time and percent**
+opens Progress for that book. Select the edition you used or choose a book and supply its edition
+under **Version**. Pick **Audiobook time**, **percent**, or **Also track percent separately** with
+audiobook time. Enter `1:05:30` for one hour, five minutes and thirty seconds.
+
+For a saved edition, open **Update progress → Use a reader file**. Choose an
+[Audiobookshelf progress file or Readium Locator](../../library/reader-position.md). Check
+the edition and both positions before putting changes in your draft. Cancel to keep your saved
+position. The file stays on your device. With Kobo, enter the displayed percent manually.
+
 ## Review what happened
 
 Use Library history to revisit a reading event and correct a mistake. A diary or annual goal

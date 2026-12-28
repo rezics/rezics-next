@@ -1,3 +1,4 @@
+import { measureInput, measureText } from '../activity/progress/elapsed-time';
 import { ResourceDetails } from '../../resource-details';
 import { useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -14,7 +15,7 @@ import { needsReconciliation } from './controller';
 function valueLabel(measure: IndependentMeasure): string {
   if (measure.kind === 'absent') return m.library_progress_measure_absent();
   if (measure.kind === 'zero') return m.library_progress_measure_zero();
-  return measure.amount ?? m.library_progress_measure_absent();
+  return measure.amount === null ? m.library_progress_measure_absent() : measureText(measure.amount, measure.dimension);
 }
 
 function recordingNotice(measure: IndependentMeasure): string | null {
@@ -38,7 +39,7 @@ function MeasureDetails({ measure }: { measure: IndependentMeasure }) {
         {measure.total !== null ? (
           <div>
             <dt>{m.library_progress_total()}</dt>
-            <dd className="break-all tabular-nums">{measure.total}</dd>
+            <dd className="break-all tabular-nums">{measureText(measure.total, measure.dimension)}</dd>
           </div>
         ) : null}
         {measure.inputRules?.min !== undefined ? (
@@ -91,7 +92,9 @@ export function IndependentMeasuresReadout({
             </dt>
             <dd className="text-end tabular-nums">
               {valueLabel(measure)}
-              {measure.total !== null ? <span className="text-muted-foreground"> / {measure.total}</span> : null}
+              {measure.total !== null ? (
+                <span className="text-muted-foreground"> / {measureText(measure.total, measure.dimension)}</span>
+              ) : null}
               {recordingNotice(measure) ? (
                 <p className="text-sm text-muted-foreground">{recordingNotice(measure)}</p>
               ) : null}
@@ -106,7 +109,7 @@ export function IndependentMeasuresReadout({
 // A profile step indicates precision. Offer +1 only for an existing whole-unit value.
 function advancedText(measure: IndependentMeasure, draft: MeasureDraft) {
   const rules = measure.inputRules;
-  const text = draft.text.trim();
+  const text = measureInput(draft.text, measure.dimension);
   if (rules?.step !== '1' || draft.clear || progressDecimalIssue(text, rules)) return;
   const next = String(BigInt(text) + 1n);
   if (
@@ -114,7 +117,7 @@ function advancedText(measure: IndependentMeasure, draft: MeasureDraft) {
     (measure.total !== null && progressDecimalIssue(next, { max: measure.total }))
   )
     return;
-  return next;
+  return measureText(next, measure.dimension);
 }
 
 export function IndependentMeasuresEditor({
@@ -173,14 +176,17 @@ export function IndependentMeasuresEditor({
           const changed = edits.some((edit) => edit.unit === measure.unit);
           const issue =
             changed && (submitted || draft.text.trim()) && writable && !draft.clear
-              ? progressDecimalIssue(draft.text, measure.inputRules ?? {}, true)
+              ? progressDecimalIssue(measureInput(draft.text, measure.dimension), measure.inputRules ?? {}, true)
               : null;
           const fieldId = headingId + '-' + index;
           const savedId = fieldId + '-saved';
           const labelId = fieldId + '-label';
           const clearId = fieldId + '-clear';
           const next = advancedText(measure, draft);
-          const saved = measure.total === null ? valueLabel(measure) : valueLabel(measure) + ' / ' + measure.total;
+          const saved =
+            measure.total === null
+              ? valueLabel(measure)
+              : valueLabel(measure) + ' / ' + measureText(measure.total, measure.dimension);
           return (
             <div
               key={measure.unit}
@@ -210,6 +216,7 @@ export function IndependentMeasuresEditor({
                       <ProgressDecimalInput
                         id={fieldId}
                         rules={measure.inputRules}
+                        dimension={measure.dimension}
                         issue={issue}
                         value={draft.text}
                         disabled={busy}
@@ -218,7 +225,7 @@ export function IndependentMeasuresEditor({
                         onChange={(event) => onDraft(measure.unit, event.target.value)}
                       />
                     </div>
-                    {measure.inputRules?.step === '1' ? (
+                    {measure.inputRules?.step === '1' && measure.dimension !== 'elapsed_seconds' ? (
                       <Button
                         type="button"
                         variant="outline"
@@ -255,7 +262,10 @@ export function IndependentMeasuresEditor({
                   <p role="alert" className="text-sm font-medium">
                     {m.library_progress_measure_changed({
                       unit: measure.label,
-                      before: draft.changedFrom ?? m.library_progress_measure_absent(),
+                      before:
+                        draft.changedFrom === null
+                          ? m.library_progress_measure_absent()
+                          : measureText(draft.changedFrom, measure.dimension),
                       now: valueLabel(measure),
                     })}
                   </p>

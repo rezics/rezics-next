@@ -43,10 +43,14 @@ export function progressChoicesForType(release: Release, type: string, locale: s
   if (!choices?.length) return undefined;
   return choices.map(({ mode, units }) => ({
     mode,
-    units: units.map((unit) => ({
-      id: unit.id,
-      label: libraryUnitLabel(release, type, mode, unit.id, locale)?.text ?? '',
-    })),
+    units: units.map((unit) => {
+      const presentation = libraryUnitPresentation(release, type, mode, unit.id, locale);
+      return {
+        id: unit.id,
+        label: presentation?.label?.text ?? '',
+        ...(presentation?.dimension ? { dimension: presentation.dimension } : {}),
+      };
+    }),
   }));
 }
 

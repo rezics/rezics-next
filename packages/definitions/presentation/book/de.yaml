@@ -39,6 +39,8 @@ libraryProfiles:
           countForms:
             one: 'Seite'
             other: 'Seiten'
+        second: 'Hörbuchzeit'
+        percent: 'Prozent'
     copyKinds:
       physical: 'Physisch'
       digital: 'Digital'
@@ -62,6 +64,8 @@ libraryProfiles:
           countForms:
             one: 'Seite'
             other: 'Seiten'
+        second: 'Hörbuchzeit'
+        percent: 'Prozent'
     copyKinds:
       physical: 'Physisch'
       digital: 'Digital'

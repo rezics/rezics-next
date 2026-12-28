@@ -60,8 +60,8 @@ export function securityHeaders(
     'content-security-policy': policy,
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
-    // Client-side geography navigation retains the current document policy. Location is requested from its explicit control.
-    'permissions-policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
+    // Client navigation to Check ISBN or Geography retains the first document's policy.
+    'permissions-policy': `camera=(${documentType === 'app' ? 'self' : ''}), microphone=(), geolocation=(self), payment=(), usb=()`,
     'cross-origin-opener-policy': 'same-origin',
   });
   if (url.protocol === 'https:') headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');

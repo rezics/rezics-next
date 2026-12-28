@@ -648,6 +648,11 @@ function nativeProgressReview(scenario: ProgressInterfaceScenario, description: 
   };
 }
 
+export const Audiobook: Story = nativeProgressReview(
+  'audiobook',
+  'Choose Update progress to enter 1:20:05 and a separate percent. For a reader file, compare the unabridged edition with the source before filling the draft. Cancelling the comparison leaves both recorded values intact.',
+);
+
 export const NativeUnits: Story = {
   ...nativeProgressReview(
     'units',

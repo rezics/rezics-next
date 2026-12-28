@@ -15,6 +15,7 @@ export type ProgressStartDraft = {
   versionSubjectId: string;
   mode: ProgressMode | undefined;
   unit: string;
+  additionalUnit?: string;
   total: string;
 };
 
@@ -224,6 +225,7 @@ export function progressStartDraftChanged(initial: ProgressStartDraft, current: 
     initial.versionSubjectId !== current.versionSubjectId ||
     initial.mode !== current.mode ||
     initial.unit !== current.unit ||
+    initial.additionalUnit !== current.additionalUnit ||
     initial.total !== current.total
   );
 }
