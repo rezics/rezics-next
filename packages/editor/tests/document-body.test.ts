@@ -238,7 +238,9 @@ test('custom block mappings preserve common attributes and accessible document a
   const media = find('[data-block-id="media-anchor"][lang="ja"][dir="ltr"] figure[data-occurrence-id="media-anchor"]');
   expect(media.querySelector('figcaption')?.textContent).toBe('An authored caption');
   expect(media.querySelector('[aria-label="Media unavailable"]')).not.toBeNull();
-  find('li[data-block-id="task-anchor"][lang="ar"][dir="rtl"] input[aria-label="État de la tâche"][checked][disabled]');
+  const task = 'li[data-type="taskItem"][data-block-id="task-anchor"][data-checked="true"][lang="ar"][dir="rtl"]';
+  find(`${task} > input[aria-label="État de la tâche"][checked][disabled]`);
+  find(`${task} > div > p`);
   expect(
     find('[data-document-component="unknown-block"][data-block-id="extension-anchor"][lang="zh-Hant"][dir="ltr"]')
       .textContent,

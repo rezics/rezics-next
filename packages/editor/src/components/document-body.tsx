@@ -536,9 +536,14 @@ export function DocumentBody({
           </div>
         ),
         taskItem: ({ node, children }: any) => (
-          <li {...authoredBlockAttributes(node)}>
-            <NativeCheckbox checked={node.attrs?.checked ?? false} disabled aria-label={resolved.taskStatus} />
-            {children}
+          <li {...authoredBlockAttributes(node)} data-type="taskItem" data-checked={String(node.attrs?.checked === true)}>
+            <NativeCheckbox
+              checked={node.attrs?.checked === true}
+              disabled
+              aria-label={resolved.taskStatus}
+              className="border-muted-foreground/70 disabled:cursor-default disabled:opacity-100"
+            />
+            <div>{children}</div>
           </li>
         ),
         codeBlock: ({ node, children }: any) => {
