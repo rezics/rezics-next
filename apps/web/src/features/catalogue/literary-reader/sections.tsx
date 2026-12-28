@@ -15,7 +15,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { editionDescriptionLabel, workDescription } from '../../pages/work-shelf';
 import type { SelectedContext } from '@rezics/composition';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
-import type { Reader } from '../../../subject/reader';
+import { defaultReader, type Reader } from '../../../subject/reader';
 import { useNativeContents } from '../../../books/reader/native-contents';
 import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../../pages/scalar-value';
@@ -219,6 +219,7 @@ export function LiteraryNativeWindow({
   });
   const visit = useEditionFilterVisit(
     editionVisit && {
+      preparingReader: reader === defaultReader,
       scope: JSON.stringify([
         rootId,
         native.node,
