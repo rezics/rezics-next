@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useEffect, useRef, useState } from 'react';
 import type { FileComparison, LocalSession } from './local-session.ts';
 import type { ManuscriptChange } from './manuscript-changes.ts';
@@ -68,7 +68,11 @@ export function ComparisonReturn({
         if (!open) dismiss();
       }}
     >
-      <DialogContent showCloseButton={false} initialFocus={cancel} finalFocus={() => !opening.current}>
+      <DialogContent
+        showCloseButton={false}
+        initialFocus={cancel}
+        finalFocus={() => !opening.current && state !== 'resolved'}
+      >
         <DialogTitle>Resume comparison</DialogTitle>
         <p role="status">
           {state === 'checking'
@@ -78,9 +82,7 @@ export function ComparisonReturn({
               : 'The file matches the last save again. Your draft is unchanged.'}
         </p>
         {state !== 'resolved' && (
-          <p className="text-sm text-muted-foreground">
-            Your comparison stays paused if you go back. Choose End review in the editor to discard your choices.
-          </p>
+          <DialogDescription>Going back keeps your choices. End review discards them.</DialogDescription>
         )}
         <DialogFooter>
           <Button ref={cancel} variant="outline" className="ui-control" onClick={dismiss}>

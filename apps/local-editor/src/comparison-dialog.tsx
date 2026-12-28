@@ -85,6 +85,7 @@ export function ComparisonDialog({
     conflict: { externalSource, recoveryName },
   } = comparison;
   const cancel = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const jumping = useRef(false);
   const missing = externalSource === null && !recoveryName;
   const external = missing ? saved : externalSource;
@@ -109,10 +110,10 @@ export function ComparisonDialog({
   const choice = choices.get(position);
   const blocked = issue === 'invalid' || issue === 'stale';
   useLayoutEffect(() => {
-    if (issue || checking) cancel.current?.focus();
+    if (blocked || checking) cancel.current?.focus();
     else if (draft) back.current?.focus();
     else if (choices.size) review.current?.focus();
-  }, [draft, issue, checking]);
+  }, [draft, blocked, checking]);
 
   function dismiss() {
     jumping.current = false;
@@ -212,7 +213,7 @@ export function ComparisonDialog({
       <DialogContent
         className="comparison-dialog flex h-[min(40rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-2 overflow-y-auto p-4 sm:max-w-[min(68rem,calc(100%-2rem))] sm:gap-4 sm:p-6"
         showCloseButton={false}
-        initialFocus={cancel}
+        initialFocus={progress ? heading : cancel}
         finalFocus={() => !jumping.current}
         onKeyDown={navigate}
       >
@@ -221,7 +222,7 @@ export function ComparisonDialog({
             <DialogTitle className="truncate">
               Review draft · <bdi title={name}>{name}</bdi>
             </DialogTitle>
-            <p>
+            <p role="status">
               {checking
                 ? 'Checking the file on disk… Cancel the check to stay in review with your choices.'
                 : draft.revisions.length
@@ -254,7 +255,7 @@ export function ComparisonDialog({
                     : 'Couldn’t check the file. Your draft is unchanged. Check file access and try again.'}
               </p>
             )}
-            <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 sm:gap-2 sm:pt-4">
+            <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 max-[27rem]:[&>button]:px-1.5 sm:gap-2 sm:pt-4">
               {!blocked && (
                 <Button
                   ref={back}
@@ -267,11 +268,13 @@ export function ComparisonDialog({
                     setIssue(undefined);
                   }}
                 >
-                  Back to changes
+                  <span>
+                    Back<span className="max-[27rem]:sr-only"> to changes</span>
+                  </span>
                 </Button>
               )}
               <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={dismiss}>
-                {blocked ? 'Close' : checking ? 'Cancel check' : 'Cancel'}
+                {blocked ? 'Close' : checking ? 'Cancel check' : 'Discard choices'}
               </Button>
               {!blocked && (
                 <Button className="ui-control-sm" size="sm" disabled={checking} onClick={apply}>
@@ -283,7 +286,9 @@ export function ComparisonDialog({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-1">
-              <DialogTitle className="leading-tight font-semibold">Compare file versions</DialogTitle>
+              <DialogTitle ref={heading} tabIndex={-1} className="leading-tight font-semibold outline-none">
+                Compare file versions
+              </DialogTitle>
               {change && (
                 <Button
                   variant="secondary"
@@ -407,7 +412,7 @@ export function ComparisonDialog({
                 {selected.edits.count > 0 && selected.external.count > 0 && option('both', 'Keep both')}
               </div>
             )}
-            <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 sm:gap-2 sm:pt-4">
+            <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 max-[27rem]:[&>button]:px-1.5 sm:gap-2 sm:pt-4">
               {selected && (
                 <Button
                   className="ui-control-sm me-auto"
@@ -422,7 +427,7 @@ export function ComparisonDialog({
                 </Button>
               )}
               <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={dismiss}>
-                Cancel
+                {choices.size ? 'Discard choices' : 'Cancel'}
               </Button>
               {result !== undefined &&
                 (interactive ? (

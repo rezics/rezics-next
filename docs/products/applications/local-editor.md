@@ -260,14 +260,18 @@ shown beside your manuscript. The selected file may already contain your edits.
   Read the surrounding lines, then choose **Resume comparison** in the
   file warning. From Source, use **Shift+Tab** to reach it and **Enter**
   to return. The editor checks the file before showing your choices again.
-- With the same draft, saved text and file on disk, you return to the same
-  change with your choices intact. If either version changed, review the
-  new comparison from the start. If the check fails, choose **Try again**.
-  Returning never applies a choice.
-- **Cancel** or **Esc** in Compare discards the choices. **End review** in
-  Source also dismisses the warning. Both leave your draft and disk file
-  untouched. Saving a copy, starting a new conflict or opening another file
-  ends a paused comparison.
+- While waiting, **Cancel check** or **Esc** returns to the editor with
+  the comparison still paused. If the check fails, choose **Try again**
+  or **Back to editor**. You can resume later in the same visit.
+- If **Save** reports the same conflict again, the pause survives. Resume
+  checks the file again. With the same draft, last save and file on disk,
+  you return to the same change with your choices intact. If the text
+  changed, the comparison starts over. Returning never applies a choice.
+- To abandon the choices, choose **Discard choices** or press **Esc** in
+  the open comparison when no check is running. **End review** in the
+  editor also dismisses the warning. Both leave your draft and disk file
+  untouched. Saving successfully, encountering a different conflict or
+  switching manuscripts ends a paused comparison.
 
 For each change, choose **Keep mine** or **Use disk**. For a replacement,
 **Keep both** puts your passage first and the disk passage on the next line.
@@ -281,11 +285,13 @@ and a deletion can belong together. Overlapping changes still need a decision.
 
 1. Once all changes have a choice, open **Review draft**. Use **Left** and
    **Right** to check the choices in the combined text. **Back to changes**
-   returns to that passage. **Cancel** discards the choices.
+   returns to that passage.
 2. Choose **Apply to Draft**, or **Keep draft** if you kept every passage
-   from your edits. The editor checks the file again. If it changed, close
-   the review and compare again. Otherwise, continue in Source. **Undo**
-   reverses a combined edit. The file on disk stays untouched.
+   from your edits. During this check, **Cancel check** or **Esc** keeps
+   the review open without applying anything. Each attempt checks the
+   file. If it changed, close the review and compare again. After applying,
+   continue in Source. **Undo** reverses a combined edit. The file on
+   disk stays untouched.
 3. Choose **Save a Copy** or **Save As** and pick a new name. The editor
    opens your saved copy and leaves existing files alone.
 
@@ -302,7 +308,9 @@ Use the page arrows under each version to read long text.
 See [two revisions of one chapter](../../research/product-visits/markupmove.md)
 and [two identical lines](../../research/product-visits/localcompare.md)
 for examples of separate and overlapping edits. See [a trip back to
-Source](../../research/product-visits/reviewreturn.md) for a second disk change.
+Source](../../research/product-visits/reviewreturn.md) for a second disk change
+and [stopping a file check](../../research/product-visits/checkagain.md)
+for a slow response during review.
 
 Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)
