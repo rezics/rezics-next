@@ -74,9 +74,43 @@ The [Web check](../../apps/web/src/library/shelf-walk/page.tsx) requests one
 [location window](../../services/kernel/src/library/cost-copies.md) of up to 100 raw
 rows and one loan batch for the visible IDs when nonempty. Only the current page
 needs full Copy details. Ending, reloading or leaving clears these private marks.
-Return to **Copies** to refresh the original inventory. No step updates Copies
-or loans. [Two bookcases](../research/product-visits/inventorywalk.md) ·
+Return to **Copies** to refresh the original inventory. Counting and pausing
+leave Copies and loans unchanged. [Two bookcases](../research/product-visits/inventorywalk.md) ·
 [Large shelf and interruption](../research/product-visits/shelfcontinuity.md)
+
+## Move checked copies
+
+1. Pause the shelf check. Choose **Select for move** beside each **Seen here**
+   copy to relocate. Match its binding note and Copy ID, even for identical
+   titles. Selection requires a visible Subject and a successful check showing
+   no open loan. Check the next page and pause again to add more. A selection
+   holds up to 12 copies in the current count.
+2. Choose **Move selected copies**. Enter the exact new location, including
+   case and spaces. Choose **Review move**. Check each ID, original revision,
+   location change and outcome. **Cancel** returns to the paused check with
+   the selection intact. Choose the same copy again to remove it from the
+   selection, or clear the selection. Neither selection nor review saves changes.
+3. Choose **Move ready copies** to update just the eligible locations. The
+   number on the button excludes blocked copies and those already there.
+   Each copy saves independently. A failed save leaves earlier successes in place.
+4. **Recheck remaining copies** reads the outstanding records without saving.
+   A copy already at the destination needs no retry. A changed record needs a
+   new shelf check and selection. Recheck a withheld copy or an unavailable
+   loan after access recovers. For an unconfirmed save still at the original
+   revision, confirm again to retry the same request. Stay here until resolved.
+   Leaving loses the retry details. Check both locations before starting over.
+5. **Return to shelf** after a save attempt clears the selection and reads the
+   first page again. Revisit later pages for current counts. Check the destination
+   separately to see what is there now.
+
+The [review](../../apps/web/src/library/shelf-walk/move-review.tsx) keeps the
+selected identities, revisions and identifying details only during this check.
+It reads one loan batch and at most 12 individual records per review. The
+[move](../../apps/web/src/library/shelf-walk/move.ts) uses the current viewer's
+existing Copy permissions and at most 12 sequential, revision-checked updates
+per confirmation. Each request sends just the revision and location for its Copy ID.
+A loan read describes that moment. An independent loan can open later. Moving a
+copy never edits a loan. [Worked example](../research/product-visits/relocate.md)
 
 ## Open and compare the right Copies
 
