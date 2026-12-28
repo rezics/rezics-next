@@ -945,23 +945,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/presentation/selected-page.ts",
-          "edge": "value import \"../community/publication.ts\" #1 => services/kernel/src/community/publication.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/account-discovery.ts",
           "edge": "value import \"../access/account-discovery-work.ts\" #1 => services/kernel/src/access/account-discovery-work.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/coverage-projection.ts",
-          "edge": "value import \"../semantic/identity-basis.ts\" #1 => services/kernel/src/semantic/identity-basis.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/coverage.ts",
-          "edge": "value import \"../semantic/identity-basis.ts\" #1 => services/kernel/src/semantic/identity-basis.ts"
         },
         {
           "rule": "rule 2",
@@ -1055,21 +1040,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-execution.ts",
-          "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-members-work.ts",
-          "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-preparation-ordered.ts",
-          "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/scope-preparation-store.ts",
           "edge": "type import \"../library/collection-source-order.ts\" #1 => services/kernel/src/library/collection-source-order.ts"
         },
@@ -1077,21 +1047,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/search/scope-preparation-store.ts",
           "edge": "type import \"../library/collection-source.ts\" #1 => services/kernel/src/library/collection-source.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-preparation-store.ts",
-          "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-preparation.ts",
-          "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/scope-source.ts",
-          "edge": "type import \"../semantic/identity-scope-types.ts\" #1 => services/kernel/src/semantic/identity-scope-types.ts"
         },
         {
           "rule": "rule 2",
