@@ -33,11 +33,8 @@ import type {
 import type { CollectionOutputPublication, CollectionOutputRef } from './collection-source-output.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from './collection-native-work.ts';
 import type { NativePublicOutputIdentity } from './native-source-output-types.ts';
-import {
-  nativePublicOutputClient,
-  nativePublicOutputFootprint,
-  publicOutputXidSQL,
-} from './native-public-output-work.ts';
+import { nativePublicOutputClient, publicOutputXidSQL } from './native-public-output-work.ts';
+import { nativePublicOutputFootprint } from './native-public-output-cost.ts';
 import ownerSQL from './native-public-output-owner.sql';
 import lifecycleSQL from './native-public-output-lifecycle.sql';
 import publicationSQL from './native-public-output-publication-lock.sql';

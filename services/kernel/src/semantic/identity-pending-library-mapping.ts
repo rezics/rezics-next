@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { currentCommand, currentCommandResources, type CommandTransaction } from '../command/command.ts';
 import type { NativeCollectionWork } from '../library/collection-native-work.ts';
-import { bounded } from '../library/identity-native-planner-work.ts';
+import { readWithBoundLibraryWork } from '../library/identity-receiving-work.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
   classifyIdentityMappings,
@@ -46,7 +46,7 @@ export async function readPendingLibraryMapping(
   const identity = [locator.job.jobId, locator.job.epoch.toString(), selected.scopeDigest];
   const terminals: string[] = [];
   for (const input of selected.inputs) {
-    const member = await bounded(work, () =>
+    const member = await readWithBoundLibraryWork(work, () =>
       withReadTransaction(
         pool,
         async (tx) => {
@@ -73,7 +73,7 @@ export async function readPendingLibraryMapping(
   if (duplicates.some((terminal) => terminal !== previousTerminal)) return null;
 
   const readAffected = () =>
-    bounded(work, () =>
+    readWithBoundLibraryWork(work, () =>
       withReadTransaction(
         pool,
         async (tx) => {
@@ -84,7 +84,7 @@ export async function readPendingLibraryMapping(
       ),
     );
   const readUnaffected = () =>
-    bounded(work, () =>
+    readWithBoundLibraryWork(work, () =>
       withReadTransaction(
         pool,
         async (tx) => {
@@ -112,7 +112,7 @@ export async function readPendingLibraryMapping(
     const controlHome = before.control_partition;
     const controlGroup = before.control_group;
     const readControl = () =>
-      bounded(work, () =>
+      readWithBoundLibraryWork(work, () =>
         withReadTransaction(
           pool,
           async (tx) => {

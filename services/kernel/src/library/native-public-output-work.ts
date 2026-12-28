@@ -1,26 +1,23 @@
 import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient, QueryConfig, QueryResult } from 'pg';
 import type { NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
-import type { WorkDimensions } from './contract/work-dimensions.ts';
-import { NativeCollectionWork, instrumentNativeCollectionWork } from './collection-native-work.ts';
+import { instrumentNativeCollectionWork, type NativeCollectionWork } from './collection-native-work.ts';
 import {
   nativePublicOutputStatement,
-  nativePublicOutputWorkDimensions,
   PUBLIC_OUTPUT_PARTITION_SIZE_SQL,
   PUBLIC_OUTPUT_XID_SQL,
   type NativePublicOutputStatement,
 } from './native-public-output-bounds.ts';
+import { nativePublicOutputFootprint } from './native-public-output-cost.ts';
 
 export {
   nativePublicOutputRetentionSQL,
   nativePublicOutputPlan,
   nativePublicOutputStatement,
-  nativePublicOutputWorkDimensions,
   nativePublicOutputPageStatement,
   nativePublicOutputHoldStatement,
   nativePublicOutputPartitionStatement,
   NATIVE_PUBLIC_OUTPUT_DESCRIPTOR,
-  NATIVE_PUBLIC_OUTPUT_JOURNEYS,
   NATIVE_PUBLIC_OUTPUT_COMMAND_CEILING,
   NATIVE_PUBLIC_OUTPUT_CHECKOUT,
   NATIVE_PUBLIC_OUTPUT_PAGE_LIMIT,
@@ -35,18 +32,6 @@ export function publicOutputPartitionSizeSQL() {
 }
 export function publicOutputXidSQL() {
   return memoizedValue(publicOutputXidSQL, () => PUBLIC_OUTPUT_XID_SQL);
-}
-
-/** Compatibility observation for callers not yet migrated to named journeys.
- * The closed descriptor is the authority; this never invents a bound from observed rows.
- */
-export function nativePublicOutputFootprint(
-  sql: string,
-  values: readonly unknown[],
-  work?: NativeCollectionWork,
-): WorkDimensions | undefined {
-  const entry = nativePublicOutputStatement(sql, values, work);
-  return entry ? nativePublicOutputWorkDimensions(entry.bound) : undefined;
 }
 
 function requestOf(config: string | QueryConfig, params: unknown[] = []) {

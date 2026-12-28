@@ -1,6 +1,5 @@
 import type { WorkAllowance, WorkReceipt } from '../library/contract/work-dimensions.ts';
-import type { CollectionOutputRef } from '../library/collection-source-output.ts';
-import type { NativeOutputActivation } from '../library/contract/native-public-output.ts';
+import type { NativeOutputActivation, NativePublicOutputRef } from '../library/contract/native-public-output.ts';
 import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import type { PublicFilterSourceDefinition } from './public-filter-source-binding.ts';
 
@@ -21,7 +20,7 @@ export type PublicIdentityOutputRefusal = Readonly<{
 export type PublicIdentityOutputAcceptance = Readonly<{
   captureId: string;
   definition: PublicFilterSourceDefinition;
-  publication: CollectionOutputRef & Readonly<{ activation: NativeOutputActivation }>;
+  publication: NativePublicOutputRef & Readonly<{ activation: NativeOutputActivation }>;
 }>;
 export type PublicIdentityOutputSeal = Readonly<{
   capture: PublicIdentityOutputCapture;

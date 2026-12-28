@@ -16,17 +16,14 @@ import {
 import {
   createNativeLibrarySourceCustody,
   createNativeLibrarySourceCustodyWithWork,
+  matchesEverythingSourceKey,
+  nativeSourceReceivingAllowance,
   type NativeSourceCustody,
+  type NativeSourceHoldOperation,
   type NativeSourceIdentity,
 } from '../library/native-source-custody.ts';
-import {
-  nativeSourceCustodyOperationBound,
-  nativeSourceCustodyWorkDimensions,
-  type NativeSourceCustodyOperation,
-} from '../library/native-source-custody-bounds.ts';
-import { builtinCollectionId } from '../library/builtin-identity.ts';
-import type { ForeignLibraryReceivingSource } from '../library/identity-native-planner-types.ts';
-import { allowance as remainingLibraryWork, deadlineOf } from '../library/identity-native-planner-work.ts';
+import type { ForeignLibraryReceivingSource } from '../library/identity-receiving-plan.ts';
+import { deadlineOf, remainingLibraryWork } from '../library/identity-receiving-work.ts';
 import type { LibraryScopeEffectSeal } from '../library/identity-scope-effects.ts';
 import type { NativeCollectionWork } from '../library/collection-source-work.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -168,8 +165,7 @@ function isLogicalPlanSelection(selection: IdentityReceivingSelection, identity:
     partitionOf(ownerRoute) === partitionOf(identity.route) &&
     identity.collectionId === selection.sourceId &&
     routeOf(identity.collectionId) === identity.route &&
-    builtinCollectionId(selection.owner, { kind: 'everything' }) === identity.collectionId &&
-    identity.incarnation === `${identity.collectionId}:everything` &&
+    matchesEverythingSourceKey(selection.owner, identity) &&
     (identity.receivingEpoch === selection.job.epoch.toString() ||
       (identity.receivingEpoch === identity.ownerEpoch.toString() &&
         /^collection-source:[0-9a-f]{64}$/.test(identity.effectKey)))
@@ -210,15 +206,8 @@ export async function captureIdentityReceivingSource(
     ? owner.finishCapture({ ...input, identity, frontier: input.frontier })
     : owner.capturePage({ ...input, identity });
 }
-/** The local receiving call uses the same finite Source plan as native dispatch. */
-function sourceAllowance(reservationId: string, operation: NativeSourceCustodyOperation) {
-  return {
-    reservationId,
-    remaining: nativeSourceCustodyWorkDimensions(nativeSourceCustodyOperationBound(operation)),
-  };
-}
-function sourceWork(tx: CommandTransaction, holdId: string, operation: NativeSourceCustodyOperation) {
-  return { allowance: sourceAllowance(holdId, operation), deadline: currentCommandResources(tx).deadline };
+function sourceWork(tx: CommandTransaction, holdId: string, operation: NativeSourceHoldOperation) {
+  return { allowance: nativeSourceReceivingAllowance(holdId, operation), deadline: currentCommandResources(tx).deadline };
 }
 async function holdSource(
   tx: CommandTransaction,
@@ -492,7 +481,7 @@ async function prepareLibraryReceivingBinding(
   let proof: LogicalEverythingReceivingProof | undefined;
   if (logicalWork) {
     // Load the Library planner only for a fresh manifest adoption. Its Store adapter uses this module.
-    const { readLibraryIdentityEffectOperationWithWork } = await import('../library/identity-native-planner.ts');
+    const { readLibraryIdentityEffectOperationWithWork } = await import('../library/identity-receiving-plan.ts');
     const operation = (await readLibraryIdentityEffectOperationWithWork(
       pool,
       { job: selection.job, sourceIdentity: identity, scope: selection.scope },
@@ -529,7 +518,7 @@ async function prepareLibraryReceivingBinding(
         })
       : await createNativeLibrarySourceCustody({ pool }).finishCapture({
           ...captureInput,
-          allowance: sourceAllowance(hint.frontier.captureId, 'finishCapture'),
+          allowance: nativeSourceReceivingAllowance(hint.frontier.captureId, 'finishCapture'),
           deadline: Date.now() + 5000,
         });
   if (completed.status !== 'complete') throw unavailable(`Native Source finishCapture: ${completed.reason}`);

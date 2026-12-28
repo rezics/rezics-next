@@ -3,10 +3,10 @@ import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import type { NativeCollectionWork } from '../library/collection-source-work.ts';
 import {
   NATIVE_PUBLIC_OUTPUT_JOURNEYS,
+  nativePublicOutputFootprint,
   nativePublicOutputWorkDimensions,
-} from '../library/native-public-output-bounds.ts';
+} from '../library/native-public-output-cost.ts';
 import { repeatBound, sumBounds } from '@rezics/bounds';
-import { nativePublicOutputFootprint } from '../library/native-public-output-work.ts';
 import selectedCaptureSQL from './identity-public-output-selected-capture.sql';
 import readableOriginalsSQL from './identity-public-output-readable-originals.sql';
 import resumeSQL from './identity-public-output-resume.sql';

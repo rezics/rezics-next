@@ -22,7 +22,7 @@ function local() {
   return memoizedValue(local, () => createIdentityNativeBounds(catalog()));
 }
 
-function native() {
+export function resolveNativeIdentityBounds() {
   return peekLibraryDomain()?.identityNative ?? local();
 }
 
@@ -31,22 +31,22 @@ function asBound(value: unknown): Bound | undefined {
 }
 
 export function isNativeIdentitySourceBasisSQL(sql: string): boolean {
-  return native().isSourceBasisSQL(sql);
+  return resolveNativeIdentityBounds().isSourceBasisSQL(sql);
 }
 
 export function isLibraryIdentityFullPartitionSQL(sql: string): boolean {
-  return native().isFullPartitionSQL(sql);
+  return resolveNativeIdentityBounds().isFullPartitionSQL(sql);
 }
 
 export function nativeIdentitySourceBasisBound(sql: string, values: readonly unknown[]): Bound | undefined {
-  return asBound(native().sourceBasisBound(sql, values));
+  return asBound(resolveNativeIdentityBounds().sourceBasisBound(sql, values));
 }
 
 export function nativeIdentitySourceBasisFootprint(
   sql: string,
   values: readonly unknown[],
 ): WorkDimensions | undefined {
-  return native().sourceBasisFootprint(sql, values);
+  return resolveNativeIdentityBounds().sourceBasisFootprint(sql, values);
 }
 
 export function declareNativeIdentitySourceBasisStatements(): readonly Readonly<{
@@ -55,7 +55,7 @@ export function declareNativeIdentitySourceBasisStatements(): readonly Readonly<
   work: WorkDimensions;
   engineRequests: 0;
 }>[] {
-  return native().basisStatements();
+  return resolveNativeIdentityBounds().basisStatements();
 }
 
 export function libraryIdentityNativeOperationBound(
@@ -63,23 +63,15 @@ export function libraryIdentityNativeOperationBound(
   values: readonly unknown[],
   work?: NativeCollectionWork,
 ): Bound | undefined {
-  return asBound(native().bound(sql, values, work));
+  return asBound(resolveNativeIdentityBounds().bound(sql, values, work));
 }
 
 export function libraryIdentitySelectedOperationBound(sql: string, values: readonly unknown[]): Bound | undefined {
-  return asBound(native().selectedBound(sql, values));
-}
-
-export function libraryIdentityNativeOperationFootprint(
-  sql: string,
-  values: readonly unknown[],
-  work?: NativeCollectionWork,
-): WorkDimensions | undefined {
-  return native().footprint(sql, values, work);
+  return asBound(resolveNativeIdentityBounds().selectedBound(sql, values));
 }
 
 export function libraryIdentitySelectedFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  return native().selectedFootprint(sql, values);
+  return resolveNativeIdentityBounds().selectedFootprint(sql, values);
 }
 
 export function librarySourceWithdrawalFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
