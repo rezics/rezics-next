@@ -199,6 +199,62 @@ windows. Stop at an unmarked entry, uncertainty, an empty page, a changed revisi
 a failed read or the end. Keep ordinary Next and Previous available under their
 existing rules. An all-marked page makes no claim about earlier or hidden episodes.
 
+## Compare episode marks
+
+In Web, open an active episode session and expand **Episode checklist**.
+Choose **Compare episode marks** after saving or undoing any edits. Save
+this page to a private JSON file or choose a file on this device.
+The [comparison](../../apps/web/src/library/episode-checklist/file-review.tsx)
+uses the current inspected catalogue page. It never looks up an ID supplied
+by a file. Keep the file private. It identifies the parent and episodes
+and can reveal personal viewing choices.
+
+- **REZICS** matches the same parent and exact Episode IDs. The download
+  contains only direct members with known marks on this page. Edit
+  `marked` to `true` to propose a mark or `false` to propose clearing one.
+  The comparison counts matching IDs and shows differences in current
+  catalogue order. Select the changes to make. A missing episode makes
+  no proposal. Identical titles and ordinals do not join different IDs.
+- **Bangumi** accepts a saved JSON page from the v0
+  `getUserSubjectEpisodeCollection` response. Check which season it came
+  from. Choose a watched entry by source ID, type, sort and titles. Then
+  tick the corresponding unmarked episode here. Open its catalogue link
+  if the number or title is ambiguous. Skip uncertain pairs. Only the
+  viewer can make the association. Each source can be used once while
+  this file is open. Other states never remove marks. See the
+  [source comparison](../research/product-visits/episodetransfer.md).
+
+**Review episode changes** lists the selected targets and file labels.
+Cancel to adjust the selection or undo edits to clear it. Confirm to send
+one ordinary checklist patch. Inspect the saved page, then change pages
+to continue comparing or return to the checklist to find the next gap.
+If the session changes, refresh it and compare the file again. A
+different account, session, locale or unexpected revision discards the
+comparison. Exact retries and readback use the rules above. A file
+contains proposals for the open session, never a record of viewing dates
+or evidence that a rewatch has finished. The file and pairings stay local, outside browser storage. The command
+contains the native revision and selected REZICS IDs grouped by action.
+No labels or provider IDs go to the server.
+
+### File limits
+
+The [reader](../../apps/web/src/library/episode-checklist/episode-file.ts)
+accepts up to 1 MiB of UTF-8 JSON. Duplicate keys or repeated episode IDs
+reject the file. REZICS files have `format: "rezics-episode-marks"`,
+`version: 1`, the current `parent` UUID and 1–500 `episodes`. Each row
+has a canonical `id`, boolean `marked` and nullable strings `ordinal`,
+`title` and `language`. A single download covers at most 20 rows. A
+viewer may combine unique rows from several pages of the same parent.
+
+A Bangumi page has `offset`, `limit`, `total` and up to 100 entries in
+`data`. Read the collection `type` and nested `episode` fields `id`,
+`type` (0–3), `sort`, optional `ep`, `name` and `name_cn`. Only outer
+type 2 supplies a watched entry. Each display string in either input is
+limited to 1,024 UTF-16 code units. The local comparison retains a map
+bounded by the file limits plus the current inspection and choices. It
+makes no extra service requests. Each additional catalogue page and
+confirmed change has the same bounds as a manual edit.
+
 ## Cost
 
 The first gap beyond twenty marked rows previously required manual paging and a
