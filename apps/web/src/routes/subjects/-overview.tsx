@@ -1,3 +1,4 @@
+import { footprintTargetHref } from '../../footprint/target-href';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { saveLinkFacts } from '../../library/save-link-target';
@@ -209,10 +210,7 @@ export function SubjectOverview({
                 renderJsonLd={false}
                 bookActions={{
                   title: share?.title ?? subjectPageTitle(page, locale),
-                  footprintHref:
-                    session === 'signed-in'
-                      ? `/${locale}/my/footprints?targetId=${encodeURIComponent(id)}&add=true`
-                      : undefined,
+                  footprintHref: session === 'signed-in' ? footprintTargetHref(locale, id, 'add') : undefined,
                   share: share?.book
                     ? {
                         href: new URL(share.book.href, pageHeadContext(share.book.href).origin).href,
