@@ -1073,10 +1073,8 @@ export async function createContentReadingCardBatch(
   if (reactionTargets.length) {
     try {
       const personalized = await withViewerReactions(
-        dependencies,
-        actor,
-        reactionTargets,
-        (target) => (target.type === 'content.thread' ? 'thread' : 'post'),
+        dependencies, actor, reactionTargets,
+        (target) => target.type === 'content.thread' ? 'thread' : 'post',
         deadline,
       );
       const counted = await withReactionCountsAndCoverage(dependencies, personalized, deadline);
@@ -1501,7 +1499,9 @@ export async function readContentReadingPage(
       ? actor.accountId
       : null;
   const boundedEnvelope = {
-    ...(openingAuthor ? { openingReferences: { revisionId: threadId, primarySubjectId: threadId } } : {}),
+    ...(openingAuthor
+      ? { openingReferences: { revisionId: threadId, primarySubjectId: threadId } }
+      : {}),
     target: {
       threadId,
       boardId: thread.boardId,
@@ -1653,10 +1653,8 @@ export async function readContentReadingPage(
   let observedReactions: readonly ((ThreadView | PostEntry) & ReadingReactionFields)[] = [];
   try {
     const personalized = await withViewerReactions(
-      dependencies,
-      actor,
-      reactionTargets,
-      (target) => ('firstPost' in target ? 'thread' : 'post'),
+      dependencies, actor, reactionTargets,
+      (target) => 'firstPost' in target ? 'thread' : 'post',
       deadline,
     );
     // A confirmed private slot is usable before the first public count exists.
@@ -1706,11 +1704,7 @@ export async function readContentReadingPage(
   const openingState =
     thread.kind === 'discussion' && thread.firstPost.availability === 'available'
       ? await snapshot(dependencies, thread.id, { deadline }, (client) =>
-          nativeSourceQuery(client, readOpening, {
-            route: thread.route,
-            thread_id: thread.id,
-            author_id: openingAuthor,
-          }),
+          nativeSourceQuery(client, readOpening, { route: thread.route, thread_id: thread.id, author_id: openingAuthor }),
         )
       : undefined;
   const finalThread = await open();
