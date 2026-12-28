@@ -1,4 +1,5 @@
 import type { BenchmarkReport, BenchmarkReportComparison } from '@rezics/document/benchmark-reports';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -37,6 +38,7 @@ export function DecisionEntry({
   const same = sheet?.rows.some((row) => row.id === reports[0]!.id && row.against === reports[1]?.id);
   const wrong =
     !pair && candidates && !reports.some((r) => r.results.some((item) => candidates.includes(item.releaseId)));
+  const peers = sheets.flatMap((item) => item.pair);
   const full = !sheet && sheets.length >= sheetLimit;
   async function openSaved() {
     if (sheet && save(sheet)) await router.navigate({ href: sheetAddress() });
@@ -72,7 +74,9 @@ export function DecisionEntry({
       ) : (
         active && (
           <a className={link + ' underline'} href={sheetAddress()}>
-            {m.benchmark_sheet()} · {active.rows.length}/{capacity}
+            {m.benchmark_sheet()}
+            {!pair && sheets.length > 1 && ' · ' + active.pair.map((id) => shortenIdentifier(id, peers)).join(' / ')}
+            {sheet && ' · ' + m.benchmark_sheet_rows() + ' ' + active.rows.length + '/' + capacity}
           </a>
         )
       )}

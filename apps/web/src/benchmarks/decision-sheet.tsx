@@ -201,14 +201,19 @@ function SheetEditor({ accountId, store }: { accountId: string | null; store: De
         }}
       >
         <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-1 @2xl:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
-          <div className={row + ' col-span-full justify-between @2xl:col-span-1 @2xl:justify-start'}>
+          <div
+            className={
+              row +
+              ' col-span-full justify-between @max-2xl:gap-x-1.5 @max-2xl:text-sm @2xl:col-span-1 @2xl:justify-start'
+            }
+          >
             <span className="font-semibold">
               {m.benchmark_sheet_rows()} · {rows.length}/{capacity}
             </span>
             <Button
               type="button"
               variant="outline"
-              className="ui-control"
+              className="ui-control @max-2xl:px-2"
               disabled={checks.some((check) => check.isFetching)}
               onClick={() => checks.forEach((check) => void check.refetch())}
             >
@@ -318,7 +323,7 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
   const store = useDecisionStore(accountId);
   const { state, sheet, error, load } = store;
   const key = sheet && pairKey(sheet.pair);
-  const heading = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(key);
   useEffect(() => {
     const changed = previous.current && previous.current !== key;
@@ -327,9 +332,9 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
   }, [key]);
   return (
     <>
-      <div tabIndex={-1} ref={heading}>
-        <PageHeading>{m.benchmark_sheet()}</PageHeading>
-      </div>
+      <PageHeading className="justify-self-start" tabIndex={-1} ref={heading}>
+        {m.benchmark_sheet()}
+      </PageHeading>
       <p className={help}>{m.benchmark_sheet_local()}</p>
       {sheet ? (
         <SheetEditor key={key} store={store} accountId={accountId} />

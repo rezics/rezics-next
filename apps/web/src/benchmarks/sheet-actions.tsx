@@ -49,6 +49,7 @@ export function SheetActions({
     sheets.map((item) => [pairKey(item.pair), [item.title, signature(item)].filter(Boolean).join(' · ')]),
   );
   const [action, setAction] = useState<Action>();
+  const [shown, setShown] = useState(false);
   const [title, setTitle] = useState('');
   const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,6 +64,8 @@ export function SheetActions({
   );
   const blocked = checks.some((check, i) => !check.isSuccess || check.data.stamp !== saved.rows[i]!.stamp);
   const full = sheets.length >= sheetLimit;
+  const unavailable = !other.length || !ids.includes(saved.pair[0]);
+  const pending = checks.some((check) => check.isFetching);
   const names = { rename: m.library_label_rename(), fork: m.benchmark_sheets_try(), remove: m.benchmark_sheet_clear() };
   function open(next: Action, button: HTMLButtonElement) {
     trigger.current = button;
@@ -70,11 +73,12 @@ export function SheetActions({
     setChoice(other[0] ?? '');
     setFailure('');
     setAction(next);
+    setShown(true);
   }
   function close() {
     visit.current++;
     setBusy(false);
-    setAction(undefined);
+    setShown(false);
   }
   async function fork() {
     const request = ++visit.current;
@@ -128,15 +132,7 @@ export function SheetActions({
             type="button"
             className="ui-control"
             variant={name === 'fork' ? 'outline' : 'ghost'}
-            disabled={
-              dirty ||
-              (name === 'fork' &&
-                (full ||
-                  blocked ||
-                  !other.length ||
-                  !ids.includes(saved.pair[0]) ||
-                  checks.some((check) => check.isFetching)))
-            }
+            disabled={dirty || (name === 'fork' && (full || blocked || unavailable || pending))}
             onClick={(e) => open(name, e.currentTarget)}
           >
             {names[name]}
@@ -146,13 +142,18 @@ export function SheetActions({
       {full ? (
         <p className={help}>{m.benchmark_sheets_full()}</p>
       ) : (
-        blocked &&
-        !checks.some((check) => check.isPending) &&
-        !dirty && <p className={help}>{m.benchmark_sheets_recheck()}</p>
+        !pending &&
+        !dirty &&
+        (blocked || unavailable) && (
+          <p className={help}>{blocked ? m.benchmark_sheets_recheck() : m.benchmark_sheets_none()}</p>
+        )
       )}
       {error && !dirty && <p role="alert">{error}</p>}
       <ResponsiveDialog
-        open={!!action}
+        open={shown}
+        onOpenChangeComplete={(next) => {
+          if (!next) setAction(undefined);
+        }}
         onOpenChange={(next) => {
           if (!next) close();
         }}
@@ -172,7 +173,7 @@ export function SheetActions({
             className="grid min-w-0 gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              if (dirty || busy) return;
+              if (!shown || dirty || busy) return;
               if (action === 'fork') {
                 if (!full && other.includes(choice) && !blocked) void fork();
               } else if (action === 'rename' && save({ ...saved, title: title.trim() })) close();
@@ -204,7 +205,7 @@ export function SheetActions({
                 disabled={busy}
                 autoComplete="off"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => setTitle(e.target.value.replace(/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu, ' '))}
               />
             )}
             {(failure || error) && <p role="alert">{failure || error}</p>}
@@ -218,7 +219,7 @@ export function SheetActions({
                   className="ui-control"
                   variant="destructive"
                   onClick={() => {
-                    if (!dirty && remove()) close();
+                    if (shown && !dirty && remove()) close();
                   }}
                 >
                   {names.remove}

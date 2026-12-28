@@ -116,7 +116,7 @@ pair withholds the entire row. A changed fingerprint blocks the old target until
 the current observations and resets it. Corrections with new IDs need a new selection.
 
 Keep up to four [named comparisons](research/product-visits/modelsheets.md) per browser scope,
-one per ordered release pair. **Try another B** chooses from the active reports, keeping A fixed.
+one per ordered release pair. **Copy and change B** chooses from the active reports, keeping A fixed.
 Look up labels for at most 80 distinct releases on demand. Recheck every scope before copying.
 Missing or changed evidence stops the copy. Recompute fingerprints for the new pair and carry over
 only applicable targets. Keep gaps in coverage. Start the new note empty. A separate public

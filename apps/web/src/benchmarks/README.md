@@ -163,7 +163,7 @@ return to the sheet. The first report ID now describes a different task.
 Check that the old accuracy minimum no longer applies.
 
 **Keep comparisons with matching release names** gives releases ending in 13 and 14 the same
-name. On the sheet for 10 and 14, use **Try another B** to compare 10 and 13. Give both sheets
+name. On the sheet for 10 and 14, use **Copy and change B** to compare 10 and 13. Give both sheets
 the same name. Check 88% and the missing translation observations. Switch back by ID and check
 the original note and zero. Try clearing the sheet, cancel, then confirm and revisit the survivor.
 
