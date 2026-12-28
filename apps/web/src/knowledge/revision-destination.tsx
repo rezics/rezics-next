@@ -1,3 +1,4 @@
+import { revisionAudience } from './revision-audience';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -41,7 +42,7 @@ export function RevisionLocation({ target, locale }: { target: RevisionTarget; l
   );
 }
 
-export type DestinationCheck = 'shared' | 'location' | 'failed' | 'conflict' | UnsharedDestination;
+export type DestinationCheck = 'shared' | 'failed' | 'conflict' | UnsharedDestination;
 
 export function ReviewPrivateRevision({
   target,
@@ -64,16 +65,19 @@ export function ReviewPrivateRevision({
   const inspect = useEffectEvent(check);
   useLayoutEffect(() => {
     let live = true;
-    void inspect().then(
-      (value) => {
-        if (!live) return;
-        if (value === 'conflict') changed();
-        else setResult(value);
-      },
-      () => {
-        if (live) setResult('failed');
-      },
-    );
+    queueMicrotask(() => {
+      if (!live) return;
+      void inspect().then(
+        (value) => {
+          if (!live) return;
+          if (value === 'conflict') changed();
+          else setResult(value);
+        },
+        () => {
+          if (live) setResult('failed');
+        },
+      );
+    });
     return () => {
       live = false;
     };
@@ -82,10 +86,15 @@ export function ReviewPrivateRevision({
     <ResponsiveDialog
       open
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open) {
+          close();
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) opener.current?.focus();
+          });
+        }
       }}
       title={m.knowledge_private_save({}, options)}
-      description={m.knowledge_memo_insert_access({}, options)}
+      description={revisionAudience(locale).guard}
       closeLabel={m.editor_workbench_close({}, options)}
       finalFocus={() => opener.current ?? false}
       className="sm:max-w-lg"
@@ -97,7 +106,7 @@ export function ReviewPrivateRevision({
         ) : typeof result === 'string' ? (
           <p role="alert">
             {result === 'shared'
-              ? m.knowledge_folder_shared({}, options)
+              ? revisionAudience(locale).shared
               : result === 'failed'
                 ? m.knowledge_private_unavailable({}, options)
                 : m.knowledge_private_conflict({}, options)}

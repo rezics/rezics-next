@@ -1,3 +1,4 @@
+import { revisionAudience } from './revision-audience';
 import { verifyWritingBase } from './draft-file';
 import { DraftRecovery } from './draft-recovery';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -547,7 +548,7 @@ function statusText(state: string, locale: string): string {
     case 'not-found':
       return m.knowledge_private_not_found({}, options);
     case 'shared':
-      return m.knowledge_memo_insert_shared({}, options);
+      return revisionAudience(locale).shared;
     case 'conflict':
       return m.knowledge_private_conflict({}, options);
     case 'stale':
@@ -1855,10 +1856,14 @@ function PrivateKnowledgeEditor({
       !currentAddress ||
       !head ||
       !writing ||
-      (privateRevision && (!destination || access.collaborationRole || access.metadata !== 'available' ||
-        writing !== saveReview || destination.notebookId !== head.notebookId ||
-        destination.placementId !== head.placement?.placementId ||
-        destination.structureRevisionId !== head.placement?.structureRevisionId)) ||
+      (privateRevision &&
+        (!destination ||
+          access.collaborationRole ||
+          access.metadata !== 'available' ||
+          writing !== saveReview ||
+          destination.notebookId !== head.notebookId ||
+          destination.placementId !== head.placement?.placementId ||
+          destination.structureRevisionId !== head.placement?.structureRevisionId)) ||
       !writing.title.trim() ||
       editorPendingRef.current ||
       sameDraft(writing, copyDraft(head)) ||
@@ -1872,7 +1877,7 @@ function PrivateKnowledgeEditor({
       return null;
     const next = immutable({
       ...structuredClone(writing),
-      ...(destination && {unsharedDestination: destination}),
+      ...(destination && { unsharedDestination: destination }),
       documentId: currentAddress.documentId,
       expectedHeadRevisionId: head.revisionId,
       idempotencyKey: crypto.randomUUID(),
@@ -3061,44 +3066,75 @@ function PrivateKnowledgeEditor({
     setVersionRestored(true);
     return true;
   }
-  const currentPassage = () => active.current && !editorPendingRef.current && !commandInFlight.current &&
-    !readBusyRef.current && !revisionIntentRef.current && draftRef.current === draft;
-  const target = head.placement && head.sha256 && !access.collaborationRole && access.read === 'available' &&
-    access.revise === 'available' && access.metadata === 'available' && operations.readNotebook
-    ? { head: {...head, placement:head.placement}, title: draft.title.trim(), subjectIds:draft.subjectIds } : null;
-  const canAppend = target && draft.body.profile === 'blocks' && !preview && !editingReference && !formLocked &&
-    !editorPending && !readBusy && !requiresHeadReview && !publicationBusy && !acknowledgedDraft && !pending;
+  const currentPassage = () =>
+    active.current &&
+    !editorPendingRef.current &&
+    !commandInFlight.current &&
+    !readBusyRef.current &&
+    !revisionIntentRef.current &&
+    draftRef.current === draft;
+  const target =
+    head.placement &&
+    head.sha256 &&
+    !access.collaborationRole &&
+    access.read === 'available' &&
+    access.revise === 'available' &&
+    access.metadata === 'available' &&
+    operations.readNotebook
+      ? { head: { ...head, placement: head.placement }, title: draft.title.trim(), subjectIds: draft.subjectIds }
+      : null;
+  const canAppend =
+    target &&
+    draft.body.profile === 'blocks' &&
+    !preview &&
+    !editingReference &&
+    !formLocked &&
+    !editorPending &&
+    !readBusy &&
+    !requiresHeadReview &&
+    !publicationBusy &&
+    !acknowledgedDraft &&
+    !pending;
   async function checkTarget(): Promise<DestinationCheck> {
     if (!target || !operations.readNotebook || !currentPassage()) return 'failed';
     const { notebookId, documentId, placement, revisionId, sha256 } = target.head;
-    const expected = {viewer: access.viewer, csrfToken: access.csrfToken};
+    const expected = { viewer: access.viewer, csrfToken: access.csrfToken };
     const info = await operations.readNotebook(notebookId, expected);
     if (!currentPassage()) return 'failed';
     if (info.state !== 'ready') {
       if (info.state === 'retired' || info.state === 'signed-out') retire(info.state);
       return 'failed';
     }
-    const {metadata}=info;
+    const { metadata } = info;
     if (metadata.notebookId !== notebookId || !isKnowledgeId(metadata.metadataRevisionId)) return 'failed';
     if (metadata.unshared !== true) return 'shared';
-    const address = {notebookId, documentId};
-    const result = admitVisitRead(await operations.read(address, expected),access,address);
+    const address = { notebookId, documentId };
+    const result = admitVisitRead(await operations.read(address, expected), access, address);
     if (!currentPassage()) return 'failed';
     if (result.state !== 'ready') {
-      if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied') retire(result.state);
+      if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied')
+        retire(result.state);
       else if (result.state === 'not-found') setReadState('not-found');
       return 'failed';
     }
     const fresh = result.head;
-    if (fresh.revisionId !== revisionId || fresh.sha256 !== sha256 ||
+    if (
+      fresh.revisionId !== revisionId ||
+      fresh.sha256 !== sha256 ||
       fresh.placement?.placementId !== placement.placementId ||
       fresh.placement.structureRevisionId !== placement.structureRevisionId ||
       fresh.placement.notebookTitle !== placement.notebookTitle ||
       fresh.placement.notebookSubjectId !== placement.notebookSubjectId ||
-      metadata.title !== placement.notebookTitle || metadata.subjectId !== placement.notebookSubjectId)
+      metadata.title !== placement.notebookTitle ||
+      metadata.subjectId !== placement.notebookSubjectId
+    )
       return 'conflict';
-    return { notebookId, placementId: placement.placementId, structureRevisionId: placement.structureRevisionId,
-      metadataRevisionId: metadata.metadataRevisionId };
+    return {
+      notebookId,
+      placementId: placement.placementId,
+      structureRevisionId: placement.structureRevisionId,
+      metadataRevisionId: metadata.metadataRevisionId,
+    };
   }
   function changedDestination() {
     setSaveReview(null);
@@ -3329,7 +3365,7 @@ function PrivateKnowledgeEditor({
               <div className="flex min-w-0 flex-wrap gap-2">
                 {target && access.memoReader && !preview && (
                   <InsertSavedMemo
-                    key={JSON.stringify([access.memoReader.key,head.revisionId])}
+                    key={JSON.stringify([access.memoReader.key, head.revisionId])}
                     reader={access.memoReader}
                     locale={locale}
                     target={target}
@@ -3346,10 +3382,10 @@ function PrivateKnowledgeEditor({
                       }
                       return result;
                     }}
-                    insert={(passage,{memoId})=>{
+                    insert={(passage, { memoId }) => {
                       if (!canAppend || !currentPassage() || !access.memoReader?.current()) return 'draft';
-                      if (!fitsMemoAppend(draft.body,passage)) return 'large';
-                      if (!appendMemoBlocks.current?.(draft.body,passage.doc.content ?? [])) return 'draft';
+                      if (!fitsMemoAppend(draft.body, passage)) return 'large';
+                      if (!appendMemoBlocks.current?.(draft.body, passage.doc.content ?? [])) return 'draft';
                       setPrivateRevision(true);
                       setLastMemoId(memoId);
                     }}
@@ -3406,17 +3442,19 @@ function PrivateKnowledgeEditor({
           </ActionBar>
           {privateRevision && dirty && (
             <p className="text-sm text-muted-foreground">
-              {target ? m.knowledge_memo_insert_access({},options) : m.knowledge_private_unavailable({},options)}
+              {target ? revisionAudience(locale).guard : m.knowledge_private_unavailable({}, options)}
             </p>
           )}
           {privateRevision && saveReview === draft && target && canSave && (
             <ReviewPrivateRevision
               target={target}
               locale={locale}
-              close={()=>setSaveReview(null)}
+              close={() => setSaveReview(null)}
               check={checkTarget}
               changed={changedDestination}
-              save={(destination)=>{ if (currentPassage()) void submitRevision(undefined,destination); }}
+              save={(destination) => {
+                if (currentPassage()) void submitRevision(undefined, destination);
+              }}
             />
           )}
           {requireUnshared && documentReceipt && !dirty && (

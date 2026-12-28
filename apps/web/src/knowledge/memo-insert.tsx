@@ -1,3 +1,4 @@
+import { revisionAudience } from './revision-audience';
 import type { DocumentSnapshot } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -333,7 +334,11 @@ function SavedMemoReview({
                 />
               )}
               <p className="text-sm">
-                {checkDestination && !target ? m.knowledge_memo_append_access() : m.knowledge_memo_insert_access()}
+                {target
+                  ? revisionAudience(locale).guard
+                  : checkDestination
+                    ? m.knowledge_memo_append_access()
+                    : m.knowledge_memo_insert_access()}
               </p>
             </>
           )}
