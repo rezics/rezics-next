@@ -13,8 +13,8 @@ type ParsedMarkdown = { links: Link[]; anchors: string[] };
 type DiffEntry = { status: string; oldPath: string; newPath?: string };
 type RunResult = { exitCode: 0 | 1 | 2; lines: string[] };
 
-const BUDGETS_PATH = 'docs/budgets.json';
-const BASELINE_PATH = 'docs/budgets-baseline.json';
+export const BUDGETS_PATH = 'docs/budgets.json';
+export const BASELINE_PATH = 'docs/budgets-baseline.json';
 
 const CACHE_PATH = '.cache/docs-check/links';
 const REFERENCE_DEFINITION = /^\s{0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)/;
@@ -64,10 +64,6 @@ function parseGlob(pattern: string): RegExp {
     else source += char.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
   }
   return new RegExp(`${source}$`);
-}
-
-function matches(pattern: string, file: string): boolean {
-  return parseGlob(pattern).test(file);
 }
 
 function json<T>(text: string, file: string): T {
@@ -325,6 +321,106 @@ function safeLine(rule: string, file: string, detail: string, remedy: string): s
   return `${rule} | ${file} | ${detail} | remedy: ${remedy}`;
 }
 
+/** Select the same size rules for a complete checkout or a published set of changed paths. */
+export function documentSizePolicy(budgetFile: BudgetFile, baseline: Baseline, touched?: ReadonlySet<string>) {
+  if (
+    budgetFile.version !== 1 ||
+    !Array.isArray(budgetFile.budgets) ||
+    baseline.version !== 1 ||
+    !Array.isArray(baseline.entries)
+  )
+    return undefined;
+
+  const budgets = budgetFile.budgets.map((budget) => ({ ...budget, pattern: parseGlob(budget.path) }));
+  const fileBudgets = budgets.filter((budget) => budget.kind === 'file');
+  const changed = touched ? [...touched] : [];
+  const directoryBudgets = budgets.filter(
+    (budget) => budget.kind === 'directory' && (!touched || changed.some((file) => budget.pattern.test(file))),
+  );
+  const initial = baselineMap(baseline);
+  const files = changed.filter(
+    (file) =>
+      !file.startsWith('.temp/') && (initial.has(file) || fileBudgets.some((budget) => budget.pattern.test(file))),
+  );
+
+  function review(sizes: ReadonlyMap<string, number>, lower = false) {
+    const entries = new Map(initial);
+    const violations: string[] = [];
+    for (const [file, size] of sizes) {
+      if (file.startsWith('.temp/') || (touched && !touched.has(file))) continue;
+      const applicable = fileBudgets.filter((budget) => budget.pattern.test(file));
+      if (!applicable.length) continue;
+      const specificity = Math.max(...applicable.map((budget) => budget.path.replace(/[?*]/g, '').length));
+      const budget = applicable
+        .filter((candidate) => candidate.path.replace(/[?*]/g, '').length === specificity)
+        .sort((a, b) => a.bytes - b.bytes)[0]!;
+      checkSize(file, size, budget.bytes);
+    }
+    for (const budget of directoryBudgets) {
+      const size = [...sizes].reduce((sum, [file, bytes]) => sum + (budget.pattern.test(file) ? bytes : 0), 0);
+      checkSize(budget.path, size, budget.bytes);
+    }
+
+    function checkSize(file: string, size: number, cap: number) {
+      const current = entries.get(file);
+      if (size <= cap) {
+        if (current === undefined) return;
+        if (lower) entries.delete(file);
+        else
+          violations.push(
+            safeLine(
+              'budget-shrank',
+              file,
+              `size ${size} bytes fits cap ${cap} bytes`,
+              'run bun scripts/docs-check.ts --update-baseline to remove the exception',
+            ),
+          );
+      } else if (current === undefined) {
+        violations.push(
+          safeLine('budget-cap', file, `size ${size} bytes exceeds cap ${cap} bytes`, 'reduce the size to its cap'),
+        );
+      } else if (size > current) {
+        violations.push(
+          safeLine(
+            'budget-growth',
+            file,
+            `size ${size} bytes exceeds baseline ${current} bytes`,
+            'shrink the content or raise the baseline with a reason trailer',
+          ),
+        );
+      } else if (size < current) {
+        if (lower) entries.set(file, size);
+        else
+          violations.push(
+            safeLine(
+              'budget-shrank',
+              file,
+              `size ${size} bytes is below baseline ${current} bytes`,
+              'run bun scripts/docs-check.ts --update-baseline and commit',
+            ),
+          );
+      }
+    }
+
+    for (const [file, previous] of [...entries]) {
+      if (file.includes('*') || sizes.has(file) || (touched && !touched.has(file))) continue;
+      if (lower) entries.delete(file);
+      else
+        violations.push(
+          safeLine(
+            'budget-shrank',
+            file,
+            `size 0 bytes is below baseline ${previous} bytes`,
+            'run bun scripts/docs-check.ts --update-baseline and commit',
+          ),
+        );
+    }
+    return { entries, violations };
+  }
+
+  return { files, directories: directoryBudgets.map((budget) => budget.path), review };
+}
+
 export async function runDocsCheck(
   root = process.cwd(),
   argv = process.argv.slice(2),
@@ -433,12 +529,8 @@ export async function runDocsCheck(
       lines: [`configuration | docs | ${String(error).split('\n')[0]} | remedy: repair the budgets and baseline JSON`],
     };
   }
-  if (
-    budgetFile.version !== 1 ||
-    !Array.isArray(budgetFile.budgets) ||
-    baseline.version !== 1 ||
-    !Array.isArray(baseline.entries)
-  ) {
+  const policy = documentSizePolicy(budgetFile, baseline);
+  if (!policy) {
     return {
       exitCode: 2,
       lines: [
@@ -447,7 +539,7 @@ export async function runDocsCheck(
     };
   }
 
-  const entries = baselineMap(baseline);
+  const currentEntries = baselineMap(baseline);
   const baseEntries = new Map<string, number>();
   let baseBaselineExists = false;
   try {
@@ -473,7 +565,7 @@ export async function runDocsCheck(
   }
   const hasRaiseTrailer = /^Budget-Raise:\s*\S.*$/m.test(headMessage);
 
-  for (const [file, bytes] of entries) {
+  for (const [file, bytes] of currentEntries) {
     const previous = baseEntries.get(file);
     if (baseBaselineExists && previous !== undefined && bytes > previous && !(hasRaiseTrailer && !baselineModified)) {
       violations.push(
@@ -505,7 +597,7 @@ export async function runDocsCheck(
     if (parentBaseline) {
       try {
         const parent = baselineMap(json<Baseline>(parentBaseline, `HEAD^:${BASELINE_PATH}`));
-        for (const [file, bytes] of entries) {
+        for (const [file, bytes] of currentEntries) {
           if (bytes > (parent.get(file) ?? 0)) {
             violations.push(
               safeLine(
@@ -523,78 +615,10 @@ export async function runDocsCheck(
     }
   }
 
-  const fileBudgets = budgetFile.budgets.filter((budget) => budget.kind === 'file');
-  const directoryBudgets = budgetFile.budgets.filter((budget) => budget.kind === 'directory');
-  for (const [file, size] of sizes) {
-    if (file.startsWith('.temp/')) continue;
-    const applicable = fileBudgets.filter((budget) => matches(budget.path, file));
-    if (!applicable.length) continue;
-    const specificity = Math.max(...applicable.map((budget) => budget.path.replace(/[?*]/g, '').length));
-    const budget = applicable
-      .filter((candidate) => candidate.path.replace(/[?*]/g, '').length === specificity)
-      .sort((a, b) => a.bytes - b.bytes)[0]!;
-    checkSize(file, size, budget.bytes);
-  }
-  for (const budget of directoryBudgets) {
-    const size = [...sizes].reduce((sum, [file, bytes]) => sum + (matches(budget.path, file) ? bytes : 0), 0);
-    checkSize(budget.path, size, budget.bytes);
-  }
-
-  function checkSize(file: string, size: number, cap: number) {
-    const current = entries.get(file);
-    if (size <= cap) {
-      if (current === undefined) return;
-      if (mode === '--update-baseline') entries.delete(file);
-      else
-        violations.push(
-          safeLine(
-            'budget-shrank',
-            file,
-            `size ${size} bytes fits cap ${cap} bytes`,
-            'run bun scripts/docs-check.ts --update-baseline to remove the exception',
-          ),
-        );
-    } else if (current === undefined) {
-      violations.push(
-        safeLine('budget-cap', file, `size ${size} bytes exceeds cap ${cap} bytes`, 'reduce the size to its cap'),
-      );
-    } else if (size > current) {
-      violations.push(
-        safeLine(
-          'budget-growth',
-          file,
-          `size ${size} bytes exceeds baseline ${current} bytes`,
-          'shrink the content or raise the baseline with a reason trailer',
-        ),
-      );
-    } else if (size < current) {
-      if (mode === '--update-baseline') entries.set(file, size);
-      else
-        violations.push(
-          safeLine(
-            'budget-shrank',
-            file,
-            `size ${size} bytes is below baseline ${current} bytes`,
-            'run bun scripts/docs-check.ts --update-baseline and commit',
-          ),
-        );
-    }
-  }
-
-  for (const [file, previous] of [...entries]) {
-    if (file.includes('*') || sizes.has(file)) continue;
-    if (mode === '--update-baseline') entries.delete(file);
-    else
-      violations.push(
-        safeLine(
-          'budget-shrank',
-          file,
-          `size 0 bytes is below baseline ${previous} bytes`,
-          'run bun scripts/docs-check.ts --update-baseline and commit',
-        ),
-      );
-  }
+  const result = policy.review(sizes, mode === '--update-baseline');
+  for (const issue of result.violations) violations.push(issue);
   if (mode === '--update-baseline') {
+    const { entries } = result;
     const lowered = baseline.entries.filter(
       (entry) => (entries.get(entry.path) ?? 0) < entry.bytes || !entries.has(entry.path),
     );

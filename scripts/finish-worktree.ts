@@ -115,6 +115,71 @@ function reportMigrationChanges(root: string, tip: string, changes: [string, str
   );
 }
 
+/** Inspect only changed guides and their aggregate scopes at the published revision. */
+export async function publishedDocumentSizeIssues(root: string, tip: string, changes: [string, string][]) {
+  if (!changes.length) return [];
+  if (changes.length > 1024) throw new Error('Large document change');
+  const { BUDGETS_PATH, BASELINE_PATH, documentSizePolicy } = await import('./docs-check.ts');
+  function objects(args: string[], input = '') {
+    const result = spawnSync('git', ['--no-replace-objects', '--no-lazy-fetch', '--literal-pathspecs', ...args], {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+      input,
+      timeout: 2500,
+      maxBuffer: 1024 * 1024,
+    });
+    if (result.error || result.status !== 0) throw new Error('Cannot read published document sizes');
+    return result.stdout.split('\0');
+  }
+
+  const config = objects(
+    ['cat-file', '-Z', '--batch=%(objectmode)'],
+    [BUDGETS_PATH, BASELINE_PATH].map((path) => tip + ':' + path + '\0').join(''),
+  );
+  if (config[0]?.endsWith(' missing') && config[1]?.endsWith(' missing')) return [];
+  const regular = (mode: string) => mode === '100644' || mode === '100755';
+  if (config.length !== 5 || !regular(config[0]!) || !regular(config[2]!)) throw new Error('Invalid budget files');
+  const changed = new Map(changes.map(([status, file]) => [file, status]));
+  const policy = documentSizePolicy(JSON.parse(config[1]!), JSON.parse(config[3]!), new Set(changed.keys()));
+  if (!policy) throw new Error('Unknown document budget format');
+  const paths = new Set<string>();
+  for (const glob of policy.directories) {
+    const literal = glob.split(/[?*]/, 1)[0]!;
+    const prefix = literal.slice(0, literal.lastIndexOf('/') + 1);
+    // Never expand a broad pattern into a full repository or handbook scan.
+    if (!prefix || prefix === 'docs/') throw new Error('Unbounded document budget');
+    paths.add(prefix);
+  }
+  const directories = [...paths];
+  for (const file of policy.files)
+    if (changed.get(file) !== 'D' && !directories.some((prefix) => file.startsWith(prefix))) paths.add(file);
+
+  const sizes = new Map<string, number>();
+  if (paths.size) {
+    const rows = objects([
+      'ls-tree',
+      '-r',
+      '-z',
+      '--format=%(objectmode) %(objectsize)%x09%(path)',
+      tip,
+      '--',
+      ...paths,
+    ]);
+    for (const row of rows) {
+      if (!row) continue;
+      const tab = row.indexOf('\t');
+      const [mode, bytes] = row.slice(0, tab).split(' ');
+      if (tab < 0 || !mode || !bytes) throw new Error('Missing document size');
+      if (!regular(mode)) continue;
+      const size = Number(bytes);
+      if (!Number.isSafeInteger(size) || size < 0) throw new Error('Invalid document size');
+      sizes.set(row.slice(tab + 1), size);
+    }
+  }
+  return policy.review(sizes).violations.sort();
+}
+
 function refTip(cwd: string, ref: string): string | undefined {
   const named = ref.startsWith('refs/');
   const result = gitResult(cwd, named ? ['show-ref', '--verify', '--hash', ref] : ['rev-parse', '--verify', ref]);
@@ -348,7 +413,7 @@ function closeoutSettings(root: string) {
   };
 }
 
-function finishWorktree(name: string, retirementOnly: boolean) {
+async function finishWorktree(name: string, retirementOnly: boolean) {
   const invocation = git(process.cwd(), 'rev-parse', '--show-toplevel').trimEnd();
   const root = worktrees(invocation)[0]!.path;
   const valid = gitResult(root, ['check-ref-format', '--branch', name]);
@@ -469,6 +534,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     const removed: string[] = [];
     const sources: string[] = [];
     const migrations: [string, string][] = [];
+    const documents: [string, string][] = [];
     try {
       const fields = git(
         root,
@@ -482,10 +548,13 @@ function finishWorktree(name: string, retirementOnly: boolean) {
         '--',
       ).split('\0');
       for (let i = 0; i + 1 < fields.length; i += 2) {
-        if (fields[i] === 'A') added.push(fields[i + 1]!);
-        if (fields[i] === 'D') removed.push(fields[i + 1]!);
-        else if (/\.[cm]?[jt]sx?$/.test(fields[i + 1]!)) sources.push(fields[i + 1]!);
-        if (fields[i + 1]!.startsWith('services/')) migrations.push([fields[i]!, fields[i + 1]!]);
+        const file = fields[i + 1]!;
+        if (fields[i] === 'A') added.push(file);
+        if (fields[i] === 'D') removed.push(file);
+        else if (/\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
+        if (file.startsWith('services/')) migrations.push([fields[i]!, file]);
+        if (!file.startsWith('.temp/') && /(?:\.md|\.capabilities\.[^/]*)$/.test(file))
+          documents.push([fields[i]!, file]);
       }
       const stale = acceptanceReferences(root, removed, { commit: tip, env });
       for (const { source, inventory, line } of stale.slice(0, 8)) {
@@ -499,6 +568,20 @@ function finishWorktree(name: string, retirementOnly: boolean) {
       reportMigrationChanges(root, tip, migrations);
     } catch {
       console.warn('Could not identify changed migration inputs. Publication and retirement succeeded.');
+    }
+    if (documents.length) {
+      const review = `bun scripts/docs-check.ts --changed ${base}`;
+      try {
+        const issues = await publishedDocumentSizeIssues(root, tip, documents);
+        for (const issue of issues.slice(0, 8))
+          console.warn('Review ' + issue.slice(0, 320).replace(/[\x00-\x1f\x7f]/g, '?'));
+        if (issues.length) {
+          const more = issues.length > 8 ? String(issues.length - 8) + ' more findings. ' : '';
+          console.warn(more + 'Inspect document sizes at ' + tip + ' with ' + review);
+        }
+      } catch {
+        console.warn(`Document size review unavailable. Publication and retirement succeeded. Inspect with ${review}`);
+      }
     }
     if (added.length || removed.length || sources.length) {
       try {
@@ -539,7 +622,7 @@ if (import.meta.main) {
     const retirementOnly = args[0] === '--no-update-primary';
     if (retirementOnly) args.shift();
     if (args.length !== 1) throw new Error('Usage: bun scripts/finish-worktree.ts [--no-update-primary] <task-branch>');
-    finishWorktree(args[0]!, retirementOnly);
+    await finishWorktree(args[0]!, retirementOnly);
   } catch (error) {
     console.error('finish-worktree: ' + (error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;
