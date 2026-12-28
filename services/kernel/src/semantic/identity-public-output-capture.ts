@@ -1706,7 +1706,7 @@ async function receiveOutputPrearm(
         const address = identityScopeAddress(ticket.scope),
           home = address.partition;
         if (cancellation) {
-          const { identityJobPartition } = await import('./identity-adapters/index.ts');
+          const { identityJobPartition } = await import('./identity-adapters/identity-epoch-contract.ts');
           if (cancellation.partition !== identityJobPartition(ticket.locator.job)) return refuse('provenance');
           const closed = await withReadTransaction(
             pool,

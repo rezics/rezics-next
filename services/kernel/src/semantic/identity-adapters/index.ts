@@ -3,7 +3,7 @@ import { memoizedValue } from '../../memoized.ts';
 import { reserveSelectedFollowsIdentity } from '../selected-follows-identity-admission.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 export { IdentityEpochStoreError } from '../contract/identity-errors.ts';
-import { recordPreparedIdentityPrearm, sealColocatedEmptyIdentityPrearm } from '../identity-epoch-prearm.ts';
+import { recordPreparedIdentityPrearm, sealColocatedEmptyIdentityPrearm } from '../identity-epoch-prearm-directory.ts';
 import admissionInsertJob from '../identity-epoch-admission-insert-job.sql';
 import admissionInsertBases from '../identity-epoch-admission-insert-bases.sql';
 import admissionHandoff from '../identity-epoch-admission-handoff.sql';
