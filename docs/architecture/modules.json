@@ -3042,7 +3042,9 @@
         "apps/web/src/search/use-collection-visit.ts",
         "apps/web/src/features/pages/relation-history-selection.tsx",
         "apps/web/src/features/pages/work-question-domain.ts",
-        "apps/web/src/features/pages/book-order-labels.ts"
+        "apps/web/src/features/pages/book-order-labels.ts",
+        "apps/web/src/features/pages/review-score.tsx",
+        "apps/web/src/features/pages/subject-publication-entry.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3568,7 +3570,6 @@
         "apps/web/src/threads/post-author-preview.tsx",
         "apps/web/src/threads/board-community-source.ts",
         "apps/web/src/threads/byline-portrait.tsx",
-        "apps/web/src/threads/contract/review-writing.ts",
         "apps/web/src/threads/discussion-form.tsx",
         "apps/web/src/threads/knowledge-image-upload.ts",
         "apps/web/src/threads/navigation.ts",
@@ -3577,7 +3578,6 @@
         "apps/web/src/threads/post-reading.css",
         "apps/web/src/threads/question-status.tsx",
         "apps/web/src/threads/reply-parent-excerpt.ts",
-        "apps/web/src/threads/review-destination-read.ts",
         "apps/web/src/threads/revision-images.ts",
         "apps/web/src/threads/studio-image-upload.ts",
         "apps/web/src/threads/subject-boards/map-canvas.tsx",
@@ -3673,6 +3673,7 @@
         "apps/web/src/threads/global-discussions.tsx",
         "apps/web/src/threads/like-records.tsx",
         "apps/web/src/threads/new-thread-composition.tsx",
+        "apps/web/src/threads/new-thread-page.ts",
         "apps/web/src/threads/publication-discussions.ts",
         "apps/web/src/threads/subject-boards/board-source.ts",
         "apps/web/src/threads/thread-head.ts",
