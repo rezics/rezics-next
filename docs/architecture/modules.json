@@ -1291,6 +1291,7 @@
       ],
       "publicEntries": [
         "services/kernel/src/library/follows.ts",
+        "services/kernel/src/library/follow-discovery.ts",
         "services/kernel/src/library/index.ts",
         "services/kernel/src/library/viewer-personal-actions-schema.ts",
         "services/kernel/src/library/builtin-runtime.ts",
@@ -4288,6 +4289,7 @@
         "apps/web/src/session/recent-search-binding.ts",
         "apps/web/src/session/client.ts",
         "apps/web/src/session/request.ts",
+        "apps/web/src/session/unavailable.ts",
         "apps/web/src/subject/reader.ts",
         "apps/web/src/subject/reader-settings.ts",
         "apps/web/src/subject/native-quantity.ts",

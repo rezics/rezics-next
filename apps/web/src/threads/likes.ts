@@ -6,7 +6,7 @@ import type { LibrarySubject } from '../library/subject-summary';
 import { kernelClient } from '../kernel/client';
 import type { RecordAudience } from '../library/record-audience';
 import type { SessionEnv } from '../session/client';
-import { discussionReaderSession } from './discussion-reader-session';
+import { prepareReaderSession } from '../session/request';
 
 export type LikeTarget = { kind: 'thread' | 'post' | 'subject'; id: string };
 export type LikeEntry = {
@@ -71,7 +71,7 @@ export const readLikes = createServerFn({ method: 'GET' })
     const request = getRequest();
     const headers: Record<string, string> = {};
     if (subject) {
-      const session = await discussionReaderSession(request, env as Partial<SessionEnv>, subject);
+      const session = await prepareReaderSession(request, env as Partial<SessionEnv>, subject);
       if (session.kind !== 'ready') throw new Error('Like reader unavailable');
       headers.authorization = session.authorization;
     }
@@ -118,7 +118,7 @@ export const writeLike = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const session = await discussionReaderSession(request, env as Partial<SessionEnv>, data.subject);
+    const session = await prepareReaderSession(request, env as Partial<SessionEnv>, data.subject);
     if (session.kind !== 'ready') throw new Error('Like reader unavailable');
     const options: Options = {
       headers: { authorization: session.authorization, 'idempotency-key': JSON.stringify(data.key) },

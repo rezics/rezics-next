@@ -4,7 +4,7 @@ import type { Access, Actor } from '../request/access.ts';
 import { deadlineClient, readViewerActions } from './domain-ports.ts';
 import type { ViewerActionBindings, ViewerActionResource, ViewerActionResources } from '../access/viewer-actions.ts';
 import { withConnection } from '../database/pool.ts';
-import type { FollowingRealmProjection } from '../library/following-realm-contract.ts';
+import type { FollowingRealmProjection } from '../library/contract/presentation.ts';
 import { routeOf } from '../route/route.ts';
 import { realmReadBanAccounts } from './eligibility-access-work.ts';
 import { readRealm, realmViewerActionResource } from './realm-read.ts';

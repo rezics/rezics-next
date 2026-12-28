@@ -74,7 +74,7 @@ import {
 import type { Follow, FollowPageCursor } from './follow-model.ts';
 import { listFollowRecords } from './follow-records.ts';
 import { createFollowCommands } from './follows.ts';
-import type { FollowingRealmProjection } from './following-realm-contract.ts';
+import type { FollowingRealmProjection } from './contract/presentation.ts';
 import { admitShelfRead } from './shelf-admission.ts';
 import type { ShelfTypeDigest } from './shelf-type-keys.ts';
 import {

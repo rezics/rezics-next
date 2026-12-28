@@ -24,7 +24,7 @@ import {
   validId,
 } from './cookies.ts';
 import { recoveryHint, recoveryHintPath } from './login-recovery';
-import { recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
+import { recoveryReturnLocale, safeRecoveryReturn } from './recovery-return';
 import { returnTarget } from '../reader/lifetime/contract';
 import { accountSwitchReturnTarget, sessionDestination } from './return-target';
 import {

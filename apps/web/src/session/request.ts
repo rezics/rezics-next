@@ -1,4 +1,5 @@
-import { problem } from '../media/kernel.ts';
+import { isPlatformClosedError } from '@rezics/client';
+import { MediaProblem, problem } from '../media/kernel.ts';
 import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
 import { configured, type SessionEnv } from './client.ts';
 import { cookie, SESSION_COOKIE, sessionStoreName, validId } from './cookies.ts';
@@ -70,6 +71,25 @@ export async function prepareSession(
   subjects.set(request, result.subject);
   csrfTokens.set(request, result.csrfToken);
   return false;
+}
+
+/** Bind the expected signed-in reader before dispatch, including retries of uncertain writes. */
+export async function prepareReaderSession(request: Request, env: Partial<SessionEnv>, viewerId: string) {
+  try {
+    request.signal.throwIfAborted();
+    if (await prepareSession(request, env)) return { kind: 'denied' } as const;
+    request.signal.throwIfAborted();
+    const authorization = viewerCredential(request);
+    if (!authorization || sessionSubject(request) !== viewerId) return { kind: 'denied' } as const;
+    return { kind: 'ready', authorization } as const;
+  } catch (error) {
+    if (
+      isPlatformClosedError(error) ||
+      (error instanceof MediaProblem && [401, 403, 404].includes(error.problem.status))
+    )
+      return { kind: 'denied' } as const;
+    return { kind: 'unavailable' } as const;
+  }
 }
 
 /** Check the cookie format without reading any prepared session identity. */
