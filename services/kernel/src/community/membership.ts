@@ -70,7 +70,7 @@ import readCurrent from './membership-current.sql';
 import readRoles from './membership-role.sql';
 import readRoleBatch from './membership-role-batch.sql';
 import { bindNativeRealmRoleReader } from './native-realm-role-reader.ts';
-import readRealmHead from './realm-read.sql';
+import { readActiveRealmHead } from './active-realm-head.ts';
 import currentBan from './ban-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
 import readOperationRow from './membership-operation-read.sql';
@@ -593,7 +593,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     const initiator = loaded.record.initiatorAccountId;
     const at = config.clock().toISOString();
     const realm = await withConnection(pool, (client) =>
-      readOne(readRealmHead.run(client, { route: realmRouteId, id: seal.realmId, at })),
+      readOne(readActiveRealmHead(client, { route: realmRouteId, id: seal.realmId, at })),
     );
     const visibility = text(realm, 'visibility');
     if (visibility !== 'public' && visibility !== 'protected') throw new GrantDeniedError();

@@ -1,4 +1,4 @@
-import type { HomeRealmRequest } from '../features/pages/home-feed-realms';
+import type { HomeRealmRequest } from '../features/pages/realm-lookup';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import {

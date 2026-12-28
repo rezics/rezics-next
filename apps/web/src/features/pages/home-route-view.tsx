@@ -15,7 +15,7 @@ import {
   readHomeQuestions,
 } from './home-queries';
 import { HomeFeedConsumer } from './home-feed';
-import type { HomeRealmRequest } from './home-feed-realms';
+import type { HomeRealmRequest } from './realm-lookup';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
 
 // Keep recovery links in the initial HTML. Only a populated catalogue needs the full page composer.

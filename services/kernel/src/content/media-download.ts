@@ -3,14 +3,14 @@ import { isZoneImagePurpose } from '@rezics/composition';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, mintReadTime, type AuthoritativeTime } from '../command/command.ts';
 import { readRealm, realmReadEligibility, type RealmView } from '../community/realm.ts';
-import realmHead from '../community/realm-read.sql';
+import { readActiveRealmHead, type ActiveRealmHead } from '../community/active-realm-head.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';
 import type { AccessCheck, Actor, AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
-import subjectExists from '../semantic/subject-exists.sql';
+import { querySubjectMarker, readSubjectMarker } from '../semantic/subject-marker.ts';
 import { tupleRoute } from './imported-contract.ts';
 import { readFences } from './source-fences.ts';
 import { mediaParentChain, mediaParentSnapshot, type MediaParent } from './media-parent.ts';
@@ -30,7 +30,6 @@ import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-medi
 import { prepareKnowledgeMediaRead } from './knowledge-media-read.ts';
 
 type Row = NonNullable<Awaited<ReturnType<typeof read.run>>>;
-type RealmHeadRow = NonNullable<Awaited<ReturnType<typeof realmHead.run>>>;
 export type DownloadContext = Readonly<{
   deadline: number;
   knowledge?: KnowledgeMediaSelection;
@@ -101,7 +100,7 @@ async function disclosureChain(
   return chain;
 }
 
-function realmSignature(value: RealmView | RealmHeadRow): string {
+function realmSignature(value: RealmView | ActiveRealmHead): string {
   const realm =
     'realm_id' in value
       ? {
@@ -423,13 +422,10 @@ async function authorizeDownload(
                 if (
                   !(await reads.subject(async (bounded) => {
                     const input = { route: r, subject_id: initial.container_id };
-                    if (!bounded) return subjectExists.run(client, input);
+                    if (!bounded) return readSubjectMarker(client, input);
                     // Dispatch only the existing exact native statement: the SQL
                     // convenience wrapper may perform catalogue freshness reads.
-                    const result = await client.query<{ found: number }>(
-                      subjectExists.sql,
-                      subjectExists.params.map((name) => input[name as keyof typeof input]),
-                    );
+                    const result = await querySubjectMarker(client, input);
                     return result.rows[0] ?? null;
                   }))
                 )
@@ -601,7 +597,7 @@ async function authorizeDownload(
           throw error;
         }
         const at = authoritativeTimeValue(time);
-        const rows = await realmHead.run(client, { route: realmRoute!, id: realmId!, at });
+        const rows = await readActiveRealmHead(client, { route: realmRoute!, id: realmId!, at });
         return rows !== null && realmSignature(rows) === realmSignature(realmInitial!);
       });
       if (!currentRealm) return null;

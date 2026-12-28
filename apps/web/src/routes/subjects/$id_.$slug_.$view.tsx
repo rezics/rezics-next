@@ -10,8 +10,8 @@ import { useSubjectPersonalReader } from '../../features/pages/subject-personal-
 import { isView, literaryReaderType, type PageContinuation, type View } from '@rezics/composition';
 import { useQuery } from '@tanstack/react-query';
 import { useContext, useState } from 'react';
-import { RatingControlContext } from '../../features/pages/subject-ratings-view';
-import { workQuestionDomain } from '../../features/pages/work-question-vote';
+import { RatingControlContext } from '../../features/pages/rating-control-context';
+import { workQuestionDomain } from '../../features/pages/work-question-domain';
 import { useReaderVisit } from '../../reader/lifetime';
 import { ReadingUpdateContext, bookReviewWindowSearch } from '../../shell/reading-continuity';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';

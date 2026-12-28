@@ -634,7 +634,8 @@
         "services/kernel/src/access/content-adapter.ts",
         "services/kernel/src/access/adapters/library.ts",
         "services/kernel/src/access/live-copy.ts",
-        "services/kernel/src/access/resource-roles.ts"
+        "services/kernel/src/access/resource-roles.ts",
+        "services/kernel/src/access/adapters/permission-statement-work.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -1036,7 +1037,9 @@
         "services/kernel/src/community/membership-role-batch.sql",
         "services/kernel/src/community/native-realm-role-reader.ts",
         "services/kernel/src/community/realm.ts",
-        "services/kernel/src/community/subject-community-realms.ts"
+        "services/kernel/src/community/subject-community-realms.ts",
+        "services/kernel/src/community/active-realm-head.ts",
+        "services/kernel/src/community/realm-head-bounds.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1485,7 +1488,11 @@
         "services/kernel/src/semantic/identity-scope-committed-receipt.ts",
         "services/kernel/src/semantic/identity-public-output-work.ts",
         "services/kernel/src/semantic/title-sort-key.ts",
-        "services/kernel/src/semantic/private-catalogue-range.ts"
+        "services/kernel/src/semantic/private-catalogue-range.ts",
+        "services/kernel/src/semantic/active-context-read.ts",
+        "services/kernel/src/semantic/global-context-read.ts",
+        "services/kernel/src/semantic/subject-marker.ts",
+        "services/kernel/src/semantic/subject-visibility-point.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1934,7 +1941,8 @@
         "services/kernel/src/command/timing.ts",
         "services/kernel/src/partition/read.sql",
         "services/kernel/src/partition/read-batch.sql",
-        "services/kernel/src/database/read-snapshot.ts"
+        "services/kernel/src/database/read-snapshot.ts",
+        "services/kernel/src/database/normalize-native-statement.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2676,17 +2684,31 @@
         "apps/web/src/search/result-empty-state.tsx",
         "apps/web/src/features/pages/showcase-work/model.ts",
         "apps/web/src/features/catalogue/concept-works/view.tsx",
-        "apps/web/src/features/catalogue/literary-reader/edition-ratings.tsx"
+        "apps/web/src/features/catalogue/literary-reader/edition-ratings.tsx",
+        "apps/web/src/features/pages/rating-realm-labels.ts",
+        "apps/web/src/features/pages/rating-source-field.tsx",
+        "apps/web/src/features/pages/realm-lookup.ts",
+        "apps/web/src/features/pages/relation-discovery.tsx",
+        "apps/web/src/features/pages/release-question-choices.tsx",
+        "apps/web/src/features/pages/subject-classification-browser.tsx",
+        "apps/web/src/features/pages/subject-classification-window.ts",
+        "apps/web/src/features/pages/work-question-search.tsx",
+        "apps/web/src/search/picker-navigation.tsx",
+        "apps/web/src/search/picker-suggestions.ts",
+        "apps/web/src/search/header-search/suggestion-page.ts",
+        "apps/web/src/search/picker-admission.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
         "apps/web/src/features/pages/graph-browser/session.tsx",
+        "apps/web/src/features/pages/rating-control-context.ts",
         "apps/web/src/features/pages/realm-reading-unavailable.tsx",
         "apps/web/src/features/pages/route-page-load.ts",
         "apps/web/src/features/pages/subject-head.ts",
         "apps/web/src/features/pages/subject-save-review.tsx",
         "apps/web/src/features/pages/type-list-page.tsx",
         "apps/web/src/features/pages/type-list-query.ts",
+        "apps/web/src/features/pages/work-question-domain.ts",
         "apps/web/src/search/character-person-search.tsx",
         "apps/web/src/search/realm-author-search.tsx"
       ],
@@ -2719,7 +2741,8 @@
         "web-saved-query-presentation",
         "distribution",
         "distribution-solver",
-        "geo-contract"
+        "geo-contract",
+        "distribution-artifacts"
       ],
       "capabilities": ["search-pages"]
     },
@@ -3068,7 +3091,13 @@
         "apps/web/src/threads/subject-boards/preview.tsx",
         "apps/web/src/threads/thread-reactions.tsx",
         "apps/web/src/threads/thread-upload-episode/attachment-row.tsx",
-        "apps/web/src/threads/thread-watch.tsx"
+        "apps/web/src/threads/thread-watch.tsx",
+        "apps/web/src/community/joined-realm-actions.ts",
+        "apps/web/src/community/joined-realm-lookup.tsx",
+        "apps/web/src/ratings/personal-questions/inventory.ts",
+        "apps/web/src/threads/review-page.tsx",
+        "apps/web/src/threads/review-questions.ts",
+        "apps/web/src/threads/review-vote-read.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-recovery-page.tsx",
@@ -3096,7 +3125,6 @@
         "apps/web/src/ratings/own-classifications/actions.ts",
         "apps/web/src/ratings/own-classifications/reader.tsx",
         "apps/web/src/ratings/own-votes/page.tsx",
-        "apps/web/src/ratings/personal-questions/inventory.ts",
         "apps/web/src/ratings/personal-questions/page.tsx",
         "apps/web/src/ratings/question-management/page.tsx",
         "apps/web/src/ratings/records.tsx",
@@ -3697,7 +3725,10 @@
         "apps/web/src/features/feed/community-feed-layout.tsx",
         "apps/web/src/features/feed/page-sort.tsx",
         "apps/web/src/features/feed/thread-card-menu.tsx",
-        "apps/web/src/subject/about-selection.ts"
+        "apps/web/src/subject/about-selection.ts",
+        "apps/web/src/subject/relations.ts",
+        "apps/web/src/subject/review-reader.ts",
+        "apps/web/src/subject/picker-point.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -3958,8 +3989,8 @@
       "id": "distribution-artifacts",
       "kind": "UI/transport library",
       "owner": "distribution",
-      "paths": ["packages/distribution/src/artifacts.ts"],
-      "publicEntries": ["@rezics/distribution/artifacts"],
+      "paths": ["packages/distribution/src/artifacts.ts", "packages/distribution/src/catalogue-files.ts"],
+      "publicEntries": ["@rezics/distribution/artifacts", "@rezics/distribution/catalogue-files"],
       "allowedDependencies": [],
       "capabilities": ["artifact-transfer"]
     },
@@ -3988,6 +4019,7 @@
       "paths": ["packages/distribution/src/**"],
       "excludes": [
         "packages/distribution/src/artifacts.ts",
+        "packages/distribution/src/catalogue-files.ts",
         "packages/distribution/src/local.ts",
         "packages/distribution/src/solver.ts",
         "packages/distribution/src/versions.ts"
@@ -3995,7 +4027,6 @@
       "publicEntries": [
         "@rezics/distribution",
         "@rezics/distribution/catalogue",
-        "@rezics/distribution/catalogue-files",
         "@rezics/distribution/fab",
         "@rezics/distribution/github",
         "@rezics/distribution/intake",

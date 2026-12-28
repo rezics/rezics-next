@@ -40,7 +40,7 @@ import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor, Resource } from '../request/access.ts';
 import { prepareRealmParticipationResult, type RealmParticipationCheck } from '../community/participation.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
-import readRealmHead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import membershipHistory from '../community/membership-history.sql';
 import { readPartition } from '../partition/partition.ts';
 import { withConnection } from '../database/pool.ts';
@@ -65,7 +65,7 @@ import {
   requireUnattachedDocument,
 } from './delegated-publication.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import readGlobalContext from '../semantic/setup-read-global.sql';
+import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
 import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
@@ -925,7 +925,7 @@ export async function createThread(
           !checks ||
           policyRow?.board_id !== boardId ||
           (realmId && (!checks.realm || !(await allowRealmRead(checks.realm, client, time)))) ||
-          (!realmId && !(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT })))
+          (!realmId && !(await readGlobalContext(client, GLOBAL_CONTEXT)))
         )
           throw new ContentNotFoundError();
         if (rules && (!checks.manageRealm || !(await checks.manageRealm(client, time))))
@@ -1093,7 +1093,7 @@ export async function createThread(
       if (publishingAs) requireUnattachedDocument(validated.snapshot);
       if (rules) {
         const realmRoute = route(rules.realmId);
-        const current = await readRealmHead.run(await partitionReadClient(tx, partitionOf(realmRoute)), {
+        const current = await readActiveRealmHead(await partitionReadClient(tx, partitionOf(realmRoute)), {
           route: realmRoute,
           id: rules.realmId,
           at: authoritativeTimeValue(command.time),

@@ -18,11 +18,11 @@ import {
   cancelReviewEntryRead,
   expectedReviewReader,
   finishReviewEntryRead,
-  sameReviewReader,
   reviewEntryReadIsCurrent,
   reviewEntryVisitIsCurrent,
   useWriteReviewVisit,
 } from './write-review-lifetime';
+import { sameReviewReader } from './review-reader';
 
 type RealmReadState = { pages: CursorPage[] } & (
   | { state: 'idle' | 'loading' }

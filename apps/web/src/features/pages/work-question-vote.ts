@@ -1,4 +1,4 @@
-import { ratingTargetGrain } from '@rezics/definitions/rating-target';
+import { workQuestionTarget } from './work-question-domain';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { KernelClient } from '@rezics/client';
@@ -17,8 +17,6 @@ import { QUESTION, isRatingQuestion, validRatingUnits, writeRatingVote, type Rat
 import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 import type { SessionEnv } from '../../session/client';
 import type { RecordAudience } from '../../library/record-audience';
-import type { WorkRatingVisit } from './work-rating-sources';
-import { showcaseWorkKind } from './showcase-work/model';
 
 type Change = Readonly<
   { key: string } & (
@@ -156,26 +154,6 @@ export async function resolveWorkQuestionVote(
         ? { kind: 'unavailable' }
         : answer,
   };
-}
-
-/** A work question never takes the identity of an edition or episode. */
-export function workQuestionTarget(type: string | undefined, types: readonly string[] = []) {
-  return !!workQuestionDomain(type, types);
-}
-
-export function workQuestionDomain(
-  type: string | undefined,
-  types: readonly string[] = [],
-): WorkRatingVisit['domain'] | undefined {
-  if (
-    ratingTargetGrain(type) !== 'work' ||
-    types.some((value) => value === 'bf:Instance' || value === 'schema:Episode')
-  )
-    return;
-  if (type === 'rezics:CreativeAsset') return 'asset';
-  const kind = showcaseWorkKind(type, types);
-  if (kind === 'visual-novel') return 'game';
-  if (kind === 'book' || kind === 'screen' || kind === 'game') return kind;
 }
 
 // The reader credential and the attempted private answer stay out of URLs and public query data.

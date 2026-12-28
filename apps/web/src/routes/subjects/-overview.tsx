@@ -18,11 +18,11 @@ import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/
 import { SubjectHeaderActions } from '../../features/pages/subject-reactions-view';
 import { subjectHref } from '../../subject/subject-href';
 import {
-  RatingControlContext,
   RatingsContext,
   RatingsRecoveryContext,
   RatingPopulationsContext,
 } from '../../features/pages/subject-ratings-view';
+import { RatingControlContext } from '../../features/pages/rating-control-context';
 import type { RatingSources, RatingSource } from '../../features/pages/subject-ratings';
 import { SubjectRatingPopulations } from '../../features/pages/subject-rating-populations-view';
 import { useSubjectPersonalReader } from '../../features/pages/subject-personal-reader';

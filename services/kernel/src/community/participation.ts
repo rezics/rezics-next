@@ -13,7 +13,7 @@ import type { Access, AccessClient, Actor, Resource } from '../request/access.ts
 import { deadlineFor } from '../request/deadline.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
-import read from './realm-read.sql';
+import { readActiveRealmHead } from './active-realm-head.ts';
 import { realmReadEligibility } from './realm-read.ts';
 import { participationEligibilityAccessWork } from './eligibility-access-work.ts';
 
@@ -68,7 +68,7 @@ export function realmParticipationAnchor(resource: Resource) {
       return native.verify(context, async (dispatch) => {
         const { client, at } = context;
         const parameters = { route: resource.route, id: resource.id, at };
-        const row = await dispatch(native.realmPlan, parameters, () => read.run(client, parameters));
+        const row = await dispatch(native.realmPlan, parameters, () => readActiveRealmHead(client, parameters));
         if (!row) throw new ProblemError('not_found');
         visibility = row?.visibility === 'public' || row?.visibility === 'protected' ? row.visibility : null;
         return visibility === 'public';
@@ -137,7 +137,7 @@ export async function ensureRealmMemberGrant(
   if (route === null) throw new ResourceAccessWriteDeniedError();
   const resource = { route, id: input.realmId };
   const at = requireResourceCommand(tx, resource);
-  const realm = await read.run(tx, { route, id: input.realmId, at });
+  const realm = await readActiveRealmHead(tx, { route, id: input.realmId, at });
   if (realm?.visibility !== 'protected') return;
   await grantGroupRole(tx, {
     resource,

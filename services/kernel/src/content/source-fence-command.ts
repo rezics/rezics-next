@@ -12,7 +12,7 @@ import {
 import { readPartition } from '../partition/partition.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { newId, partitionOf } from '../route/route.ts';
-import readContext from '../semantic/read-context.sql';
+import { readActiveContext } from '../semantic/active-context-read.ts';
 import { tupleRoute, type ImportedFieldGroup } from './imported-contract.ts';
 import type { RequestContext } from './model.ts';
 import type { SourceFenceEventData } from './source-fence-events.ts';
@@ -76,7 +76,7 @@ export async function takedownSourceFence(
       resource: platform,
       async validate(client) {
         if (!(await readPartition(client, partitionOf(platform.route)))) return false;
-        const root = await readContext.run(client, { route: platform.route, context_id: platform.id });
+        const root = await readActiveContext(client, { route: platform.route, context_id: platform.id });
         return root?.kind === 'global';
       },
     },

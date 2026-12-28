@@ -7,7 +7,7 @@ import type { Pool } from 'pg';
 import { resourceAuthorization, GrantDeniedError } from './dependencies.ts';
 
 import type { KernelClock } from '../clock.ts';
-import realmRead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import insert from './question-authoring-insert.sql';
@@ -87,7 +87,7 @@ export async function createRealmRatingQuestion(
     anchor: {
       resource: { route, id: body.realmId },
       async validate(client, time) {
-        return !!(await realmRead.run(client, { route, id: body.realmId, at: authoritativeTimeValue(time) }));
+        return !!(await readActiveRealmHead(client, { route, id: body.realmId, at: authoritativeTimeValue(time) }));
       },
     },
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(route) },

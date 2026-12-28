@@ -4,7 +4,7 @@ import { readBoardRealm } from './board-context';
 import { activeRealmQuestion, workRealmId } from '../ratings/work-sources-config';
 import { QUESTION_CURSOR_LIMIT, readQuestionDirectory, readQuestionPoint } from '../features/pages/home-feed-questions';
 import { preparedRatingReader } from '../features/pages/subject-ratings';
-import { readRatingRealmLabels } from '../features/pages/subject-rating-populations';
+import { readRatingRealmLabels } from '../features/pages/rating-realm-labels';
 import { locales } from '../paraglide/runtime.js';
 import * as v from 'valibot';
 import type { ReviewRatingQuestionChoice } from './review-rating-display';

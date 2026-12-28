@@ -3,7 +3,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { SessionEnv } from '../../session/client';
 import { GLOBAL } from './subject-ratings';
-import { POPULATION_LIMIT, readRatingPopulations, type PopulationInput } from './subject-rating-populations';
+import { readRatingPopulations, type PopulationInput } from './subject-rating-populations';
+import { POPULATION_LIMIT } from './rating-realm-labels';
 
 const uuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);

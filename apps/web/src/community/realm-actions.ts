@@ -17,7 +17,7 @@ import {
   validateReviewReaderExpectation,
   type ReviewReaderExpectation,
   type ReviewReaderProvenance,
-} from '../subject/write-review-lifetime';
+} from '../subject/review-reader';
 import {
   commandSetup,
   readSetup,

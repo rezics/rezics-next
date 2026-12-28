@@ -74,8 +74,9 @@ Field adapters should use `mapPicker` or pass both reads through the same field 
 Keep only the current results and a bounded trail of visited addresses. A new query or owner
 retires pending reads. Retry the same page after a temporary failure.
 
-A recognized site link or UUID sends only its identity to the [point reader](picker-reads.ts).
-Check Search access and read the exact Subject with the original credential. Withhold redirected,
+A recognized site link or UUID sends only its identity to the [point reader](../subject/picker-point.ts).
+The [native search](picker-reads.ts) and the point reader share [Search admission](picker-admission.ts).
+Use the original credential for the exact Subject. Withhold redirected,
 hidden or ineligible identities. A revision can predate today's definitions. Check the primary
 Type against the active release, independently of cover metadata. A quotation chooses a released
 `schema:about` target and can select an Edition. ISBN intake selects a Book. Only unfiltered

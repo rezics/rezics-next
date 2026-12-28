@@ -25,7 +25,7 @@ import { isEnabledContentVote } from './contract/index.ts';
 import { ContentNotFoundError } from './commands.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import readSubjectRedirect from '../semantic/read-redirect.sql';
+import { readSubjectRedirectHead } from '../semantic/subject-redirect.ts';
 import {
   mediaParentBoard,
   mediaParentSnapshot,
@@ -65,7 +65,7 @@ async function subjectRedirect(pool: Pool, subjectId: string): Promise<string | 
   return withConnection(
     pool,
     async (client) =>
-      (await readSubjectRedirect.run(client, { route: subjectRoute, subject_id: subjectId }))?.target ?? null,
+      (await readSubjectRedirectHead(client, { route: subjectRoute, subject_id: subjectId }))?.target ?? null,
   );
 }
 
@@ -114,7 +114,7 @@ async function mutate(
       resource: body.targetKind === 'subject' ? { route: 0, id: GLOBAL_CONTEXT } : resource,
       async validate(client, time) {
         if (body.targetKind === 'subject') {
-          if ((await readSubjectRedirect.run(client, { route: targetRoute, subject_id: targetId }))?.target)
+          if ((await readSubjectRedirectHead(client, { route: targetRoute, subject_id: targetId }))?.target)
             throw new ContentNotFoundError();
           const subjectReadCheck = subjectReadChecks.get(time);
           if (!subjectReadCheck || !(await subjectReadCheck(client, time))) throw new ContentNotFoundError();

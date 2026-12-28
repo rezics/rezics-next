@@ -3,7 +3,7 @@ import { deadlineFor } from '../request/deadline.ts';
 import { ensureStandingParentGrant } from './access-port.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import readGlobalContext from '../semantic/setup-read-global.sql';
+import { readGlobalContext } from '../semantic/global-context-read.ts';
 
 /** Install Global reaction, reporting, and publication standing once, respecting revocations. */
 export async function setupContent(pool: Pool): Promise<void> {
@@ -27,7 +27,7 @@ export async function setupContent(pool: Pool): Promise<void> {
   const parent = {
     resource: { route: 0, id: GLOBAL_CONTEXT },
     async validate(client: { query: Pool['query'] }) {
-      const found = await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT });
+      const found = await readGlobalContext(client, GLOBAL_CONTEXT);
       return found !== null;
     },
   };

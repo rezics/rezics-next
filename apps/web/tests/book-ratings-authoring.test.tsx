@@ -12,7 +12,8 @@ const { ReadingDomainContext } = await import('../src/features/pages/reading-ove
 const { isStarRating } = await import('../src/features/pages/book-rating-stars');
 const { RatingControlView } = await import('../src/features/pages/rating-control');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
-const { RatingControlContext, RatingsContext } = await import('../src/features/pages/subject-ratings-view');
+const { RatingsContext } = await import('../src/features/pages/subject-ratings-view');
+const { RatingControlContext } = await import('../src/features/pages/rating-control-context');
 const { ReviewSection } = await import('../src/features/pages/review-section');
 const { SubjectCommunityContext } = await import('../src/features/pages/subject-community-view');
 

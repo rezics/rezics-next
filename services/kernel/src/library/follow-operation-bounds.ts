@@ -18,8 +18,7 @@ import fence from '../command/fence.sql';
 import { routeOf } from '../route/route.ts';
 import { collectionDirectoryRowPlan } from './collection-directory-bounds.ts';
 import collection from './collection-reads-collection.sql';
-import realm from '../community/realm-read.sql';
-import { realmEligibilityAccessWork } from '../community/eligibility-access-work.ts';
+import { realmHeadStatementPlan } from '../community/realm-head-bounds.ts';
 import partitions from '../partition/read-batch.sql';
 import followingTargets from '../community/following-realm-targets-page.sql';
 import addressClaims from '../community/realm-address-batch-active.sql';
@@ -294,11 +293,9 @@ function targetStatement(sql: string, operands: readonly unknown[]): Bound | und
     const input = Object.fromEntries(collection.params.map((key, index) => [key, operands[index]]));
     return collectionDirectoryRowPlan(input as Parameters<typeof collectionDirectoryRowPlan>[0]).total;
   }
-  if (sql === realm.sql) {
-    const input = Object.fromEntries(realm.params.map((key, index) => [key, operands[index]])) as Parameters<
-      typeof realm.run
-    >[1];
-    const { keys, rows, projection } = realmEligibilityAccessWork(input).realmPlan;
+  const realm = realmHeadStatementPlan(sql);
+  if (realm) {
+    const { keys, rows, projection } = realm;
     return sqlWork(sql, operands, { keys, rows, points: keys, seeks: keys, output: 1, width: size(projection) });
   }
   return undefined;

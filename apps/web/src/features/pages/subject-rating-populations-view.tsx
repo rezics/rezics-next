@@ -12,12 +12,8 @@ import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import type { useSession } from '../../session/query';
 import { readSubjectRatingPopulations } from './subject-rating-populations-actions';
-import {
-  POPULATION_LIMIT,
-  type PopulationEnvelope,
-  type PopulationInput,
-  type PopulationItem,
-} from './subject-rating-populations';
+import { type PopulationEnvelope, type PopulationInput, type PopulationItem } from './subject-rating-populations';
+import { POPULATION_LIMIT } from './rating-realm-labels';
 import type { RatingQuestion } from './subject-ratings';
 import { admitRatingRetry } from './rating-retry-admission';
 import { useRetryWait } from '../../kernel/use-retry-wait';
