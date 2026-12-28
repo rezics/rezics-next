@@ -53,7 +53,8 @@ function LoansStory({
 }) {
   const prepareFixture = useCallback(() => {
     const release = prepareStoryServerRequests();
-    const paired = mode === 'calendar' || mode === 'paired' || mode === 'planning' || mode === 'pages';
+    const paired =
+      mode === 'counter' || mode === 'calendar' || mode === 'paired' || mode === 'planning' || mode === 'pages';
     setLoansStoryMode(mode);
     if (copy) setCopiesStoryMode('one');
     if (paired) setCopiesStoryMode(denied ? 'denied-detail' : 'loan-window');
@@ -83,6 +84,19 @@ function prepareChangedCopy() {
     release();
   };
 }
+
+export const CounterReturns: Story = {
+  name: 'Find a name across pages and recheck individual returns',
+  render: () => <LoansStory mode="counter" path="/library/loans?direction=lent&dueThrough=2026-11-18" />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Find River Lee. Keep both matches on the first page and both on the next, including the undated loan. During review another session returns the journal and renews the cloth binding. The first return loses its acknowledgement. Retry the original command, refresh, then review the remaining copies.',
+      },
+    },
+  },
+};
 
 export const ReadingGroup: Story = {
   name: 'Plan a reading group with two borrowers and a digital edition',

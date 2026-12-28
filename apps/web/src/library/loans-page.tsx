@@ -1,3 +1,5 @@
+import { LoanCounter } from './loan-counter';
+import { loanCounterCopy } from './loan-counter-copy';
 import { LoanCalendar } from './loan-calendar';
 import { LoanPlan } from './loan-plan';
 import { ResultEmptyState } from '../search/result-empty-state';
@@ -51,6 +53,16 @@ export function LoansPage({
   const invalidateHolding = useCallback(({ copy }: LoanItem) => {
     setInvalidCopies((previous) => (previous.has(copy.id) ? previous : new Set(previous).add(copy.id)));
   }, []);
+  const [counter, setCounter] = useState(false);
+  const counterTrigger = useRef<HTMLButtonElement>(null);
+  const restoreCounter = useRef(false);
+  useLayoutEffect(() => {
+    if (counter || refreshing || !restoreCounter.current) return;
+    restoreCounter.current = false;
+    const active = document.activeElement;
+    if (active === document.body || active === counterTrigger.current?.closest('main'))
+      (counterTrigger.current ?? listHeading.current)?.focus();
+  }, [counter, refreshing]);
   const [locked, setLocked] = useState(false);
   const listId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -77,12 +89,14 @@ export function LoansPage({
   } | null>(null);
   const current = originating.isCurrent();
   if (source.page !== page || source.address !== address || source.guard !== originating.isCurrent) {
+    setCounter(false);
     setSource({ page, address, guard: originating.isCurrent });
     setInvalidCopies(new Set());
     setReceipts(new Map());
     setSelected(null);
     setLocked(false);
   }
+  if (counter && !originating.isCurrent('copy.list')) setCounter(false);
   if (!current && (selected || receipts.size)) {
     setReceipts(new Map());
     setSelected(null);
@@ -188,6 +202,22 @@ export function LoansPage({
   const guardCopyLink = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!canOpenCopy()) event.preventDefault();
   };
+  if (counter && originating.isCurrent('copy.list')) {
+    return (
+      <Exposure operation="copy.list">
+        <LoanCounter
+          origin={originating}
+          locale={address.locale}
+          onClose={() => {
+            setCounter(false);
+            restoreCounter.current = true;
+            if (address.cursor) void navigate({ to: '/library/loans', search: firstSearch });
+            else onRefresh();
+          }}
+        />
+      </Exposure>
+    );
+  }
   return (
     <div className="@container/loans min-w-0 max-w-5xl space-y-2 sm:space-y-4 text-foreground [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-center gap-2">
@@ -243,13 +273,31 @@ export function LoansPage({
             </span>
           )}
         </nav>
-        {page.inventoryState !== 'forbidden' && !emptyList ? (
+        {page.inventoryState !== 'forbidden' && (!emptyList || address.filter === 'open') ? (
           <LoanPlan
             key={JSON.stringify(firstSearch)}
             address={address}
             today={page.boundary?.today}
             isCurrent={() => !locked && originating.isCurrent('copy.list')}
-          />
+          >
+            {address.filter === 'open' && originating.viewer && (
+              <Button
+                type="button"
+                className="ui-control-sm"
+                variant="outline"
+                size="sm"
+                ref={counterTrigger}
+                disabled={locked || refreshing || !current}
+                onClick={() => {
+                  if (locked || !originating.isCurrent('copy.list')) return;
+                  setSelected(null);
+                  setCounter(true);
+                }}
+              >
+                {loanCounterCopy(address.locale).find}
+              </Button>
+            )}
+          </LoanPlan>
         ) : null}
       </Exposure>
       <h2
